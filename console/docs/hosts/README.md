@@ -116,12 +116,23 @@ Clients that support OAuth discovery connect without pasting a token:
    a short `jkt` hash, result and reason without tokens, proofs or secrets.
    Discovery adds `dpop_signing_alg_values_supported` only while enabled.
 
+   Machine clients can use `grant_type=client_credentials` (off by default,
+   `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=0`). With the flag set to `1`,
+   metadata advertises the grant and `client_secret_basic`, `client_secret_post`
+   and `private_key_jwt` (ES256/RS256) authentication. Add a machine entry to
+   `oauth-clients.json` with `client_id`, `token_endpoint_auth_method`,
+   `client_secret_hash` (SHA-256 hex only) or `jwks`, optional `scopes` (default
+   `["mcp:call"]`; `admin` requires an explicit entry), `enabled` and optional
+   `resource`; tokens are ordinary `TokenStore` records with TTL and no refresh
+   token, revocable through `/oauth/revoke` or the console.
+
    OAuth variables and defaults (same values as `console/docs/operator-runbook.md`
    section 38 and the product page `#start` card):
 
    | Variable | Default | Meaning |
    | --- | --- | --- |
    | `AGENT_ENV_OAUTH_MAX_CLIENTS` | `50` | Cap on registered DCR clients in `oauth-clients.json`. |
+   | `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED` | `0` | Enable `grant_type=client_credentials` with secret and `private_key_jwt` client auth; `0` keeps the grant and auth methods out of metadata. |
    | `AGENT_ENV_OAUTH_CIMD_ENABLED` | `1` | Kill switch: `0`/`false`/`off` disables CIMD and sets `client_id_metadata_document_supported: false`; DCR stays. |
    | `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` | `0` | Test only: allow a CIMD fetch over `http://` instead of HTTPS. |
    | `AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE` | `0` | Test only: allow loopback and private-network addresses; cloud metadata and redirects stay blocked. |

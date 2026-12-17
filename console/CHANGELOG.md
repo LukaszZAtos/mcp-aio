@@ -135,6 +135,32 @@ was raised, and there was no publish, tag or force push.
 ### Consolidated nightly browser visual regression (R137)
 
 Ported the browser visual diff, baseline storage, DevTools snapshot and extended browser actions from `nightly` into the console browser engine and tools. All new REST routes and the 12 MCP tools (`browser_history`, `browser_hover`, `browser_select`, `browser_press_key`, `browser_scroll`, `browser_wait_for`, `browser_viewport`, `browser_extract`, `browser_devtools_logs`, `browser_macro_run`, `browser_visual_baseline`, `browser_visual_diff`) are enabled only with `AGENT_ENV_EXTENDED_BROWSER=1`. Default tool count stays 378 in 52 groups and the console views, styles, languages and version stay unchanged. Added URL safety checks for loopback, private networks and metadata addresses, bounded PNG comparison, validated baseline names and restricted routes to existing scopes. Tests: existing tool-surface, self-improvement and output/OTel suites pass. No new dependency.
+### OAuth Client Credentials for machine clients (R136)
+
+Added opt-in `grant_type=client_credentials` (RFC 6749 §4.4) behind
+`AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED` (default `0`, so `/token` returns
+`unsupported_grant_type` and metadata stays unchanged). With the flag set to
+`1`, metadata adds `client_credentials` and advertises `client_secret_basic`,
+`client_secret_post` and `private_key_jwt`. Machine clients are entries in
+`oauth-clients.json` with `client_id`, optional `client_name`,
+`token_endpoint_auth_method`, `client_secret_hash` (SHA-256 hex only, never a
+raw secret), or public `jwks`, optional `scopes` (default `["mcp:call"]`;
+`admin` only when listed explicitly), `enabled` and optional `resource`.
+`private_key_jwt` verifies ES256/RS256 assertions (`iss`/`sub`=`client_id`,
+`aud`=issuer, `exp`, single-use `jti` in the shared `oauth-state.json`
+`clientAssertionReplay` category). No user consent is needed; `resource` must
+be `<base>/mcp`, `scope` can only narrow the entry scopes, bad secrets/keys and
+disabled or unknown clients return 401 `invalid_client`. Tokens are ordinary
+`TokenStore` records (`client_credentials:<client_id>` label) with TTL from
+`AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS` and no `refresh_token`; `/oauth/revoke`
+and `DELETE /api/tokens/:id` revoke them. Every attempt writes
+`oauth_client_credentials` to the trace with a 16-char client id hash, result,
+reason, method and scopes, without secrets, assertions or tokens.
+`tests/oauth-discovery.test.ts` was extended (same suite count) with flag off,
+basic/post/private_key_jwt success and failures, scope narrowing, wrong
+resource, disabled/wrong-secret clients, TTL, token revocation, two replicas,
+JWT `jti` replay across replicas and leak checks. Version stays 0.1.72, tools
+378/52; ranking and the site are unchanged.
 
 ### Research round 14: self-installation and host self-configuration plan (R132)
 

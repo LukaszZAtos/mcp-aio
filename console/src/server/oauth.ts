@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify as verifySignature, type JsonWebKey as CryptoJsonWebKey } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
@@ -48,14 +48,22 @@ import {
  * same directory see the same state and cannot redeem one code twice.
  */
 
+export type OAuthClientAuthMethod = 'none' | 'client_secret_basic' | 'client_secret_post' | 'private_key_jwt'
+
 export interface OAuthClient {
   client_id: string
   client_name: string
   redirect_uris: string[]
-  grant_types: ['authorization_code']
-  response_types: ['code']
-  token_endpoint_auth_method: 'none'
+  grant_types: string[]
+  response_types: string[]
+  token_endpoint_auth_method: OAuthClientAuthMethod
   client_id_issued_at: number
+  /** R136 machine client metadata; only the SHA-256 hash of a secret is stored. */
+  client_secret_hash?: string
+  scopes?: Scope[]
+  enabled?: boolean
+  resource?: string
+  jwks?: { keys: Record<string, unknown>[] }
 }
 
 interface ClientsFile {
@@ -123,6 +131,7 @@ interface OAuthState {
   idjagReplay: Record<string, number>
   dpopReplay: Record<string, number>
   refreshTokens: Record<string, RefreshTokenRecord>
+  clientAssertionReplay: Record<string, number>
 }
 
 export interface OAuthResult {
@@ -155,6 +164,15 @@ export interface DpopAuditEvent {
   jkt?: string
 }
 
+export interface ClientCredentialsAuditEvent {
+  result: 'ok' | 'rejected'
+  reason?: string
+  /** Short (16 hex chars) SHA-256 hash of client_id; never the raw client_id or secret. */
+  clientIdHash?: string
+  method?: string
+  scopes?: Scope[]
+}
+
 export interface OAuthServiceOptions {
   home: string
   maxClients: number
@@ -166,6 +184,8 @@ export interface OAuthServiceOptions {
   verifyAccessToken?: (rawToken: string) => Promise<{ id: string } | null>
   audit?: (event: IdjagAuditEvent) => Promise<void> | void
   auditDpop?: (event: DpopAuditEvent) => Promise<void> | void
+  /** R136: client_credentials audit; only a 16-char client id hash, never secrets or tokens. */
+  auditClientCredentials?: (event: ClientCredentialsAuditEvent) => Promise<void> | void
   now?: () => number
 }
 
@@ -180,6 +200,7 @@ const MAX_RATE_BUCKETS = 2_000
 const MAX_IDJAG_REPLAY = 2_000
 const MAX_DPOP_REPLAY = 2_000
 const MAX_REFRESH_TOKENS = 2_000
+const MAX_CLIENT_ASSERTION_REPLAY = 2_000
 /** Max serialized size of oauth-state.json; oldest entries are dropped first. */
 const MAX_STATE_BYTES = 1_000_000
 const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
@@ -209,6 +230,19 @@ export function refreshEnabled(): boolean {
 export function refreshTokenTtlSeconds(): number {
   return envPositiveInt('AGENT_ENV_OAUTH_REFRESH_TOKEN_TTL_SECONDS', 30 * 24 * 3_600)
 }
+
+/** R136: machine-to-machine client_credentials grant is opt-in. */
+export function clientCredentialsEnabled(): boolean {
+  return envFlag('AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED', false)
+}
+
+const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+const MAX_CLIENT_ASSERTION_LENGTH = 16 * 1024
+const CLIENT_CREDENTIALS_AUTH_METHODS: OAuthClientAuthMethod[] = [
+  'client_secret_basic',
+  'client_secret_post',
+  'private_key_jwt',
+]
 
 function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
@@ -317,6 +351,7 @@ function emptyState(now: number): OAuthState {
     idjagReplay: {},
     dpopReplay: {},
     refreshTokens: {},
+    clientAssertionReplay: {},
   }
 }
 
@@ -439,6 +474,132 @@ function trimRecord<T>(record: Record<string, T>, max: number, expiresAt: (value
   for (const [key] of entries.slice(max)) delete record[key]
 }
 
+function decodeJwtJson(part: string): Record<string, unknown> | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(part)) return null
+  try {
+    const parsed = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as unknown
+    return isRecord(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function decodeJwtBytes(part: string): Buffer | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(part)) return null
+  try {
+    return Buffer.from(part, 'base64url')
+  } catch {
+    return null
+  }
+}
+
+function decodeFormPart(value: string): string {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '))
+  } catch {
+    return value
+  }
+}
+
+function normalizeJwks(raw: unknown): { keys: Record<string, unknown>[] } | null {
+  const list = Array.isArray(raw) ? raw : isRecord(raw) && Array.isArray(raw.keys) ? raw.keys : null
+  if (!list) return null
+  const keys: Record<string, unknown>[] = []
+  for (const item of list) {
+    if (!isRecord(item) || (item.kty !== 'RSA' && item.kty !== 'EC')) continue
+    const copy: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(item)) {
+      if (['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'].includes(key)) continue
+      copy[key] = value
+    }
+    keys.push(copy)
+  }
+  return keys.length > 0 ? { keys } : null
+}
+
+function normalizeClientRecord(record: Record<string, unknown>): OAuthClient | null {
+  if (typeof record.client_id !== 'string' || !record.client_id.trim()) return null
+  const clientId = record.client_id
+  const rawMethod = record.token_endpoint_auth_method
+  const secretHashRaw = record.client_secret_hash
+  const secretHash =
+    typeof secretHashRaw === 'string' && /^[a-fA-F0-9]{64}$/.test(secretHashRaw) ? secretHashRaw.toLowerCase() : null
+  if (secretHashRaw !== undefined && !secretHash) return null
+  const jwks = record.jwks === undefined ? null : normalizeJwks(record.jwks)
+  if (record.jwks !== undefined && !jwks) return null
+
+  let method: OAuthClientAuthMethod
+  if (rawMethod === undefined) {
+    method = secretHash ? 'client_secret_basic' : jwks ? 'private_key_jwt' : 'none'
+  } else if (
+    rawMethod === 'none' ||
+    rawMethod === 'client_secret_basic' ||
+    rawMethod === 'client_secret_post' ||
+    rawMethod === 'private_key_jwt'
+  ) {
+    method = rawMethod
+  } else {
+    return null
+  }
+
+  const issuedAt =
+    typeof record.client_id_issued_at === 'number' && Number.isFinite(record.client_id_issued_at)
+      ? record.client_id_issued_at
+      : 0
+  const clientName =
+    typeof record.client_name === 'string' && record.client_name.trim() ? record.client_name.trim().slice(0, 80) : null
+
+  if (method === 'none') {
+    if (!clientName || !Array.isArray(record.redirect_uris) || record.redirect_uris.some((uri) => typeof uri !== 'string')) {
+      return null
+    }
+    return {
+      client_id: clientId,
+      client_name: clientName,
+      redirect_uris: record.redirect_uris as string[],
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+      client_id_issued_at: issuedAt,
+    }
+  }
+
+  if ((method === 'client_secret_basic' || method === 'client_secret_post') && !secretHash) return null
+  if (method === 'private_key_jwt' && !jwks) return null
+  let scopes: Scope[]
+  if (record.scopes === undefined) {
+    scopes = ['mcp:call']
+  } else {
+    const normalized = normalizeScopes(record.scopes)
+    if (!normalized || normalized.length === 0) return null
+    scopes = normalized
+  }
+  let enabled = true
+  if (record.enabled !== undefined) {
+    if (typeof record.enabled !== 'boolean') return null
+    enabled = record.enabled
+  }
+  let resource: string | undefined
+  if (record.resource !== undefined) {
+    if (typeof record.resource !== 'string' || !record.resource.trim()) return null
+    resource = record.resource.trim().slice(0, 500)
+  }
+  return {
+    client_id: clientId,
+    client_name: clientName ?? clientId,
+    redirect_uris: [],
+    grant_types: ['client_credentials'],
+    response_types: [],
+    token_endpoint_auth_method: method,
+    client_id_issued_at: issuedAt,
+    ...(secretHash ? { client_secret_hash: secretHash } : {}),
+    scopes,
+    enabled,
+    ...(resource ? { resource } : {}),
+    ...(jwks && method === 'private_key_jwt' ? { jwks } : {}),
+  }
+}
+
 export class OAuthService {
   private readonly clientsFile: string
   private readonly stateFile: string
@@ -479,6 +640,9 @@ export class OAuthService {
     for (const [key, refresh] of Object.entries(state.refreshTokens)) {
       if (!refresh || refresh.expiresAt <= now) delete state.refreshTokens[key]
     }
+    for (const [key, expiresAt] of Object.entries(state.clientAssertionReplay)) {
+      if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.clientAssertionReplay[key]
+    }
     trimRecord(state.pending, MAX_PENDING, (value) => value.expiresAt)
     trimRecord(state.codes, MAX_CODES, (value) => value.expiresAt)
     trimRecord(state.sessions, MAX_SESSIONS, (value) => value.expiresAt)
@@ -486,6 +650,7 @@ export class OAuthService {
     trimRecord(state.idjagReplay, MAX_IDJAG_REPLAY, (value) => value)
     trimRecord(state.dpopReplay, MAX_DPOP_REPLAY, (value) => value)
     trimRecord(state.refreshTokens, MAX_REFRESH_TOKENS, (value) => value.expiresAt)
+    trimRecord(state.clientAssertionReplay, MAX_CLIENT_ASSERTION_REPLAY, (value) => value)
   }
 
   private async readState(): Promise<OAuthState> {
@@ -542,6 +707,11 @@ export class OAuthService {
             if (refresh) state.refreshTokens[hash] = refresh
           }
         }
+        if (isRecord(parsed.clientAssertionReplay)) {
+          for (const [key, item] of Object.entries(parsed.clientAssertionReplay)) {
+            if (typeof item === 'number' && Number.isFinite(item)) state.clientAssertionReplay[key] = item
+          }
+        }
       }
     }
     this.sanitizeState(state, now)
@@ -554,7 +724,7 @@ export class OAuthService {
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
-    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay' | 'refreshTokens'; key: string; age: number }
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay' | 'refreshTokens' | 'clientAssertionReplay'; key: string; age: number }
     const candidates: Drop[] = []
     for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
@@ -563,6 +733,7 @@ export class OAuthService {
     for (const [key, value] of Object.entries(state.idjagReplay)) candidates.push({ category: 'idjagReplay', key, age: value })
     for (const [key, value] of Object.entries(state.dpopReplay)) candidates.push({ category: 'dpopReplay', key, age: value })
     for (const [key, value] of Object.entries(state.refreshTokens)) candidates.push({ category: 'refreshTokens', key, age: value.expiresAt })
+    for (const [key, value] of Object.entries(state.clientAssertionReplay)) candidates.push({ category: 'clientAssertionReplay', key, age: value })
     candidates.sort((a, b) => a.age - b.age)
     let index = 0
     while (Buffer.byteLength(text, 'utf8') > MAX_STATE_BYTES && index < candidates.length) {
@@ -695,12 +866,15 @@ export class OAuthService {
       response_types_supported: ['code'],
       grant_types_supported: [
         'authorization_code',
+        ...(clientCredentialsEnabled() ? ['client_credentials'] : []),
         ...(refreshEnabled() ? ['refresh_token'] : []),
         ...(idjag ? [IDJAG_GRANT_TYPE, IDJAG_GRANT_TYPE_JWT_BEARER] : []),
       ],
       ...(idjag ? { authorization_grant_profiles_supported: [IDJAG_GRANT_PROFILE] } : {}),
       code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none'],
+      token_endpoint_auth_methods_supported: clientCredentialsEnabled()
+        ? ['none', ...CLIENT_CREDENTIALS_AUTH_METHODS]
+        : ['none'],
       ...(dpopEnabled() ? { dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS] } : {}),
       oauth_supported: true,
     }
@@ -745,18 +919,8 @@ export class OAuthService {
     const clients: OAuthClient[] = []
     for (const item of parsed.clients) {
       if (!item || typeof item !== 'object') continue
-      const record = item as unknown as Record<string, unknown>
-      if (typeof record.client_id !== 'string' || typeof record.client_name !== 'string') continue
-      if (!Array.isArray(record.redirect_uris) || record.redirect_uris.some((uri) => typeof uri !== 'string')) continue
-      clients.push({
-        client_id: record.client_id,
-        client_name: record.client_name,
-        redirect_uris: record.redirect_uris as string[],
-        grant_types: ['authorization_code'],
-        response_types: ['code'],
-        token_endpoint_auth_method: 'none',
-        client_id_issued_at: typeof record.client_id_issued_at === 'number' ? record.client_id_issued_at : 0,
-      })
+      const client = normalizeClientRecord(item as unknown as Record<string, unknown>)
+      if (client) clients.push(client)
     }
     return clients
   }
@@ -1184,7 +1348,13 @@ ${adminWarning}
     return this.redirectWith(pending.redirectUri, { code, state: pending.state })
   }
 
-  async exchangeToken(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string; dpopHeader?: string | null }): Promise<OAuthResult> {
+  async exchangeToken(input: {
+    body: Record<string, unknown>
+    clientKey: string
+    baseUrl?: string
+    dpopHeader?: string | null
+    authorizationHeader?: string | null
+  }): Promise<OAuthResult> {
     const rate = await this.allow('token', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
@@ -1199,6 +1369,12 @@ ${adminWarning}
         return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
       }
       return this.exchangeIdjagToken(input, grantType, invalid, noStore)
+    }
+    if (grantType === 'client_credentials') {
+      if (!clientCredentialsEnabled()) {
+        return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
+      }
+      return this.exchangeClientCredentials(input, invalid, noStore)
     }
     if (grantType === 'refresh_token') {
       if (!refreshEnabled()) {
@@ -1218,6 +1394,9 @@ ${adminWarning}
       if (looksLikeCimdClientId(clientId)) {
         return invalid('invalid_client', 'The client_id is unknown or its metadata is not valid.')
       }
+      return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
+    }
+    if (client.token_endpoint_auth_method !== 'none') {
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
     const codeHash = codeText ? sha256(codeText) : ''
@@ -1285,6 +1464,265 @@ ${adminWarning}
         scope: consumed.code.scopes.join(' '),
         expires_in: expiresIn,
         ...(refreshToken ? { refresh_token: refreshToken } : {}),
+      },
+    }
+  }
+
+  private verifyClientAssertion(
+    assertion: string,
+    client: OAuthClient,
+    expectedIssuer: string,
+  ): { ok: true; jti: string; exp: number } | { ok: false; reason: string } {
+    if (!assertion || assertion.length > MAX_CLIENT_ASSERTION_LENGTH) return { ok: false, reason: 'malformed' }
+    const parts = assertion.split('.')
+    if (parts.length !== 3) return { ok: false, reason: 'malformed' }
+    const [headerPart, payloadPart, signaturePart] = parts as [string, string, string]
+    const header = decodeJwtJson(headerPart)
+    const payload = decodeJwtJson(payloadPart)
+    if (!header || !payload) return { ok: false, reason: 'malformed' }
+    const alg = typeof header.alg === 'string' ? header.alg : ''
+    if (alg !== 'ES256' && alg !== 'RS256') return { ok: false, reason: 'unsupported_alg' }
+    if (header.kid !== undefined && (typeof header.kid !== 'string' || header.kid.length > 256)) {
+      return { ok: false, reason: 'malformed' }
+    }
+    const headerKid = typeof header.kid === 'string' ? header.kid : ''
+    if (payload.iss !== client.client_id || payload.sub !== client.client_id) return { ok: false, reason: 'invalid_claims' }
+    const jti = typeof payload.jti === 'string' ? payload.jti : ''
+    if (!jti || jti.length > 512) return { ok: false, reason: 'invalid_claims' }
+    const exp = typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp : NaN
+    if (!Number.isFinite(exp)) return { ok: false, reason: 'invalid_claims' }
+    const nowSec = Math.floor(this.now() / 1000)
+    if (nowSec >= exp) return { ok: false, reason: 'expired' }
+    if (payload.nbf !== undefined) {
+      if (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || payload.nbf > nowSec + 60) {
+        return { ok: false, reason: 'not_yet_valid' }
+      }
+    }
+    if (payload.iat !== undefined) {
+      if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || payload.iat > nowSec + 60) {
+        return { ok: false, reason: 'not_yet_valid' }
+      }
+    }
+    const audValues =
+      typeof payload.aud === 'string'
+        ? [payload.aud]
+        : Array.isArray(payload.aud) && payload.aud.every((item) => typeof item === 'string')
+          ? (payload.aud as string[])
+          : []
+    if (!expectedIssuer || !audValues.includes(expectedIssuer)) return { ok: false, reason: 'invalid_audience' }
+    const signature = decodeJwtBytes(signaturePart)
+    if (!signature) return { ok: false, reason: 'malformed' }
+    if (alg === 'ES256' && signature.length !== 64) return { ok: false, reason: 'invalid_signature' }
+    const keys = client.jwks?.keys ?? []
+    const candidates = keys.filter((key) => {
+      if (key.kty !== 'RSA' && key.kty !== 'EC') return false
+      if (key.use !== undefined && key.use !== 'sig') return false
+      if (key.alg !== undefined && key.alg !== alg) return false
+      if (headerKid && key.kid !== headerKid) return false
+      if (alg === 'RS256') return key.kty === 'RSA'
+      return key.kty === 'EC' && key.crv === 'P-256'
+    })
+    if (candidates.length === 0) return { ok: false, reason: 'invalid_signature' }
+    const data = Buffer.from(`${headerPart}.${payloadPart}`, 'utf8')
+    let verified = false
+    for (const key of candidates) {
+      try {
+        const publicKey = createPublicKey({ key: key as unknown as CryptoJsonWebKey, format: 'jwk' })
+        const ok =
+          alg === 'RS256'
+            ? verifySignature('RSA-SHA256', data, publicKey, signature)
+            : verifySignature('sha256', data, { key: publicKey, dsaEncoding: 'ieee-p1363' }, signature)
+        if (ok) {
+          verified = true
+          break
+        }
+      } catch {
+        // Try the next matching key; an invalid JWK must not abort the check.
+      }
+    }
+    if (!verified) return { ok: false, reason: 'invalid_signature' }
+    return { ok: true, jti, exp }
+  }
+
+  private async authenticateClientCredentials(
+    input: { body: Record<string, unknown>; authorizationHeader?: string | null },
+    issuer: string,
+  ): Promise<
+    | { ok: true; client: OAuthClient; method: OAuthClientAuthMethod; jti?: string; exp?: number }
+    | { ok: false; reason: string; clientIdForAudit?: string; method?: OAuthClientAuthMethod }
+  > {
+    const body = input.body
+    const authHeader = typeof input.authorizationHeader === 'string' ? input.authorizationHeader.trim() : ''
+    const bodyClientSecret = typeof body.client_secret === 'string' ? body.client_secret : ''
+    let method: OAuthClientAuthMethod | null = null
+    let clientId = ''
+    let presentedSecret = ''
+    let assertion = ''
+    if (authHeader) {
+      const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(authHeader)
+      if (!match) return { ok: false, reason: 'unsupported_auth_method' }
+      if (bodyClientSecret) return { ok: false, reason: 'multiple_auth_methods' }
+      let decoded = ''
+      try {
+        decoded = Buffer.from(match[1]!, 'base64').toString('utf8')
+      } catch {
+        return { ok: false, reason: 'malformed_basic' }
+      }
+      const sep = decoded.indexOf(':')
+      if (sep <= 0) return { ok: false, reason: 'malformed_basic' }
+      clientId = decodeFormPart(decoded.slice(0, sep))
+      presentedSecret = decodeFormPart(decoded.slice(sep + 1))
+      if (!clientId || !presentedSecret) {
+        return { ok: false, reason: 'malformed_basic', clientIdForAudit: clientId || undefined, method: 'client_secret_basic' }
+      }
+      if (typeof body.client_id === 'string' && body.client_id && body.client_id !== clientId) {
+        return { ok: false, reason: 'client_id_mismatch', clientIdForAudit: clientId, method: 'client_secret_basic' }
+      }
+      method = 'client_secret_basic'
+    } else if (bodyClientSecret) {
+      clientId = typeof body.client_id === 'string' ? body.client_id : ''
+      if (!clientId) return { ok: false, reason: 'missing_client_id', method: 'client_secret_post' }
+      presentedSecret = bodyClientSecret
+      method = 'client_secret_post'
+    } else if (body.client_assertion !== undefined || body.client_assertion_type !== undefined) {
+      const rawAssertion = typeof body.client_assertion === 'string' ? body.client_assertion : ''
+      if (body.client_assertion_type !== CLIENT_ASSERTION_TYPE || !rawAssertion) {
+        return { ok: false, reason: 'invalid_assertion_type', method: 'private_key_jwt' }
+      }
+      assertion = rawAssertion
+      const payload = decodeJwtJson(assertion.split('.')[1] ?? '')
+      const bodyClientId = typeof body.client_id === 'string' ? body.client_id : ''
+      const sub = payload && typeof payload.sub === 'string' ? payload.sub : ''
+      clientId = bodyClientId || sub
+      if (!clientId) return { ok: false, reason: 'missing_client_id', method: 'private_key_jwt' }
+      if (bodyClientId && sub && bodyClientId !== sub) {
+        return { ok: false, reason: 'client_id_mismatch', clientIdForAudit: bodyClientId, method: 'private_key_jwt' }
+      }
+      method = 'private_key_jwt'
+    } else {
+      return { ok: false, reason: 'missing_client_auth' }
+    }
+    const client = await this.findClient(clientId)
+    if (!client || client.token_endpoint_auth_method === 'none') {
+      return { ok: false, reason: 'invalid_client', clientIdForAudit: clientId, method }
+    }
+    if (client.enabled === false) {
+      return { ok: false, reason: 'client_disabled', clientIdForAudit: clientId, method }
+    }
+    if (method === 'private_key_jwt') {
+      if (client.token_endpoint_auth_method !== 'private_key_jwt' || !client.jwks) {
+        return { ok: false, reason: 'auth_method_mismatch', clientIdForAudit: clientId, method }
+      }
+      const verified = this.verifyClientAssertion(assertion, client, issuer)
+      if (!verified.ok) return { ok: false, reason: verified.reason, clientIdForAudit: clientId, method }
+      const now = this.now()
+      const replayKey = sha256(`${client.client_id}\n${verified.jti}`)
+      const replayUntil = Math.max(now + 1_000, Math.min(verified.exp * 1000 + 60_000, now + 24 * 3600_000))
+      const accepted = await this.withState((state, stateNow) => {
+        const existing = state.clientAssertionReplay[replayKey]
+        if (existing !== undefined && existing > stateNow) return false
+        state.clientAssertionReplay[replayKey] = Math.max(stateNow, replayUntil)
+        return true
+      })
+      if (!accepted) return { ok: false, reason: 'replay', clientIdForAudit: clientId, method }
+      return { ok: true, client, method, jti: verified.jti, exp: verified.exp }
+    }
+    if (!client.client_secret_hash) return { ok: false, reason: 'auth_method_mismatch', clientIdForAudit: clientId, method }
+    if (!safeEqual(sha256(presentedSecret), client.client_secret_hash)) {
+      return { ok: false, reason: 'invalid_secret', clientIdForAudit: clientId, method }
+    }
+    return { ok: true, client, method }
+  }
+
+  private async exchangeClientCredentials(
+    input: { body: Record<string, unknown>; baseUrl?: string; authorizationHeader?: string | null },
+    invalid: (error: string, description: string, status?: number) => OAuthResult,
+    noStore: Record<string, string>,
+  ): Promise<OAuthResult> {
+    const audit = async (
+      result: 'ok' | 'rejected',
+      reason: string,
+      clientId: string | undefined,
+      method: string | undefined,
+      scopes?: Scope[],
+    ): Promise<void> => {
+      try {
+        await this.options.auditClientCredentials?.({
+          result,
+          reason,
+          ...(clientId ? { clientIdHash: sha256(clientId).slice(0, 16) } : {}),
+          ...(method ? { method } : {}),
+          ...(scopes ? { scopes } : {}),
+        })
+      } catch {
+        // Auditing must never change the OAuth response.
+      }
+    }
+    const issuer = stripTrailingSlash(input.baseUrl ?? '')
+    if (!issuer) {
+      await audit('rejected', 'issuer_missing', undefined, undefined)
+      return invalid('invalid_request', 'The token request is invalid.')
+    }
+    const auth = await this.authenticateClientCredentials(input, issuer)
+    if (!auth.ok) {
+      await audit('rejected', auth.reason, auth.clientIdForAudit, auth.method)
+      return {
+        status: 401,
+        headers: noStore,
+        json: { error: 'invalid_client', error_description: 'The client authentication failed.' },
+      }
+    }
+    const { client, method } = auth
+    const expectedResource = `${issuer}/mcp`
+    const fail = async (error: string, reason: string, description: string, scopes?: Scope[]): Promise<OAuthResult> => {
+      await audit('rejected', reason, client.client_id, method, scopes ?? client.scopes)
+      return invalid(error, description)
+    }
+    if (client.resource !== undefined && client.resource !== expectedResource) {
+      return fail('invalid_target', 'resource_mismatch', `The resource must be ${expectedResource}.`)
+    }
+    if (input.body.resource !== undefined) {
+      if (typeof input.body.resource !== 'string' || input.body.resource.trim() !== expectedResource) {
+        return fail('invalid_target', 'resource_mismatch', `The resource must be ${expectedResource}.`)
+      }
+    }
+    const allowed = client.scopes && client.scopes.length > 0 ? client.scopes : (['mcp:call'] as Scope[])
+    let granted = this.orderedScopes(allowed)
+    if (input.body.scope !== undefined) {
+      if (typeof input.body.scope !== 'string' || !input.body.scope.trim()) {
+        return fail('invalid_scope', 'invalid_scope', 'The requested scope is not allowed for this client.')
+      }
+      const requested = input.body.scope.trim().split(/\s+/).filter(Boolean)
+      if (requested.length === 0 || requested.some((scope) => !isMcpScope(scope) || !allowed.includes(scope as Scope))) {
+        return fail('invalid_scope', 'invalid_scope', 'The requested scope is not allowed for this client.')
+      }
+      granted = this.orderedScopes(requested)
+    }
+    const now = this.now()
+    const ttlMs = accessTokenTtlSeconds() * 1000
+    let issued: { token: string; record: { id?: string; expiresAt: string | null } }
+    try {
+      issued = await this.options.issueToken({
+        label: `client_credentials:${client.client_id}`.slice(0, 80),
+        scopes: granted,
+        expiresAt: new Date(now + ttlMs).toISOString(),
+      })
+    } catch {
+      await audit('rejected', 'issuance_failed', client.client_id, method, granted)
+      return invalid('server_error', 'The token could not be issued.', 500)
+    }
+    const expiresIn = issued.record.expiresAt
+      ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
+      : Math.round(ttlMs / 1000)
+    await audit('ok', 'issued', client.client_id, method, granted)
+    return {
+      status: 200,
+      headers: noStore,
+      json: {
+        access_token: issued.token,
+        token_type: 'Bearer',
+        scope: granted.join(' '),
+        expires_in: expiresIn,
       },
     }
   }

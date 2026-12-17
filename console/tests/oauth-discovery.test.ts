@@ -2497,6 +2497,587 @@ async function runLifecycleSuite(): Promise<void> {
   }
 }
 
+async function runClientCredentialsSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-cc-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED',
+    'AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS',
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_REQUIRED',
+    'AGENT_ENV_OAUTH_REFRESH_ENABLED',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  let replicaA: ChildReplica | null = null
+  let replicaB: ChildReplica | null = null
+  try {
+    for (const key of envKeys) delete process.env[key]
+
+    const hashOf = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex')
+    const secretBasic = `basic-${randomBytes(12).toString('hex')}`
+    const secretPost = `post-${randomBytes(12).toString('hex')}`
+    const secretDefault = `default-${randomBytes(12).toString('hex')}`
+    const secretDisabled = `disabled-${randomBytes(12).toString('hex')}`
+    const secretAdmin = `admin-${randomBytes(12).toString('hex')}`
+    const ecKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const ecJwk = {
+      ...(ecKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'cc-ec-1',
+      use: 'sig',
+      alg: 'ES256',
+    }
+    const rsaKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const rsaJwk = {
+      ...(rsaKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'cc-rsa-1',
+      use: 'sig',
+      alg: 'RS256',
+    }
+    const otherEcKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const clientRecords = [
+      {
+        client_id: 'svc_basic',
+        client_name: 'CI Basic Client',
+        token_endpoint_auth_method: 'client_secret_basic',
+        client_secret_hash: hashOf(secretBasic),
+        scopes: ['mcp:call'],
+        enabled: true,
+        resource: `${base}/mcp`,
+      },
+      {
+        client_id: 'svc_post',
+        client_name: 'CI Post Client',
+        token_endpoint_auth_method: 'client_secret_post',
+        client_secret_hash: hashOf(secretPost),
+        scopes: ['mcp:call', 'mcp:write'],
+        enabled: true,
+      },
+      {
+        client_id: 'svc_default',
+        client_secret_hash: hashOf(secretDefault),
+        enabled: true,
+      },
+      {
+        client_id: 'svc_disabled',
+        client_name: 'Disabled Machine Client',
+        token_endpoint_auth_method: 'client_secret_post',
+        client_secret_hash: hashOf(secretDisabled),
+        scopes: ['mcp:call'],
+        enabled: false,
+      },
+      {
+        client_id: 'svc_admin',
+        client_name: 'Explicit Admin Client',
+        token_endpoint_auth_method: 'client_secret_post',
+        client_secret_hash: hashOf(secretAdmin),
+        scopes: ['mcp:call', 'admin'],
+        enabled: true,
+      },
+      {
+        client_id: 'svc_ec',
+        client_name: 'EC JWT Client',
+        token_endpoint_auth_method: 'private_key_jwt',
+        scopes: ['mcp:call'],
+        enabled: true,
+        jwks: { keys: [ecJwk] },
+      },
+      {
+        client_id: 'svc_rsa',
+        client_name: 'RSA JWT Client',
+        token_endpoint_auth_method: 'private_key_jwt',
+        scopes: ['mcp:call'],
+        enabled: true,
+        jwks: { keys: [rsaJwk] },
+      },
+    ]
+    await writeFile(
+      join(home, 'oauth-clients.json'),
+      `${JSON.stringify({ schemaVersion: 1, version: 1, clients: clientRecords }, null, 2)}\n`,
+      { mode: 0o600 },
+    )
+
+    const ccReq = async (
+      urlBase: string,
+      body: Record<string, string>,
+      opts: { basic?: { id: string; secret: string } } = {},
+    ) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' }
+      if (opts.basic) {
+        headers.Authorization = `Basic ${Buffer.from(`${opts.basic.id}:${opts.basic.secret}`, 'utf8').toString('base64')}`
+      }
+      const res = await fetch(`${urlBase}/token`, {
+        method: 'POST',
+        headers,
+        body: new URLSearchParams(body).toString(),
+      })
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep raw text for leak assertions.
+      }
+      return { res, text, json }
+    }
+    const errorResponses: Array<{ text: string }> = []
+    const expectError = async (
+      promise: Promise<{ res: Response; text: string; json: Record<string, any> }>,
+      status: number,
+      error: string,
+    ) => {
+      const out = await promise
+      assert.equal(out.res.status, status, `expected ${status} ${error}, got ${out.res.status}: ${out.text}`)
+      assert.equal(out.json.error, error)
+      errorResponses.push({ text: out.text })
+      return out
+    }
+
+    // (1) Flag off: metadata and /token stay unchanged.
+    const offMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(offMeta.revocation_endpoint, `${base}/oauth/revoke`)
+    assert.deepEqual(offMeta.grant_types_supported, ['authorization_code'])
+    assert.deepEqual(offMeta.token_endpoint_auth_methods_supported, ['none'])
+    await expectError(
+      ccReq(base, { grant_type: 'client_credentials', resource: `${base}/mcp` }, { basic: { id: 'svc_basic', secret: secretBasic } }),
+      400,
+      'unsupported_grant_type',
+    )
+
+    // (2) Flag on: metadata advertises client_credentials and all auth methods.
+    process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED = '1'
+    const onMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.deepEqual(onMeta.grant_types_supported, ['authorization_code', 'client_credentials'])
+    assert.deepEqual(onMeta.token_endpoint_auth_methods_supported, [
+      'none',
+      'client_secret_basic',
+      'client_secret_post',
+      'private_key_jwt',
+    ])
+
+    // (3) client_secret_basic success: scoped token, TTL, no refresh token, usable on /mcp.
+    const basicToken = await ccReq(
+      base,
+      { grant_type: 'client_credentials', resource: `${base}/mcp` },
+      { basic: { id: 'svc_basic', secret: secretBasic } },
+    )
+    assert.equal(basicToken.res.status, 200, `basic client_credentials failed: ${basicToken.text}`)
+    assert.equal(basicToken.res.headers.get('cache-control'), 'no-store')
+    assert.equal(basicToken.json.token_type, 'Bearer')
+    assert.match(String(basicToken.json.access_token), /^aenv_/)
+    assert.equal(basicToken.json.scope, 'mcp:call')
+    assert.equal(basicToken.json.refresh_token, undefined)
+    assert.ok(Number(basicToken.json.expires_in) > 0 && Number(basicToken.json.expires_in) <= 3_600)
+    const basicAccess = String(basicToken.json.access_token)
+    assert.equal((await rpcToolsList(base, basicAccess)).status, 200, 'client_credentials token must open /mcp')
+
+    const adminSession = await claimOn(base, 'cc-flow-passcode')
+    const accessList = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+    assert.equal(accessList.status, 200)
+    const accessTokens = ((await accessList.json()) as { tokens: Array<{ id: string; label: string; prefix: string; scopes: string[] }> }).tokens
+    const basicRecord = accessTokens.find((record) => basicAccess.startsWith(record.prefix))
+    assert.ok(basicRecord, 'client_credentials token must be an ordinary TokenStore record')
+    assert.equal(basicRecord!.label, 'client_credentials:svc_basic')
+    assert.deepEqual(basicRecord!.scopes, ['mcp:call'])
+
+    // (4) client_secret_post, scope narrowing and default narrow scope.
+    const postToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_post',
+      client_secret: secretPost,
+      resource: `${base}/mcp`,
+      scope: 'mcp:call',
+    })
+    assert.equal(postToken.res.status, 200, `post client_credentials failed: ${postToken.text}`)
+    assert.equal(postToken.json.scope, 'mcp:call', 'requested scope must narrow the client scopes')
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_post',
+        client_secret: secretPost,
+        resource: `${base}/mcp`,
+        scope: 'admin',
+      }),
+      400,
+      'invalid_scope',
+    )
+    const defaultToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_default',
+      client_secret: secretDefault,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(defaultToken.res.status, 200, `default client failed: ${defaultToken.text}`)
+    assert.equal(defaultToken.json.scope, 'mcp:call', 'missing scopes must default to the narrow mcp:call scope')
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_default',
+        client_secret: secretDefault,
+        resource: `${base}/mcp`,
+        scope: 'admin',
+      }),
+      400,
+      'invalid_scope',
+    )
+    const explicitAdmin = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_admin',
+      client_secret: secretAdmin,
+      resource: `${base}/mcp`,
+      scope: 'admin',
+    })
+    assert.equal(explicitAdmin.res.status, 200, 'admin must work only for an entry that explicitly lists it')
+    assert.equal(explicitAdmin.json.scope, 'admin')
+
+    // (5) Wrong secret, disabled client, unknown client, missing auth and wrong resource.
+    const wrongBasic = await expectError(
+      ccReq(base, { grant_type: 'client_credentials', resource: `${base}/mcp` }, { basic: { id: 'svc_basic', secret: 'wrong-secret' } }),
+      401,
+      'invalid_client',
+    )
+    assert.match(String(wrongBasic.json.error_description), /client authentication failed/i)
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_post',
+        client_secret: 'wrong-secret',
+        resource: `${base}/mcp`,
+      }),
+      401,
+      'invalid_client',
+    )
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_disabled',
+        client_secret: secretDisabled,
+        resource: `${base}/mcp`,
+      }),
+      401,
+      'invalid_client',
+    )
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_missing',
+        client_secret: 'whatever',
+        resource: `${base}/mcp`,
+      }),
+      401,
+      'invalid_client',
+    )
+    await expectError(ccReq(base, { grant_type: 'client_credentials' }), 401, 'invalid_client')
+    await expectError(
+      ccReq(
+        base,
+        { grant_type: 'client_credentials', resource: 'https://wrong.example/mcp' },
+        { basic: { id: 'svc_basic', secret: secretBasic } },
+      ),
+      400,
+      'invalid_target',
+    )
+    await expectError(
+      ccReq(
+        base,
+        { grant_type: 'client_credentials', resource: `${base}/mcp/other` },
+        { basic: { id: 'svc_basic', secret: secretBasic } },
+      ),
+      400,
+      'invalid_target',
+    )
+
+    // (6) TTL from AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS applies to client_credentials tokens.
+    process.env.AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS = '2'
+    const ttlToken = await ccReq(
+      base,
+      { grant_type: 'client_credentials', resource: `${base}/mcp` },
+      { basic: { id: 'svc_basic', secret: secretBasic } },
+    )
+    assert.equal(ttlToken.res.status, 200)
+    assert.ok(Number(ttlToken.json.expires_in) >= 0 && Number(ttlToken.json.expires_in) <= 2)
+    const ttlAccess = String(ttlToken.json.access_token)
+    assert.equal((await rpcToolsList(base, ttlAccess)).status, 200)
+    await new Promise((resolve) => setTimeout(resolve, 2_200))
+    assert.equal((await rpcToolsList(base, ttlAccess)).status, 401, 'client_credentials token must expire after TTL')
+    delete process.env.AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS
+
+    // (7) private_key_jwt: ES256, RS256, replay, wrong aud/iss/exp/alg/key.
+    const assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+    const nowSec = () => Math.floor(Date.now() / 1000)
+    const makeAssertion = (
+      alg: 'ES256' | 'RS256' | 'none',
+      key: KeyObject | string,
+      kid: string,
+      clientId: string,
+      overrides: Record<string, unknown> = {},
+    ) =>
+      signJwt(alg, key, { kid }, {
+        iss: clientId,
+        sub: clientId,
+        aud: base,
+        jti: `jti-${randomBytes(8).toString('hex')}`,
+        iat: nowSec(),
+        exp: nowSec() + 300,
+        ...overrides,
+      })
+    const ecAssertion = makeAssertion('ES256', ecKey.privateKey, 'cc-ec-1', 'svc_ec')
+    const ecToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_ec',
+      client_assertion_type: assertionType,
+      client_assertion: ecAssertion,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(ecToken.res.status, 200, `ES256 private_key_jwt failed: ${ecToken.text}`)
+    assert.equal(ecToken.json.scope, 'mcp:call')
+    assert.equal((await rpcToolsList(base, String(ecToken.json.access_token))).status, 200)
+    await expectError(
+      ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_ec',
+        client_assertion_type: assertionType,
+        client_assertion: ecAssertion,
+        resource: `${base}/mcp`,
+      }),
+      401,
+      'invalid_client',
+    )
+    const rsaAssertion = makeAssertion('RS256', rsaKey.privateKey, 'cc-rsa-1', 'svc_rsa')
+    const rsaToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_assertion_type: assertionType,
+      client_assertion: rsaAssertion,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(rsaToken.res.status, 200, `RS256 private_key_jwt without client_id failed: ${rsaToken.text}`)
+    assert.equal(rsaToken.json.scope, 'mcp:call')
+    assert.equal(rsaToken.json.refresh_token, undefined)
+    const badAssertions = [
+      makeAssertion('ES256', ecKey.privateKey, 'cc-ec-1', 'svc_ec', { aud: 'https://wrong.example' }),
+      makeAssertion('ES256', ecKey.privateKey, 'cc-ec-1', 'svc_ec', { iss: 'svc_other' }),
+      makeAssertion('ES256', ecKey.privateKey, 'cc-ec-1', 'svc_ec', { sub: 'svc_other' }),
+      makeAssertion('ES256', ecKey.privateKey, 'cc-ec-1', 'svc_ec', { exp: nowSec() - 10 }),
+      makeAssertion('none', '', 'cc-ec-1', 'svc_ec'),
+      makeAssertion('ES256', otherEcKey.privateKey, 'cc-ec-1', 'svc_ec'),
+    ]
+    for (const assertion of badAssertions) {
+      await expectError(
+        ccReq(base, {
+          grant_type: 'client_credentials',
+          client_id: 'svc_ec',
+          client_assertion_type: assertionType,
+          client_assertion: assertion,
+          resource: `${base}/mcp`,
+        }),
+        401,
+        'invalid_client',
+      )
+    }
+
+    // (8) Revocation through /oauth/revoke and through the console TokenStore API.
+    const revokeFlowToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_post',
+      client_secret: secretPost,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(revokeFlowToken.res.status, 200)
+    const revokeAccess = String(revokeFlowToken.json.access_token)
+    const revokeRes = await fetch(`${base}/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: revokeAccess, client_id: 'svc_post' }).toString(),
+    })
+    assert.equal(revokeRes.status, 200)
+    assert.equal((await rpcToolsList(base, revokeAccess)).status, 401, '/oauth/revoke must revoke a client_credentials token')
+    const consoleToken = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_post',
+      client_secret: secretPost,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(consoleToken.res.status, 200)
+    const consoleAccess = String(consoleToken.json.access_token)
+    const refreshedList = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+    assert.equal(refreshedList.status, 200)
+    const records = ((await refreshedList.json()) as { tokens: Array<{ id: string; prefix: string }> }).tokens
+    const consoleRecord = records.find((record) => consoleAccess.startsWith(record.prefix))
+    assert.ok(consoleRecord, 'client_credentials token must appear in the console token list')
+    const consoleDelete = await fetch(`${base}/api/tokens/${consoleRecord!.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminSession}` },
+    })
+    assert.equal(consoleDelete.status, 200)
+    assert.equal((await rpcToolsList(base, consoleAccess)).status, 401, 'console revocation must revoke a client_credentials token')
+
+    // (9) No secrets or tokens in errors, clients file, state or trace; audit has the 16-char hash.
+    const allSecrets = [secretBasic, secretPost, secretDefault, secretDisabled, secretAdmin]
+    const allAssertions = [ecAssertion, rsaAssertion, ...badAssertions]
+    const allIssuedTokens = [basicAccess, String(postToken.json.access_token), String(defaultToken.json.access_token), String(explicitAdmin.json.access_token), String(ecToken.json.access_token), String(rsaToken.json.access_token), revokeAccess, consoleAccess]
+    for (const response of errorResponses) {
+      for (const secret of [...allSecrets, ...allAssertions, ...allIssuedTokens]) {
+        assert.ok(!response.text.includes(secret), 'client authentication errors must not leak secrets, assertions or tokens')
+      }
+    }
+    const clientsText = await readFile(join(home, 'oauth-clients.json'), 'utf8')
+    for (const secret of allSecrets) assert.ok(!clientsText.includes(secret), 'oauth-clients.json must not keep raw secrets')
+    const stateText = await readFile(join(home, 'oauth-state.json'), 'utf8')
+    for (const assertion of allAssertions) assert.ok(!stateText.includes(assertion), 'oauth-state.json must not keep raw assertions')
+    for (const secret of allSecrets) assert.ok(!stateText.includes(secret), 'oauth-state.json must not keep raw secrets')
+    const tracePath = join(home, 'traces', 'events.jsonl')
+    const traceText = await readFile(tracePath, 'utf8')
+    const ccEvents = traceText
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, any>)
+      .filter((event) => event.tool === 'oauth_client_credentials')
+    assert.ok(ccEvents.length > 0, 'client credentials attempts must be audited')
+    const okEvent = ccEvents.find(
+      (event) =>
+        event.meta?.result === 'ok' &&
+        event.meta?.reason === 'issued' &&
+        event.meta?.clientIdHash === hashOf('svc_basic').slice(0, 16) &&
+        event.meta?.method === 'client_secret_basic' &&
+        Array.isArray(event.meta?.scopes) &&
+        event.meta.scopes.includes('mcp:call'),
+    )
+    assert.ok(okEvent, 'successful issuance must be audited with a short client id hash')
+    assert.ok(
+      ccEvents.some((event) => event.meta?.result === 'rejected' && event.meta?.reason === 'replay'),
+      'JWT replay must be audited',
+    )
+    assert.ok(
+      ccEvents.every((event) => !event.meta?.clientIdHash || /^[0-9a-f]{16}$/.test(String(event.meta.clientIdHash))),
+      'client id audit hash must be 16 hex chars',
+    )
+    for (const event of ccEvents) {
+      const metaText = JSON.stringify(event.meta ?? {})
+      for (const clientId of ['svc_basic', 'svc_post', 'svc_default', 'svc_disabled', 'svc_admin', 'svc_ec', 'svc_rsa']) {
+        assert.ok(!metaText.includes(clientId), 'audit must use the client id hash, not the raw id')
+      }
+    }
+    for (const secret of [...allSecrets, ...allAssertions, ...allIssuedTokens]) {
+      assert.ok(!traceText.includes(secret), 'audit traces must not contain secrets, assertions or tokens')
+    }
+
+    await stopBackground()
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+
+    // (10) Two replica processes on one AGENT_ENV_HOME: issuance, revocation and JWT replay lock.
+    const replicaHome = join(home, 'replica-home')
+    await mkdir(replicaHome, { recursive: true })
+    const replicaSecret = `replica-${randomBytes(12).toString('hex')}`
+    const replicaEcKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const replicaJwk = {
+      ...(replicaEcKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'replica-ec-1',
+      use: 'sig',
+      alg: 'ES256',
+    }
+    await writeFile(
+      join(replicaHome, 'oauth-clients.json'),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        version: 1,
+        clients: [
+          {
+            client_id: 'svc_replica_secret',
+            client_name: 'Replica Secret Client',
+            token_endpoint_auth_method: 'client_secret_basic',
+            client_secret_hash: hashOf(replicaSecret),
+            scopes: ['mcp:call'],
+            enabled: true,
+          },
+          {
+            client_id: 'svc_replica_jwt',
+            client_name: 'Replica JWT Client',
+            token_endpoint_auth_method: 'private_key_jwt',
+            scopes: ['mcp:call'],
+            enabled: true,
+            jwks: { keys: [replicaJwk] },
+          },
+        ],
+      }, null, 2)}\n`,
+      { mode: 0o600 },
+    )
+    replicaA = await startReplica(replicaHome, workspace, 'cc-replica-A')
+    replicaB = await startReplica(replicaHome, workspace, 'cc-replica-B')
+    const issuedA = await ccReq(
+      replicaA.base,
+      { grant_type: 'client_credentials', resource: `${replicaA.base}/mcp` },
+      { basic: { id: 'svc_replica_secret', secret: replicaSecret } },
+    )
+    assert.equal(issuedA.res.status, 200, `replica issuance failed: ${issuedA.text}`)
+    const replicaAccess = String(issuedA.json.access_token)
+    assert.equal((await rpcToolsList(replicaA.base, replicaAccess)).status, 200)
+    assert.equal((await rpcToolsList(replicaB.base, replicaAccess)).status, 200, 'token issued by one replica must work on the other')
+    const replicaRevoke = await fetch(`${replicaB.base}/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: replicaAccess, client_id: 'svc_replica_secret' }).toString(),
+    })
+    assert.equal(replicaRevoke.status, 200)
+    assert.equal((await rpcToolsList(replicaB.base, replicaAccess)).status, 401)
+    assert.equal((await rpcToolsList(replicaA.base, replicaAccess)).status, 401, 'revocation on one replica must apply to the other')
+
+    const raceJti = `race-jti-${randomBytes(8).toString('hex')}`
+    const raceAssertion = signJwt('ES256', replicaEcKey.privateKey, { kid: 'replica-ec-1' }, {
+      iss: 'svc_replica_jwt',
+      sub: 'svc_replica_jwt',
+      aud: [replicaA.base, replicaB.base],
+      jti: raceJti,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+    })
+    const raceBody = {
+      grant_type: 'client_credentials',
+      client_assertion_type: assertionType,
+      client_assertion: raceAssertion,
+    }
+    const [raceA, raceB] = await Promise.all([ccReq(replicaA.base, raceBody), ccReq(replicaB.base, raceBody)])
+    assert.deepEqual(
+      [raceA.res.status, raceB.res.status].sort(),
+      [200, 401],
+      'one concurrent private_key_jwt assertion must succeed and the other must be rejected',
+    )
+    const raceSuccess = raceA.res.status === 200 ? raceA : raceB
+    const raceFailure = raceA.res.status === 401 ? raceA : raceB
+    assert.equal(raceFailure.json.error, 'invalid_client')
+    const raceAccess = String(raceSuccess.json.access_token)
+    assert.equal((await rpcToolsList(replicaB.base, raceAccess)).status, 200)
+    const raceReplay = await ccReq(replicaA.base, raceBody)
+    assert.equal(raceReplay.res.status, 401, 'a used client assertion jti must stay single-use across replicas')
+    assert.equal(raceReplay.json.error, 'invalid_client')
+    assert.ok(!raceFailure.text.includes(raceAssertion), 'replica errors must not leak the assertion')
+    assert.ok(!raceReplay.text.includes(raceAssertion), 'replica replay errors must not leak the assertion')
+
+    console.log('PASS OAuth client_credentials: opt-in flag, basic/post/private_key_jwt, scopes, resource, TTL, revoke, two replicas, no secret leak')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await replicaA?.kill().catch(() => null)
+    await replicaB?.kill().catch(() => null)
+    await stopBackground().catch(() => null)
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve())).catch(() => null)
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runPersistenceSuite()
 await runStateLimitsSuite()
@@ -2504,4 +3085,5 @@ await runCimdSuite()
 await runIdjagSuite()
 await runDpopSuite()
 await runLifecycleSuite()
+await runClientCredentialsSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

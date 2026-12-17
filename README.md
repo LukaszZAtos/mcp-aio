@@ -29,7 +29,7 @@ Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gem
 
 - **One server, the whole toolset.** Memory, skills, files, shell and sandbox, browser, tests, git, web, RAG, orchestration, hosting, inference and an audit trail behind a single MCP connection.
 - **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,443 tokens** for gateway against **186,101 tokens** for `full`.
-- **Safe to give an agent.** Scoped tokens, OAuth 2.1 (DCR and CIMD), optional DPoP and enterprise ID-JAG, policy gate with approvals, a boundary for untrusted content, SSRF protection and rate limits.
+- **Safe to give an agent.** Scoped tokens, OAuth 2.1 (DCR and CIMD, optional client credentials), optional DPoP and enterprise ID-JAG, policy gate with approvals, a boundary for untrusted content, SSRF protection and rate limits.
 - **Improves with use.** Usage learning ranks and pins tools that work, records failed calls by kind, suggests the next likely tool, and reports where tokens are wasted.
 - **Ready to inspect.** A console with live traces, task queues, approvals, costs, tool catalogue, event deliveries, feedback review and measured quality proof across frozen evaluation sets.
 
@@ -185,6 +185,7 @@ The console also has specialist checks such as `npm run verify:docs`, `npm run v
 
 - OAuth 2.1 with Dynamic Client Registration and Client ID Metadata Documents, explicit access-token TTL, rotating refresh tokens, family revocation on replay, and RFC 7009 revocation.
 - Optional Enterprise-Managed Authorization (ID-JAG, RFC 8693) and DPoP key binding (RFC 9449), both off by default.
+- Opt-in OAuth Client Credentials (RFC 6749 §4.4, off by default behind `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`) for machine clients in `oauth-clients.json`: secret (`client_secret_basic`/`client_secret_post`) or `private_key_jwt` auth (RFC 7523 ES256/RS256, single-use `jti`), narrow scopes (`mcp:call` by default, `admin` only when explicit), `resource` bound to `<base>/mcp`, ordinary revocable `TokenStore` tokens without refresh tokens, and audit as `oauth_client_credentials` with a 16-char client id hash and no secrets. See [console/docs/operator-runbook.md](console/docs/operator-runbook.md) section 38.
 - Scoped bearer tokens with hashed storage, per-token and per-tool rate limits, and structured authorization denials with safe remediation.
 - Untrusted external content is sanitised, marked and hashed before it reaches a model.
 - No private keys or tokens in the repository, logs or error messages.

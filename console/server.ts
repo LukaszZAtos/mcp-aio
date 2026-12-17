@@ -945,6 +945,24 @@ export async function createMcpAioApp(
       })
       await stores.traces.waitForPending()
     },
+    auditClientCredentials: async (event) => {
+      stores.traces.record({
+        sessionId: 'oauth-client-credentials',
+        agent: 'oauth',
+        kind: 'custom',
+        tool: 'oauth_client_credentials',
+        status: event.result === 'ok' ? 'ok' : 'error',
+        ...(event.reason ? { error: event.reason.slice(0, 200) } : {}),
+        meta: {
+          result: event.result,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.clientIdHash ? { clientIdHash: event.clientIdHash } : {}),
+          ...(event.method ? { method: event.method } : {}),
+          ...(event.scopes ? { scopes: event.scopes } : {}),
+        },
+      })
+      await stores.traces.waitForPending()
+    },
   })
 
   const app = express()
@@ -1428,6 +1446,7 @@ export async function createMcpAioApp(
           clientKey: oauthClientKey(req),
           baseUrl: requestBaseUrl(req),
           dpopHeader: firstHeaderValue(req.headers.dpop),
+          authorizationHeader: firstHeaderValue(req.headers.authorization),
         }),
       )
     } catch (error) {
