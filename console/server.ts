@@ -223,6 +223,8 @@ interface AuthenticatedCaller {
 interface McpExchangeState {
   scopeChallengeHeader: string | null
   approvalTriggered: boolean
+  /** R125: HTTP Retry-After in seconds when tools/call was rate limited. */
+  rateLimitRetryAfterSec: number | null
 }
 
 // Per-HTTP-exchange state read by callbacks installed once on a legacy session
@@ -1806,7 +1808,7 @@ export async function createMcpAioApp(
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
       let ensureLegacyTools: (() => number) | undefined
-      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false }
+      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false, rateLimitRetryAfterSec: null }
       // R8c: optional write idempotency key from the HTTP header.
       const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
       const idempotencyKey =
@@ -1866,6 +1868,13 @@ export async function createMcpAioApp(
           // R8c: idempotency key (HTTP header) and stable caller identity.
           idempotencyKey,
           callerId: resilienceCallerId,
+          // R125: surface the tools/call limit as HTTP 429 + Retry-After. The
+          // callback reads the per-exchange state, so a cached legacy session
+          // reports the limit on the request that actually hit it.
+          onRateLimited: (info) => {
+            const current = mcpExchangeStorage.getStore() ?? exchange
+            current.rateLimitRetryAfterSec = Math.max(current.rateLimitRetryAfterSec ?? 0, info.retryAfterSeconds)
+          },
           skipToolsDigest,
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
@@ -2104,7 +2113,10 @@ export async function createMcpAioApp(
           ),
         )
       }
-      res.status(exchange.scopeChallengeHeader ? 403 : webRes.status)
+      if (exchange.rateLimitRetryAfterSec !== null) {
+        res.setHeader('Retry-After', String(exchange.rateLimitRetryAfterSec))
+      }
+      res.status(exchange.scopeChallengeHeader ? 403 : exchange.rateLimitRetryAfterSec !== null ? 429 : webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })

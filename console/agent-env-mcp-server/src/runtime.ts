@@ -24,6 +24,8 @@ import {
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
 import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
+import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-rate-limit.js'
+import { writeLog } from './lib/structured-log.js'
 import { nearestFieldName } from './lib/tool-name-match.js'
 import { usageQueryClass } from './tools/tool-search.js'
 import { otelConfigFrom } from './lib/otel.js'
@@ -2550,6 +2552,14 @@ export function buildMcpServerInstance(
     callerId?: string | null
     /** Skip the tools digest on requests that never serialize capabilities. */
     skipToolsDigest?: boolean
+    /** R125: called when tools/call is refused by the rate limiter (HTTP Retry-After). */
+    onRateLimited?: (info: {
+      tool: string
+      tokenRef: string
+      retryAfterMs: number
+      retryAfterSeconds: number
+      scope: 'token' | 'tool'
+    }) => void
     /** Reuse the registered tool catalog across HTTP requests (console path). */
     cacheRegistrations?: boolean
     /** R12: a tools/call only needs the requested tool registered on the SDK server. */
@@ -3361,6 +3371,87 @@ export function buildMcpServerInstance(
   server.server.use('tools/call', async (request, ctx, next) => {
     const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
     const name = typeof params.name === 'string' ? params.name : null
+    // R125 (L2): token bucket per token and per (token, tool), before read-only,
+    // authorization and paid preflight. A refused call runs no handler and
+    // spends no paid budget; the denial uses the R114 envelope.
+    if (name) {
+      const rateTokenKey =
+        options?.mrtr?.tokenId ??
+        mcpRequestStateStorage.getStore()?.callerId ??
+        options?.callerId ??
+        options?.sessionId ??
+        'anonymous'
+      const rateDecision = checkProcessToolsRateLimit(rateTokenKey, name)
+      if (!rateDecision.allowed) {
+        const retryAfterMs = rateDecision.retryAfterMs
+        const retryAfterSeconds = rateDecision.retryAfterSeconds
+        const tokenRef = toolRateLimitTokenRef(rateTokenKey)
+        const hint = `Wait ${retryAfterSeconds} second(s) before calling "${name}" again, or use another tool.`
+        const denial = makeAuthorizationDenial({
+          code: 'RATE_LIMITED',
+          reason: 'rate_limited',
+          requestable: false,
+          retryable: true,
+          approvable: false,
+          legacyCode: 'RATE_LIMITED',
+          retryAfterMs,
+          retryAfterSeconds,
+          remediation: { hint, command: null, url: null },
+        })
+        const refusal = attachAuthorizationDenial(
+          failCode(
+            'RATE_LIMITED',
+            `Too Many Requests: rate limit exceeded for tool "${name}". Retry after ${retryAfterSeconds} seconds.`,
+            hint,
+          ),
+          denial,
+        )
+        stores.traces.record({
+          sessionId,
+          agent,
+          kind: 'tool',
+          tool: name,
+          status: 'error',
+          durationMs: 0,
+          error: 'RATE_LIMITED',
+          outputChars: 0,
+          outputBytes: 0,
+          tokens: 0,
+          resultTokens: 0,
+          tokensMeasured: false,
+          tokenizer: 'none',
+          tokenizerVersion: 'none',
+          tokenEstimateReason: 'call refused by tools/call rate limit before execution; no payload was measured',
+          profile: traceProfile,
+          meta: {
+            rateLimit: {
+              result: 'denied',
+              tool: name,
+              tokenRef,
+              retryAfterMs,
+              retryAfterSeconds,
+              scope: rateDecision.scope,
+            },
+          },
+        })
+        writeLog({
+          level: 'warning',
+          msg: `tools/call rate limit: tool=${name} token=${tokenRef} result=RATE_LIMITED retryAfter=${retryAfterSeconds}s`,
+          method: 'tools/call',
+          tool: name,
+          durationMs: 0,
+          status: 'error',
+        })
+        options?.onRateLimited?.({
+          tool: name,
+          tokenRef,
+          retryAfterMs,
+          retryAfterSeconds,
+          scope: rateDecision.scope ?? 'token',
+        })
+        return refusal
+      }
+    }
     if (name && readOnlyRefusals.has(name)) {
       const hint = readOnlyRefusals.get(name) ?? ''
       return attachAuthorizationDenial(

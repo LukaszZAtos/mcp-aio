@@ -31,6 +31,7 @@ export type AuthorizationDenialCode =
   | 'APPROVAL_NOT_FOUND'
   | 'POLICY_DENIED'
   | 'POLICY_APPROVAL_REQUIRED'
+  | 'RATE_LIMITED'
 
 export type AuthorizationDenialStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'expired' | 'consumed'
 
@@ -48,6 +49,9 @@ export interface AuthorizationDenial {
   paramsDigest: string | null
   status: AuthorizationDenialStatus
   legacyCode: string | null
+  /** R125: present on RATE_LIMITED denials, in milliseconds and whole seconds. */
+  retryAfterMs?: number
+  retryAfterSeconds?: number
   remediation: {
     hint: string | null
     command: string | null
@@ -68,6 +72,8 @@ export interface AuthorizationDenialInput {
   paramsDigest?: string | null
   status?: AuthorizationDenialStatus
   legacyCode?: string | null
+  retryAfterMs?: number
+  retryAfterSeconds?: number
   remediation?: { hint?: string | null; command?: string | null; url?: string | null }
 }
 
@@ -86,6 +92,8 @@ export function makeAuthorizationDenial(input: AuthorizationDenialInput): Author
     paramsDigest: input.paramsDigest ?? null,
     status: input.status ?? 'none',
     legacyCode: input.legacyCode ?? null,
+    ...(typeof input.retryAfterMs === 'number' ? { retryAfterMs: input.retryAfterMs } : {}),
+    ...(typeof input.retryAfterSeconds === 'number' ? { retryAfterSeconds: input.retryAfterSeconds } : {}),
     remediation: {
       hint: input.remediation?.hint ?? null,
       command: input.remediation?.command ?? null,

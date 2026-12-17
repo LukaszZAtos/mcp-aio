@@ -3397,3 +3397,73 @@ Skrót `Ctrl+K` (na Macu `Cmd+K`) otwiera jedno okno wyszukiwania nad całą kon
 - **Napisy.** Wszystkie nowe klucze `palette.*` są w sześciu katalogach (`i18n-base.json` i `part-99-palette.json` dla DE, ES, UK, FR); `i18n-build` raportuje 6 306 kluczy i 0 luk.
 - **Testy i zrzuty.** `console/tests/command-palette.test.ts` sprawdza skrót `Ctrl+K`/`Cmd+K`, `Escape`, grupowanie i filtrowanie tras oraz narzędzi, wybór strzałkami i `Enter` (trasa, narzędzie, wywołanie — właściwy adres i identyfikator), brak trafień z dwiema podpowiedziami oraz powrót fokusa. Zrzuty okna z wynikami (EN, 1440 px i PL, 375 px) są publikowane jako artefakt CI w `docs/proof-i18n/shots/` (katalog generowany, poza repozytorium).
 
+
+## 47. Rate limiting wywołań narzędzi (R125, L2)
+
+`tools/call` ma limiter token bucket w pamięci procesu: osobny koszyk na token
+(globalny limit wywołań) i osobny na parę `(token, narzędzie)`. Klucz zawiera
+id tokenu albo skrót poświadczenia — nigdy surowy token. Limiter działa przed
+`readOnly`, autoryzacją i preflightem płatnych wywołań, więc odmowa nie uruchamia
+handlera, nic nie zapisuje i nie zużywa budżetu płatnego wywołania. `tools/list`
+i `resources/read` nie przechodzą przez ten limiter. Limity OAuth, feedbacku i
+eventów zostają bez zmian.
+
+### Zmienne środowiskowe
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED` | `1` | Włącznik limitera `tools/call`; `0`, `false`, `off` albo `no` wyłącza go całkowicie. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_BURST` | `600` | Maksymalny rozmiar koszyka (burst) dla tokenu i dla pary `(token, narzędzie)`. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE` | `1200` | Uzupełnianie koszyka tokenu: wywołania na minutę. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE` | `300` | Uzupełnianie koszyka pary `(token, narzędzie)`: wywołania na minutę. |
+
+Pojemność koszyka to `min(BURST, rate)` dla danego koszyka, więc niski limit na
+minutę nie jest obchodzony dużym burstem. Niepoprawne lub niedodatnie wartości
+wracają do domyślnych. Koszyki są ulotne (stan w pamięci procesu): wpis
+bezczynny dłużej niż 10 minut jest usuwany przy sprawdzeniu, a mapa ma twardy
+limit 10 000 wpisów (najstarsze są usuwane). Restart procesu zeruje liczniki.
+
+### Zachowanie po przekroczeniu
+
+- Odpowiedź HTTP ma status `429` i nagłówek `Retry-After` z liczbą całkowitą
+  sekund (`>= 1`) wyliczoną z czasu do uzupełnienia brakującego żetonu.
+- Wynik narzędzia ma `isError: true` i kopertę odmowy R114: `code:
+  "RATE_LIMITED"`, `reason: "rate_limited"`, `retryable: true`, `requestable:
+  false`, `approvable: false`, `retryAfterMs` i `retryAfterSeconds`. Ta sama
+  koperta jest w `structuredContent` i w `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`;
+  tekst wyniku ma `code: "RATE_LIMITED"`.
+- Odmowa nie zużywa żetonu z koszyka, nie uruchamia handlera i nie tworzy
+  pokwitowania płatnego wywołania. Komunikat nie zawiera surowego tokenu ani
+  listy dozwolonych wartości.
+
+Przykład nagłówków i fragmentu odpowiedzi:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 60
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":125,"result":{"isError":true,"structuredContent":{"version":1,"code":"RATE_LIMITED","reason":"rate_limited","retryable":true,"retryAfterMs":60000,"retryAfterSeconds":60}}}
+```
+
+### Audyt bez sekretów
+
+Każda odmowa dopisuje zdarzenie do `TraceStore` (`kind: "tool"`, `tool`,
+`status: "error"`, `error: "RATE_LIMITED"`) z `meta.rateLimit` zawierającym
+`result: "denied"`, `tool`, `tokenRef` (id tokenu albo skrót `tok_…`),
+`retryAfterMs`, `retryAfterSeconds` i `scope` (`token` albo `tool`). Argumenty,
+token i sekrety nie trafiają do zdarzenia. Strukturalny log na stderr ma
+poziom `warning` i również tylko `tokenRef`, narzędzie oraz wynik.
+
+### Testy
+
+- Jednostkowy test limitera (czas podstawiony): granica, odmowa bez zużycia,
+  `Retry-After`, osobne koszyki tokenów i narzędzi, TTL/sprzątanie, limit
+  rozmiaru i wyłącznik.
+- Test HTTP w `console/tests/execution-security.test.ts`: `429` +
+  `Retry-After`, koperta `RATE_LIMITED` w `structuredContent`/`_meta`, osobne
+  koszyki dla tokenów i narzędzi, `tools/list` i `resources/read` bez limitu,
+  audyt w trace i wyłącznik.
+- Test płatnego wywołania w `console/tests/token-budget.test.ts`: wywołanie
+  odrzucone przez limiter nie tworzy pokwitowania i nie zapisuje danych, więc
+  budżet płatny zostaje bez zmian.

@@ -40,6 +40,11 @@ import {
 } from '../agent-env-mcp-server/src/lib/untrusted.js'
 import { registerGuardedResource } from '../agent-env-mcp-server/src/resources.js'
 import { AUTHORIZATION_DENIAL_META_KEY } from '../agent-env-mcp-server/src/lib/authorization-denial.js'
+import {
+  ToolRateLimiter,
+  resetProcessToolRateLimiter,
+  toolRateLimitSettingsFromEnv,
+} from '../agent-env-mcp-server/src/lib/tool-rate-limit.js'
 import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
 
 const MODERN = '2026-07-28'
@@ -1357,6 +1362,279 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
   console.log('PASS R114: denial classes, OOB pending/approve/retry/reject/reuse/expiry, token isolation, switch off')
 }
 
+function testR125RateLimiterPure(): void {
+  const t0 = 1_000_000
+
+  // Boundary, refusal without spending, retry time and refill.
+  const boundary = new ToolRateLimiter({
+    enabled: true,
+    burst: 1,
+    perMinute: 60,
+    perToolPerMinute: 60,
+    ttlMs: 1_000,
+    maxBuckets: 10,
+  })
+  assert.equal(boundary.check('tok_aaaaaaaaaaaaaaaa', 'memory_list', t0).allowed, true, 'first call is at the boundary')
+  const denied = boundary.check('tok_aaaaaaaaaaaaaaaa', 'memory_list', t0)
+  assert.equal(denied.allowed, false, 'call over the boundary is refused')
+  assert.equal(denied.retryAfterMs, 1_000, 'one minute refill gives a one-second wait')
+  assert.equal(denied.retryAfterSeconds, 1)
+  assert.equal(boundary.check('tok_aaaaaaaaaaaaaaaa', 'memory_list', t0 + 999).allowed, false, 'still refused before refill')
+  assert.equal(boundary.check('tok_aaaaaaaaaaaaaaaa', 'memory_list', t0 + 1_000).allowed, true, 'allowed again after refill')
+
+  // Separate buckets: per-tool and per-token isolation, no spend on refusal.
+  const separate = new ToolRateLimiter({
+    enabled: true,
+    burst: 10,
+    perMinute: 120,
+    perToolPerMinute: 1,
+    ttlMs: 1_000,
+    maxBuckets: 10,
+  })
+  assert.equal(separate.check('tok_aaaaaaaaaaaaaaaa', 'tool_x', t0).allowed, true)
+  const toolDenied = separate.check('tok_aaaaaaaaaaaaaaaa', 'tool_x', t0)
+  assert.equal(toolDenied.allowed, false, 'second call to the same tool is refused')
+  assert.equal(toolDenied.scope, 'tool')
+  assert.equal(separate.check('tok_aaaaaaaaaaaaaaaa', 'tool_y', t0).allowed, true, 'another tool has its own bucket')
+  assert.equal(separate.check('tok_bbbbbbbbbbbbbbbb', 'tool_x', t0).allowed, true, 'another token has its own buckets')
+  assert.equal(separate.prune(t0 + 1_001), 5, 'idle buckets expire after TTL')
+  assert.equal(separate.size(), 0, 'prune removes every idle bucket')
+
+  // Global per-token bucket and size cap.
+  const capped = new ToolRateLimiter({
+    enabled: true,
+    burst: 10,
+    perMinute: 2,
+    perToolPerMinute: 120,
+    ttlMs: 60_000,
+    maxBuckets: 10,
+  })
+  assert.equal(capped.check('tok_aaaaaaaaaaaaaaaa', 'tool_x', t0).allowed, true)
+  assert.equal(capped.check('tok_aaaaaaaaaaaaaaaa', 'tool_y', t0).allowed, true)
+  const tokenDenied = capped.check('tok_aaaaaaaaaaaaaaaa', 'tool_z', t0)
+  assert.equal(tokenDenied.allowed, false, 'third call for the token is over the per-minute cap')
+  assert.equal(tokenDenied.scope, 'token')
+  const sizeCap = new ToolRateLimiter({
+    enabled: true,
+    burst: 10,
+    perMinute: 120,
+    perToolPerMinute: 120,
+    ttlMs: 60_000,
+    maxBuckets: 2,
+  })
+  for (const suffix of ['cccccccccccccccc', 'dddddddddddddddd', 'eeeeeeeeeeeeeeee']) {
+    sizeCap.check(`tok_${suffix}`, 'tool_x', t0)
+  }
+  assert.ok(sizeCap.size() <= 2, 'the bucket map never exceeds maxBuckets')
+
+  // Off switch.
+  const disabled = new ToolRateLimiter({
+    enabled: false,
+    burst: 1,
+    perMinute: 1,
+    perToolPerMinute: 1,
+    ttlMs: 1_000,
+    maxBuckets: 10,
+  })
+  for (let index = 0; index < 5; index += 1) {
+    assert.equal(disabled.check('tok_aaaaaaaaaaaaaaaa', 'tool_x', t0).allowed, true, 'disabled limiter allows every call')
+  }
+  const parsed = toolRateLimitSettingsFromEnv({
+    AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
+    AGENT_ENV_TOOLS_RATE_LIMIT_BURST: '5',
+    AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE: '60',
+    AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE: '10',
+  } as NodeJS.ProcessEnv)
+  assert.deepEqual(parsed, { enabled: false, burst: 5, perMinute: 60, perToolPerMinute: 10, ttlMs: 600_000, maxBuckets: 10_000 })
+  const defaults = toolRateLimitSettingsFromEnv({} as NodeJS.ProcessEnv)
+  assert.equal(defaults.enabled, true, 'the limiter is enabled by default')
+  console.log('PASS R125 limiter: boundary, retry time, per-token/per-tool buckets, TTL, cap, off switch')
+}
+
+async function testR125ToolsRateLimitHttp(): Promise<void> {
+  const envKeys = [
+    'AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED',
+    'AGENT_ENV_TOOLS_RATE_LIMIT_BURST',
+    'AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE',
+    'AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE',
+  ] as const
+  const saved = new Map<string, string | undefined>(envKeys.map((key) => [key, process.env[key]]))
+  const setRateEnv = (enabled: string, burst: string, perMinute: string, perTool: string): void => {
+    process.env.AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED = enabled
+    process.env.AGENT_ENV_TOOLS_RATE_LIMIT_BURST = burst
+    process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE = perMinute
+    process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE = perTool
+    resetProcessToolRateLimiter()
+  }
+  const home = join('/tmp', `exec-sec-r125-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  setRateEnv('1', '2', '120', '1')
+  const app = await startApp(testConfig(home, workspace))
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const mint = async (label: string): Promise<string> => {
+      const res = await fetch(`${app.base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ label, role: 'agent', scopes: ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'] }),
+      })
+      assert.equal(res.status, 201, `token ${label} must be minted`)
+      return ((await res.json()) as { token: string }).token
+    }
+    const tokenA = await mint('r125-a')
+    const tokenB = await mint('r125-b')
+    const tokenC = await mint('r125-c')
+    const call = async (
+      token: string,
+      method: string,
+      params: Record<string, unknown>,
+      toolName?: string,
+    ): Promise<{ status: number; headers: Headers; payload: Record<string, any>; result: Record<string, any>; text: string }> => {
+      const modern = method === 'tools/call'
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        ...(modern ? { 'MCP-Protocol-Version': MODERN, 'Mcp-Method': method } : {}),
+        ...(toolName ? { 'Mcp-Name': toolName } : {}),
+      }
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 125,
+          method,
+          params: modern
+            ? {
+                ...params,
+                _meta: {
+                  'io.modelcontextprotocol/protocolVersion': MODERN,
+                  'io.modelcontextprotocol/clientInfo': { name: 'r125-test', version: '1.0.0' },
+                  'io.modelcontextprotocol/clientCapabilities': {},
+                },
+              }
+            : params,
+        }),
+      })
+      const raw = await res.text()
+      const payload = payloadOf(res.headers.get('content-type') ?? '', raw) as Record<string, any>
+      return { status: res.status, headers: res.headers, payload, result: (payload.result ?? {}) as Record<string, any>, text: resultText(payload) }
+    }
+
+    // Token A, tool 1: first call is in the boundary, second is over the
+    // per-tool bucket and gets 429 + Retry-After + the R114 denial envelope.
+    const firstList = await call(tokenA, 'tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    assert.equal(firstList.status, 200, `first tools/call must pass: ${firstList.text}`)
+    const limited = await call(tokenA, 'tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    assert.equal(limited.status, 429, 'tools/call over the limit must answer 429')
+    const retryHeader = limited.headers.get('retry-after')
+    assert.ok(retryHeader && /^\d+$/.test(retryHeader), 'Retry-After must be a whole number of seconds')
+    const retrySeconds = Number(retryHeader)
+    assert.ok(retrySeconds >= 1, 'Retry-After must be at least one second')
+    const envelope = limited.result.structuredContent as Record<string, any>
+    assert.ok(envelope && typeof envelope === 'object', `missing denial envelope: ${JSON.stringify(limited.payload)}`)
+    assert.equal(envelope.code, 'RATE_LIMITED')
+    assert.equal(envelope.reason, 'rate_limited')
+    assert.equal(envelope.retryable, true)
+    assert.equal(envelope.requestable, false)
+    assert.equal(envelope.retryAfterSeconds, retrySeconds)
+    assert.ok(Number(envelope.retryAfterMs) >= 1, 'the envelope carries retryAfterMs')
+    assert.deepEqual(limited.result._meta?.[AUTHORIZATION_DENIAL_META_KEY], envelope, 'structuredContent and _meta carry the same rate denial')
+    assert.equal(JSON.parse(limited.text).code, 'RATE_LIMITED', 'the text body keeps the stable code')
+    const serialized = JSON.stringify(limited.payload)
+    assert.equal(serialized.includes(tokenA), false, 'the refusal must not leak the raw token')
+
+    // Token A, tool 2: a different tool has its own bucket and still runs.
+    const allowedSet = await call(tokenA, 'tools/call', { name: 'memory_set', arguments: { key: 'r125/allowed', value: 'ok' } }, 'memory_set')
+    assert.equal(allowedSet.status, 200, `another tool must pass until the token bucket fills: ${allowedSet.text}`)
+    const blockedSet = await call(tokenA, 'tools/call', { name: 'memory_set', arguments: { key: 'r125/blocked', value: 'no' } }, 'memory_set')
+    assert.equal(blockedSet.status, 429, 'the same tool is limited for this token')
+    assert.equal(blockedSet.result.structuredContent?.code, 'RATE_LIMITED')
+    assert.equal(blockedSet.result.isError, true)
+
+    // Token B has fresh buckets and is not blocked by token A.
+    const otherTokenList = await call(tokenB, 'tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    assert.equal(otherTokenList.status, 200, 'token B must not be blocked by token A')
+    const otherTokenGet = await call(tokenB, 'tools/call', { name: 'memory_get', arguments: { key: 'r125/allowed' } }, 'memory_get')
+    assert.equal(otherTokenGet.status, 200, 'token B can read the allowed note')
+    assert.match(otherTokenGet.text, /ok/, 'the allowed note kept its value')
+    const blockedGet = await call(tokenC, 'tools/call', { name: 'memory_get', arguments: { key: 'r125/blocked' } }, 'memory_get')
+    assert.equal(blockedGet.result.isError, true, 'the rate-limited memory_set must not execute')
+    assert.equal(blockedGet.result.structuredContent, undefined, 'the missing note is an ordinary tool error, not a rate denial')
+
+    // tools/list and resources/read do not use the tools/call limiter.
+    for (let index = 0; index < 4; index += 1) {
+      const listed = await call(tokenA, 'tools/list', {}, undefined)
+      assert.equal(listed.status, 200, 'tools/list must stay unlimited after the token limit')
+      assert.ok(Array.isArray(listed.result.tools) && listed.result.tools.length > 0)
+    }
+    const resource = await call(tokenA, 'resources/read', { uri: 'agentenv://memory/r125%2Fallowed' }, undefined)
+    assert.notEqual(resource.status, 429, 'resources/read must not be rate limited')
+    assert.equal(JSON.stringify(resource.payload).includes('RATE_LIMITED'), false, 'resources/read is outside the limiter')
+    const readRaw = await fetch(`${app.base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${tokenA}`,
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': 'resources/read',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 126,
+        method: 'resources/read',
+        params: {
+          uri: 'agentenv://memory/r125%2Fallowed',
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': MODERN,
+            'io.modelcontextprotocol/clientInfo': { name: 'r125-test', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    })
+    await readRaw.text()
+    assert.notEqual(readRaw.status, 429, 'resources/read with modern headers must stay unlimited')
+
+    // Audit trace: token id/hash, tool and result, without secrets.
+    let rateEvent: Record<string, any> | undefined
+    for (let attempt = 0; attempt < 20 && !rateEvent; attempt += 1) {
+      const res = await fetch(`${app.base}/api/traces?tool=memory_list&limit=50`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { events?: Array<Record<string, any>> }
+      rateEvent = (body.events ?? []).find((event) => event.error === 'RATE_LIMITED')
+      if (!rateEvent) await new Promise((done) => setTimeout(done, 50))
+    }
+    assert.ok(rateEvent, 'a rate-limit denial must be recorded in the trace')
+    assert.equal(rateEvent?.meta?.rateLimit?.result, 'denied')
+    assert.equal(rateEvent?.meta?.rateLimit?.tool, 'memory_list')
+    assert.match(String(rateEvent?.meta?.rateLimit?.tokenRef ?? ''), /^tok_[a-f0-9]+$/, 'the audit uses the token id or a hash')
+    assert.equal(JSON.stringify(rateEvent).includes(tokenA), false, 'the trace must not contain the raw token')
+
+    // Off switch: even the exhausted token can call again.
+    setRateEnv('0', '2', '120', '1')
+    for (let index = 0; index < 3; index += 1) {
+      const off = await call(tokenA, 'tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+      assert.equal(off.status, 200, 'AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED=0 disables the limiter')
+    }
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    resetProcessToolRateLimiter()
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+  console.log('PASS R125 tools/call rate limit: 429 + Retry-After, envelope, token/tool buckets, tools/list and resources/read, audit, off switch')
+}
+
 async function main(): Promise<void> {
   testDigestPure()
   testUntrustedCorpus()
@@ -1377,6 +1655,8 @@ async function main(): Promise<void> {
   }
   await testReadOnly()
   await testR114AuthorizationDenialsAndOob()
+  testR125RateLimiterPure()
+  await testR125ToolsRateLimitHttp()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

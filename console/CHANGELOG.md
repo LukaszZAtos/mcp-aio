@@ -5,6 +5,34 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Rate limiting of `tools/call` per token and per tool (R125, L2)
+
+Added an in-process token-bucket limiter for MCP `tools/call`. Each token has a
+global bucket and each `(token, tool)` pair has its own bucket; the key uses the
+token id or a short credential hash, never a raw token. The limiter is on by
+default with safe values and four switches:
+`AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED=1`,
+`AGENT_ENV_TOOLS_RATE_LIMIT_BURST=600`,
+`AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE=1200` and
+`AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE=300`; a bucket capacity is capped
+by both the burst and its per-minute rate. Idle buckets expire after 10 minutes
+and the map is capped at 10,000 entries. A call over the limit returns HTTP 429
+with `Retry-After` in whole seconds and the R114 denial envelope
+(`code: "RATE_LIMITED"`, `reason: "rate_limited"`, `retryable: true`,
+`retryAfterMs`, `retryAfterSeconds`) in both `structuredContent` and `_meta`,
+with `isError: true` and the stable code in the text body. The limiter runs
+before read-only, authorization and paid preflight, so no handler runs and no
+paid budget is spent; a refused call also consumes no bucket token. `tools/list`
+and `resources/read` are outside the limiter, and OAuth, feedback and event
+limits stay unchanged. Denials write a trace event with `error: "RATE_LIMITED"`
+and `meta.rateLimit` (tool, token id or hash, retry time, scope, result), never
+arguments or secrets, plus a warning structured log. `OAuth` and existing
+limits are untouched. Covered by the limiter unit test and HTTP test in
+`tests/execution-security.test.ts` and the paid-budget test in
+`tests/token-budget.test.ts`; no new suite (88). Version stays 0.1.72, tools
+378/52, ranking and R78 limits unchanged. `/api/health` has no counters, so no
+health field was added.
+
 ### Per-caller usage learning and ranking stability (R127)
 
 Added `AGENT_ENV_USAGE_LEARNING_SCOPE=global|caller` (default `global`, no

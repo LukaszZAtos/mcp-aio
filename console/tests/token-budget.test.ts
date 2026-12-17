@@ -22,6 +22,7 @@ import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 import { parsePaidToolCatalog, paidPriceFor, priceMetadata } from '../agent-env-mcp-server/src/paid/catalog.js'
 import { PaidConsentStore } from '../agent-env-mcp-server/src/paid/consents.js'
+import { resetProcessToolRateLimiter } from '../agent-env-mcp-server/src/lib/tool-rate-limit.js'
 import { executePaidCall, PaidReceiptStore } from '../agent-env-mcp-server/src/paid/guard.js'
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
 import { computeParamsHash, extractToolTarget } from '../agent-env-mcp-server/src/store/policies.js'
@@ -909,6 +910,73 @@ async function main(): Promise<void> {
           assert.equal(reply.isError, false, `unpaid tool must work with switch off: ${reply.text}`)
         } finally {
           await offServer.close()
+        }
+      }
+      // 6g. R125: a call refused by the tools/call rate limiter never reaches
+      //     paid preflight, so it creates no receipt and spends no budget.
+      {
+        const rateKeys = [
+          'AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED',
+          'AGENT_ENV_TOOLS_RATE_LIMIT_BURST',
+          'AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE',
+          'AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE',
+        ] as const
+        const savedRate = new Map<string, string | undefined>(rateKeys.map((key) => [key, process.env[key]]))
+        const sessionId = 'paid-rate-limit'
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED = '1'
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_BURST = '1'
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE = '120'
+        process.env.AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE = '120'
+        resetProcessToolRateLimiter()
+        const server = await openServer(home, sessionId, 'full', testConfig(home, paidConfig))
+        try {
+          const firstArgs = { key: 'paid/rate-1', value: 'charged-once' }
+          const firstHash = computeParamsHash('memory_set', extractToolTarget('memory_set', firstArgs), firstArgs)
+          await consents.grant({
+            tool: 'memory_set',
+            amount: 0.05,
+            currency: 'USD',
+            paramsHash: firstHash,
+            caller: sessionId,
+            grantedBy: 'operator',
+            ttlMs: 60_000,
+          })
+          const first = await server.call('memory_set', firstArgs)
+          assert.equal(first.isError, false, `the first paid call must run: ${first.text}`)
+
+          const receiptsStore = new PaidReceiptStore(paidConfig.paidReceiptsFile!)
+          const receiptsBefore = (await receiptsStore.all()).receipts
+          const paidBefore = receiptsBefore.filter((row) => row.result === 'paid').length
+          const memoryBefore = await server.stores.memory.list()
+          const second = await server.call('memory_set', { key: 'paid/rate-2', value: 'must-not-charge' })
+          assert.equal(second.isError, true)
+          assert.equal(second.raw.structuredContent?.code, 'RATE_LIMITED')
+          assert.equal(second.json.code, 'RATE_LIMITED')
+          const receiptsAfter = (await receiptsStore.all()).receipts
+          assert.equal(receiptsAfter.length, receiptsBefore.length, 'a rate-limited paid call must not add a receipt')
+          assert.equal(receiptsAfter.filter((row) => row.result === 'paid').length, paidBefore, 'the rate-limited call did not charge the budget again')
+          const memoryAfter = await server.stores.memory.list()
+          assert.equal(memoryAfter.length, memoryBefore.length, 'the rate-limited paid call must not run the handler')
+          assert.equal(memoryAfter.some((m) => m.key === 'paid/rate-2'), false)
+
+          await server.stores.traces.waitForPending()
+          const rateEvents = await server.stores.traces.read({ sessionId, tool: 'memory_set' })
+          const rateEvent = rateEvents.find((event) => event.error === 'RATE_LIMITED')
+          assert.ok(rateEvent, 'the rate-limit denial must be in the trace')
+          const rateMeta = (rateEvent!.meta as Record<string, any> | undefined)?.rateLimit as Record<string, any> | undefined
+          assert.equal(rateMeta?.result, 'denied')
+          assert.equal(rateMeta?.tool, 'memory_set')
+          assert.match(String(rateMeta?.tokenRef ?? ''), /^tok_[a-f0-9]+$/)
+          assert.notEqual(rateMeta?.tokenRef, sessionId, 'the audit stores a token ref, not the raw caller key')
+          assert.equal(JSON.stringify(rateMeta).includes(sessionId), false, 'the rate-limit meta must not carry the raw caller key')
+        } finally {
+          await server.close()
+          for (const key of rateKeys) {
+            const value = savedRate.get(key)
+            if (value === undefined) delete process.env[key]
+            else process.env[key] = value
+          }
+          resetProcessToolRateLimiter()
         }
       }
     }
