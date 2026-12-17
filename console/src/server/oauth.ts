@@ -85,6 +85,8 @@ interface PendingAuthorization {
   codeChallengeMethod: 'S256'
   expiresAt: number
   sessionHash: string | null
+  /** R145: issuer (public base) that created this request, for RFC 9207 iss. */
+  issuer?: string
 }
 
 interface AuthorizationCode {
@@ -120,6 +122,13 @@ interface RefreshTokenRecord {
   expiresAt: number
   usedAt: number | null
   revokedAt: number | null
+  /** R145: optional DPoP key thumbprint (jkt) binding, inherited across rotation. */
+  dpopJkt?: string | null
+}
+
+interface TokenDpop {
+  jkt: string
+  jti: string
 }
 
 interface OAuthState {
@@ -405,6 +414,7 @@ function normalizePending(raw: unknown): PendingAuthorization | null {
     codeChallengeMethod: 'S256',
     expiresAt: raw.expiresAt,
     sessionHash: typeof raw.sessionHash === 'string' ? raw.sessionHash : null,
+    ...(typeof raw.issuer === 'string' && raw.issuer ? { issuer: raw.issuer } : {}),
   }
 }
 
@@ -459,6 +469,7 @@ function normalizeRefreshToken(raw: unknown): RefreshTokenRecord | null {
     expiresAt: raw.expiresAt,
     usedAt: typeof raw.usedAt === 'number' && Number.isFinite(raw.usedAt) ? raw.usedAt : null,
     revokedAt: typeof raw.revokedAt === 'number' && Number.isFinite(raw.revokedAt) ? raw.revokedAt : null,
+    ...(typeof raw.dpopJkt === 'string' && raw.dpopJkt.length > 0 ? { dpopJkt: raw.dpopJkt } : {}),
   }
 }
 
@@ -799,6 +810,70 @@ export class OAuthService {
     }
   }
 
+  private async auditDpopEvent(result: 'ok' | 'rejected', reason: string, jkt?: string): Promise<void> {
+    try {
+      await this.options.auditDpop?.({
+        result,
+        reason,
+        ...(jkt ? { jkt: sha256(jkt).slice(0, 16) } : {}),
+      })
+    } catch {
+      // Auditing must never change the response.
+    }
+  }
+
+  /**
+   * R145: shared DPoP check for every token grant. With DPoP disabled the
+   * header is ignored (old Bearer behavior). With it enabled, a proof binds
+   * the issued token to its key; a missing proof is allowed unless REQUIRED=1
+   * or the grant is already bound (force). Only safe reasons are returned.
+   */
+  private async checkTokenDpop(
+    input: { baseUrl?: string; dpopHeader?: string | null },
+    force = false,
+  ): Promise<{ ok: true; dpop: TokenDpop | null; description?: undefined } | { ok: false; reason: string; description: string }> {
+    const enabled = dpopEnabled()
+    if (!enabled && !force) return { ok: true, dpop: null }
+    const proof = typeof input.dpopHeader === 'string' ? input.dpopHeader.trim() : ''
+    if (!proof) {
+      if (force || dpopRequired()) {
+        await this.auditDpopEvent('rejected', 'missing_proof')
+        return { ok: false, reason: 'missing_proof', description: 'A DPoP proof is required for this token request.' }
+      }
+      return { ok: true, dpop: null }
+    }
+    try {
+      const base = stripTrailingSlash(input.baseUrl ?? '')
+      const validated = validateDpopProof(proof, {
+        method: 'POST',
+        url: `${base}/token`,
+        nowMs: this.now(),
+      })
+      return { ok: true, dpop: { jkt: validated.jkt, jti: validated.jti } }
+    } catch (error) {
+      const reason = error instanceof DpopError ? error.reason : 'invalid_proof'
+      const jkt = error instanceof DpopError ? error.jkt : undefined
+      await this.auditDpopEvent('rejected', reason, jkt)
+      return {
+        ok: false,
+        reason,
+        description: 'The DPoP proof is invalid, expired or already used.',
+      }
+    }
+  }
+
+  private dpopReplayKey(dpop: TokenDpop): string {
+    return sha256(`${dpop.jkt}\n${dpop.jti}`)
+  }
+
+  private claimDpopReplayInState(state: OAuthState, dpop: TokenDpop, now: number): boolean {
+    const key = this.dpopReplayKey(dpop)
+    const existing = state.dpopReplay[key]
+    if (existing !== undefined && existing > now) return false
+    state.dpopReplay[key] = Math.max(now, this.now() + dpopJtiTtlSeconds() * 1000)
+    return true
+  }
+
   /**
    * Enforce DPoP on a resource request for a token bound to `input.jkt`.
    * The proof `jti` is consumed once and kept in the shared replay cache for
@@ -825,7 +900,7 @@ export class OAuthService {
     const proof = typeof input.proof === 'string' ? input.proof.trim() : ''
     if (!proof) {
       await auditDpop('rejected', 'missing_proof', input.jkt)
-      return { ok: false, error: 'invalid_token', reason: 'missing_proof' }
+      return { ok: false, error: 'invalid_dpop_proof', reason: 'missing_proof' }
     }
     let validated: { jkt: string; jti: string; iat: number }
     try {
@@ -885,6 +960,7 @@ export class OAuthService {
         ? ['none', ...CLIENT_CREDENTIALS_AUTH_METHODS]
         : ['none'],
       ...(dpopEnabled() ? { dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS] } : {}),
+      authorization_response_iss_parameter_supported: true,
       oauth_supported: true,
     }
   }
@@ -1106,8 +1182,10 @@ export class OAuthService {
     })
   }
 
-  private redirectWith(redirectUri: string, params: Record<string, string>): OAuthResult {
+  private redirectWith(redirectUri: string, params: Record<string, string>, baseUrl?: string): OAuthResult {
     const target = new URL(redirectUri)
+    const issuer = stripTrailingSlash(baseUrl ?? '')
+    if (issuer) target.searchParams.set('iss', issuer)
     for (const [key, value] of Object.entries(params)) {
       if (value) target.searchParams.set(key, value)
     }
@@ -1208,7 +1286,7 @@ ${adminWarning}
     }
     const responseType = get('response_type')
     if (responseType !== 'code') {
-      return this.redirectWith(redirectUri, { error: 'unsupported_response_type', error_description: 'Only response_type code is supported.', state })
+      return this.redirectWith(redirectUri, { error: 'unsupported_response_type', error_description: 'Only response_type code is supported.', state }, base)
     }
     const codeChallenge = get('code_challenge') ?? ''
     const codeChallengeMethod = get('code_challenge_method') ?? ''
@@ -1217,7 +1295,7 @@ ${adminWarning}
         error: 'invalid_request',
         error_description: 'PKCE with code_challenge_method S256 and a valid code_challenge is required.',
         state,
-      })
+      }, base)
     }
     const scopeRaw = get('scope')
     const requestedScopes = (scopeRaw ?? 'mcp:call').split(/\s+/).filter(Boolean)
@@ -1226,7 +1304,7 @@ ${adminWarning}
         error: 'invalid_scope',
         error_description: `Supported scopes are: ${SCOPE_LIST.join(' ')}.`,
         state,
-      })
+      }, base)
     }
     const scopes = this.orderedScopes(requestedScopes)
     const resourceRaw = get('resource')
@@ -1235,7 +1313,7 @@ ${adminWarning}
         error: 'invalid_target',
         error_description: `The resource must be ${base}/mcp.`,
         state,
-      })
+      }, base)
     }
     const resource = `${base}/mcp`
     let signedIn = false
@@ -1256,6 +1334,7 @@ ${adminWarning}
         codeChallengeMethod: 'S256',
         expiresAt: now + PENDING_TTL_MS,
         sessionHash: sessionValid ? sessionHash : null,
+        issuer: base,
       }
       current.pending[created.id] = created
       signedIn = sessionValid
@@ -1339,7 +1418,7 @@ ${adminWarning}
           error: 'access_denied',
           error_description: 'The operator denied this request.',
           state: pending.state,
-        }),
+        }, pending.issuer ?? stripTrailingSlash(input.baseUrl ?? '')),
         cookie,
       )
     }
@@ -1375,7 +1454,14 @@ ${adminWarning}
     if (!issuedCode) {
       return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
     }
-    return this.withCookie(this.redirectWith(pending.redirectUri, { code, state: pending.state }), cookie)
+    return this.withCookie(
+      this.redirectWith(
+        pending.redirectUri,
+        { code, state: pending.state },
+        pending.issuer ?? stripTrailingSlash(input.baseUrl ?? ''),
+      ),
+      cookie,
+    )
   }
 
   async consentPage(input: { requestId: string; session: OAuthSession | null; clientKey: string }): Promise<OAuthResult> {
@@ -1398,7 +1484,7 @@ ${adminWarning}
     }
   }
 
-  async decideConsent(input: { body: Record<string, unknown>; session: OAuthSession | null; clientKey: string }): Promise<OAuthResult> {
+  async decideConsent(input: { body: Record<string, unknown>; session: OAuthSession | null; clientKey: string; baseUrl?: string }): Promise<OAuthResult> {
     const rate = await this.allow('consent', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     const requestId = typeof input.body.request_id === 'string' ? input.body.request_id : ''
@@ -1418,7 +1504,11 @@ ${adminWarning}
         const current = state.pending[requestId]
         if (current && current.sessionHash && safeEqual(sessionHash, current.sessionHash)) delete state.pending[requestId]
       })
-      return this.redirectWith(pending.redirectUri, { error: 'access_denied', error_description: 'The operator denied this request.', state: pending.state })
+      return this.redirectWith(
+        pending.redirectUri,
+        { error: 'access_denied', error_description: 'The operator denied this request.', state: pending.state },
+        pending.issuer ?? stripTrailingSlash(input.baseUrl ?? ''),
+      )
     }
     if (decision !== 'approve') {
       return this.errorPage('Invalid decision', 'Choose approve or deny.', 400)
@@ -1450,7 +1540,11 @@ ${adminWarning}
     if (!issuedCode) {
       return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
     }
-    return this.redirectWith(pending.redirectUri, { code, state: pending.state })
+    return this.redirectWith(
+      pending.redirectUri,
+      { code, state: pending.state },
+      pending.issuer ?? stripTrailingSlash(input.baseUrl ?? ''),
+    )
   }
 
   async exchangeToken(input: {
@@ -1504,6 +1598,9 @@ ${adminWarning}
     if (client.token_endpoint_auth_method !== 'none') {
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
+    const dpopCheck = await this.checkTokenDpop(input)
+    if (!dpopCheck.ok) return invalid('invalid_dpop_proof', dpopCheck.description)
+    const dpop = dpopCheck.dpop
     const codeHash = codeText ? sha256(codeText) : ''
     const consumed = await this.withState((state, now):
       | { ok: false; error: string; description: string }
@@ -1520,22 +1617,42 @@ ${adminWarning}
       if (input.body.resource !== undefined && input.body.resource !== code.resource) {
         return { ok: false, error: 'invalid_target', description: `The resource must be ${code.resource}.` }
       }
+      if (dpop && !this.claimDpopReplayInState(state, dpop, now)) {
+        return {
+          ok: false,
+          error: 'invalid_dpop_proof',
+          description: 'The DPoP proof is invalid, expired or already used.',
+        }
+      }
       // Consume the code under the shared lock before verifying PKCE: a wrong
       // verifier cannot retry it, and two replicas cannot both redeem it.
       delete state.codes[codeHash]
       return { ok: true, code }
     })
-    if (!consumed.ok) return invalid(consumed.error, consumed.description)
+    if (!consumed.ok) {
+      if (dpop && consumed.error === 'invalid_dpop_proof') {
+        await this.auditDpopEvent('rejected', 'replay', dpop.jkt)
+      }
+      return invalid(consumed.error, consumed.description)
+    }
     if (!PKCE_PATTERN.test(verifier) || !safeEqual(base64UrlSha256(verifier), consumed.code.codeChallenge)) {
       return invalid('invalid_grant', 'PKCE verification failed.')
     }
     const label = `oauth:${client.client_name}`.slice(0, 80)
     const accessTtlMs = accessTokenTtlSeconds() * 1000
-    const issued = await this.options.issueToken({
-      label,
-      scopes: consumed.code.scopes,
-      expiresAt: new Date(this.now() + accessTtlMs).toISOString(),
-    })
+    let issued: { token: string; record: { id?: string; expiresAt: string | null } }
+    try {
+      issued = await this.options.issueToken({
+        label,
+        scopes: consumed.code.scopes,
+        expiresAt: new Date(this.now() + accessTtlMs).toISOString(),
+        ...(dpop ? { dpopJkt: dpop.jkt } : {}),
+      })
+    } catch (error) {
+      if (dpop) await this.auditDpopEvent('rejected', 'issuance_failed', dpop.jkt)
+      throw error
+    }
+    if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
     let refreshToken: string | null = null
     if (refreshEnabled()) {
       const rawRefresh = `rt_${randomBytes(32).toString('base64url')}`
@@ -1553,6 +1670,7 @@ ${adminWarning}
           expiresAt: now + refreshTtlMs,
           usedAt: null,
           revokedAt: null,
+          ...(dpop ? { dpopJkt: dpop.jkt } : {}),
         }
       })
       refreshToken = rawRefresh
@@ -1565,7 +1683,7 @@ ${adminWarning}
       headers: noStore,
       json: {
         access_token: issued.token,
-        token_type: 'Bearer',
+        token_type: dpop ? 'DPoP' : 'Bearer',
         scope: consumed.code.scopes.join(' '),
         expires_in: expiresIn,
         ...(refreshToken ? { refresh_token: refreshToken } : {}),
@@ -1740,7 +1858,7 @@ ${adminWarning}
   }
 
   private async exchangeClientCredentials(
-    input: { body: Record<string, unknown>; baseUrl?: string; authorizationHeader?: string | null },
+    input: { body: Record<string, unknown>; baseUrl?: string; authorizationHeader?: string | null; dpopHeader?: string | null },
     invalid: (error: string, description: string, status?: number) => OAuthResult,
     noStore: Record<string, string>,
   ): Promise<OAuthResult> {
@@ -1803,6 +1921,18 @@ ${adminWarning}
       }
       granted = this.orderedScopes(requested)
     }
+    const dpopCheck = await this.checkTokenDpop(input)
+    if (!dpopCheck.ok) {
+      return fail('invalid_dpop_proof', dpopCheck.reason, dpopCheck.description, granted)
+    }
+    const dpop = dpopCheck.dpop
+    if (dpop) {
+      const accepted = await this.withState((state, stateNow) => this.claimDpopReplayInState(state, dpop, stateNow))
+      if (!accepted) {
+        await this.auditDpopEvent('rejected', 'replay', dpop.jkt)
+        return fail('invalid_dpop_proof', 'dpop_replay', 'The DPoP proof is invalid, expired or already used.', granted)
+      }
+    }
     const now = this.now()
     const ttlMs = accessTokenTtlSeconds() * 1000
     let issued: { token: string; record: { id?: string; expiresAt: string | null } }
@@ -1811,11 +1941,14 @@ ${adminWarning}
         label: `client_credentials:${client.client_id}`.slice(0, 80),
         scopes: granted,
         expiresAt: new Date(now + ttlMs).toISOString(),
+        ...(dpop ? { dpopJkt: dpop.jkt } : {}),
       })
     } catch {
+      if (dpop) await this.auditDpopEvent('rejected', 'issuance_failed', dpop.jkt)
       await audit('rejected', 'issuance_failed', client.client_id, method, granted)
       return invalid('server_error', 'The token could not be issued.', 500)
     }
+    if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
       : Math.round(ttlMs / 1000)
@@ -1825,7 +1958,7 @@ ${adminWarning}
       headers: noStore,
       json: {
         access_token: issued.token,
-        token_type: 'Bearer',
+        token_type: dpop ? 'DPoP' : 'Bearer',
         scope: granted.join(' '),
         expires_in: expiresIn,
       },
@@ -1833,7 +1966,7 @@ ${adminWarning}
   }
 
   private async exchangeRefreshToken(
-    input: { body: Record<string, unknown>; baseUrl?: string },
+    input: { body: Record<string, unknown>; baseUrl?: string; dpopHeader?: string | null },
     invalid: (error: string, description: string, status?: number) => OAuthResult,
     noStore: Record<string, string>,
   ): Promise<OAuthResult> {
@@ -1853,12 +1986,16 @@ ${adminWarning}
       ? input.body.scope.trim()
       : null
     const refreshHash = sha256(refreshText)
+    const preState = await this.readState()
+    const dpopCheck = await this.checkTokenDpop(input, Boolean(preState.refreshTokens[refreshHash]?.dpopJkt))
+    if (!dpopCheck.ok) return invalid('invalid_dpop_proof', dpopCheck.description)
+    const dpop = dpopCheck.dpop
     const newRefresh = `rt_${randomBytes(32).toString('base64url')}`
     const newHash = sha256(newRefresh)
     const accessTtlMs = accessTokenTtlSeconds() * 1000
     const refreshTtlMs = refreshTokenTtlSeconds() * 1000
     type RefreshOutcome =
-      | { ok: false; error: string; description: string; revokeIds?: string[] }
+      | { ok: false; error: string; description: string; revokeIds?: string[]; dpopReason?: string }
       | { ok: true; issued: { token: string; record: { id?: string; expiresAt: string | null } }; scopes: Scope[] }
     const outcome = await this.withState(async (state, now): Promise<RefreshOutcome> => {
       const record = state.refreshTokens[refreshHash]
@@ -1892,6 +2029,33 @@ ${adminWarning}
         }
         granted = this.orderedScopes(requested)
       }
+      if (record.dpopJkt) {
+        if (!dpop) {
+          return {
+            ok: false,
+            error: 'invalid_dpop_proof',
+            description: 'A DPoP proof is required for this token request.',
+            dpopReason: 'missing_proof',
+          }
+        }
+        if (dpop.jkt !== record.dpopJkt) {
+          return {
+            ok: false,
+            error: 'invalid_dpop_proof',
+            description: 'The DPoP proof is invalid, expired or already used.',
+            dpopReason: 'jkt_mismatch',
+          }
+        }
+      }
+      if (dpop && !this.claimDpopReplayInState(state, dpop, now)) {
+        return {
+          ok: false,
+          error: 'invalid_dpop_proof',
+          description: 'The DPoP proof is invalid, expired or already used.',
+          dpopReason: 'replay',
+        }
+      }
+      const boundJkt = record.dpopJkt ?? dpop?.jkt ?? null
       const nextRecord: RefreshTokenRecord = {
         ...record,
         accessTokenId: null,
@@ -1899,6 +2063,7 @@ ${adminWarning}
         expiresAt: now + refreshTtlMs,
         usedAt: null,
         revokedAt: null,
+        ...(boundJkt ? { dpopJkt: boundJkt } : {}),
       }
       record.usedAt = now
       state.refreshTokens[newHash] = nextRecord
@@ -1908,19 +2073,25 @@ ${adminWarning}
           label: `oauth:${client.client_name}`.slice(0, 80),
           scopes: granted,
           expiresAt: new Date(now + accessTtlMs).toISOString(),
+          ...(dpop ? { dpopJkt: dpop.jkt } : {}),
         })
       } catch (error) {
         delete state.refreshTokens[newHash]
         record.usedAt = null
+        if (dpop) await this.auditDpopEvent('rejected', 'issuance_failed', dpop.jkt)
         throw error
       }
       nextRecord.accessTokenId = issued.record.id ?? null
       return { ok: true, issued, scopes: granted }
     })
     if (!outcome.ok) {
+      if (outcome.dpopReason) {
+        await this.auditDpopEvent('rejected', outcome.dpopReason, dpop?.jkt)
+      }
       if (outcome.revokeIds?.length) await this.revokeTokenIds(outcome.revokeIds)
       return invalid(outcome.error, outcome.description)
     }
+    if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
     const expiresIn = outcome.issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(outcome.issued.record.expiresAt) - this.now()) / 1000))
       : Math.round(accessTtlMs / 1000)
@@ -1929,7 +2100,7 @@ ${adminWarning}
       headers: noStore,
       json: {
         access_token: outcome.issued.token,
-        token_type: 'Bearer',
+        token_type: dpop ? 'DPoP' : 'Bearer',
         refresh_token: newRefresh,
         scope: outcome.scopes.join(' '),
         expires_in: expiresIn,
@@ -2053,43 +2224,9 @@ ${adminWarning}
       await audit({ result: 'rejected', reason, ...info, scopes: info.scopes ?? mappedScopes, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
       return invalid(error, description)
     }
-    const auditDpop = async (result: 'ok' | 'rejected', reason: string, jkt?: string): Promise<void> => {
-      try {
-        await this.options.auditDpop?.({
-          result,
-          reason,
-          ...(jkt ? { jkt: sha256(jkt).slice(0, 16) } : {}),
-        })
-      } catch {
-        // Auditing must never change the OAuth response.
-      }
-    }
-
-    let dpop: { jkt: string; jti: string } | null = null
-    if (dpopEnabled()) {
-      const dpopBase = stripTrailingSlash(input.baseUrl ?? '')
-      const proofHeader = typeof input.dpopHeader === 'string' ? input.dpopHeader.trim() : ''
-      if (!proofHeader) {
-        if (dpopRequired()) {
-          await auditDpop('rejected', 'missing_proof')
-          return invalid('invalid_dpop_proof', 'A DPoP proof is required for this token request.')
-        }
-      } else {
-        try {
-          const validated = validateDpopProof(proofHeader, {
-            method: 'POST',
-            url: `${dpopBase}/token`,
-            nowMs: this.now(),
-          })
-          dpop = { jkt: validated.jkt, jti: validated.jti }
-        } catch (error) {
-          const reason = error instanceof DpopError ? error.reason : 'invalid_proof'
-          const jkt = error instanceof DpopError ? error.jkt : undefined
-          await auditDpop('rejected', reason, jkt)
-          return invalid('invalid_dpop_proof', 'The DPoP proof is invalid, expired or already used.')
-        }
-      }
-    }
+    const dpopCheck = await this.checkTokenDpop(input)
+    if (!dpopCheck.ok) return invalid('invalid_dpop_proof', dpopCheck.description)
+    const dpop = dpopCheck.dpop
 
     const isTokenExchange = grantType === IDJAG_GRANT_TYPE
     if (isTokenExchange) {
@@ -2177,7 +2314,7 @@ ${adminWarning}
       return 'ok' as const
     })
     if (acceptance === 'dpop_replay') {
-      await auditDpop('rejected', 'replay', dpop?.jkt)
+      await this.auditDpopEvent('rejected', 'replay', dpop?.jkt)
       return invalid('invalid_dpop_proof', 'The DPoP proof is invalid, expired or already used.')
     }
     if (acceptance !== 'ok') {
@@ -2193,14 +2330,14 @@ ${adminWarning}
         ...(dpop ? { dpopJkt: dpop.jkt } : {}),
       })
     } catch (error) {
-      if (dpop) await auditDpop('rejected', 'issuance_failed', dpop.jkt)
+      if (dpop) await this.auditDpopEvent('rejected', 'issuance_failed', dpop.jkt)
       await audit({ result: 'rejected', reason: 'issuance_failed', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
       throw error
     }
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
       : undefined
-    if (dpop) await auditDpop('ok', 'issued', dpop.jkt)
+    if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
     await audit({ result: 'ok', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
     return {
       status: 200,

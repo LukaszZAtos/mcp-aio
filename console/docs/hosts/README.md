@@ -178,20 +178,31 @@ Clients that support OAuth discovery connect without pasting a token:
    types only while the feature is enabled; disabling it returns
    `unsupported_grant_type` for both grants and removes those metadata fields.
 
-   **DPoP for ID-JAG tokens (R122)** is off by default
-   (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When enabled, an ID-JAG exchange with a
+   **DPoP for every OAuth grant (R122, R145)** is off by default
+   (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When enabled, a token exchange for
+   `authorization_code`, `refresh_token`, `client_credentials` or ID-JAG with a
    valid `DPoP` proof header (`typ: dpop+jwt`; ES256/RS256/PS256/EdDSA only;
    `htm`, `htu`, `iat` and single-use `jti` checked) binds the issued token to
    the RFC 7638 `jkt` thumbprint of the proof's public `jwk` and answers with
    `token_type: "DPoP"`. Without a proof the exchange still returns a Bearer
-   token unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. A bound non-admin token
-   must send a fresh `DPoP` proof with `ath` (base64url SHA-256 of the token),
-   `htm` and `htu` on every `/mcp` and console API request; failures return 401
-   with `WWW-Authenticate: DPoP` and `invalid_token` or `invalid_dpop_proof`.
+   token unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. A refresh token bound to
+   `jkt` keeps that binding on rotation and rejects a missing proof, a
+   different key or a replayed `jti` with `invalid_dpop_proof`. A bound
+   non-admin token must send a fresh `DPoP` proof with `ath` (base64url
+   SHA-256 of the token), `htm` and `htu` on every `/mcp` and console API
+   request; missing proof or `ath` returns 401 with `WWW-Authenticate: DPoP`
+   and `invalid_dpop_proof`, and a foreign key returns 401 `invalid_token`.
    Ordinary Bearer tokens (DCR, CIMD, admin, ID-JAG without DPoP) are
    unchanged, revocation still works, and the trace records `oauth_dpop` with
    a short `jkt` hash, result and reason without tokens, proofs or secrets.
    Discovery adds `dpop_signing_alg_values_supported` only while enabled.
+
+   **RFC 9207 `iss`:** metadata advertises
+   `authorization_response_iss_parameter_supported: true`, and every redirect
+   to a verified `redirect_uri` (success, `access_denied` and OAuth errors)
+   carries `iss` equal to the issuer base without a trailing slash. An
+   unverified `redirect_uri` stays on an error page without `iss`, and the
+   value is never put in HTML or logs.
 
    Machine clients can use `grant_type=client_credentials` (off by default,
    `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=0`). With the flag set to `1`,

@@ -738,11 +738,8 @@ export async function createMcpAioApp(
   }
 
   function dpopFailureDescription(failure: CallerAuthFailure): string {
-    if (failure.error === 'invalid_token') {
-      return failure.reason === 'missing_proof'
-        ? 'A DPoP proof is required for this token.'
-        : 'The DPoP proof key does not match the token binding.'
-    }
+    if (failure.reason === 'missing_proof') return 'A DPoP proof is required for this token.'
+    if (failure.error === 'invalid_token') return 'The DPoP proof key does not match the token binding.'
     return 'The DPoP proof is invalid, expired or already used.'
   }
 
@@ -1434,7 +1431,12 @@ export async function createMcpAioApp(
       const session = await oauthSessionFromCookie(req)
       sendOAuthResult(
         res,
-        await oauthService.decideConsent({ body: oauthFormBody(req), session, clientKey: oauthClientKey(req) }),
+        await oauthService.decideConsent({
+          body: oauthFormBody(req),
+          session,
+          clientKey: oauthClientKey(req),
+          baseUrl: requestBaseUrl(req),
+        }),
       )
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })

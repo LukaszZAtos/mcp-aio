@@ -1852,6 +1852,8 @@ async function runDpopSuite(): Promise<void> {
     'AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS',
     'AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS',
     'AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES',
+    'AGENT_ENV_OAUTH_REFRESH_ENABLED',
+    'AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED',
   ]
   const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
   const { createMcpAioApp } = await import('../server.js')
@@ -1864,6 +1866,8 @@ async function runDpopSuite(): Promise<void> {
   const signedIdjags: string[] = []
   const proofs: string[] = []
   const issuedTokens: string[] = []
+  let replicaA: ChildReplica | null = null
+  let replicaB: ChildReplica | null = null
   try {
     for (const key of envKeys) delete process.env[key]
     const issuer = 'https://idp.example'
@@ -2035,7 +2039,7 @@ async function runDpopSuite(): Promise<void> {
     issuedTokens.push(boundToken)
     assert.equal(boundBody.token_type, 'DPoP')
     assert.match(boundToken, /^aenv_/)
-    await expectResourceDpopError(await rpcToolsList(base, boundToken), 'invalid_token', 'MCP without DPoP proof')
+    await expectResourceDpopError(await rpcToolsList(base, boundToken), 'invalid_dpop_proof', 'MCP without DPoP proof')
     const okProof = rpcProof(boundToken, 'POST', `${base}/mcp`)
     const okCall = await rpcToolsList(base, boundToken, { DPoP: okProof })
     assert.equal(okCall.status, 200, `tools/list with DPoP failed: ${okCall.text}`)
@@ -2107,7 +2111,7 @@ async function runDpopSuite(): Promise<void> {
     issuedTokens.push(consoleToken)
     assert.equal(consoleBody.token_type, 'DPoP')
     const noProofApi = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${consoleToken}` } })
-    await expectResourceDpopError(noProofApi, 'invalid_token', 'console API without DPoP proof')
+    await expectResourceDpopError(noProofApi, 'invalid_dpop_proof', 'console API without DPoP proof')
     const badMethodApi = await fetch(`${base}/api/access`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${consoleToken}`, DPoP: rpcProof(consoleToken, 'POST', `${base}/api/access`) },
@@ -2156,6 +2160,366 @@ async function runDpopSuite(): Promise<void> {
     const cimdRes = await fetch(cimdUrl)
     assert.equal(cimdRes.status, 200, `CIMD authorize beside DPoP failed: ${await cimdRes.clone().text()}`)
 
+    // R145 L7: RFC 9207 iss in metadata and every verified authorization redirect.
+    const issMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(issMeta.issuer, base)
+    assert.equal(issMeta.authorization_response_iss_parameter_supported, true)
+    const dpopRedirect = 'https://dpop.example/cb'
+    const authParams = (pkce: { challenge: string }, overrides: Record<string, string> = {}) => ({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: dpopRedirect,
+      scope: 'mcp:call',
+      state: `state-r145-${randomBytes(4).toString('hex')}`,
+      code_challenge: pkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+      ...overrides,
+    })
+    for (const [label, overrides, expectedError] of [
+      ['invalid_request', { code_challenge_method: 'plain' }, 'invalid_request'],
+      ['invalid_scope', { scope: 'mcp:call nope' }, 'invalid_scope'],
+      ['invalid_target', { resource: 'https://wrong.example/mcp' }, 'invalid_target'],
+    ] as Array<[string, Record<string, string>, string]>) {
+      const errorRes = await startAuthorize(base, authParams(makePkce(), overrides))
+      const errorUrl = oauthRedirectUrl(errorRes)
+      assert.equal(errorUrl.searchParams.get('error'), expectedError, `${label} redirect error`)
+      assert.equal(errorUrl.searchParams.get('iss'), base, `${label} redirect iss must equal the issuer`)
+      assert.ok(!errorUrl.searchParams.get('iss')!.endsWith('/'), `${label} iss must have no trailing slash`)
+    }
+    const badRedirectRes = await startAuthorize(
+      base,
+      authParams(makePkce(), { redirect_uri: 'https://dpop.example/other' }),
+    )
+    assert.equal(badRedirectRes.status, 400, 'unverified redirect_uri must render an error page')
+    assert.equal(badRedirectRes.headers.get('location'), null, 'unverified redirect_uri must not redirect')
+    assert.ok(!(await badRedirectRes.text()).includes(`iss=${base}`), 'error page must not contain iss')
+    const proxiedIssMetaRes = await fetch(`${base}/.well-known/oauth-authorization-server`, {
+      headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mcp.zielu.uk' },
+    })
+    const proxiedIssMeta = (await proxiedIssMetaRes.json()) as Record<string, any>
+    assert.equal(proxiedIssMeta.issuer, 'https://mcp.zielu.uk')
+    assert.equal(proxiedIssMeta.authorization_response_iss_parameter_supported, true)
+    const proxiedErrorRes = await fetch(
+      `${base}/authorize?${new URLSearchParams(authParams(makePkce(), { scope: 'mcp:call nope' })).toString()}`,
+      { redirect: 'manual', headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mcp.zielu.uk' } },
+    )
+    const proxiedErrorUrl = oauthRedirectUrl(proxiedErrorRes)
+    assert.equal(proxiedErrorUrl.searchParams.get('iss'), proxiedIssMeta.issuer, 'iss behind a proxy must match the proxied issuer')
+
+    // R145 L1: DPoP for authorization_code, refresh_token and client_credentials.
+    process.env.AGENT_ENV_OAUTH_REFRESH_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED = '1'
+    const dpopSecret = `dpop-secret-${randomBytes(12).toString('hex')}`
+    const machineKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const machineJwk = {
+      ...(machineKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'dpop-machine-1',
+      use: 'sig',
+      alg: 'ES256',
+    }
+    const clientsFile = join(home, 'oauth-clients.json')
+    const clientsDoc = JSON.parse(await readFile(clientsFile, 'utf8')) as { clients: Array<Record<string, unknown>> }
+    clientsDoc.clients.push(
+      {
+        client_id: 'svc_dpop_secret',
+        client_name: 'DPoP Secret Client',
+        token_endpoint_auth_method: 'client_secret_basic',
+        client_secret_hash: createHash('sha256').update(dpopSecret, 'utf8').digest('hex'),
+        scopes: ['mcp:call'],
+        enabled: true,
+      },
+      {
+        client_id: 'svc_dpop_jwt',
+        client_name: 'DPoP JWT Client',
+        token_endpoint_auth_method: 'private_key_jwt',
+        scopes: ['mcp:call'],
+        enabled: true,
+        jwks: { keys: [machineJwk] },
+      },
+    )
+    await writeFile(clientsFile, `${JSON.stringify(clientsDoc, null, 2)}\n`, { mode: 0o600 })
+    const machineAssertion = (jti: string) =>
+      signJwt('ES256', machineKey.privateKey, { kid: 'dpop-machine-1' }, {
+        iss: 'svc_dpop_jwt',
+        sub: 'svc_dpop_jwt',
+        aud: base,
+        jti,
+        iat: nowSec(),
+        exp: nowSec() + 300,
+      })
+    const sensitiveValues: string[] = [dpopSecret]
+    const tokenRequest = async (
+      body: Record<string, string>,
+      proof?: string,
+      headersExtra: Record<string, string> = {},
+    ) => {
+      const res = await fetch(`${base}/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          ...(proof !== undefined ? { DPoP: proof } : {}),
+          ...headersExtra,
+        },
+        body: new URLSearchParams(body).toString(),
+        redirect: 'manual',
+      })
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep raw text for leak assertions.
+      }
+      return { res, text, json }
+    }
+    const authorizeFlow = async (
+      label: string,
+      opts: { deny?: boolean } = {},
+    ): Promise<{ pkce: { verifier: string; challenge: string }; state: string; authHtml: string; redirect: URL }> => {
+      const pkce = makePkce()
+      const state = `state-r145-flow-${label}`
+      const auth = await startAuthorize(base, authParams(pkce, { state }))
+      assert.equal(auth.status, 200, `${label}: authorize page`)
+      const authHtml = await auth.text()
+      assert.ok(!authHtml.includes(`iss=${base}`), `${label}: iss must not appear in HTML`)
+      const login = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(authHtml), passcode }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303, `${label}: login`)
+      const cookie = cookieFrom(login)
+      const consentRes = await fetch(`${base}${login.headers.get('location') ?? ''}`, { headers: { Cookie: cookie } })
+      assert.equal(consentRes.status, 200, `${label}: consent page`)
+      const consentHtml = await consentRes.text()
+      assert.ok(!consentHtml.includes(`iss=${base}`), `${label}: iss must not appear in consent HTML`)
+      const decision = await fetch(`${base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({
+          request_id: extractRequestId(consentHtml),
+          decision: opts.deny ? 'deny' : 'approve',
+        }).toString(),
+        redirect: 'manual',
+      })
+      return { pkce, state, authHtml, redirect: oauthRedirectUrl(decision) }
+    }
+    const authCodeBody = (code: string, pkce: { verifier: string }) => ({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: dpopRedirect,
+      client_id: clientId,
+      code_verifier: pkce.verifier,
+    })
+
+    const deniedFlow = await authorizeFlow('deny', { deny: true })
+    assert.equal(deniedFlow.redirect.searchParams.get('error'), 'access_denied')
+    assert.equal(deniedFlow.redirect.searchParams.get('iss'), base, 'access_denied redirect must carry iss')
+    assert.equal(deniedFlow.redirect.searchParams.get('state'), deniedFlow.state)
+    const flow1 = await authorizeFlow('one')
+    assert.equal(flow1.redirect.searchParams.get('iss'), base, 'success redirect must carry iss')
+    assert.equal(flow1.redirect.searchParams.get('state'), flow1.state)
+    const code1 = String(flow1.redirect.searchParams.get('code') ?? '')
+    assert.ok(code1)
+
+    // Bad proof (wrong htu), then a valid proof on the same still-unused code.
+    const wrongHtu = await tokenRequest(authCodeBody(code1, flow1.pkce), makeProof({ url: `${base}/token?x=1` }))
+    assert.equal(wrongHtu.res.status, 400, `wrong htu must be rejected: ${wrongHtu.text}`)
+    assert.equal(wrongHtu.json.error, 'invalid_dpop_proof')
+    assert.equal(wrongHtu.json.error_description, 'The DPoP proof is invalid, expired or already used.')
+    assert.ok(!wrongHtu.text.includes('eyJ'), 'proof details must not leak')
+    const authCodeProof = makeProof({ url: `${base}/token` })
+    const codeDpop = await tokenRequest(authCodeBody(code1, flow1.pkce), authCodeProof)
+    assert.equal(codeDpop.res.status, 200, `authorization_code DPoP failed: ${codeDpop.text}`)
+    assert.equal(codeDpop.json.token_type, 'DPoP')
+    assert.equal(codeDpop.json.cnf, undefined, 'token response must not expose cnf')
+    const codeAccess1 = String(codeDpop.json.access_token)
+    const codeRefresh1 = String(codeDpop.json.refresh_token ?? '')
+    assert.match(codeAccess1, /^aenv_/)
+    assert.match(codeRefresh1, /^rt_/)
+    issuedTokens.push(codeAccess1, codeRefresh1)
+    assert.equal((await rpcToolsList(base, codeAccess1, { DPoP: rpcProof(codeAccess1, 'POST', `${base}/mcp`) })).status, 200, 'authorization_code DPoP token works on /mcp')
+    await expectResourceDpopError(
+      await rpcToolsList(base, codeAccess1, { DPoP: makeProof({ method: 'POST', url: `${base}/mcp` }) }),
+      'invalid_dpop_proof',
+      'bound token proof without ath',
+    )
+
+    // Replay jti is shared across grants: the same proof on a fresh code is refused.
+    const flow2 = await authorizeFlow('two')
+    const code2 = String(flow2.redirect.searchParams.get('code') ?? '')
+    const replayAtToken = await tokenRequest(authCodeBody(code2, flow2.pkce), authCodeProof)
+    assert.equal(replayAtToken.res.status, 400)
+    assert.equal(replayAtToken.json.error, 'invalid_dpop_proof')
+    const code2Dpop = await tokenRequest(authCodeBody(code2, flow2.pkce), makeProof({ url: `${base}/token` }))
+    assert.equal(code2Dpop.res.status, 200, `fresh proof after replay failed: ${code2Dpop.text}`)
+    assert.equal(code2Dpop.json.token_type, 'DPoP')
+    const codeAccess2 = String(code2Dpop.json.access_token)
+    issuedTokens.push(codeAccess2)
+
+    // Refresh is bound to jkt: no key change, no missing proof, no replay, rotation keeps jkt.
+    const refreshWrongKey = await tokenRequest(
+      { grant_type: 'refresh_token', refresh_token: codeRefresh1, client_id: clientId, resource: `${base}/mcp` },
+      makeProof({ key: otherKey.privateKey, jwk: otherJwk }),
+    )
+    assert.equal(refreshWrongKey.res.status, 400)
+    assert.equal(refreshWrongKey.json.error, 'invalid_dpop_proof')
+    const refreshNoProof = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: codeRefresh1,
+      client_id: clientId,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(refreshNoProof.res.status, 400, 'bound refresh token must require a proof')
+    assert.equal(refreshNoProof.json.error, 'invalid_dpop_proof')
+    const refreshProof = makeProof({ url: `${base}/token` })
+    const refreshOk = await tokenRequest(
+      { grant_type: 'refresh_token', refresh_token: codeRefresh1, client_id: clientId, resource: `${base}/mcp` },
+      refreshProof,
+    )
+    assert.equal(refreshOk.res.status, 200, `refresh DPoP failed: ${refreshOk.text}`)
+    assert.equal(refreshOk.json.token_type, 'DPoP')
+    assert.equal(refreshOk.json.cnf, undefined)
+    const codeAccess3 = String(refreshOk.json.access_token)
+    const codeRefresh2 = String(refreshOk.json.refresh_token ?? '')
+    issuedTokens.push(codeAccess3, codeRefresh2)
+    const refreshReplay = await tokenRequest(
+      { grant_type: 'refresh_token', refresh_token: codeRefresh2, client_id: clientId, resource: `${base}/mcp` },
+      refreshProof,
+    )
+    assert.equal(refreshReplay.res.status, 400, 'replayed proof on refresh must be refused')
+    assert.equal(refreshReplay.json.error, 'invalid_dpop_proof')
+    const refreshOk2 = await tokenRequest(
+      { grant_type: 'refresh_token', refresh_token: codeRefresh2, client_id: clientId, resource: `${base}/mcp` },
+      makeProof({ url: `${base}/token` }),
+    )
+    assert.equal(refreshOk2.res.status, 200, 'replay must not consume the active refresh token')
+    assert.equal(refreshOk2.json.token_type, 'DPoP')
+    const codeAccess4 = String(refreshOk2.json.access_token)
+    issuedTokens.push(codeAccess4)
+    assert.equal((await rpcToolsList(base, codeAccess4, { DPoP: rpcProof(codeAccess4, 'POST', `${base}/mcp`) })).status, 200)
+
+    // Without proof, optional DPoP on authorization_code and refresh stays Bearer.
+    const flow3 = await authorizeFlow('three')
+    const code3 = String(flow3.redirect.searchParams.get('code') ?? '')
+    const bearerCode = await tokenRequest(authCodeBody(code3, flow3.pkce))
+    assert.equal(bearerCode.res.status, 200, `optional Bearer authorization_code failed: ${bearerCode.text}`)
+    assert.equal(bearerCode.json.token_type, 'Bearer')
+    const bearerAccess = String(bearerCode.json.access_token)
+    const bearerRefresh = String(bearerCode.json.refresh_token ?? '')
+    issuedTokens.push(bearerAccess, bearerRefresh)
+    const bearerRefreshRes = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: bearerRefresh,
+      client_id: clientId,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(bearerRefreshRes.res.status, 200, `optional Bearer refresh failed: ${bearerRefreshRes.text}`)
+    assert.equal(bearerRefreshRes.json.token_type, 'Bearer')
+    issuedTokens.push(String(bearerRefreshRes.json.access_token), String(bearerRefreshRes.json.refresh_token ?? ''))
+
+    // client_credentials with client secret: Bearer optional, DPoP with proof, bad htu and replay.
+    const basicAuth = { Authorization: `Basic ${Buffer.from(`svc_dpop_secret:${dpopSecret}`, 'utf8').toString('base64')}` }
+    const ccBearer = await tokenRequest({ grant_type: 'client_credentials', resource: `${base}/mcp` }, undefined, basicAuth)
+    assert.equal(ccBearer.res.status, 200, `optional Bearer client_credentials failed: ${ccBearer.text}`)
+    assert.equal(ccBearer.json.token_type, 'Bearer')
+    issuedTokens.push(String(ccBearer.json.access_token))
+    const ccBadHtu = await tokenRequest(
+      { grant_type: 'client_credentials', resource: `${base}/mcp` },
+      makeProof({ url: `${base}/token?x=1` }),
+      basicAuth,
+    )
+    assert.equal(ccBadHtu.res.status, 400)
+    assert.equal(ccBadHtu.json.error, 'invalid_dpop_proof')
+    const ccProof = makeProof({ url: `${base}/token` })
+    const ccDpop = await tokenRequest({ grant_type: 'client_credentials', resource: `${base}/mcp` }, ccProof, basicAuth)
+    assert.equal(ccDpop.res.status, 200, `client_credentials DPoP failed: ${ccDpop.text}`)
+    assert.equal(ccDpop.json.token_type, 'DPoP')
+    assert.equal(ccDpop.json.cnf, undefined)
+    const ccAccess = String(ccDpop.json.access_token)
+    issuedTokens.push(ccAccess)
+    assert.equal((await rpcToolsList(base, ccAccess, { DPoP: rpcProof(ccAccess, 'POST', `${base}/mcp`) })).status, 200)
+    const ccReplay = await tokenRequest({ grant_type: 'client_credentials', resource: `${base}/mcp` }, ccProof, basicAuth)
+    assert.equal(ccReplay.res.status, 400)
+    assert.equal(ccReplay.json.error, 'invalid_dpop_proof')
+
+    // client_credentials with private_key_jwt also binds through DPoP.
+    const jwtAssertion = machineAssertion(`dpop-client-${randomBytes(6).toString('hex')}`)
+    sensitiveValues.push(jwtAssertion)
+    const ccJwt = await tokenRequest(
+      {
+        grant_type: 'client_credentials',
+        resource: `${base}/mcp`,
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+        client_assertion: jwtAssertion,
+        client_id: 'svc_dpop_jwt',
+      },
+      makeProof({ url: `${base}/token` }),
+    )
+    assert.equal(ccJwt.res.status, 200, `private_key_jwt DPoP failed: ${ccJwt.text}`)
+    assert.equal(ccJwt.json.token_type, 'DPoP')
+    const ccJwtAccess = String(ccJwt.json.access_token)
+    issuedTokens.push(ccJwtAccess)
+    assert.equal((await rpcToolsList(base, ccJwtAccess, { DPoP: rpcProof(ccJwtAccess, 'POST', `${base}/mcp`) })).status, 200)
+
+    // REQUIRED=1 rejects a missing proof on every grant.
+    process.env.AGENT_ENV_OAUTH_DPOP_REQUIRED = '1'
+    const ccRequired = await tokenRequest({ grant_type: 'client_credentials', resource: `${base}/mcp` }, undefined, basicAuth)
+    assert.equal(ccRequired.res.status, 400)
+    assert.equal(ccRequired.json.error, 'invalid_dpop_proof')
+    const flow4 = await authorizeFlow('four')
+    const code4 = String(flow4.redirect.searchParams.get('code') ?? '')
+    const codeRequired = await tokenRequest(authCodeBody(code4, flow4.pkce))
+    assert.equal(codeRequired.res.status, 400)
+    assert.equal(codeRequired.json.error, 'invalid_dpop_proof')
+    const codeRequiredProof = await tokenRequest(authCodeBody(code4, flow4.pkce), makeProof({ url: `${base}/token` }))
+    assert.equal(codeRequiredProof.res.status, 200, `proof must work when REQUIRED=1: ${codeRequiredProof.text}`)
+    assert.equal(codeRequiredProof.json.token_type, 'DPoP')
+    const requiredRefresh = String(codeRequiredProof.json.refresh_token ?? '')
+    issuedTokens.push(String(codeRequiredProof.json.access_token), requiredRefresh)
+    const refreshRequired = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: requiredRefresh,
+      client_id: clientId,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(refreshRequired.res.status, 400)
+    assert.equal(refreshRequired.json.error, 'invalid_dpop_proof')
+    process.env.AGENT_ENV_OAUTH_DPOP_REQUIRED = '0'
+
+    // Two replicas share oauth-state.json: a jti used on one is replay on the other.
+    replicaA = await startReplica(home, workspace, 'dpop-replica-A')
+    replicaB = await startReplica(home, workspace, 'dpop-replica-B')
+    const replicaProof = makeProof({ url: `${replicaA.base}/token` })
+    // htu is bound to the public base of each replica, so use A's proof on A and a fresh B proof on B.
+    const replicaFirst = await fetch(`${replicaA.base}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', DPoP: replicaProof, ...basicAuth },
+      body: new URLSearchParams({ grant_type: 'client_credentials', resource: `${replicaA.base}/mcp` }).toString(),
+    })
+    assert.equal(replicaFirst.status, 200, `replica A DPoP failed: ${await replicaFirst.clone().text()}`)
+    const replicaFirstBody = (await replicaFirst.json()) as Record<string, any>
+    assert.equal(replicaFirstBody.token_type, 'DPoP')
+    issuedTokens.push(String(replicaFirstBody.access_token))
+    const replayOnA = await fetch(`${replicaA.base}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', DPoP: replicaProof, ...basicAuth },
+      body: new URLSearchParams({ grant_type: 'client_credentials', resource: `${replicaA.base}/mcp` }).toString(),
+    })
+    assert.equal(replayOnA.status, 400, 'same proof jti on the same replica must be refused')
+    assert.equal(((await replayOnA.json()) as Record<string, any>).error, 'invalid_dpop_proof')
+    // Cross-replica: a proof consumed on A, re-signed for B's htu with the same jti, is still a replay.
+    const crossProof = makeProof({ url: `${replicaB.base}/token`, jti: (JSON.parse(Buffer.from(replicaProof.split('.')[1]!, 'base64url').toString('utf8')) as { jti: string }).jti })
+    const crossReplay = await fetch(`${replicaB.base}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', DPoP: crossProof, ...basicAuth },
+      body: new URLSearchParams({ grant_type: 'client_credentials', resource: `${replicaB.base}/mcp` }).toString(),
+    })
+    assert.equal(crossReplay.status, 400, 'same jti on the second replica must be refused')
+    assert.equal(((await crossReplay.json()) as Record<string, any>).error, 'invalid_dpop_proof')
+
     // Revocation of a DPoP-bound token keeps working.
     const accessRes = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
     assert.equal(accessRes.status, 200)
@@ -2193,12 +2557,24 @@ async function runDpopSuite(): Promise<void> {
     for (const proof of proofs) assert.ok(!traceText.includes(proof), 'DPoP proofs must not appear in the trace')
     assert.ok(!traceText.includes('shared-secret'), 'HMAC secret must not appear in the trace')
     assert.ok(!traceText.includes('idjag-'), 'raw ID-JAG jti must not appear in the trace')
+    for (const secret of sensitiveValues) {
+      assert.ok(!traceText.includes(secret), 'client secrets and assertions must not appear in the trace')
+    }
+    const stateText = await readFile(join(home, 'oauth-state.json'), 'utf8')
+    for (const token of issuedTokens) assert.ok(!stateText.includes(token), 'raw tokens must not appear in oauth-state.json')
+    for (const proof of proofs) assert.ok(!stateText.includes(proof), 'DPoP proofs must not appear in oauth-state.json')
+    for (const secret of sensitiveValues) assert.ok(!stateText.includes(secret), 'client secrets must not appear in oauth-state.json')
+    const refreshState = JSON.parse(stateText) as { refreshTokens: Record<string, any> }
+    const boundRefreshRecords = Object.values(refreshState.refreshTokens).filter((record) => record.dpopJkt === expectedJkt)
+    assert.ok(boundRefreshRecords.length > 0, 'refresh records must keep the DPoP jkt binding')
   } finally {
     for (const key of envKeys) {
       const value = saved.get(key)
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
+    await replicaA?.kill().catch(() => null)
+    await replicaB?.kill().catch(() => null)
     await stopBackground?.()
     server.closeAllConnections?.()
     await new Promise<void>((resolve) => server.close(() => resolve()))

@@ -57,6 +57,42 @@ auth`) and writes no secret. Copilot CLI 1.0.124+ is needed for `oauthScopes`
 `verify-install.mjs` (88 suites unchanged). Version stays 0.1.72, tools 378 in
 52 groups; no server runtime, nightly, MCP Apps, site, `server.json` or registry
 changes. Proof: `console/docs/proof/r146-installer-client-credentials.md`.
+### DPoP for every OAuth grant and RFC 9207 `iss` (R145, L1 and L7)
+
+`console/src/server/oauth.ts` now uses one shared DPoP check for all token
+grants: `authorization_code`, `refresh_token`, `client_credentials` and the
+ID-JAG exchanges. With `AGENT_ENV_OAUTH_DPOP_ENABLED=1`, a valid `DPoP` proof
+on `POST /token` binds the issued access token to the RFC 7638 `jkt` in the
+`TokenStore` record (`dpopJkt`) and answers with `token_type: "DPoP"`;
+refresh records keep `dpopJkt` across rotation, reject a missing proof, a
+different key or a replayed `jti`, and share the `dpopReplay` cache in
+`oauth-state.json` across replicas. Without a proof all grants keep the
+current Bearer behavior unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`, which now
+requires a proof on every grant and returns 400 `invalid_dpop_proof`.
+`console/server.ts` returns 401 with `WWW-Authenticate: DPoP` and
+`invalid_dpop_proof` when a bound token omits the proof or `ath`; a foreign
+key stays `invalid_token`. No proof, JWK or token is logged or stored raw.
+
+RFC 9207 `iss`: `authorizationServerMetadata` advertises
+`authorization_response_iss_parameter_supported: true`, and every redirect to
+a verified `redirect_uri` (success `code`+`state`, `access_denied`,
+`invalid_request`, `invalid_scope`, `invalid_target`,
+`unsupported_response_type`) carries `iss` equal to the issuer base without a
+trailing slash, including behind `APP_URL`/`X-Forwarded-*`. An unverified
+`redirect_uri` still renders an error page and never gets `iss`; `iss` is not
+put in HTML or logs. R140 behavior (`scope`, `application_type`, one consent
+screen, OAuth-first docs) is unchanged apart from documenting DPoP and `iss`.
+
+Docs updated in `console/docs/operator-runbook.md` section 38,
+`console/docs/hosts/README.md` and `console/README.md`; proof in
+`console/docs/proof/r145-oauth-dpop-iss.md`. Tests extend the existing
+`console/tests/oauth-discovery.test.ts` (same 88 suites): DPoP for the three
+grants with client secret and `private_key_jwt`, bad proof, replay `jti`
+across grants and replicas, wrong `htu`, missing `ath`, refresh key binding
+and rotation, no raw token/proof in trace or state, metadata `iss`, success
+and error redirects with `iss`, no `iss` for a bad redirect URI and proxy
+consistency. Version stays 0.1.72, 378 tools in 52 groups; no new tool, no
+publish, tag, force push or nightly change.
 
 ### Zero-config agent setup in `#start` (R141)
 
