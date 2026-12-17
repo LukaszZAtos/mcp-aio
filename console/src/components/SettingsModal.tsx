@@ -1,8 +1,24 @@
-import { Check, Languages, Palette, X } from 'lucide-react'
-import { useEffect } from 'react'
+import { Check, Languages, Palette, RefreshCw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
-import { LANGS, langLabel, t, type Lang } from '../lib/i18n'
+import { apiRequest } from '../lib/api'
+import { formatDate, LANGS, langLabel, t, type Lang } from '../lib/i18n'
 import { THEMES, type ThemeId, themeDescription, themeName } from '../lib/theme'
+
+interface AutoUpdateStatus {
+  enabled: boolean
+  intervalHours: number
+  branch: string
+  state: {
+    lastCheckAt: string | null
+    lastResult: 'idle' | 'success' | 'failure' | 'rollback'
+    reason: string | null
+    foundSha: string | null
+    currentSha: string | null
+    nextCheckAt: string | null
+    failedAttempts: number
+  }
+}
 
 interface SettingsModalProps {
   open: boolean
@@ -18,6 +34,9 @@ interface SettingsModalProps {
  * <html>, so they cover every route, the login screen and the error screens.
  */
 export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClose }: SettingsModalProps) {
+  const [autoUpdate, setAutoUpdate] = useState<AutoUpdateStatus | null>(null)
+  const [autoUpdateError, setAutoUpdateError] = useState<'forbidden' | 'unavailable' | null>(null)
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
@@ -27,7 +46,36 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setAutoUpdate(null)
+    setAutoUpdateError(null)
+    apiRequest<AutoUpdateStatus>('/api/system/auto-update')
+      .then((status) => {
+        if (!cancelled) setAutoUpdate(status)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        const message = error instanceof Error ? error.message : ''
+        setAutoUpdateError(/40[13]|admin|uprawnien|scope/i.test(message) ? 'forbidden' : 'unavailable')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
   if (!open) return null
+  const resultLabel = (result: AutoUpdateStatus['state']['lastResult']): string =>
+    result === 'success'
+      ? t('settings.autoUpdateResultSuccess')
+      : result === 'failure'
+        ? t('settings.autoUpdateResultFailure')
+        : result === 'rollback'
+          ? t('settings.autoUpdateResultRollback')
+          : t('settings.autoUpdateResultIdle')
+  const shortSha = (sha: string | null): string => (sha ? sha.slice(0, 12) : '—')
+  const dateOrDash = (iso: string | null): string => (iso ? formatDate(iso) : '—')
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-bg/60 p-4 sm:p-8">
@@ -143,6 +191,55 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
           <p className="text-micro text-ph-dim">
             {t('settings.themeCurrent', { name: themeName(theme) })}
           </p>
+
+          <h3 className="flex items-center gap-2 border-t-2 border-ph-faint pt-3 text-body uppercase tracking-wide text-ph">
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            {t('settings.autoUpdateHeading')}
+          </h3>
+          <p className="text-body text-ph-dim">
+            {t('settings.autoUpdateHelp', {
+              branch: autoUpdate?.branch ?? 'main',
+              hours: String(autoUpdate?.intervalHours ?? 12),
+            })}
+          </p>
+          {autoUpdateError ? (
+            <p className="text-body text-ph-dim" role="status">
+              {autoUpdateError === 'forbidden' ? t('settings.autoUpdateForbidden') : t('settings.autoUpdateUnavailable')}
+            </p>
+          ) : !autoUpdate ? (
+            <p className="text-body text-ph-dim" role="status">
+              {t('settings.autoUpdateLoading')}
+            </p>
+          ) : (
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-body sm:grid-cols-2">
+              <dt className="text-ph-dim">{t('settings.autoUpdateState')}</dt>
+              <dd className="text-ph">
+                {autoUpdate.enabled ? t('settings.autoUpdateEnabled') : t('settings.autoUpdateDisabled')}
+              </dd>
+              <dt className="text-ph-dim">{t('settings.autoUpdateLastCheck')}</dt>
+              <dd className="text-ph">{dateOrDash(autoUpdate.state.lastCheckAt)}</dd>
+              <dt className="text-ph-dim">{t('settings.autoUpdateResult')}</dt>
+              <dd className="text-ph">{resultLabel(autoUpdate.state.lastResult)}</dd>
+              <dt className="text-ph-dim">{t('settings.autoUpdateFound')}</dt>
+              <dd className="font-mono text-ph">{shortSha(autoUpdate.state.foundSha)}</dd>
+              <dt className="text-ph-dim">{t('settings.autoUpdateCurrent')}</dt>
+              <dd className="font-mono text-ph">{shortSha(autoUpdate.state.currentSha)}</dd>
+              <dt className="text-ph-dim">{t('settings.autoUpdateNext')}</dt>
+              <dd className="text-ph">{dateOrDash(autoUpdate.state.nextCheckAt)}</dd>
+              {autoUpdate.state.reason && (
+                <>
+                  <dt className="text-ph-dim">{t('settings.autoUpdateReason')}</dt>
+                  <dd className="text-ph">{autoUpdate.state.reason}</dd>
+                </>
+              )}
+              {autoUpdate.state.failedAttempts > 0 && (
+                <>
+                  <dt className="text-ph-dim">{t('settings.autoUpdateAttempts')}</dt>
+                  <dd className="text-ph">{autoUpdate.state.failedAttempts}</dd>
+                </>
+              )}
+            </dl>
+          )}
         </div>
       </div>
     </div>

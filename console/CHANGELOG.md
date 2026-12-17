@@ -5,6 +5,33 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Opt-in automatic update from GitHub every 12 h (R148)
+
+`console/src/server/auto-update.ts` adds an opt-in updater for the Node/Docker
+console and `/mcp` process. It is off by default; `AGENT_ENV_AUTO_UPDATE=1`
+enables it, `AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS` sets the interval (12 h by
+default), `AGENT_ENV_AUTO_UPDATE_DIR` sets the single writable directory
+(default `$AGENT_ENV_HOME/auto-update`) and `AGENT_ENV_AUTO_UPDATE_BRANCH` sets
+the branch (default `main`). It checks the fixed repository
+`LukaszZAtos/mcp-aio` over HTTPS GitHub, downloads the SHA tarball, builds the
+root and `console/`, tests the new server on a temporary port with
+`GET /api/health`, atomically switches the `current` symlink and asks for a
+graceful restart. The entrypoint restarts from `current` on exit code 75 and
+rolls back to `previousSha` if a pending version exits before boot. Data in
+`AGENT_ENV_HOME` is untouched; errors keep the previous version, write a
+redacted reason to `state.json`, back off by one interval and stop after three
+failed attempts for the same SHA. `GET /api/system/auto-update` (admin only)
+and the Settings section show last check, found SHA, result and next check; new
+strings are in all six languages. Tests extend the existing
+`console/tests/restart-continuity.test.ts` suite (still 88 suites) with a mocked
+GitHub and build: disabled does nothing, new SHA updates and restarts, same SHA
+is idle, failed build/health rolls back without restart, backoff and the
+three-attempt limit, and no secrets in state or logs. Docs:
+`console/docs/auto-update.md`, `console/docs/operator-runbook.md` section 48
+and proof in `console/docs/proof/r148-auto-update.md`. Version stays 0.1.72,
+378 tools in 52 groups, no new tool, no publish, tag, force push, nightly or
+site change.
+
 ### Public `/.well-known/mcp-setup.json` recipe (R144)
 
 Added `GET /.well-known/mcp-setup.json` in `console/server.ts` before the

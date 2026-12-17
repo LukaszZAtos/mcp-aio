@@ -405,6 +405,10 @@
     {
       "pattern": "^src/server/consolidated-routes\\.ts$",
       "reason": "server-side validation errors for optional API routes consolidated from nightly; JSON API, not UI copy"
+    },
+    {
+      "pattern": "^src/server/auto-update\\.ts$",
+      "reason": "internal auto-update diagnostics, state reasons and build errors written to logs/state.json; API status is shown through translated Settings labels, not these strings"
     }
   ]
 }

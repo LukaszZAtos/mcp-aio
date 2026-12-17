@@ -1,0 +1,21 @@
+{
+ "settings.autoUpdateHeading": "Automatische Aktualisierungen",
+ "settings.autoUpdateHelp": "Der Server prüft den Zweig {branch} auf GitHub alle {hours} h, baut die neue Version und startet nach einer Gesundheitsprüfung darauf neu. Standardmäßig aus.",
+ "settings.autoUpdateForbidden": "Die Anzeige des Aktualisierungsstatus erfordert Administratorrechte.",
+ "settings.autoUpdateUnavailable": "Der Aktualisierungsstatus konnte nicht gelesen werden.",
+ "settings.autoUpdateLoading": "Aktualisierungsstatus wird geprüft…",
+ "settings.autoUpdateState": "Zustand",
+ "settings.autoUpdateEnabled": "Aktiviert",
+ "settings.autoUpdateDisabled": "Deaktiviert",
+ "settings.autoUpdateLastCheck": "Letzte Prüfung",
+ "settings.autoUpdateResult": "Ergebnis",
+ "settings.autoUpdateFound": "Gefundener Commit",
+ "settings.autoUpdateCurrent": "Laufende Version",
+ "settings.autoUpdateNext": "Nächste Prüfung",
+ "settings.autoUpdateReason": "Grund",
+ "settings.autoUpdateAttempts": "Fehlversuche für diesen Commit",
+ "settings.autoUpdateResultIdle": "Keine neue Version",
+ "settings.autoUpdateResultSuccess": "Aktualisiert",
+ "settings.autoUpdateResultFailure": "Fehler",
+ "settings.autoUpdateResultRollback": "Auf die vorherige Version zurückgesetzt"
+}

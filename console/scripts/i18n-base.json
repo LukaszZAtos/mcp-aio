@@ -6688,5 +6688,100 @@
     "key": "r130.cfAccountDescription",
     "pl": "ID konta Cloudflare",
     "en": "Cloudflare Account ID"
+  },
+  {
+    "key": "settings.autoUpdateHeading",
+    "pl": "Automatyczne aktualizacje",
+    "en": "Automatic updates"
+  },
+  {
+    "key": "settings.autoUpdateHelp",
+    "pl": "Serwer sprawdza gałąź {branch} na GitHubie co {hours} h, buduje nową wersję i po teście zdrowia restartuje się na niej. Domyślnie wyłączone.",
+    "en": "The server checks the {branch} branch on GitHub every {hours} h, builds the new version and restarts on it after a health check. Off by default."
+  },
+  {
+    "key": "settings.autoUpdateForbidden",
+    "pl": "Podgląd statusu aktualizacji wymaga uprawnienia administratora.",
+    "en": "Viewing update status requires administrator permission."
+  },
+  {
+    "key": "settings.autoUpdateUnavailable",
+    "pl": "Nie udało się odczytać statusu aktualizacji.",
+    "en": "Could not read the update status."
+  },
+  {
+    "key": "settings.autoUpdateLoading",
+    "pl": "Sprawdzanie statusu aktualizacji…",
+    "en": "Checking update status…"
+  },
+  {
+    "key": "settings.autoUpdateState",
+    "pl": "Stan",
+    "en": "State"
+  },
+  {
+    "key": "settings.autoUpdateEnabled",
+    "pl": "Włączone",
+    "en": "Enabled"
+  },
+  {
+    "key": "settings.autoUpdateDisabled",
+    "pl": "Wyłączone",
+    "en": "Disabled"
+  },
+  {
+    "key": "settings.autoUpdateLastCheck",
+    "pl": "Ostatnie sprawdzenie",
+    "en": "Last check"
+  },
+  {
+    "key": "settings.autoUpdateResult",
+    "pl": "Wynik",
+    "en": "Result"
+  },
+  {
+    "key": "settings.autoUpdateFound",
+    "pl": "Znaleziony commit",
+    "en": "Found commit"
+  },
+  {
+    "key": "settings.autoUpdateCurrent",
+    "pl": "Działa wersja",
+    "en": "Running version"
+  },
+  {
+    "key": "settings.autoUpdateNext",
+    "pl": "Następne sprawdzenie",
+    "en": "Next check"
+  },
+  {
+    "key": "settings.autoUpdateReason",
+    "pl": "Powód",
+    "en": "Reason"
+  },
+  {
+    "key": "settings.autoUpdateAttempts",
+    "pl": "Nieudane próby tego commita",
+    "en": "Failed attempts for this commit"
+  },
+  {
+    "key": "settings.autoUpdateResultIdle",
+    "pl": "Brak nowej wersji",
+    "en": "No new version"
+  },
+  {
+    "key": "settings.autoUpdateResultSuccess",
+    "pl": "Zaktualizowano",
+    "en": "Updated"
+  },
+  {
+    "key": "settings.autoUpdateResultFailure",
+    "pl": "Błąd",
+    "en": "Error"
+  },
+  {
+    "key": "settings.autoUpdateResultRollback",
+    "pl": "Wycofano do poprzedniej wersji",
+    "en": "Rolled back to the previous version"
   }
 ]

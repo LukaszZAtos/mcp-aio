@@ -1,0 +1,21 @@
+{
+ "settings.autoUpdateHeading": "Автоматичні оновлення",
+ "settings.autoUpdateHelp": "Сервер перевіряє гілку {branch} на GitHub кожні {hours} год, збирає нову версію і після перевірки здоров’я перезапускається на ній. Вимкнено за замовчуванням.",
+ "settings.autoUpdateForbidden": "Перегляд стану оновлень потребує прав адміністратора.",
+ "settings.autoUpdateUnavailable": "Не вдалося прочитати стан оновлень.",
+ "settings.autoUpdateLoading": "Перевірка стану оновлень…",
+ "settings.autoUpdateState": "Стан",
+ "settings.autoUpdateEnabled": "Увімкнено",
+ "settings.autoUpdateDisabled": "Вимкнено",
+ "settings.autoUpdateLastCheck": "Остання перевірка",
+ "settings.autoUpdateResult": "Результат",
+ "settings.autoUpdateFound": "Знайдений коміт",
+ "settings.autoUpdateCurrent": "Запущена версія",
+ "settings.autoUpdateNext": "Наступна перевірка",
+ "settings.autoUpdateReason": "Причина",
+ "settings.autoUpdateAttempts": "Невдалі спроби для цього коміта",
+ "settings.autoUpdateResultIdle": "Нової версії немає",
+ "settings.autoUpdateResultSuccess": "Оновлено",
+ "settings.autoUpdateResultFailure": "Помилка",
+ "settings.autoUpdateResultRollback": "Повернено до попередньої версії"
+}

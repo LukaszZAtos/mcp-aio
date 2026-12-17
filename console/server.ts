@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { spawn } from 'node:child_process'
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
@@ -97,6 +98,7 @@ import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-pro
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
+import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
@@ -374,6 +376,7 @@ export async function createMcpAioApp(
     allowLocalInference?: boolean
     disableScheduler?: boolean
     mcpLegacy?: Partial<LegacyMcpLimits>
+    autoUpdate?: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: { enabled?: boolean; intervalHours?: number; branch?: string; dir?: string } }
   },
 ) {
   startupDiag('app-enter')
@@ -389,6 +392,7 @@ export async function createMcpAioApp(
     allowLocalInference: options?.allowLocalInference,
   })
   stores.webhooks.start()
+  const autoUpdate = new AutoUpdateManager(baseConfig.home, options?.autoUpdate)
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
   startupDiag('seed-done')
@@ -997,6 +1001,10 @@ export async function createMcpAioApp(
       aiConfigured: inf.anyConfigured,
       defaultProviderId: inf.defaultProviderId,
     })
+  })
+
+  app.get('/api/system/auto-update', requireScope('admin'), async (_req, res) => {
+    sendRedactedJson(res, 200, await autoUpdate.snapshot())
   })
 
   app.get('/api/auth/status', async (_req, res) => {
@@ -14032,6 +14040,7 @@ export async function createMcpAioApp(
   })
 
   const stopBackground = async () => {
+    autoUpdate.stop()
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
     await stores.webhooks.stop()
@@ -14093,16 +14102,51 @@ export async function createMcpAioApp(
     resourceGovernor,
     dojoSchedulerService,
     hub,
+    autoUpdate,
     stopBackground,
   }
 }
 
 async function startServer() {
   startupDiag('server-start')
-  const { app } = await createMcpAioApp()
+  const { app, autoUpdate, stopBackground } = await createMcpAioApp()
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
   const httpServer = createHttpServer(app)
+
+  // R148: graceful restart after a verified auto-update. Let in-flight
+  // requests finish, close the listener, then either ask the entrypoint to
+  // spawn the new `current` version (exit 75) or re-exec it directly.
+  autoUpdate.setRestartHandler(async ({ versionDir }) => {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        httpServer.closeAllConnections?.()
+        resolve()
+      }, 10_000)
+      timer.unref?.()
+      httpServer.close(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+      httpServer.closeIdleConnections?.()
+    })
+    try {
+      await stopBackground()
+    } catch {
+      // A failed cleanup must not keep the old process alive forever.
+    }
+    if (process.env.MCP_AIO_ENTRYPOINT === '1') {
+      process.exit(75)
+    }
+    const entry = join(versionDir, 'console', 'dist-server', 'server.mjs')
+    const child = spawn(process.execPath, ['--enable-source-maps', '--max-old-space-size=192', '--max-semi-space-size=4', entry], {
+      cwd: join(versionDir, 'console'),
+      env: { ...process.env, PORT: String(port) },
+      stdio: 'inherit',
+    })
+    child.unref()
+    process.exit(0)
+  })
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite')
@@ -14129,6 +14173,10 @@ async function startServer() {
   httpServer.listen(port, '0.0.0.0', () => {
     startupDiag('listening')
     process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
+    void autoUpdate.markBooted().catch((error) => {
+      process.stderr.write(`[auto-update] boot mark failed: ${error instanceof Error ? error.message : String(error)}\n`)
+    })
+    autoUpdate.start()
   })
 }
 

@@ -10,11 +10,13 @@
  *   npx tsx tests/restart-continuity.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { AutoUpdateManager, type AutoUpdateDeps } from '../src/server/auto-update.js'
 
 function testConfig(home: string): Config {
   return {
@@ -304,7 +306,210 @@ async function main(): Promise<void> {
     await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
 
+  await runAutoUpdateTests()
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
+}
+
+/** R148: auto-update unit and process tests with a mocked GitHub and build. */
+async function runAutoUpdateTests(): Promise<void> {
+  const root = join('/tmp', `auto-update-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(root, { recursive: true })
+  const previousUiToken = process.env.AGENT_ENV_UI_TOKEN
+  process.env.AGENT_ENV_UI_TOKEN = 'ui-secret-token-value-123456'
+  try {
+    const SHA_A = 'a'.repeat(40)
+    const SHA_B = 'b'.repeat(40)
+    const SHA_C = 'c'.repeat(40)
+    const SHA_D = 'd'.repeat(40)
+    const SHA_E = 'e'.repeat(40)
+    const SHA_F = 'f'.repeat(40)
+    const env = {
+      AGENT_ENV_AUTO_UPDATE: '1',
+      AGENT_ENV_AUTO_UPDATE_DIR: '',
+      AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS: '12',
+      AGENT_ENV_AUTO_UPDATE_BRANCH: 'main',
+    }
+    let nowMs = Date.parse('2026-12-17T10:00:00Z')
+
+    type Counters = { fetch: string[]; extract: number; build: number; restart: number; health: number }
+    function harness(
+      name: string,
+      shaRef: () => string,
+      overrides: Partial<AutoUpdateDeps> & { enabled?: boolean; failBuild?: boolean; failHealth?: boolean } = {},
+    ) {
+      const dir = join(root, name)
+      const counters: Counters = { fetch: [], extract: 0, build: 0, restart: 0, health: 0 }
+      const logs: string[] = []
+      const restarts: string[] = []
+      const fetchMock = (async (input: string | URL | Request) => {
+        const url = String(input)
+        counters.fetch.push(url)
+        assert.ok(url.startsWith('https://'), `auto-update must only fetch HTTPS: ${url}`)
+        if (url.includes('/commits/')) {
+          return new Response(JSON.stringify({ sha: shaRef() }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
+        if (url.includes('/tar.gz/')) {
+          return new Response(new Uint8Array([1, 2, 3]), { status: 200 })
+        }
+        return new Response('not found', { status: 404 })
+      }) as typeof globalThis.fetch
+      const manager = new AutoUpdateManager(root, {
+        env: { ...env, AGENT_ENV_AUTO_UPDATE_DIR: dir, AGENT_ENV_AUTO_UPDATE: overrides.enabled === false ? '0' : '1' } as NodeJS.ProcessEnv,
+        now: () => nowMs,
+        log: (line) => logs.push(line),
+        fetch: fetchMock,
+        freePort: async () => 0,
+        extractTarball: async (_archive, destination) => {
+          counters.extract += 1
+          await mkdir(join(destination, 'console', 'dist-server'), { recursive: true })
+          await writeFile(join(destination, 'package.json'), '{"name":"root"}\n')
+          await writeFile(join(destination, 'console', 'package.json'), '{"name":"console"}\n')
+          await writeFile(join(destination, 'console', 'dist-server', 'server.mjs'), '// built server\n')
+        },
+        runCommand: async (command, args, cwd) => {
+          if (overrides.failBuild && cwd.endsWith('console') && args.includes('build')) {
+            throw new Error('build failed ghp_secret123456 ui-secret-token-value-123456')
+          }
+          counters.build += 1
+          void command
+        },
+        healthCheck: async () => {
+          counters.health += 1
+          if (overrides.failHealth) throw new Error('health endpoint returned 500')
+        },
+        restart: async ({ sha }) => {
+          counters.restart += 1
+          restarts.push(sha)
+        },
+        ...overrides,
+      })
+      return { dir, manager, counters, logs, restarts }
+    }
+    const readState = async (dir: string) => JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as Record<string, any>
+
+    // 1. Default off: no GitHub call, no build, no state file, no restart.
+    {
+      let sha = SHA_A
+      const h = harness('disabled', () => sha, { enabled: false })
+      const state = await h.manager.checkOnce()
+      assert.equal(state.lastResult, 'idle')
+      assert.equal(h.counters.fetch.length, 0, 'disabled auto-update must not call GitHub')
+      assert.equal(h.counters.extract, 0)
+      assert.equal(h.counters.build, 0)
+      assert.equal(h.counters.restart, 0)
+      assert.equal(existsSync(join(h.dir, 'state.json')), false, 'disabled auto-update writes no state')
+      sha = SHA_A
+      const snap = await h.manager.snapshot()
+      assert.equal(snap.enabled, false)
+    }
+
+    // 2. New SHA: download, build, health check, switch and restart; same SHA then does nothing.
+    {
+      let sha = SHA_A
+      const h = harness('success', () => sha)
+      const state = await h.manager.checkOnce()
+      assert.equal(state.lastResult, 'success')
+      assert.equal(state.currentSha, SHA_A)
+      assert.equal(state.foundSha, SHA_A)
+      assert.equal(h.counters.extract, 1)
+      assert.equal(h.counters.build, 4, 'root and console each run npm ci and npm run build')
+      assert.equal(h.counters.health, 1)
+      assert.equal(h.counters.restart, 1)
+      assert.deepEqual(h.restarts, [SHA_A])
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_A}`)
+      assert.ok(state.nextCheckAt, 'next check is recorded')
+      const snap = await h.manager.snapshot()
+      assert.equal(snap.state.lastCheckAt, new Date(nowMs).toISOString())
+      assert.equal(snap.state.lastResult, 'success')
+      assert.ok(!JSON.stringify(snap).includes('ui-secret-token-value-123456'), 'snapshot carries no secrets')
+
+      nowMs += 13 * 3_600_000
+      const again = await h.manager.checkOnce()
+      assert.equal(again.lastResult, 'idle')
+      assert.equal(again.reason, 'up_to_date')
+      assert.equal(h.counters.extract, 1, 'no new SHA means no download')
+      assert.equal(h.counters.restart, 1, 'no new SHA means no restart')
+      assert.equal(h.counters.fetch.filter((url) => url.includes('/tar.gz/')).length, 1)
+      assert.ok(again.lastCheckAt)
+    }
+
+    // 3. Build failure and health failure roll back, stay on the previous version and do not restart.
+    for (const [name, sha, overrides] of [
+      ['build-fail', SHA_C, { failBuild: true }],
+      ['health-fail', SHA_B, { failHealth: true }],
+    ] as const) {
+      const h = harness(name, () => sha, overrides as Partial<AutoUpdateDeps> & { failBuild?: boolean; failHealth?: boolean })
+      const state = await h.manager.checkOnce()
+      assert.equal(state.lastResult, 'rollback', `${name} must record rollback`)
+      assert.equal(state.pendingSha, null)
+      assert.equal(state.currentSha, null)
+      assert.equal(state.failedSha, sha)
+      assert.equal(state.failedAttempts, 1)
+      assert.equal(h.counters.restart, 0, `${name} must not restart onto bad code`)
+      assert.equal(existsSync(join(h.dir, 'current')), false, `${name} must not switch current`)
+      assert.match(String(state.reason), new RegExp(name === 'build-fail' ? 'build failed' : 'health'))
+      assert.ok(state.nextCheckAt && state.retryAfterAt, `${name} records next check`)
+      const raw = await readFile(join(h.dir, 'state.json'), 'utf8')
+      const allLogs = h.logs.join('\n')
+      for (const text of [raw, allLogs]) {
+        assert.ok(!text.includes('ghp_secret123456'), 'GitHub token must be redacted')
+        assert.ok(!text.includes('ui-secret-token-value-123456'), 'env secret must be redacted')
+      }
+    }
+
+    // 4. Backoff: three failed attempts for one SHA, then stop until a new SHA; new SHA starts fresh.
+    {
+      let sha = SHA_D
+      const h = harness('backoff', () => sha, { failHealth: true })
+      const first = await h.manager.checkOnce()
+      assert.equal(first.failedAttempts, 1)
+      // A retry before retryAfterAt does no work.
+      const early = await h.manager.checkOnce()
+      assert.equal(early.reason, 'backoff')
+      assert.equal(h.counters.extract, 1)
+      for (let attempt = 2; attempt <= 3; attempt += 1) {
+        nowMs = Date.parse(String((await readState(h.dir)).retryAfterAt)) + 1000
+        const state = await h.manager.checkOnce()
+        assert.equal(state.failedAttempts, attempt)
+        assert.equal(state.lastResult, 'rollback')
+      }
+      assert.equal(h.counters.extract, 3)
+      nowMs = Date.parse(String((await readState(h.dir)).retryAfterAt)) + 1000
+      const stopped = await h.manager.checkOnce()
+      assert.equal(stopped.reason, 'attempt_limit_reached')
+      assert.equal(stopped.failedAttempts, 3)
+      assert.equal(h.counters.extract, 3, 'attempt limit stops retries for the same SHA')
+      assert.equal(h.counters.restart, 0)
+
+      // A different SHA is allowed again.
+      sha = SHA_E
+      const fresh = harness('backoff-new-sha', () => sha, {})
+      // Copy the limit state so the same SHA failure history is visible.
+      await mkdir(fresh.dir, { recursive: true })
+      await writeFile(join(fresh.dir, 'state.json'), `${JSON.stringify(stopped, null, 2)}\n`)
+      nowMs += 60_000
+      const updated = await fresh.manager.checkOnce()
+      assert.equal(updated.lastResult, 'success')
+      assert.equal(updated.currentSha, SHA_E)
+      assert.equal(updated.failedAttempts, 0)
+      assert.equal(fresh.counters.restart, 1)
+    }
+
+    // 5. Secret text inside a raw error never reaches state or logs.
+    {
+      const h = harness('redaction', () => SHA_F, { failBuild: true })
+      const state = await h.manager.checkOnce()
+      assert.match(String(state.reason), /\[REDACTED\]/)
+      const raw = await readFile(join(h.dir, 'state.json'), 'utf8')
+      const combined = `${raw}\n${h.logs.join('\n')}`
+      assert.ok(!combined.includes('ghp_secret123456'))
+      assert.ok(!combined.includes('ui-secret-token-value-123456'))
+    }
+  } finally {
+    if (previousUiToken === undefined) delete process.env.AGENT_ENV_UI_TOKEN
+    else process.env.AGENT_ENV_UI_TOKEN = previousUiToken
+    await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
 }
 
 main().catch((error) => {

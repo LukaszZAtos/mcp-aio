@@ -1,0 +1,21 @@
+{
+ "settings.autoUpdateHeading": "Actualizaciones automáticas",
+ "settings.autoUpdateHelp": "El servidor comprueba la rama {branch} en GitHub cada {hours} h, compila la versión nueva y se reinicia en ella tras una comprobación de salud. Desactivado por defecto.",
+ "settings.autoUpdateForbidden": "Ver el estado de actualización requiere permiso de administrador.",
+ "settings.autoUpdateUnavailable": "No se pudo leer el estado de actualización.",
+ "settings.autoUpdateLoading": "Comprobando el estado de actualización…",
+ "settings.autoUpdateState": "Estado",
+ "settings.autoUpdateEnabled": "Activado",
+ "settings.autoUpdateDisabled": "Desactivado",
+ "settings.autoUpdateLastCheck": "Última comprobación",
+ "settings.autoUpdateResult": "Resultado",
+ "settings.autoUpdateFound": "Commit encontrado",
+ "settings.autoUpdateCurrent": "Versión en marcha",
+ "settings.autoUpdateNext": "Próxima comprobación",
+ "settings.autoUpdateReason": "Motivo",
+ "settings.autoUpdateAttempts": "Intentos fallidos para este commit",
+ "settings.autoUpdateResultIdle": "Sin versión nueva",
+ "settings.autoUpdateResultSuccess": "Actualizado",
+ "settings.autoUpdateResultFailure": "Fallo",
+ "settings.autoUpdateResultRollback": "Revertido a la versión anterior"
+}

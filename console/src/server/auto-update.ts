@@ -1,0 +1,576 @@
+/**
+ * R148: opt-in self-update for the Node/Docker console process.
+ *
+ * Disabled unless AGENT_ENV_AUTO_UPDATE=1. Every interval it asks GitHub for
+ * the tip of one fixed repository (LukaszZAtos/mcp-aio, HTTPS only), downloads
+ * that exact commit as a tarball, builds it in a version directory, starts it
+ * on a temporary port to prove /api/health answers, then switches the `current`
+ * symlink and asks the running process to restart. Data lives in AGENT_ENV_HOME
+ * outside the auto-update directory and is never replaced.
+ *
+ * Any failure keeps the previous version active, records a redacted reason and
+ * backs off until the next interval. After three failed attempts for the same
+ * SHA it stops until GitHub reports a different SHA.
+ */
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { createServer as createNetServer } from 'node:net'
+import { dirname, join } from 'node:path'
+
+export const AUTO_UPDATE_OWNER = 'LukaszZAtos'
+export const AUTO_UPDATE_REPO = 'mcp-aio'
+export const AUTO_UPDATE_MAX_ATTEMPTS = 3
+const GITHUB_API = 'https://api.github.com'
+const GITHUB_CODELOAD = 'https://codeload.github.com'
+const SHA_RE = /^[0-9a-f]{40}$/
+const BRANCH_RE = /^[A-Za-z0-9._/-]+$/
+
+export interface AutoUpdateState {
+  version: 1
+  lastCheckAt: string | null
+  lastResult: 'idle' | 'success' | 'failure' | 'rollback'
+  reason: string | null
+  foundSha: string | null
+  currentSha: string | null
+  previousSha: string | null
+  pendingSha: string | null
+  lastSuccessSha: string | null
+  failedSha: string | null
+  failedAttempts: number
+  retryAfterAt: string | null
+  nextCheckAt: string | null
+  updatedAt: string | null
+}
+
+export interface AutoUpdateConfig {
+  enabled: boolean
+  intervalHours: number
+  branch: string
+  dir: string
+}
+
+export interface AutoUpdateSnapshot extends AutoUpdateConfig {
+  state: Omit<AutoUpdateState, 'version'>
+}
+
+export interface AutoUpdateHealthContext {
+  versionDir: string
+  port: number
+  home: string
+}
+
+export interface AutoUpdateRestartContext {
+  versionDir: string
+  sha: string
+  previousSha: string | null
+}
+
+export interface AutoUpdateDeps {
+  fetch?: typeof globalThis.fetch
+  runCommand?: (command: string, args: string[], cwd: string) => Promise<void>
+  extractTarball?: (archive: string, destination: string) => Promise<void>
+  healthCheck?: (context: AutoUpdateHealthContext) => Promise<void>
+  restart?: (context: AutoUpdateRestartContext) => Promise<void> | void
+  now?: () => number
+  log?: (line: string) => void
+  initialDelayMs?: number
+  healthTimeoutMs?: number
+  freePort?: () => Promise<number>
+}
+
+function parseBoolean(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase()
+  return value === '1' || value === 'true'
+}
+
+function parseIntervalHours(raw: string | undefined): number {
+  const value = Number.parseFloat(raw?.trim() ?? '')
+  if (!Number.isFinite(value) || value <= 0) return 12
+  return Math.min(24 * 30, Math.max(1 / 60, value))
+}
+
+export function readAutoUpdateConfig(env: NodeJS.ProcessEnv = process.env, home: string): AutoUpdateConfig {
+  const rawBranch = env.AGENT_ENV_AUTO_UPDATE_BRANCH?.trim()
+  return {
+    enabled: parseBoolean(env.AGENT_ENV_AUTO_UPDATE),
+    intervalHours: parseIntervalHours(env.AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS),
+    branch: rawBranch && BRANCH_RE.test(rawBranch) && !rawBranch.includes('..') ? rawBranch : 'main',
+    dir: env.AGENT_ENV_AUTO_UPDATE_DIR?.trim() || join(home, 'auto-update'),
+  }
+}
+
+export function emptyAutoUpdateState(): AutoUpdateState {
+  return {
+    version: 1,
+    lastCheckAt: null,
+    lastResult: 'idle',
+    reason: null,
+    foundSha: null,
+    currentSha: null,
+    previousSha: null,
+    pendingSha: null,
+    lastSuccessSha: null,
+    failedSha: null,
+    failedAttempts: 0,
+    retryAfterAt: null,
+    nextCheckAt: null,
+    updatedAt: null,
+  }
+}
+
+/**
+ * Removes credentials and environment secrets from anything written to the
+ * state file or the log. Only the shape of the failure survives.
+ */
+export function redactAutoUpdateText(text: string, env: NodeJS.ProcessEnv = process.env): string {
+  let out = String(text ?? '')
+  for (const [key, value] of Object.entries(env)) {
+    if (!value || value.length < 6) continue
+    if (!/(TOKEN|SECRET|KEY|PASSWORD|PASSCODE|CREDENTIAL|AUTH)/i.test(key)) continue
+    out = out.split(value).join('[REDACTED]')
+  }
+  out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]+/g, '[REDACTED]')
+  out = out.replace(/\b(?:aenv|trc)_[A-Za-z0-9_]+/g, '[REDACTED]')
+  out = out.replace(/\b(?:sk|pk)-[A-Za-z0-9_-]{8,}/g, '[REDACTED]')
+  out = out.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+  out = out.replace(/([?&](?:token|key|secret|password|access_token)=)[^&\s]+/gi, '$1[REDACTED]')
+  return out.slice(0, 600)
+}
+
+function isState(value: unknown): value is AutoUpdateState {
+  if (!value || typeof value !== 'object') return false
+  const record = value as Record<string, unknown>
+  return (
+    record.version === 1 &&
+    typeof record.lastResult === 'string' &&
+    typeof record.failedAttempts === 'number'
+  )
+}
+
+async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const temp = `${path}.${randomBytes(6).toString('hex')}.tmp`
+  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  await rename(temp, path)
+}
+
+async function resolveFreePort(): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
+    const server = createNetServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      server.close(() => (port ? resolve(port) : reject(new Error('no free port'))))
+    })
+  })
+}
+
+async function defaultRunCommand(command: string, args: string[], cwd: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(command, args, { cwd, env: process.env, stdio: ['ignore', 'ignore', 'pipe'] })
+    let stderr = ''
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr = (stderr + chunk.toString('utf8')).slice(-2000)
+    })
+    child.once('error', (error) => reject(new Error(`${command} failed to start: ${error.message}`)))
+    child.once('exit', (code, signal) => {
+      if (code === 0) {
+        resolve()
+        return
+      }
+      const tail = redactAutoUpdateText(stderr.split('\n').filter(Boolean).slice(-3).join(' | '))
+      reject(new Error(`${command} ${args.join(' ')} exited ${code ?? signal ?? 'unknown'}${tail ? `: ${tail}` : ''}`))
+    })
+  })
+}
+
+async function defaultExtractTarball(archive: string, destination: string): Promise<void> {
+  await mkdir(destination, { recursive: true })
+  await defaultRunCommand('tar', ['-xzf', archive, '-C', destination, '--strip-components=1'], destination)
+}
+
+async function defaultHealthCheck(context: AutoUpdateHealthContext, timeoutMs: number): Promise<void> {
+  const entry = join(context.versionDir, 'console', 'dist-server', 'server.mjs')
+  if (!existsSync(entry)) throw new Error('built server entry is missing')
+  const child = spawn(process.execPath, ['--enable-source-maps', '--max-old-space-size=192', entry], {
+    cwd: join(context.versionDir, 'console'),
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(context.port),
+      AGENT_ENV_HOME: context.home,
+      AGENT_ENV_AUTO_UPDATE: '0',
+    },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let stderr = ''
+  child.stderr?.on('data', (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString('utf8')).slice(-1000)
+  })
+  let exited: { code: number | null; signal: NodeJS.Signals | null } | null = null
+  child.once('exit', (code, signal) => {
+    exited = { code, signal }
+  })
+  const deadline = Date.now() + timeoutMs
+  try {
+    while (Date.now() < deadline) {
+      const exitNow = exited as { code: number | null; signal: NodeJS.Signals | null } | null
+      if (exitNow) {
+        throw new Error(`new server exited before health check (${exitNow.code ?? exitNow.signal ?? 'unknown'})${stderr ? `: ${redactAutoUpdateText(stderr)}` : ''}`)
+      }
+      try {
+        const response = await fetch(`http://127.0.0.1:${context.port}/api/health`, { signal: AbortSignal.timeout(2000) })
+        if (response.ok) {
+          const body = (await response.json()) as { ok?: unknown }
+          if (body.ok === true) return
+        }
+      } catch {
+        // Server still starting; poll again until the deadline.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    throw new Error('new server did not answer /api/health in time')
+  } finally {
+    if (!exited) {
+      child.kill('SIGTERM')
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          resolve()
+        }, 3000)
+        child.once('exit', () => {
+          clearTimeout(timer)
+          resolve()
+        })
+      })
+    }
+  }
+}
+
+export class AutoUpdateManager {
+  readonly config: AutoUpdateConfig
+  private readonly home: string
+  private readonly deps: Required<Pick<AutoUpdateDeps, 'fetch' | 'runCommand' | 'extractTarball' | 'now' | 'log' | 'freePort'>> &
+    AutoUpdateDeps
+  private timer: NodeJS.Timeout | null = null
+  private running: Promise<unknown> | null = null
+  private restartHandler?: (context: AutoUpdateRestartContext) => Promise<void> | void
+
+  constructor(home: string, options: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: Partial<AutoUpdateConfig> } = {}) {
+    this.home = home
+    const envConfig = readAutoUpdateConfig(options.env ?? process.env, home)
+    this.config = { ...envConfig, ...(options.config ?? {}) }
+    this.deps = {
+      ...options,
+      fetch: options.fetch ?? globalThis.fetch,
+      runCommand: options.runCommand ?? defaultRunCommand,
+      extractTarball: options.extractTarball ?? defaultExtractTarball,
+      now: options.now ?? (() => Date.now()),
+      log: options.log ?? ((line) => process.stderr.write(`${line}\n`)),
+      freePort: options.freePort ?? resolveFreePort,
+    }
+  }
+
+  get statePath(): string {
+    return join(this.config.dir, 'state.json')
+  }
+
+  get currentLink(): string {
+    return join(this.config.dir, 'current')
+  }
+
+  setRestartHandler(handler: (context: AutoUpdateRestartContext) => Promise<void> | void): void {
+    this.restartHandler = handler
+  }
+
+  async loadState(): Promise<AutoUpdateState> {
+    try {
+      const parsed = JSON.parse(await readFile(this.statePath, 'utf8')) as unknown
+      if (isState(parsed)) return { ...emptyAutoUpdateState(), ...parsed }
+    } catch {
+      // Missing or unreadable state starts clean; it never trusts old fields.
+    }
+    return emptyAutoUpdateState()
+  }
+
+  private async saveState(state: AutoUpdateState): Promise<void> {
+    await mkdir(this.config.dir, { recursive: true, mode: 0o700 })
+    await writeJsonAtomic(this.statePath, state)
+  }
+
+  async snapshot(): Promise<AutoUpdateSnapshot> {
+    const { version: _version, ...state } = await this.loadState()
+    return {
+      enabled: this.config.enabled,
+      intervalHours: this.config.intervalHours,
+      branch: this.config.branch,
+      dir: this.config.dir,
+      state: {
+        ...state,
+        reason: state.reason ? redactAutoUpdateText(state.reason) : null,
+      },
+    }
+  }
+
+  private async readCurrentSha(): Promise<string | null> {
+    try {
+      const target = await readlink(this.currentLink)
+      const match = /(?:^|\/)([0-9a-f]{40})\/?$/.exec(target)
+      return match ? match[1]! : null
+    } catch {
+      return null
+    }
+  }
+
+  private async pointCurrentTo(sha: string): Promise<void> {
+    await mkdir(join(this.config.dir, 'versions'), { recursive: true })
+    const temp = join(this.config.dir, `.current-${randomBytes(6).toString('hex')}`)
+    await symlink(`versions/${sha}`, temp)
+    await rename(temp, this.currentLink)
+  }
+
+  private async rollbackLink(sha: string | null): Promise<void> {
+    if (sha && SHA_RE.test(sha) && existsSync(join(this.config.dir, 'versions', sha))) {
+      await this.pointCurrentTo(sha)
+    } else {
+      await rm(this.currentLink, { force: true })
+    }
+  }
+
+  private intervalMs(): number {
+    return Math.round(this.config.intervalHours * 3_600_000)
+  }
+
+  private logSafe(prefix: string, text: string): void {
+    this.deps.log(`${prefix} ${redactAutoUpdateText(text)}`)
+  }
+
+  private async fetchOriginSha(): Promise<string> {
+    const url = `${GITHUB_API}/repos/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/commits/${encodeURIComponent(this.config.branch)}`
+    const response = await this.deps.fetch(url, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'mcp-aio-auto-update',
+      },
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (!response.ok) throw new Error(`GitHub commit check answered ${response.status}`)
+    const body = (await response.json()) as { sha?: unknown }
+    if (typeof body.sha !== 'string' || !SHA_RE.test(body.sha)) {
+      throw new Error('GitHub commit check returned no valid SHA')
+    }
+    return body.sha
+  }
+
+  private async downloadAndPrepare(sha: string): Promise<string> {
+    if (!SHA_RE.test(sha)) throw new Error('refusing invalid SHA')
+    const versionsDir = join(this.config.dir, 'versions')
+    const tempDir = join(this.config.dir, 'tmp')
+    const versionDir = join(versionsDir, sha)
+    const archive = join(tempDir, `${sha}.tgz`)
+    await mkdir(versionsDir, { recursive: true, mode: 0o700 })
+    await mkdir(tempDir, { recursive: true, mode: 0o700 })
+    await rm(versionDir, { recursive: true, force: true })
+    await rm(archive, { force: true })
+
+    const url = `${GITHUB_CODELOAD}/${AUTO_UPDATE_OWNER}/${AUTO_UPDATE_REPO}/tar.gz/${sha}`
+    const response = await this.deps.fetch(url, {
+      headers: { 'User-Agent': 'mcp-aio-auto-update' },
+      signal: AbortSignal.timeout(120_000),
+    })
+    if (!response.ok) throw new Error(`tarball download answered ${response.status}`)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    if (bytes.length === 0) throw new Error('tarball download was empty')
+    await writeFile(archive, bytes, { mode: 0o600 })
+
+    const staging = join(tempDir, `${sha}-src`)
+    await rm(staging, { recursive: true, force: true })
+    await mkdir(staging, { recursive: true })
+    try {
+      await this.deps.extractTarball(archive, staging)
+      const packageJson = join(staging, 'console', 'package.json')
+      const rootPackageJson = join(staging, 'package.json')
+      if (!existsSync(packageJson) || !existsSync(rootPackageJson)) {
+        throw new Error('downloaded archive is not the mcp-aio repository')
+      }
+      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], staging)
+      await this.deps.runCommand('npm', ['run', 'build'], staging)
+      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], join(staging, 'console'))
+      await this.deps.runCommand('npm', ['run', 'build'], join(staging, 'console'))
+      if (!existsSync(join(staging, 'console', 'dist-server', 'server.mjs'))) {
+        throw new Error('build finished without console/dist-server/server.mjs')
+      }
+      await rename(staging, versionDir)
+      return versionDir
+    } finally {
+      await rm(archive, { force: true })
+      await rm(staging, { recursive: true, force: true })
+    }
+  }
+
+  private async verifyVersion(sha: string, versionDir: string): Promise<void> {
+    if (this.deps.healthCheck) {
+      await this.deps.healthCheck({ versionDir, port: await this.deps.freePort(), home: this.home })
+      return
+    }
+    const port = await this.deps.freePort()
+    await defaultHealthCheck({ versionDir, port, home: this.home }, this.deps.healthTimeoutMs ?? 30_000)
+  }
+
+  /**
+   * One check-and-update pass. Returns the new state; never throws for an
+   * expected remote/build failure, because the failure is recorded instead.
+   */
+  async checkOnce(): Promise<AutoUpdateState> {
+    const state = await this.loadState()
+    if (!this.config.enabled) return state
+    const now = this.deps.now()
+    const nowIso = new Date(now).toISOString()
+    state.lastCheckAt = nowIso
+    state.updatedAt = nowIso
+    state.nextCheckAt = new Date(now + this.intervalMs()).toISOString()
+
+    let sha: string
+    try {
+      sha = await this.fetchOriginSha()
+    } catch (error) {
+      state.lastResult = 'failure'
+      state.reason = redactAutoUpdateText(`github check failed: ${error instanceof Error ? error.message : String(error)}`)
+      await this.saveState(state)
+      this.logSafe('[auto-update]', state.reason)
+      return state
+    }
+
+    state.foundSha = sha
+    if (sha === state.currentSha || sha === state.lastSuccessSha) {
+      state.lastResult = 'idle'
+      state.reason = 'up_to_date'
+      await this.saveState(state)
+      return state
+    }
+    if (state.failedSha === sha && state.failedAttempts >= AUTO_UPDATE_MAX_ATTEMPTS) {
+      state.lastResult = 'failure'
+      state.reason = 'attempt_limit_reached'
+      await this.saveState(state)
+      return state
+    }
+    if (state.failedSha === sha && state.retryAfterAt && now < Date.parse(state.retryAfterAt)) {
+      state.lastResult = 'idle'
+      state.reason = 'backoff'
+      await this.saveState(state)
+      return state
+    }
+
+    const previousSha = (await this.readCurrentSha()) ?? state.currentSha
+    let switched = false
+    let stage = 'download'
+    try {
+      const versionDir = await this.downloadAndPrepare(sha)
+      stage = 'health'
+      await this.verifyVersion(sha, versionDir)
+      stage = 'switch'
+      await this.pointCurrentTo(sha)
+      switched = true
+      state.pendingSha = sha
+      state.previousSha = previousSha
+      state.currentSha = previousSha
+      await this.saveState(state)
+
+      stage = 'restart'
+      const handler = this.deps.restart ?? this.restartHandler
+      if (!handler) throw new Error('no restart handler is registered')
+      await handler({ versionDir, sha, previousSha })
+
+      // In production a successful restart exits this process and the next
+      // boot calls markBooted(). Tests and supervisors that return here get
+      // the same final state immediately.
+      state.currentSha = sha
+      state.lastSuccessSha = sha
+      state.previousSha = previousSha
+      state.pendingSha = null
+      state.lastResult = 'success'
+      state.reason = 'updated'
+      state.failedSha = null
+      state.failedAttempts = 0
+      state.retryAfterAt = null
+      state.updatedAt = new Date(this.deps.now()).toISOString()
+      await this.saveState(state)
+      this.logSafe('[auto-update]', `updated to ${sha}`)
+      return state
+    } catch (error) {
+      if (switched) await this.rollbackLink(previousSha)
+      const reason = redactAutoUpdateText(`${stage} failed: ${error instanceof Error ? error.message : String(error)}`)
+      const previousFailedSha = state.failedSha
+      const previousFailedAttempts = state.failedAttempts
+      state.currentSha = switched ? previousSha : (previousSha ?? state.currentSha)
+      state.previousSha = previousSha
+      state.pendingSha = null
+      state.lastResult = 'rollback'
+      state.reason = reason
+      state.failedSha = sha
+      state.failedAttempts = previousFailedSha === sha ? previousFailedAttempts + 1 : 1
+      state.retryAfterAt = new Date(this.deps.now() + this.intervalMs()).toISOString()
+      state.nextCheckAt = state.retryAfterAt
+      state.updatedAt = new Date(this.deps.now()).toISOString()
+      await this.saveState(state)
+      this.logSafe('[auto-update]', reason)
+      return state
+    }
+  }
+
+  /**
+   * Called after the HTTP server is listening. A pending update becomes the
+   * recorded current version only after the new process actually boots.
+   */
+  async markBooted(): Promise<void> {
+    if (!existsSync(this.statePath)) return
+    const state = await this.loadState()
+    if (!state.pendingSha) return
+    const active = await this.readCurrentSha()
+    if (active !== state.pendingSha) return
+    state.currentSha = state.pendingSha
+    state.lastSuccessSha = state.pendingSha
+    state.previousSha = state.previousSha
+    state.pendingSha = null
+    state.lastResult = 'success'
+    state.reason = 'updated'
+    state.failedSha = null
+    state.failedAttempts = 0
+    state.retryAfterAt = null
+    state.updatedAt = new Date(this.deps.now()).toISOString()
+    await this.saveState(state)
+  }
+
+  start(): void {
+    if (!this.config.enabled || this.timer) return
+    const schedule = (delayMs: number) => {
+      this.timer = setTimeout(() => {
+        this.timer = null
+        if (!this.running) {
+          this.running = this.checkOnce()
+            .catch((error) => {
+              this.logSafe('[auto-update]', `scheduler error: ${error instanceof Error ? error.message : String(error)}`)
+            })
+            .finally(() => {
+              this.running = null
+              if (this.config.enabled) schedule(this.intervalMs())
+            })
+        }
+      }, Math.max(0, delayMs))
+      this.timer.unref?.()
+    }
+    void this.loadState().then((state) => {
+      const next = state.nextCheckAt ? Date.parse(state.nextCheckAt) : Number.NaN
+      const delay = Number.isFinite(next) && next > this.deps.now() ? next - this.deps.now() : (this.deps.initialDelayMs ?? 60_000)
+      schedule(Math.min(delay, this.intervalMs()))
+    })
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
+}
