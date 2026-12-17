@@ -32,6 +32,8 @@ export type AuthorizationDenialCode =
   | 'POLICY_DENIED'
   | 'POLICY_APPROVAL_REQUIRED'
   | 'RATE_LIMITED'
+  | 'PROFILE_UNKNOWN'
+  | 'TOOL_NOT_IN_PROFILE'
 
 export type AuthorizationDenialStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'expired' | 'consumed'
 
@@ -52,6 +54,8 @@ export interface AuthorizationDenial {
   /** R125: present on RATE_LIMITED denials, in milliseconds and whole seconds. */
   retryAfterMs?: number
   retryAfterSeconds?: number
+  /** R135: short English next step for first-contact errors. */
+  next_step?: string
   remediation: {
     hint: string | null
     command: string | null
@@ -74,6 +78,7 @@ export interface AuthorizationDenialInput {
   legacyCode?: string | null
   retryAfterMs?: number
   retryAfterSeconds?: number
+  next_step?: string
   remediation?: { hint?: string | null; command?: string | null; url?: string | null }
 }
 
@@ -94,6 +99,7 @@ export function makeAuthorizationDenial(input: AuthorizationDenialInput): Author
     legacyCode: input.legacyCode ?? null,
     ...(typeof input.retryAfterMs === 'number' ? { retryAfterMs: input.retryAfterMs } : {}),
     ...(typeof input.retryAfterSeconds === 'number' ? { retryAfterSeconds: input.retryAfterSeconds } : {}),
+    ...(typeof input.next_step === 'string' && input.next_step.trim() ? { next_step: input.next_step.trim() } : {}),
     remediation: {
       hint: input.remediation?.hint ?? null,
       command: input.remediation?.command ?? null,
@@ -172,6 +178,15 @@ export function consentDenial(input: {
 }
 
 /** Envelope for a missing scope or a bad/missing Bearer token on HTTP/REST. */
+export const NEXT_STEP_AUTH =
+  'Authenticate with OAuth 2.1 via /.well-known/oauth-protected-resource (DCR/CIMD) or send Authorization: Bearer <token>, then retry.'
+export const NEXT_STEP_SCOPE = 'Use a token with the mcp:call scope, then retry.'
+export const UNKNOWN_PROFILE_MESSAGE = 'Unknown profile: use gateway or another valid profile id.'
+export const NEXT_STEP_GATEWAY =
+  'Use profile gateway (?profile=gateway); other valid profiles are minimal, coding, orchestrator, research, ops and full. On gateway, call tool_search first.'
+export const NEXT_STEP_TOOL_SEARCH =
+  'Call tool_search to find a tool allowed in this profile, then call tool_dispatch with its exact name; if none fits, call submit_feedback.'
+
 export function authDenial(input: {
   code: 'AUTH_TOKEN_MISSING' | 'AUTH_TOKEN_INVALID' | 'AUTH_SCOPE_REQUIRED' | 'MCP_SCOPE_ELEVATION_REQUIRED'
   requiredScopes?: string[]
@@ -188,6 +203,12 @@ export function authDenial(input: {
       : input.code === 'AUTH_TOKEN_INVALID'
         ? 'invalid_token'
         : 'missing_scope'
+  const nextStep =
+    input.code === 'AUTH_TOKEN_MISSING' || input.code === 'AUTH_TOKEN_INVALID'
+      ? NEXT_STEP_AUTH
+      : input.code === 'AUTH_SCOPE_REQUIRED'
+        ? NEXT_STEP_SCOPE
+        : undefined
   return makeAuthorizationDenial({
     code: input.code,
     reason,
@@ -196,6 +217,7 @@ export function authDenial(input: {
     approvable: false,
     requiredScopes: input.requiredScopes ?? [],
     legacyCode: input.legacyCode ?? null,
+    ...(nextStep ? { next_step: nextStep } : {}),
     remediation: {
       hint: input.remediationHint ?? null,
       command: input.remediationCommand ?? null,

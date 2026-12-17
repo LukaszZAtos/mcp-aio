@@ -82,6 +82,32 @@ npm yet; the OAuth 401 challenge lacks a narrow `scope` while PRM lists
 and what is deliberately out of scope. Version stays 0.1.72; no server or
 console application source changed, tools stay at 378 in 52 groups.
 
+### Self-setup for AI agents (R135)
+
+The server now tells an agent how to connect without a human reading docs
+first. `initialize` and `server/discover` `instructions` open with a short
+English first-connection recipe (profile `gateway`, OAuth 2.1 with DCR/CIMD
+through `/.well-known/oauth-protected-resource` or `Authorization: Bearer
+<token>`, `tool_search` before any tool lookup, `submit_feedback` when
+something is missing); the rest of `MANUAL_SUMMARY` was shortened so the size
+stays 247 tokens (limit 400, growth 87/90, baseline 160). `/server-card` and
+`/.well-known/ai-catalog.json` add the same facts in
+`_meta["io.github.LukaszZAtos/agent-env/connection"]` (`mcpUrl`, `mcpPath`,
+`recommendedProfile`, `authMethods`, `oauth`, `bearer`, `startUrl`,
+`readmeUrl`). First-contact errors keep the R114 envelope, codes and fields,
+and add `next_step`: 401 missing/invalid token and scope (via `authDenial`),
+unknown `?profile=` is now a 400 JSON-RPC error with `PROFILE_UNKNOWN` instead
+of a silent fallback to `full`, a direct `tools/call` outside the profile
+returns `TOOL_NOT_IN_PROFILE` with `tool_search`, and `tool_dispatch` with an
+out-of-profile target keeps its `TOOL_ERROR` body and `Token Policy Ceiling`
+text and gains `next_step`. `config hermes` adds Hermes Agent
+(`~/.hermes/config.yaml`, `mcp_servers`, remote `url` and
+`Authorization: Bearer ${AENV_TOKEN}`) as the eighth host; the other seven JSON
+snippets are unchanged. Docs: `docs/self-setup.md`, `docs/hosts/hermes.md`,
+`docs/doctor.md`, `docs/hosts/README.md`, `docs/server-card.md`; proof in
+`docs/proof/r135-self-setup.md`. No new tool (378/52), no new dependency, no
+new suite (88); version stays 0.1.72.
+
 ### Rate limiting of `tools/call` per token and per tool (R125, L2)
 
 Added an in-process token-bucket limiter for MCP `tools/call`. Each token has a

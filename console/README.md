@@ -276,6 +276,21 @@ The console speaks Polish (the default), English, German and Spanish. Open `Jęz
 }
 ```
 
+### Self-setup for AI agents (R135)
+
+The server tells an agent how to connect before it tries anything. The
+`initialize` and `server/discover` responses start with a short English
+first-connection recipe in `instructions`: use profile `gateway`, authenticate
+with OAuth 2.1 (DCR/CIMD via `/.well-known/oauth-protected-resource`) or
+`Authorization: Bearer <token>`, call `tool_search` before any tool lookup, and
+use `submit_feedback` when something is missing. `/server-card` and
+`/.well-known/ai-catalog.json` carry the same facts in
+`_meta["io.github.LukaszZAtos/agent-env/connection"]` (`mcpUrl`, `mcpPath`,
+`recommendedProfile`, `authMethods`, `oauth`, `bearer`, `startUrl`,
+`readmeUrl`). First-contact errors (401, unknown profile, tool outside the
+profile) keep their R114 codes and add `next_step` with the next tool to call.
+See [docs/self-setup.md](docs/self-setup.md).
+
 Diagnostics:
 ```bash
 npx agent-env-mcp-server doctor       # Node, AGENT_ENV_HOME, state, schema versions, migration, port, token, /mcp, tools/list
@@ -285,12 +300,12 @@ npx agent-env-mcp-server upgrade --check        # latest version, date, CHANGELO
 npx agent-env-mcp-server upgrade --dry-run      # show upgrade steps without writes
 npx agent-env-mcp-server upgrade                # backup state, install, doctor, rollback on fail
 npx agent-env-mcp-server support --out support.tar.gz  # local support bundle, secrets hashed
-npx agent-env-mcp-server config claude-code   # also: claude-desktop, cursor, vscode, zed, continue, gemini-cli
+npx agent-env-mcp-server config claude-code   # also: claude-desktop, cursor, vscode, zed, continue, gemini-cli, hermes
 npx tsx agent-env-mcp-server/src/index.ts --check
 npx tsx agent-env-mcp-server/src/index.ts --config
 ```
 
-`doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven hosts, and an unknown host lists them all. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
+`doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven local hosts (and a YAML `mcp_servers` snippet for `hermes`), and an unknown host lists all eight. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
 
 OpenTelemetry is optional and opt-in: with `AGENT_ENV_OTEL=1` every tool call exports one MCP-convention span (`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, RPC status, `error.type`) and the `mcp.server.operation.duration` histogram over OTLP/HTTP JSON, linked to the caller through `traceparent`/`tracestate` in `_meta`. Tool arguments, results, error messages and secrets are never exported. Configuration, the attribute mapping and bucket boundaries are in [docs/operator-runbook.md](docs/operator-runbook.md) section 34 (OpenTelemetry: MCP conventions, attributes and metrics).
 

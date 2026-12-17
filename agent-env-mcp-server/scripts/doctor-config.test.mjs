@@ -226,10 +226,10 @@ test('doctor against a live local /mcp server checks the token and tools/list wi
   }
 })
 
-test('config renders valid JSON for all seven hosts with matching name, paths and docs', async () => {
+test('config renders valid output for all eight hosts with matching name, paths and docs', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-'))
   const workspace = join(home, 'workspace')
-  const hosts = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'zed', 'continue', 'gemini-cli']
+  const hosts = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'zed', 'continue', 'gemini-cli', 'hermes']
   try {
     const docs = await readFile(join(repoRoot, 'console', 'docs', 'doctor.md'), 'utf8')
     const hostsReadme = await readFile(join(repoRoot, 'console', 'docs', 'hosts', 'README.md'), 'utf8')
@@ -242,28 +242,38 @@ test('config renders valid JSON for all seven hosts with matching name, paths an
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
       assert.ok(result.elapsedMs < 3000, `${host} config took ${result.elapsedMs} ms`)
       assert.match(result.stderr, new RegExp(`^config ${host} rendered in \\d+ ms$`, 'm'))
-      const parsed = JSON.parse(result.stdout)
-      let command
-      if (host === 'vscode') {
-        assert.ok(parsed.servers && parsed.servers['agent-env'], 'VS Code uses servers and agent-env')
-        command = parsed.servers['agent-env']
-        assert.equal(command.type, 'stdio')
-        assert.equal(command.command, 'node')
-      } else if (host === 'zed') {
-        assert.ok(parsed.context_servers && parsed.context_servers['agent-env'], 'Zed uses context_servers and agent-env')
-        command = parsed.context_servers['agent-env'].command
-        assert.equal(command.path, 'node')
+      if (host === 'hermes') {
+        assert.match(result.stdout, /^# Default profile: gateway /m, 'hermes comment explains the default profile')
+        assert.match(result.stdout, /^mcp_servers:$/m, 'Hermes uses the mcp_servers block')
+        assert.match(result.stdout, /^  agent-env:$/m, 'Hermes uses the agent-env server name')
+        assert.match(result.stdout, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m, 'Hermes points at the gateway endpoint')
+        assert.match(result.stdout, /^      Authorization: "Bearer \$\{AENV_TOKEN\}"$/m, 'Hermes reads the token from AENV_TOKEN')
+        assert.match(result.stdout, /--profile coding/, 'hermes comment explains how to widen to coding')
+        assert.match(result.stdout, /--profile full/, 'hermes comment explains how to widen to full')
       } else {
-        assert.ok(parsed.mcpServers && parsed.mcpServers['agent-env'], `${host} uses mcpServers and agent-env`)
-        command = parsed.mcpServers['agent-env']
-        assert.equal(command.command, 'node')
+        const parsed = JSON.parse(result.stdout)
+        let command
+        if (host === 'vscode') {
+          assert.ok(parsed.servers && parsed.servers['agent-env'], 'VS Code uses servers and agent-env')
+          command = parsed.servers['agent-env']
+          assert.equal(command.type, 'stdio')
+          assert.equal(command.command, 'node')
+        } else if (host === 'zed') {
+          assert.ok(parsed.context_servers && parsed.context_servers['agent-env'], 'Zed uses context_servers and agent-env')
+          command = parsed.context_servers['agent-env'].command
+          assert.equal(command.path, 'node')
+        } else {
+          assert.ok(parsed.mcpServers && parsed.mcpServers['agent-env'], `${host} uses mcpServers and agent-env`)
+          command = parsed.mcpServers['agent-env']
+          assert.equal(command.command, 'node')
+        }
+        assert.equal(resolve(command.args[0]), resolve(entry), `${host} points at the built entry point`)
+        assert.deepEqual(command.args.slice(1, 3), ['--profile', 'gateway'], `${host} defaults to the gateway profile`)
+        assert.match(parsed._comment, /--profile coding/, `${host} comment explains how to widen to coding`)
+        assert.match(parsed._comment, /--profile full/, `${host} comment explains how to widen to full`)
+        assert.equal(command.env.AGENT_ENV_HOME, resolve(home), `${host} sets AGENT_ENV_HOME`)
+        assert.equal(command.env.AGENT_ENV_WORKSPACE_DIR, resolve(workspace), `${host} sets AGENT_ENV_WORKSPACE_DIR`)
       }
-      assert.equal(resolve(command.args[0]), resolve(entry), `${host} points at the built entry point`)
-      assert.deepEqual(command.args.slice(1, 3), ['--profile', 'gateway'], `${host} defaults to the gateway profile`)
-      assert.match(parsed._comment, /--profile coding/, `${host} comment explains how to widen to coding`)
-      assert.match(parsed._comment, /--profile full/, `${host} comment explains how to widen to full`)
-      assert.equal(command.env.AGENT_ENV_HOME, resolve(home), `${host} sets AGENT_ENV_HOME`)
-      assert.equal(command.env.AGENT_ENV_WORKSPACE_DIR, resolve(workspace), `${host} sets AGENT_ENV_WORKSPACE_DIR`)
       assert.match(docs, new RegExp(`\\b${host}\\b`), `console/docs/doctor.md names ${host}`)
       assert.match(docs, /`agent-env`/, 'console/docs/doctor.md names the server agent-env')
       assert.match(docs, /AGENT_ENV_HOME/, 'console/docs/doctor.md names AGENT_ENV_HOME')

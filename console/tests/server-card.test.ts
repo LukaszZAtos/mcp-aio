@@ -260,6 +260,15 @@ async function main(): Promise<void> {
     assert.equal(discover.status, 200, `server/discover failed: ${discover.text.slice(0, 200)}`)
     const discoverResult = discover.payload.result as Record<string, any>
     const discoverInfo = discoverResult._meta['io.modelcontextprotocol/serverInfo'] as { name: string; version: string }
+    const discoverInstructions = String(discoverResult.instructions ?? '')
+    assert.ok(discoverInstructions.startsWith('First connection:'), 'server/discover must carry the first-connection instructions')
+    assert.ok(
+      discoverInstructions.includes('profile gateway') &&
+        discoverInstructions.includes('OAuth 2.1') &&
+        discoverInstructions.includes('tool_search') &&
+        discoverInstructions.includes('submit_feedback'),
+      'server/discover instructions must name gateway, OAuth 2.1, tool_search and submit_feedback',
+    )
 
     const tools = await rpc('tools/list')
     assert.equal(tools.status, 200, 'tools/list must answer 200')
@@ -319,6 +328,19 @@ async function main(): Promise<void> {
     assert.equal(card.remotes[0].type, 'streamable-http')
     assert.deepEqual(card.remotes[0].supportedProtocolVersions, discoverResult.supportedVersions)
     assert.deepEqual(card.remotes[0].extensionsInfo, discoverResult.capabilities.extensions)
+    const cardConnection = card._meta?.['io.github.LukaszZAtos/agent-env/connection'] as Record<string, any>
+    assert.ok(cardConnection, 'server card must carry the connection section in _meta')
+    assert.equal(cardConnection.mcpUrl, resourceUrl)
+    assert.equal(cardConnection.mcpPath, '/mcp')
+    assert.equal(cardConnection.recommendedProfile, 'gateway')
+    assert.deepEqual(cardConnection.authMethods, ['oauth2.1-dcr', 'oauth2.1-cimd', 'bearer'])
+    assert.equal(cardConnection.oauth?.dcr, true)
+    assert.equal(cardConnection.oauth?.cimd, true)
+    assert.equal(cardConnection.oauth?.protectedResourceMetadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(cardConnection.bearer?.header, 'Authorization')
+    assert.equal(cardConnection.bearer?.scheme, 'Bearer')
+    assert.equal(cardConnection.startUrl, 'https://mcp-aio.freebuff.site/#start')
+    assert.equal(cardConnection.readmeUrl, 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/README.md')
     assert.ok('io.modelcontextprotocol/tasks' in card.remotes[0].extensionsInfo, 'Tasks must be listed in extensionsInfo')
 
     // (4) No credentials, secrets or tool names leak into public discovery.
@@ -343,6 +365,11 @@ async function main(): Promise<void> {
     const catalogText = await catalogRes.text()
     const catalog = JSON.parse(catalogText) as Record<string, any>
     assert.equal(catalog.specVersion, '0.9')
+    assert.deepEqual(
+      catalog._meta?.['io.github.LukaszZAtos/agent-env/connection'],
+      card._meta?.['io.github.LukaszZAtos/agent-env/connection'],
+      'AI Catalog must carry the same connection section as the card',
+    )
     assert.equal(Array.isArray(catalog.entries), true)
     const entry = catalog.entries.find((item: any) => item.type === SERVER_CARD_MEDIA_TYPE)
     assert.ok(entry, 'catalog must have an entry with the Server Card media type')

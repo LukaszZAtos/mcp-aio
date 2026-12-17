@@ -73,6 +73,19 @@ wyliczony z tego samego publicznego adresu.
 }
 ```
 
+Sekcja podłączenia (R135): karta i katalog niosą w
+`_meta["io.github.LukaszZAtos/agent-env/connection"]` ten sam obiekt z faktami
+z repo: `mcpUrl` (publiczny adres `/mcp`), `mcpPath` (`/mcp`),
+`recommendedProfile` (`gateway`), `authMethods`
+(`["oauth2.1-dcr","oauth2.1-cimd","bearer"]`), `oauth` (`version: "2.1"`,
+`dcr: true`, `cimd: true`, `protectedResourceMetadata`), `bearer`
+(`header: "Authorization"`, `scheme: "Bearer"`), `startUrl`
+(`https://mcp-aio.freebuff.site/#start`) i `readmeUrl`
+(`https://github.com/LukaszZAtos/mcp-aio/blob/main/console/README.md`). Pola
+pochodzą ze stałych w `server-identity.ts`; test porównuje sekcję karty,
+katalogu i `server/discover` (`instructions`) oraz sprawdza brak tokenów.
+Szczegóły w [self-setup.md](self-setup.md).
+
 `resourceUrl` i `remotes[0].url` to ten sam adres `/mcp`. `extensionsInfo`
 zawiera teraz Tasks (`io.modelcontextprotocol/tasks`) i Skills
 (`io.modelcontextprotocol/skills`, R83). Gdy

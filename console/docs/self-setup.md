@@ -1,0 +1,114 @@
+# Self-setup dla agentów AI (R135)
+
+Cel: człowiek nie musi nic konfigurować ani czytać dokumentacji przed
+pierwszym połączeniem. Serwer sam mówi agentowi, jak się podłączyć, i prowadzi
+go przy pierwszym kontakcie. Bez nowego narzędzia (378 narzędzi w 52 grupach)
+i bez nowej zależności; wersja zostaje 0.1.72.
+
+## 1. `instructions` w `initialize` i `server/discover`
+
+`MANUAL_SUMMARY` w `console/agent-env-mcp-server/src/manual.ts` zaczyna się od
+krótkiego angielskiego przepisu. SDK wstawia ten tekst do `instructions`
+zarówno w `initialize`, jak i w `server/discover`:
+
+```text
+First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback.
+```
+
+Reszta `MANUAL_SUMMARY` została skrócona (bez zmiany listy playbooków ani
+zasobu `agentenv://playbooks`). Rozmiar: 160 tokenów przed, 247 tokenów po
+(wzrost 87 z limitu 90; limit 400) — sprawdza to `tests/playbooks.test.ts`.
+
+Przykład odpowiedzi `initialize` (bez tokenów, fragment pól wyniku):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "serverInfo": {
+      "name": "io.github.LukaszZAtos/agent-env",
+      "version": "0.1.72"
+    },
+    "instructions": "First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback. MCP-AIO is a persistent agent environment. Call env_overview or knowledge_context to orient; after a restart read agentenv://resume. Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals. On gateway call tool_search, then tool_describe, then tool_dispatch with exact name and args; use code_mode_exec for chains. Playbooks (ready macros, full body on demand): first-run = First run; fix-test = Fix a failing test; research-rag = Research with RAG; deploy = Deploy; triage-pr-issue = Triage PR/issue; security-owasp = Security / OWASP audit. Read one with the resource agentenv://playbooks/<id> (index: agentenv://playbooks)."
+  }
+}
+```
+
+## 2. Karta serwera i katalog
+
+`/server-card` i `/.well-known/ai-catalog.json` niosą ten sam obiekt w
+`_meta["io.github.LukaszZAtos/agent-env/connection"]`:
+
+```json
+{
+  "mcpUrl": "https://<publiczny-host>/mcp",
+  "mcpPath": "/mcp",
+  "recommendedProfile": "gateway",
+  "authMethods": ["oauth2.1-dcr", "oauth2.1-cimd", "bearer"],
+  "oauth": {
+    "version": "2.1",
+    "dcr": true,
+    "cimd": true,
+    "protectedResourceMetadata": "https://<publiczny-host>/.well-known/oauth-protected-resource"
+  },
+  "bearer": { "header": "Authorization", "scheme": "Bearer" },
+  "startUrl": "https://mcp-aio.freebuff.site/#start",
+  "readmeUrl": "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/README.md"
+}
+```
+
+Stałe są w `console/agent-env-mcp-server/src/lib/server-identity.ts`, a obiekt
+buduje `console/src/server/server-card.ts`. Karta i katalog nie zawierają
+tokenów, sekretów ani nazw narzędzi (sprawdza `tests/server-card.test.ts`,
+w tym schemat `tests/fixtures/server-card.schema.json`).
+
+## 3. `next_step` w błędach pierwszego kontaktu
+
+Koperta R114 (`structuredContent` i `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`)
+dostaje opcjonalne pole `next_step`. Kody błędów i istniejące pola zostają bez
+zmian; `next_step` pojawia się tylko tam, gdzie go nie było:
+
+| Sytuacja | Kod koperty | `next_step` |
+| --- | --- | --- |
+| Brak tokenu (401) | `AUTH_TOKEN_MISSING` | OAuth 2.1 przez `/.well-known/oauth-protected-resource` albo `Authorization: Bearer <token>` |
+| Zły token (401) | `AUTH_TOKEN_INVALID` | jak wyżej |
+| Brak scope (403) | `AUTH_SCOPE_REQUIRED` | token z `mcp:call` |
+| Nieznany `?profile=` (400 JSON-RPC) | `PROFILE_UNKNOWN` | profil `gateway`, na nim `tool_search` |
+| Narzędzie spoza profilu (`tools/call`) | `TOOL_NOT_IN_PROFILE` | `tool_search`, potem `tool_dispatch`; brak dopasowania: `submit_feedback` |
+| `tool_dispatch` z nazwą spoza profilu | `TOOL_NOT_IN_PROFILE` (treść błędu dalej `TOOL_ERROR` z „Token Policy Ceiling”) | `tool_search` |
+
+Nieznany profil nie spada już po cichu do `full`: `/mcp` zwraca 400 z
+`error.data.authorizationDenial` i `error.data.next_step`. Testy są w
+`tests/execution-security.test.ts` (sekcja R135).
+
+## 4. Hosty w CLI
+
+`agent-env-mcp-server config hermes` (ósmy host w `CONFIG_HOSTS`, obie kopie
+`config-snippets.ts`) drukuje YAML do `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  agent-env:
+    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    headers:
+      Authorization: "Bearer ${AENV_TOKEN}"
+```
+
+Pozostałe siedem hostów daje bez zmian lokalny snippet JSON. Przewodnik hosta:
+[hosts/hermes.md](hosts/hermes.md); szczegóły generatora: [doctor.md](doctor.md).
+
+## Testy i bramki
+
+```sh
+cd console
+npx tsc --noEmit
+npx tsx tests/playbooks.test.ts
+npx tsx tests/server-card.test.ts
+npx tsx tests/execution-security.test.ts
+npm test
+cd ../agent-env-mcp-server
+node --test scripts/doctor-config.test.mjs
+```
+
+Dowód (wyniki i przykład `initialize`): [proof/r135-self-setup.md](proof/r135-self-setup.md).

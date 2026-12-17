@@ -20,9 +20,14 @@ import {
   MCP_TRANSPORT,
   SERVER_CARD_MEDIA_TYPE,
   SERVER_CARD_NAME,
+  SERVER_AUTH_METHODS,
   SERVER_CARD_PATH,
   SERVER_CARD_SCHEMA_URL,
+  SERVER_CONNECTION_META_KEY,
   SERVER_DESCRIPTION,
+  SERVER_README_URL,
+  SERVER_RECOMMENDED_PROFILE,
+  SERVER_START_URL,
   SERVER_REPOSITORY,
   SERVER_TITLE,
   SERVER_WEBSITE_URL,
@@ -42,6 +47,28 @@ function cleanBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '')
 }
 
+/** R135: facts an agent needs to connect without reading prose first. */
+function connectionSection(base: string): Record<string, unknown> {
+  return {
+    mcpUrl: `${base}${MCP_ENDPOINT}`,
+    mcpPath: MCP_ENDPOINT,
+    recommendedProfile: SERVER_RECOMMENDED_PROFILE,
+    authMethods: [...SERVER_AUTH_METHODS],
+    oauth: {
+      version: '2.1',
+      dcr: true,
+      cimd: true,
+      protectedResourceMetadata: `${base}/.well-known/oauth-protected-resource`,
+    },
+    bearer: {
+      header: 'Authorization',
+      scheme: 'Bearer',
+    },
+    startUrl: SERVER_START_URL,
+    readmeUrl: SERVER_README_URL,
+  }
+}
+
 export function buildServerCard({ baseUrl, version }: ServerCardOptions): Record<string, unknown> {
   const base = cleanBaseUrl(baseUrl)
   const resourceUrl = `${base}${MCP_ENDPOINT}`
@@ -53,6 +80,9 @@ export function buildServerCard({ baseUrl, version }: ServerCardOptions): Record
     version,
     websiteUrl: SERVER_WEBSITE_URL,
     repository: { ...SERVER_REPOSITORY },
+    _meta: {
+      [SERVER_CONNECTION_META_KEY]: connectionSection(base),
+    },
     resourceUrl,
     icons: serverIcons(),
     remotes: [
@@ -70,6 +100,9 @@ export function buildAiCatalog({ baseUrl }: { baseUrl: string }): Record<string,
   const base = cleanBaseUrl(baseUrl)
   return {
     specVersion: AI_CATALOG_SPEC_VERSION,
+    _meta: {
+      [SERVER_CONNECTION_META_KEY]: connectionSection(base),
+    },
     entries: [
       {
         identifier: AI_CATALOG_ENTRY_IDENTIFIER,

@@ -1652,6 +1652,132 @@ async function testR125ToolsRateLimitHttp(): Promise<void> {
   console.log('PASS R125 tools/call rate limit: 429 + Retry-After, envelope, token/tool buckets, tools/list and resources/read, audit, off switch')
 }
 
+async function testR135FirstContactErrors(): Promise<void> {
+  const home = join('/tmp', `exec-sec-r135-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const app = await startApp(testConfig(home, workspace))
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const post = async (path: string, token: string | null, body: Record<string, unknown>) => {
+      const res = await fetch(`${app.base}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      })
+      const text = await res.text()
+      const json = payloadOf(res.headers.get('content-type') ?? '', text) as Record<string, any>
+      return { status: res.status, text, json }
+    }
+
+    // Missing and invalid token: the R114 envelope gains next_step and keeps the old code.
+    const missing = await post('/mcp?profile=full', null, { jsonrpc: '2.0', id: 135, method: 'tools/list', params: {} })
+    assert.equal(missing.status, 401)
+    const missingDenial = missing.json.error?.data?.authorizationDenial
+    assert.equal(missingDenial?.code, 'AUTH_TOKEN_MISSING', 'the missing-token code must stay unchanged')
+    assert.equal(typeof missingDenial?.next_step, 'string')
+    assert.match(missingDenial.next_step, /OAuth 2\.1/)
+    assert.match(missingDenial.next_step, /Bearer/)
+    assert.equal(missing.json.error?.data?.next_step, missingDenial.next_step)
+    assert.ok(!missingDenial.next_step.includes('aenv_'), 'the 401 next_step must not contain a token')
+
+    const badToken = 'aenv_r135_invalid_secret_token'
+    const invalid = await post('/mcp?profile=full', badToken, { jsonrpc: '2.0', id: 136, method: 'tools/list', params: {} })
+    assert.equal(invalid.status, 401)
+    const invalidDenial = invalid.json.error?.data?.authorizationDenial
+    assert.equal(invalidDenial?.code, 'AUTH_TOKEN_INVALID', 'the invalid-token code must stay unchanged')
+    assert.equal(typeof invalidDenial?.next_step, 'string')
+    assert.match(invalidDenial.next_step, /oauth-protected-resource/)
+    assert.ok(!invalid.text.includes(badToken), 'the 401 response must not echo the invalid token')
+
+    // Token for the profile and tool checks.
+    const mintRes = await fetch(`${app.base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ label: 'r135-token', role: 'agent', scopes: ['mcp:call', 'mcp:write', 'memory:read', 'memory:write'] }),
+    })
+    assert.equal(mintRes.status, 201)
+    const token = ((await mintRes.json()) as { token: string }).token
+
+    // Unknown profile: explicit 400 with the R114 envelope and next_step, not a full-profile fallback.
+    const unknownProfile = await post('/mcp?profile=not-a-real-profile', token, { jsonrpc: '2.0', id: 137, method: 'tools/list', params: {} })
+    assert.equal(unknownProfile.status, 400)
+    const profileDenial = unknownProfile.json.error?.data?.authorizationDenial
+    assert.equal(profileDenial?.code, 'PROFILE_UNKNOWN')
+    assert.equal(typeof profileDenial?.next_step, 'string')
+    assert.match(profileDenial.next_step, /gateway/)
+    assert.match(profileDenial.next_step, /tool_search/)
+    assert.equal(unknownProfile.json.error?.data?.next_step, profileDenial.next_step)
+    assert.ok(!unknownProfile.text.includes(token), 'the profile error must not contain the token')
+
+    // Direct tools/call for a tool outside the gateway profile: envelope with tool_search next step.
+    const direct = await post('/mcp?profile=gateway', token, {
+      jsonrpc: '2.0',
+      id: 138,
+      method: 'tools/call',
+      params: { name: 'fs_read', arguments: { path: 'README.md' } },
+    })
+    assert.equal(direct.status, 200)
+    const directResult = (direct.json.result ?? {}) as Record<string, any>
+    assert.equal(directResult.isError, true)
+    assert.equal(directResult.structuredContent?.code, 'TOOL_NOT_IN_PROFILE')
+    assert.equal(typeof directResult.structuredContent?.next_step, 'string')
+    assert.match(directResult.structuredContent.next_step, /tool_search/)
+    assert.deepEqual(
+      directResult._meta?.[AUTHORIZATION_DENIAL_META_KEY],
+      directResult.structuredContent,
+      'structuredContent and _meta must carry the same next_step denial',
+    )
+    const directBody = JSON.parse(String(directResult.content?.[0]?.text ?? '{}')) as Record<string, any>
+    assert.equal(directBody.code, 'TOOL_ERROR', 'the ordinary tool error body code stays unchanged')
+    assert.match(String(directBody.message), /not available/i)
+
+    // tool_dispatch with a target outside the token profile ceiling: next_step and the old text hint stay.
+    const scopedRes = await fetch(`${app.base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        label: 'r135-scoped',
+        role: 'agent',
+        scopes: ['mcp:call', 'memory:write'],
+        mcpProfile: 'gateway',
+        mcpAllowedGroups: ['environment', 'memory'],
+      }),
+    })
+    assert.equal(scopedRes.status, 201)
+    const scopedToken = ((await scopedRes.json()) as { token: string }).token
+    const dispatched = await post('/mcp?profile=gateway', scopedToken, {
+      jsonrpc: '2.0',
+      id: 139,
+      method: 'tools/call',
+      params: { name: 'tool_dispatch', arguments: { tool: 'fs_write', args: { path: 'blocked.txt', content: 'no' } } },
+    })
+    assert.equal(dispatched.status, 200)
+    const dispatchedResult = (dispatched.json.result ?? {}) as Record<string, any>
+    assert.equal(dispatchedResult.isError, true)
+    assert.equal(dispatchedResult.structuredContent?.code, 'TOOL_NOT_IN_PROFILE')
+    assert.equal(typeof dispatchedResult.structuredContent?.next_step, 'string')
+    assert.match(dispatchedResult.structuredContent.next_step, /tool_search/)
+    assert.deepEqual(
+      dispatchedResult._meta?.[AUTHORIZATION_DENIAL_META_KEY],
+      dispatchedResult.structuredContent,
+      'tool_dispatch denial must mirror structuredContent and _meta',
+    )
+    const dispatchedBody = JSON.parse(String(dispatchedResult.content?.[0]?.text ?? '{}')) as Record<string, any>
+    assert.equal(dispatchedBody.code, 'TOOL_ERROR', 'the tool_dispatch body code stays unchanged')
+    assert.match(String(dispatchedBody.message), /Token Policy Ceiling/)
+    assert.ok(!dispatched.text.includes(scopedToken), 'the tool_dispatch denial must not contain the token')
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+  console.log('PASS R135 first-contact errors: next_step on 401, unknown profile and tool outside profile, codes and fields kept')
+}
+
 async function main(): Promise<void> {
   testDigestPure()
   testUntrustedCorpus()
@@ -1674,6 +1800,7 @@ async function main(): Promise<void> {
   await testR114AuthorizationDenialsAndOob()
   testR125RateLimiterPure()
   await testR125ToolsRateLimitHttp()
+  await testR135FirstContactErrors()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

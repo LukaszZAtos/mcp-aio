@@ -157,11 +157,15 @@ render time is printed to stderr.
 | Zed | `config zed` | Zed `settings.json` | `context_servers` (`command.path` / `args` / `env`) |
 | Continue | `config continue` | `~/.continue/config.json` | `mcpServers` |
 | Gemini CLI | `config gemini-cli` | `.gemini/settings.json` or `~/.gemini/settings.json` | `mcpServers` |
+| Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (remote YAML, `url` + `headers`) |
 
-Seven hosts are supported. An unknown host exits with code `1` and prints:
+Eight hosts are supported. Seven emit a local `stdio` JSON snippet; Hermes Agent
+gets a YAML snippet for the remote `/mcp?profile=gateway` endpoint with
+`Authorization: Bearer ${AENV_TOKEN}`, because `~/.hermes/config.yaml` uses the
+`mcp_servers` block. An unknown host exits with code `1` and prints:
 
 ```text
-Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli
+Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli, hermes
 ```
 
 Example (`config claude-code`):
@@ -181,11 +185,13 @@ Example (`config claude-code`):
 }
 ```
 
-Every snippet is parsed as JSON and checked against the name `agent-env`, the
-`dist/index.js` entry point and the two env paths in
-`agent-env-mcp-server/scripts/doctor-config.test.mjs`. All seven are valid JSON;
-the same test also checks that this page and
-[hosts/README.md](hosts/README.md) name every host. The remote HTTP host guides
+Every JSON snippet is parsed as JSON and checked against the name `agent-env`,
+the `dist/index.js` entry point and the two env paths in
+`agent-env-mcp-server/scripts/doctor-config.test.mjs`; the Hermes YAML snippet is
+checked for `mcp_servers`, the `agent-env` name, the gateway `url` and the
+`Authorization: Bearer ${AENV_TOKEN}` header. All eight are valid output; the
+same test also checks that this page and [hosts/README.md](hosts/README.md) name
+every host. The remote HTTP host guides
 in [hosts/README.md](hosts/README.md) cover the `mcp-aio` endpoint and bearer
 tokens; this generator is for a local server on stdio.
 
@@ -241,6 +247,6 @@ access:
 - `doctor` with a read-only `AGENT_ENV_HOME`: `fail home`, exit `1`.
 - `doctor` against a live local HTTP `/mcp` stub: active token, `mcp endpoint
   ok`, `tools/list` with a tool count and N ms, exit `0`.
-- `config <host>` for all seven hosts: valid JSON, `agent-env` name, entry
-  path, `AGENT_ENV_HOME`, `AGENT_ENV_WORKSPACE_DIR`, matching docs, under 3 s;
-  unknown host lists all seven.
+- `config <host>` for all eight hosts: valid JSON (or Hermes YAML), `agent-env`
+  name, entry path or gateway URL, `AGENT_ENV_HOME`/`AGENT_ENV_WORKSPACE_DIR`
+  (JSON hosts), matching docs, under 3 s; unknown host lists all eight.

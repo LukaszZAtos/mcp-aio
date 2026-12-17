@@ -20,6 +20,12 @@ export const SERVER_INFO_META_KEY = 'io.modelcontextprotocol/serverInfo'
 export const SERVER_TITLE = 'MCP-AIO agent-env'
 export const SERVER_DESCRIPTION = 'Remote MCP server for memory, skills, sandbox, browser, Docker hosting and handovers.'
 export const SERVER_WEBSITE_URL = 'https://github.com/LukaszZAtos/mcp-aio'
+/** R135: where a person or an agent reads the connection steps. */
+export const SERVER_START_URL = 'https://mcp-aio.freebuff.site/#start'
+export const SERVER_README_URL = 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/README.md'
+export const SERVER_CONNECTION_META_KEY = 'io.github.LukaszZAtos/agent-env/connection'
+export const SERVER_RECOMMENDED_PROFILE = 'gateway'
+export const SERVER_AUTH_METHODS = ['oauth2.1-dcr', 'oauth2.1-cimd', 'bearer'] as const
 export const SERVER_REPOSITORY = {
   source: 'github',
   url: 'https://github.com/LukaszZAtos/mcp-aio',

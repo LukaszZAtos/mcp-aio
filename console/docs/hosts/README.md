@@ -22,16 +22,19 @@ header).
 | Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl` and `headers`; `${env:AENV_TOKEN}` interpolation. | — |
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. | `config vscode` |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). | `config gemini-cli` |
+| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `url` and `headers: Authorization: Bearer ${AENV_TOKEN}`. | `config hermes` |
 
 ### Local stdio config generator
 
 `npx agent-env-mcp-server config <host>` prints a ready local `stdio` snippet with `--profile gateway` and a `_comment` that explains widening to `--profile coding` or `--profile full`
 for the hosts in the table below. The generator is documented in
 [doctor.md](../doctor.md), together with `npx agent-env-mcp-server doctor`.
-Every snippet is pure JSON named `agent-env`, runs `node` on the built entry
-point `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
-`AGENT_ENV_WORKSPACE_DIR` to the resolved paths. An unknown host prints the
-list of all seven available hosts.
+Every JSON snippet is named `agent-env`, runs `node` on the built entry point
+`agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
+`AGENT_ENV_WORKSPACE_DIR` to the resolved paths. `config hermes` instead prints
+a YAML `mcp_servers` entry for the remote `https://mcp.zielu.uk/mcp?profile=gateway`
+endpoint with `Authorization: Bearer ${AENV_TOKEN}`. An unknown host prints the
+list of all eight available hosts.
 
 | Host | Generator command | Where it goes | Top-level key |
 | --- | --- | --- | --- |
@@ -42,6 +45,7 @@ list of all seven available hosts.
 | Zed | `npx agent-env-mcp-server config zed` | Zed `settings.json` | `context_servers` |
 | Continue | `npx agent-env-mcp-server config continue` | `~/.continue/config.json` | `mcpServers` |
 | Gemini CLI | `npx agent-env-mcp-server config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
+| Hermes Agent | `npx agent-env-mcp-server config hermes` | `~/.hermes/config.yaml` | `mcp_servers` |
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 

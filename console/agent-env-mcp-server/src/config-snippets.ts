@@ -10,6 +10,7 @@ export const CONFIG_HOSTS = [
   'zed',
   'continue',
   'gemini-cli',
+  'hermes',
 ] as const
 
 export type ConfigHost = (typeof CONFIG_HOSTS)[number]
@@ -31,6 +32,9 @@ export function renderConfigSnippet(host: string, entryPath: string): string | n
   const args = [entry, '--profile', 'gateway']
   const profileNote =
     'Default profile: gateway (4 meta-tools, lowest token cost). To widen: change --profile gateway to --profile coding (the 40-tool coding profile) or --profile full (all tools).'
+  if (normalized === 'hermes') {
+    return `# ${profileNote}\nmcp_servers:\n  ${SERVER_NAME}:\n    url: "https://mcp.zielu.uk/mcp?profile=gateway"\n    headers:\n      Authorization: "Bearer \${AENV_TOKEN}"\n`
+  }
   if (normalized === 'vscode') {
     return `${JSON.stringify(
       {

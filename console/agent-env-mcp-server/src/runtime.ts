@@ -118,6 +118,7 @@ import {
   attachAuthorizationDenial,
   consentDenial,
   makeAuthorizationDenial,
+  NEXT_STEP_TOOL_SEARCH,
   type AuthorizationDenial,
   type AuthorizationDenialStatus,
 } from './lib/authorization-denial.js'
@@ -3380,6 +3381,15 @@ export function buildMcpServerInstance(
     })
   }
 
+  const directCallAliases = toolNameAliases(process.env)
+  const directCallCandidate = (toolName: string): string => directCallAliases.get(toolName) ?? toolName
+  const isToolRegisteredForDirectCall = (toolName: string): boolean => {
+    const registry = (server as unknown as { _registeredTools?: Record<string, { enabled?: boolean }> })._registeredTools
+    if (!registry) return true
+    const entry = registry[directCallCandidate(toolName)]
+    return Boolean(entry && entry.enabled !== false)
+  }
+
   // R5 part 2: one middleware guards every `tools/call`:
   // - read-only mode refuses a hidden write tool with READ_ONLY_MODE + hint;
   // - progressive authorization asks the host callback before a write tool.
@@ -3482,6 +3492,22 @@ export function buildMcpServerInstance(
           retryable: false,
           approvable: false,
           legacyCode: 'READ_ONLY_MODE',
+          remediation: { hint, command: null, url: null },
+        }),
+      )
+    }
+    if (name && !isToolRegisteredForDirectCall(name) && toolReadOnlyRegistry.has(directCallCandidate(name))) {
+      const hint = NEXT_STEP_TOOL_SEARCH
+      return attachAuthorizationDenial(
+        fail(`Tool "${name}" is not available in the current profile.`, hint),
+        makeAuthorizationDenial({
+          code: 'TOOL_NOT_IN_PROFILE',
+          reason: 'tool_not_in_profile',
+          requestable: false,
+          retryable: false,
+          approvable: false,
+          legacyCode: 'TOOL_ERROR',
+          next_step: NEXT_STEP_TOOL_SEARCH,
           remediation: { hint, command: null, url: null },
         }),
       )

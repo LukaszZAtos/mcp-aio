@@ -203,6 +203,18 @@ async function main(): Promise<void> {
     assert.ok(MANUAL_SUMMARY.includes(playbook.title), `start instructions do not list title ${playbook.title}`)
     assert.ok(MANUAL.includes(playbook.id), `manual does not mention playbook ${playbook.id}`)
   }
+  assert.ok(MANUAL_SUMMARY.startsWith('First connection:'), 'start instructions must open with the first-connection recipe')
+  for (const required of [
+    'profile gateway',
+    'OAuth 2.1',
+    'DCR/CIMD',
+    '/.well-known/oauth-protected-resource',
+    'Authorization: Bearer <token>',
+    'tool_search',
+    'submit_feedback',
+  ]) {
+    assert.ok(MANUAL_SUMMARY.includes(required), `start instructions miss first-connection fact: ${required}`)
+  }
   assert.ok(MANUAL_SUMMARY.includes('agentenv://playbooks'), 'start instructions do not name the playbook resource')
   assert.ok(
     !MANUAL_SUMMARY.includes('## Definition of done') && !MANUAL_SUMMARY.includes('## Steps'),
@@ -238,6 +250,8 @@ async function main(): Promise<void> {
       assert.ok(instructions.includes(playbook.id), `client instructions miss playbook ${playbook.id}`)
     }
     assert.ok(instructions.includes('agentenv://playbooks'), 'client instructions do not name agentenv://playbooks')
+    assert.ok(instructions.startsWith('First connection:'), 'client instructions must open with the first-connection recipe')
+    assert.ok(instructions.includes('OAuth 2.1') && instructions.includes('tool_search'), 'client instructions miss auth or tool_search')
 
     const listed = await client.listResources()
     const uris = listed.resources.map((resource) => resource.uri)

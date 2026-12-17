@@ -112,6 +112,8 @@ import {
   authDenial,
   consentDenial,
   makeAuthorizationDenial,
+  NEXT_STEP_GATEWAY,
+  UNKNOWN_PROFILE_MESSAGE,
   type AuthorizationDenial,
 } from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
@@ -1720,6 +1722,31 @@ export async function createMcpAioApp(
       const rawProfile = firstString(req.query.profile) ?? firstString(req.headers['x-mcp-profile'])
       const rawGroups = firstString(req.query.groups) ?? firstString(req.headers['x-mcp-groups'])
       const rawAgent = firstString(req.query.agent) ?? firstString(req.headers['x-mcp-agent'])
+      // R135: an unknown profile is a first-contact mistake, never a silent
+      // fallback to the full catalogue. Keep the R114 envelope and add next_step.
+      const requestedProfileName = typeof rawProfile === 'string' ? rawProfile.trim().toLowerCase() : ''
+      if (requestedProfileName && !(MCP_PROFILE_IDS as readonly string[]).includes(requestedProfileName)) {
+        const denial = makeAuthorizationDenial({
+          code: 'PROFILE_UNKNOWN',
+          reason: 'unknown_profile',
+          requestable: false,
+          retryable: true,
+          approvable: false,
+          legacyCode: 'PROFILE_UNKNOWN',
+          next_step: NEXT_STEP_GATEWAY,
+          remediation: { hint: NEXT_STEP_GATEWAY, command: null, url: '/mcp?profile=gateway' },
+        })
+        res.status(400).json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32602,
+            message: UNKNOWN_PROFILE_MESSAGE,
+            data: { authorizationDenial: denial, ...denial },
+          },
+          id: null,
+        })
+        return
+      }
       // Roadmap P7: the per-request log level comes in `_meta` and the SDK
       // lifts the `io.modelcontextprotocol/*` keys out of the handler's view, so
       // this exchange reads it from the raw body before dispatch.

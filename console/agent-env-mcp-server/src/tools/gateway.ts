@@ -2,6 +2,7 @@ import vm from 'node:vm'
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { attachAuthorizationDenial, makeAuthorizationDenial, NEXT_STEP_TOOL_SEARCH } from '../lib/authorization-denial.js'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import { editDistance, nearestToolNames } from '../lib/tool-name-match.js'
@@ -125,7 +126,19 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           tool: targetName,
           hinted: scored.length > 0,
         })
-        return fail(`Tool "${targetName}" is unknown, unavailable or blocked by the profile / Token Policy Ceiling.`, hint)
+        return attachAuthorizationDenial(
+          fail(`Tool "${targetName}" is unknown, unavailable or blocked by the profile / Token Policy Ceiling.`, hint),
+          makeAuthorizationDenial({
+            code: 'TOOL_NOT_IN_PROFILE',
+            reason: 'tool_not_in_profile',
+            requestable: false,
+            retryable: false,
+            approvable: false,
+            legacyCode: 'TOOL_ERROR',
+            next_step: NEXT_STEP_TOOL_SEARCH,
+            remediation: { hint, command: null, url: null },
+          }),
+        )
       }
       try {
         const safeArgs =

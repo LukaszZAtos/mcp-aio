@@ -1,11 +1,14 @@
 import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
 
+export const FIRST_CONTACT_INSTRUCTIONS =
+  'First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback.'
+
 export const MANUAL_SUMMARY = [
-  'You are connected to MCP-AIO, an all-in-one persistent agent environment.',
-  'Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers.',
-  'After a restart, read agentenv://resume.',
-  'Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.',
-  'On the gateway profile, call tool_search first (it accepts Polish or English), then tool_describe for schemas, then tool_dispatch with the exact name and arguments; use code_mode_exec for multi-step chains.',
+  FIRST_CONTACT_INSTRUCTIONS,
+  'MCP-AIO is a persistent agent environment.',
+  'Call env_overview or knowledge_context to orient; after a restart read agentenv://resume.',
+  'Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals.',
+  'On gateway call tool_search, then tool_describe, then tool_dispatch with exact name and args; use code_mode_exec for chains.',
   PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
