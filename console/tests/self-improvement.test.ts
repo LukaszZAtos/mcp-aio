@@ -22746,7 +22746,7 @@ async function runConsoleLayoutSuite(): Promise<void> {
   assert.ok(shortcutStart !== -1, 'the header must keep its contextual shortcut')
   const shortcut = header.slice(shortcutStart, header.indexOf('</button>', shortcutStart))
   assert.ok(shortcut.includes('hidden'), 'the header shortcut must start hidden on a narrow screen')
-  assert.ok(shortcut.includes('lg:inline-flex'), 'the header shortcut may only appear from the large breakpoint')
+  assert.ok(shortcut.includes('xl:inline-flex'), 'the header shortcut may only appear from the extra-large breakpoint (R147)')
   assert.ok(!/\bsm:inline-flex\b/.test(shortcut), 'a 640 px breakpoint still squeezes the title at 768 px')
 
   // 80a. The D3 heat matrix scales to its card instead of scrolling sideways,
