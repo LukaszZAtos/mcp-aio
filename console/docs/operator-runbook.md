@@ -2955,7 +2955,7 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 | --- | --- | --- |
 | `/.well-known/oauth-protected-resource` | 200 | `resource` (`<base>/mcp`), `resource_name`, `authorization_servers` (`[<base>]`), `bearer_methods_supported` (`["header"]`), `scopes_supported` (`mcp:call`, `mcp:write`, `admin`), `oauth_supported` (`true`), `authentication`, `token_source` |
 | `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `revocation_endpoint` (`<base>/oauth/revoke`), `registration_endpoint` (`<base>/oauth/register`), `client_id_metadata_document_supported` (`true` domyślnie, `false` po wyłączeniu CIMD), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`; po włączeniu refresh dodatkowo `refresh_token`; po włączeniu ID-JAG dodatkowo `urn:ietf:params:oauth:grant-type:token-exchange` i `urn:ietf:params:oauth:grant-type:jwt-bearer`), `authorization_grant_profiles_supported` (`["urn:ietf:params:oauth:grant-profile:id-jag"]` tylko po włączeniu ID-JAG), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
-| `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth` |
+| `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth`; po włączeniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1` dodatkowo `manifestFormat`, `toolsDigest`, `signature`, `keyId`, `algorithm`, `publicKeyPem`, `publicKeyFingerprint` (R138) |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
 
@@ -2964,6 +2964,34 @@ Każda odpowiedź ma `Content-Type: application/json; charset=utf-8` i
 logu błędów. Nazwa i wersja pochodzą z `src/facts.ts` przez
 `console/src/server/well-known.ts`; `console/package.json` jest tylko zapasem,
 gdy konsola działa poza repozytorium.
+
+### Podpisany manifest serwera (R138, L7)
+
+Opcjonalny podpis Ed25519 nad kanonicznym JSON-em, domyślnie wyłączony
+(`AGENT_ENV_SERVER_MANIFEST_SIGNING=0`; `1`/`true`/`yes` włącza). Po włączeniu
+`/server-card` i `/.well-known/mcp-server` publikują obok dotychczasowej treści
+te same pola: `manifestFormat` (`mcp-aio.server-manifest.v1`), `toolsDigest`
+(ten sam SHA-256 definicji narzędzi co dziś, równy `server/discover` profilu
+`full`), `signature` (Ed25519 base64url nad payloadem
+`{"format":"mcp-aio.server-manifest.v1","serverName":"io.github.LukaszZAtos/agent-env","serverVersion":"<wersja>","toolsDigest":"<hex>"}`
+w kanonicznym JSON), `keyId`, `algorithm` (`Ed25519`), `publicKeyPem` i
+`publicKeyFingerprint`. Klucz to istniejący zaszyfrowany klucz
+snapshotów/checkpointów/audytu (`SnapshotStore.signCanonicalPayload`);
+prywatna część nigdy nie opuszcza serwera ani nie trafia do logów, a błąd
+podpisywania daje `500 {"error":"manifest_signing_failed"}` bez szczegółów.
+Bez flagi dokumenty są bajt w bajt jak dotychczas (brak pól podpisu i
+`toolsDigest`).
+
+**Tryb „strict” to zalecenie dla klienta/agenta, nie wymóg MCP i nie reguła
+serwera.** Klient przypina zaufany `keyId` + `publicKeyPem` poza pasmem,
+weryfikuje podpis i format, odrzuca manifest bez ważnego podpisu, a po
+zmianie `toolsDigest` (np. po zmianie opisu narzędzia) blokuje narzędzia i
+prosi użytkownika o ponowną zgodę na nowy zestaw definicji. Szczegóły,
+przykład payloadu, kod weryfikacji i zastrzeżenie o SEP-3140 są w
+[server-card.md](server-card.md#podpisany-manifest-serwera-r138-l7). Testy w
+`console/tests/server-card.test.ts` (bez nowej suity) pokrywają ważny i
+błędny podpis, zmianę digestu, brak podpisu przy wyłączonej fladze i brak
+prywatnego klucza w logach.
 
 ### Połączenie klienta: OAuth 2.1 albo token operatora
 
@@ -3227,7 +3255,7 @@ Jak czytać:
 - `toolsDigest` identyfikuje dokładny zestaw definicji, który widzi dany klient. Każda zmiana opisu, schematu wejścia, schematu wyjścia albo adnotacji któregokolwiek narzędzia zmienia hash, nawet jeśli nazwy narzędzi są te same. Pilnuje tego `console/tests/execution-security.test.ts`.
 - `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `3` dla `gateway`, `375` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
 - Klient może zapisać hash z pierwszego `server/discover` i porównywać go przy kolejnych połączeniach. Różnica oznacza, że zestaw definicji się zmienił i warto odświeżyć konfigurację narzędzi.
-- Skrót nie jest jeszcze podpisany ani przypięty po stronie operatora; to nadal otwarty punkt z listy w `console/docs/proof-security/README.md`.
+- Od R138 skrót może być opcjonalnie podpisany kluczem Ed25519 snapshotów/audytu i opublikowany w `/server-card` oraz `/.well-known/mcp-server` po ustawieniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1`; bez flagi zachowanie i dokumenty są bez zmian. Szczegóły i tryb „strict” klienta opisuje [server-card.md](server-card.md#podpisany-manifest-serwera-r138-l7).
 
 Sprawdzenie:
 

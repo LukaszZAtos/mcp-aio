@@ -38,6 +38,40 @@ languages. Version stays 0.1.72, 378 tools and 52 groups are unchanged, no
 budget or gate threshold was raised, and there was no publish, tag or force
 push. Browser proof is recorded in `console/docs/proof/hermes-agent.md`.
 
+### Signed server manifest and tool definitions (R138, L7)
+
+Added an optional Ed25519 signature over a versioned canonical JSON manifest
+(`format: "mcp-aio.server-manifest.v1"`, canonical server name
+`io.github.LukaszZAtos/agent-env`, product version and the existing
+full-profile `toolsDigest`). It is off by default behind
+`AGENT_ENV_SERVER_MANIFEST_SIGNING`; with the flag off `/server-card` and
+`/.well-known/mcp-server` stay byte-for-byte as before (no signature fields,
+no `toolsDigest`). When on, both documents publish the same fields:
+`manifestFormat`, `toolsDigest`, `signature`, `keyId`, `algorithm`
+(`Ed25519`), `publicKeyPem` and `publicKeyFingerprint`. The signer is the
+existing encrypted Ed25519 snapshot/audit key (`SnapshotStore.signCanonicalPayload`,
+no second key system); the private key never enters the repo, responses or
+logs, and a signing failure returns `500 {"error":"manifest_signing_failed"}`
+without details. The `toolsDigest` hash and tool count are unchanged, no new
+tool is added (378 tools in 52 groups), and the server does not enforce any
+new protocol requirement. The docs (`console/docs/server-card.md`, runbook
+section 38 and section 20) describe an optional client/agent “strict” mode:
+pin a trusted key out of band, reject a manifest without a valid signature,
+and ask for consent again after a `toolsDigest` change; it is explicitly not
+an MCP requirement and refers to SEP-3140 as a proposal only. Tests extended
+in the existing `console/tests/server-card.test.ts` suite (88 suites, no new
+suite): valid and invalid signatures in both documents, digest equality with
+`server/discover` profile `full`, description change changing the digest and
+invalidating an old signature, absence of signature fields with the flag off,
+and no private key material in documents or captured logs. Version stays
+0.1.72; no publish, tag, force push, lint-rule or ranking change. The full
+suite also needed two test-only stability touches unrelated to R138 behaviour:
+`console/package.json` now has a `typecheck` alias (`tsc --noEmit`, same as
+`lint`) so the documented gate command works, and the existing
+`console/tests/restart-continuity.test.ts` cleanup passes `maxRetries` to
+recursive `rm` so a background writer finishing right after `close()` cannot
+fail the run with `ENOTEMPTY`.
+
 ### Localized hero console captures in six languages (R133)
 
 The hero screenshot under the heading now comes from a capture in the active

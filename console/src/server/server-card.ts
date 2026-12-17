@@ -33,6 +33,7 @@ import {
   SERVER_WEBSITE_URL,
   declaredExtensionsInfo,
 } from '../../agent-env-mcp-server/src/lib/server-identity.js'
+import type { ServerManifestSignatureFields } from './server-manifest.js'
 
 export { AI_CATALOG_MEDIA_TYPE, AI_CATALOG_PATH, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATH }
 
@@ -41,6 +42,8 @@ export const DISCOVERY_CACHE_CONTROL = 'public, max-age=3600'
 export interface ServerCardOptions {
   baseUrl: string
   version: string
+  /** R138: optional signed manifest fields added only when signing is enabled. */
+  manifestSignature?: ServerManifestSignatureFields
 }
 
 function cleanBaseUrl(baseUrl: string): string {
@@ -69,10 +72,11 @@ function connectionSection(base: string): Record<string, unknown> {
   }
 }
 
-export function buildServerCard({ baseUrl, version }: ServerCardOptions): Record<string, unknown> {
+export function buildServerCard({ baseUrl, version, manifestSignature }: ServerCardOptions): Record<string, unknown> {
   const base = cleanBaseUrl(baseUrl)
   const resourceUrl = `${base}${MCP_ENDPOINT}`
   return {
+    ...(manifestSignature ?? {}),
     $schema: SERVER_CARD_SCHEMA_URL,
     name: SERVER_CARD_NAME,
     title: SERVER_TITLE,

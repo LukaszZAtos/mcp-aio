@@ -114,6 +114,8 @@ export interface Config {
   paidConsentsFile: string
   paidReceiptsFile: string
   paidConsentTtlMs: number
+  /** R138: optional Ed25519 signature on discovery manifest documents. Off by default. */
+  serverManifestSigning?: boolean
   /** R120: HMAC provenance for untrusted markers and trusted resources (default on). */
   untrustedProvenance?: boolean
   untrustedKeyFile?: string
@@ -338,6 +340,9 @@ export const config: Config = {
     process.env.AGENT_ENV_PAID_RECEIPTS_FILE?.trim() || join(home, 'paid', 'receipts.jsonl'),
   ),
   paidConsentTtlMs: intEnv('AGENT_ENV_PAID_CONSENT_TTL_MS', 10 * 60_000),
+  // R138: signed manifest stays optional and off by default; it reuses the
+  // encrypted snapshot/audit signing key and never exports the private half.
+  serverManifestSigning: boolEnv('AGENT_ENV_SERVER_MANIFEST_SIGNING', false),
   // R120: the HMAC key stays local in AGENT_ENV_HOME; the kill switch is off-only.
   untrustedProvenance: boolEnv('AGENT_ENV_UNTRUSTED_PROVENANCE', true),
   untrustedKeyFile: resolve(

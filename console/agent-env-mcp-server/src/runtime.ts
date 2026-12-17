@@ -2578,6 +2578,8 @@ export function buildMcpServerInstance(
   agent: string
   registeredToolsCount: number
   registeredTools: string[]
+  /** R5 part 2: the SHA-256 digest computed for this registration set (R138 reuses it for signed discovery). */
+  toolsDigest?: string
   /** R14: materialize the deferred lazy tool set; returns the exposed tool count. */
   ensureTools?: () => number
 } {
@@ -3357,6 +3359,7 @@ export function buildMcpServerInstance(
   // definition set (description + inputSchema + outputSchema + annotations)
   // and the tool count. `capabilities.experimental` is copied as-is by both
   // `initialize` and `server/discover`, so every client sees the same values.
+  let computedToolsDigest: string | undefined
   if (!options?.skipToolsDigest) {
     const toolsDigest =
       template?.digest ??
@@ -3365,6 +3368,7 @@ export function buildMcpServerInstance(
           ? (toolCatalog?.digestLegacy ?? catalogMeta?.digestLegacy ?? '')
           : (toolCatalog?.digestModern ?? catalogMeta?.digestModern ?? '')
         : computeToolsDigest(toolDefinitionRegistry))
+    computedToolsDigest = toolsDigest
     if (template && !template.digest) template.digest = toolsDigest
     server.server.registerCapabilities({
       experimental: {
@@ -3607,6 +3611,7 @@ export function buildMcpServerInstance(
     agent,
     registeredToolsCount: deferredCount,
     registeredTools: exposedCatalogRegistry.map((entry) => entry.name),
+    ...(computedToolsDigest ? { toolsDigest: computedToolsDigest } : {}),
     ...(ensureTools ? { ensureTools } : {}),
   }
 }

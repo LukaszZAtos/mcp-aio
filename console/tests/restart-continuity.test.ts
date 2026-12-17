@@ -299,7 +299,9 @@ async function main(): Promise<void> {
     assert.equal((await second.call('task_list', { detail: 'full' })).count, 1, 'resumed update adds no duplicate')
   } finally {
     await second.close()
-    await rm(home, { recursive: true, force: true })
+    // Background store writers can finish one more file right after close();
+    // ENOTEMPTY on a recursive rm is retried by Node when maxRetries is set.
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
   }
 
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')

@@ -151,6 +151,92 @@ walidacja nie potrzebuje sieci.
 - Endpointy są tylko do odczytu i nie zapisują danych; ewentualny rate limit
   należy do warstwy reverse proxy.
 
+## Podpisany manifest serwera (R138, L7)
+
+Opcjonalny podpis Ed25519 nad kanonicznym JSON-em: `toolsDigest` (ten sam
+hash co dziś, bez zmian w `computeToolsDigest`), kanoniczna nazwa serwera
+`io.github.LukaszZAtos/agent-env` i wersja produktu. Format ma wersję:
+`mcp-aio.server-manifest.v1`. Domyślnie wyłączony:
+`AGENT_ENV_SERVER_MANIFEST_SIGNING=1` włącza podpis; `0`, brak zmiennej,
+`false`, `off` zostawiają dokumenty bez zmian (karta i
+`/.well-known/mcp-server` nie mają wtedy pól podpisu ani `toolsDigest`).
+
+Po włączeniu **oba** dokumenty (`/server-card` i `/.well-known/mcp-server`)
+niosą te same pola obok dotychczasowej treści:
+
+| Pole | Znaczenie |
+| --- | --- |
+| `manifestFormat` | `mcp-aio.server-manifest.v1` — wersja formatu podpisywanego manifestu |
+| `toolsDigest` | SHA-256 pełnych definicji narzędzi (64 znaki hex); równy `toolsDigest` z `server/discover` profilu `full` |
+| `signature` | podpis Ed25519 w base64url nad kanonicznym JSON-em payloadu poniżej |
+| `keyId` | identyfikator klucza podpisującego (ten sam co w snapshotach/audycie) |
+| `algorithm` | `Ed25519` |
+| `publicKeyPem` | klucz publiczny Ed25519 (SPKI PEM); prywatny nigdy nie opuszcza serwera |
+| `publicKeyFingerprint` | odcisk `ed25519:<24 hex>` klucza publicznego |
+
+Podpisywany payload (dokładne bajty UTF-8, klucze posortowane, bez spacji —
+`canonicalJson` z `console/agent-env-mcp-server/src/lib/canonical.ts`):
+
+```json
+{"format":"mcp-aio.server-manifest.v1","serverName":"io.github.LukaszZAtos/agent-env","serverVersion":"0.1.72","toolsDigest":"<64 znaki hex>"}
+```
+
+Klucz to istniejący klucz Ed25519 snapshotów/checkpointów i pakietów audytu
+(`SnapshotStore.signCanonicalPayload`), trzymany zaszyfrowany w
+`$AGENT_ENV_HOME/snapshots/.signing-key.json` (klucz główny w
+`.signing-master` albo `AGENT_ENV_SECRET_KEY`). Podpis jest deterministyczny,
+więc kolejne `GET` dają identyczny `ETag` i bajty. `keyId` i `publicKeyPem`
+zmieniają się razem z rotacją klucza. Prywatny klucz nie trafia do repo, do
+odpowiedzi ani do logów; błąd podpisywania zwraca `500
+{"error":"manifest_signing_failed"}` bez szczegółów.
+
+### Tryb „strict” po stronie klienta/agenta
+
+To **nie jest wymóg MCP** ani część specyfikacji Final; to propozycja
+zgodna z kierunkiem SEP-3140 (który jest tylko propozycją). Serwer nie
+wymusza trybu strict — to klient albo agent decyduje, czy go używa, i nie
+wolno ogłaszać go jako wymogu dla innych serwerów ani klientów.
+
+1. Zaufany klucz (`keyId` + `publicKeyPem`) jest przypięty poza pasmem
+   (konfiguracja hosta, polityka organizacji), a nie pobierany z tego samego
+   dokumentu, który się weryfikuje.
+2. Klient pobiera `/server-card` albo `/.well-known/mcp-server`. Brak
+   `signature`, `keyId`, `toolsDigest`, `manifestFormat` albo niezgodny
+   `keyId`/`publicKeyPem` oznacza odrzucenie manifestu. Manifest bez
+   ważnego podpisu nie może doprowadzić do rejestracji ani wywołania narzędzi.
+3. Klient sprawdza `algorithm === "Ed25519"`, `manifestFormat ===
+   "mcp-aio.server-manifest.v1"`, buduje kanoniczny payload (jak wyżej) i
+   weryfikuje `signature` kluczem zaufanym. Błędny podpis, zły format lub
+   zmieniony `toolsDigest` są odrzucane.
+4. Po pierwszej akceptacji klient zapamiętuje `toolsDigest` (i `keyId`) dla
+   danego serwera. Przy kolejnym połączeniu porównuje bieżący `toolsDigest` z
+   zapamiętanym; równy digest nie wymaga ponownej zgody, a zmiana digestu
+   (np. po zmianie opisu narzędzia) blokuje nowe wywołania i wymaga świeżej
+   zgody użytkownika na nowy zestaw definicji. Zmiana klucza bez zaufania
+   nowego `keyId`/klucza publicznego też jest odrzucana.
+
+Kontrolna weryfikacja w Node (ta sama funkcja jest w
+`console/src/server/server-manifest.ts`):
+
+```ts
+import { createPublicKey, verify } from 'node:crypto'
+import { canonicalJson } from './console/agent-env-mcp-server/src/lib/canonical.ts'
+
+const payload = canonicalJson({
+  format: 'mcp-aio.server-manifest.v1',
+  serverName: 'io.github.LukaszZAtos/agent-env',
+  serverVersion: doc.version,
+  toolsDigest: doc.toolsDigest,
+})
+const ok = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(trustedPublicKeyPem), Buffer.from(doc.signature, 'base64url'))
+```
+
+Testy w `console/tests/server-card.test.ts` sprawdzają: brak pól przy
+wyłączonej fladze, ważny i nieprawidłowy podpis w obu dokumentach, równość z
+`toolsDigest` profilu `full`, zmianę digestu po zmianie opisu narzędzia
+(unieważniającą stary podpis), weryfikację przypiętym kluczem oraz brak
+prywatnego klucza w odpowiedziach i logach.
+
 ## Test i bramki
 
 ```sh
@@ -162,4 +248,6 @@ npx tsc --noEmit
 Test jest częścią pełnego `npm test` w `console/`. Obejmuje: kształt karty wg
 schematu, równość z `server/discover` i `console/package.json`, `resourceUrl`,
 `remotes`, `extensionsInfo`, brak tokenów i nazw narzędzi, katalog, `Accept`,
-`ETag`/`304`, nagłówki cache i CORS oraz stabilność odpowiedzi.
+`ETag`/`304`, nagłówki cache i CORS, stabilność odpowiedzi oraz podpisany
+manifest R138 (ważny/błędny podpis, zmiana digestu, brak podpisu przy
+wyłączonej fladze, brak prywatnego klucza w logach).

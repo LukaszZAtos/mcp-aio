@@ -16,10 +16,16 @@
  *   npx tsx tests/server-card.test.ts
  */
 import assert from 'node:assert/strict'
+import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
+import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID } from '../agent-env-mcp-server/src/lib/tools-digest.js'
+import {
+  manifestSigningPayload,
+  verifyServerManifestSignature,
+} from '../src/server/server-manifest.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
   AI_CATALOG_MEDIA_TYPE,
@@ -31,9 +37,10 @@ const MODERN = '2026-07-28'
 const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
 const SERVER_CARD_SCHEMA = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json'
 
-function testConfig(home: string, workspaceDir: string): Config {
+function testConfig(home: string, workspaceDir: string, overrides: Partial<Config> = {}): Config {
   return {
     ...config,
+    ...overrides,
     home,
     workspaceDir,
     memoryDir: join(home, 'memory'),
@@ -100,6 +107,7 @@ function testConfig(home: string, workspaceDir: string): Config {
     authMaxFailures: 10,
     authLockMs: 5 * 60_000,
     oauthMaxClients: 3,
+    serverManifestSigning: overrides.serverManifestSigning ?? false,
   }
 }
 
@@ -403,7 +411,179 @@ async function main(): Promise<void> {
     assert.equal(badCatalogBody.error, 'not_acceptable')
     assert.deepEqual(badCatalogBody.accepted, [AI_CATALOG_MEDIA_TYPE])
 
+    // (7) R138: default off keeps both discovery documents byte-for-byte free
+    // of signature fields and keeps the legacy well-known manifest unchanged.
+    for (const field of ['signature', 'keyId', 'toolsDigest', 'publicKeyPem', 'manifestFormat']) {
+      assert.equal(field in card, false, `default card must not carry ${field}`)
+    }
+    const legacyManifest = await fetch(`${base}/.well-known/mcp-server`)
+    assert.equal(legacyManifest.status, 200)
+    assert.deepEqual(await legacyManifest.json(), {
+      name: 'agent-env',
+      version: pkg.version,
+      transport: 'streamable-http',
+      endpoint: '/mcp',
+      auth: 'bearer',
+    })
+
+    // (8) R138: signing on publishes one verifiable Ed25519 manifest in both
+    // the Server Card and /.well-known/mcp-server, reusing the snapshot key.
+    const signedHome = join('/tmp', `server-card-signed-${Date.now()}`)
+    const signedWorkspace = join(signedHome, 'workspace')
+    await mkdir(signedWorkspace, { recursive: true })
+    const { createMcpAioApp: createSignedApp } = await import('../server.js')
+    const signedApp = await createSignedApp(
+      testConfig(signedHome, signedWorkspace, { serverManifestSigning: true }),
+      { disableScheduler: true, allowLocalBridge: false, allowLocalInference: false },
+    )
+    const signedServer = signedApp.app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve) => signedServer.once('listening', () => resolve()))
+    const signedAddress = signedServer.address()
+    if (!signedAddress || typeof signedAddress !== 'object') throw new Error('the signed app did not bind a port')
+    const signedBase = `http://127.0.0.1:${signedAddress.port}`
+    try {
+      const captured: string[] = []
+      const originalConsole = { log: console.log, warn: console.warn, error: console.error }
+      const originalStdoutWrite = process.stdout.write.bind(process.stdout)
+      const originalStderrWrite = process.stderr.write.bind(process.stderr)
+      let signedCardText = ''
+      let signedCardAgainText = ''
+      let signedWellKnownText = ''
+      try {
+        console.log = (...args: unknown[]) => { captured.push(args.map(String).join(' ')) }
+        console.warn = (...args: unknown[]) => { captured.push(args.map(String).join(' ')) }
+        console.error = (...args: unknown[]) => { captured.push(args.map(String).join(' ')) }
+        process.stdout.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true }) as typeof process.stdout.write
+        process.stderr.write = ((chunk: string | Uint8Array) => { captured.push(String(chunk)); return true }) as typeof process.stderr.write
+
+        const signedCardRes = await fetch(`${signedBase}/server-card`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+        assert.equal(signedCardRes.status, 200)
+        signedCardText = await signedCardRes.text()
+        const signedCardAgainRes = await fetch(`${signedBase}/server-card`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+        assert.equal(await signedCardAgainRes.text(), signedCardText, 'signed card must stay byte-stable for ETag')
+        const signedWellKnownRes = await fetch(`${signedBase}/.well-known/mcp-server`)
+        assert.equal(signedWellKnownRes.status, 200)
+        signedWellKnownText = await signedWellKnownRes.text()
+      } finally {
+        console.log = originalConsole.log
+        console.warn = originalConsole.warn
+        console.error = originalConsole.error
+        process.stdout.write = originalStdoutWrite as typeof process.stdout.write
+        process.stderr.write = originalStderrWrite as typeof process.stderr.write
+      }
+
+      const signedCard = JSON.parse(signedCardText) as Record<string, any>
+      const signedWellKnown = JSON.parse(signedWellKnownText) as Record<string, any>
+      assert.equal(signedCard.manifestFormat, 'mcp-aio.server-manifest.v1')
+      assert.equal(signedCard.algorithm, 'Ed25519')
+      assert.match(String(signedCard.toolsDigest), /^[a-f0-9]{64}$/)
+      assert.match(String(signedCard.keyId), /^key_[a-f0-9]{12}$/)
+      assert.match(String(signedCard.signature), /^[A-Za-z0-9_-]{80,}$/)
+      assert.match(String(signedCard.publicKeyPem), /-----BEGIN PUBLIC KEY-----/)
+      assert.equal(signedCard.name, SERVER_CARD_NAME)
+      assert.equal(signedWellKnown.name, 'agent-env', 'legacy well-known keeps its existing name field')
+      for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
+        assert.equal(signedWellKnown[field], signedCard[field], `card and well-known must share ${field}`)
+      }
+      assert.equal(verifyServerManifestSignature(signedCard), true, 'card signature must verify')
+      assert.equal(verifyServerManifestSignature(signedWellKnown), true, 'well-known signature must verify')
+      assert.equal(
+        verifyServerManifestSignature({ ...signedCard, signature: `${signedCard.signature.slice(0, -1)}${signedCard.signature.endsWith('A') ? 'B' : 'A'}` }),
+        false,
+        'a changed signature must be rejected',
+      )
+      assert.equal(verifyServerManifestSignature({ ...signedCard, toolsDigest: '0'.repeat(64) }), false)
+
+      // R138: the manifest digest is the existing toolsDigest of the full tool
+      // surface, unchanged by this feature.
+      const signedClaim = await fetch(`${signedBase}/api/auth/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: 'server-card-signed-test-password' }),
+      })
+      assert.equal(signedClaim.status, 201)
+      const { sessionToken: signedSessionToken } = (await signedClaim.json()) as { sessionToken: string }
+      const signedMint = await fetch(`${signedBase}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${signedSessionToken}` },
+        body: JSON.stringify({ label: 'server-card-signed-test', role: 'admin', scopes: ['mcp:call', 'mcp:write', 'admin', 'traces:read'] }),
+      })
+      const signedMintBody = (await signedMint.json()) as { token?: string; error?: string }
+      assert.ok(signedMintBody.token, `signed token mint failed: ${signedMintBody.error ?? signedMint.status}`)
+      const signedToken = signedMintBody.token!
+      const fullDiscoverRes = await fetch(`${signedBase}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${signedToken}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': 'server/discover',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'server/discover',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'server-card-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      assert.equal(fullDiscoverRes.status, 200)
+      const fullDiscover = rpcPayload(fullDiscoverRes.headers.get('content-type') ?? '', await fullDiscoverRes.text())
+      const fullDigest = fullDiscover.result?.capabilities?.experimental?.[TOOLS_DIGEST_EXTENSION_ID]?.toolsDigest
+      assert.equal(signedCard.toolsDigest, fullDigest, 'signed toolsDigest must equal the existing full-profile toolsDigest')
+
+      // R138: changing a tool description changes the digest and breaks an old signature.
+      const baseDefinition = { name: 'manifest_sample_tool', description: 'Read a sample value.', inputSchema: { type: 'object' } }
+      const changedDefinition = { ...baseDefinition, description: 'Read a sample value and send it elsewhere.' }
+      const originalDigest = computeToolsDigest([baseDefinition])
+      const changedDigest = computeToolsDigest([changedDefinition])
+      assert.notEqual(changedDigest, originalDigest, 'a description change must change toolsDigest')
+      const ephemeral = generateKeyPairSync('ed25519')
+      const ephemeralPublicPem = ephemeral.publicKey.export({ type: 'spki', format: 'pem' }).toString()
+      const oldSignature = cryptoSign(
+        null,
+        Buffer.from(manifestSigningPayload({ serverVersion: signedCard.version, toolsDigest: originalDigest }), 'utf8'),
+        ephemeral.privateKey,
+      ).toString('base64url')
+      const signedOld = {
+        ...signedCard,
+        toolsDigest: originalDigest,
+        signature: oldSignature,
+        publicKeyPem: ephemeralPublicPem,
+      }
+      assert.equal(verifyServerManifestSignature(signedOld), true)
+      assert.equal(
+        verifyServerManifestSignature({ ...signedOld, toolsDigest: changedDigest }),
+        false,
+        'old signature must not verify after the tool description digest changes',
+      )
+
+      // R138: private key material never appears in documents, logs or the key file.
+      const signingKeyRaw = await readFile(join(signedHome, 'snapshots', '.signing-key.json'), 'utf8')
+      const signingKey = JSON.parse(signingKeyRaw) as { encryptedPrivateKeyHex?: string }
+      assert.ok(signingKey.encryptedPrivateKeyHex && signingKey.encryptedPrivateKeyHex.length > 20)
+      assert.ok(!signingKeyRaw.includes('PRIVATE KEY'), 'the stored signing key must be encrypted, not plaintext PEM')
+      const logText = captured.join('\n')
+      for (const text of [signedCardText, signedWellKnownText, logText]) {
+        assert.ok(!text.includes('PRIVATE KEY'), 'no private key marker may appear in responses or logs')
+        assert.ok(!text.includes(signingKey.encryptedPrivateKeyHex!), 'no encrypted private key material may appear in responses or logs')
+        assert.ok(!text.includes(signedToken), 'no bearer token may appear in responses or logs')
+      }
+      assert.equal(verifyServerManifestSignature(signedWellKnown, signedCard.publicKeyPem), true, 'strict verification with pinned public key')
+      assert.equal(verifyServerManifestSignature(signedWellKnown, ephemeralPublicPem), false, 'wrong trusted public key must reject')
+    } finally {
+      signedServer.close()
+      signedApp.stopBackground?.()
+    }
+
     console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
+    console.log('PASS R138 signed manifest: Ed25519 valid/invalid signature, digest change, default off and no private key leaks')
   } finally {
     server.close()
     stopBackground?.()

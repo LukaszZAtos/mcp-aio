@@ -43,6 +43,11 @@ import {
   etagFor,
   ifNoneMatchMatches,
 } from './src/server/server-card.js'
+import {
+  buildServerManifestSignatureFields,
+  manifestSigningPayload,
+  type ServerManifestSignatureFields,
+} from './src/server/server-manifest.js'
 import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js'
 import {
   classifyDeliveryListError,
@@ -1167,6 +1172,37 @@ export async function createMcpAioApp(
   // OAuth" and breaks the registry entry. Every answer is JSON, cacheable for
   // five minutes, needs no token and writes no error log line.
   const wellKnownVersion = readProductVersion(stores.config.version)
+  const manifestSigningEnabled = stores.config.serverManifestSigning === true
+  let signedManifestPromise: Promise<ServerManifestSignatureFields> | null = null
+  const signedManifest = (version: string): Promise<ServerManifestSignatureFields> => {
+    if (!signedManifestPromise) {
+      signedManifestPromise = (async () => {
+        // R138: sign the complete registered tool surface (same digest as
+        // `server/discover` on the full profile) with the existing encrypted
+        // snapshot/audit Ed25519 key. Only the public half leaves the store.
+        const built = buildMcpServerInstance(stores, {
+          enforcePolicyGates: false,
+          requestIsModern: true,
+          cacheRegistrations: true,
+          readOnly: stores.config.readOnly,
+        })
+        if (!built.toolsDigest) throw new Error()
+        const payload = manifestSigningPayload({ serverVersion: version, toolsDigest: built.toolsDigest })
+        const stamp = await stores.snapshots.signCanonicalPayload(payload)
+        return buildServerManifestSignatureFields({ toolsDigest: built.toolsDigest, stamp })
+      })().catch((error) => {
+        signedManifestPromise = null
+        throw error
+      })
+    }
+    return signedManifestPromise
+  }
+  const sendManifestSigningError = (res: Response): void => {
+    // Never log the error value here: key material and paths stay private.
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    res.status(500).json({ error: 'manifest_signing_failed' })
+  }
   const sendWellKnown = (res: Response, status: number, body: unknown) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'public, max-age=300')
@@ -1414,13 +1450,18 @@ export async function createMcpAioApp(
       })
     }
   })
-  app.get(SERVER_CARD_PATH, (req, res) =>
-    sendDiscoveryDocument(req, res, {
-      mediaType: SERVER_CARD_MEDIA_TYPE,
-      body: buildServerCard({ baseUrl: requestBaseUrl(req), version: wellKnownVersion }),
-      acceptHint: `Send Accept: ${SERVER_CARD_MEDIA_TYPE} to get the Server Card.`,
-    }),
-  )
+  app.get(SERVER_CARD_PATH, async (req, res) => {
+    try {
+      const manifestSignature = manifestSigningEnabled ? await signedManifest(wellKnownVersion) : undefined
+      sendDiscoveryDocument(req, res, {
+        mediaType: SERVER_CARD_MEDIA_TYPE,
+        body: buildServerCard({ baseUrl: requestBaseUrl(req), version: wellKnownVersion, manifestSignature }),
+        acceptHint: `Send Accept: ${SERVER_CARD_MEDIA_TYPE} to get the Server Card.`,
+      })
+    } catch {
+      sendManifestSigningError(res)
+    }
+  })
   app.get(AI_CATALOG_PATH, (req, res) =>
     sendDiscoveryDocument(req, res, {
       mediaType: AI_CATALOG_MEDIA_TYPE,
@@ -1432,15 +1473,21 @@ export async function createMcpAioApp(
     setDiscoveryCors(res)
     res.status(204).end()
   })
-  app.get('/.well-known/mcp-server', (_req, res) =>
-    sendWellKnown(res, 200, {
-      name: MCP_SERVER_NAME,
-      version: wellKnownVersion,
-      transport: MCP_TRANSPORT,
-      endpoint: MCP_ENDPOINT,
-      auth: MCP_AUTH,
-    }),
-  )
+  app.get('/.well-known/mcp-server', async (_req, res) => {
+    try {
+      const manifestSignature = manifestSigningEnabled ? await signedManifest(wellKnownVersion) : undefined
+      sendWellKnown(res, 200, {
+        name: MCP_SERVER_NAME,
+        version: wellKnownVersion,
+        transport: MCP_TRANSPORT,
+        endpoint: MCP_ENDPOINT,
+        auth: MCP_AUTH,
+        ...(manifestSignature ?? {}),
+      })
+    } catch {
+      sendManifestSigningError(res)
+    }
+  })
   app.get('/.well-known/mcp-registry-auth', (_req, res) =>
     sendWellKnown(res, 200, { serverName: MCP_REGISTRY_NAME, version: wellKnownVersion }),
   )
