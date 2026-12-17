@@ -1,18 +1,24 @@
 /**
- * R93 host smoke: real MCP SDK client over Streamable HTTP against the live
- * console server, with an isolated AGENT_ENV_HOME and a temporary token.
+ * R93/R96 host smoke: real MCP SDK client over Streamable HTTP against the live
+ * console server, with an isolated AGENT_ENV_HOME and temporary tokens.
  *
  * Covers the protocol surfaces that unit tests call with raw fetch:
  * - initialize (legacy client) and server/discover (modern client): identity,
  *   io.modelcontextprotocol/skills and io.modelcontextprotocol/events
- *   extensions, declared resources;
+ *   extensions (delivery and methods), declared resources;
  * - R86 large results through the client: resource_link, resources/read of
  *   the full artifact, exact size and sha256, complete:false; small result
  *   stays inline without a resource_link;
  * - R83 Skills extension through the client: skills/list and skills/get
  *   publish only promoted skills, resources/read matches the manifest digest;
- * - R89 Events extension through the client: events/list and events/poll return
- *   a real event without message content or secrets;
+ * - R89/R92 Events extension through the client: events/list with pagination
+ *   and delivery modes, events/poll with type filters, a real event without
+ *   message content or secrets;
+ * - R92 events/stream: active frame, live event, heartbeat, TTL end, resume
+ *   from cursor and Last-Event-ID without duplicates, and stream-limit release
+ *   after disconnect;
+ * - token isolation: a second token cannot read another token's artifact and
+ *   cannot see its artifact, feedback or stream events;
  * - public discovery documents: /server-card, /.well-known/ai-catalog.json and
  *   /.well-known/agent-feedback (status, media type, ETag/304, 406 on a bad
  *   Accept);
@@ -124,16 +130,92 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: str
 type RawRequest = (
   request: { method: string; params?: Record<string, unknown> },
   schema: z.ZodType,
+  options?: { signal?: AbortSignal; timeout?: number },
 ) => Promise<unknown>
 
 async function customRequest(
   client: Client,
   method: string,
   params: Record<string, unknown> = {},
+  options?: { signal?: AbortSignal; timeout?: number },
 ): Promise<Record<string, any>> {
   const request = (client as unknown as { request: RawRequest }).request.bind(client)
-  const result = await request({ method, params }, z.looseObject({}))
+  const result = await request({ method, params }, z.looseObject({}), options)
   return result as Record<string, any>
+}
+
+interface StreamFrame {
+  method: string
+  params: Record<string, any>
+  rawParams?: Record<string, any>
+}
+
+interface StreamTracker {
+  frames: StreamFrame[]
+  waitFor: (predicate: (frame: StreamFrame) => boolean, timeoutMs?: number) => Promise<StreamFrame>
+}
+
+function trackStreamNotifications(client: Client): StreamTracker {
+  const frames: StreamFrame[] = []
+  const methods = [
+    'notifications/events/active',
+    'notifications/events/event',
+    'notifications/events/heartbeat',
+    'notifications/events/end',
+  ] as const
+  for (const method of methods) {
+    client.setNotificationHandler(
+      method,
+      { params: z.looseObject({}) },
+      (params: Record<string, any>, notification?: { params?: Record<string, any> }) => {
+        frames.push({ method, params, rawParams: notification?.params })
+      },
+    )
+  }
+  const waitFor = async (
+    predicate: (frame: StreamFrame) => boolean,
+    timeoutMs = 4_000,
+  ): Promise<StreamFrame> => {
+    const started = Date.now()
+    for (;;) {
+      const found = frames.find(predicate)
+      if (found) return found
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(`timed out waiting for a stream frame: ${JSON.stringify(frames)}`)
+      }
+      await new Promise((resolveWait) => setTimeout(resolveWait, 10))
+    }
+  }
+  return { frames, waitFor }
+}
+
+function streamSubscriptionId(frame: StreamFrame): string | undefined {
+  return (frame.params._meta ?? frame.rawParams?._meta)?.['io.modelcontextprotocol/subscriptionId']
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolveWait) => setTimeout(resolveWait, ms))
+}
+
+async function withEnv<T>(overrides: Record<string, string>, fn: () => Promise<T>): Promise<T> {
+  const previous: Record<string, string | undefined> = {}
+  for (const key of Object.keys(overrides)) previous[key] = process.env[key]
+  for (const [key, value] of Object.entries(overrides)) process.env[key] = value
+  try {
+    return await fn()
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+}
+
+interface StreamHandle {
+  controller: AbortController
+  done: Promise<Record<string, any>>
+  active: StreamFrame
+  close: () => Promise<void>
 }
 
 async function main(): Promise<void> {
@@ -184,6 +266,7 @@ async function main(): Promise<void> {
   let legacyTransport: StreamableHTTPClientTransport | null = null
   let modernClient: Client | null = null
   let modernTransport: StreamableHTTPClientTransport | null = null
+  const extraClients: Array<{ client: Client; transport: StreamableHTTPClientTransport }> = []
   const watchdog = setTimeout(() => {
     console.error('FAIL host-smoke: watchdog fired after 90 s')
     process.exitCode = 1
@@ -196,6 +279,56 @@ async function main(): Promise<void> {
       const message = error instanceof Error ? error.message : String(error)
       throw new Error(`${label}: ${message}`)
     }
+  }
+  const submitFeedback = async (client: Client, type = 'bug', message = `${PRIVATE_NOTE} ${RAW_SECRET}`): Promise<string> => {
+    const submitted = await client.callTool({
+      name: 'submit_feedback',
+      arguments: { type, message, tool: 'fs_read' },
+    })
+    assert.notEqual(submitted.isError, true, `submit_feedback failed: ${JSON.stringify(submitted.content).slice(0, 300)}`)
+    const ack = JSON.parse(String((submitted.content as Array<{ text?: string }>)[0]?.text ?? '{}')) as Record<string, any>
+    assert.ok(typeof ack.id === 'string' && ack.id, 'submit_feedback must return an id')
+    return ack.id as string
+  }
+  const openStream = async (
+    client: Client,
+    tracker: StreamTracker,
+    params: Record<string, unknown>,
+  ): Promise<StreamHandle> => {
+    const controller = new AbortController()
+    const activeBefore = tracker.frames.filter((frame) => frame.method === 'notifications/events/active').length
+    const done = customRequest(client, 'events/stream', params, { signal: controller.signal, timeout: 14_000 })
+    done.catch(() => undefined)
+    let closed = false
+    const close = async (): Promise<void> => {
+      if (closed) return
+      closed = true
+      controller.abort()
+      await done.catch(() => undefined)
+    }
+    const waitForActive = async (): Promise<StreamFrame> => {
+      const started = Date.now()
+      for (;;) {
+        const actives = tracker.frames.filter((frame) => frame.method === 'notifications/events/active')
+        if (actives.length > activeBefore) return actives[activeBefore]!
+        if (Date.now() - started > 5_000) {
+          throw new Error(`timed out waiting for notifications/events/active: ${JSON.stringify(tracker.frames)}`)
+        }
+        await delay(10)
+      }
+    }
+    const active = await Promise.race([
+      waitForActive(),
+      done.then(
+        () => {
+          throw new Error('events/stream ended before notifications/events/active')
+        },
+        (error: unknown) => {
+          throw error
+        },
+      ),
+    ])
+    return { controller, done, active, close }
   }
 
   try {
@@ -232,6 +365,35 @@ async function main(): Promise<void> {
     assert.ok(mintBody.token, `token mint returned no token: ${mintBody.error ?? minted.status}`)
     const token = mintBody.token!
     const headers = { Authorization: `Bearer ${token}` }
+    const mintToken = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> => {
+      const response = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label, role, scopes }),
+      })
+      assert.equal(response.status, 201, `token mint failed for ${label}: ${response.status}`)
+      const body = (await response.json()) as { token?: string; error?: string }
+      assert.ok(body.token, `token mint returned no token for ${label}: ${body.error ?? response.status}`)
+      return body.token!
+    }
+    const tokenA = await mintToken('host-smoke-agent-a', 'agent', ['mcp:call', 'mcp:write'])
+    const tokenB = await mintToken('host-smoke-agent-b', 'agent', ['mcp:call'])
+    const openModern = async (
+      name: string,
+      bearer: string,
+      extraHeaders: Record<string, string> = {},
+      query = 'profile=full&maxOutputChars=1000',
+    ): Promise<{ client: Client; transport: StreamableHTTPClientTransport }> => {
+      const transport = new StreamableHTTPClientTransport(
+        new URL(`${base}/mcp?${query}&session=${encodeURIComponent(name)}`),
+        { requestInit: { headers: { Authorization: `Bearer ${bearer}`, ...extraHeaders } } },
+      )
+      const client = new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+      await client.connect(transport)
+      const entry = { client, transport }
+      extraClients.push(entry)
+      return entry
+    }
 
     // 1. initialize via the real client in the legacy era.
     legacyTransport = new StreamableHTTPClientTransport(new URL(`${base}/mcp?profile=full&maxOutputChars=1000&session=host-smoke-legacy`), {
@@ -271,6 +433,19 @@ async function main(): Promise<void> {
       const extensions = capabilities.extensions as Record<string, unknown>
       assert.ok(extensions?.['io.modelcontextprotocol/skills'], 'server/discover must advertise skills')
       assert.ok(extensions?.['io.modelcontextprotocol/events'], 'server/discover must advertise events')
+      const eventsCapability = extensions?.['io.modelcontextprotocol/events'] as Record<string, any>
+      assert.deepEqual(eventsCapability.delivery, ['poll', 'stream'], 'events capability delivery modes without webhook')
+      for (const method of ['events/list', 'events/poll', 'events/stream']) {
+        assert.ok(eventsCapability.methods?.includes(method), `events capability must include ${method}`)
+      }
+      assert.equal(eventsCapability.methods?.includes('events/subscribe'), false, 'webhook stays off by default')
+    })
+
+    let agentAClient: Client | null = null
+    let agentBClient: Client | null = null
+    await step('modern clients for tokens A and B', async () => {
+      agentAClient = (await openModern('host-smoke-agent-a', tokenA)).client
+      agentBClient = (await openModern('host-smoke-agent-b', tokenB)).client
     })
 
     // 3. Skills extension: only promoted skills, get matches list, resource
@@ -310,6 +485,9 @@ async function main(): Promise<void> {
     let feedbackCursor: string | null = null
     await step('events/list + events/poll', async () => {
       const listed = await customRequest(modernClient!, 'events/list')
+      assert.deepEqual(listed.deliveryModes, ['poll', 'stream'], 'events/list delivery modes without webhook')
+      assert.ok(typeof listed.bufferTtlMs === 'number' && listed.bufferTtlMs > 0, 'events/list exposes bufferTtlMs')
+      assert.ok(typeof listed.maxEvents === 'number' && listed.maxEvents > 0, 'events/list exposes maxEvents')
       const eventTypes = listed.events as Array<Record<string, any>>
       const typeNames = eventTypes.map((type) => type.name as string).sort()
       assert.deepEqual(typeNames, [
@@ -321,11 +499,30 @@ async function main(): Promise<void> {
         'task.finished',
       ])
       for (const type of eventTypes) {
-        assert.ok(Array.isArray(type.delivery), 'every event type must list delivery modes')
-        assert.ok(type.delivery.includes('poll'), 'every event type must support poll')
+        assert.deepEqual(type.delivery, ['poll', 'stream'], `${type.name} delivery modes without webhook`)
         assert.equal(type.inputSchema.type, 'object')
         assert.equal(type.payloadSchema.type, 'object')
       }
+      const pages: Array<Record<string, any>> = [
+        await customRequest(modernClient!, 'events/list', { limit: 2 }),
+      ]
+      assert.equal(pages[0]!.events.length, 2)
+      assert.equal(typeof pages[0]!.nextCursor, 'string')
+      while (typeof pages[pages.length - 1]!.nextCursor === 'string') {
+        pages.push(
+          await customRequest(modernClient!, 'events/list', {
+            limit: 2,
+            cursor: pages[pages.length - 1]!.nextCursor as string,
+          }),
+        )
+      }
+      const pagedNames = pages.flatMap((page) => (page.events as Array<Record<string, any>>).map((type) => type.name as string))
+      assert.deepEqual([...pagedNames].sort(), typeNames, 'events/list cursor pages cover each type once')
+      assert.equal(new Set(pagedNames).size, 6)
+      await assert.rejects(
+        () => customRequest(modernClient!, 'events/list', { cursor: 'not-a-cursor' }),
+        'events/list must refuse an invalid cursor',
+      )
       const artifactStart = await customRequest(modernClient!, 'events/poll', { name: 'artifact.created', cursor: null })
       assert.deepEqual(artifactStart.events, [], 'cursor null starts from now')
       assert.equal(typeof artifactStart.cursor, 'string')
@@ -431,6 +628,371 @@ async function main(): Promise<void> {
       assert.equal(feedbackEventJson.includes(PRIVATE_NOTE), false, 'the feedback message must never enter an event')
       assert.equal(feedbackEventJson.includes(RAW_SECRET), false, 'a secret must never enter an event')
       assert.equal(feedbackEventJson.includes('message'), false, 'event data must not have a message field')
+      assert.equal(feedbackPoll.hasMore, false)
+      assert.equal(feedbackPoll.truncated, false)
+      assert.equal(typeof feedbackPoll.nextPollMs, 'number')
+      // R92 type filter on events/poll: bug events match, performance does not.
+      const bugOnly = await customRequest(modernClient!, 'events/poll', {
+        name: 'feedback.created',
+        cursor: feedbackCursor,
+        arguments: { type: 'bug' },
+      })
+      assert.ok(
+        (bugOnly.events as Array<Record<string, any>>).some((event) => event.data?.feedbackId === feedbackId),
+        'events/poll arguments.type=bug must include the bug event',
+      )
+      const performanceOnly = await customRequest(modernClient!, 'events/poll', {
+        name: 'feedback.created',
+        cursor: feedbackCursor,
+        arguments: { type: 'performance' },
+      })
+      assert.equal(
+        (performanceOnly.events as Array<Record<string, any>>).some((event) => event.data?.feedbackId === feedbackId),
+        false,
+        'events/poll arguments.type must exclude another feedback type',
+      )
+    })
+
+    // 7b. Token isolation: token A creates an artifact and feedback; token B
+    // cannot read the artifact, see its event in events/poll or events/list,
+    // while A still reads its own artifact and sees its own events.
+    await step('token isolation: artifact and events', async () => {
+      const aArtCursor = (await customRequest(agentAClient!, 'events/poll', { name: 'artifact.created', cursor: null }))
+        .cursor as string
+      const aFeedbackCursor = (await customRequest(agentAClient!, 'events/poll', { name: 'feedback.created', cursor: null }))
+        .cursor as string
+      const bArtStart = await customRequest(agentBClient!, 'events/poll', { name: 'artifact.created', cursor: null })
+      const bFeedbackStart = await customRequest(agentBClient!, 'events/poll', { name: 'feedback.created', cursor: null })
+      assert.deepEqual(bArtStart.events, [])
+      assert.deepEqual(bFeedbackStart.events, [])
+      assert.equal(typeof bArtStart.cursor, 'string')
+      assert.equal(typeof bFeedbackStart.cursor, 'string')
+
+      const readA = await agentAClient!.callTool({ name: 'fs_read', arguments: { path: 'big.txt' } })
+      assert.notEqual(readA.isError, true, `fs_read for token A failed: ${JSON.stringify(readA.content).slice(0, 300)}`)
+      const aBlocks = (readA.content ?? []) as Array<Record<string, any>>
+      const aLink = aBlocks.find((block) => block.type === 'resource_link')
+      assert.ok(aLink, 'token A large result must carry a resource_link')
+      assert.match(String(aLink!.uri), /^agentenv:\/\/artifacts\/[^/]+\/content$/)
+      const aArtifactId = String(aLink!.uri).split('/')[3] ?? null
+      assert.ok(aArtifactId, 'token A artifact must have an id')
+      const aEnvelope = JSON.parse(String(aBlocks.find((block) => block.type === 'text')?.text ?? '{}')) as Record<string, any>
+      assert.equal(aEnvelope.complete, false)
+      assert.equal(aEnvelope.artifactId, aArtifactId)
+
+      const denied = await agentBClient!.readResource({ uri: String(aLink!.uri) }).then(
+        () => ({ ok: true as const }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+      assert.equal(denied.ok, false, 'token B must be refused on token A artifact resources/read')
+      const deniedText = denied.ok
+        ? ''
+        : `${denied.error instanceof Error ? denied.error.message : ''} ${JSON.stringify(denied.error)}`
+      assert.equal(deniedText.includes(NEEDLE), false, 'refusal must not include artifact content')
+      assert.equal(deniedText.includes('BIG_START'), false, 'refusal must not include artifact content')
+      assert.equal(deniedText.includes(RAW_SECRET), false, 'refusal must not include a secret')
+
+      const ownRead = await agentAClient!.readResource({ uri: String(aLink!.uri) })
+      assert.equal(ownRead.contents.length, 1)
+      const ownText = (ownRead.contents[0] as { text?: string }).text ?? ''
+      assert.ok(ownText.includes(NEEDLE), 'token A must still read its own artifact')
+      assert.equal(ownText.includes(RAW_SECRET), false, 'token A artifact stays secret-redacted')
+      assert.equal(Buffer.byteLength(ownText, 'utf8'), aLink!.size)
+      assert.equal(sha256(ownText), aEnvelope.sha256)
+
+      const submittedA = await agentAClient!.callTool({
+        name: 'submit_feedback',
+        arguments: { type: 'bug', message: `${PRIVATE_NOTE} ${RAW_SECRET}`, tool: 'fs_read' },
+      })
+      assert.notEqual(submittedA.isError, true, `submit_feedback for token A failed: ${JSON.stringify(submittedA.content).slice(0, 300)}`)
+      const aAck = JSON.parse(String((submittedA.content as Array<{ text?: string }>)[0]?.text ?? '{}')) as Record<string, any>
+      const aFeedbackId = typeof aAck.id === 'string' ? aAck.id : null
+      assert.ok(aFeedbackId, 'token A feedback must return an id')
+
+      const aArtPoll = await customRequest(agentAClient!, 'events/poll', {
+        name: 'artifact.created',
+        cursor: aArtCursor,
+      })
+      assert.ok(
+        (aArtPoll.events as Array<Record<string, any>>).some((event) => event.data?.artifactId === aArtifactId),
+        'token A must see its artifact.created event',
+      )
+      const aFeedbackPoll = await customRequest(agentAClient!, 'events/poll', {
+        name: 'feedback.created',
+        cursor: aFeedbackCursor,
+      })
+      assert.ok(
+        (aFeedbackPoll.events as Array<Record<string, any>>).some((event) => event.data?.feedbackId === aFeedbackId),
+        'token A must see its feedback.created event',
+      )
+
+      const bArtPoll = await customRequest(agentBClient!, 'events/poll', {
+        name: 'artifact.created',
+        cursor: bArtStart.cursor,
+      })
+      assert.deepEqual(bArtPoll.events, [], 'token B must not see token A artifact event through events/poll cursor')
+      const bFeedbackPoll = await customRequest(agentBClient!, 'events/poll', {
+        name: 'feedback.created',
+        cursor: bFeedbackStart.cursor,
+      })
+      assert.deepEqual(bFeedbackPoll.events, [], 'token B must not see token A feedback event through events/poll cursor')
+      const since = new Date(Date.now() - 60_000).toISOString()
+      const bArtSince = await customRequest(agentBClient!, 'events/poll', { name: 'artifact.created', since })
+      const bFeedbackSince = await customRequest(agentBClient!, 'events/poll', { name: 'feedback.created', since })
+      assert.equal(
+        JSON.stringify(bArtSince).includes(String(aArtifactId)),
+        false,
+        'token B must not see token A artifact event through events/poll since',
+      )
+      assert.equal(
+        JSON.stringify(bFeedbackSince).includes(String(aFeedbackId)),
+        false,
+        'token B must not see token A feedback event through events/poll since',
+      )
+      const bListed = await customRequest(agentBClient!, 'events/list')
+      assert.equal((bListed.events as unknown[]).length, 6, 'token B events/list still lists event types only')
+      assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
+      const bListedJson = JSON.stringify(bListed)
+      assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')
+      assert.equal(bListedJson.includes(String(aFeedbackId)), false, 'events/list must not expose occurrence ids')
+      assert.equal(bListedJson.includes(RAW_SECRET), false, 'events/list must not expose secrets')
+    })
+
+    // 7c. R92 events/stream: active frame, live event, heartbeat, no content
+    // or secret, and token B isolation on its own stream.
+    await step('events/stream live event, heartbeat and isolation', async () => {
+      await withEnv({ AGENT_ENV_EVENTS_HEARTBEAT_MS: '100' }, async () => {
+        const trackerA = trackStreamNotifications(agentAClient!)
+        const trackerB = trackStreamNotifications(agentBClient!)
+        let streamA: StreamHandle | null = null
+        let streamB: StreamHandle | null = null
+        try {
+          streamB = await openStream(agentBClient!, trackerB, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 })
+          assert.ok(streamSubscriptionId(streamB.active), 'token B stream must have a subscription id')
+          streamA = await openStream(agentAClient!, trackerA, {
+            name: 'feedback.created',
+            cursor: null,
+            maxAgeMs: 5_000,
+            arguments: { type: 'bug' },
+          })
+          const activeA = streamA.active
+          assert.equal(typeof activeA.params.cursor, 'string')
+          assert.equal(activeA.params.truncated, false)
+          assert.equal(activeA.params.heartbeatMs, 100, 'AGENT_ENV_EVENTS_HEARTBEAT_MS must set heartbeatMs')
+          const subscriptionId = streamSubscriptionId(activeA)
+          assert.ok(subscriptionId, 'active frame must carry a subscription id')
+
+          const liveId = await submitFeedback(agentAClient!, 'bug', `${PRIVATE_NOTE} ${RAW_SECRET}`)
+          const liveEvent = await trackerA.waitFor(
+            (frame) => frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === liveId,
+          )
+          assert.equal(liveEvent.params.name, 'feedback.created')
+          assert.equal(liveEvent.params.data.feedbackType, 'bug')
+          assert.equal(liveEvent.params.data.tool, 'fs_read')
+          assert.equal(typeof liveEvent.params.cursor, 'string')
+          assert.equal(typeof liveEvent.params.eventId, 'string')
+          assert.equal(streamSubscriptionId(liveEvent), subscriptionId)
+          const liveFramesJson = JSON.stringify(trackerA.frames)
+          assert.equal(liveFramesJson.includes(PRIVATE_NOTE), false, 'stream must not carry the feedback message')
+          assert.equal(liveFramesJson.includes(RAW_SECRET), false, 'stream must not carry secrets')
+          assert.equal(liveFramesJson.includes('message'), false, 'stream event data must not have a message field')
+          const filteredOutId = await submitFeedback(agentAClient!, 'performance', 'stream type filter check')
+
+          const beat = await trackerA.waitFor(
+            (frame) => frame.method === 'notifications/events/heartbeat' && streamSubscriptionId(frame) === subscriptionId,
+            3_000,
+          )
+          assert.equal(typeof beat.params.cursor, 'string')
+          assert.equal(streamSubscriptionId(beat), subscriptionId)
+
+          await delay(400)
+          assert.equal(
+            trackerA.frames.some(
+              (frame) =>
+                frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === filteredOutId,
+            ),
+            false,
+            'events/stream arguments.type must filter out another feedback type',
+          )
+          assert.equal(
+            trackerB.frames.some(
+              (frame) => frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === liveId,
+            ),
+            false,
+            'token B stream must not see token A event',
+          )
+          assert.equal(JSON.stringify(trackerB.frames).includes(RAW_SECRET), false, 'token B stream must not carry secrets')
+        } finally {
+          await streamA?.close()
+          await streamB?.close()
+        }
+      })
+    })
+
+    // 7d. R92 events/stream TTL: shortened AGENT_ENV_EVENTS_STREAM_TTL_MS ends
+    // the stream with notifications/events/end and a complete result.
+    await step('events/stream TTL end', async () => {
+      await withEnv({ AGENT_ENV_EVENTS_HEARTBEAT_MS: '100', AGENT_ENV_EVENTS_STREAM_TTL_MS: '350' }, async () => {
+        const tracker = trackStreamNotifications(agentAClient!)
+        let stream: StreamHandle | null = null
+        try {
+          stream = await openStream(agentAClient!, tracker, { name: 'feedback.created', cursor: null })
+          const active = stream.active
+          assert.equal(active.params.heartbeatMs, 100)
+          const subscriptionId = streamSubscriptionId(active)
+          assert.ok(subscriptionId)
+          const end = await tracker.waitFor((frame) => frame.method === 'notifications/events/end', 3_000)
+          assert.equal(end.params.reason, 'ttl')
+          assert.equal(typeof end.params.cursor, 'string')
+          assert.equal(streamSubscriptionId(end), subscriptionId)
+          const result = await stream.done
+          assert.equal(result.reason, 'ttl')
+          assert.equal(typeof result.cursor, 'string')
+        } finally {
+          await stream?.close()
+        }
+      })
+    })
+
+    // 7e. R92 resume from cursor and Last-Event-ID: backlog then live, each
+    // event exactly once, with no duplicates.
+    await step('events/stream resume cursor and Last-Event-ID', async () => {
+      await withEnv({ AGENT_ENV_EVENTS_HEARTBEAT_MS: '100' }, async () => {
+        let stream: StreamHandle | null = null
+        let headerStream: StreamHandle | null = null
+        let headerClient: Client | null = null
+        let headerTransport: StreamableHTTPClientTransport | null = null
+        try {
+          const trackerA = trackStreamNotifications(agentAClient!)
+          const startCursor = (await customRequest(agentAClient!, 'events/poll', { name: 'feedback.created', cursor: null }))
+            .cursor as string
+          const backlogId = await submitFeedback(agentAClient!, 'bug', 'resume cursor backlog')
+          stream = await openStream(agentAClient!, trackerA, {
+            name: 'feedback.created',
+            cursor: startCursor,
+            maxAgeMs: 5_000,
+          })
+          assert.equal(stream.active.params.cursor, startCursor)
+          const backlog = await trackerA.waitFor(
+            (frame) => frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === backlogId,
+          )
+          assert.equal(typeof backlog.params.eventId, 'string')
+          const liveId = await submitFeedback(agentAClient!, 'bug', 'resume cursor live')
+          const live = await trackerA.waitFor(
+            (frame) => frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === liveId,
+          )
+          assert.equal(typeof live.params.cursor, 'string')
+          const eventFrames = trackerA.frames.filter((frame) => frame.method === 'notifications/events/event')
+          assert.equal(
+            eventFrames.filter((frame) => frame.params.data?.feedbackId === backlogId).length,
+            1,
+            'cursor resume must deliver the backlog event once',
+          )
+          assert.equal(
+            eventFrames.filter((frame) => frame.params.data?.feedbackId === liveId).length,
+            1,
+            'cursor resume must deliver the live event once',
+          )
+          const eventIds = eventFrames.map((frame) => frame.params.eventId as string)
+          assert.equal(new Set(eventIds).size, eventIds.length, 'cursor resume must not duplicate events')
+          await stream.close()
+          stream = null
+
+          const headerCursor = (await customRequest(agentAClient!, 'events/poll', { name: 'feedback.created', cursor: null }))
+            .cursor as string
+          const lastEventBacklogId = await submitFeedback(agentAClient!, 'bug', 'Last-Event-ID backlog')
+          const headerEntry = await openModern('host-smoke-last-event-id', tokenA, { 'Last-Event-ID': headerCursor })
+          headerClient = headerEntry.client
+          headerTransport = headerEntry.transport
+          const trackerH = trackStreamNotifications(headerClient)
+          headerStream = await openStream(headerClient, trackerH, { name: 'feedback.created', maxAgeMs: 5_000 })
+          assert.equal(headerStream.active.params.cursor, headerCursor, 'Last-Event-ID must set the stream cursor')
+          const headerBacklog = await trackerH.waitFor(
+            (frame) =>
+              frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === lastEventBacklogId,
+          )
+          assert.equal(typeof headerBacklog.params.eventId, 'string')
+          const lastEventLiveId = await submitFeedback(agentAClient!, 'bug', 'Last-Event-ID live')
+          const headerLive = await trackerH.waitFor(
+            (frame) => frame.method === 'notifications/events/event' && frame.params.data?.feedbackId === lastEventLiveId,
+          )
+          assert.equal(typeof headerLive.params.cursor, 'string')
+          const headerFrames = trackerH.frames.filter((frame) => frame.method === 'notifications/events/event')
+          assert.equal(
+            headerFrames.filter((frame) => frame.params.data?.feedbackId === lastEventBacklogId).length,
+            1,
+            'Last-Event-ID resume must deliver the backlog event once',
+          )
+          assert.equal(
+            headerFrames.filter((frame) => frame.params.data?.feedbackId === lastEventLiveId).length,
+            1,
+            'Last-Event-ID resume must deliver the live event once',
+          )
+          const headerEventIds = headerFrames.map((frame) => frame.params.eventId as string)
+          assert.equal(new Set(headerEventIds).size, headerEventIds.length, 'Last-Event-ID resume must not duplicate events')
+        } finally {
+          await stream?.close()
+          await headerStream?.close()
+          await headerClient?.close().catch(() => undefined)
+          await headerTransport?.close().catch(() => undefined)
+        }
+      })
+    })
+
+    // 7f. R92 per-token stream limit: three open streams succeed, a fourth is
+    // refused, and after disconnect a new stream opens again.
+    await step('events/stream limit and release after disconnect', async () => {
+      await withEnv({ AGENT_ENV_EVENTS_HEARTBEAT_MS: '100' }, async () => {
+        const tracker = trackStreamNotifications(agentAClient!)
+        const handles: StreamHandle[] = []
+        let reopened: StreamHandle | null = null
+        try {
+          for (let index = 0; index < 3; index += 1) {
+            handles.push(
+              await openStream(agentAClient!, tracker, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 }),
+            )
+          }
+          const subscriptions = new Set(handles.map((handle) => streamSubscriptionId(handle.active)))
+          assert.equal(subscriptions.size, 3, 'three concurrent streams must get distinct subscription ids')
+          const over = await customRequest(agentAClient!, 'events/stream', {
+            name: 'feedback.created',
+            cursor: null,
+            maxAgeMs: 5_000,
+          }).then(
+            () => ({ ok: true as const }),
+            (error: unknown) => ({ ok: false as const, error }),
+          )
+          assert.equal(over.ok, false, 'a fourth concurrent stream must be refused')
+          if (!over.ok) {
+            const error = over.error as Record<string, any>
+            const text = `${error?.message ?? ''} ${JSON.stringify(over.error)}`
+            assert.equal(error?.code, -32000, `stream limit error code: ${text}`)
+            assert.match(text, /limit 3/i, `stream limit error message: ${text}`)
+          }
+          for (const handle of handles.splice(0)) await handle.close()
+          const releaseStart = Date.now()
+          while (!reopened && Date.now() - releaseStart < 3_000) {
+            const attemptTracker = trackStreamNotifications(agentAClient!)
+            try {
+              reopened = await openStream(agentAClient!, attemptTracker, {
+                name: 'feedback.created',
+                cursor: null,
+                maxAgeMs: 5_000,
+              })
+            } catch {
+              await delay(50)
+            }
+          }
+          const released = reopened as StreamHandle | null
+          assert.ok(released, 'a stream slot must be released after disconnect')
+          await released.close()
+          reopened = null
+        } finally {
+          for (const handle of handles) await handle.close()
+          const leftover = reopened as StreamHandle | null
+          if (leftover) await leftover.close()
+        }
+      })
     })
 
     // 8. Public discovery documents: status, media type, ETag/304 and 406.
@@ -534,7 +1096,7 @@ async function main(): Promise<void> {
     })
 
     const elapsedMs = Math.round(performance.now() - startedAt)
-    console.log(`PASS R93 host smoke: real SDK client over Streamable HTTP, 9 surface groups, ${elapsedMs} ms`)
+    console.log(`PASS R96 host smoke: real SDK client over Streamable HTTP, extended R93 surfaces, ${elapsedMs} ms`)
   } finally {
     clearTimeout(watchdog)
     for (const [client, transport] of [
@@ -543,6 +1105,10 @@ async function main(): Promise<void> {
     ] as Array<[Client | null, StreamableHTTPClientTransport | null]>) {
       await client?.close().catch(() => undefined)
       await transport?.close().catch(() => undefined)
+    }
+    for (const entry of extraClients) {
+      await entry.client.close().catch(() => undefined)
+      await entry.transport.close().catch(() => undefined)
     }
     if (server) {
       server.closeAllConnections?.()

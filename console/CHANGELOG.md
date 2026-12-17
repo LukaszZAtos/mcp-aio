@@ -71,6 +71,41 @@ targets and redirects refused). The existing Server Card and Skills cards stay.
 language copies. README updated; version stays 0.1.72, no budget or threshold
 change.
 
+### Host smoke: Events stream, type filters and token isolation (R96)
+
+Extended `console/tests/host-smoke.test.ts` (same real SDK client, no public
+network, no separate server process) with the R92 and isolation surfaces.
+`events/list` now checks the six types, `delivery: ["poll", "stream"]` for
+every type, `deliveryModes`, `bufferTtlMs`, `maxEvents`, cursor paging with
+`limit`/`nextCursor` and refusal of an invalid cursor; the Events capability
+must list `events/list`, `events/poll` and `events/stream` while
+`events/subscribe` stays unadvertised with webhooks off by default (R94).
+`events/poll` checks `hasMore`, `truncated`, `nextPollMs` and the R92
+`arguments.type` filter. Two additional agent tokens A and B are minted
+through claim and token endpoints: A creates a large R86 artifact and a
+feedback report; B gets a refusal on `resources/read` of A's artifact URI with
+no content or secret, A still reads its own artifact, and B does not see A's
+artifact or feedback events through `events/poll` cursor or `since`,
+`events/stream`, or occurrence data in `events/list`. New `events/stream`
+scenarios through the SDK notification handlers cover the `active` frame and
+subscription id, a live `notifications/events/event` after `submit_feedback`
+with no message, content or secret, the `arguments.type` stream filter,
+heartbeat with shortened `AGENT_ENV_EVENTS_HEARTBEAT_MS=100`, TTL end with
+`AGENT_ENV_EVENTS_STREAM_TTL_MS=350` (`notifications/events/end`, reason
+`ttl`), resume from `cursor` and from a dedicated client with the
+`Last-Event-ID` header (backlog then live, each event once, no duplicate
+event ids), and the per-token limit (three concurrent streams open, a fourth
+is refused with `-32000` and `limit 3`, and after disconnect a new stream opens
+again). Every scenario has a 15-second timeout, closes its streams/clients and
+restores environment overrides in `finally`; the 90-second watchdog and temp
+home cleanup stay. No server change was needed: all added scenarios passed
+through the real client. Local smoke time is about 3.5–5.0 s inside the test
+(about 4.3–6.4 s for the whole `tsx` process; up to about 6 s inside under
+parallel gates). Documentation updated in
+`console/docs/host-smoke.md` and `console/README.md`. No tool, schema, ranking,
+control set, threshold or version changed: 378 tools in 52 groups, gateway
+five entries, 2,443 measured tokens, version stays 0.1.72.
+
 ### Feedback filtered counters and popstate sync (R95)
 
 `GET /api/feedback` now computes `counts.byType` and `counts.byTool` from the
