@@ -84,5 +84,24 @@ included.
 
 ## CI
 
-First commit: pending. This section is updated in the follow-up proof commit
-after CI finishes on `main`.
+- `bb5c9ef` (R149 feature commit): CI found real failures in this change —
+  doctor host tests used `127.0.0.1:9`, which is `EACCES` for a non-root
+  runner (Node 20/22/24, `Packed tarball`, `Documentation claims`); the Hermes
+  card had a line wrap inside `--auth header`, and the proof cited
+  `hosts/README.md` relative to the proof directory; the `Server memory load`
+  gate was also red (`growthFinalVs100Pct=16.50`, limit 15) and was not
+  retried or changed.
+- `55e50e2` (fix commit): free unprivileged ports in the Hermes/JSON host
+  doctor tests, `--auth header` restored as contiguous text, full proof path.
+  Local `doctor-config.test.mjs` 15/15, `verify:install` all checks,
+  `verify:docs` OK, `console/tests/site-start-data.test.ts` OK.
+  CI on `55e50e2`: 20/23 `success`; `Server memory load` passed. Two red jobs
+  come from the R147 base already present on `main` (same failures on
+  `552a5f1`): `Operator console` fails in
+  `console/tests/self-improvement.test.ts:22749` (`the header shortcut may
+  only appear from the large breakpoint` — R147 UI source) and `Agent UX
+  evaluation` reports 15 changed gateway/meta tool descriptions (R147/R151
+  descriptions; R149 touched no tools, `tools/list`, UI or snapshot). The
+  `Console widths` job was still running when this report was written; R149
+  changes no UI or CSS. These two failures are outside R149 and were left for
+  their rounds.
