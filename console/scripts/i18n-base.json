@@ -6045,11 +6045,6 @@
     "en": "Rendering…"
   },
   {
-    "key": "r130.signing",
-    "pl": "Podpisywanie…",
-    "en": "Signing…"
-  },
-  {
     "key": "r130.registering",
     "pl": "Rejestrowanie…",
     "en": "Registering…"
@@ -6365,19 +6360,9 @@
     "en": "suggested: {value}"
   },
   {
-    "key": "r130.tier",
-    "pl": "→ Tier: {tier}",
-    "en": "→ Tier: {tier}"
-  },
-  {
     "key": "r130.costCompare",
     "pl": "(${cost} vs frontier ${frontier})",
     "en": "(${cost} vs frontier ${frontier})"
-  },
-  {
-    "key": "r130.failover",
-    "pl": "(Failover: {model})",
-    "en": "(Failover: {model})"
   },
   {
     "key": "r130.endpoint",

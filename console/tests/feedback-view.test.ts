@@ -1768,7 +1768,7 @@ try {
 
 // --- R130: all console UI leftovers live in the six-language catalog ---------
 const r130Keys = baseCatalog.filter((entry) => entry.key.startsWith('r130.')).map((entry) => entry.key)
-assert.ok(r130Keys.length >= 140, `R130 catalog keys are present (${r130Keys.length})`)
+assert.ok(r130Keys.length >= 139, `R130 catalog keys are present (${r130Keys.length})`)
 for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
   for (const key of r130Keys) {
     const value = (consentCatalogs[lang] as Record<string, string>)[key]

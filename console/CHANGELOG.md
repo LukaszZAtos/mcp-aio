@@ -246,9 +246,12 @@ nodes until the process was killed). No product behaviour changed there.
 Audited all 103 UI files in `console/src/` (views, navigation and shared
 components, error states, `aria-label`, `title`, `placeholder`, `alt`, dialog
 copy, dates/numbers, page headers and document title) for user-visible text
-written directly in code. Moved 142 new `r130.*` keys into the six-language
-catalog (PL, EN, DE, ES, FR, UK): 7,595 keys total, `i18n:gate` OK with 94
-allowlisted texts (down from 133) and one allowlisted path. The new keys cover
+written directly in code. Moved 139 new `r130.*` keys into the six-language
+catalog (PL, EN, DE, ES, FR, UK): 7,589 keys total after removing six unused
+entries, `i18n:gate` OK with 96
+allowlisted texts and two allowlisted paths (R130 retired 39 entries, from 133
+to 94 texts and one path; parallel R137 added two text entries and one path).
+The new keys cover
 Polish `np.` placeholder examples, loading/action states (`Szukanie…`,
 `Rejestrowanie…`, `Usuwanie…`, `Kolejkowanie…`, `Wzbogacanie…`,
 `Diagnozowanie…`, `Renderowanie…`, `Podpisywanie…`, `Sprawdzanie…`,
