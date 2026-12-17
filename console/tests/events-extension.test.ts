@@ -685,6 +685,7 @@ async function main(): Promise<void> {
       'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
       'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS',
       'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', 'AGENT_ENV_EVENTS_WEBHOOK_TTL_MS',
+      'AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE',
     ]
     for (const key of webhookEnvKeys) delete process.env[key]
     const disabledSubscribe = await rpc(agentA, 'profile=full', 'events/subscribe', {
@@ -694,6 +695,12 @@ async function main(): Promise<void> {
     assert.match(JSON.stringify(disabledSubscribe.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
     const disabledList = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
     assert.ok(disabledList.error, 'events/subscriptions must be refused when disabled')
+    const disabledDeliveries = await rpc(adminToken, 'profile=full', 'events/deliveries', {})
+    assert.ok(disabledDeliveries.error, 'events/deliveries must be refused when disabled')
+    assert.match(JSON.stringify(disabledDeliveries.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
+    const disabledReplay = await rpc(adminToken, 'profile=full', 'events/replay', { subscriptionId: 'wsub_x', cursor: 'x' })
+    assert.ok(disabledReplay.error, 'events/replay must be refused when disabled')
+    assert.match(JSON.stringify(disabledReplay.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
     const disabledTypes = await rpc(adminToken, 'profile=full', 'events/list', {})
     for (const type of disabledTypes.result.events as Array<Record<string, any>>) {
       assert.deepEqual(type.delivery, ['poll', 'stream'], 'webhook is not advertised while disabled')
@@ -807,6 +814,8 @@ async function main(): Promise<void> {
       const capsEnabled = discoverEnabled.result.capabilities as Record<string, any>
       assert.deepEqual(capsEnabled.extensions['io.modelcontextprotocol/events'].delivery, ['poll', 'stream', 'webhook'])
       assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/subscribe'))
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/deliveries'))
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/replay'))
       const cardEnabled = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
       assert.deepEqual(cardEnabled.remotes[0].extensionsInfo, capsEnabled.extensions)
       const listEnabled = await rpc(adminToken, 'profile=full', 'events/list', {})
@@ -924,6 +933,182 @@ async function main(): Promise<void> {
       assert.equal(targetHits, 0, 'a redirect must never be followed')
       assert.equal(received.some((entry) => entry.path === '/redirect'), false, 'a 3xx answer is not a delivery')
       await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: redirectSub.result.subscription.id })
+
+      // 9a. Delivery log (R97): light entries, cursor, limit, result filter, isolation, TTL/cap.
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE = '2'
+      const mainDeliveries = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId })
+      assert.equal(mainDeliveries.error, undefined, JSON.stringify(mainDeliveries.error))
+      const deliveryEntries = mainDeliveries.result.deliveries as Array<Record<string, any>>
+      assert.ok(deliveryEntries.length >= 1, 'delivery attempts must be logged')
+      const logEntry = deliveryEntries.find((entry) => entry.webhookId === firstDelivery.headers['webhook-id'])
+      assert.ok(logEntry, 'the first delivery must be in the log')
+      assert.equal(logEntry.attempt, 1)
+      assert.equal(logEntry.outcome, 'delivered')
+      assert.equal(logEntry.httpStatus, 200)
+      assert.equal(typeof logEntry.durationMs, 'number')
+      assert.equal(typeof logEntry.timestamp, 'string')
+      assert.equal(logEntry.replay, false)
+      assert.equal(logEntry.ownerId, undefined, 'the log response must not expose token ids')
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(PRIVATE_BODY), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(RAW_SECRET), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(mainSecret), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(receiverBase), false, 'log must not contain the URL')
+      const rawDeliveries = await readFile(stores.webhooks.deliveriesPath, 'utf8')
+      assert.equal(rawDeliveries.includes(PRIVATE_BODY), false)
+      assert.equal(rawDeliveries.includes(RAW_SECRET), false)
+      assert.equal(rawDeliveries.includes(mainSecret), false)
+      assert.equal(rawDeliveries.includes(receiverBase), false)
+      assert.equal(rawDeliveries.includes('"headers"'), false)
+      assert.equal(rawDeliveries.includes('"body"'), false)
+      assert.equal(rawDeliveries.includes('"data"'), false)
+      // Cursor and limit.
+      const pageOne = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, limit: 1 })
+      assert.equal((pageOne.result.deliveries as unknown[]).length, 1)
+      assert.equal(pageOne.result.hasMore, true)
+      const pageTwo = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, limit: 1, cursor: pageOne.result.cursor })
+      assert.equal((pageTwo.result.deliveries as unknown[]).length, 1)
+      assert.notEqual((pageTwo.result.deliveries as Array<Record<string, any>>)[0]!.seq, (pageOne.result.deliveries as Array<Record<string, any>>)[0]!.seq)
+      // Result filter: the refused redirect is logged as failed.
+      const failedLog = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, result: 'failed' })
+      const failedEntries = failedLog.result.deliveries as Array<Record<string, any>>
+      assert.ok(failedEntries.length >= 1)
+      assert.ok(failedEntries.every((entry) => entry.outcome !== 'delivered'))
+      assert.ok(failedEntries.some((entry) => entry.outcome === 'redirect_refused' && entry.httpStatus === 302))
+      const deliveredLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, result: 'delivered' })
+      assert.ok((deliveredLog.result.deliveries as Array<Record<string, any>>).every((entry) => entry.outcome === 'delivered'))
+      // Isolation: another token cannot read a foreign subscription's log.
+      const foreignLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id })
+      assert.ok(foreignLog.error, 'another token must not read a foreign subscription log')
+      const bExternalLog = await rpc(agentB, 'profile=full', 'events/deliveries', { subscriptionId: mainId })
+      assert.ok(bExternalLog.error)
+      const bAllLog = await rpc(agentB, 'profile=full', 'events/deliveries', {})
+      assert.deepEqual(bAllLog.result.deliveries, [], 'another token sees no foreign deliveries')
+      const badCursor = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, cursor: 'not-a-cursor' })
+      assert.ok(badCursor.error)
+      // TTL and entry cap: an old injected attempt disappears; the prune keeps at most the event cap.
+      const adminTokenId = (await stores.tokens.list()).find((token) => token.label === 'r94-admin')?.id
+        ?? (await stores.tokens.list()).find((token) => token.role === 'admin')!.id
+      await (stores.webhooks as unknown as { recordDelivery: (input: Record<string, unknown>) => Promise<unknown> }).recordDelivery({
+        subscriptionId: mainId,
+        ownerId: adminTokenId,
+        eventId: 'evt_old',
+        eventSeq: 1,
+        webhookId: 'msg_old_expired',
+        attempt: 1,
+        replay: false,
+        timestamp: new Date(Date.now() - 25 * 3600_000).toISOString(),
+        durationMs: 1,
+        outcome: 'delivered',
+        httpStatus: 200,
+        error: null,
+      })
+      const afterOld = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
+      assert.equal((afterOld.result.deliveries as Array<Record<string, any>>).some((entry) => entry.webhookId === 'msg_old_expired'), false, 'old delivery attempts expire like events')
+      const pruneHelper = stores.webhooks as unknown as {
+        pruneDeliveries: (file: { version: 1; nextSeq: number; entries: Array<Record<string, unknown>> }, now: number) => { entries: unknown[] }
+      }
+      const many = Array.from({ length: 600 }, (_, index) => ({
+        id: `wdel_${index}`, seq: index + 1, subscriptionId: mainId, ownerId: adminTokenId,
+        eventId: `evt_${index}`, eventSeq: index + 1, webhookId: `msg_${index}`, attempt: 1, replay: false,
+        timestamp: new Date().toISOString(), durationMs: 1, outcome: 'delivered', httpStatus: 200, error: null,
+      }))
+      assert.equal(pruneHelper.pruneDeliveries({ version: 1, nextSeq: 601, entries: many }, Date.now()).entries.length, stores.events.maxEntries, 'delivery log keeps the event entry cap')
+
+      // 9b. Replay by webhook-id and by cursor: new webhook-id, valid signature, replay log entries, rate limit.
+      const replayByWebhookId = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, webhookId: firstDelivery.headers['webhook-id'],
+      })
+      assert.equal(replayByWebhookId.error, undefined, JSON.stringify(replayByWebhookId.error))
+      assert.equal(replayByWebhookId.result.replayed, 1)
+      assert.equal(replayByWebhookId.result.delivered, 1)
+      const replayRecord = (replayByWebhookId.result.deliveries as Array<Record<string, any>>)[0]!
+      assert.equal(replayRecord.replay, true)
+      assert.ok(String(replayRecord.webhookId).startsWith('msg_replay_'))
+      assert.notEqual(replayRecord.webhookId, firstDelivery.headers['webhook-id'])
+      const replayDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.headers['webhook-id'] === replayRecord.webhookId)
+      assert.equal(verifySignature(mainSecret, replayDelivery.headers, replayDelivery.body), true, 'replayed delivery must carry a valid signature with the new webhook-id')
+      assert.equal((JSON.parse(replayDelivery.body) as Record<string, any>).data.feedbackId, webhookFeedbackId, 'replay sends the same light event body')
+      assert.equal(replayDelivery.body.includes(PRIVATE_BODY), false)
+      // Replay by cursor range.
+      const replayCursorBase = await start(agentA, 'feedback.created')
+      const replaySource = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug', message: 'replay range source', tool: 'fs_read',
+      })
+      const replaySourceId = JSON.parse((replaySource.content?.[0]?.text ?? '{}') as string).id as string
+      const replayByCursor = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, cursor: replayCursorBase, limit: 1,
+      })
+      assert.equal(replayByCursor.error, undefined, JSON.stringify(replayByCursor.error))
+      assert.equal(replayByCursor.result.replayed, 1)
+      assert.equal(replayByCursor.result.delivered, 1)
+      const cursorReplayRecord = (replayByCursor.result.deliveries as Array<Record<string, any>>)[0]!
+      const cursorReplayDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.headers['webhook-id'] === cursorReplayRecord.webhookId)
+      assert.equal((JSON.parse(cursorReplayDelivery.body) as Record<string, any>).data.feedbackId, replaySourceId)
+      assert.equal(verifySignature(mainSecret, cursorReplayDelivery.headers, cursorReplayDelivery.body), true)
+      // Rate limit: third replay in the same window is refused.
+      const replayLimited = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, webhookId: firstDelivery.headers['webhook-id'],
+      })
+      assert.ok(replayLimited.error, 'replay rate limit must refuse the extra replay')
+      assert.match(JSON.stringify(replayLimited.error), /rate limit/i)
+      assert.equal(replayLimited.error.code, -32000)
+      // Isolation: another token cannot replay a foreign subscription.
+      const foreignReplay = await rpc(agentB, 'profile=full', 'events/replay', { subscriptionId: mainId, cursor: replayCursorBase })
+      assert.ok(foreignReplay.error)
+      assert.match(JSON.stringify(foreignReplay.error), /Unknown webhook subscription/)
+
+      // 9c. notifications/events/list_changed: only the owning token's open stream sees it.
+      const adminStream = await openStream(adminToken, { name: 'feedback.created', cursor: null })
+      const bStream = await openStream(agentB, { name: 'feedback.created', cursor: null })
+      try {
+        await adminStream.waitFor(isNotification('notifications/events/active'))
+        await bStream.waitFor(isNotification('notifications/events/active'))
+        const listChangedSub = await subscribeWebhook(adminToken, {
+          name: 'feedback.created', url: `${receiverBase}/list-changed`, ttlMs: 450,
+        })
+        const listChangedId = listChangedSub.result.subscription.id as string
+        const createdNotice = await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId && message.params?.reason === 'created',
+        )
+        assert.equal(createdNotice.params.name, 'feedback.created')
+        assert.equal(typeof createdNotice.params.cursor, 'string')
+        assert.equal(typeof createdNotice.params._meta?.['io.modelcontextprotocol/subscriptionId'], 'string')
+        const noticesJson = JSON.stringify(adminStream.messages.filter((message) => message.method === 'notifications/events/list_changed'))
+        assert.equal(noticesJson.includes(receiverBase), false, 'list_changed must not carry the URL')
+        assert.equal(noticesJson.includes(listChangedSub.result.secret), false, 'list_changed must not carry the secret')
+        await new Promise((resolveWait) => setTimeout(resolveWait, 200))
+        assert.equal(
+          bStream.messages.some((message) => message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId),
+          false,
+          'another token must not receive list_changed',
+        )
+        // TTL expiry sends list_changed with reason expired.
+        const expiredNotice = await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId && message.params?.reason === 'expired',
+          3_000,
+        )
+        assert.equal(expiredNotice.params.name, 'feedback.created')
+        // Unsubscribe sends list_changed with reason deleted.
+        const deletedSub = await subscribeWebhook(adminToken, {
+          name: 'feedback.created', url: `${receiverBase}/list-changed-delete`, ttlMs: 30_000,
+        })
+        const deletedId = deletedSub.result.subscription.id as string
+        await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId && message.params?.reason === 'created',
+        )
+        await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: deletedId })
+        await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId && message.params?.reason === 'deleted',
+        )
+        assert.equal(
+          bStream.messages.some((message) => message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId),
+          false,
+          'another token must not receive delete notices',
+        )
+      } finally {
+        adminStream.close()
+        bStream.close()
+      }
 
       // Limit per token, TTL expiry, token isolation and token revocation cleanup.
       const expirySub = await subscribeWebhook(agentA, {

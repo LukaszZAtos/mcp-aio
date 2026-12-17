@@ -26,6 +26,15 @@
  *   one-time secret, signs deliveries with Standard Webhooks and keeps
  *   subscriptions in the same events directory. When disabled the methods
  *   return a clear error and no delivery mode advertises `webhook`.
+ * - `events/deliveries` (R97) lists the light delivery-attempt log per
+ *   subscription (time, webhook-id, attempt, outcome/HTTP status, duration)
+ *   with cursor, limit and outcome filter and token isolation.
+ * - `events/replay` (R97) resends one event by webhook-id or a cursor range
+ *   with a new webhook-id, the same light body, retry/timeout/SSRF limits and
+ *   a per-token rate limit; replay attempts are logged with replay: true.
+ * - `notifications/events/list_changed` (R97) is sent on open `events/stream`
+ *   (SSE or stdio) of the same token when a webhook subscription is created,
+ *   expires or is removed.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
@@ -231,6 +240,20 @@ const unsubscribeParamsSchema = z.object({
 })
 
 const subscriptionsParamsSchema = z.object({})
+
+const deliveriesParamsSchema = z.object({
+  subscriptionId: z.string().min(1).max(120).optional(),
+  cursor: z.string().max(500).nullable().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  result: z.string().min(1).max(80).optional(),
+})
+
+const replayParamsSchema = z.object({
+  subscriptionId: z.string().min(1).max(120),
+  webhookId: z.string().min(1).max(200).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.number().int().min(1).max(10).optional(),
+})
 
 const streamParamsSchema = z.object({
   name: z.string().min(1).max(120),
@@ -495,6 +518,42 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
         return { resultType: 'complete', subscriptions }
       })
 
+      ctx.setRequestHandler('events/deliveries', { params: deliveriesParamsSchema }, async (rawParams, context) => {
+        guard(context)
+        const params = rawParams as z.infer<typeof deliveriesParamsSchema>
+        if (!deps.webhooks) {
+          throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/deliveries.', {
+            hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+          })
+        }
+        const page = await webhookReply(() => deps.webhooks!.listDeliveries({
+          access: deps.access(),
+          ...(params.subscriptionId !== undefined ? { subscriptionId: params.subscriptionId } : {}),
+          ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+          ...(params.result !== undefined ? { result: params.result } : {}),
+        }))
+        return { resultType: 'complete', ...page }
+      })
+
+      ctx.setRequestHandler('events/replay', { params: replayParamsSchema }, async (rawParams, context) => {
+        guard(context)
+        const params = rawParams as z.infer<typeof replayParamsSchema>
+        if (!deps.webhooks) {
+          throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/replay.', {
+            hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+          })
+        }
+        const result = await webhookReply(() => deps.webhooks!.replay({
+          access: deps.access(),
+          subscriptionId: params.subscriptionId,
+          ...(params.webhookId !== undefined ? { webhookId: params.webhookId } : {}),
+          ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
+          ...(params.limit !== undefined ? { limit: params.limit } : {}),
+        }))
+        return { resultType: 'complete', ...result }
+      })
+
       ctx.setRequestHandler('events/stream', { params: streamParamsSchema }, async (rawParams, context) => {
         guard(context)
         const params = rawParams as z.infer<typeof streamParamsSchema>
@@ -506,7 +565,8 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
         const name = params.name
         const args = (params.arguments ?? {}) as Record<string, unknown>
         const access = deps.access()
-        const ownerKey = access.ownerId ?? 'operator'
+        const streamOwnerId = access.ownerId ?? 'operator'
+        const ownerKey = streamOwnerId
         const maxPerToken = envPositive('AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN', EVENTS_MAX_STREAMS_PER_TOKEN)
         const maxTotal = envPositive('AGENT_ENV_EVENTS_MAX_STREAMS', EVENTS_MAX_STREAMS_TOTAL)
         const slot = store.tryAcquireStream(ownerKey, maxPerToken, maxTotal)
@@ -525,6 +585,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
         const maxAgeMs = Math.min(Math.max(params.maxAgeMs ?? envPositive('AGENT_ENV_EVENTS_STREAM_TTL_MS', EVENTS_STREAM_TTL_MS), 100), 3_600_000)
         const pollMs = Math.min(Math.max(envPositive('AGENT_ENV_EVENTS_STREAM_POLL_MS', EVENTS_STREAM_POLL_MS), 20), 5_000)
         const signal = context.mcpReq.signal
+        let stopListChanged: (() => void) | null = null
         const notify = async (method: string, notificationParams: Record<string, unknown>): Promise<void> => {
           if (signal.aborted) return
           try {
@@ -581,6 +642,17 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
               ? encodeEventCursor(0)
               : await store.latestCursor()
           let currentCursor = startCursor
+          stopListChanged = store.onListChanged((ownerId, change) => {
+            if (ownerId !== streamOwnerId) return
+            if (signal.aborted) return
+            void notify('notifications/events/list_changed', {
+              reason: change.reason,
+              subscriptionId: change.subscriptionId,
+              name: change.name,
+              cursor: currentCursor,
+              _meta: meta,
+            })
+          })
           const firstPage = await store.list({
             access,
             name,
@@ -670,6 +742,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           }
           return { resultType: 'complete', cursor: currentCursor, ...(endedReason ? { reason: endedReason } : {}) }
         } finally {
+          stopListChanged?.()
           store.releaseStream(ownerKey)
         }
       })

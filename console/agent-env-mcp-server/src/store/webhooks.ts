@@ -24,7 +24,7 @@ import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
-import { eventArgumentsFilter, type EventAccess, type EventName, type EventRecord, type EventStore } from './events.js'
+import { decodeEventCursor, encodeEventCursor, eventArgumentsFilter, type EventAccess, type EventName, type EventRecord, type EventStore } from './events.js'
 import type { TokenStore } from './tokens.js'
 
 export const WEBHOOK_SECRET_PREFIX = 'whsec_'
@@ -38,6 +38,8 @@ export const WEBHOOK_DEFAULT_TIMEOUT_MS = 5_000
 export const WEBHOOK_DEFAULT_MAX_BODY_BYTES = 16 * 1024
 export const WEBHOOK_DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024
 export const WEBHOOK_DEFAULT_POLL_MS = 200
+export const WEBHOOK_DEFAULT_REPLAY_PER_MINUTE = 10
+export const WEBHOOK_DEFAULT_DELIVERIES_MAX_ENTRIES = 500
 
 export class WebhookError extends Error {
   constructor(readonly code: number, message: string, readonly data?: Record<string, unknown>) {
@@ -209,6 +211,44 @@ export interface PublicWebhookSubscription {
   lastError: string | null
 }
 
+export interface WebhookDeliveryRecord {
+  id: string
+  seq: number
+  subscriptionId: string
+  ownerId: string
+  eventId: string
+  eventSeq: number
+  webhookId: string
+  attempt: number
+  replay: boolean
+  timestamp: string
+  durationMs: number
+  outcome: string
+  httpStatus: number | null
+  error: string | null
+}
+
+export type PublicWebhookDeliveryRecord = Omit<WebhookDeliveryRecord, 'ownerId'>
+
+interface DeliveryFile {
+  version: 1
+  nextSeq: number
+  entries: WebhookDeliveryRecord[]
+}
+
+function publicDelivery(record: WebhookDeliveryRecord): PublicWebhookDeliveryRecord {
+  const { ownerId: _ownerId, ...rest } = record
+  return rest
+}
+
+interface DeliveryAttemptResult {
+  ok: boolean
+  status: number | null
+  error?: string
+  kind?: string
+  record: PublicWebhookDeliveryRecord
+}
+
 function publicView(sub: StoredWebhookSubscription, now: number): PublicWebhookSubscription {
   return {
     id: sub.id,
@@ -231,13 +271,16 @@ function sleep(ms: number): Promise<void> {
 
 export class WebhookService {
   readonly filePath: string
+  readonly deliveriesPath: string
   private timer: NodeJS.Timeout | null = null
   private stopped = false
-  private readonly busy = new Set<string>()
+  private readonly queues = new Map<string, Promise<void>>()
   private readonly running = new Set<Promise<void>>()
+  private readonly replayWindows = new Map<string, { start: number; count: number }>()
 
   constructor(private readonly events: EventStore, private readonly tokens: TokenStore) {
     this.filePath = join(events.dir, 'webhooks.json')
+    this.deliveriesPath = join(events.dir, 'webhook-deliveries.json')
   }
 
   private get lockDir(): string {
@@ -277,7 +320,7 @@ export class WebhookService {
   }
 
   /** Removes expired subscriptions and subscriptions of inactive tokens. */
-  private async prune(file: WebhookFile): Promise<WebhookFile> {
+  private async prune(file: WebhookFile, removed?: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }>): Promise<WebhookFile> {
     let activeTokens: Set<string> | null = null
     try {
       const tokens = await this.tokens.list()
@@ -286,22 +329,156 @@ export class WebhookService {
       activeTokens = null
     }
     const now = this.now
-    return {
-      ...file,
-      subscriptions: file.subscriptions.filter((sub) => {
-        if (Date.parse(sub.expiresAt) <= now) return false
-        if (activeTokens && !activeTokens.has(sub.ownerId)) return false
-        return true
-      }),
+    const kept: StoredWebhookSubscription[] = []
+    for (const sub of file.subscriptions) {
+      if (Date.parse(sub.expiresAt) <= now) {
+        removed?.push({ sub, reason: 'expired' })
+        continue
+      }
+      if (activeTokens && !activeTokens.has(sub.ownerId)) {
+        removed?.push({ sub, reason: 'deleted' })
+        continue
+      }
+      kept.push(sub)
+    }
+    return { ...file, subscriptions: kept }
+  }
+
+  private announce(removed: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }>): void {
+    for (const { sub, reason } of removed) {
+      this.events.emitListChanged(sub.ownerId, { reason, subscriptionId: sub.id, name: sub.name })
     }
   }
 
   async cleanup(): Promise<void> {
+    const removed: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
     await withLock(this.lockDir, 'webhooks', async () => {
       const file = await this.readFile()
-      const next = await this.prune(file)
+      const next = await this.prune(file, removed)
       if (next.subscriptions.length !== file.subscriptions.length) await this.writeFile(next)
     })
+    this.announce(removed)
+  }
+
+  private async readDeliveries(): Promise<DeliveryFile> {
+    try {
+      const parsed = JSON.parse(await readFile(this.deliveriesPath, 'utf8')) as Partial<DeliveryFile>
+      const entries = Array.isArray(parsed.entries)
+        ? parsed.entries.filter((entry): entry is WebhookDeliveryRecord => {
+            if (!entry || typeof entry !== 'object') return false
+            const item = entry as Partial<WebhookDeliveryRecord>
+            return typeof item.id === 'string' && typeof item.seq === 'number' &&
+              typeof item.subscriptionId === 'string' && typeof item.ownerId === 'string' &&
+              typeof item.webhookId === 'string' && typeof item.outcome === 'string' &&
+              typeof item.timestamp === 'string'
+          })
+        : []
+      const nextFromEntries = entries.reduce((max, entry) => Math.max(max, entry.seq + 1), 1)
+      const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
+        ? Math.max(parsed.nextSeq, nextFromEntries)
+        : nextFromEntries
+      return { version: 1, nextSeq, entries: entries.sort((a, b) => a.seq - b.seq) }
+    } catch {
+      return { version: 1, nextSeq: 1, entries: [] }
+    }
+  }
+
+  private pruneDeliveries(file: DeliveryFile, now: number): DeliveryFile {
+    const maxEntries = this.events.maxEntries
+    let entries = file.entries.filter((entry) => {
+      const ts = Date.parse(entry.timestamp)
+      return Number.isFinite(ts) && ts >= now - this.events.ttlMs
+    })
+    if (entries.length > maxEntries) entries = entries.slice(entries.length - maxEntries)
+    return { ...file, entries }
+  }
+
+  private async recordDelivery(input: Omit<WebhookDeliveryRecord, 'id' | 'seq'>): Promise<PublicWebhookDeliveryRecord> {
+    await ensureDir(this.events.dir)
+    const record = await withLock(this.lockDir, 'webhook-deliveries', async () => {
+      const file = this.pruneDeliveries(await this.readDeliveries(), this.now)
+      const entry: WebhookDeliveryRecord = {
+        ...input,
+        id: '',
+        seq: file.nextSeq,
+        error: input.error ? input.error.slice(0, 200) : null,
+      }
+      entry.id = `wdel_${entry.seq.toString(36)}_${randomBytes(4).toString('hex')}`
+      const next = this.pruneDeliveries({ ...file, nextSeq: file.nextSeq + 1, entries: [...file.entries, entry] }, this.now)
+      await writeFileAtomic(this.deliveriesPath, `${JSON.stringify(next)}\n`)
+      return entry
+    })
+    return publicDelivery(record)
+  }
+
+  async listDeliveries(query: {
+    access: EventAccess
+    subscriptionId?: string
+    cursor?: string | null
+    limit?: number
+    result?: string
+  }): Promise<{ deliveries: PublicWebhookDeliveryRecord[]; cursor: string; hasMore: boolean; truncated: boolean }> {
+    if (!webhooksEnabled()) {
+      throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/deliveries.', {
+        hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+      })
+    }
+    const subscriptions = await this.readFile()
+    let subscriptionFilter: string | undefined = query.subscriptionId
+    if (query.subscriptionId !== undefined) {
+      const sub = subscriptions.subscriptions.find((item) => item.id === query.subscriptionId)
+      if (sub) {
+        if (!query.access.operator && sub.ownerId !== query.access.ownerId) {
+          throw new WebhookError(-32602, `Unknown webhook subscription "${query.subscriptionId}".`, {
+            hint: 'Call events/subscriptions to list subscriptions visible to this token.',
+          })
+        }
+      } else {
+        // A removed subscription keeps its delivery log until the log TTL.
+        const retained = this.pruneDeliveries(await this.readDeliveries(), this.now).entries
+          .filter((entry) => entry.subscriptionId === query.subscriptionId)
+        if (retained.length === 0 || (!query.access.operator && !retained.every((entry) => entry.ownerId === query.access.ownerId))) {
+          throw new WebhookError(-32602, `Unknown webhook subscription "${query.subscriptionId}".`, {
+            hint: 'Call events/subscriptions to list subscriptions visible to this token.',
+          })
+        }
+      }
+      subscriptionFilter = query.subscriptionId
+    }
+    let fromSeq = 0
+    if (query.cursor !== undefined && query.cursor !== null) {
+      const decoded = decodeEventCursor(query.cursor)
+      if (decoded === null) {
+        throw new WebhookError(-32602, 'Invalid events/deliveries cursor. Omit it to start from the oldest retained attempt.')
+      }
+      fromSeq = decoded
+    }
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
+    const resultFilter = query.result?.trim()
+    const matches = (entry: WebhookDeliveryRecord): boolean => {
+      if (entry.seq <= fromSeq) return false
+      if (subscriptionFilter && entry.subscriptionId !== subscriptionFilter) return false
+      if (!query.access.operator && entry.ownerId !== query.access.ownerId) return false
+      if (resultFilter) {
+        if (resultFilter === 'delivered' && entry.outcome !== 'delivered') return false
+        else if (resultFilter === 'failed' && entry.outcome === 'delivered') return false
+        else if (resultFilter !== 'delivered' && resultFilter !== 'failed' && entry.outcome !== resultFilter) return false
+      }
+      return true
+    }
+    const file = this.pruneDeliveries(await this.readDeliveries(), this.now)
+    const latestSeq = file.nextSeq - 1
+    const oldestSeq = file.entries.length > 0 ? file.entries[0]!.seq : latestSeq + 1
+    const matching = file.entries.filter(matches)
+    const page = matching.slice(0, limit)
+    const hasMore = matching.length > limit
+    const lastSeq = page.length > 0 ? page[page.length - 1]!.seq : latestSeq
+    return {
+      deliveries: page.map(publicDelivery),
+      cursor: encodeEventCursor(hasMore ? lastSeq : Math.max(lastSeq, fromSeq)),
+      hasMore,
+      truncated: file.entries.length > 0 && fromSeq > 0 && fromSeq < oldestSeq - 1,
+    }
   }
 
   async subscribe(input: {
@@ -340,8 +517,9 @@ export class WebhookService {
     if (input.verify) {
       await this.sendChallenge(target.url.toString(), key)
     }
+    const removed: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
     const created = await withLock(this.lockDir, 'webhooks', async () => {
-      const file = await this.prune(await this.readFile())
+      const file = await this.prune(await this.readFile(), removed)
       const maxPerToken = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', WEBHOOK_DEFAULT_MAX_PER_TOKEN)
       const maxTotal = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL', WEBHOOK_DEFAULT_MAX_TOTAL)
       const owned = file.subscriptions.filter((sub) => sub.ownerId === input.access.ownerId).length
@@ -372,6 +550,8 @@ export class WebhookService {
       await this.writeFile(next)
       return sub
     })
+    this.announce(removed)
+    this.events.emitListChanged(created.ownerId, { reason: 'created', subscriptionId: created.id, name: created.name })
     this.kick()
     return { subscription: publicView(created, this.now), secret }
   }
@@ -396,18 +576,27 @@ export class WebhookService {
         hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
       })
     }
-    return withLock(this.lockDir, 'webhooks', async () => {
-      const file = await this.prune(await this.readFile())
+    let removedSub: StoredWebhookSubscription | null = null
+    const removedPruned: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
+    const removed = await withLock(this.lockDir, 'webhooks', async () => {
+      const file = await this.prune(await this.readFile(), removedPruned)
       const index = file.subscriptions.findIndex((sub) => sub.id === id)
       if (index < 0) return false
       const sub = file.subscriptions[index]!
       if (!access.operator && sub.ownerId !== access.ownerId) {
         throw new WebhookError(-32602, `Unknown webhook subscription "${id}".`, { hint: 'Call events/subscriptions to list subscriptions visible to this token.' })
       }
+      removedSub = sub
       file.subscriptions.splice(index, 1)
       await this.writeFile(file)
       return true
     })
+    this.announce(removedPruned)
+    if (removed && removedSub) {
+      const sub = removedSub as StoredWebhookSubscription
+      this.events.emitListChanged(sub.ownerId, { reason: 'deleted', subscriptionId: sub.id, name: sub.name })
+    }
+    return removed
   }
 
   private async sendChallenge(rawUrl: string, key: Buffer): Promise<void> {
@@ -427,14 +616,14 @@ export class WebhookService {
     }
   }
 
-  private async post(rawUrl: string, body: string, extraHeaders: Record<string, string>): Promise<{ ok: boolean; status: number | null; error?: string }> {
+  private async post(rawUrl: string, body: string, extraHeaders: Record<string, string>): Promise<{ ok: boolean; status: number | null; error?: string; kind?: string }> {
     const maxBodyBytes = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES', WEBHOOK_DEFAULT_MAX_BODY_BYTES)
-    if (Buffer.byteLength(body, 'utf8') > maxBodyBytes) return { ok: false, status: null, error: 'request body too large' }
+    if (Buffer.byteLength(body, 'utf8') > maxBodyBytes) return { ok: false, status: null, error: 'request body too large', kind: 'request_too_large' }
     let target: WebhookTarget
     try {
       target = await validateWebhookTarget(rawUrl)
     } catch (error) {
-      return { ok: false, status: null, error: error instanceof Error ? error.message : 'invalid URL' }
+      return { ok: false, status: null, error: error instanceof Error ? error.message : 'invalid URL', kind: 'ssrf_blocked' }
     }
     const timeoutMs = envInt('AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS', WEBHOOK_DEFAULT_TIMEOUT_MS)
     const maxResponseBytes = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES', WEBHOOK_DEFAULT_MAX_RESPONSE_BYTES)
@@ -446,7 +635,7 @@ export class WebhookService {
     }
     return new Promise((resolvePost) => {
       let settled = false
-      const finish = (result: { ok: boolean; status: number | null; error?: string }): void => {
+      const finish = (result: { ok: boolean; status: number | null; error?: string; kind?: string }): void => {
         if (settled) return
         settled = true
         resolvePost(result)
@@ -471,7 +660,7 @@ export class WebhookService {
           if (status >= 300 && status < 400) {
             response.resume()
             request.destroy()
-            finish({ ok: false, status, error: 'redirect refused' })
+            finish({ ok: false, status, error: 'redirect refused', kind: 'redirect_refused' })
             return
           }
           let bytes = 0
@@ -479,31 +668,33 @@ export class WebhookService {
             bytes += chunk.length
             if (bytes > maxResponseBytes) {
               request.destroy()
-              finish({ ok: false, status, error: 'response body too large' })
+              finish({ ok: false, status, error: 'response body too large', kind: 'response_too_large' })
             }
           })
           response.on('end', () => {
-            if (status >= 200 && status < 300) finish({ ok: true, status })
-            else finish({ ok: false, status, error: `HTTP ${status}` })
+            if (status >= 200 && status < 300) finish({ ok: true, status, kind: 'delivered' })
+            else finish({ ok: false, status, error: `HTTP ${status}`, kind: 'http_error' })
           })
-          response.on('error', (error) => finish({ ok: false, status, error: error.message }))
+          response.on('error', (error) => finish({ ok: false, status, error: error.message, kind: 'network_error' }))
         },
       )
       const timer = setTimeout(() => {
         request.destroy()
-        finish({ ok: false, status: null, error: 'timeout' })
+        finish({ ok: false, status: null, error: 'timeout', kind: 'timeout' })
       }, timeoutMs)
       request.on('error', (error) => {
         clearTimeout(timer)
-        finish({ ok: false, status: null, error: error.message })
+        finish({ ok: false, status: null, error: error.message, kind: 'network_error' })
       })
       request.on('close', () => clearTimeout(timer))
       request.end(body)
     })
   }
 
-  private async deliverOnce(sub: StoredWebhookSubscription, event: EventRecord, attempt: number): Promise<{ ok: boolean; status: number | null; error?: string }> {
-    const webhookId = `msg_${sub.id}_${event.seq}`
+  private async deliverOnce(sub: StoredWebhookSubscription, event: EventRecord, attempt: number, replay = false): Promise<DeliveryAttemptResult> {
+    const webhookId = replay
+      ? `msg_replay_${sub.id}_${event.seq}_${randomBytes(4).toString('hex')}`
+      : `msg_${sub.id}_${event.seq}`
     const timestamp = Math.floor(this.now / 1000)
     const payload = {
       id: event.id,
@@ -516,23 +707,43 @@ export class WebhookService {
     }
     const body = JSON.stringify(payload)
     const signature = signWebhook(keyFromDigest(sub.secretDigest), webhookId, timestamp, body)
-    return this.post(sub.url, body, {
+    const startedAt = new Date(this.now).toISOString()
+    const started = Date.now()
+    const result = await this.post(sub.url, body, {
       'webhook-id': webhookId,
       'webhook-timestamp': String(timestamp),
       'webhook-signature': signature,
       'webhook-attempt': String(attempt),
     })
+    const record = await this.recordDelivery({
+      subscriptionId: sub.id,
+      ownerId: sub.ownerId,
+      eventId: event.id,
+      eventSeq: event.seq,
+      webhookId,
+      attempt,
+      replay,
+      timestamp: startedAt,
+      durationMs: Math.max(0, Date.now() - started),
+      outcome: result.ok ? 'delivered' : (result.kind ?? 'network_error'),
+      httpStatus: result.status,
+      error: result.ok ? null : (result.error ?? `HTTP ${result.status}`),
+    })
+    return { ...result, record }
   }
 
   private async updateSubscription(id: string, patch: Partial<StoredWebhookSubscription>): Promise<boolean> {
-    return withLock(this.lockDir, 'webhooks', async () => {
-      const file = await this.prune(await this.readFile())
+    const removed: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
+    const updated = await withLock(this.lockDir, 'webhooks', async () => {
+      const file = await this.prune(await this.readFile(), removed)
       const index = file.subscriptions.findIndex((sub) => sub.id === id)
       if (index < 0) return false
       file.subscriptions[index] = { ...file.subscriptions[index]!, ...patch }
       await this.writeFile(file)
       return true
     })
+    this.announce(removed)
+    return updated
   }
 
   private filterFor(sub: StoredWebhookSubscription): (event: EventRecord) => boolean {
@@ -556,7 +767,7 @@ export class WebhookService {
     })
     for (const event of page.events) {
       if (this.stopped) return
-      let result: { ok: boolean; status: number | null; error?: string } = { ok: false, status: null, error: 'not attempted' }
+      let result: DeliveryAttemptResult = { ok: false, status: null, error: 'not attempted', kind: 'network_error', record: { id: '', seq: 0, subscriptionId: sub.id, eventId: event.id, eventSeq: event.seq, webhookId: '', attempt: 0, replay: false, timestamp: '', durationMs: 0, outcome: 'network_error', httpStatus: null, error: null } }
       let attempts = 0
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         attempts = attempt
@@ -590,6 +801,127 @@ export class WebhookService {
     }
   }
 
+  private enqueue<T>(subscriptionId: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(subscriptionId) ?? Promise.resolve()
+    const run = previous.catch(() => undefined).then(task)
+    const tail = run.then(() => undefined, () => undefined)
+    this.queues.set(subscriptionId, tail)
+    tail.finally(() => {
+      if (this.queues.get(subscriptionId) === tail) this.queues.delete(subscriptionId)
+    })
+    return run
+  }
+
+  private replayLimit(): number {
+    return envInt('AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE', WEBHOOK_DEFAULT_REPLAY_PER_MINUTE)
+  }
+
+  private takeReplayBudget(ownerKey: string, count: number): void {
+    if (count <= 0) return
+    const max = this.replayLimit()
+    const now = Date.now()
+    const current = this.replayWindows.get(ownerKey)
+    const window = current && now - current.start < 60_000 ? current : { start: now, count: 0 }
+    if (window.count + count > max) {
+      this.replayWindows.set(ownerKey, window)
+      throw new WebhookError(-32000, `Webhook replay rate limit exceeded (${max} events per minute).`, {
+        limit: max,
+        hint: 'Wait for the window to reset or replay fewer events per call.',
+      })
+    }
+    window.count += count
+    this.replayWindows.set(ownerKey, window)
+  }
+
+  async replay(input: {
+    access: EventAccess
+    subscriptionId: string
+    webhookId?: string
+    cursor?: string
+    limit?: number
+  }): Promise<{ subscriptionId: string; replayed: number; delivered: number; failed: number; deliveries: PublicWebhookDeliveryRecord[] }> {
+    if (!webhooksEnabled()) {
+      throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/replay.', {
+        hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+      })
+    }
+    const file = await this.readFile()
+    const sub = file.subscriptions.find((item) => item.id === input.subscriptionId)
+    if (!sub || (!input.access.operator && sub.ownerId !== input.access.ownerId)) {
+      throw new WebhookError(-32602, `Unknown webhook subscription "${input.subscriptionId}".`, {
+        hint: 'Call events/subscriptions to list subscriptions visible to this token.',
+      })
+    }
+    if (Date.parse(sub.expiresAt) <= this.now) {
+      throw new WebhookError(-32602, `Webhook subscription "${input.subscriptionId}" has expired.`, {
+        hint: 'Create a new subscription with events/subscribe.',
+      })
+    }
+    const access: EventAccess = sub.operator ? { operator: true } : { ownerId: sub.ownerId }
+    const targets: EventRecord[] = []
+    if (input.webhookId !== undefined && input.webhookId !== '') {
+      const deliveries = this.pruneDeliveries(await this.readDeliveries(), this.now)
+      const original = deliveries.entries.find((entry) => entry.subscriptionId === sub.id && entry.webhookId === input.webhookId)
+      if (!original) {
+        throw new WebhookError(-32602, `Unknown webhook-id "${input.webhookId}" for this subscription.`, {
+          hint: 'Pass a webhook-id from events/deliveries, or use cursor.',
+        })
+      }
+      const page = await this.events.list({ access, cursor: encodeEventCursor(original.eventSeq - 1), limit: 1 })
+      const event = page.events.find((item) => item.seq === original.eventSeq)
+      if (!event) {
+        throw new WebhookError(-32602, `Event ${original.eventId} is no longer in the retained buffer.`, {
+          hint: 'Replay only events that are still in the event buffer.',
+        })
+      }
+      targets.push(event)
+    } else if (input.cursor !== undefined && input.cursor !== '') {
+      if (decodeEventCursor(input.cursor) === null) {
+        throw new WebhookError(-32602, 'Invalid events/replay cursor. Pass a cursor from events/poll or events/stream.')
+      }
+      const limit = Math.min(Math.max(input.limit ?? 10, 1), 10)
+      const page = await this.events.list({
+        access,
+        name: sub.name,
+        cursor: input.cursor,
+        limit,
+        filter: this.filterFor(sub),
+      })
+      targets.push(...page.events)
+    } else {
+      throw new WebhookError(-32602, 'events/replay needs webhookId or cursor.', {
+        hint: 'Pass webhookId from events/deliveries, or cursor from events/poll or events/stream.',
+      })
+    }
+    this.takeReplayBudget(sub.ownerId, targets.length)
+    const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
+    const baseBackoff = envInt('AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', WEBHOOK_DEFAULT_BACKOFF_MS)
+    const records: PublicWebhookDeliveryRecord[] = []
+    await this.enqueue(sub.id, async () => {
+      for (const event of targets) {
+        if (this.stopped) return
+        for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+          const result = await this.deliverOnce(sub, event, attempt, true)
+          records.push(result.record)
+          if (result.ok) break
+          if (attempt < maxAttempts) {
+            const delay = Math.min(baseBackoff * 2 ** (attempt - 1), 10_000)
+            if (this.stopped) return
+            await sleep(delay)
+          }
+        }
+      }
+    })
+    const delivered = records.filter((record) => record.outcome === 'delivered').length
+    return {
+      subscriptionId: sub.id,
+      replayed: targets.length,
+      delivered,
+      failed: records.filter((record) => record.outcome !== 'delivered').length,
+      deliveries: records,
+    }
+  }
+
   private kick(): void {
     if (this.stopped) return
     void this.tick().catch(() => undefined)
@@ -605,15 +937,14 @@ export class WebhookService {
     const file = await this.readFile()
     const now = this.now
     for (const sub of file.subscriptions) {
-      if (this.busy.has(sub.id) || Date.parse(sub.expiresAt) <= now) continue
-      this.busy.add(sub.id)
-      const task = this.processSubscription(sub)
+      if (this.queues.has(sub.id) || Date.parse(sub.expiresAt) <= now) continue
+      const task = this.enqueue(sub.id, () => this.processSubscription(sub))
         .catch(() => undefined)
-        .finally(() => {
-          this.busy.delete(sub.id)
-          this.running.delete(task)
-        })
+        .then(() => undefined)
       this.running.add(task)
+      void task.finally(() => {
+        this.running.delete(task)
+      })
     }
   }
 
@@ -636,6 +967,6 @@ export class WebhookService {
       clearTimeout(this.timer)
       this.timer = null
     }
-    await Promise.allSettled([...this.running])
+    await Promise.allSettled([...this.running, ...this.queues.values()])
   }
 }

@@ -1,4 +1,4 @@
-# Events (R89 poll, R92 push, R94 webhook)
+# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed)
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -16,7 +16,8 @@ The methods require the 2026-07-28 revision. While webhooks are disabled the
 extension capability carries `delivery: ["poll", "stream"]` and
 `methods: ["events/list", "events/poll", "events/stream"]`; with
 `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` they add `"webhook"` and
-`"events/subscribe"`, `"events/unsubscribe"`, `"events/subscriptions"`. The
+`"events/subscribe"`, `"events/unsubscribe"`, `"events/subscriptions"`,
+`"events/deliveries"`, `"events/replay"`. The
 capability and `/server-card` are generated from the same function.
 
 `events/list` lists the event **types** (the SEP-3415 contract):
@@ -176,6 +177,56 @@ Delivery, retry and SSRF:
   capped at 256 KiB. The background worker is stopped with the app; no timer
   remains after shutdown.
 
+### Delivery log (`events/deliveries`, R97)
+
+Every webhook delivery attempt is logged as one light record: `id`, `seq`,
+`subscriptionId`, `eventId`, `eventSeq`, `webhookId`, `attempt`, `replay`,
+`timestamp`, `durationMs`, `outcome` (`delivered`, `http_error`,
+`network_error`, `timeout`, `ssrf_blocked`, `redirect_refused`,
+`response_too_large`, `request_too_large`), `httpStatus` and `error`. The log
+never stores the event body or data, the endpoint URL, the secret or request
+headers; `ownerId` is kept only for isolation and is not returned.
+
+- Store: `webhook-deliveries.json` (in the events directory), atomic under the
+  events lock. TTL is the event buffer TTL (`AGENT_ENV_EVENTS_TTL_MS`, 24 h)
+  and the entry cap is the event buffer cap (`AGENT_ENV_EVENTS_MAX_ENTRIES`,
+  500).
+- `events/deliveries { subscriptionId?, cursor?, limit?, result? }` returns
+  `{ resultType: "complete", deliveries, cursor, hasMore, truncated }`.
+  `cursor` is opaque (omit it to start from the oldest retained attempt);
+  `limit` is 1–100 (default 50); `result` filters by outcome, with `delivered`
+  and `failed` aliases. The subscription must belong to the caller; the
+  operator sees all. A removed subscription keeps its log until the log TTL,
+  and only its owner or the operator can read it.
+- The method is disabled with the rest of webhooks and answers `-32000` with
+  a hint.
+
+### Replay (`events/replay`, R97)
+
+`events/replay { subscriptionId, webhookId?, cursor?, limit? }` resends the
+event behind one original `webhook-id` from the delivery log, or a range of
+events after an event cursor (up to 10 per call, same type/filter as the
+subscription). Only the subscription owner or the operator can replay. Each
+replay uses a new `webhook-id` (`msg_replay_…`) and a fresh Standard Webhooks
+signature, the same light body, and the same retry, timeout, SSRF and
+per-subscription queue limits as normal delivery. The subscription event
+cursor is not changed. Each attempt is logged with `replay: true` and the new
+`webhook-id`. The per-token rate limit is
+`AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE` (default 10 events per minute);
+over the limit answers `-32000`. Replay is disabled with the rest of webhooks.
+
+### `notifications/events/list_changed` (R97)
+
+Open `events/stream` subscriptions (SSE or stdio) receive
+`notifications/events/list_changed` for the **same token** when a webhook
+subscription is created (`reason: "created"`), expires by TTL
+(`reason: "expired"`) or is removed (`reason: "deleted"`). The frame has the
+same shape as the other event notifications:
+`{ reason, subscriptionId, name, cursor, _meta: { "io.modelcontextprotocol/subscriptionId": "sub_…" } }`.
+It carries no event body, URL or secret. Another token's stream never receives
+it. The notification needs the webhook switch only for the subscription
+change itself; streams keep working when webhooks are disabled.
+
 ## Event types and real sources
 
 Every type is fed by an existing server mechanism. No source is invented, and
@@ -282,6 +333,12 @@ switch is on.
   URLs refused; per-token limit, TTL expiry, token isolation, subscription
   removal on token revoke, owner-scoped unsubscribe, and operator visibility;
   `isPrivateAddress` unit checks; no new tools (378/52);
+- R97: delivery log without body/URL/secret/headers, cursor, limit, result
+  filter, foreign-token isolation, TTL expiry and entry cap; replay by
+  `webhook-id` and by cursor with a new `webhook-id` and a receiver-verified
+  signature, replay log entries, rate limit and isolation; disabled-method
+  errors; `notifications/events/list_changed` for created, expired and deleted
+  on the owning token's stream only, without URL or secret;
 - store unit checks: TTL, entry cap, truncation cursor, redaction and dropped
   forbidden fields. The test removes its temporary home and unit directory.
 
@@ -289,7 +346,6 @@ No browser or long-running server is left behind by the test.
 
 ## What stays for later
 
-- A delivery log or manual replay for webhooks (the persisted cursor and
-  `lastStatus` are the current observability).
-- `notifications/events/list_changed` if the event type catalogue changes.
+- `notifications/events/list_changed` for the event type catalogue if it
+  changes (R97 covers webhook subscription changes).
 - More sources only when their store exists and can emit a safe triage record.

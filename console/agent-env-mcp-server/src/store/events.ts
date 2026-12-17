@@ -199,6 +199,8 @@ export class EventStore {
   /** R92: open events/stream subscriptions per owner and in total. */
   private readonly activeStreams = new Map<string, number>()
   private activeStreamTotal = 0
+  /** R97: change listeners for notifications/events/list_changed, per token id. */
+  private readonly listChangedListeners = new Set<(ownerId: string, change: { reason: string; subscriptionId: string; name: string }) => void>()
 
   constructor(dir: string, options: EventStoreOptions = {}) {
     this.dir = dir
@@ -234,6 +236,24 @@ export class EventStore {
 
   activeStreamCount(): number {
     return this.activeStreamTotal
+  }
+
+  /** Subscribes to webhook subscription changes; returns an unsubscribe function. */
+  onListChanged(listener: (ownerId: string, change: { reason: string; subscriptionId: string; name: string }) => void): () => void {
+    this.listChangedListeners.add(listener)
+    return () => {
+      this.listChangedListeners.delete(listener)
+    }
+  }
+
+  emitListChanged(ownerId: string, change: { reason: string; subscriptionId: string; name: string }): void {
+    for (const listener of [...this.listChangedListeners]) {
+      try {
+        listener(ownerId, change)
+      } catch {
+        // A closed stream must not break another listener.
+      }
+    }
   }
 
   private async readLog(): Promise<EventLogFile> {

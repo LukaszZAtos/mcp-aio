@@ -72,7 +72,7 @@ export function eventsCapability(): { delivery: string[]; methods: string[] } {
     'events/list',
     'events/poll',
     'events/stream',
-    ...(webhookDeliveryEnabled() ? ['events/subscribe', 'events/unsubscribe', 'events/subscriptions'] : []),
+    ...(webhookDeliveryEnabled() ? ['events/subscribe', 'events/unsubscribe', 'events/subscriptions', 'events/deliveries', 'events/replay'] : []),
   ]
   return { delivery, methods }
 }

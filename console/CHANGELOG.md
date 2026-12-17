@@ -219,6 +219,35 @@ refusal, redirect refused, type filter, token isolation, no content/secrets,
 no new tools). Control sets, hard and scale stay unchanged. Version stays
 0.1.72.
 
+### Events: webhook delivery log, replay and list_changed (R97)
+
+R97 extends the opt-in webhook delivery (R94). Every attempt is logged as a
+light record in `webhook-deliveries.json` (in the events directory), atomic
+under the events lock with the event buffer TTL (24 h) and entry cap (500):
+time, `webhook-id`, attempt, subscription id, event id/seq, `replay` flag,
+duration, outcome (`delivered`, `http_error`, `network_error`, `timeout`,
+`ssrf_blocked`, `redirect_refused`, `response_too_large`,
+`request_too_large`), HTTP status and short error; no event body or data, URL,
+secret, headers or owner id in the response. New `events/deliveries` lists it
+with `subscriptionId`, opaque `cursor`, `limit` (1–100) and `result` filter
+(`delivered`, `failed` or an exact outcome), isolated by token; the operator
+sees all, and a removed subscription keeps its log until the log TTL. New
+`events/replay` resends one event by `webhook-id` from the log or a cursor
+range (up to 10), with a new `msg_replay_…` `webhook-id`, a fresh Standard
+Webhooks signature, the same light body, the same retry/timeout/SSRF/queue
+limits, no cursor change, `replay: true` log entries and a per-token rate
+limit (`AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE`, default 10 per minute).
+Open `events/stream` subscriptions on the same token (SSE or stdio) receive
+`notifications/events/list_changed` with `reason` `created`, `expired` or
+`deleted`, `subscriptionId`, `name`, `cursor` and the subscription `_meta`,
+without body, URL or secret; another token never receives it. All new methods
+are disabled with the webhook switch (clear `-32000` with a hint) and add no
+tools: 378 tools in 52 groups, gateway five entries and 2,443 measured tokens
+unchanged; ranking unchanged. Proof: `docs/events.md` and
+`tests/events-extension.test.ts` (log without secrets/URL/headers, cursor,
+limit, result filter, isolation, TTL and cap, replay signing and rate limit,
+list_changed for the right token only, disabled errors). Version stays 0.1.72.
+
 ### Large results: complete or artifact, never a silent preview (R86)
 
 R86 closes gap L4 from the round 11 research. The runtime envelope for tool
