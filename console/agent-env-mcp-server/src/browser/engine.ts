@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process'
+import { readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
@@ -18,11 +21,13 @@ export interface BrowserInfo {
   available: boolean
   command: string
   version?: string | null
+  isHeadlessShell?: boolean
   error?: string | null
   hint?: string | null
 }
 
-const CANDIDATE_BROWSERS = [
+const STATIC_CANDIDATE_BROWSERS = [
+  '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
   'chromium',
   'chromium-browser',
   'google-chrome',
@@ -30,13 +35,56 @@ const CANDIDATE_BROWSERS = [
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
   '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ]
+
+function discoverPlaywrightBrowsers(): string[] {
+  const roots = [
+    process.env.PLAYWRIGHT_BROWSERS_PATH?.trim() || '',
+    '/ms-playwright',
+    join(homedir(), '.cache', 'ms-playwright'),
+  ].filter(Boolean)
+
+  const found: string[] = []
+  for (const root of roots) {
+    try {
+      const entries = readdirSync(root)
+      for (const entry of entries) {
+        if (entry.startsWith('chromium_headless_shell-')) {
+          found.push(join(root, entry, 'chrome-headless-shell-linux64', 'chrome-headless-shell'))
+          found.push(join(root, entry, 'chrome-linux', 'headless_shell'))
+        } else if (entry.startsWith('chromium-')) {
+          found.push(join(root, entry, 'chrome-linux', 'chrome'))
+          found.push(join(root, entry, 'chrome-linux64', 'chrome'))
+        }
+      }
+    } catch {
+      // Directory does not exist
+    }
+  }
+  return found
+}
+
+export function isHeadlessShellBinary(command: string): boolean {
+  const [bin] = parseCommandLine(command)
+  if (!bin) return false
+  const name = basename(bin).toLowerCase()
+  return name.includes('headless-shell') || name.includes('headless_shell')
+}
 
 export function normalizeUrl(raw: string): string {
   const trimmed = raw.trim()
   if (!trimmed) {
     throw new BrowserError('URL is required.')
+  }
+  // Explicitly reject dangerous schemes before auto-prepending https://
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    const scheme = trimmed.slice(0, trimmed.indexOf(':') + 1)
+    throw new BrowserError(
+      `Unsupported URL protocol "${scheme}".`,
+      'Only http:// and https:// URLs are allowed.',
+    )
   }
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   let parsed: URL
@@ -46,9 +94,82 @@ export function normalizeUrl(raw: string): string {
     throw new BrowserError(`Invalid URL "${raw}".`, 'Provide a valid http:// or https:// address.')
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new BrowserError(`Unsupported URL protocol "${parsed.protocol}".`, 'Only http:// and https:// URLs are allowed.')
+    throw new BrowserError(
+      `Unsupported URL protocol "${parsed.protocol}".`,
+      'Only http:// and https:// URLs are allowed.',
+    )
   }
   return parsed.toString()
+}
+
+function isPrivateOrRestrictedHost(hostname: string, allowLoopback: boolean): string | null {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+
+  if (
+    host === '169.254.169.254' ||
+    host === 'metadata.google.internal' ||
+    host === 'metadata.goog' ||
+    host.startsWith('169.254.')
+  ) {
+    return 'Browser access to cloud metadata addresses is blocked.'
+  }
+
+  if (host === '0.0.0.0' || host === '::' || host === '0:0:0:0:0:0:0:0') {
+    return 'Browser access to the unspecified address 0.0.0.0 is blocked.'
+  }
+
+  const isLoopback =
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '::1' ||
+    host === '0:0:0:0:0:0:0:1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+
+  if (isLoopback) {
+    if (allowLoopback) return null
+    return 'Browser access to loopback addresses (localhost/127.0.0.1) is blocked.'
+  }
+
+  // IPv4 private / CGNAT ranges
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1])
+    const b = Number(ipv4Match[2])
+    if (a === 10) return 'Access to the private network 10.0.0.0/8 is blocked.'
+    if (a === 172 && b >= 16 && b <= 31) return 'Access to the private network 172.16.0.0/12 is blocked.'
+    if (a === 192 && b === 168) return 'Access to the private network 192.168.0.0/16 is blocked.'
+    if (a === 100 && b >= 64 && b <= 127) return 'Access to the CGNAT range 100.64.0.0/10 is blocked.'
+    if (a === 0) return 'Access to the 0.0.0.0/8 network is blocked.'
+  }
+
+  // IPv6 ULA (fc00::/7), link-local (fe80::/10), IPv4-mapped private
+  if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe8') || host.startsWith('fe9') || host.startsWith('fea') || host.startsWith('feb')) {
+    if (host.includes(':')) {
+      return 'Access to private and local IPv6 addresses is blocked.'
+    }
+  }
+  if (host.startsWith('::ffff:')) {
+    const mapped = host.slice('::ffff:'.length)
+    return isPrivateOrRestrictedHost(mapped, allowLoopback)
+  }
+
+  // Internal hostnames
+  if (host.endsWith('.internal') || host.endsWith('.local')) {
+    return 'Access to internal domains (.internal/.local) is blocked.'
+  }
+
+  return null
+}
+
+export function assertSafeBrowserUrl(raw: string, options?: { allowLoopback?: boolean }): string {
+  const normalized = normalizeUrl(raw)
+  const parsed = new URL(normalized)
+  const allowLoopback = options?.allowLoopback ?? process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK === '1'
+  const reason = isPrivateOrRestrictedHost(parsed.hostname, allowLoopback)
+  if (reason) {
+    throw new BrowserError(reason, 'Podaj publiczny adres http:// lub https://.')
+  }
+  return normalized
 }
 
 async function probeBrowserCommand(command: string, timeoutMs: number): Promise<string | null> {
@@ -67,31 +188,46 @@ async function probeBrowserCommand(command: string, timeoutMs: number): Promise<
   }
 }
 
+let cachedBrowserProbe: { key: string; expiresAt: number; info: BrowserInfo } | null = null
+
 export async function browserInfo(configuredCommand = '', timeoutMs = 10_000): Promise<BrowserInfo> {
-  const candidates = configuredCommand.trim()
-    ? [configuredCommand.trim(), ...CANDIDATE_BROWSERS]
-    : CANDIDATE_BROWSERS
+  const cacheKey = configuredCommand.trim()
+  if (cachedBrowserProbe && cachedBrowserProbe.key === cacheKey && Date.now() < cachedBrowserProbe.expiresAt) {
+    return cachedBrowserProbe.info
+  }
+
+  const discovered = discoverPlaywrightBrowsers()
+  const rawCandidates = cacheKey
+    ? [cacheKey, ...STATIC_CANDIDATE_BROWSERS, ...discovered]
+    : [...STATIC_CANDIDATE_BROWSERS, ...discovered]
+  const candidates = [...new Set(rawCandidates)]
 
   for (const candidate of candidates) {
     const version = await probeBrowserCommand(candidate, timeoutMs)
     if (version) {
-      return {
+      const info: BrowserInfo = {
         available: true,
         command: candidate,
         version,
+        isHeadlessShell: isHeadlessShellBinary(candidate),
         error: null,
         hint: null,
       }
+      cachedBrowserProbe = { key: cacheKey, expiresAt: Date.now() + 30_000, info }
+      return info
     }
   }
 
-  return {
+  const missing: BrowserInfo = {
     available: false,
-    command: configuredCommand.trim() || '',
+    command: cacheKey,
     version: null,
+    isHeadlessShell: false,
     error: 'No headless Chromium/Chrome binary was found on this host.',
     hint: 'Install chromium or set AGENT_ENV_BROWSER to a Chromium-compatible executable path.',
   }
+  cachedBrowserProbe = { key: cacheKey, expiresAt: Date.now() + 5_000, info: missing }
+  return missing
 }
 
 export async function renderPage(
@@ -101,19 +237,20 @@ export async function renderPage(
   if (!info.available || !info.command) {
     throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
   }
+  const safeUrl = assertSafeBrowserUrl(options.url)
   const [bin, ...prefixArgs] = parseCommandLine(info.command)
   if (!bin) throw new BrowserError('Invalid browser command.')
 
-  const headlessFlag = '--headless=new'
+  const isShell = info.isHeadlessShell ?? isHeadlessShellBinary(info.command)
   const args = [
     ...prefixArgs,
-    headlessFlag,
+    ...(isShell ? [] : ['--headless=new']),
     '--disable-gpu',
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--virtual-time-budget=' + String(Math.max(500, options.waitMs ?? 1500)),
     '--dump-dom',
-    options.url,
+    safeUrl,
   ]
 
   try {
@@ -122,7 +259,7 @@ export async function renderPage(
       timeout: options.timeoutMs ?? 20_000,
       maxBuffer: 12 * 1024 * 1024,
     })
-    return { html: String(res.stdout ?? ''), headless: 'new' }
+    return { html: String(res.stdout ?? ''), headless: isShell ? 'headless-shell' : 'new' }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     throw new BrowserError(`Failed to render page: ${msg}`, 'Ensure the target URL is reachable and Chromium can run headless.')
@@ -136,19 +273,21 @@ export async function captureScreenshot(
   if (!info.available || !info.command) {
     throw new BrowserError(info.error ?? 'Browser is not available.', info.hint)
   }
+  const safeUrl = assertSafeBrowserUrl(options.url)
   const [bin, ...prefixArgs] = parseCommandLine(info.command)
   if (!bin) throw new BrowserError('Invalid browser command.')
 
+  const isShell = info.isHeadlessShell ?? isHeadlessShellBinary(info.command)
   const args = [
     ...prefixArgs,
-    '--headless=new',
+    ...(isShell ? [] : ['--headless=new']),
     '--disable-gpu',
     '--no-sandbox',
     '--disable-dev-shm-usage',
     `--window-size=${options.width},${options.height}`,
     '--virtual-time-budget=' + String(Math.max(500, options.waitMs ?? 1500)),
     `--screenshot=${options.path}`,
-    options.url,
+    safeUrl,
   ]
 
   try {
@@ -157,7 +296,7 @@ export async function captureScreenshot(
       timeout: options.timeoutMs ?? 20_000,
       maxBuffer: 4 * 1024 * 1024,
     })
-    return { path: options.path, headless: 'new' }
+    return { path: options.path, headless: isShell ? 'headless-shell' : 'new' }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     throw new BrowserError(`Failed to capture screenshot: ${msg}`)
@@ -193,6 +332,42 @@ export function htmlToText(html: string): string {
     .replace(/<[^>]+>/g, ' ')
   return decodeHtmlEntities(stripped)
     .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+export function htmlToMarkdown(html: string, baseUrl?: string): string {
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)
+  let work = bodyMatch ? (bodyMatch[1] ?? html) : html
+  work = work
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, '')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, '')
+    .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_m, c) => `\n# ${htmlToText(c)}\n\n`)
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, (_m, c) => `\n## ${htmlToText(c)}\n\n`)
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (_m, c) => `\n### ${htmlToText(c)}\n\n`)
+    .replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, (_m, c) => `\n#### ${htmlToText(c)}\n\n`)
+    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href, label) => {
+      const text = htmlToText(label).replace(/\s+/g, ' ').trim()
+      if (!text) return ''
+      const rawHref = String(href).trim()
+      if (!rawHref || rawHref.startsWith('javascript:')) return text
+      try {
+        const resolved = baseUrl ? new URL(rawHref, baseUrl).toString() : rawHref
+        return `[${text}](${resolved})`
+      } catch {
+        return text
+      }
+    })
+    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_m, c) => `\n- ${htmlToText(c).replace(/\n+/g, ' ').trim()}`)
+    .replace(/<(?:pre|code)[^>]*>([\s\S]*?)<\/(?:pre|code)>/gi, (_m, c) => ` \`${decodeHtmlEntities(c).replace(/<[^>]+>/g, '').trim()}\` `)
+    .replace(/<\/?(?:p|div|section|article|blockquote|tr|br)[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+
+  return decodeHtmlEntities(work)
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }

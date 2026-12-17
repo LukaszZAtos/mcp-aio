@@ -184,6 +184,7 @@ import { newSessionId, registerTraceTools } from './tools/telemetry.js'
 import { registerTokenTools } from './tools/tokens.js'
 import { registerWebTools } from './tools/web.js'
 import { registerWorkflowTools } from './tools/workflows.js'
+import { registerVerificationAndWorkflowCatalogTools } from './tools/verification.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
 import { registerTimeTools } from './tools/time.js'
 import { registerDocumentTools } from './tools/documents.js'
@@ -3209,6 +3210,19 @@ export function buildMcpServerInstance(
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)
+  if (process.env.AGENT_ENV_EXTENDED_VERIFY === '1' || process.env.AGENT_ENV_EXTENDED_WORKFLOWS === '1') {
+    registerVerificationAndWorkflowCatalogTools(
+      server,
+      {
+        config: stores.config,
+        browserSessions: stores.browserSessions,
+        workflows: stores.workflows,
+        inference: stores.inference,
+        invokeTool: invokeLocalTool,
+      },
+      context,
+    )
+  }
   registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context, stores.resume)
   registerDojoSchedulerAndInteractionTools(
     server,

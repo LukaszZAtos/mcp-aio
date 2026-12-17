@@ -387,12 +387,24 @@
     {
       "text": "OrdersAPI v1 Schema",
       "reason": "example value passed to the translated placeholder template; must stay a technical sample"
+    },
+    {
+      "text": "A baseline name (name) is required.",
+      "reason": "API validation error for browser visual routes; JSON error, not UI copy"
+    },
+    {
+      "text": "Provide a valid baseline name and diff parameters.",
+      "reason": "API validation error for browser visual routes; JSON error, not UI copy"
     }
   ],
   "paths": [
     {
       "pattern": "^src/server/trace-prompt-optimizer\\.ts$",
       "reason": "Polish keywords the optimiser matches inside an operator prompt; analysis data, not product text"
+    },
+    {
+      "pattern": "^src/server/consolidated-routes\\.ts$",
+      "reason": "server-side validation errors for optional API routes consolidated from nightly; JSON API, not UI copy"
     }
   ]
 }

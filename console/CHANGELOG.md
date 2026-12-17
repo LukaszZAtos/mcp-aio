@@ -65,6 +65,10 @@ in `console/docs/proof/hero-i18n-a11y.md`. Version stays 0.1.72, tools 378/52,
 no server or console application source changed, no budget or gate threshold
 was raised, and there was no publish, tag or force push.
 
+### Consolidated nightly browser visual regression (R137)
+
+Ported the browser visual diff, baseline storage, DevTools snapshot and extended browser actions from `nightly` into the console browser engine and tools. All new REST routes and the 12 MCP tools (`browser_history`, `browser_hover`, `browser_select`, `browser_press_key`, `browser_scroll`, `browser_wait_for`, `browser_viewport`, `browser_extract`, `browser_devtools_logs`, `browser_macro_run`, `browser_visual_baseline`, `browser_visual_diff`) are enabled only with `AGENT_ENV_EXTENDED_BROWSER=1`. Default tool count stays 378 in 52 groups and the console views, styles, languages and version stay unchanged. Added URL safety checks for loopback, private networks and metadata addresses, bounded PNG comparison, validated baseline names and restricted routes to existing scopes. Tests: existing tool-surface, self-improvement and output/OTel suites pass. No new dependency.
+
 ### Research round 14: self-installation and host self-configuration plan (R132)
 
 Added `console/docs/research/round14-2026-12.md`, a Polish research document

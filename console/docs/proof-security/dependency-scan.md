@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 71 |
+| Medium findings | 72 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 275 |
-| Source lines scanned | 146240 |
-| `server.registerTool(` registrations | 247 |
-| `fetch(` call sites | 76 |
+| Source files scanned | 279 |
+| Source lines scanned | 151821 |
+| `server.registerTool(` registrations | 262 |
+| `fetch(` call sites | 77 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 28 |
+| Files importing `node:child_process` | 29 |
 
 ## High findings
 
@@ -44,6 +44,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `agent-env-mcp-server/src/sandbox/runner.ts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/store/sandboxes.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `agent-env-mcp-server/src/test/runner.ts:10` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `agent-env-mcp-server/src/tools/verification.ts:1` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/agent-ux-eval.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/agent-ux-results.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -64,7 +65,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/fsevents` | Package runs an install lifecycle script; review or allowlist it. |
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:211` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:412` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:385` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |

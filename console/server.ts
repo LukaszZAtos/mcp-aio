@@ -88,6 +88,7 @@ import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
+import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
@@ -13938,6 +13939,8 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
   })
+
+  registerConsolidatedRoutes(app, { stores, requireScope, sendRedactedJson })
 
   app.all('/api/*', (req, res) => {
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
