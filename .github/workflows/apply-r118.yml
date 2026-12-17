@@ -1,0 +1,23 @@
+name: Apply R118 bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r118-files.tar.gz -o /tmp/r118-files.tar.gz
+          echo "9bf9e9b0623b6994f1432f81dc6b7f1e4cecb154930a21a5bbd908ec9301768a  /tmp/r118-files.tar.gz" | sha256sum -c -
+          rm -rf public/images/gallery
+          tar -xzf /tmp/r118-files.tar.gz -C .
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "feat(site): add deliveries gallery tile (R118)"
+          git push origin HEAD:main
