@@ -12,8 +12,10 @@
 }
 ```
 
-Save this as `.cursor/mcp.json` and approve the browser OAuth prompt on first
-use. `node agent-env-mcp-server/dist/index.js setup --host cursor --apply`
+Save this as `.cursor/mcp.json` and approve the one browser consent screen on
+first use (client, redirect URI, scope `mcp:call`, operator passcode and
+Approve/Deny). The 401 challenge asks only for `mcp:call`, never `admin`.
+`node agent-env-mcp-server/dist/index.js setup --host cursor --apply`
 merges this entry without touching other servers. The header below is only the
 fallback when OAuth cannot be used.
 

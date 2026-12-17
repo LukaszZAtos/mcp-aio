@@ -6,7 +6,9 @@
 code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://mcp.zielu.uk/mcp?profile=gateway"}'
 ```
 
-VS Code opens the OAuth consent page on first use. For a workspace file use
+VS Code opens the one OAuth consent screen on first use (client, redirect URI,
+scope `mcp:call`, operator passcode and Approve/Deny); the 401 challenge asks
+only for `mcp:call`, never `admin`. For a workspace file use
 `node agent-env-mcp-server/dist/index.js setup --host vscode --apply`; the token
 headers below are only the fallback when OAuth cannot be used.
 

@@ -1538,13 +1538,15 @@ export async function createMcpAioApp(
           'WWW-Authenticate',
           auth.dpopError
             ? dpopChallenge(auth.dpopError)
-            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}", scope="mcp:call"`,
         )
         const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
         const denial = authDenial({
           code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
           requiredScopes: ['mcp:call'],
-          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+          remediationHint:
+            'Authenticate with OAuth 2.1 (scope mcp:call) via /.well-known/oauth-protected-resource, or send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+          remediationUrl: `${requestBaseUrl(req).replace(/\/+$/, '')}/.well-known/mcp-setup.json`,
         })
         res.status(401).json({
           ok: false,
@@ -1742,13 +1744,15 @@ export async function createMcpAioApp(
           'WWW-Authenticate',
           auth.dpopError
             ? dpopChallenge(auth.dpopError)
-            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}", scope="mcp:call"`,
         )
         const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
         const denial = authDenial({
           code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
           requiredScopes: ['mcp:call'],
-          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+          remediationHint:
+            'Authenticate with OAuth 2.1 (scope mcp:call) via /.well-known/oauth-protected-resource, or send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+          remediationUrl: `${requestBaseUrl(req).replace(/\/+$/, '')}/.well-known/mcp-setup.json`,
         })
         res.status(401).json({
           jsonrpc: '2.0',
@@ -2024,7 +2028,7 @@ export async function createMcpAioApp(
             }
             if (hasStandingWriteGrant(caller)) return { allowed: true }
             if (activeElevation(req)) return { allowed: true }
-            current.scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
+            current.scopeChallengeHeader = `Bearer error="insufficient_scope", scope="${WRITE_SCOPE}", resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}", error_description="Call POST /api/mcp/elevate with this Bearer token before a privileged write tool."`
             return {
               allowed: false,
               code: 'MCP_SCOPE_ELEVATION_REQUIRED',

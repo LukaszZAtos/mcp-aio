@@ -58,6 +58,8 @@ export interface OAuthClient {
   response_types: string[]
   token_endpoint_auth_method: OAuthClientAuthMethod
   client_id_issued_at: number
+  /** R140: optional RFC 7591 application_type; absent for older clients. */
+  application_type?: 'native' | 'web'
   /** R136 machine client metadata; only the SHA-256 hash of a secret is stored. */
   client_secret_hash?: string
   scopes?: Scope[]
@@ -291,6 +293,13 @@ export function validRedirectUri(raw: unknown): string | null {
   if (url.protocol === 'https:') return value
   if (url.protocol === 'http:' && isLoopbackHttpHost(url.hostname)) return value
   return null
+}
+
+function adminScopeWarning(scopes: Scope[]): string {
+  return scopes.includes('admin')
+    ? `<div class="warn"><strong>Administrator scope requested.</strong> The client asks for <code>admin</code>, which grants full access to every scope and tool. Approve only if you trust this client.</div>
+<label><input type="checkbox" name="confirm_admin" value="yes" required> I understand that <code>admin</code> grants full access.</label>`
+    : ''
 }
 
 function scopeDescription(scope: string): string {
@@ -1032,6 +1041,39 @@ export class OAuthService {
         json: { error: 'invalid_client_metadata', error_description: 'Only public clients with token_endpoint_auth_method none are supported.' },
       }
     }
+    let applicationType: 'native' | 'web' | undefined
+    if (body.application_type !== undefined) {
+      if (body.application_type !== 'native' && body.application_type !== 'web') {
+        return {
+          status: 400,
+          json: { error: 'invalid_client_metadata', error_description: 'application_type must be native or web.' },
+        }
+      }
+      applicationType = body.application_type
+      const allLoopback = redirectUris.every((uri) => {
+        const parsed = new URL(uri)
+        return parsed.protocol === 'http:' && isLoopbackHttpHost(parsed.hostname)
+      })
+      const allHttps = redirectUris.every((uri) => new URL(uri).protocol === 'https:')
+      if (applicationType === 'native' && !allLoopback) {
+        return {
+          status: 400,
+          json: {
+            error: 'invalid_redirect_uri',
+            error_description: 'application_type native requires HTTP loopback redirect URIs.',
+          },
+        }
+      }
+      if (applicationType === 'web' && !allHttps) {
+        return {
+          status: 400,
+          json: {
+            error: 'invalid_redirect_uri',
+            error_description: 'application_type web requires HTTPS redirect URIs.',
+          },
+        }
+      }
+    }
     const clientName =
       typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : 'MCP client'
 
@@ -1056,6 +1098,7 @@ export class OAuthService {
         response_types: ['code'],
         token_endpoint_auth_method: 'none',
         client_id_issued_at: Math.floor(this.now() / 1000),
+        ...(applicationType ? { application_type: applicationType } : {}),
       }
       clients.push(client)
       await this.saveClients(clients)
@@ -1086,30 +1129,33 @@ export class OAuthService {
 
   private renderLoginPage(pending: PendingAuthorization, client: OAuthClient, error?: string): string {
     const scopes = pending.scopes.map((scope) => `<li><code>${escapeHtml(scope)}</code> — ${escapeHtml(scopeDescription(scope))}</li>`).join('')
+    const adminWarning = adminScopeWarning(pending.scopes)
     const body = `<h1>Operator sign-in for MCP-AIO</h1>
 ${error ? `<div class="error">${escapeHtml(error)}</div>` : ''}
 <p>The client <strong>${escapeHtml(client.client_name)}</strong> asks for access to <code>${escapeHtml(pending.resource)}</code>.</p>
 <div class="meta">
-<div><strong>Client ID:</strong> ${escapeHtml(client.client_id)}</div>
+<div><strong>Client:</strong> ${escapeHtml(client.client_name)} (<code>${escapeHtml(client.client_id)}</code>)</div>
 <div><strong>Redirect URI:</strong> ${escapeHtml(pending.redirectUri)}</div>
 <div><strong>Requested scopes:</strong></div>
 <ul>${scopes}</ul>
 </div>
+${adminWarning}
 <form method="post" action="/oauth/login">
 <input type="hidden" name="request_id" value="${escapeHtml(pending.id)}">
 <label for="passcode">Operator passcode (or an admin token)</label>
 <input id="passcode" name="passcode" type="password" autocomplete="current-password" required>
-<div><button type="submit" value="login">Sign in</button></div>
+<p>Sign in and approve or deny this request in one step.</p>
+<div>
+<button type="submit" name="decision" value="approve">Approve</button>
+<button type="submit" name="decision" value="deny">Deny</button>
+</div>
 </form>`
     return htmlPage('MCP-AIO OAuth sign-in', body)
   }
 
   private renderConsentPage(pending: PendingAuthorization, client: OAuthClient, session: OAuthSession, error?: string): string {
     const scopes = pending.scopes.map((scope) => `<li><code>${escapeHtml(scope)}</code> — ${escapeHtml(scopeDescription(scope))}</li>`).join('')
-    const adminWarning = pending.scopes.includes('admin')
-      ? `<div class="warn"><strong>Administrator scope requested.</strong> The client asks for <code>admin</code>, which grants full access to every scope and tool. Approve only if you trust this client.</div>
-<label><input type="checkbox" name="confirm_admin" value="yes" required> I understand that <code>admin</code> grants full access.</label>`
-      : ''
+    const adminWarning = adminScopeWarning(pending.scopes)
     const body = `<h1>Authorize ${escapeHtml(client.client_name)}</h1>
 ${error ? `<div class="error">${escapeHtml(error)}</div>` : ''}
 <p>Signed in as <strong>${escapeHtml(session.label)}</strong> (operator).</p>
@@ -1229,9 +1275,18 @@ ${adminWarning}
     }
   }
 
+  private withCookie(result: OAuthResult, cookie: string): OAuthResult {
+    return { ...result, headers: { ...(result.headers ?? {}), 'Set-Cookie': cookie } }
+  }
+
   async login(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string }): Promise<OAuthResult> {
     const rate = await this.allow('login', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
+    const decision = typeof input.body.decision === 'string' ? input.body.decision : ''
+    if (decision) {
+      const consentRate = await this.allow('consent', input.clientKey)
+      if (!consentRate.allowed) return this.rateLimited(consentRate.retryAfterSec)
+    }
     const requestId = typeof input.body.request_id === 'string' ? input.body.request_id : ''
     const snapshot = await this.readState()
     const pending = snapshot.pending[requestId]
@@ -1263,14 +1318,64 @@ ${adminWarning}
       return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
     }
     const secure = input.baseUrl?.startsWith('https://') ? '; Secure' : ''
-    return {
-      status: 303,
-      headers: {
-        'Cache-Control': 'no-store',
-        'Set-Cookie': `mcp_aio_oauth_session=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=900${secure}`,
-      },
-      location: `/oauth/consent?id=${encodeURIComponent(requestId)}`,
+    const cookie = `mcp_aio_oauth_session=${sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=900${secure}`
+    if (!decision) {
+      return {
+        status: 303,
+        headers: { 'Cache-Control': 'no-store', 'Set-Cookie': cookie },
+        location: `/oauth/consent?id=${encodeURIComponent(requestId)}`,
+      }
     }
+    if (decision !== 'approve' && decision !== 'deny') {
+      return this.errorPage('Invalid decision', 'Choose approve or deny.', 400)
+    }
+    if (decision === 'deny') {
+      await this.withState((state) => {
+        const current = state.pending[requestId]
+        if (current && current.sessionHash && safeEqual(sessionHash, current.sessionHash)) delete state.pending[requestId]
+      })
+      return this.withCookie(
+        this.redirectWith(pending.redirectUri, {
+          error: 'access_denied',
+          error_description: 'The operator denied this request.',
+          state: pending.state,
+        }),
+        cookie,
+      )
+    }
+    if (pending.scopes.includes('admin') && input.body.confirm_admin !== 'yes') {
+      return {
+        status: 400,
+        headers: { 'Cache-Control': 'no-store', 'Set-Cookie': cookie },
+        html: this.renderConsentPage(
+          pending,
+          client,
+          { label, token: sessionToken },
+          'The admin scope needs the explicit confirmation checkbox.',
+        ),
+      }
+    }
+    const code = `code_${randomBytes(24).toString('base64url')}`
+    const codeHash = sha256(code)
+    const issuedCode = await this.withState((state, now) => {
+      const current = state.pending[requestId]
+      if (!current || !current.sessionHash || !safeEqual(sessionHash, current.sessionHash)) return false
+      state.codes[codeHash] = {
+        clientId: current.clientId,
+        redirectUri: current.redirectUri,
+        scopes: current.scopes,
+        resource: current.resource,
+        codeChallenge: current.codeChallenge,
+        expiresAt: now + CODE_TTL_MS,
+        operator: label,
+      }
+      delete state.pending[requestId]
+      return true
+    })
+    if (!issuedCode) {
+      return this.errorPage('OAuth request expired', 'Start the connection again from the client.', 400)
+    }
+    return this.withCookie(this.redirectWith(pending.redirectUri, { code, state: pending.state }), cookie)
   }
 
   async consentPage(input: { requestId: string; session: OAuthSession | null; clientKey: string }): Promise<OAuthResult> {

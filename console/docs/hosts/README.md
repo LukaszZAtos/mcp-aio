@@ -125,9 +125,12 @@ Clients that support OAuth discovery connect without pasting a token:
    `token_endpoint_auth_method: none`, and caches it (5 min TTL, 100 entries).
    With **DCR** it registers itself at `POST /oauth/register` (RFC 7591 public
    client, no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and
-   are matched exactly; registration is capped by `AGENT_ENV_OAUTH_MAX_CLIENTS`,
-   default 50, and rate-limited to 10 per 15 minutes per IP). DCR stays as the
-   fallback when a client does not support CIMD. The kill switch
+   are matched exactly; optional `application_type` is validated as `native`
+   for HTTP loopback redirect URIs or `web` for HTTPS redirect URIs, and older
+   clients that omit it stay accepted; registration is capped by
+   `AGENT_ENV_OAUTH_MAX_CLIENTS`, default 50, and rate-limited to 10 per 15
+   minutes per IP). CIMD stays the default and DCR stays as the fallback when a
+   client does not support CIMD. The kill switch
    `AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD and sets
    `client_id_metadata_document_supported: false`; DCR still works.
 
@@ -214,11 +217,18 @@ Clients that support OAuth discovery connect without pasting a token:
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
    `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.
-4. The browser shows the console operator sign-in page. The operator enters the
-   console passcode (or an admin token), then sees the consent page with the
-   signed-in operator, client name, redirect URI and requested scopes. The
-   operator presses **Approve** or **Deny**; the `admin` scope needs an explicit
-   confirmation checkbox.
+4. The browser shows one consent screen for the first connection: client name
+   and `client_id`, `redirect_uri`, the requested scopes, the operator passcode
+   field and **Approve** / **Deny** buttons. After a correct passcode the same
+   `POST` approves or denies the request (no second page); a wrong passcode
+   returns 401 and sets no cookie. When the operator session cookie is already
+   valid, the page shows only the client, redirect URI, scopes and
+   **Approve** / **Deny**. The `admin` scope still needs the explicit
+   confirmation checkbox and is never added by the server: the 401 challenge
+   asks only for `scope="mcp:call"`, so a host with just the URL requests
+   `mcp:call` and never `admin` or `mcp:write`. The decision is a same-origin
+   `POST` with the existing CSRF/clickjacking headers, rate limits and no
+   automatic approval.
 5. The client receives `code` and `state` on its registered redirect URI, then
    posts `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`
    and `code_verifier` to `/token`. The code lives 60 seconds and works once.
@@ -235,9 +245,14 @@ replicas that share the same `AGENT_ENV_HOME` see the same consent request and
 session; a code can be redeemed only once even when both replicas receive it at
 the same moment.
 
-A `401` on `/mcp` returns `WWW-Authenticate: Bearer
-resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource"`,
-so a client can find the metadata on its own.
+A `401` on `/mcp` (and `/api/mcp/elevate`) returns `WWW-Authenticate: Bearer
+resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource",
+scope="mcp:call"`, so a client finds the metadata on its own and asks only for
+`mcp:call`. A `403 insufficient_scope` on a write tool adds the same
+`resource_metadata` next to `scope="mcp:write"` and points to
+`POST /api/mcp/elevate`. The `authorizationDenial` envelope on a 401 carries
+the OAuth hint and `remediation.url`
+`https://mcp.zielu.uk/.well-known/mcp-setup.json`.
 
 ### Token variant (fixed `Authorization` header)
 

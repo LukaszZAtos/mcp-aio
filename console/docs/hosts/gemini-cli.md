@@ -7,8 +7,10 @@ gemini mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gatewa
 ```
 
 Gemini CLI detects 401, reads the protected-resource metadata and starts OAuth;
-approve it in the browser (or run `/mcp auth mcp-aio`). The token variants below
-are only the fallback.
+approve the one consent screen in the browser (client, redirect URI, scope
+`mcp:call`, operator passcode and Approve/Deny) or run `/mcp auth mcp-aio`.
+The 401 challenge asks only for `mcp:call`, never `admin`. The token variants
+below are only the fallback.
 
 
 Gemini CLI reads MCP servers from `mcpServers` in `.gemini/settings.json`

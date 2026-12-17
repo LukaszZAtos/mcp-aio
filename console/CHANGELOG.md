@@ -5,6 +5,7 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+<<<<<<< Updated upstream
 ### Zero-config agent setup in `#start` (R141)
 
 `#start` now opens with a zero-configuration block (`#zero-config` inside the
@@ -35,6 +36,35 @@ block, copy buttons and keyboard access. Version stays 0.1.72, 378 tools and
 52 groups, budgets and gates were not raised, and there was no publish, tag,
 force push or nightly change. Browser proof is in
 `console/docs/proof/zero-config.md`.
+=======
+### Tokenless OAuth entry with a narrow scope and one consent screen (R140)
+
+`console/server.ts` now sends `WWW-Authenticate: Bearer
+resource_metadata="<base>/.well-known/oauth-protected-resource",
+scope="mcp:call"` on a 401 from `/mcp` and `/api/mcp/elevate`, and the 403
+`insufficient_scope` challenge for write tools adds the same `resource_metadata`
+next to `scope="mcp:write"`. The 401 `authorizationDenial` envelope carries an
+OAuth hint and `remediation.url` = `<base>/.well-known/mcp-setup.json`; the
+`MCP_SCOPE_ELEVATION_REQUIRED` envelope keeps pointing to
+`POST /api/mcp/elevate`. `console/src/server/oauth.ts` validates the optional
+RFC 7591 `application_type` in DCR (`native` only for HTTP loopback redirect
+URIs, `web` only for HTTPS) while older clients that omit it stay accepted;
+CIMD stays the default and DCR the fallback. The first connection now uses one
+consent screen: client name and `client_id`, `redirect_uri`, requested scopes,
+the operator passcode field and Approve/Deny; a correct passcode executes the
+decision in the same `POST /oauth/login` (code or `access_denied`), a wrong
+passcode returns 401 without a cookie, and an already signed-in operator still
+sees the Approve/Deny page. `admin` is never added by the challenge and still
+needs the explicit checkbox; the same-origin POST, CSRF/clickjacking headers,
+rate limits and no automatic approval are unchanged. Host docs and runbook
+section 38 describe OAuth first (one screen, scope `mcp:call`) with the token
+as the fallback for hosts without OAuth. Tests extend the existing
+`console/tests/oauth-discovery.test.ts` and `execution-security.test.ts` (same
+88 suites): challenge scope, `application_type` native/web/absent, one-screen
+approve/deny/wrong passcode/admin checkbox, 401 after deny/revocation and the
+read-only `mcp:call` token on `gateway`. Version stays 0.1.72, 378 tools in 52
+groups, no `MCP_SCOPES` or token-name change, no publish, tag or force push.
+>>>>>>> Stashed changes
 
 ### Hermes Agent host instructions and start card (R134)
 

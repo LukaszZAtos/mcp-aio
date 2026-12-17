@@ -6,8 +6,10 @@
 claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project
 ```
 
-Then run `/mcp` (or `claude mcp login mcp-aio`) and approve the consent page in
-the browser. `node agent-env-mcp-server/dist/index.js setup --host claude-code --apply`
+Then run `/mcp` (or `claude mcp login mcp-aio`) and approve the one consent
+screen in the browser: it shows the client, redirect URI, scope `mcp:call`,
+the operator passcode field and Approve/Deny. The 401 challenge asks only for
+`mcp:call`, so the host never requests `admin`. `node agent-env-mcp-server/dist/index.js setup --host claude-code --apply`
 runs this documented command; dry-run is the default.
 
 The token header below is only the fallback when OAuth cannot be used.

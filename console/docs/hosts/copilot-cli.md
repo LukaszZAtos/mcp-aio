@@ -10,7 +10,9 @@ workspace `.mcp.json`) and `~/.copilot/mcp-config.json` (or
 copilot mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway"
 ```
 
-Approve the browser OAuth prompt on first use, or run `/mcp auth mcp-aio`.
+Approve the one browser consent screen on first use (client, redirect URI,
+scope `mcp:call`, operator passcode and Approve/Deny), or run
+`/mcp auth mcp-aio`. The 401 challenge asks only for `mcp:call`, never `admin`.
 A merged file entry is:
 
 ```json

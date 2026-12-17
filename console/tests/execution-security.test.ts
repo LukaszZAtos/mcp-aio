@@ -827,6 +827,7 @@ async function testProgressiveAuth(app: StartedApp, adminToken: string): Promise
   assert.match(challenge, /Bearer/i)
   assert.match(challenge, /insufficient_scope/)
   assert.match(challenge, /scope="mcp:write"/)
+  assert.match(challenge, /resource_metadata="[^"]*\/\.well-known\/oauth-protected-resource"/)
   const deniedBody = JSON.parse(resultText(denied.payload)) as { ok?: boolean; code?: string; hint?: string }
   assert.equal(deniedBody.ok, false)
   assert.equal(deniedBody.code, 'MCP_SCOPE_ELEVATION_REQUIRED')

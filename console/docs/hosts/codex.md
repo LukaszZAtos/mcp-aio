@@ -7,8 +7,10 @@ codex mcp add mcp-aio --url "https://mcp.zielu.uk/mcp?profile=gateway"
 codex mcp login mcp-aio
 ```
 
-Codex handles OAuth for Streamable HTTP; approve the consent page in the
-browser. `node agent-env-mcp-server/dist/index.js setup --host codex --apply`
+Codex handles OAuth for Streamable HTTP; approve the one consent screen in the
+browser (client, redirect URI, scope `mcp:call`, operator passcode and
+Approve/Deny). The 401 challenge asks only for `mcp:call`, never `admin`.
+`node agent-env-mcp-server/dist/index.js setup --host codex --apply`
 adds the URL. The token variant below is the explicit fallback.
 
 

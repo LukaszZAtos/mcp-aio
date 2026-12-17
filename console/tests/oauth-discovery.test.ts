@@ -263,18 +263,48 @@ async function main(): Promise<void> {
     assert.equal(proxied.token_endpoint, 'https://mcp.zielu.uk/token')
     assert.equal(proxied.issuer, 'https://mcp.zielu.uk')
 
-    // (2) 401 without a token still carries resource_metadata.
+    // (2) 401 without a token carries resource_metadata and the narrow mcp:call scope.
     const denied = await fetch(`${base}/mcp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     })
     assert.equal(denied.status, 401)
+    const deniedChallenge = denied.headers.get('www-authenticate') ?? ''
     assert.equal(
-      denied.headers.get('www-authenticate'),
-      `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
+      deniedChallenge,
+      `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="mcp:call"`,
     )
-    assert.equal(((await denied.json()) as { error?: { code?: number } }).error?.code, -32001)
+    const challengeScope = /scope="([^"]+)"/.exec(deniedChallenge)?.[1]
+    assert.equal(challengeScope, 'mcp:call')
+    const deniedBody = (await denied.json()) as {
+      error?: {
+        code?: number
+        data?: {
+          authorizationDenial?: {
+            remediation?: { url?: string | null; hint?: string | null }
+            next_step?: string
+          }
+        }
+      }
+    }
+    assert.equal(deniedBody.error?.code, -32001)
+    const deniedEnvelope = deniedBody.error?.data?.authorizationDenial
+    assert.equal(deniedEnvelope?.remediation?.url, `${base}/.well-known/mcp-setup.json`)
+    assert.match(String(deniedEnvelope?.remediation?.hint ?? ''), /OAuth 2\.1/)
+    assert.match(String(deniedEnvelope?.next_step ?? ''), /OAuth 2\.1/)
+
+    // The same 401 challenge on the elevation endpoint carries the narrow scope.
+    const elevateDenied = await fetch(`${base}/api/mcp/elevate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.equal(elevateDenied.status, 401)
+    assert.equal(
+      elevateDenied.headers.get('www-authenticate'),
+      `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="mcp:call"`,
+    )
 
     // (3) RFC 7591 registration: redirect URIs are validated, clients capped at 3.
     const register = async (body: Record<string, unknown>) =>
@@ -287,6 +317,16 @@ async function main(): Promise<void> {
       const res = await register({ client_name: 'bad', redirect_uris: [bad] })
       assert.equal(res.status, 400, `redirect URI must be rejected: ${bad}`)
       assert.equal(((await res.json()) as { error?: string }).error, 'invalid_redirect_uri')
+    }
+    // R140: application_type is validated when sent and optional for older clients.
+    for (const [body, expectedError] of [
+      [{ client_name: 'bad-type', redirect_uris: ['https://client.example/cb'], application_type: 'desktop' }, 'invalid_client_metadata'],
+      [{ client_name: 'native-https', redirect_uris: ['https://client.example/cb'], application_type: 'native' }, 'invalid_redirect_uri'],
+      [{ client_name: 'web-loopback', redirect_uris: ['http://127.0.0.1:8912/cb'], application_type: 'web' }, 'invalid_redirect_uri'],
+    ] as Array<[Record<string, unknown>, string]>) {
+      const res = await register(body)
+      assert.equal(res.status, 400, `application_type must be validated: ${String(body.client_name)}`)
+      assert.equal(((await res.json()) as { error?: string }).error, expectedError)
     }
     const redirectUri = 'https://client.example/callback'
     const regRes = await register({
@@ -301,12 +341,21 @@ async function main(): Promise<void> {
     assert.match(String(client.client_id), /^mcp_/)
     assert.equal(client.token_endpoint_auth_method, 'none')
     assert.equal(client.client_secret, undefined, 'public client must not receive a client_secret')
+    assert.equal(client.application_type, undefined, 'older clients without application_type stay accepted')
     assert.deepEqual(client.redirect_uris, [redirectUri])
     assert.deepEqual(client.grant_types, ['authorization_code'])
     assert.deepEqual(client.response_types, ['code'])
     const clientId = String(client.client_id)
-    assert.equal((await register({ client_name: 'filler1', redirect_uris: ['https://one.example/cb'] })).status, 201)
-    assert.equal((await register({ client_name: 'filler2', redirect_uris: ['https://two.example/cb'] })).status, 201)
+    const webReg = await register({ client_name: 'Web Client', redirect_uris: ['https://one.example/cb'], application_type: 'web' })
+    assert.equal(webReg.status, 201)
+    assert.equal(((await webReg.json()) as { application_type?: string }).application_type, 'web')
+    const nativeReg = await register({
+      client_name: 'Native Client',
+      redirect_uris: ['http://127.0.0.1:8912/cb'],
+      application_type: 'native',
+    })
+    assert.equal(nativeReg.status, 201)
+    assert.equal(((await nativeReg.json()) as { application_type?: string }).application_type, 'native')
     const capped = await register({ client_name: 'over-limit', redirect_uris: ['https://three.example/cb'] })
     assert.equal(capped.status, 429, 'client registration must be capped')
     assert.equal(((await capped.json()) as { error?: string }).error, 'too_many_clients')
@@ -509,6 +558,94 @@ async function main(): Promise<void> {
     })
     assert.equal(afterBadPkce.status, 400, 'the code must be consumed after a failed PKCE attempt')
 
+    // (5b) R140: one screen for the first connection, scope from the 401 challenge, no admin.
+    const pkceOne = makePkce()
+    const oneScreenPage = await authorize(baseParams(pkceOne, { state: 'state-one-screen-1', scope: challengeScope }))
+    assert.equal(oneScreenPage.status, 200)
+    const oneScreenHtml = await oneScreenPage.text()
+    assert.match(oneScreenHtml, /Operator sign-in for MCP-AIO/)
+    assert.match(oneScreenHtml, /Discovery Test Client/)
+    assert.ok(oneScreenHtml.includes(redirectUri), 'the one screen shows the redirect URI')
+    assert.match(oneScreenHtml, /mcp:call/)
+    assert.match(oneScreenHtml, /name="passcode"/)
+    assert.match(oneScreenHtml, /name="decision" value="approve"/)
+    assert.match(oneScreenHtml, /name="decision" value="deny"/)
+    assert.ok(!oneScreenHtml.includes('Administrator scope requested'), 'the challenge scope must not add admin')
+    assert.ok(!oneScreenHtml.includes('name="confirm_admin"'), 'no admin checkbox without an admin request')
+    const oneScreenRequestId = extractRequestId(oneScreenHtml)
+    assert.equal((await fetch(`${base}/oauth/login`)).status, 404, 'login and consent decisions accept POST only')
+    assert.equal(
+      (await fetch(`${base}/oauth/consent?id=${encodeURIComponent(oneScreenRequestId)}`)).status,
+      401,
+      'the consent page still requires the operator session cookie',
+    )
+
+    const wrongOneScreen = await fetch(`${base}/oauth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request_id: oneScreenRequestId, passcode: 'wrong-password', decision: 'approve' }).toString(),
+      redirect: 'manual',
+    })
+    assert.equal(wrongOneScreen.status, 401)
+    assert.equal(wrongOneScreen.headers.get('location'), null)
+    assert.equal(wrongOneScreen.headers.get('set-cookie'), null)
+    assert.match(await wrongOneScreen.text(), /Incorrect operator passcode/)
+
+    const oneScreenApprove = await fetch(`${base}/oauth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request_id: oneScreenRequestId, passcode, decision: 'approve' }).toString(),
+      redirect: 'manual',
+    })
+    assert.equal(oneScreenApprove.status, 302)
+    assert.match(oneScreenApprove.headers.get('set-cookie') ?? '', /HttpOnly/)
+    assert.match(oneScreenApprove.headers.get('set-cookie') ?? '', /SameSite=Lax/)
+    const oneScreenCallback = oauthRedirectUrl(oneScreenApprove)
+    assert.equal(oneScreenCallback.searchParams.get('state'), 'state-one-screen-1')
+    const oneScreenCode = oneScreenCallback.searchParams.get('code')
+    assert.ok(oneScreenCode, 'one-screen approval must redirect with a code')
+    const oneScreenTokenRes = await exchange(base, {
+      grant_type: 'authorization_code',
+      code: oneScreenCode!,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: pkceOne.verifier,
+    })
+    assert.equal(oneScreenTokenRes.status, 200)
+    const oneScreenToken = (await oneScreenTokenRes.json()) as Record<string, any>
+    assert.equal(oneScreenToken.scope, 'mcp:call')
+
+    // One-screen deny returns access_denied and no code.
+    const pkceDeny = makePkce()
+    const denyPage = await authorize(baseParams(pkceDeny, { state: 'state-one-screen-deny' }))
+    const denyRequestId = extractRequestId(await denyPage.text())
+    const oneScreenDeny = await fetch(`${base}/oauth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request_id: denyRequestId, passcode, decision: 'deny' }).toString(),
+      redirect: 'manual',
+    })
+    const oneScreenDenyUrl = oauthRedirectUrl(oneScreenDeny)
+    assert.equal(oneScreenDenyUrl.searchParams.get('error'), 'access_denied')
+    assert.equal(oneScreenDenyUrl.searchParams.get('state'), 'state-one-screen-deny')
+    assert.equal(oneScreenDenyUrl.searchParams.get('code'), null)
+
+    // One-screen admin still needs the explicit checkbox and never auto-approves.
+    const pkceAdminOne = makePkce()
+    const adminOnePage = await authorize(baseParams(pkceAdminOne, { state: 'state-one-screen-admin', scope: 'mcp:call admin' }))
+    const adminOneHtml = await adminOnePage.text()
+    assert.match(adminOneHtml, /Administrator scope requested/)
+    assert.match(adminOneHtml, /name="confirm_admin"/)
+    const adminOneNoConfirm = await fetch(`${base}/oauth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ request_id: extractRequestId(adminOneHtml), passcode, decision: 'approve' }).toString(),
+      redirect: 'manual',
+    })
+    assert.equal(adminOneNoConfirm.status, 400)
+    assert.equal(adminOneNoConfirm.headers.get('location'), null)
+    assert.match(await adminOneNoConfirm.text(), /explicit confirmation/)
+
     // (6) Admin is never silent: consent requires the explicit checkbox.
     const pkce3 = makePkce()
     const adminPage = await authorize(baseParams(pkce3, { state: 'state-admin-3', scope: 'mcp:call admin' }), cookie)
@@ -547,7 +684,7 @@ async function main(): Promise<void> {
     assert.equal(afterRevoke.status, 401)
     assert.equal(
       afterRevoke.headers.get('www-authenticate'),
-      `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
+      `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource", scope="mcp:call"`,
     )
     // (7b) Client ID Metadata Document (CIMD) alongside DCR.
     const cimdServer = await startMetadataServer()
