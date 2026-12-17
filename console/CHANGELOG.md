@@ -5,6 +5,34 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Search-cost measurement and numeric next_step for `tool_search` (R152, L6)
+
+`console/agent-env-mcp-server/src/store/usage-learning.ts` adds anonymous
+per-session/window search-cost counters (`searchWindows`, keyed by
+`sha256(sessionId).slice(0, 16)`, no raw query text): `searchCalls`,
+`describeCalls`, `dispatchCalls`, `dispatchSuccesses`, `searchTokens` and
+estimated `schemaSavedTokens` from the existing profile metric
+(`resolveMcpProfileSelection`, `coding` minus `gateway`). The map has a 64-window
+cap, the same 30-day TTL and 256 KB byte cap as the rest of the store. After a
+successful `tool_search`, when a window has at least 3 searches without a
+successful `tool_dispatch` or `searchTokens > schemaSavedTokens`, the result gets
+one short `_meta.next_step` that suggests `?profile=coding` / `?profile=minimal`
+or `tool_describe` instead of another search. The threshold uses numbers only
+(no tool-id, query-text or tool-name rule); `tool_search` order, text body,
+`structuredContent` and `tools/list` stay unchanged. Env: 
+`AGENT_ENV_USAGE_SEARCH_HINT` (default on, `0` disables the hint),
+`AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS` (default 3),
+`AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO` (default 1);
+`AGENT_ENV_USAGE_LEARNING=0` disables measurement and hint.
+`usage_learning_report`/`GET /api/usage-learning` and `token_savings_report`
+add a `searchOverhead` block with counts, ratios and percentages and a note that
+it is a measurement, not ranking. Tests extend `console/tests/usage-learning.test.ts`
+and `console/tests/agent-ux-gateway.test.ts` (still 88 suites). Docs updated in
+`console/docs/usage-learning.md`, `console/docs/tool-discovery.md`,
+`console/docs/operator-runbook.md` section 44 and proof in
+`console/docs/proof/r152-tool-search-cost.md`. Version stays 0.1.72, no new tool,
+no ranking change, no `eval:agent-ux` change, no publish, tag or force push.
+
 ### AI Catalog v0.9: publisher, version, card digest and Trust Manifest (R151, L5)
 
 `console/src/server/server-card.ts` `buildAiCatalog` now emits the optional AI

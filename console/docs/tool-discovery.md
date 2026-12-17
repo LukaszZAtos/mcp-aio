@@ -194,3 +194,23 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
 
+## Search cost measurement and next step (R152)
+
+`tool_search` results stay in the same order and `tools/list` stays the same.
+The server measures the cost of discovery per session/window in
+`usage-learning.json` (`searchWindows`): anonymous hashed session key,
+`tool_search`/`tool_describe`/`tool_dispatch` counts, successful dispatches,
+search result tokens and estimated schema tokens saved by the gateway profile
+over the fixed `coding` profile. No raw query text is stored in these counters.
+
+After a successful `tool_search`, when the session has at least 3 searches
+without a successful `tool_dispatch` or `searchTokens > schemaSavedTokens`
+(configurable with `AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS` and
+`AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO`), the result carries a short
+`_meta.next_step` that suggests `?profile=coding` / `?profile=minimal` or
+`tool_describe` instead of another search. The threshold uses numbers only: no
+rule based on tool id, query text or tool name. `AGENT_ENV_USAGE_SEARCH_HINT=0`
+disables the hint; `AGENT_ENV_USAGE_LEARNING=0` disables the measurement and the
+hint. `usage_learning_report` and `token_savings_report` expose `searchOverhead`
+with counts, ratios and percentages; it is a measurement, not ranking input.
+

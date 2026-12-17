@@ -13,6 +13,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { resolveMcpProfileSelection } from '../tools/env.js'
 
 // submit_feedback is bookkeeping, not a task step; it must not steer ranking or hints.
 export const USAGE_META_TOOLS = new Set(['tool_search', 'tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback'])
@@ -25,6 +26,7 @@ const MAX_RECENT = 50
 const MAX_CLASS_TOOLS = 30
 const MAX_TRANSITIONS = 400
 const MAX_FAILURE_PAIRS = 400
+const MAX_SEARCH_WINDOWS = 64
 
 export const FAILURE_KINDS = ['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type'] as const
 export type FailureKind = (typeof FAILURE_KINDS)[number]
@@ -32,6 +34,8 @@ export type FailureKind = (typeof FAILURE_KINDS)[number]
 export const DEFAULT_HINT_MIN_OBSERVATIONS = 5
 export const DEFAULT_HINT_LEAD_RATIO = 1.5
 export const DEFAULT_TASK_GAP_MS = 5 * 60_000
+export const DEFAULT_SEARCH_HINT_MIN_CALLS = 3
+export const DEFAULT_SEARCH_HINT_TOKEN_RATIO = 1
 export const DEFAULT_CALLER_WARMUP_OBSERVATIONS = 5
 export const DEFAULT_MAX_CALLER_SPACES = 32
 const MAX_CALLER_PINS = 5
@@ -60,6 +64,12 @@ export interface UsageLearningSettings {
   callerWarmupObservations?: number
   /** LRU cap for caller spaces; the least recently used space is dropped. */
   maxCallerSpaces?: number
+  /** R152: attach next_step after tool_search when search cost crosses the numeric threshold. Default true. */
+  searchHint?: boolean
+  /** R152: tool_search calls without a successful tool_dispatch before the hint. Default 3. */
+  searchHintMinCalls?: number
+  /** R152: hint when searchTokens > schemaSavedTokens * ratio. Default 1. */
+  searchHintTokenRatio?: number
 }
 
 export interface TransitionEntry {
@@ -170,6 +180,48 @@ export interface FailurePairEntry extends FailureCounterEntry {
   queryClass: string | null
 }
 
+export interface SearchWindowEntry {
+  searchCalls: number
+  describeCalls: number
+  dispatchCalls: number
+  dispatchSuccesses: number
+  searchTokens: number
+  schemaSavedTokens: number
+  hintShown: number
+  lastSeen: string
+}
+
+export interface SearchOverheadReport {
+  /** R152: this block is a measurement, not ranking input. */
+  measurementOnly: true
+  note: string
+  windows: number
+  searchCalls: number
+  describeCalls: number
+  dispatchCalls: number
+  dispatchSuccesses: number
+  searchTokens: number
+  schemaSavedTokens: number
+  overheadRatio: number
+  searchTokensPctOfSaved: number
+  dispatchSuccessPct: number
+  hintShown: number
+  threshold: { enabled: boolean; minCalls: number; tokenRatio: number }
+  byWindow: Array<{
+    window: string
+    searchCalls: number
+    describeCalls: number
+    dispatchCalls: number
+    dispatchSuccesses: number
+    searchTokens: number
+    schemaSavedTokens: number
+    overheadRatio: number
+    searchTokensPctOfSaved: number
+    hintShown: number
+    lastSeen: string
+  }>
+}
+
 export interface UsageLearningState {
   version: 1
   updatedAt: string
@@ -197,6 +249,8 @@ export interface UsageLearningState {
   failureByKind: Record<string, FailureCounterEntry>
   failureByTool: Record<string, FailureCounterEntry>
   failurePairs: Record<string, FailurePairEntry>
+  /** R152: anonymous per-session/window search cost counters; no query text. */
+  searchWindows: Record<string, SearchWindowEntry>
 }
 
 export interface CallerSpaceEntry {
@@ -312,6 +366,7 @@ export interface UsageLearningReport {
       description: string
     } | null
   }
+  searchOverhead: SearchOverheadReport
 }
 
 function emptyState(settings: UsageLearningSettings, now: number): UsageLearningState {
@@ -340,6 +395,7 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     failureByKind: {},
     failureByTool: {},
     failurePairs: {},
+    searchWindows: {},
   }
 }
 
@@ -355,6 +411,24 @@ function newToolStats(tool: string): ToolUsageEntry {
     rejectedWeight: 0,
     weightUpdatedAt: null,
   }
+}
+
+function schemaSavedTokensForFixedProfile(): number {
+  try {
+    const fixed = resolveMcpProfileSelection({ profile: 'coding' })
+    const gateway = resolveMcpProfileSelection({ profile: 'gateway' })
+    const fixedTokens = fixed.measuredSchemaTokensPerTurn ?? fixed.estimatedSchemaTokensPerTurn
+    const gatewayTokens = gateway.measuredSchemaTokensPerTurn ?? gateway.estimatedSchemaTokensPerTurn
+    return Math.max(0, Math.round(fixedTokens - gatewayTokens))
+  } catch {
+    return 0
+  }
+}
+
+function searchWindowKey(sessionId?: string | null): string {
+  const raw = String(sessionId ?? '').trim()
+  if (!raw) return 'anonymous'
+  return createHash('sha256').update(raw).digest('hex').slice(0, 16)
 }
 
 function truncate(text: string, max: number): string {
@@ -427,6 +501,19 @@ export class UsageLearningStore {
 
   get taskGapMs(): number {
     return Math.max(1_000, this.settings.taskGapMs ?? DEFAULT_TASK_GAP_MS)
+  }
+
+  get searchHintEnabled(): boolean {
+    return this.settings.enabled && this.settings.searchHint !== false
+  }
+
+  get searchHintMinCalls(): number {
+    return Math.max(1, Math.floor(this.settings.searchHintMinCalls ?? DEFAULT_SEARCH_HINT_MIN_CALLS))
+  }
+
+  get searchHintTokenRatio(): number {
+    const value = Number(this.settings.searchHintTokenRatio ?? DEFAULT_SEARCH_HINT_TOKEN_RATIO)
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_SEARCH_HINT_TOKEN_RATIO
   }
 
   private now(): number {
@@ -647,6 +734,23 @@ export class UsageLearningStore {
             }
           }
         }
+        const searchWindows: Record<string, SearchWindowEntry> = {}
+        if (isRecord(parsed.searchWindows)) {
+          for (const [key, item] of Object.entries(parsed.searchWindows)) {
+            if (!/^[a-f0-9]{16}$/.test(key) && key !== 'anonymous') continue
+            if (!isRecord(item)) continue
+            searchWindows[key] = {
+              searchCalls: Number(item.searchCalls) || 0,
+              describeCalls: Number(item.describeCalls) || 0,
+              dispatchCalls: Number(item.dispatchCalls) || 0,
+              dispatchSuccesses: Number(item.dispatchSuccesses) || 0,
+              searchTokens: Number(item.searchTokens) || 0,
+              schemaSavedTokens: Number(item.schemaSavedTokens) || 0,
+              hintShown: Number(item.hintShown) || 0,
+              lastSeen: typeof item.lastSeen === 'string' ? item.lastSeen : this.iso(this.now()),
+            }
+          }
+        }
         return {
           version: 1,
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.iso(this.now()),
@@ -672,6 +776,7 @@ export class UsageLearningStore {
           failureByKind,
           failureByTool,
           failurePairs,
+          searchWindows,
         }
     }
     return null
@@ -729,6 +834,7 @@ export class UsageLearningStore {
     tool: string
     isError?: boolean
     resultTokens?: number
+    sessionId?: string | null
     now?: number
   }): void {
     if (!this.settings.enabled) return
@@ -742,6 +848,7 @@ export class UsageLearningStore {
     tool: string
     isError?: boolean
     resultTokens?: number
+    sessionId?: string | null
     now?: number
   }): void {
     const tool = String(input.tool ?? '').trim()
@@ -758,9 +865,68 @@ export class UsageLearningStore {
     stats.usageWeight = Math.min(1000, decayed + 1)
     stats.weightUpdatedAt = this.iso(now)
     this.state.callsTotal += 1
+    this.updateSearchWindow(tool, input, now)
     if (!USAGE_META_TOOLS.has(tool)) this.resolvePendingWithTool(tool, now)
     this.enforceLimits()
     this.touch()
+  }
+
+  private updateSearchWindow(
+    tool: string,
+    input: { isError?: boolean; resultTokens?: number; sessionId?: string | null },
+    now: number,
+  ): void {
+    if (tool !== 'tool_search' && tool !== 'tool_describe' && tool !== 'tool_dispatch') return
+    const key = searchWindowKey(input.sessionId)
+    const existing = this.state.searchWindows[key]
+    const entry: SearchWindowEntry = existing ?? {
+      searchCalls: 0,
+      describeCalls: 0,
+      dispatchCalls: 0,
+      dispatchSuccesses: 0,
+      searchTokens: 0,
+      schemaSavedTokens: schemaSavedTokensForFixedProfile(),
+      hintShown: 0,
+      lastSeen: this.iso(now),
+    }
+    if (tool === 'tool_search') {
+      entry.searchCalls += 1
+      entry.searchTokens += Math.max(0, Math.round(Number(input.resultTokens) || 0))
+    } else if (tool === 'tool_describe') {
+      entry.describeCalls += 1
+    } else {
+      entry.dispatchCalls += 1
+      if (!input.isError) entry.dispatchSuccesses += 1
+    }
+    entry.lastSeen = this.iso(now)
+    this.state.searchWindows[key] = entry
+  }
+
+  /**
+   * R152: after a successful tool_search, return one short numeric next_step
+   * when search cost crosses the configured threshold. Counters only: no
+   * query text, no tool-name rules and no ranking change.
+   */
+  searchOverheadHint(input: { sessionId?: string | null; now?: number } = {}): string | null {
+    if (!this.enabled || !this.searchHintEnabled) return null
+    const now = input.now ?? this.now()
+    this.pruneExpired(now)
+    const entry = this.state.searchWindows[searchWindowKey(input.sessionId)]
+    if (!entry) return null
+    const reasons: string[] = []
+    if (entry.searchCalls >= this.searchHintMinCalls && entry.dispatchSuccesses === 0) {
+      reasons.push(`${entry.searchCalls} tool_search calls without a successful tool_dispatch`)
+    }
+    const tokenLimit = entry.schemaSavedTokens * this.searchHintTokenRatio
+    if (entry.schemaSavedTokens > 0 && entry.searchTokens > tokenLimit) {
+      reasons.push(`search result tokens ${entry.searchTokens} exceed saved schema tokens ${entry.schemaSavedTokens}`)
+    }
+    if (reasons.length === 0) return null
+    entry.hintShown += 1
+    entry.lastSeen = this.iso(now)
+    this.enforceLimits()
+    this.touch()
+    return `Stop searching (${reasons.join('; ')}). Use a fixed profile (?profile=coding or ?profile=minimal) or call tool_describe with the chosen tool names instead of another tool_search.`
   }
 
   /** Record one tool_search query and its ordered matches (best first). */
@@ -1038,6 +1204,9 @@ export class UsageLearningStore {
     for (const [key, entry] of Object.entries(this.state.failurePairs)) {
       if (!fresh(entry.lastSeen)) delete this.state.failurePairs[key]
     }
+    for (const [key, entry] of Object.entries(this.state.searchWindows)) {
+      if (!fresh(entry.lastSeen)) delete this.state.searchWindows[key]
+    }
     if (this.state.lastSuccess && now - this.state.lastSuccess.ts > this.taskGapMs) {
       this.state.lastSuccess = null
     }
@@ -1101,6 +1270,13 @@ export class UsageLearningStore {
         .sort((a, b) => b[1].count - a[1].count || b[1].lastSeen.localeCompare(a[1].lastSeen))
         .slice(MAX_TOOLS)
         .forEach(([key]) => delete this.state.failureByTool[key])
+    }
+    const searchWindowEntries = Object.entries(this.state.searchWindows)
+    if (searchWindowEntries.length > MAX_SEARCH_WINDOWS) {
+      searchWindowEntries
+        .sort((a, b) => b[1].lastSeen.localeCompare(a[1].lastSeen))
+        .slice(MAX_SEARCH_WINDOWS)
+        .forEach(([key]) => delete this.state.searchWindows[key])
     }
   }
 
@@ -1257,6 +1433,58 @@ export class UsageLearningStore {
       },
       transitions: this.transitionReport(limit, now),
       failures: this.failureReport(limit),
+      searchOverhead: this.searchOverheadReport(),
+    }
+  }
+
+  private searchOverheadReport(): UsageLearningReport['searchOverhead'] {
+    const entries = Object.entries(this.state.searchWindows)
+      .map(([window, entry]) => ({ window, ...entry }))
+      .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))
+    const sum = (pick: (entry: SearchWindowEntry) => number): number =>
+      entries.reduce((total, entry) => total + pick(entry), 0)
+    const searchCalls = sum((entry) => entry.searchCalls)
+    const describeCalls = sum((entry) => entry.describeCalls)
+    const dispatchCalls = sum((entry) => entry.dispatchCalls)
+    const dispatchSuccesses = sum((entry) => entry.dispatchSuccesses)
+    const searchTokens = sum((entry) => entry.searchTokens)
+    const schemaSavedTokens = sum((entry) => entry.schemaSavedTokens)
+    const hintShown = sum((entry) => entry.hintShown)
+    const pct = (value: number, total: number): number => (total > 0 ? Math.round((value / total) * 1000) / 10 : 0)
+    const ratio = (tokens: number, saved: number): number =>
+      saved > 0 ? Math.round((tokens / saved) * 1000) / 1000 : 0
+    return {
+      measurementOnly: true,
+      note: 'Measurement only: compares tool_search result tokens with estimated schema tokens saved by the gateway profile over the fixed coding profile. It is not ranking input and does not change result order or tools/list.',
+      windows: entries.length,
+      searchCalls,
+      describeCalls,
+      dispatchCalls,
+      dispatchSuccesses,
+      searchTokens,
+      schemaSavedTokens,
+      overheadRatio: ratio(searchTokens, schemaSavedTokens),
+      searchTokensPctOfSaved: pct(searchTokens, schemaSavedTokens),
+      dispatchSuccessPct: pct(dispatchSuccesses, dispatchCalls),
+      hintShown,
+      threshold: {
+        enabled: this.searchHintEnabled,
+        minCalls: this.searchHintMinCalls,
+        tokenRatio: this.searchHintTokenRatio,
+      },
+      byWindow: entries.slice(0, 20).map((entry) => ({
+        window: entry.window,
+        searchCalls: entry.searchCalls,
+        describeCalls: entry.describeCalls,
+        dispatchCalls: entry.dispatchCalls,
+        dispatchSuccesses: entry.dispatchSuccesses,
+        searchTokens: entry.searchTokens,
+        schemaSavedTokens: entry.schemaSavedTokens,
+        overheadRatio: ratio(entry.searchTokens, entry.schemaSavedTokens),
+        searchTokensPctOfSaved: pct(entry.searchTokens, entry.schemaSavedTokens),
+        hintShown: entry.hintShown,
+        lastSeen: entry.lastSeen,
+      })),
     }
   }
 
@@ -1389,7 +1617,8 @@ export class UsageLearningStore {
       Object.keys(state.tools).length === 0 &&
       Object.keys(state.queries).length === 0 &&
       Object.keys(state.transitions).length === 0 &&
-      Object.keys(state.failurePairs).length === 0
+      Object.keys(state.failurePairs).length === 0 &&
+      Object.keys(state.searchWindows).length === 0
     )
   }
 
@@ -1506,6 +1735,12 @@ export class UsageLearningStore {
       if (failureTools.length > 0) {
         state.failureByTool = Object.fromEntries(failureTools.slice(0, Math.floor(failureTools.length / 2)))
       }
+      const searchWindowEntries = Object.entries(state.searchWindows).sort((a, b) =>
+        b[1].lastSeen.localeCompare(a[1].lastSeen)
+      )
+      if (searchWindowEntries.length > 0) {
+        state.searchWindows = Object.fromEntries(searchWindowEntries.slice(0, Math.floor(searchWindowEntries.length / 2)))
+      }
       if (
         keepTools === 0 &&
         keepQueries === 0 &&
@@ -1514,7 +1749,8 @@ export class UsageLearningStore {
         state.pending.length === 0 &&
         Object.keys(state.transitions).length === 0 &&
         Object.keys(state.failurePairs).length === 0 &&
-        Object.keys(state.failureByTool).length === 0
+        Object.keys(state.failureByTool).length === 0 &&
+        Object.keys(state.searchWindows).length === 0
       )
         break
       raw = JSON.stringify(state)

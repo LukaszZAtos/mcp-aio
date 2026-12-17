@@ -257,6 +257,10 @@ export interface Config {
   usageHintMinObservations: number
   usageHintLeadRatio: number
   usageTaskGapMs: number
+  /** R152: numeric tool_search cost hint in _meta.next_step. */
+  usageSearchHint: boolean
+  usageSearchHintMinCalls: number
+  usageSearchHintTokenRatio: number
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
@@ -493,4 +497,9 @@ export const config: Config = {
   usageHintMinObservations: intEnv('AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS', 5),
   usageHintLeadRatio: Number.parseFloat(process.env.AGENT_ENV_USAGE_HINT_LEAD_RATIO ?? '') || 1.5,
   usageTaskGapMs: intEnv('AGENT_ENV_USAGE_TASK_GAP_MS', 5 * 60_000),
+  // R152: search-cost next_step, threshold by numbers only; 0 disables the hint.
+  usageSearchHint: boolEnv('AGENT_ENV_USAGE_SEARCH_HINT', true),
+  usageSearchHintMinCalls: intEnv('AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS', 3),
+  usageSearchHintTokenRatio:
+    Number.parseFloat(process.env.AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO ?? '') || 1,
 }

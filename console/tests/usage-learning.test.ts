@@ -678,6 +678,18 @@ async function testServerWiring(): Promise<void> {
     assert.ok(report.json.topTokenTools.length > 0, 'report must rank tools by result tokens')
     assert.ok(report.json.transitions && Array.isArray(report.json.transitions.pairs), 'report must expose transitions')
     assert.equal(typeof report.json.transitions.hint.estimatedStepsSaved, 'number', 'report must expose estimated saved steps')
+    assert.equal(report.json.searchOverhead?.measurementOnly, true, 'report must expose searchOverhead as a measurement')
+    assert.equal(typeof report.json.searchOverhead?.searchCalls, 'number', 'searchOverhead must report search calls')
+    assert.equal(typeof report.json.searchOverhead?.overheadRatio, 'number', 'searchOverhead must report the ratio')
+    assert.equal(typeof report.json.searchOverhead?.searchTokensPctOfSaved, 'number', 'searchOverhead must report percentages')
+    assert.match(String(report.json.searchOverhead?.note), /not ranking/i, 'searchOverhead note must say it is not ranking')
+
+    const savings = await call('full', 'token_savings_report', { limit: 5 })
+    assert.equal(savings.isError, false, `token_savings_report failed: ${savings.text}`)
+    assert.equal(savings.json.searchOverhead?.measurementOnly, true, 'token_savings_report must expose searchOverhead')
+    assert.equal(typeof savings.json.searchOverhead?.searchCalls, 'number', 'token_savings_report searchOverhead must carry counts')
+    assert.equal(typeof savings.json.searchOverhead?.searchTokensPctOfSaved, 'number', 'token_savings_report searchOverhead must carry percentages')
+    assert.match(String(savings.json.searchOverhead?.note), /not ranking/i, 'token_savings_report searchOverhead note must say it is not ranking')
 
     // R69: errors with hints and failure counters. Run after the never-used
     // check so failed memory_get calls do not make memory_get look used.
@@ -767,6 +779,118 @@ async function testServerWiring(): Promise<void> {
     await stopBackground()
     await rm(home, { recursive: true, force: true })
   }
+}
+
+async function testSearchOverhead(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-search-overhead-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const settings = baseSettings({ searchHint: true, searchHintMinCalls: 3, searchHintTokenRatio: 1 })
+  const store = new UsageLearningStore(join(dir, 'search.json'), settings, { now: () => now })
+  await store.init()
+  const rawSession = 'raw-session-r152-secret'
+  const rawQuery = 'zapisz tajna notatke r152'
+  const cls = usageQueryClass('save a memory note')
+  const entries: SearchableTool[] = [
+    { name: 'alpha_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'beta_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'gamma_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+  ]
+
+  store.recordSearch({ query: rawQuery, classKey: cls, matches: ['memory_set'] })
+  store.recordToolCall({ tool: 'tool_search', resultTokens: 100, sessionId: rawSession })
+  let report = store.report()
+  assert.equal(report.searchOverhead.measurementOnly, true, 'searchOverhead must say it is a measurement')
+  assert.match(report.searchOverhead.note, /not ranking/i, 'searchOverhead must say it is not ranking input')
+  assert.equal(report.searchOverhead.windows, 1, 'one session window must be counted')
+  assert.equal(report.searchOverhead.searchCalls, 1, 'tool_search call must be counted')
+  assert.equal(report.searchOverhead.searchTokens, 100, 'search result tokens must be summed')
+  assert.ok(report.searchOverhead.schemaSavedTokens > 0, 'saved schema tokens must come from profile metrics')
+  assert.equal(typeof report.searchOverhead.overheadRatio, 'number')
+  assert.equal(typeof report.searchOverhead.searchTokensPctOfSaved, 'number')
+  assert.equal(report.searchOverhead.hintShown, 0, 'one search must not show the hint')
+  assert.equal(store.searchOverheadHint({ sessionId: rawSession }), null, 'one search must not produce next_step')
+
+  // A successful tool_dispatch prevents the call-count hint on the same session.
+  store.recordToolCall({ tool: 'tool_dispatch', isError: false, resultTokens: 20, sessionId: rawSession })
+  store.recordToolCall({ tool: 'tool_search', resultTokens: 50, sessionId: rawSession })
+  report = store.report()
+  assert.equal(report.searchOverhead.dispatchCalls, 1, 'tool_dispatch call must be counted')
+  assert.equal(report.searchOverhead.dispatchSuccesses, 1, 'successful tool_dispatch must be counted')
+  assert.equal(report.searchOverhead.dispatchSuccessPct, 100, 'dispatch success percentage must be reported')
+  assert.equal(store.searchOverheadHint({ sessionId: rawSession }), null, 'successful dispatch must prevent the numeric hint')
+
+  // Three searches without a successful dispatch produce one short next_step.
+  const hintSession = 'r152-hint-session'
+  store.recordToolCall({ tool: 'tool_search', resultTokens: 50, sessionId: hintSession })
+  assert.equal(store.searchOverheadHint({ sessionId: hintSession }), null, 'first search must not hint')
+  store.recordToolCall({ tool: 'tool_search', resultTokens: 50, sessionId: hintSession })
+  assert.equal(store.searchOverheadHint({ sessionId: hintSession }), null, 'second search must not hint')
+  store.recordToolCall({ tool: 'tool_search', resultTokens: 50, sessionId: hintSession })
+  const boostBeforeHint = store.rankingProvider()?.boost('memory_set', cls)
+  const orderBeforeHint = searchToolCatalog(entries, {
+    query: 'read report',
+    limit: 8,
+    usage: store.rankingProvider(),
+  }).matches.map((match) => match.name)
+  const hint = store.searchOverheadHint({ sessionId: hintSession })
+  assert.ok(hint, 'third search without dispatch must produce a next_step hint')
+  assert.equal(store.rankingProvider()?.boost('memory_set', cls), boostBeforeHint, 'next_step must not change ranking')
+  const orderAfterHint = searchToolCatalog(entries, {
+    query: 'read report',
+    limit: 8,
+    usage: store.rankingProvider(),
+  }).matches.map((match) => match.name)
+  assert.deepEqual(orderAfterHint, orderBeforeHint, 'next_step must not change tool_search result order')
+  assert.match(hint, /profile=coding/, 'next_step must name a fixed profile')
+  assert.match(hint, /tool_describe/, 'next_step must name tool_describe')
+  report = store.report()
+  assert.equal(report.searchOverhead.hintShown, 1, 'shown next_step hint must be counted')
+  assert.equal(report.searchOverhead.searchCalls, 5, 'all session searches must be summed')
+  assert.equal(report.searchOverhead.windows, 2, 'windows are isolated per session hash')
+  assert.equal(report.searchOverhead.byWindow.every((row: { window: string }) => /^[a-f0-9]{16}$/.test(row.window)), true, 'window keys must be anonymous hashes')
+  const rawWindows = JSON.stringify(store.snapshot().searchWindows)
+  assert.equal(rawWindows.includes(rawQuery), false, 'search windows must not store raw query text')
+  assert.equal(rawWindows.includes(rawSession), false, 'search windows must not store raw session ids')
+  assert.equal(JSON.stringify(report.searchOverhead).includes(rawQuery), false, 'report must not expose raw query text')
+
+  // Persistence keeps the anonymous counters and no raw text.
+  await store.flush()
+  const savedRaw = await readFile(join(dir, 'search.json'), 'utf8')
+  assert.equal(savedRaw.includes(rawSession), false, 'saved store must not contain the raw session id')
+  const reloaded = new UsageLearningStore(join(dir, 'search.json'), settings, { now: () => now })
+  await reloaded.init()
+  assert.equal(reloaded.report().searchOverhead.searchCalls, 5, 'search windows must survive a restart')
+
+  // The token threshold is numeric too: searchTokens > schemaSavedTokens.
+  const tokenStore = new UsageLearningStore(join(dir, 'tokens.json'), baseSettings({ searchHintMinCalls: 99 }), {
+    now: () => now,
+  })
+  await tokenStore.init()
+  tokenStore.recordToolCall({ tool: 'tool_search', resultTokens: 50_000_000, sessionId: 'token-session' })
+  const tokenHint = tokenStore.searchOverheadHint({ sessionId: 'token-session' })
+  assert.ok(tokenHint, 'search tokens above saved schema tokens must produce next_step')
+  assert.match(tokenHint, /exceed saved schema tokens/, 'token threshold hint must name the numeric reason')
+
+  // Hint off keeps counters but emits no next_step; measurement off keeps nothing.
+  const hintOff = new UsageLearningStore(join(dir, 'hint-off.json'), baseSettings({ searchHint: false }), { now: () => now })
+  await hintOff.init()
+  for (let i = 0; i < 3; i += 1) hintOff.recordToolCall({ tool: 'tool_search', resultTokens: 10, sessionId: 'off-session' })
+  assert.equal(hintOff.searchOverheadHint({ sessionId: 'off-session' }), null, 'searchHint=false must not emit next_step')
+  assert.equal(hintOff.report().searchOverhead.searchCalls, 3, 'searchHint=false must keep counters')
+  assert.equal(hintOff.report().searchOverhead.threshold.enabled, false, 'report must show hint threshold disabled')
+
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  for (let i = 0; i < 3; i += 1) disabled.recordToolCall({ tool: 'tool_search', resultTokens: 10, sessionId: 'disabled-session' })
+  assert.equal(disabled.searchOverheadHint({ sessionId: 'disabled-session' }), null, 'disabled measurement must not emit next_step')
+  assert.equal(disabled.report().searchOverhead.searchCalls, 0, 'disabled measurement must not count searches')
+
+  // TTL drops old windows.
+  now += 31 * 24 * 3600_000
+  assert.equal(store.report().searchOverhead.windows, 0, 'search windows must expire after the TTL')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS search overhead: per-session counters, numeric thresholds, no raw queries, off switches and TTL')
 }
 
 async function testCallerScope(): Promise<void> {
@@ -972,6 +1096,7 @@ async function main(): Promise<void> {
   await testNextStepHints()
   await testPersistentNextStep()
   await testPinnedRanking()
+  await testSearchOverhead()
   await testCallerScope()
   await testServerWiring()
   console.log('ALL USAGE LEARNING TESTS PASSED')

@@ -1,4 +1,4 @@
-# Local usage learning (R54, R63, R69, R72, R127)
+# Local usage learning (R54, R63, R69, R72, R127, R152)
 
 The console MCP server learns from its own use and reports where tokens are
 wasted. Everything stays local in `AGENT_ENV_HOME`: nothing is sent to an
@@ -186,6 +186,55 @@ totals do not expire.
 
 The report has no user names, no raw arguments and no raw queries.
 
+## Search cost measurement and `next_step` (R152)
+
+The gateway profile saves schemas, but an agent that calls `tool_search` several
+times without `tool_dispatch` pays for each query and each result. R152 measures
+that cost in the same local store, without a new tool and without storing query
+text in the new counters.
+
+**Anonymous per-session/window counters.** `usage-learning.json` has a bounded
+`searchWindows` map (at most 64 windows, same 30-day TTL and 256 KB byte cap as
+the rest of the store). The key is `sha256(sessionId).slice(0, 16)` (or
+`anonymous` when no session id is available); the raw session id is never
+stored. Each window keeps only numbers:
+
+- `searchCalls`, `describeCalls`, `dispatchCalls` and `dispatchSuccesses`,
+- `searchTokens` (result tokens of `tool_search` calls),
+- `schemaSavedTokens` (estimated schema tokens saved by the gateway profile over
+the fixed `coding` profile, from `resolveMcpProfileSelection`),
+- `hintShown` and `lastSeen`.
+
+No query text, no tool-name rule and no result content is stored in
+`searchWindows`. The existing R54 query outcome fields are unchanged.
+
+**Numeric `next_step` hint.** After a successful `tool_search`, the server adds
+one short string in the MCP result metadata `_meta.next_step` when the numbers
+cross the threshold in that session window:
+
+- at least 3 `tool_search` calls and no successful `tool_dispatch`
+  (`AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS`, default `3`), or
+- `searchTokens > schemaSavedTokens * ratio`
+  (`AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO`, default `1`).
+
+The string names the numeric reason and suggests a fixed profile
+(`?profile=coding` or `?profile=minimal`) or `tool_describe` instead of another
+`tool_search`. The threshold depends only on numbers: there are no rules based
+on tool id, query text or tool name. The text body, `structuredContent`,
+result order and `tools/list` stay unchanged. `AGENT_ENV_USAGE_SEARCH_HINT=0`
+keeps the counters but stops the hint; `AGENT_ENV_USAGE_LEARNING=0` turns both
+the measurement and the hint off.
+
+**Reports.** `usage_learning_report` and `GET /api/usage-learning` include a
+`searchOverhead` block with aggregate and per-window numbers: `searchCalls`,
+`describeCalls`, `dispatchCalls`, `dispatchSuccesses`, `searchTokens`,
+`schemaSavedTokens`, `overheadRatio`, `searchTokensPctOfSaved`,
+`dispatchSuccessPct`, `hintShown` and the `threshold` values. The block has
+`measurementOnly: true` and a `note` that says it is a measurement, not ranking
+input. `token_savings_report` includes the same measurement computed from the
+trace (`searchOverhead`), with counts, tokens, ratios and percentages. Neither
+report block changes `tool_search` ranking or `tools/list`.
+
 ## Where tokens are wasted
 
 The read-only tool `usage_learning_report` (group `traces`, profile `ops` and
@@ -225,6 +274,9 @@ and requires the `traces:read` scope.
 | `AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS` | `5` | Minimum observations for a hinted pair. |
 | `AGENT_ENV_USAGE_HINT_LEAD_RATIO` | `1.5` | The leading pair must be this many times stronger than the next one. |
 | `AGENT_ENV_USAGE_TASK_GAP_MS` | `300000` (5 minutes) | Calls farther apart start a new task. |
+| `AGENT_ENV_USAGE_SEARCH_HINT` | `1` | `0` keeps search-cost counters, stops `_meta.next_step`. |
+| `AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS` | `3` | `tool_search` calls without a successful `tool_dispatch` before `next_step`. |
+| `AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO` | `1` | Hint when `searchTokens > schemaSavedTokens * ratio`. |
 
 ## Proof
 

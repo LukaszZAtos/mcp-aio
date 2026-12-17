@@ -265,7 +265,7 @@ export function registerTraceTools(
     {
       title: 'Show where tokens are wasted and what the server learned',
       description:
-        'Read-only report from local usage learning in AGENT_ENV_HOME: the most expensive tools by result tokens, tool_search queries with zero hits, tools never called, per-tool calls/errors/average result tokens/last use, search outcomes, top tool transitions with hint follow stats, estimated steps saved, failed calls (unknown tool, validation, missing field, wrong type) by tool and kind with top pairs and one English example, ranking weight and pinned tools. No data leaves this machine; AGENT_ENV_USAGE_LEARNING=0 turns learning off.',
+        'Read-only report from local usage learning in AGENT_ENV_HOME: the most expensive tools by result tokens, tool_search queries with zero hits, tools never called, per-tool calls/errors/average result tokens/last use, search outcomes, top tool transitions with hint follow stats, estimated steps saved, failed calls (unknown tool, validation, missing field, wrong type) by tool and kind with top pairs and one English example, ranking weight and pinned tools, and searchOverhead: anonymous per-session/window tool_search/tool_describe/tool_dispatch counts, search result tokens, estimated saved schema tokens, ratios and percentages. searchOverhead is a measurement, not ranking input and not a tool rule. No data leaves this machine; AGENT_ENV_USAGE_LEARNING=0 turns learning off.',
       inputSchema: z.object({
         limit: z.number().int().min(1).max(50).optional().default(10),
       }),
@@ -295,7 +295,7 @@ export function registerTraceTools(
     {
       title: 'Report token cost and savings',
       description:
-        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation. gatewaySavings names gatewayMetaOverheadPerCall and gatewayMetaOverheadTotal only when dispatchMeasured is true (dispatchSamples at least 5); otherwise both are null and dispatchReason says why, while a measured zero means a real zero.',
+        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation. gatewaySavings names gatewayMetaOverheadPerCall and gatewayMetaOverheadTotal only when dispatchMeasured is true (dispatchSamples at least 5); otherwise both are null and dispatchReason says why, while a measured zero means a real zero. searchOverhead reports tool_search/tool_describe/tool_dispatch counts, search result tokens, estimated saved schema tokens, ratios and percentages from the trace; it is a measurement, not ranking input.',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
         limit: z.number().int().min(1).max(50).optional().default(10),

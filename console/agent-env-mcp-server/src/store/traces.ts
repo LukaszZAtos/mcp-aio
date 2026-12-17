@@ -117,6 +117,20 @@ export interface TokenSavingsReport {
     estimatedSavingPerTaskTokens: number
     topFullTools: Array<{ tool: string; calls: number; tokens: number }>
   }
+  /** R152: tool_search cost versus saved schema tokens; measurement, not ranking. */
+  searchOverhead: {
+    measurementOnly: true
+    note: string
+    searchCalls: number
+    describeCalls: number
+    dispatchCalls: number
+    dispatchSuccesses: number
+    searchTokens: number
+    schemaSavedTokens: number
+    overheadRatio: number
+    searchTokensPctOfSaved: number
+    dispatchSuccessPct: number
+  }
   recommendation: {
     id: 'switch_full_to_gateway' | 'trim_top_tool_output'
     title: string
@@ -499,6 +513,39 @@ export class TraceStore {
     const estimatedSavingPct = projectedFullTokens > 0 ? Number(((estimatedSavingTokens / projectedFullTokens) * 100).toFixed(1)) : 0
     const estimatedSavingPerTaskTokens = tasks > 0 ? Math.round(estimatedSavingTokens / tasks) : 0
 
+    // R152: search overhead from the trace. Counts and tokens only; this is a
+    // measurement and never changes ranking, result order or tools/list.
+    const fixedSelection = resolveMcpProfileSelection({ profile: 'coding' })
+    const fixedSchemaTokensPerTask =
+      fixedSelection.measuredSchemaTokensPerTurn ?? fixedSelection.estimatedSchemaTokensPerTurn
+    const savedSchemaPerSession = Math.max(0, Math.round(fixedSchemaTokensPerTask - gatewaySchemaTokensPerTask))
+    const searchEvents = visible.filter((e) => e.tool === 'tool_search')
+    const describeEvents = visible.filter((e) => e.tool === 'tool_describe')
+    const dispatchEvents = visible.filter((e) => e.tool === 'tool_dispatch')
+    const searchCalls = searchEvents.length
+    const describeCalls = describeEvents.length
+    const dispatchCalls = dispatchEvents.length
+    const dispatchSuccesses = dispatchEvents.filter(
+      (e) => e.status !== 'error' && e.meta?.failure !== true,
+    ).length
+    const searchTokens = sumResultTokens(searchEvents)
+    const searchSessions = new Set(searchEvents.map((e) => e.sessionId)).size
+    const schemaSavedTokens = savedSchemaPerSession * searchSessions
+    const pct = (part: number, total: number): number => (total > 0 ? Math.round((part / total) * 1000) / 10 : 0)
+    const searchOverhead: TokenSavingsReport['searchOverhead'] = {
+      measurementOnly: true,
+      note: 'Measurement only: compares tool_search result tokens with estimated schema tokens saved by the gateway profile over the fixed coding profile. It is not ranking input and does not change result order or tools/list.',
+      searchCalls,
+      describeCalls,
+      dispatchCalls,
+      dispatchSuccesses,
+      searchTokens,
+      schemaSavedTokens,
+      overheadRatio: schemaSavedTokens > 0 ? Math.round((searchTokens / schemaSavedTokens) * 1000) / 1000 : 0,
+      searchTokensPctOfSaved: pct(searchTokens, schemaSavedTokens),
+      dispatchSuccessPct: pct(dispatchSuccesses, dispatchCalls),
+    }
+
     let recommendation: TokenSavingsReport['recommendation'] = null
     if (tasks > 0 && estimatedSavingTokens > 0) {
       recommendation = {
@@ -540,6 +587,7 @@ export class TraceStore {
       },
       topTools: allTopTools.slice(0, limit),
       topProfiles,
+      searchOverhead,
       gatewaySavings: {
         tasks,
         calls,

@@ -88,7 +88,7 @@ included.
   doctor host tests used `127.0.0.1:9`, which is `EACCES` for a non-root
   runner (Node 20/22/24, `Packed tarball`, `Documentation claims`); the Hermes
   card had a line wrap inside `--auth header`, and the proof cited
-  `hosts/README.md` relative to the proof directory; the `Server memory load`
+  `console/docs/hosts/README.md` relative to the proof directory; the `Server memory load`
   gate was also red (`growthFinalVs100Pct=16.50`, limit 15) and was not
   retried or changed.
 - `55e50e2` (fix commit): free unprivileged ports in the Hermes/JSON host

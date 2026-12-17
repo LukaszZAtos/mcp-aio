@@ -191,8 +191,9 @@ async function main(): Promise<void> {
     const call = async (
       name: string,
       args: Record<string, unknown>,
-    ): Promise<{ isError: boolean; text: string; json: Record<string, any> }> => {
-      const headers: Record<string, string> = {}
+      extraHeaders: Record<string, string> = {},
+    ): Promise<{ isError: boolean; text: string; json: Record<string, any>; meta?: Record<string, any> }> => {
+      const headers: Record<string, string> = { ...extraHeaders }
       if (typeof args.group === 'string') headers['Mcp-Param-Group'] = args.group
       if (typeof args.tool === 'string') headers['Mcp-Param-Tool'] = args.tool
       const response = await rpc('tools/call', { name, arguments: args }, name, headers)
@@ -200,6 +201,7 @@ async function main(): Promise<void> {
       const result = (response.payload.result ?? {}) as {
         isError?: boolean
         content?: Array<{ type?: string; text?: string }>
+        _meta?: Record<string, any>
       }
       const text = (result.content ?? [])
         .map((item) => (item?.type === 'text' ? item.text ?? '' : ''))
@@ -210,7 +212,7 @@ async function main(): Promise<void> {
       } catch {
         json = {}
       }
-      return { isError: Boolean(result.isError), text, json }
+      return { isError: Boolean(result.isError), text, json, meta: result._meta }
     }
 
     // 1. The gateway exposes exactly four meta-tools and submit_feedback.
@@ -317,6 +319,47 @@ async function main(): Promise<void> {
     assert.equal(typeof fallbackPayload.nearestCategory.id, 'string')
     assert.equal(typeof fallbackPayload.nearestCategory.category, 'string')
     assert.ok(fallbackPayload.nearestCategory.tools.length > 0)
+
+    // 5b. R152: three searches without a successful dispatch add a numeric next_step in _meta;
+    // one search plus a successful dispatch does not. Ranking and tools/list stay unchanged.
+    const cleanSession = { 'X-MCP-Session-Id': 'r152-clean-session' }
+    const cleanSearch = await call('tool_search', { query: 'zapisz notatkę do pamięci', limit: 5 }, cleanSession)
+    assert.equal(cleanSearch.isError, false, cleanSearch.text)
+    assert.equal(cleanSearch.meta?.next_step, undefined, 'one search must not add next_step')
+    const cleanDispatch = await call(
+      'tool_dispatch',
+      { tool: 'memory_set', args: { key: 'r152/hint', value: 'ok' } },
+      cleanSession,
+    )
+    assert.equal(cleanDispatch.isError, false, cleanDispatch.text)
+    const cleanSecond = await call('tool_search', { query: 'zapisz notatkę do pamięci', limit: 5 }, cleanSession)
+    assert.equal(cleanSecond.isError, false, cleanSecond.text)
+    assert.equal(cleanSecond.meta?.next_step, undefined, 'a successful dispatch must prevent the numeric hint')
+
+    const hintSession = { 'X-MCP-Session-Id': 'r152-hint-session' }
+    const ranks: string[][] = []
+    let hinted: { meta?: Record<string, any>; json: Record<string, any> } | null = null
+    for (let i = 0; i < 3; i += 1) {
+      const searchRun = await call(
+        'tool_search',
+        { query: 'zapisz notatkę do pamięci o konwencji commitów', limit: 5 },
+        hintSession,
+      )
+      assert.equal(searchRun.isError, false, searchRun.text)
+      ranks.push((searchRun.json.matches ?? []).map((match: { name: string }) => match.name))
+      if (i < 2) assert.equal(searchRun.meta?.next_step, undefined, 'hint must wait for the numeric threshold')
+      else hinted = searchRun
+    }
+    assert.ok(hinted?.meta?.next_step, 'three searches without dispatch must add next_step to _meta')
+    assert.match(String(hinted?.meta?.next_step), /profile=coding|tool_describe/)
+    assert.equal(ranks[2]?.length, ranks[1]?.length, 'next_step must not change the number of tool_search hits')
+    assert.equal(ranks[2]?.[0], ranks[1]?.[0], 'next_step must not move the top tool_search hit')
+    assert.equal('next_step' in (hinted?.json ?? {}), false, 'next_step must stay in _meta, not in the JSON body')
+    const listedAfterHint = await rpc('tools/list')
+    const namesAfterHint = (((listedAfterHint.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? [])
+      .map((tool) => tool.name)
+      .sort()
+    assert.deepEqual(namesAfterHint, toolNames, 'next_step must not change tools/list')
 
     // 6. Unknown tool in dispatch fails with a hint that names the closest tools.
     const unknownTool = await call('tool_dispatch', { tool: 'memory_st', args: {} })

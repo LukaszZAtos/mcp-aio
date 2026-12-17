@@ -312,7 +312,7 @@ export function wrapToolHandlerWithTracing(
 
         // R54: count every real call locally; nested dispatch calls resolve the
         // pending tool_search outcome with the inner tool name.
-        usage?.recordToolCall({ tool: name, isError, resultTokens })
+        usage?.recordToolCall({ tool: name, isError, resultTokens, sessionId: currentSessionId })
 
         const event = traces.record({
           sessionId: currentSessionId,
@@ -379,6 +379,19 @@ export function wrapToolHandlerWithTracing(
         if (nextHint && finalResult) {
           finalResult = attachNextLikelyHint(finalResult, nextHint) as Record<string, unknown>
         }
+        // R152: after a successful tool_search, attach one short numeric
+        // next_step when search cost crosses the configured threshold. The
+        // body, structuredContent, result order and tools/list stay unchanged.
+        if (name === 'tool_search' && !isError && finalResult) {
+          const searchNextStep = usage?.searchOverheadHint({ sessionId: currentSessionId, now: ended })
+          if (searchNextStep) {
+            const existingMeta =
+              finalResult._meta && typeof finalResult._meta === 'object' && !Array.isArray(finalResult._meta)
+                ? (finalResult._meta as Record<string, unknown>)
+                : {}
+            finalResult = { ...finalResult, _meta: { ...existingMeta, next_step: searchNextStep } }
+          }
+        }
         return finalResult
       } catch (error) {
         const durationMs = Date.now() - started
@@ -409,7 +422,7 @@ export function wrapToolHandlerWithTracing(
             meta.tokenBudgetWarning = true
           }
         }
-        usage?.recordToolCall({ tool: name, isError: true, resultTokens })
+        usage?.recordToolCall({ tool: name, isError: true, resultTokens, sessionId: currentSessionId })
         usage?.nextStep({ tool: name, isError: true, showHint: false })
         const event = traces.record({
           sessionId: currentSessionId,
