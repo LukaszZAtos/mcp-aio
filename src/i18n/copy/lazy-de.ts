@@ -1042,7 +1042,7 @@ export const lazyDe: LazyCopy = {
     },
     stepsTitle: 'Drei Schritte',
     steps: [
-      { title: 'Agent verbinden lassen', body: 'Weisen Sie den Agenten auf https://mcp.zielu.uk/mcp?profile=gateway hin. Er liest die instructions aus initialize und den Verbindungsblock in /server-card und nutzt dann OAuth 2.1 mit DCR/CIMD. Mit einem Checkout erkennt setup den Host und plant den Eintrag.' },
+      { title: 'Agent verbinden lassen', body: 'Weisen Sie den Agenten auf https://mcp.zielu.uk/mcp?profile=gateway hin. Er liest die instructions aus initialize, den Verbindungsblock in /server-card und die Anleitung in /.well-known/mcp-setup.json und nutzt dann OAuth 2.1 mit DCR/CIMD. Mit einem Checkout erkennt setup den Host und plant den Eintrag.' },
       { title: 'Im Browser bestätigen', body: 'OAuth öffnet die Konsolen-Anmeldung und die Zustimmungsseite; drücken Sie Approve. Nur als Fallback ein aenv_-Token mit dem Bereich mcp:call in der Konsole erstellen (Agenten / Token oder POST /api/tokens), in AENV_TOKEN halten (oder in ~/.hermes/.env für Hermes Agent) und nie in einer Konfigurationsdatei speichern.' },
       { title: 'tools/list prüfen und suchen', body: 'Führen Sie doctor --host <id> aus oder rufen Sie tools/list auf; eine Gateway-Antwort trägt X-MCP-Profile: gateway und X-MCP-Tool-Count. Rufen Sie zuerst tool_search auf; ändern Sie ?profile=gateway nur dann auf coding (40 Werkzeuge) oder full, wenn eine Aufgabe mehr braucht.' },
     ],
@@ -1050,6 +1050,7 @@ export const lazyDe: LazyCopy = {
       title: 'Ohne Konfiguration: Der Agent verbindet sich selbst',
       badge: 'Selbst-Setup',
       body: 'Der Server sagt dem Agenten beim ersten Kontakt, wie er sich verbindet, deshalb müssen Sie Konfigurationen nicht von Hand bearbeiten. Standard ist OAuth 2.1; der Agent erledigt Discovery und Host-Setup, und Sie bestätigen nur im Browser, wenn die Zustimmungsseite erscheint.',
+      recipe: 'Der Agent kann /.well-known/mcp-setup.json ohne Token abrufen: Das Dokument liefert die Verbindungsanleitung mit MCP-Endpunkt, OAuth-2.1-Metadaten, Bereich mcp:call, Profil und nächsten Schritten.',
       agentTitle: 'Was der Agent selbst tut',
       agentSteps: [
         'Liest die Erstverbindungs-Anleitung aus den instructions von initialize, aus /server-card und /.well-known/ai-catalog.json: Profil gateway, OAuth 2.1 mit DCR/CIMD und tool_search vor jeder Werkzeugsuche.',

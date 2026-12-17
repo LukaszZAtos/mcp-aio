@@ -78,7 +78,8 @@ samym adresem, który koperta 401 `authorizationDenial` podaje w
 (`agentenv://setup`, `agentenv://manual`) i `next` z krokami dla agenta. Nie ma
 listy narzędzi, sekretów ani nazw hostów; kolejne `GET`-y są identyczne.
 Kontrakt HTTP jest ten sam co karty i katalogu: `Accept`/`406`, `ETag`/`304`,
-`Cache-Control: public, max-age=3600`, CORS i `OPTIONS 204`.
+`Cache-Control: public, max-age=3600`, CORS i `OPTIONS 204`. Podgląd z
+terminala: `curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`.
 
 Ten sam przepis (z bazą `APP_URL` albo `AGENT_ENV_DEPLOY_URL`) zwraca zasób
 `agentenv://setup` przez `resources/read` bez sieci; jest wpisany w

@@ -5,6 +5,20 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Setup recipe link in the zero-config section (R154)
+
+The `#zero-config` block in `#start` now names `GET /.well-known/mcp-setup.json`
+(R144): one sentence in all six languages says the agent can fetch it without a
+token to learn the connection recipe (`version`, `server`, `headers`, `auth`
+with OAuth 2.1 and scope `mcp:call`, `profile`, `resources`, `next`; no tool
+list, secrets or host names). The first `#start` step also names it next to
+`/server-card`. A fourth copyable block shows
+`curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`; the same line is in
+`console/docs/self-setup.md`. No new image, no hero or gallery change, no
+budget increase. Tests extend `console/tests/site-start-data.test.ts`. Version
+stays 0.1.72, 378 tools in 52 groups; proof in
+`console/docs/proof/r154-setup-recipe-on-site.md`, no publish, tag or force push.
+
 ### Search-cost measurement and numeric next_step for `tool_search` (R152, L6)
 
 `console/agent-env-mcp-server/src/store/usage-learning.ts` adds anonymous

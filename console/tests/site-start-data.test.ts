@@ -113,6 +113,12 @@ const ZERO_CONFIG_EXPECTED: Array<[string, string, string, string[]]> = [
       'hermes mcp test mcp-aio',
     ],
   ],
+  [
+    'setup-json',
+    '.well-known/mcp-setup.json',
+    'console/docs/self-setup.md',
+    ['curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json'],
+  ],
 ]
 const OAUTH_TITLES: Record<string, string> = {
   en: 'OAuth 2.1 login: DCR and CIMD',
@@ -275,6 +281,7 @@ async function main(): Promise<void> {
   const zeroDocs: Record<string, string> = {
     'console/docs/hosts/README.md': await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8'),
     'console/docs/hosts/hermes.md': hermesDoc,
+    'console/docs/self-setup.md': await readFile(join(root, 'console', 'docs', 'self-setup.md'), 'utf8'),
   }
   for (const block of ZERO_CONFIG_BLOCKS) {
     const doc = zeroDocs[block.doc]!
@@ -285,7 +292,7 @@ async function main(): Promise<void> {
     }
     assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(block.code), `R141 ${block.id} has no token value`)
   }
-  const selfSetupDoc = await readFile(join(root, 'console', 'docs', 'self-setup.md'), 'utf8')
+  const selfSetupDoc = zeroDocs['console/docs/self-setup.md']!
   for (const marker of [
     'instructions',
     'server/discover',
@@ -299,10 +306,27 @@ async function main(): Promise<void> {
   ]) {
     assert.ok(selfSetupDoc.includes(marker), `self-setup.md documents ${marker}`)
   }
-  assert.ok(
-    !ZERO_CONFIG_BLOCKS.some((block) => block.code.includes('mcp-setup.json')),
-    'R141 does not promise /.well-known/mcp-setup.json (only in the R132 research plan)',
+  // R154: the public setup recipe (R144) is now promised and shown as a fourth block.
+  const recipeBlock = ZERO_CONFIG_BLOCKS.find((block) => block.id === 'setup-json')
+  assert.ok(recipeBlock, 'R154 zero-config has a copyable setup recipe block')
+  assert.equal(recipeBlock!.code, 'curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json')
+  assert.ok(!/Authorization|aenv_|token=/i.test(recipeBlock!.code), 'R154 recipe fetch needs no token')
+  const recipeSource = await readFile(
+    join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'setup-recipe.ts'),
+    'utf8',
   )
+  for (const marker of [
+    'no timestamps, no secrets',
+    'tool list and no host names',
+    'version: 1',
+    'scope: \'mcp:call\'',
+    'adminByDefault: false',
+    'resources:',
+    'next:',
+    'OAuth 2.1',
+  ]) {
+    assert.ok(recipeSource.includes(marker), `R154 setup-recipe.ts contains ${marker}`)
+  }
 
   // OAuth 2.1 / CIMD facts come from the repository docs and server source.
   const oauthDocs = {
@@ -734,6 +758,8 @@ async function main(): Promise<void> {
     'id="zero-config"',
     'data-start-zero-config',
     'data-zero-config-step',
+    'data-zero-config-recipe',
+    'z.recipe',
     'data-zero-config-human',
     'data-zero-config-block=',
     'ZERO_CONFIG_BLOCKS.map',
@@ -807,6 +833,7 @@ async function main(): Promise<void> {
       'blockAria:',
       'readmeLabel:',
       'https://mcp.zielu.uk/mcp?profile=gateway',
+      '/.well-known/mcp-setup.json',
       'mcp:call',
       'POST /api/tokens',
       'POST /oauth/register',
@@ -841,6 +868,7 @@ async function main(): Promise<void> {
     const zeroBlock = copy.slice(zeroStart, zeroEnd)
     assert.ok(zeroBlock.includes(`title: '${ZERO_CONFIG_TITLES[lang]}'`), `${lang} zero-config title is localized`)
     for (const marker of [
+      'recipe:',
       'agentTitle:',
       'agentSteps: [',
       'humanTitle:',
@@ -869,7 +897,10 @@ async function main(): Promise<void> {
     }
     assert.ok(!zeroBlock.includes('npx'), `${lang} zero-config copy does not promise npx`)
     assert.ok(!zeroBlock.includes('scope="mcp:call"'), `${lang} zero-config copy leaves R140 out`)
-    assert.ok(!zeroBlock.includes('mcp-setup.json'), `${lang} zero-config copy does not promise an unshipped endpoint`)
+    assert.ok(zeroBlock.includes('/.well-known/mcp-setup.json'), `${lang} zero-config copy names the R144 setup recipe`)
+    const recipeLine = zeroBlock.slice(zeroBlock.indexOf('recipe:'), zeroBlock.indexOf('humanTitle:'))
+    assert.ok(recipeLine.includes('/.well-known/mcp-setup.json'), `${lang} recipe sentence names the endpoint`)
+    assert.ok(!/admin/i.test(recipeLine), `${lang} recipe sentence does not promise admin access`)
     if (lang !== 'pl') {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(zeroBlock), `${lang} zero-config copy has no Polish diacritics`)
       assert.ok(!copy.includes(OAUTH_TITLES.pl), `${lang} start copy has no Polish OAuth title`)
@@ -945,12 +976,18 @@ async function main(): Promise<void> {
     assert.equal(zeroSection!.getAttribute('id'), 'zero-config', `${lang}: zero-config anchor exists`)
     const zeroText = zeroSection!.textContent ?? ''
     assert.ok(zeroText.includes(ZERO_CONFIG_TITLES[lang]!), `${lang}: zero-config title is localized`)
+    const recipeNote = zeroSection!.querySelector('[data-zero-config-recipe]') as HTMLElement | null
+    assert.ok(recipeNote, `${lang}: zero-config setup recipe sentence renders`)
+    assert.ok((recipeNote!.textContent ?? '').includes('/.well-known/mcp-setup.json'), `${lang}: recipe sentence names the endpoint`)
+    assert.ok(!/admin/i.test(recipeNote!.textContent ?? ''), `${lang}: recipe sentence does not promise admin access`)
     for (const marker of [
       'setup',
       'doctor',
       'instructions',
       '/server-card',
       '/.well-known/ai-catalog.json',
+      '/.well-known/mcp-setup.json',
+      'curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json',
       'next_step',
       'tool_search',
       'submit_feedback',
@@ -968,7 +1005,7 @@ async function main(): Promise<void> {
     assert.equal(zeroSection!.querySelectorAll('[data-zero-config-step]').length, 3, `${lang}: three agent steps`)
     assert.ok(zeroSection!.querySelector('[data-zero-config-human]'), `${lang}: human approval note renders`)
     const zeroPres = Array.from(zeroSection!.querySelectorAll('[data-zero-config-block] pre')) as HTMLPreElement[]
-    assert.equal(zeroPres.length, ZERO_CONFIG_BLOCKS.length, `${lang}: three zero-config command blocks`)
+    assert.equal(zeroPres.length, ZERO_CONFIG_BLOCKS.length, `${lang}: four zero-config command blocks`)
     for (const [index, pre] of zeroPres.entries()) {
       const expected = ZERO_CONFIG_BLOCKS[index]!
       assert.equal(pre.textContent, expected.code, `${lang}: zero-config ${expected.id} renders exact command`)
@@ -1266,7 +1303,7 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: R141 zero-config block with 3 documented command blocks in 6 languages plus 4 host cards, 6 blocks matching docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 4 host cards, 6 blocks matching docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {

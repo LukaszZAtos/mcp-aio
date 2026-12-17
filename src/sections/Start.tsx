@@ -34,6 +34,7 @@ export function Start() {
               <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{z.badge}</p>
             </div>
             <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{z.body}</p>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted" data-zero-config-recipe>{z.recipe}</p>
             <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
               <div className="min-w-0">
                 <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{z.agentTitle}</h4>

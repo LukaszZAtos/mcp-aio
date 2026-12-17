@@ -1067,7 +1067,7 @@ export const lazyEn = {
     },
     stepsTitle: 'Three steps',
     steps: [
-      { title: 'Let the agent connect', body: 'Point the agent at https://mcp.zielu.uk/mcp?profile=gateway. It reads the instructions from initialize and the connection block in /server-card, then uses OAuth 2.1 with DCR/CIMD. With a checkout, setup detects the host and plans the entry.' },
+      { title: 'Let the agent connect', body: 'Point the agent at https://mcp.zielu.uk/mcp?profile=gateway. It reads the instructions from initialize, the connection block in /server-card and the recipe in /.well-known/mcp-setup.json, then uses OAuth 2.1 with DCR/CIMD. With a checkout, setup detects the host and plans the entry.' },
       { title: 'Approve in the browser', body: 'OAuth opens the console sign-in and consent page; press Approve. Only as a fallback, create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens), keep it in AENV_TOKEN (or ~/.hermes/.env for Hermes Agent), and never in a config file.' },
       { title: 'Check tools/list and search', body: 'Run doctor --host <id> or call tools/list; a gateway response carries X-MCP-Profile: gateway and X-MCP-Tool-Count. Call tool_search first; change ?profile=gateway to coding (40 tools) or full only when a task needs more.' },
     ],
@@ -1075,6 +1075,7 @@ export const lazyEn = {
       title: 'Zero configuration: the agent connects itself',
       badge: 'Self-setup',
       body: 'The server tells the agent how to connect on first contact, so you do not edit configs by hand. OAuth 2.1 is the default; the agent handles discovery and host setup, and you only approve in the browser when the consent page opens.',
+      recipe: 'The agent can fetch /.well-known/mcp-setup.json without a token: it returns the connection recipe with the MCP endpoint, OAuth 2.1 metadata, scope mcp:call, the profile and next steps.',
       agentTitle: 'What the agent does on its own',
       agentSteps: [
         'Reads the first-connection recipe from initialize instructions, /server-card and /.well-known/ai-catalog.json: profile gateway, OAuth 2.1 with DCR/CIMD, and tool_search before any tool lookup.',

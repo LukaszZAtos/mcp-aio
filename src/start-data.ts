@@ -28,8 +28,9 @@ export type ZeroConfigBlock = {
 
 /*
   Zero-config commands for the agent, copied from console/docs/hosts/README.md,
-  console/docs/hosts/hermes.md and console/docs/doctor.md. The npm package is
-  not published, so every block uses a checkout or Docker path; no npx.
+  console/docs/hosts/hermes.md, console/docs/doctor.md and
+  console/docs/self-setup.md. The npm package is not published, so every block
+  uses a checkout or Docker path; no npx. R154 adds the token-free setup recipe.
 */
 export const ZERO_CONFIG_BLOCKS: ZeroConfigBlock[] = [
   {
@@ -59,6 +60,12 @@ export const ZERO_CONFIG_BLOCKS: ZeroConfigBlock[] = [
       `hermes mcp add mcp-aio --url ${START_ENDPOINT}`,
       'hermes mcp test mcp-aio',
     ].join('\n'),
+  },
+  {
+    id: 'setup-json',
+    file: '.well-known/mcp-setup.json',
+    doc: 'console/docs/self-setup.md',
+    code: 'curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json',
   },
 ]
 

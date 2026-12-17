@@ -1050,7 +1050,7 @@ export const lazyUk: LazyCopy = {
     },
     stepsTitle: 'Три кроки',
     steps: [
-      { title: 'Дозвольте агенту підключитися', body: 'Вкажіть агенту https://mcp.zielu.uk/mcp?profile=gateway. Він читає instructions з initialize і блок підключення в /server-card, потім використовує OAuth 2.1 з DCR/CIMD. У репозиторії setup визначає хост і планує запис.' },
+      { title: 'Дозвольте агенту підключитися', body: 'Вкажіть агенту https://mcp.zielu.uk/mcp?profile=gateway. Він читає instructions з initialize, блок підключення в /server-card і рецепт у /.well-known/mcp-setup.json, потім використовує OAuth 2.1 з DCR/CIMD. У репозиторії setup визначає хост і планує запис.' },
       { title: 'Підтвердьте в браузері', body: 'OAuth відкриває вхід у консоль і сторінку згоди; натисніть Approve. Лише як запасний варіант створіть токен aenv_ з областю mcp:call у консолі (Агенти / Токени або POST /api/tokens), тримайте його в AENV_TOKEN (або ~/.hermes/.env для Hermes Agent) і ніколи у файлі конфігурації.' },
       { title: 'Перевірте tools/list і шукайте', body: 'Запустіть doctor --host <id> або викличте tools/list; відповідь gateway містить X-MCP-Profile: gateway і X-MCP-Tool-Count. Спершу викликайте tool_search; змініть ?profile=gateway на coding (40 інструментів) або full лише тоді, коли завданню потрібно більше.' },
     ],
@@ -1058,6 +1058,7 @@ export const lazyUk: LazyCopy = {
       title: 'Без налаштування: агент підключається сам',
       badge: 'Самопідключення',
       body: 'Сервер уже під час першого контакту каже агенту, як підключитися, тож ви не редагуєте конфігурацію вручну. Типово працює OAuth 2.1; агент сам знаходить метадані й налаштовує хост, а ви лише підтверджуєте в браузері, коли відкриється сторінка згоди.',
+      recipe: 'Агент може отримати /.well-known/mcp-setup.json без токена: документ повертає рецепт підключення з адресою MCP, метаданими OAuth 2.1, областю mcp:call, профілем і наступними кроками.',
       agentTitle: 'Що агент робить сам',
       agentSteps: [
         'Читає рецепт першого з’єднання з instructions у initialize, з /server-card і /.well-known/ai-catalog.json: профіль gateway, OAuth 2.1 з DCR/CIMD і tool_search перед пошуком інструментів.',

@@ -1050,7 +1050,7 @@ export const lazyPl: LazyCopy = {
     },
     stepsTitle: 'Trzy kroki',
     steps: [
-      { title: 'Pozwól agentowi się podłączyć', body: 'Wskaż agentowi https://mcp.zielu.uk/mcp?profile=gateway. Czyta instructions z initialize i blok połączenia w /server-card, potem korzysta z OAuth 2.1 z DCR/CIMD. W repozytorium setup wykrywa hosta i planuje wpis.' },
+      { title: 'Pozwól agentowi się podłączyć', body: 'Wskaż agentowi https://mcp.zielu.uk/mcp?profile=gateway. Czyta instructions z initialize, blok połączenia w /server-card i przepis w /.well-known/mcp-setup.json, potem korzysta z OAuth 2.1 z DCR/CIMD. W repozytorium setup wykrywa hosta i planuje wpis.' },
       { title: 'Zatwierdź w przeglądarce', body: 'OAuth otwiera logowanie do konsoli i stronę zgody; naciśnij Zatwierdź. Tylko jako fallback utwórz token aenv_ z zakresem mcp:call w konsoli (Agenci / Tokeny albo POST /api/tokens), trzymaj go w AENV_TOKEN (lub ~/.hermes/.env dla Hermes Agent) i nigdy w pliku konfiguracji.' },
       { title: 'Sprawdź tools/list i szukaj', body: 'Uruchom doctor --host <id> albo wywołaj tools/list; odpowiedź gateway niesie X-MCP-Profile: gateway i X-MCP-Tool-Count. Najpierw wołaj tool_search; zmień ?profile=gateway na coding (40 narzędzi) albo full tylko wtedy, gdy zadanie potrzebuje więcej.' },
     ],
@@ -1058,6 +1058,7 @@ export const lazyPl: LazyCopy = {
       title: 'Zero konfiguracji: agent łączy się sam',
       badge: 'Samodzielna konfiguracja',
       body: 'Serwer mówi agentowi, jak się podłączyć, już przy pierwszym kontakcie, więc nie musisz ręcznie edytować konfiguracji. Domyślnie działa OAuth 2.1; agent sam znajduje metadane i konfiguruje hosta, a Ty tylko zatwierdzasz w przeglądarce, gdy otworzy się strona zgody.',
+      recipe: 'Agent może pobrać /.well-known/mcp-setup.json bez tokenu: dokument zwraca przepis połączenia z adresem MCP, metadanymi OAuth 2.1, zakresem mcp:call, profilem i kolejnymi krokami.',
       agentTitle: 'Co agent robi sam',
       agentSteps: [
         'Czyta przepis pierwszego połączenia z instructions w initialize, z /server-card i /.well-known/ai-catalog.json: profil gateway, OAuth 2.1 z DCR/CIMD i tool_search przed szukaniem narzędzi.',
