@@ -947,6 +947,8 @@ export const en: Record<keyof typeof pl, string> = {
   'feedback.filteredEmpty.title': 'No feedback matches these filters',
   'feedback.filteredEmpty.help': 'Change the filters or clear them to see all feedback.',
   'feedback.live.count': 'Showing {shown} of {total} feedback reports.',
+  'feedback.summary.filteredScope': 'Counts and report totals reflect the active type/tool filter and selected time range.',
+  'feedback.summary.rangeScope': 'Counts and report totals cover all feedback in the selected time range.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> goal: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lines, {3} chars)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} calls, p95 {3} ms, errors {4}%',

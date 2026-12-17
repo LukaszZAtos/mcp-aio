@@ -5,6 +5,21 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Feedback counter scope note (R99)
+
+Added a short localized caption under the **Feedback summary** heading in
+`?view=feedback`: with a `type` or `tool` filter it says that counts and report
+totals reflect the active type/tool filter and selected time range; without
+those filters it says counts and totals cover all feedback in the selected time
+range (including when only `range` is set). No API changes. Added 2 catalog keys
+(`feedback.summary.filteredScope`, `feedback.summary.rangeScope`) in EN, PL, DE,
+ES, FR and UK, bringing the catalog to 7200 keys; no new hardcoded UI text.
+`console/tests/feedback-view.test.ts` checks the caption with filters, without
+filters, after clearing filters, in the filtered-empty state and after
+`popstate`. Refreshed proof screenshots include
+`feedback-filtered-en-1440.png` and `feedback-popstate-pl-1440.png`; version
+stays 0.1.72.
+
 ### Feedback filtered counters and popstate sync (R95)
 
 `GET /api/feedback` now computes `counts.byType` and `counts.byTool` from the

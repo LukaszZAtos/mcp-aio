@@ -185,6 +185,10 @@ It requests `GET /api/feedback?limit=50` with the `traces:read` scope and render
 - a separate readable **No feedback matches these filters** state with a
   **Clear filters** button when a filtered request is empty, while the original
   empty/loading/error states stay unchanged;
+- a short scope caption under **Feedback summary** (`feedback.summary.filteredScope`
+  with a `type`/`tool` filter, `feedback.summary.rangeScope` without them, even
+  when only `range` is selected) explaining that counts and report totals follow
+  the active filter and time range;
 - accessible labels, keyboard-operable controls, one `aria-live` status region
   for count updates and localized filter options in all six languages;
 - a **Show more** button that sends the API's opaque `nextCursor` as `cursor`
@@ -207,9 +211,10 @@ Only `id`, `ts`, `type`, `tool` and the shortened `message` are kept for display
 Raw `feedback.jsonl` lines, agent/session identifiers, extra fields and secrets
 are never shown. The route is registered in the sidebar, command palette, width
 proof (`scripts/i18n-widths.mts`) and axe scan (`scripts/axe-scan.mts`); the
-i18n gate covers the view source and catalog keys. The browser proof (96 axe
-scans across the active-filter and post-popstate states, 72 width measurements
-and refreshed screenshots) is in `console/docs/proof/feedback-a11y.md`.
+i18n gate covers the view source and catalog keys. The browser proof (144 axe
+scans across the unfiltered, active-filter and post-popstate states, 96 width
+measurements and refreshed screenshots) is in
+`console/docs/proof/feedback-a11y.md`.
 
 ## Tests
 
@@ -230,6 +235,6 @@ defaults omitted), filter request paths with cursor, route registration, all
 six catalogs for the new keys, and the real view in jsdom for the full list,
 cursor paging, filter changes (query, cursor reset, URL, server counters in the
 view, single `aria-live` region), show more with filters, URL-initialized
-filters, `popstate` via `history.back()`, filtered empty state with clear
-filters, empty state, disabled/403 state, missing endpoint, invalid data and
-retry.
+filters, the scope caption with filters, without filters and after `popstate`,
+`popstate` via `history.back()`, filtered empty state with clear filters, empty
+state, disabled/403 state, missing endpoint, invalid data and retry.

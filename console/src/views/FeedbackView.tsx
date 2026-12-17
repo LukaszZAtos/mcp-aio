@@ -498,6 +498,11 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <h3 id="feedback-summary-heading" className="text-sm font-semibold text-ink">
               {__t('feedback.summary.title')}
             </h3>
+            <p id="feedback-scope-note" className="mt-1 text-xs text-muted-ink">
+              {filters.type !== null || filters.tool !== null
+                ? __t('feedback.summary.filteredScope')
+                : __t('feedback.summary.rangeScope')}
+            </p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="min-w-0 border border-line bg-raised p-3">
                 <dt className="text-xs text-muted-ink">{__t('feedback.summary.totalLabel')}</dt>

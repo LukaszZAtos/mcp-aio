@@ -1,0 +1,4 @@
+{
+  "feedback.summary.filteredScope": "Les compteurs et le total des retours correspondent au filtre actif de type/d’outil et à la période sélectionnée.",
+  "feedback.summary.rangeScope": "Les compteurs et le total des retours couvrent tous les retours de la période sélectionnée."
+}

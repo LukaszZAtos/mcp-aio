@@ -948,6 +948,8 @@ export const fr: Record<keyof typeof pl, string> = {
   'feedback.filteredEmpty.title': 'Aucun retour pour ces filtres',
   'feedback.filteredEmpty.help': 'Modifiez les filtres ou effacez-les pour voir tous les retours.',
   'feedback.live.count': 'Retours visibles : {shown} sur {total}.',
+  'feedback.summary.filteredScope': 'Les compteurs et le total des retours correspondent au filtre actif de type/d’outil et à la période sélectionnée.',
+  'feedback.summary.rangeScope': 'Les compteurs et le total des retours couvrent tous les retours de la période sélectionnée.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objectif : {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} lignes, {3} car.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} appels, p95 {3} ms, erreurs {4} %',

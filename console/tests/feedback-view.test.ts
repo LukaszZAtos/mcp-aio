@@ -248,6 +248,8 @@ const feedbackKeys = [
   'feedback.summary.generatedLabel',
   'feedback.summary.unknown',
   'feedback.summary.shown',
+  'feedback.summary.filteredScope',
+  'feedback.summary.rangeScope',
   'feedback.counts.byType',
   'feedback.counts.byTool',
   'feedback.counts.toolsNone',
@@ -616,6 +618,12 @@ try {
   assert.ok(toolOptionValues.includes('tool_search'), 'tool options come from the response')
   assert.ok(!toolOptionValues.includes('unspecified'), 'the unspecified bucket is not a selectable tool')
   assert.ok(text.includes('Initial missing capability'), 'initial unfiltered list is shown')
+  const scopeNote = filterMount.container.querySelector('#feedback-scope-note')?.textContent ?? ''
+  assert.ok(
+    scopeNote.includes('Counts and report totals cover all feedback in the selected time range.'),
+    'unfiltered scope note describes all feedback in the range',
+  )
+  assert.ok(!scopeNote.includes('active type/tool filter'), 'unfiltered scope note does not mention type/tool filter')
   const liveBefore = filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
   assert.ok(liveBefore.includes('Showing 2 of 12'), 'live region announces visible and total counts')
 
@@ -628,6 +636,12 @@ try {
   text = filterMount.container.textContent ?? ''
   assert.ok(text.includes('Filtered bug feedback'), 'filtered response is shown')
   assert.ok(!text.includes('Initial missing capability'), 'filter change replaces the list')
+  const filteredScopeNote = filterMount.container.querySelector('#feedback-scope-note')?.textContent ?? ''
+  assert.ok(
+    filteredScopeNote.includes('Counts and report totals reflect the active type/tool filter and selected time range.'),
+    'filtered scope note mentions the active type/tool filter and range',
+  )
+  assert.ok(!filteredScopeNote.includes('cover all feedback'), 'filtered scope note is not the unfiltered copy')
   assert.ok(
     (filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').includes('Showing 1 of 2'),
     'live region updates after filtering',
@@ -722,6 +736,12 @@ try {
   text = filteredEmptyMount.container.textContent ?? ''
   assert.ok(text.includes('No feedback matches these filters'), 'filtered empty title is visible')
   assert.ok(text.includes('Change the filters or clear them'), 'filtered empty help is visible')
+  assert.ok(
+    (filteredEmptyMount.container.querySelector('#feedback-scope-note')?.textContent ?? '').includes(
+      'Counts and report totals reflect the active type/tool filter and selected time range.',
+    ),
+    'filtered empty state keeps the filtered scope note',
+  )
   assert.ok(!text.includes('No feedback yet'), 'generic empty copy is not used for filtered empty state')
   assert.ok(filteredEmptyMount.container.querySelector('#feedback-filtered-empty-heading'), 'filtered empty heading is addressable')
   const clearInEmpty = Array.from(filteredEmptyMount.container.querySelectorAll('section button')).find((button) =>
@@ -740,6 +760,12 @@ try {
   text = filteredEmptyMount.container.textContent ?? ''
   assert.ok(text.includes('Recovered after clear'), 'clearing filters restores the list')
   assert.ok(!text.includes('No feedback matches these filters'), 'filtered empty message disappears after clear')
+  assert.ok(
+    (filteredEmptyMount.container.querySelector('#feedback-scope-note')?.textContent ?? '').includes(
+      'Counts and report totals cover all feedback in the selected time range.',
+    ),
+    'clearing filters switches the scope note back to all feedback in range',
+  )
   await act(async () => filteredEmptyMount.root.unmount())
 
   // R95: history.back() (popstate) reads filters from the URL and reloads.
@@ -784,6 +810,12 @@ try {
   text = popMount.container.textContent ?? ''
   assert.ok(text.includes('Back to range only'), 'popstate replaces the list with the URL filter result')
   assert.ok(!text.includes('Filtered bug feedback'), 'stale filtered rows leave after popstate')
+  const popScopeNote = popMount.container.querySelector('#feedback-scope-note')?.textContent ?? ''
+  assert.ok(
+    popScopeNote.includes('Counts and report totals cover all feedback in the selected time range.'),
+    'popstate without type/tool shows the range-wide scope note even with a range filter',
+  )
+  assert.ok(!popScopeNote.includes('active type/tool filter'), 'popstate scope note has no stale type/tool filter copy')
   assert.equal(popMount.container.querySelectorAll('[aria-live]').length, 1, 'popstate keeps a single live region')
   await act(async () => popMount.root.unmount())
   dynamicFetch = null
@@ -798,4 +830,4 @@ try {
   globalThis.fetch = originalFetch
 }
 
-console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, popstate, URL state, route and i18n catalog OK')
+console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, scope note, popstate, URL state, route and i18n catalog OK')

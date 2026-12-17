@@ -948,6 +948,8 @@ export const es: Record<keyof typeof pl, string> = {
   'feedback.filteredEmpty.title': 'No hay comentarios para estos filtros',
   'feedback.filteredEmpty.help': 'Cambia los filtros o bórralos para ver todos los comentarios.',
   'feedback.live.count': 'Comentarios visibles: {shown} de {total}.',
+  'feedback.summary.filteredScope': 'Los recuentos y el total de comentarios corresponden al filtro activo de tipo/herramienta y al periodo seleccionado.',
+  'feedback.summary.rangeScope': 'Los recuentos y el total de comentarios cubren todos los comentarios del periodo seleccionado.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',

@@ -945,6 +945,8 @@ export const pl = {
   'feedback.filteredEmpty.title': 'Brak zgłoszeń dla tych filtrów',
   'feedback.filteredEmpty.help': 'Zmień filtry albo wyczyść je, aby zobaczyć wszystkie zgłoszenia.',
   'feedback.live.count': 'Widocznych zgłoszeń: {shown} z {total}.',
+  'feedback.summary.filteredScope': 'Liczby i liczba zgłoszeń dotyczą aktywnego filtra typu/narzędzia i wybranego zakresu czasu.',
+  'feedback.summary.rangeScope': 'Liczby i liczba zgłoszeń dotyczą wszystkich zgłoszeń w wybranym zakresie czasu.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> cel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} linii, {3} zn.)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} wywołań, p95 {3} ms, błędy {4}%',

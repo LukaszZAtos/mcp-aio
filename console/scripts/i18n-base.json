@@ -4718,5 +4718,15 @@
     "key": "feedback.live.count",
     "pl": "Widocznych zgłoszeń: {shown} z {total}.",
     "en": "Showing {shown} of {total} feedback reports."
+  },
+  {
+    "key": "feedback.summary.filteredScope",
+    "pl": "Liczby i liczba zgłoszeń dotyczą aktywnego filtra typu/narzędzia i wybranego zakresu czasu.",
+    "en": "Counts and report totals reflect the active type/tool filter and selected time range."
+  },
+  {
+    "key": "feedback.summary.rangeScope",
+    "pl": "Liczby i liczba zgłoszeń dotyczą wszystkich zgłoszeń w wybranym zakresie czasu.",
+    "en": "Counts and report totals cover all feedback in the selected time range."
   }
 ]

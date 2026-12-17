@@ -948,6 +948,8 @@ export const de: Record<keyof typeof pl, string> = {
   'feedback.filteredEmpty.title': 'Keine Rückmeldungen für diese Filter',
   'feedback.filteredEmpty.help': 'Ändern Sie die Filter oder setzen Sie sie zurück, um alle Rückmeldungen zu sehen.',
   'feedback.live.count': 'Angezeigte Rückmeldungen: {shown} von {total}.',
+  'feedback.summary.filteredScope': 'Zähler und Gesamtzahl der Meldungen entsprechen dem aktiven Typ-/Werkzeugfilter und dem gewählten Zeitraum.',
+  'feedback.summary.rangeScope': 'Zähler und Gesamtzahl der Meldungen umfassen alle Meldungen im gewählten Zeitraum.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> Ziel: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} Zeilen, {3} Zeichen)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} Aufrufe, p95 {3} ms, Fehler {4} %',
