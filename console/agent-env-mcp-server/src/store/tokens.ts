@@ -180,6 +180,7 @@ export class TokenStore {
     defaultSessionId?: string | null
     agentId?: string | null
     expiresInDays?: number | null
+    expiresAt?: string | null
   }): Promise<{ record: TokenPublicRecord; token: string }> {
     const role = input.role ?? 'agent'
     const defaultScopes: Scope[] =
@@ -212,8 +213,10 @@ export class TokenStore {
     const rawToken = `aenv_${randomBytes(24).toString('base64url')}`
     const prefix = rawToken.slice(0, 12)
     const now = new Date()
-    const expiresAt =
-      input.expiresInDays && input.expiresInDays > 0
+    const explicitExpiry = input.expiresAt ? Date.parse(input.expiresAt) : NaN
+    const expiresAt = Number.isFinite(explicitExpiry)
+      ? new Date(explicitExpiry).toISOString()
+      : input.expiresInDays && input.expiresInDays > 0
         ? new Date(now.getTime() + input.expiresInDays * 86_400_000).toISOString()
         : null
 

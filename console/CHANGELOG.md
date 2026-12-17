@@ -92,6 +92,50 @@ agent REST flow. Docs updated: operator runbook section 32 (denials, codes and
 out-of-band flow) and section 38 (OAuth/security), README paragraph and env
 table, and this entry. Version stays 0.1.72; tools (378/52) and ranking are
 unchanged. Fresh `dependency-scan.md` from `security:scan` is included.
+### Enterprise-Managed Authorization: ID-JAG token exchange (R115)
+
+Added L1 phase 2 from round 12: optional OAuth 2.1 Enterprise-Managed
+Authorization, disabled by default (`AGENT_ENV_OAUTH_IDJAG_ENABLED=0`). When
+enabled, `POST /token` accepts an ID-JAG issued by a configured trusted IdP
+through RFC 8693 `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`
+with `subject_token` and `subject_token_type=urn:ietf:params:oauth:token-type:id-jag`,
+and through the Enterprise-Managed Authorization profile's
+`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` with `assertion`. The
+request authenticates a public client registered by DCR or CIMD. The server
+checks only asymmetric signatures (`RS256`/`ES256`; `none` and `HS*` are
+refused) against the issuer JWKS, requires `kid`, `iss` from
+`AGENT_ENV_OAUTH_IDJAG_ISSUERS`, matching `aud` (default: resource issuer),
+`exp`/`nbf`/`iat` with `AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS`, required
+`jti` and `sub`, and a single-use `jti` recorded under the shared
+`oauth-state.json` lock with TTL, cap 2000 and the state file still under
+1 MB. JWKS comes from `AGENT_ENV_OAUTH_IDJAG_JWKS_URL` (one URL or
+`issuer=url` pairs) or `<issuer>/.well-known/jwks.json`, fetched over HTTPS
+with the same no-redirect, DNS-pinned, private/loopback/link-local/cloud-
+metadata blocked, timeout, size and TTL/LRU cache rules as CIMD. Scope claims
+map only to existing `mcp:call`, `mcp:write` and console scopes (including
+`console:<scope>` and `console:*`; `admin` is refused); an unknown scope
+rejects the token and the issued scope is the intersection of the mapping and
+the requested `scope`. Issued tokens are ordinary `TokenStore` records
+(`aenv_...`, label `idjag:<client_name>`) with TTL capped by both
+`AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS` (default 3600) and the JWT `exp`, so
+they appear in the console token list and revoke via `DELETE /api/tokens/:id`
+without changes. Every exchange, accepted or rejected, writes an existing
+trace event `oauth_idjag` with `iss`, `sub`, a 16-hex `jti` hash, mapped
+scopes and result, without the token, signature or secrets. Errors stay
+generic (`invalid_grant`/`invalid_request`/`invalid_client`); when disabled
+both grants return `unsupported_grant_type` and no ID-JAG metadata is
+advertised. Discovery adds the two grant types and
+`authorization_grant_profiles_supported: ["urn:ietf:params:oauth:grant-profile:id-jag"]`
+only while enabled. `console/tests/oauth-discovery.test.ts` (same file, no new
+suite, still 88 suites) covers a valid RS256 flow with a narrow token and
+tool call, ES256, scope mapping/narrowing, unknown `iss`, bad `aud`, expired,
+`nbf`/`iat` in the future, bad signature, `none`/HS256, replay, unknown scope,
+missing fields, disabled IdP, JWKS SSRF (loopback, link-local, metadata,
+redirect, HTTP), cache/TTL, token list and revocation, audit without secrets,
+and DCR/CIMD beside ID-JAG. Docs are in `console/docs/operator-runbook.md`
+section 38, `console/docs/hosts/README.md`, `console/README.md` and this
+changelog. Version stays 0.1.72; no new tool in `tools/list` (378/52, gateway
+2,443 tokens), ranking unchanged, no publish or tag.
 
 ### Paid tool preflight: price, limit, one-time consent and 402 as payment_required (R116, L5)
 

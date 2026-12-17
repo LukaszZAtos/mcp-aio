@@ -6,6 +6,22 @@ import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-server/src/store/schema.js'
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
 import { cimdCachePolicy, cimdEnabled, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
+import {
+  IDJAG_ACCESS_TOKEN_TYPE,
+  IDJAG_GRANT_PROFILE,
+  IDJAG_GRANT_TYPE,
+  IDJAG_GRANT_TYPE_JWT_BEARER,
+  IDJAG_TOKEN_TYPE,
+  IdjagError,
+  IdjagVerifier,
+  idjagAudience,
+  idjagClockSkewSeconds,
+  idjagEnabled,
+  idjagTokenTtlSeconds,
+  narrowIdjagScopes,
+  parseRequestedIdjagScopes,
+  type IdjagAuditInfo,
+} from './oauth-idjag.js'
 
 /**
  * OAuth 2.1 authorization server for the MCP endpoint.
@@ -82,6 +98,7 @@ interface OAuthState {
   codes: Record<string, AuthorizationCode>
   sessions: Record<string, PersistedSession>
   rateBuckets: Record<string, RateBucket>
+  idjagReplay: Record<string, number>
 }
 
 export interface OAuthResult {
@@ -97,11 +114,22 @@ export interface OAuthSession {
   token: string
 }
 
+export interface IdjagAuditEvent {
+  result: 'ok' | 'rejected'
+  reason?: string
+  iss?: string
+  sub?: string
+  jti?: string
+  scopes?: Scope[]
+  clientId?: string
+}
+
 export interface OAuthServiceOptions {
   home: string
   maxClients: number
   verifyOperatorCredential: (credential: string) => Promise<{ label: string; role: string } | null>
-  issueToken: (input: { label: string; scopes: Scope[] }) => Promise<{ token: string; record: { expiresAt: string | null } }>
+  issueToken: (input: { label: string; scopes: Scope[]; expiresAt?: string }) => Promise<{ token: string; record: { expiresAt: string | null } }>
+  audit?: (event: IdjagAuditEvent) => Promise<void> | void
   now?: () => number
 }
 
@@ -113,6 +141,7 @@ const MAX_PENDING = 200
 const MAX_CODES = 500
 const MAX_SESSIONS = 200
 const MAX_RATE_BUCKETS = 2_000
+const MAX_IDJAG_REPLAY = 2_000
 /** Max serialized size of oauth-state.json; oldest entries are dropped first. */
 const MAX_STATE_BYTES = 1_000_000
 const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
@@ -233,6 +262,7 @@ function emptyState(now: number): OAuthState {
     codes: {},
     sessions: {},
     rateBuckets: {},
+    idjagReplay: {},
   }
 }
 
@@ -332,11 +362,13 @@ export class OAuthService {
   private readonly stateFile: string
   private readonly lockDir: string
   private readonly cimdCache = new Map<string, { client: OAuthClient; expiresAt: number }>()
+  private readonly idjagVerifier: IdjagVerifier
 
   constructor(private readonly options: OAuthServiceOptions) {
     this.clientsFile = join(options.home, 'oauth-clients.json')
     this.stateFile = join(options.home, 'oauth-state.json')
     this.lockDir = join(dirname(this.clientsFile), '.locks')
+    this.idjagVerifier = new IdjagVerifier(() => this.now())
   }
 
   private now(): number {
@@ -356,10 +388,14 @@ export class OAuthService {
     for (const [key, bucket] of Object.entries(state.rateBuckets)) {
       if (!bucket || bucket.resetAt <= now) delete state.rateBuckets[key]
     }
+    for (const [key, expiresAt] of Object.entries(state.idjagReplay)) {
+      if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.idjagReplay[key]
+    }
     trimRecord(state.pending, MAX_PENDING, (value) => value.expiresAt)
     trimRecord(state.codes, MAX_CODES, (value) => value.expiresAt)
     trimRecord(state.sessions, MAX_SESSIONS, (value) => value.expiresAt)
     trimRecord(state.rateBuckets, MAX_RATE_BUCKETS, (value) => value.resetAt)
+    trimRecord(state.idjagReplay, MAX_IDJAG_REPLAY, (value) => value)
   }
 
   private async readState(): Promise<OAuthState> {
@@ -399,6 +435,11 @@ export class OAuthService {
             if (bucket) state.rateBuckets[key] = bucket
           }
         }
+        if (isRecord(parsed.idjagReplay)) {
+          for (const [key, item] of Object.entries(parsed.idjagReplay)) {
+            if (typeof item === 'number' && Number.isFinite(item)) state.idjagReplay[key] = item
+          }
+        }
       }
     }
     this.sanitizeState(state, now)
@@ -411,12 +452,13 @@ export class OAuthService {
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
-    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets'; key: string; age: number }
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay'; key: string; age: number }
     const candidates: Drop[] = []
     for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.sessions)) candidates.push({ category: 'sessions', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.rateBuckets)) candidates.push({ category: 'rateBuckets', key, age: value.resetAt })
+    for (const [key, value] of Object.entries(state.idjagReplay)) candidates.push({ category: 'idjagReplay', key, age: value })
     candidates.sort((a, b) => a.age - b.age)
     let index = 0
     while (Buffer.byteLength(text, 'utf8') > MAX_STATE_BYTES && index < candidates.length) {
@@ -475,6 +517,7 @@ export class OAuthService {
 
   authorizationServerMetadata(baseUrl: string): Record<string, unknown> {
     const base = stripTrailingSlash(baseUrl)
+    const idjag = idjagEnabled()
     return {
       issuer: base,
       authorization_endpoint: `${base}/authorize`,
@@ -483,7 +526,8 @@ export class OAuthService {
       client_id_metadata_document_supported: cimdEnabled(),
       scopes_supported: [...MCP_SCOPES],
       response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code'],
+      grant_types_supported: ['authorization_code', ...(idjag ? [IDJAG_GRANT_TYPE, IDJAG_GRANT_TYPE_JWT_BEARER] : [])],
+      ...(idjag ? { authorization_grant_profiles_supported: [IDJAG_GRANT_PROFILE] } : {}),
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
       oauth_supported: true,
@@ -968,7 +1012,7 @@ ${adminWarning}
     return this.redirectWith(pending.redirectUri, { code, state: pending.state })
   }
 
-  async exchangeToken(input: { body: Record<string, unknown>; clientKey: string }): Promise<OAuthResult> {
+  async exchangeToken(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string }): Promise<OAuthResult> {
     const rate = await this.allow('token', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
@@ -978,6 +1022,12 @@ ${adminWarning}
       json: { error, error_description: description },
     })
     const grantType = typeof input.body.grant_type === 'string' ? input.body.grant_type : ''
+    if (grantType === IDJAG_GRANT_TYPE || grantType === IDJAG_GRANT_TYPE_JWT_BEARER) {
+      if (!idjagEnabled()) {
+        return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
+      }
+      return this.exchangeIdjagToken(input, grantType, invalid, noStore)
+    }
     if (grantType !== 'authorization_code') {
       return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
     }
@@ -1029,6 +1079,149 @@ ${adminWarning}
         access_token: issued.token,
         token_type: 'Bearer',
         scope: consumed.code.scopes.join(' '),
+        ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
+      },
+    }
+  }
+
+  private async exchangeIdjagToken(
+    input: { body: Record<string, unknown>; baseUrl?: string },
+    grantType: string,
+    invalid: (error: string, description: string, status?: number) => OAuthResult,
+    noStore: Record<string, string>,
+  ): Promise<OAuthResult> {
+    const body = input.body
+    const info: IdjagAuditInfo = {}
+    let mappedScopes: Scope[] = []
+    let clientIdForAudit: string | undefined
+    const audit = async (event: IdjagAuditEvent): Promise<void> => {
+      try {
+        const { jti, ...rest } = event
+        await this.options.audit?.({
+          ...rest,
+          ...(event.iss ? { iss: event.iss.slice(0, 256) } : {}),
+          ...(event.sub ? { sub: event.sub.slice(0, 256) } : {}),
+          ...(jti ? { jti: sha256(jti).slice(0, 16) } : {}),
+          ...(event.scopes ? { scopes: [...event.scopes] } : {}),
+        })
+      } catch {
+        // Auditing must never change the OAuth response.
+      }
+    }
+    const reject = async (
+      error: 'invalid_grant' | 'invalid_request' | 'invalid_client',
+      reason: string,
+      description: string,
+    ): Promise<OAuthResult> => {
+      await audit({ result: 'rejected', reason, ...info, scopes: info.scopes ?? mappedScopes, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
+      return invalid(error, description)
+    }
+
+    const isTokenExchange = grantType === IDJAG_GRANT_TYPE
+    if (isTokenExchange) {
+      if (body.subject_token_type !== IDJAG_TOKEN_TYPE) {
+        return reject('invalid_request', 'invalid_request', 'The token exchange request is invalid.')
+      }
+      if (body.requested_token_type !== undefined && body.requested_token_type !== IDJAG_ACCESS_TOKEN_TYPE) {
+        return reject('invalid_request', 'invalid_request', 'The token exchange request is invalid.')
+      }
+    }
+    const rawToken = isTokenExchange
+      ? typeof body.subject_token === 'string'
+        ? body.subject_token
+        : ''
+      : typeof body.assertion === 'string'
+        ? body.assertion
+        : ''
+    if (!rawToken) return reject('invalid_request', 'invalid_request', 'The token exchange request is invalid.')
+
+    const clientId = typeof body.client_id === 'string' ? body.client_id : ''
+    const client = clientId ? await this.findClient(clientId) : null
+    if (!client) {
+      return reject('invalid_client', 'invalid_client', 'The client_id is unknown or its metadata is not valid.')
+    }
+    clientIdForAudit = clientId
+
+    const base = stripTrailingSlash(input.baseUrl ?? '')
+    const expectedAudience = idjagAudience(base)
+    if (!expectedAudience) return reject('invalid_grant', 'audience_not_configured', 'The ID-JAG assertion is invalid, expired or not trusted.')
+    const expectedResource = base ? `${base}/mcp` : ''
+    if (body.resource !== undefined) {
+      if (typeof body.resource !== 'string' || (expectedResource && body.resource !== expectedResource)) {
+        return reject('invalid_request', 'invalid_request', 'The token exchange request is invalid.')
+      }
+    }
+    const requestedScopes = parseRequestedIdjagScopes(body.scope)
+    if (requestedScopes === 'invalid') {
+      return reject('invalid_request', 'invalid_request', 'The token exchange request is invalid.')
+    }
+
+    let validated
+    try {
+      validated = await this.idjagVerifier.validate(rawToken, { audience: expectedAudience })
+    } catch (error) {
+      if (error instanceof IdjagError && error.info) Object.assign(info, error.info)
+      return reject('invalid_grant', error instanceof IdjagError ? error.reason : 'invalid_assertion', 'The ID-JAG assertion is invalid, expired or not trusted.')
+    }
+    Object.assign(info, {
+      iss: validated.iss,
+      sub: validated.sub,
+      jti: validated.jti,
+      scopes: validated.scopes,
+    })
+    mappedScopes = validated.scopes
+    if (validated.clientId !== undefined && validated.clientId !== clientId) {
+      return reject('invalid_grant', 'client_mismatch', 'The ID-JAG assertion is invalid, expired or not trusted.')
+    }
+    if (validated.resource !== undefined && validated.resource !== expectedResource) {
+      return reject('invalid_grant', 'resource_mismatch', 'The ID-JAG assertion is invalid, expired or not trusted.')
+    }
+
+    const granted = narrowIdjagScopes(validated.scopes, requestedScopes)
+    if (!granted) {
+      return reject('invalid_grant', 'scope_not_granted', 'The requested scope is not allowed by the ID-JAG assertion.')
+    }
+
+    const now = this.now()
+    const expiresAtMs = Math.min(validated.exp * 1000, now + idjagTokenTtlSeconds() * 1000)
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= now) {
+      return reject('invalid_grant', 'expired', 'The ID-JAG assertion is invalid, expired or not trusted.')
+    }
+    const replayKey = sha256(`${validated.iss}\n${validated.jti}`)
+    const replayUntil = validated.exp * 1000 + idjagClockSkewSeconds() * 1000 + 1_000
+    const accepted = await this.withState((state, stateNow) => {
+      const existing = state.idjagReplay[replayKey]
+      if (existing !== undefined && existing > stateNow) return false
+      state.idjagReplay[replayKey] = Math.max(stateNow, replayUntil)
+      return true
+    })
+    if (!accepted) {
+      return reject('invalid_grant', 'replay', 'The ID-JAG assertion has already been used.')
+    }
+
+    let issued: { token: string; record: { expiresAt: string | null } }
+    try {
+      issued = await this.options.issueToken({
+        label: `idjag:${client.client_name}`.slice(0, 80),
+        scopes: granted,
+        expiresAt: new Date(expiresAtMs).toISOString(),
+      })
+    } catch (error) {
+      await audit({ result: 'rejected', reason: 'issuance_failed', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
+      throw error
+    }
+    const expiresIn = issued.record.expiresAt
+      ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
+      : undefined
+    await audit({ result: 'ok', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
+    return {
+      status: 200,
+      headers: noStore,
+      json: {
+        ...(isTokenExchange ? { issued_token_type: IDJAG_ACCESS_TOKEN_TYPE } : {}),
+        access_token: issued.token,
+        token_type: 'Bearer',
+        scope: granted.join(' '),
         ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
       },
     }

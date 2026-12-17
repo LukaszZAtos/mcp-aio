@@ -825,9 +825,29 @@ export async function createMcpAioApp(
       }
       return null
     },
-    issueToken: async ({ label, scopes }) => {
-      const created = await stores.tokens.create({ label, role: 'agent', scopes })
+    issueToken: async ({ label, scopes, expiresAt }) => {
+      const created = await stores.tokens.create({ label, role: 'agent', scopes, ...(expiresAt ? { expiresAt } : {}) })
       return { token: created.token, record: { expiresAt: created.record.expiresAt } }
+    },
+    audit: async (event) => {
+      stores.traces.record({
+        sessionId: 'oauth-idjag',
+        agent: 'oauth',
+        kind: 'custom',
+        tool: 'oauth_idjag',
+        status: event.result === 'ok' ? 'ok' : 'error',
+        ...(event.reason ? { error: event.reason.slice(0, 200) } : {}),
+        meta: {
+          result: event.result,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.iss ? { iss: event.iss } : {}),
+          ...(event.sub ? { sub: event.sub } : {}),
+          ...(event.jti ? { jti: event.jti } : {}),
+          ...(event.scopes ? { scopes: event.scopes } : {}),
+          ...(event.clientId ? { clientId: event.clientId } : {}),
+        },
+      })
+      await stores.traces.waitForPending()
     },
   })
 
@@ -1196,7 +1216,10 @@ export async function createMcpAioApp(
   })
   app.post('/token', oauthFormMiddleware, async (req, res) => {
     try {
-      sendOAuthResult(res, await oauthService.exchangeToken({ body: oauthFormBody(req), clientKey: oauthClientKey(req) }))
+      sendOAuthResult(
+        res,
+        await oauthService.exchangeToken({ body: oauthFormBody(req), clientKey: oauthClientKey(req), baseUrl: requestBaseUrl(req) }),
+      )
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }

@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign as cryptoSign, type KeyObject } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import { join } from 'node:path'
@@ -1333,8 +1333,370 @@ async function runCimdSuite(): Promise<void> {
   }
 }
 
+function b64urlJson(value: unknown): string {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+}
+
+function signJwt(
+  alg: 'RS256' | 'ES256' | 'HS256' | 'none',
+  key: KeyObject | string,
+  header: Record<string, unknown>,
+  payload: Record<string, unknown>,
+): string {
+  const signingInput = `${b64urlJson({ ...header, alg, typ: 'JWT' })}.${b64urlJson(payload)}`
+  const data = Buffer.from(signingInput, 'utf8')
+  let signature: Buffer
+  if (alg === 'RS256') signature = cryptoSign('RSA-SHA256', data, key as KeyObject)
+  else if (alg === 'ES256') signature = cryptoSign('sha256', data, { key: key as KeyObject, dsaEncoding: 'ieee-p1363' })
+  else if (alg === 'HS256') signature = createHmac('sha256', key as string).update(data).digest()
+  else signature = Buffer.alloc(0)
+  return `${signingInput}.${signature.toString('base64url')}`
+}
+
+async function runIdjagSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-idjag-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ISSUERS',
+    'AGENT_ENV_OAUTH_IDJAG_AUDIENCE',
+    'AGENT_ENV_OAUTH_IDJAG_JWKS_URL',
+    'AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS',
+    'AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS',
+    'AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS',
+    'AGENT_ENV_OAUTH_IDJAG_CACHE_MAX_ENTRIES',
+    'AGENT_ENV_OAUTH_IDJAG_TIMEOUT_MS',
+    'AGENT_ENV_OAUTH_IDJAG_MAX_BYTES',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  const signedTokens: string[] = []
+  try {
+    for (const key of envKeys) delete process.env[key]
+    const issuer = 'https://idp.example'
+    const passcode = 'idjag-suite-passcode'
+    const adminSession = await claimOn(base, passcode)
+    const client = await registerOn(base, 'ID-JAG Test Client', ['https://idjag.example/cb'])
+    const clientId = client.client_id
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const otherRsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const rsaJwk = { ...(rsa.publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'rsa-1', use: 'sig', alg: 'RS256' }
+    const ecJwk = { ...(ec.publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'ec-1', use: 'sig', alg: 'ES256' }
+    metadata.routes.set('/jwks.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ keys: [rsaJwk, ecJwk] }))
+    })
+    metadata.routes.set('/jwks-cache.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ keys: [rsaJwk, ecJwk] }))
+    })
+    metadata.routes.set('/jwks-expire.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ keys: [rsaJwk, ecJwk] }))
+    })
+    metadata.routes.set('/redirect-jwks', (_req, res) => {
+      res.statusCode = 302
+      res.setHeader('Location', `${metadata.base}/jwks.json`)
+      res.end()
+    })
+    metadata.routes.set('/cimd.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          client_id: `${metadata.base}/cimd.json`,
+          client_name: 'CIMD Beside ID-JAG',
+          redirect_uris: ['https://cimd.example/cb'],
+          grant_types: ['authorization_code'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        }),
+      )
+    })
+    const nowSec = () => Math.floor(Date.now() / 1000)
+    const makeToken = (
+      alg: 'RS256' | 'ES256' | 'HS256' | 'none',
+      key: KeyObject | string,
+      overrides: Record<string, unknown> = {},
+      headerOverrides: Record<string, unknown> = {},
+    ): { token: string; payload: Record<string, unknown> } => {
+      const payload: Record<string, unknown> = {
+        iss: issuer,
+        sub: 'user-123',
+        aud: base,
+        jti: `jti-${randomBytes(6).toString('hex')}`,
+        iat: nowSec(),
+        exp: nowSec() + 300,
+        scope: 'mcp:call',
+        ...overrides,
+      }
+      const kid = alg === 'ES256' ? 'ec-1' : 'rsa-1'
+      const token = signJwt(alg, key, { kid, ...headerOverrides }, payload)
+      signedTokens.push(token)
+      return { token, payload }
+    }
+    const exchangeIdjag = async (
+      token: string,
+      overrides: Record<string, string> = {},
+      mode: 'exchange' | 'jwt-bearer' = 'exchange',
+    ) => {
+      const body: Record<string, string> =
+        mode === 'exchange'
+          ? {
+              grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+              subject_token: token,
+              subject_token_type: 'urn:ietf:params:oauth:token-type:id-jag',
+              client_id: clientId,
+              ...overrides,
+            }
+          : {
+              grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+              assertion: token,
+              client_id: clientId,
+              ...overrides,
+            }
+      return exchange(base, body)
+    }
+    const expectError = async (res: Response, expected: string, label: string) => {
+      assert.equal(res.status, 400, `${label} must be 400`)
+      const body = (await res.json()) as { error?: string; error_description?: string }
+      assert.equal(body.error, expected, `${label} error code`)
+      assert.ok(!String(body.error_description).includes('127.0.0.1'), `${label} must not leak addresses`)
+      assert.ok(!String(body.error_description).includes('idp.example'), `${label} must not leak issuer`)
+    }
+
+    // Disabled by default: the old metadata and unsupported_grant_type behaviour stay.
+    const disabledMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.deepEqual(disabledMeta.grant_types_supported, ['authorization_code'])
+    assert.equal(disabledMeta.authorization_grant_profiles_supported, undefined)
+    const disabledToken = makeToken('RS256', rsa.privateKey)
+    await expectError(await exchangeIdjag(disabledToken.token), 'unsupported_grant_type', 'ID-JAG disabled')
+
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ISSUERS = issuer
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks.json`
+    const enabledMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(enabledMeta.client_id_metadata_document_supported, true, 'CIMD metadata stays enabled beside ID-JAG')
+    assert.ok(enabledMeta.grant_types_supported.includes('urn:ietf:params:oauth:grant-type:token-exchange'))
+    assert.ok(enabledMeta.grant_types_supported.includes('urn:ietf:params:oauth:grant-type:jwt-bearer'))
+    assert.deepEqual(enabledMeta.authorization_grant_profiles_supported, ['urn:ietf:params:oauth:grant-profile:id-jag'])
+
+    // SSRF defaults: HTTPS-only and no private/loopback fetch until the test switches are on.
+    const hitsJwks = () => metadata.hits.get('/jwks.json') ?? 0
+    const hitsBeforeFetchTests = hitsJwks()
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey).token), 'invalid_grant', 'HTTP JWKS refused')
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP = '1'
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey).token), 'invalid_grant', 'loopback JWKS refused')
+    assert.equal(hitsJwks(), hitsBeforeFetchTests, 'blocked JWKS requests must not reach the server')
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE = '1'
+    for (const blockedUrl of [
+      'http://169.254.169.254/latest/meta-data/',
+      'http://metadata.google.internal/latest/meta-data/',
+      'http://169.254.169.253/jwks.json',
+    ]) {
+      process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = blockedUrl
+      await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey).token), 'invalid_grant', `SSRF blocked: ${blockedUrl}`)
+    }
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/redirect-jwks`
+    const hitsBeforeRedirect = hitsJwks()
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey).token), 'invalid_grant', 'JWKS redirect refused')
+    assert.equal(hitsJwks(), hitsBeforeRedirect, 'a JWKS redirect must not be followed')
+    assert.equal(metadata.hits.get('/redirect-jwks'), 1, 'the redirect endpoint was requested once')
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks.json`
+
+    // Valid RS256 ID-JAG: full exchange, narrow scope, token list, tool call, revoke.
+    const happy = makeToken('RS256', rsa.privateKey, { scope: 'mcp:call mcp:write console:memory:read' })
+    const happyRes = await exchangeIdjag(happy.token, { scope: 'mcp:call' })
+    assert.equal(happyRes.status, 200, `valid ID-JAG failed: ${await happyRes.clone().text()}`)
+    assert.equal(happyRes.headers.get('cache-control'), 'no-store')
+    const happyBody = (await happyRes.json()) as Record<string, any>
+    assert.match(String(happyBody.access_token), /^aenv_/)
+    assert.equal(happyBody.token_type, 'Bearer')
+    assert.equal(happyBody.issued_token_type, 'urn:ietf:params:oauth:token-type:access_token')
+    assert.equal(happyBody.scope, 'mcp:call')
+    assert.ok(Number(happyBody.expires_in) > 0 && Number(happyBody.expires_in) <= 300)
+    const listCall = await rpcToolsList(base, String(happyBody.access_token))
+    assert.equal(listCall.status, 200, `tools/list with ID-JAG token failed: ${listCall.text}`)
+    const writeDenied = await rpcMemorySet(base, String(happyBody.access_token), 'idjag/read-only')
+    assert.equal(writeDenied.status, 403, 'requested scope must narrow the mapped scope')
+    const accessRes = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+    assert.equal(accessRes.status, 200)
+    const access = (await accessRes.json()) as { tokens: Array<{ id: string; label: string; scopes: string[]; expiresAt: string | null }> }
+    const issuedRecord = access.tokens.find((record) => record.label === 'idjag:ID-JAG Test Client')
+    assert.ok(issuedRecord, 'the ID-JAG token must appear in the console token list')
+    assert.deepEqual(issuedRecord!.scopes, ['mcp:call'])
+    assert.ok(issuedRecord!.expiresAt, 'the ID-JAG token must carry the policy/exp TTL')
+    assert.ok(Date.parse(issuedRecord!.expiresAt!) <= (happy.payload.exp as number) * 1000, 'token TTL must not exceed exp')
+
+    // Replay is refused (same jti) and the token still revokes through the console API.
+    await expectError(await exchangeIdjag(happy.token, { scope: 'mcp:call' }), 'invalid_grant', 'replayed jti')
+    const revokeRes = await fetch(`${base}/api/tokens/${issuedRecord!.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminSession}` },
+    })
+    assert.equal(revokeRes.status, 200)
+    assert.equal((await rpcToolsList(base, String(happyBody.access_token))).status, 401, 'revoked ID-JAG token must stop working')
+
+    // ES256 works; console:* and console:<scope> map to existing console scopes; scope never widens.
+    const es256 = makeToken('ES256', ec.privateKey, { scope: 'mcp:call mcp:write' })
+    const esRes = await exchangeIdjag(es256.token, { scope: 'mcp:call mcp:write' })
+    assert.equal(esRes.status, 200, `ES256 ID-JAG failed: ${await esRes.clone().text()}`)
+    assert.equal(((await esRes.json()) as { scope?: string }).scope, 'mcp:call mcp:write')
+    const esJwtBearer = makeToken('ES256', ec.privateKey, { scope: 'mcp:call' })
+    const jwtBearerRes = await exchangeIdjag(esJwtBearer.token, {}, 'jwt-bearer')
+    assert.equal(jwtBearerRes.status, 200, 'the profile jwt-bearer form must work as advertised')
+    const consoleWildcard = makeToken('RS256', rsa.privateKey, { scope: 'console:*' })
+    const consoleRes = await exchangeIdjag(consoleWildcard.token, { scope: 'memory:read' })
+    assert.equal(consoleRes.status, 200)
+    assert.equal(((await consoleRes.json()) as { scope?: string }).scope, 'memory:read')
+    const consolePrefixed = makeToken('RS256', rsa.privateKey, { scope: 'console:traces:read mcp:call' })
+    const prefixedRes = await exchangeIdjag(consolePrefixed.token, { scope: 'traces:read' })
+    assert.equal(prefixedRes.status, 200)
+    assert.equal(((await prefixedRes.json()) as { scope?: string }).scope, 'traces:read')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { scope: 'mcp:call' }).token, { scope: 'mcp:write' }), 'invalid_grant', 'scope wider than grant')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { scope: 'mcp:call' }).token, { scope: 'mcp:call admin' }), 'invalid_request', 'admin scope not allowed')
+
+    // Claim checks: unknown iss, bad aud, expired, nbf/iat in future, unknown claim scope.
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { iss: 'https://evil.example' }).token), 'invalid_grant', 'unknown issuer')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { aud: 'https://other.example' }).token), 'invalid_grant', 'bad audience')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { exp: nowSec() - 120 }).token), 'invalid_grant', 'expired')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { nbf: nowSec() + 300 }).token), 'invalid_grant', 'nbf in future')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { iat: nowSec() + 300 }).token), 'invalid_grant', 'iat in future')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { scope: 'mcp:call bogus:scope' }).token), 'invalid_grant', 'unknown scope claim')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { jti: '' }).token), 'invalid_grant', 'missing jti')
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { sub: '' }).token), 'invalid_grant', 'missing sub')
+
+    // Signature and algorithm checks: wrong key, none, HS256.
+    await expectError(await exchangeIdjag(makeToken('RS256', otherRsa.privateKey).token), 'invalid_grant', 'bad signature')
+    await expectError(await exchangeIdjag(makeToken('none', '', {}, { kid: 'rsa-1' }).token), 'invalid_grant', 'alg none')
+    await expectError(await exchangeIdjag(makeToken('HS256', 'shared-secret', {}, { kid: 'rsa-1' }).token), 'invalid_grant', 'alg HS256')
+
+    // Request and client errors stay generic.
+    const validForRequest = makeToken('RS256', rsa.privateKey)
+    await expectError(
+      await exchange(base, {
+        grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+        subject_token: validForRequest.token,
+        subject_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+        client_id: clientId,
+      }),
+      'invalid_request',
+      'wrong subject_token_type',
+    )
+    await expectError(await exchangeIdjag(validForRequest.token, { client_id: 'mcp_unknown' }), 'invalid_client', 'unknown client')
+    await expectError(await exchange(base, { grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange', subject_token: validForRequest.token, subject_token_type: 'urn:ietf:params:oauth:token-type:id-jag' }), 'invalid_client', 'missing client')
+
+    // Policy TTL: server cap and exp; both bounded by the JWT exp.
+    process.env.AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS = '5'
+    const shortTtl = makeToken('RS256', rsa.privateKey, { exp: nowSec() + 300 })
+    const shortTtlRes = await exchangeIdjag(shortTtl.token)
+    assert.equal(shortTtlRes.status, 200)
+    const shortTtlBody = (await shortTtlRes.json()) as { expires_in?: number }
+    assert.ok(Number(shortTtlBody.expires_in) > 0 && Number(shortTtlBody.expires_in) <= 5, 'server TTL policy must cap the token')
+    process.env.AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS = '3600'
+    const nearExp = makeToken('RS256', rsa.privateKey, { exp: nowSec() + 4 })
+    const nearExpRes = await exchangeIdjag(nearExp.token)
+    assert.equal(nearExpRes.status, 200)
+    assert.ok(Number(((await nearExpRes.json()) as { expires_in?: number }).expires_in) <= 4, 'token TTL must not exceed exp')
+    delete process.env.AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS
+
+    // JWKS cache: hit within TTL, refresh after TTL (fresh URL so the cache starts empty).
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks-cache.json`
+    process.env.AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS = '60000'
+    const cacheHits = () => metadata.hits.get('/jwks-cache.json') ?? 0
+    assert.equal((await exchangeIdjag(makeToken('RS256', rsa.privateKey).token)).status, 200)
+    assert.equal(cacheHits(), 1, 'first valid exchange fetches JWKS')
+    assert.equal((await exchangeIdjag(makeToken('RS256', rsa.privateKey).token)).status, 200)
+    assert.equal(cacheHits(), 1, 'a cache hit must not fetch JWKS again')
+    process.env.AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks-expire.json`
+    const expireHits = () => metadata.hits.get('/jwks-expire.json') ?? 0
+    assert.equal((await exchangeIdjag(makeToken('RS256', rsa.privateKey).token)).status, 200)
+    assert.equal(expireHits(), 1, 'a new JWKS URL starts with a fetch')
+    await new Promise((resolve) => setTimeout(resolve, 15))
+    assert.equal((await exchangeIdjag(makeToken('RS256', rsa.privateKey).token)).status, 200)
+    assert.equal(expireHits(), 2, 'expired JWKS cache must be refreshed')
+    delete process.env.AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks.json`
+
+    // Disabled IdP switch: token exchange becomes unknown again, metadata stops advertising it.
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '0'
+    await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey).token), 'unsupported_grant_type', 'ID-JAG switched off')
+    const offMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.deepEqual(offMeta.grant_types_supported, ['authorization_code'])
+    assert.equal(offMeta.authorization_grant_profiles_supported, undefined)
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '1'
+
+    // DCR and CIMD still work while ID-JAG is enabled.
+    const secondClient = await registerOn(base, 'DCR Beside ID-JAG', ['https://dcr.example/cb'])
+    assert.match(secondClient.client_id, /^mcp_/)
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    const cimdPkce = makePkce()
+    const cimdUrl = new URL(`${base}/authorize`)
+    cimdUrl.searchParams.set('response_type', 'code')
+    cimdUrl.searchParams.set('client_id', `${metadata.base}/cimd.json`)
+    cimdUrl.searchParams.set('redirect_uri', 'https://cimd.example/cb')
+    cimdUrl.searchParams.set('scope', 'mcp:call')
+    cimdUrl.searchParams.set('state', 'state-idjag-cimd')
+    cimdUrl.searchParams.set('code_challenge', cimdPkce.challenge)
+    cimdUrl.searchParams.set('code_challenge_method', 'S256')
+    const cimdRes = await fetch(cimdUrl)
+    assert.equal(cimdRes.status, 200, `CIMD authorize beside ID-JAG failed: ${await cimdRes.clone().text()}`)
+    assert.match(await cimdRes.text(), /CIMD Beside ID-JAG/)
+
+    // Audit: one trace event per exchange, hashed jti, no token, signature or secret.
+    const tracePath = join(home, 'traces', 'events.jsonl')
+    const traceText = await readFile(tracePath, 'utf8')
+    const events = traceText
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, any>)
+      .filter((event) => event.tool === 'oauth_idjag')
+    assert.ok(events.some((event) => event.meta?.result === 'ok' && event.meta?.iss === issuer && event.meta?.sub === 'user-123'), 'successful exchange must be audited')
+    assert.ok(events.some((event) => event.meta?.result === 'rejected' && event.meta?.reason === 'replay'), 'rejected exchange must be audited')
+    const okEvent = events.find((event) => event.meta?.result === 'ok' && event.meta?.scopes?.includes('mcp:call'))!
+    assert.match(String(okEvent.meta.jti), /^[0-9a-f]{16}$/, 'audit stores a short jti hash')
+    assert.ok(okEvent.meta.jti !== happy.payload.jti, 'audit must not store the raw jti')
+    assert.ok(!traceText.includes(String(happy.payload.jti)), 'raw jti must not appear in the trace')
+    assert.ok(!traceText.includes('subject_token'), 'request body must not appear in the trace')
+    assert.ok(!traceText.includes(String(happyBody.access_token)), 'issued access token must not appear in the trace')
+    for (const token of signedTokens) assert.ok(!traceText.includes(token), 'signed ID-JAG must not appear in the trace')
+    assert.ok(!traceText.includes('shared-secret'), 'HMAC secret must not appear in the trace')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await stopBackground?.()
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runPersistenceSuite()
 await runStateLimitsSuite()
 await runCimdSuite()
+await runIdjagSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')
