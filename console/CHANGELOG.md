@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Per-caller usage learning and ranking stability (R127)
+
+Added `AGENT_ENV_USAGE_LEARNING_SCOPE=global|caller` (default `global`, no
+behavior change) to `UsageLearningStore`. In `caller` mode, ranking, pins and
+`next_likely` transitions live per caller in `usage-learning-callers.json`
+(derived from `AGENT_ENV_USAGE_LEARNING_FILE` as `<base>-callers.json`) under
+the key `sha256(tokenId)` (or `sha256(callerId)` for tokens without a record
+id); raw tokens are never written to either file. A caller uses the global
+ranking until one tool reaches 5 calls in its space
+(`AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS`), then uses its own boosts,
+query-class weights, pins (max 5 per space) and hints. Added
+`AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` (default 32) with LRU eviction of the
+oldest space, per-space 30-day TTL and 256 KB byte cap. Gateway `tools/list`
+(4 entries) and the prompt prefix are unchanged; only `tool_search` ranking and
+`_meta.next_likely` change, and only in `caller` mode. `tests/usage-learning.test.ts`
+was extended (no new suite) with A/B isolation, warmup fallback, global vs
+caller, LRU eviction, per-space cap, restart persistence, per-caller hints and
+no-raw-token checks. Version stays 0.1.72, tools 378/52; `eval:agent-ux` and
+control1–12 are unchanged.
+
 ### Host header and JSON Content-Type validation on `/mcp` (R124)
 
 `/mcp` now validates the `Host` header before `Origin`, authentication and

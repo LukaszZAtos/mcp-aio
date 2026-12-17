@@ -293,6 +293,8 @@ export interface McpRequestState {
   artifactOperator?: boolean
   idempotencyKey?: string | null
   callerId?: string | null
+  /** R127: token id used only as input to sha256 for caller-scoped usage spaces. */
+  tokenId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
   cancelSignal?: AbortSignal
@@ -308,6 +310,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'artifactOperator',
   'idempotencyKey',
   'callerId',
+  'tokenId',
   'onApprovalRequired',
 ])
 
@@ -921,6 +924,11 @@ export async function createUnifiedStores(
     hintMinObservations: cfg.usageHintMinObservations ?? 5,
     hintLeadRatio: cfg.usageHintLeadRatio ?? 1.5,
     taskGapMs: cfg.usageTaskGapMs ?? 5 * 60_000,
+    scope: cfg.usageLearningScope ?? 'global',
+    callerWarmupObservations: cfg.usageLearningWarmupObservations ?? 5,
+    maxCallerSpaces: cfg.usageLearningMaxCallers ?? 32,
+  }, {
+    callerId: () => mcpRequestStateStorage.getStore()?.tokenId ?? mcpRequestStateStorage.getStore()?.callerId ?? null,
   })
   const skillGate = new SkillGateService(
     cfg.skillGateFile,

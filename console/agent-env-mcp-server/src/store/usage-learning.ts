@@ -8,7 +8,7 @@
  * The store is bounded: a fixed number of tools, query classes and pending
  * searches, a byte cap, a TTL and an off switch (AGENT_ENV_USAGE_LEARNING=0).
  */
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
@@ -32,6 +32,9 @@ export type FailureKind = (typeof FAILURE_KINDS)[number]
 export const DEFAULT_HINT_MIN_OBSERVATIONS = 5
 export const DEFAULT_HINT_LEAD_RATIO = 1.5
 export const DEFAULT_TASK_GAP_MS = 5 * 60_000
+export const DEFAULT_CALLER_WARMUP_OBSERVATIONS = 5
+export const DEFAULT_MAX_CALLER_SPACES = 32
+const MAX_CALLER_PINS = 5
 
 export type SearchOutcome = 'top1' | 'top3' | 'later' | 'none'
 
@@ -51,6 +54,12 @@ export interface UsageLearningSettings {
   hintLeadRatio?: number
   /** Calls farther apart than this start a new task. Default 5 minutes. */
   taskGapMs?: number
+  /** R127: global keeps one shared store; caller isolates ranking per token hash. */
+  scope?: 'global' | 'caller'
+  /** Minimum calls of one tool in a caller space before it ranks on its own. */
+  callerWarmupObservations?: number
+  /** LRU cap for caller spaces; the least recently used space is dropped. */
+  maxCallerSpaces?: number
 }
 
 export interface TransitionEntry {
@@ -190,6 +199,11 @@ export interface UsageLearningState {
   failurePairs: Record<string, FailurePairEntry>
 }
 
+export interface CallerSpaceEntry {
+  updatedAt: string
+  state: UsageLearningState
+}
+
 export interface UsageRankingProvider {
   /** Small decaying bonus for a matching tool, negative for rejected ones. */
   boost: (toolName: string, queryClass: string) => number
@@ -218,6 +232,7 @@ export interface UsageLearningReport {
     ttlMs: number
     maxBytes: number
     pinLimit: number
+    scope: 'global' | 'caller'
   }
   totals: {
     toolsUsed: number
@@ -355,19 +370,39 @@ export class UsageLearningStore {
   private state: UsageLearningState
   private settings: UsageLearningSettings
   private dirty = false
+  private callerDirty = false
   private flushTimer: NodeJS.Timeout | null = null
   private closed = false
   private loaded = false
+  private inCallerSpace = false
+  private globalStateRef: UsageLearningState | null = null
+  private readonly callerSpaces = new Map<string, CallerSpaceEntry>()
   private readonly nowFn: () => number
+  private readonly callerIdFn: (() => string | null) | null
+  readonly callerFilePath: string
 
   constructor(
     readonly filePath: string,
     settings: UsageLearningSettings,
-    options?: { now?: () => number },
+    options?: { now?: () => number; callerId?: () => string | null; callerFile?: string },
   ) {
     this.settings = { ...settings }
     this.nowFn = options?.now ?? (() => Date.now())
+    this.callerIdFn = options?.callerId ?? null
+    this.callerFilePath = options?.callerFile ?? callerFileFor(filePath)
     this.state = emptyState(settings, this.nowFn())
+  }
+
+  get scope(): 'global' | 'caller' {
+    return this.settings.scope === 'caller' ? 'caller' : 'global'
+  }
+
+  get callerWarmupObservations(): number {
+    return Math.max(1, this.settings.callerWarmupObservations ?? DEFAULT_CALLER_WARMUP_OBSERVATIONS)
+  }
+
+  get maxCallerSpaces(): number {
+    return Math.max(1, this.settings.maxCallerSpaces ?? DEFAULT_MAX_CALLER_SPACES)
   }
 
   get enabled(): boolean {
@@ -419,8 +454,48 @@ export class UsageLearningStore {
     if (!this.settings.enabled) return
     try {
       const raw = await readFile(this.filePath, 'utf8')
+      const loaded = this.parseState(JSON.parse(raw) as unknown)
+      if (loaded) {
+        this.state = loaded
+        this.pruneExpired(this.now())
+        this.enforceLimits()
+      }
+    } catch {
+      // No file or a damaged file: start empty. Usage data is advisory.
+    }
+    if (this.scope === 'caller') await this.initCallerSpaces()
+  }
+
+  private async initCallerSpaces(): Promise<void> {
+    try {
+      const raw = await readFile(this.callerFilePath, 'utf8')
       const parsed = JSON.parse(raw) as unknown
-      if (isRecord(parsed) && parsed.version === 1) {
+      if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.spaces)) return
+      this.callerSpaces.clear()
+      for (const [key, value] of Object.entries(parsed.spaces)) {
+        if (!/^[a-f0-9]{64}$/.test(key) || !isRecord(value)) continue
+        const state = this.parseState(value.state)
+        if (!state) continue
+        const updatedAt = typeof value.updatedAt === 'string' ? value.updatedAt : state.updatedAt
+        this.callerSpaces.set(key, { updatedAt, state })
+      }
+      // Prune expired rows and enforce the LRU cap on load.
+      const now = this.now()
+      for (const [key, space] of [...this.callerSpaces.entries()]) {
+        this.runOnState(space.state, () => {
+          this.pruneExpired(now)
+          this.enforceLimits()
+        })
+        if (this.stateIsEmpty(space.state)) this.callerSpaces.delete(key)
+      }
+      this.enforceCallerSpaceCap()
+    } catch {
+      // Missing or damaged caller file: start with no caller spaces.
+    }
+  }
+
+  private parseState(parsed: unknown): UsageLearningState | null {
+    if (isRecord(parsed) && parsed.version === 1) {
         const tools: Record<string, ToolUsageEntry> = {}
         if (isRecord(parsed.tools)) {
           for (const [name, value] of Object.entries(parsed.tools)) {
@@ -572,7 +647,7 @@ export class UsageLearningStore {
             }
           }
         }
-        this.state = {
+        return {
           version: 1,
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.iso(this.now()),
           config: {
@@ -598,12 +673,8 @@ export class UsageLearningStore {
           failureByTool,
           failurePairs,
         }
-        this.pruneExpired(this.now())
-        this.enforceLimits()
-      }
-    } catch {
-      // No file or a damaged file: start empty. Usage data is advisory.
     }
+    return null
   }
 
   /**
@@ -661,6 +732,18 @@ export class UsageLearningStore {
     now?: number
   }): void {
     if (!this.settings.enabled) return
+    this.recordToolCallCore(input)
+    const caller = this.resolveCallerKey()
+    if (!caller) return
+    this.withCallerSpace(caller, () => this.recordToolCallCore(input), input.now)
+  }
+
+  private recordToolCallCore(input: {
+    tool: string
+    isError?: boolean
+    resultTokens?: number
+    now?: number
+  }): void {
     const tool = String(input.tool ?? '').trim()
     if (!tool) return
     const now = input.now ?? this.now()
@@ -688,6 +771,18 @@ export class UsageLearningStore {
     now?: number
   }): void {
     if (!this.settings.enabled) return
+    this.recordSearchCore(input)
+    const caller = this.resolveCallerKey()
+    if (!caller) return
+    this.withCallerSpace(caller, () => this.recordSearchCore(input), input.now)
+  }
+
+  private recordSearchCore(input: {
+    query: string
+    classKey: string
+    matches: string[]
+    now?: number
+  }): void {
     const now = input.now ?? this.now()
     this.pruneExpired(now)
     // A new search supersedes any unresolved earlier one.
@@ -736,6 +831,19 @@ export class UsageLearningStore {
    */
   nextStep(input: { tool: string; isError: boolean; showHint?: boolean; now?: number }): NextHint | null {
     if (!this.settings.enabled) return null
+    const caller = this.resolveCallerKey()
+    if (!caller) return this.nextStepCore(input)
+    let hint: NextHint | null = null
+    this.withCallerSpace(caller, () => {
+      hint = this.nextStepCore(input, true)
+    }, input.now)
+    return hint
+  }
+
+  private nextStepCore(
+    input: { tool: string; isError: boolean; showHint?: boolean; now?: number },
+    fallbackGlobal = false,
+  ): NextHint | null {
     const tool = String(input.tool ?? '').trim()
     if (!tool || USAGE_META_TOOLS.has(tool)) return null
     const now = input.now ?? this.now()
@@ -767,7 +875,8 @@ export class UsageLearningStore {
     // Build the hint from earlier pairs only, then add the new pair. Pairs and
     // the last successful call are persisted, so a restart within taskGapMs
     // still connects the previous call to this one.
-    const hint = this.hintsEnabled && input.showHint !== false ? this.buildHint(tool, now) : null
+    let hint = this.hintsEnabled && input.showHint !== false ? this.buildHint(tool, now) : null
+    if (!hint && fallbackGlobal) hint = this.buildGlobalFallbackHint(tool, now)
     const previous = this.state.lastSuccess
     if (previous && now - previous.ts >= 0 && now - previous.ts <= this.taskGapMs) {
       this.bumpTransition(previous.tool, tool, now)
@@ -1001,37 +1110,68 @@ export class UsageLearningStore {
     const now = options?.now ?? this.now()
     this.pruneExpired(now)
     const weight = Math.max(0, this.settings.rankingWeight)
-    const provider: UsageRankingProvider = {
-      pinned: options?.pin ? this.pinnedTools(now) : [],
-      boost: (toolName: string, queryClass: string): number => {
-        let score = 0
-        const stats = this.state.tools[toolName]
-        if (stats) {
-          const usage = this.decay(stats.usageWeight, stats.weightUpdatedAt, now)
-          const selected = this.decay(stats.selectedWeight, stats.weightUpdatedAt, now)
-          const rejected = this.decay(stats.rejectedWeight, stats.weightUpdatedAt, now)
-          score += weight * 0.15 * Math.min(1, Math.log1p(usage) / Math.log(16))
-          score += weight * 0.2 * Math.min(1, selected / 4)
-          score -= weight * 0.15 * Math.min(1, rejected / 4)
-        }
-        const cls = this.state.queries[queryClass]?.toolWeights[toolName]
-        if (cls) {
-          const picks = this.decay(cls.picks, cls.updatedAt, now)
-          const rejects = this.decay(cls.rejects, cls.updatedAt, now)
-          score += weight * 0.75 * Math.min(1, picks / 3)
-          score -= weight * 0.35 * Math.min(1, rejects / 3)
-        }
-        return score
-      },
+    const caller = this.resolveCallerKey()
+    const space = caller ? this.callerSpaces.get(caller) : undefined
+    if (space) {
+      this.runOnState(space.state, () => this.pruneExpired(now))
+      const warmup = this.callerWarmupObservations
+      const callerWarm = (toolName: string): boolean => (space.state.tools[toolName]?.calls ?? 0) >= warmup
+      const callerHasWarmTool = Object.values(space.state.tools).some(
+        (stats) => stats.calls >= warmup && !USAGE_META_TOOLS.has(stats.tool),
+      )
+      const globalPinned = options?.pin ? this.pinnedTools(now) : []
+      const pinned = options?.pin && callerHasWarmTool
+        ? this.pinnedOn(space.state, now, Math.min(MAX_CALLER_PINS, Math.max(0, this.settings.pinLimit)))
+        : globalPinned
+      return {
+        pinned,
+        boost: (toolName: string, queryClass: string): number =>
+          this.boostOn(callerWarm(toolName) ? space.state : this.state, toolName, queryClass, now, weight),
+      }
     }
-    return provider
+    return {
+      pinned: options?.pin ? this.pinnedTools(now) : [],
+      boost: (toolName: string, queryClass: string): number =>
+        this.boostOn(this.state, toolName, queryClass, now, weight),
+    }
+  }
+
+  private boostOn(
+    state: UsageLearningState,
+    toolName: string,
+    queryClass: string,
+    now: number,
+    weight: number,
+  ): number {
+    let score = 0
+    const stats = state.tools[toolName]
+    if (stats) {
+      const usage = this.decay(stats.usageWeight, stats.weightUpdatedAt, now)
+      const selected = this.decay(stats.selectedWeight, stats.weightUpdatedAt, now)
+      const rejected = this.decay(stats.rejectedWeight, stats.weightUpdatedAt, now)
+      score += weight * 0.15 * Math.min(1, Math.log1p(usage) / Math.log(16))
+      score += weight * 0.2 * Math.min(1, selected / 4)
+      score -= weight * 0.15 * Math.min(1, rejected / 4)
+    }
+    const cls = state.queries[queryClass]?.toolWeights[toolName]
+    if (cls) {
+      const picks = this.decay(cls.picks, cls.updatedAt, now)
+      const rejects = this.decay(cls.rejects, cls.updatedAt, now)
+      score += weight * 0.75 * Math.min(1, picks / 3)
+      score -= weight * 0.35 * Math.min(1, rejects / 3)
+    }
+    return score
   }
 
   /** Highest-used tools (up to pinLimit), meta tools excluded. */
   pinnedTools(now = this.now()): string[] {
     if (!this.rankingEnabled) return []
     this.pruneExpired(now)
-    const scored = Object.values(this.state.tools)
+    return this.pinnedOn(this.state, now, Math.max(0, this.settings.pinLimit))
+  }
+
+  private pinnedOn(state: UsageLearningState, now: number, limit: number): string[] {
+    const scored = Object.values(state.tools)
       .filter((stats) => stats.calls > 0 && !USAGE_META_TOOLS.has(stats.tool))
       .map((stats) => ({
         tool: stats.tool,
@@ -1040,7 +1180,7 @@ export class UsageLearningStore {
       }))
       .filter((item) => item.weight > 0)
       .sort((a, b) => b.weight - a.weight || b.calls - a.calls || a.tool.localeCompare(b.tool))
-    return scored.slice(0, Math.max(0, this.settings.pinLimit)).map((item) => item.tool)
+    return scored.slice(0, limit).map((item) => item.tool)
   }
 
   /** Report: the most expensive tools, zero-hit queries and never-used tools. */
@@ -1094,6 +1234,7 @@ export class UsageLearningStore {
         ttlMs: this.settings.ttlMs,
         maxBytes: this.settings.maxBytes,
         pinLimit: this.settings.pinLimit,
+        scope: this.scope,
       },
       totals,
       topTokenTools,
@@ -1226,6 +1367,87 @@ export class UsageLearningStore {
     }
   }
 
+  private resolveCallerKey(): string | null {
+    if (this.scope !== 'caller' || !this.callerIdFn) return null
+    const raw = String(this.callerIdFn() ?? '').trim()
+    if (!raw) return null
+    return createHash('sha256').update(raw).digest('hex')
+  }
+
+  private runOnState<T>(state: UsageLearningState, fn: () => T): T {
+    const previous = this.state
+    this.state = state
+    try {
+      return fn()
+    } finally {
+      this.state = previous
+    }
+  }
+
+  private stateIsEmpty(state: UsageLearningState): boolean {
+    return (
+      Object.keys(state.tools).length === 0 &&
+      Object.keys(state.queries).length === 0 &&
+      Object.keys(state.transitions).length === 0 &&
+      Object.keys(state.failurePairs).length === 0
+    )
+  }
+
+  private withCallerSpace(key: string, fn: () => void, now?: number): void {
+    const ts = now ?? this.now()
+    const space = this.getOrCreateCallerSpace(key, ts)
+    const previous = this.state
+    this.globalStateRef = previous
+    this.state = space.state
+    const previousFlag = this.inCallerSpace
+    this.inCallerSpace = true
+    try {
+      fn()
+    } finally {
+      this.inCallerSpace = previousFlag
+      this.state = previous
+      this.globalStateRef = null
+    }
+    space.updatedAt = this.iso(ts)
+    this.callerDirty = true
+  }
+
+  private getOrCreateCallerSpace(key: string, ts: number): CallerSpaceEntry {
+    const existing = this.callerSpaces.get(key)
+    if (existing) {
+      existing.updatedAt = this.iso(ts)
+      return existing
+    }
+    const entry: CallerSpaceEntry = { updatedAt: this.iso(ts), state: emptyState(this.settings, ts) }
+    this.callerSpaces.set(key, entry)
+    this.enforceCallerSpaceCap()
+    return this.callerSpaces.get(key) ?? entry
+  }
+
+  private enforceCallerSpaceCap(): void {
+    const cap = this.maxCallerSpaces
+    if (this.callerSpaces.size <= cap) return
+    const entries = [...this.callerSpaces.entries()].sort((a, b) => {
+      const ta = Date.parse(a[1].updatedAt)
+      const tb = Date.parse(b[1].updatedAt)
+      return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0)
+    })
+    for (const [key] of entries.slice(0, this.callerSpaces.size - cap)) this.callerSpaces.delete(key)
+  }
+
+  private buildGlobalFallbackHint(from: string, now: number): NextHint | null {
+    if (!this.globalStateRef) return null
+    const callerCalls = Object.values(this.state.tools).reduce((sum, stats) => sum + stats.calls, 0)
+    if (callerCalls >= this.callerWarmupObservations) return null
+    const callerState = this.state
+    this.state = this.globalStateRef
+    try {
+      return this.buildHint(from, now)
+    } finally {
+      this.state = callerState
+    }
+  }
+
   /** Snapshot of the raw state (tests and the simulation). */
   snapshot(): UsageLearningState {
     return JSON.parse(JSON.stringify(this.state)) as UsageLearningState
@@ -1233,7 +1455,8 @@ export class UsageLearningStore {
 
   private touch(): void {
     if (this.closed) return
-    this.dirty = true
+    if (this.inCallerSpace) this.callerDirty = true
+    else this.dirty = true
     if (this.flushTimer) return
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null
@@ -1250,61 +1473,92 @@ export class UsageLearningStore {
       ttlMs: this.settings.ttlMs,
       pinLimit: this.settings.pinLimit,
     }
-    let raw = JSON.stringify(this.state)
-    const maxBytes = Math.max(1024, this.settings.maxBytes)
+    return this.trimState(this.state, Math.max(1024, this.settings.maxBytes))
+  }
+
+  private trimState(state: UsageLearningState, maxBytes: number): string {
+    let raw = JSON.stringify(state)
     let guard = 0
     while (Buffer.byteLength(raw, 'utf8') > maxBytes && guard < 20) {
       guard += 1
       // Byte cap: keep the most valuable rows, drop oldest low-use ones.
-      const toolEntries = Object.entries(this.state.tools).sort((a, b) => b[1].usageWeight - a[1].usageWeight)
-      const queryEntries = Object.entries(this.state.queries).sort((a, b) => b[1].lastSeen.localeCompare(a[1].lastSeen))
+      const toolEntries = Object.entries(state.tools).sort((a, b) => b[1].usageWeight - a[1].usageWeight)
+      const queryEntries = Object.entries(state.queries).sort((a, b) => b[1].lastSeen.localeCompare(a[1].lastSeen))
       const keepTools = Math.max(0, Math.min(toolEntries.length, Math.floor(toolEntries.length / 2)))
       const keepQueries = Math.max(0, Math.min(queryEntries.length, Math.floor(queryEntries.length / 2)))
-      this.state.tools = Object.fromEntries(toolEntries.slice(0, keepTools))
-      this.state.queries = Object.fromEntries(queryEntries.slice(0, keepQueries))
-      if (this.state.zeroQueries.length > 0) this.state.zeroQueries = this.state.zeroQueries.slice(-Math.floor(this.state.zeroQueries.length / 2))
-      if (this.state.recentQueries.length > 0) this.state.recentQueries = this.state.recentQueries.slice(-Math.floor(this.state.recentQueries.length / 2))
-      if (this.state.pending.length > 0) this.state.pending = this.state.pending.slice(-Math.floor(this.state.pending.length / 2))
+      state.tools = Object.fromEntries(toolEntries.slice(0, keepTools))
+      state.queries = Object.fromEntries(queryEntries.slice(0, keepQueries))
+      if (state.zeroQueries.length > 0) state.zeroQueries = state.zeroQueries.slice(-Math.floor(state.zeroQueries.length / 2))
+      if (state.recentQueries.length > 0) state.recentQueries = state.recentQueries.slice(-Math.floor(state.recentQueries.length / 2))
+      if (state.pending.length > 0) state.pending = state.pending.slice(-Math.floor(state.pending.length / 2))
       // R72: the byte cap drops the oldest pairs first and keeps the newest.
-      const transitionEntries = Object.entries(this.state.transitions).sort((a, b) =>
+      const transitionEntries = Object.entries(state.transitions).sort((a, b) =>
         b[1].updatedAt.localeCompare(a[1].updatedAt),
       )
       if (transitionEntries.length > 0) {
-        this.state.transitions = Object.fromEntries(transitionEntries.slice(0, Math.floor(transitionEntries.length / 2)))
+        state.transitions = Object.fromEntries(transitionEntries.slice(0, Math.floor(transitionEntries.length / 2)))
       }
-      const failurePairs = Object.entries(this.state.failurePairs).sort((a, b) => b[1].count - a[1].count)
+      const failurePairs = Object.entries(state.failurePairs).sort((a, b) => b[1].count - a[1].count)
       if (failurePairs.length > 0) {
-        this.state.failurePairs = Object.fromEntries(failurePairs.slice(0, Math.floor(failurePairs.length / 2)))
+        state.failurePairs = Object.fromEntries(failurePairs.slice(0, Math.floor(failurePairs.length / 2)))
       }
-      const failureTools = Object.entries(this.state.failureByTool).sort((a, b) => b[1].count - a[1].count)
+      const failureTools = Object.entries(state.failureByTool).sort((a, b) => b[1].count - a[1].count)
       if (failureTools.length > 0) {
-        this.state.failureByTool = Object.fromEntries(failureTools.slice(0, Math.floor(failureTools.length / 2)))
+        state.failureByTool = Object.fromEntries(failureTools.slice(0, Math.floor(failureTools.length / 2)))
       }
       if (
         keepTools === 0 &&
         keepQueries === 0 &&
-        this.state.zeroQueries.length === 0 &&
-        this.state.recentQueries.length === 0 &&
-        this.state.pending.length === 0 &&
-        Object.keys(this.state.transitions).length === 0 &&
-        Object.keys(this.state.failurePairs).length === 0 &&
-        Object.keys(this.state.failureByTool).length === 0
+        state.zeroQueries.length === 0 &&
+        state.recentQueries.length === 0 &&
+        state.pending.length === 0 &&
+        Object.keys(state.transitions).length === 0 &&
+        Object.keys(state.failurePairs).length === 0 &&
+        Object.keys(state.failureByTool).length === 0
       )
         break
-      raw = JSON.stringify(this.state)
+      raw = JSON.stringify(state)
     }
     return raw
+  }
+
+  private serializeCallers(): string {
+    this.enforceCallerSpaceCap()
+    const now = this.now()
+    const maxBytes = Math.max(1024, this.settings.maxBytes)
+    const spaces: Record<string, CallerSpaceEntry> = {}
+    for (const [key, space] of [...this.callerSpaces.entries()].sort((a, b) =>
+      a[1].updatedAt.localeCompare(b[1].updatedAt),
+    )) {
+      space.state.updatedAt = this.iso(now)
+      space.state.config = {
+        rankingWeight: this.settings.rankingWeight,
+        decayHalfLifeMs: this.settings.decayHalfLifeMs,
+        ttlMs: this.settings.ttlMs,
+        pinLimit: this.settings.pinLimit,
+      }
+      this.trimState(space.state, maxBytes)
+      spaces[key] = { updatedAt: space.updatedAt, state: space.state }
+    }
+    return JSON.stringify({ version: 1, updatedAt: this.iso(now), spaces })
   }
 
   private pendingWrite: Promise<void> | null = null
 
   private async writeNow(): Promise<void> {
-    if (!this.settings.enabled || !this.dirty || this.closed) return
+    if (!this.settings.enabled || (!this.dirty && !this.callerDirty) || this.closed) return
+    const writeGlobal = this.dirty
+    const writeCallers = this.callerDirty
     this.dirty = false
+    this.callerDirty = false
     const run = (async () => {
       try {
         await ensureDir(dirname(this.filePath))
-        await writeFileAtomic(this.filePath, `${this.serialize()}\n`)
+        if (writeGlobal) await writeFileAtomic(this.filePath, `${this.serialize()}\n`)
+        if (writeCallers && this.scope === 'caller') {
+          await ensureDir(dirname(this.callerFilePath))
+          await writeFileAtomic(this.callerFilePath, `${this.serializeCallers()}\n`)
+        }
       } catch {
         // A full disk or a read-only home must not break a tool call.
       }
@@ -1333,6 +1587,12 @@ export class UsageLearningStore {
     await this.flush()
     this.closed = true
   }
+}
+
+function callerFileFor(filePath: string): string {
+  return filePath.toLowerCase().endsWith('.json')
+    ? `${filePath.slice(0, -5)}-callers.json`
+    : `${filePath}-callers.json`
 }
 
 function sanitizeFailureLabel(value: string): string {

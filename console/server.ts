@@ -1840,6 +1840,7 @@ export async function createMcpAioApp(
         artifactOperator,
         idempotencyKey,
         callerId: resilienceCallerId,
+        tokenId: caller.tokenId ?? null,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
       })
