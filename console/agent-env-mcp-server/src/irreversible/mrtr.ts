@@ -193,11 +193,33 @@ export function isModernRequest(ctx: ServerContext | undefined): boolean {
   return envelopeOf(ctx)?.[PROTOCOL_VERSION_META_KEY] === MRTR_MODERN_ERA
 }
 
-/** A client without `elicitation` cannot answer an embedded elicitation. */
-export function clientSupportsElicitation(ctx: ServerContext | undefined): boolean {
+/** R150: the two elicitation modes a client can declare on 2026-07-28. */
+export type ElicitationMode = 'form' | 'url'
+
+/**
+ * A client declares elicitation modes per the 2026-07-28 capability object:
+ * `elicitation: {}` means form only, `{ form: {}, url: {} }` means both,
+ * `{ url: {} }` means URL only. A missing or malformed capability supports
+ * neither mode.
+ */
+export function clientSupportsElicitationMode(
+  ctx: ServerContext | undefined,
+  mode: ElicitationMode,
+): boolean {
   const capabilities = envelopeOf(ctx)?.[CLIENT_CAPABILITIES_META_KEY]
-  if (!capabilities || typeof capabilities !== 'object') return false
-  return (capabilities as Record<string, unknown>).elicitation !== undefined
+  if (!capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities)) return false
+  const elicitation = (capabilities as Record<string, unknown>).elicitation
+  if (!elicitation || typeof elicitation !== 'object' || Array.isArray(elicitation)) return false
+  const modes = elicitation as Record<string, unknown>
+  if (mode === 'url') return modes.url !== undefined && modes.url !== null
+  if (Object.prototype.hasOwnProperty.call(modes, 'form')) return modes.form !== undefined && modes.form !== null
+  // The empty capability object keeps its pre-mode meaning: form support.
+  return !Object.prototype.hasOwnProperty.call(modes, 'url')
+}
+
+/** A client without form `elicitation` cannot answer an embedded form elicitation. */
+export function clientSupportsElicitation(ctx: ServerContext | undefined): boolean {
+  return clientSupportsElicitationMode(ctx, 'form')
 }
 
 function reasonText(action: IrreversibleAction): string {
@@ -222,7 +244,7 @@ function stateMismatch(): ToolTextResult {
  * a read-only profile.
  */
 export async function maybeMrtrConfirmation(input: MrtrConfirmationInput): Promise<MrtrConfirmationResult> {
-  if (!isModernRequest(input.ctx) || !clientSupportsElicitation(input.ctx)) return { kind: 'fallback' }
+  if (!isModernRequest(input.ctx) || !clientSupportsElicitationMode(input.ctx, 'form')) return { kind: 'fallback' }
   if (input.action.fourEyes || !MRTR_REASONS.includes(input.reason)) return { kind: 'fallback' }
 
   const responses = input.ctx?.mcpReq.inputResponses

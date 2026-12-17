@@ -29,6 +29,12 @@ import {
   MCP_APPS_MIME_TYPE,
   MCP_APPS_RESOURCES,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
+import {
+  ElicitationUrlError,
+  URL_ELICITATION_KEY,
+  urlElicitation,
+  validateElicitationUrl,
+} from '../agent-env-mcp-server/src/lib/elicitation.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -308,6 +314,68 @@ async function main(): Promise<void> {
     const noElicitBody = JSON.parse(noElicit.result.content?.[0]?.text ?? '{}')
     assert.equal(noElicitBody.code, 'INVALID_ARGUMENTS')
     assert.ok(typeof noElicitBody.hint === 'string' && noElicitBody.hint.includes('path'))
+
+    // R150: form mode needs form capability; URL-only or an explicit form
+    // declaration follow the capability object rules.
+    for (const [label, capabilities] of [
+      ['form-only', { elicitation: { form: {} } }],
+      ['form-and-url', { elicitation: { form: {}, url: {} } }],
+    ] as const) {
+      const formAsk = await callTool('mcp_apps_diff', {}, capabilities)
+      assert.equal(formAsk.result.resultType, 'input_required', `${label} client must still get form elicitation`)
+      assert.ok(formAsk.result.inputRequests?.path, `${label} client must get the path form`)
+    }
+    const urlOnly = await callTool('mcp_apps_diff', {}, { elicitation: { url: {} } })
+    assert.equal(urlOnly.result.isError, true, 'a URL-only client must not be asked for a form field')
+    assert.notEqual(urlOnly.result.resultType, 'input_required')
+    const urlOnlyBody = JSON.parse(urlOnly.result.content?.[0]?.text ?? '{}')
+    assert.equal(urlOnlyBody.code, 'INVALID_ARGUMENTS')
+
+    // R150: URL elicitation hard validation and result shape.
+    const notHttps = validateElicitationUrl('http://pay.example/checkout')
+    assert.equal(notHttps.ok, false)
+    if (!notHttps.ok) assert.equal(notHttps.reason, 'not_https')
+    const withCredentials = validateElicitationUrl('https://user:pass@pay.example/checkout')
+    assert.equal(withCredentials.ok, false)
+    if (!withCredentials.ok) assert.equal(withCredentials.reason, 'credentials')
+    for (const badUrl of [
+      'https://pay.example/checkout?token=secret-value-123',
+      'https://pay.example/checkout?api_key=abc',
+      'https://pay.example/checkout#access_token=secret-value-123',
+      'https://pay.example/checkout#sk-live-1234567890abcdef',
+    ]) {
+      const rejected = validateElicitationUrl(badUrl)
+      assert.equal(rejected.ok, false, `URL with sensitive data must be rejected: ${badUrl}`)
+      if (!rejected.ok) assert.equal(rejected.reason, 'sensitive_data')
+    }
+    assert.equal(validateElicitationUrl('https://pay.example/checkout/session-safe', { allowedHosts: [] }).ok, true)
+    const allowed = validateElicitationUrl('https://pay.example/checkout/session-safe', { allowedHosts: ['pay.example'] })
+    assert.equal(allowed.ok, true, 'allowlisted host must pass')
+    const blockedHost = validateElicitationUrl('https://evil.example/checkout', { allowedHosts: ['pay.example'] })
+    assert.equal(blockedHost.ok, false)
+    if (!blockedHost.ok) assert.equal(blockedHost.reason, 'host_not_allowed')
+    const safeUrl = 'https://pay.example/checkout/session-safe'
+    const built = urlElicitation({
+      message: 'Open the HTTPS payment page.',
+      url: safeUrl,
+      requestState: 'signed-state-value',
+      structuredContent: { code: 'PAYMENT_REQUIRED', payment_required: { autoPay: false } },
+      meta: { paid: { autoPay: false } },
+    }) as Record<string, any>
+    assert.equal(built.resultType, 'input_required')
+    const builtRequest = built.inputRequests?.[URL_ELICITATION_KEY]
+    assert.equal(builtRequest?.method, 'elicitation/create')
+    assert.equal(builtRequest?.params?.mode, 'url')
+    assert.equal(builtRequest?.params?.url, safeUrl)
+    assert.equal(builtRequest?.params?.message, 'Open the HTTPS payment page.')
+    assert.equal(built.requestState, 'signed-state-value')
+    assert.equal(built.structuredContent?.payment_required?.autoPay, false)
+    assert.equal(built._meta?.paid?.autoPay, false)
+    assert.throws(
+      () => urlElicitation({ message: 'Open', url: 'https://user:pass@pay.example/pay', requestState: 's' }),
+      (error: unknown) => error instanceof ElicitationUrlError && !String(error.message).includes('user:pass'),
+      'unsafe URL must throw a clear error without echoing credentials',
+    )
 
     // 6. Server-side kill switch keeps every host text-only.
     process.env.AGENT_ENV_MCP_APPS = 'off'

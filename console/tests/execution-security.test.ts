@@ -19,7 +19,8 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -46,6 +47,9 @@ import {
   toolRateLimitSettingsFromEnv,
 } from '../agent-env-mcp-server/src/lib/tool-rate-limit.js'
 import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
+import { PaidConsentStore } from '../agent-env-mcp-server/src/paid/consents.js'
+import { PaidReceiptStore } from '../agent-env-mcp-server/src/paid/guard.js'
+import { computeParamsHash, extractToolTarget } from '../agent-env-mcp-server/src/store/policies.js'
 
 const MODERN = '2026-07-28'
 const HIDDEN_CHARS =
@@ -1779,6 +1783,251 @@ async function testR135FirstContactErrors(): Promise<void> {
   console.log('PASS R135 first-contact errors: next_step on 401, unknown profile and tool outside profile, codes and fields kept')
 }
 
+async function testR150PaidUrlElicitation(): Promise<void> {
+  const home = join('/tmp', `exec-sec-r150-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const paidToolsFile = join(home, 'paid-tools.json')
+  const future = new Date(Date.now() + 24 * 3600_000).toISOString()
+  await writeFile(
+    paidToolsFile,
+    JSON.stringify({
+      version: 1,
+      tools: { http_request: { maxAmount: 0.05, currency: 'USD', validUntil: future, provider: 'mock-pay' } },
+    }),
+    'utf8',
+  )
+
+  type ProviderMode = 'safe' | 'http' | 'credentials' | 'token' | 'otherhost'
+  let providerMode: ProviderMode = 'safe'
+  let providerHits = 0
+  const challengeUrl: Record<ProviderMode, string> = {
+    safe: 'https://pay.example/checkout/session-safe',
+    http: 'http://pay.example/checkout/session-http',
+    credentials: 'https://user:pass@pay.example/checkout/session-credentials',
+    token: 'https://pay.example/checkout/session-token?token=SUPER_SECRET_TOKEN_123',
+    otherhost: 'https://evil.example/checkout/session-other',
+  }
+  const provider = createServer((_req, res) => {
+    providerHits += 1
+    const body = JSON.stringify({
+      x402Version: 1,
+      url: challengeUrl[providerMode],
+      accepts: [
+        {
+          scheme: 'exact',
+          network: 'base',
+          maxAmountRequired: '0.05',
+          asset: 'USDC',
+          payTo: '0xabc',
+          description: 'Paid request',
+        },
+      ],
+    })
+    res.writeHead(402, {
+      'content-type': 'application/json',
+      'www-authenticate': 'x402 realm="paid" authorization=provider-header-secret',
+      'x-provider-key': 'sk-live-provider-secret-0123456789',
+    })
+    res.end(body)
+  })
+  await new Promise<void>((done) => provider.listen(0, '127.0.0.1', () => done()))
+  const providerAddress = provider.address()
+  assert.ok(providerAddress && typeof providerAddress === 'object')
+  const providerUrl = `http://127.0.0.1:${providerAddress.port}/paid`
+
+  const paidConfig: Partial<Config> = {
+    ssrfAllowLocal: true,
+    paidToolsEnabled: true,
+    paidToolsFile,
+    paidMaxAmount: 1,
+    paidCurrency: 'USD',
+    paidConsentsFile: join(home, 'paid', 'consents.jsonl'),
+    paidReceiptsFile: join(home, 'paid', 'receipts.jsonl'),
+    paidConsentTtlMs: 60_000,
+    elicitationUrlAllowedHosts: ['pay.example'],
+  }
+  const app = await startApp({ ...testConfig(home, workspace), ...paidConfig })
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const mintRes = await fetch(`${app.base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ label: 'r150-paid-url', role: 'admin' }),
+    })
+    assert.equal(mintRes.status, 201, 'R150 token must be minted')
+    const minted = (await mintRes.json()) as { token: string; record: { id: string } }
+    const token = minted.token
+    const caller = minted.record.id
+    const args = { method: 'GET', url: providerUrl }
+    const paramsHash = computeParamsHash('http_request', extractToolTarget('http_request', args), args)
+    const consents = new PaidConsentStore(paidConfig.paidConsentsFile!)
+    const grantConsent = async (): Promise<void> => {
+      await consents.grant({
+        tool: 'http_request',
+        amount: 0.05,
+        currency: 'USD',
+        paramsHash,
+        caller,
+        grantedBy: 'operator',
+        ttlMs: 60_000,
+      })
+    }
+    const callPaid = async (extra: {
+      capabilities?: Record<string, unknown>
+      inputResponses?: Record<string, unknown>
+      requestState?: string
+    } = {}): Promise<{ status: number; result: Record<string, any>; text: string }> => {
+      const params: Record<string, unknown> = {
+        name: 'http_request',
+        arguments: args,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': MODERN,
+          'io.modelcontextprotocol/clientInfo': { name: 'r150-test', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': extra.capabilities ?? {},
+        },
+      }
+      if (extra.inputResponses) params.inputResponses = extra.inputResponses
+      if (extra.requestState) params.requestState = extra.requestState
+      const res = await fetch(`${app.base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': 'tools/call',
+          'Mcp-Name': 'http_request',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 150, method: 'tools/call', params }),
+      })
+      const text = await res.text()
+      const payload = payloadOf(res.headers.get('content-type') ?? '', text) as Record<string, any>
+      return { status: res.status, result: (payload.result ?? {}) as Record<string, any>, text }
+    }
+
+    // 1. A client with URL elicitation gets input_required with URL mode and a signed state.
+    await grantConsent()
+    const asked = await callPaid({ capabilities: { elicitation: { url: {} } } })
+    assert.equal(asked.status, 200)
+    assert.equal(asked.result.resultType, 'input_required', `URL client must get input_required: ${asked.text}`)
+    assert.equal(asked.result.isError, undefined, 'input_required is not an error result')
+    const request = asked.result.inputRequests?.payment as Record<string, any> | undefined
+    assert.ok(request, 'input_required must carry the payment elicitation request')
+    assert.equal(request.method, 'elicitation/create')
+    assert.equal(request.params?.mode, 'url')
+    assert.match(String(request.params?.url ?? ''), /^https:\/\/pay\.example\/checkout\/session-safe$/)
+    assert.match(String(request.params?.message ?? ''), /https|payment/i)
+    assert.ok(typeof asked.result.requestState === 'string' && asked.result.requestState.length > 40)
+    assert.equal(asked.result.structuredContent?.code, 'PAYMENT_REQUIRED')
+    assert.equal(asked.result.structuredContent?.payment_required?.autoPay, false)
+    assert.equal(asked.result.structuredContent?.payment_required?.paid, false)
+    assert.equal(asked.result.structuredContent?.payment_required?.budgetCharged, false)
+    assert.ok(asked.result._meta, 'input_required keeps protocol _meta')
+    assert.equal(providerHits, 1, 'the provider is called once for the challenge')
+
+    // 2. After the URL is shown, a retry with accept does not pay automatically:
+    //    the normal preflight demands a fresh one-time consent and sends no request.
+    const retried = await callPaid({
+      capabilities: { elicitation: { url: {} } },
+      inputResponses: { payment: { action: 'accept' } },
+      requestState: asked.result.requestState,
+    })
+    assert.equal(retried.status, 200, `resumed call must be handled: ${retried.text}`)
+    assert.equal(retried.result.isError, true)
+    assert.equal(retried.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
+    assert.equal(providerHits, 1, 'the resumed call must not hit the provider without a fresh consent')
+
+    // 3. Form-only and no-elicitation clients (Hermes) keep PAYMENT_REQUIRED with next_step.
+    for (const [label, capabilities] of [
+      ['form-only', { elicitation: { form: {} } }],
+      ['no-elicitation', {}],
+    ] as const) {
+      await grantConsent()
+      const fallback = await callPaid({ capabilities })
+      assert.equal(fallback.status, 200)
+      assert.notEqual(fallback.result.resultType, 'input_required', `${label} must not get URL elicitation`)
+      assert.equal(fallback.result.isError, true)
+      assert.equal(fallback.result.structuredContent?.code, 'PAYMENT_REQUIRED')
+      assert.equal(fallback.result.structuredContent?.payment_required?.autoPay, false)
+      assert.equal(typeof fallback.result.structuredContent?.next_step, 'string')
+      assert.ok(String(fallback.result.structuredContent?.next_step).length > 20)
+      assert.equal(JSON.stringify(fallback.result).includes('"mode":"url"'), false)
+    }
+    assert.equal(providerHits, 3, 'both fallback clients reached the provider once')
+
+    // 4. Unsafe challenge URLs are rejected: HTTP, credentials, token in query,
+    //    and a host outside the allowlist all fall back without showing the URL.
+    for (const mode of ['http', 'credentials', 'token', 'otherhost'] as const) {
+      providerMode = mode
+      await grantConsent()
+      const rejected = await callPaid({ capabilities: { elicitation: { url: {} } } })
+      assert.equal(rejected.status, 200)
+      assert.notEqual(rejected.result.resultType, 'input_required', `${mode} URL must not become URL elicitation`)
+      assert.equal(rejected.result.isError, true)
+      assert.equal(rejected.result.structuredContent?.code, 'PAYMENT_REQUIRED')
+      assert.equal(rejected.result.structuredContent?.payment_required?.autoPay, false)
+      assert.equal(typeof rejected.result.structuredContent?.next_step, 'string')
+      const serialized = JSON.stringify(rejected.result)
+      assert.equal(serialized.includes('SUPER_SECRET_TOKEN_123'), false, `${mode} must not leak a query token`)
+      assert.equal(serialized.includes('user:pass'), false, `${mode} must not leak credentials`)
+      assert.equal(serialized.includes('http://pay.example'), false, `${mode} must not show an HTTP URL`)
+      if (mode === 'http') assert.match(rejected.result.structuredContent.next_step, /https/i)
+      if (mode === 'credentials') assert.match(rejected.result.structuredContent.next_step, /credential/i)
+      if (mode === 'token') assert.match(rejected.result.structuredContent.next_step, /token|secret/i)
+      if (mode === 'otherhost') assert.match(rejected.result.structuredContent.next_step, /allowlist/i)
+    }
+    assert.equal(providerHits, 7, 'each unsafe challenge reached the provider once')
+
+    // 5. Audit, state and traces: no secrets, provider headers, or challenge URLs.
+    const receipts = await new PaidReceiptStore(paidConfig.paidReceiptsFile!).all()
+    const challengeReceipts = receipts.receipts.filter((row) => row.result === 'payment_required')
+    assert.ok(challengeReceipts.length >= 7, 'every challenge attempt has a payment_required receipt')
+    assert.ok(receipts.receipts.every((row) => row.budgetCharged === false), 'none of these attempts charged the budget')
+    assert.ok(
+      receipts.receipts.some((row) => row.result === 'refused' && row.reason === 'consumed'),
+      'the resumed call is refused by the normal preflight because the first consent is used',
+    )
+    const auditFiles: string[] = [paidConfig.paidReceiptsFile!, paidConfig.paidConsentsFile!]
+    for (const dir of ['traces', 'paid', '.']) {
+      try {
+        const entries = await readdir(join(home, dir), { recursive: true, withFileTypes: true })
+        for (const entry of entries) {
+          if (!entry.isFile()) continue
+          const path = join(entry.parentPath ?? dir, entry.name)
+          if (path.includes('paid-tools.json') || path.includes('paid-receipts') || path.includes('traces') || path.includes('paid')) {
+            if (!auditFiles.includes(path)) auditFiles.push(path)
+          }
+        }
+      } catch {
+        // A directory may not exist on a fresh home.
+      }
+    }
+    for (const file of new Set(auditFiles)) {
+      let raw = ''
+      try {
+        raw = await readFile(file, 'utf8')
+      } catch {
+        continue
+      }
+      for (const forbidden of [
+        'SUPER_SECRET_TOKEN_123',
+        'user:pass',
+        'provider-header-secret',
+        'sk-live-provider-secret-0123456789',
+        'pay.example/checkout',
+      ]) {
+        assert.equal(raw.includes(forbidden), false, `${file} must not contain ${forbidden}`)
+      }
+    }
+  } finally {
+    await new Promise<void>((done) => provider.close(() => done()))
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+  console.log('PASS R150 paid URL elicitation: URL mode, fallbacks, URL validation, retry preflight, audit clean')
+}
+
 async function main(): Promise<void> {
   testDigestPure()
   testUntrustedCorpus()
@@ -1802,6 +2051,7 @@ async function main(): Promise<void> {
   testR125RateLimiterPure()
   await testR125ToolsRateLimitHttp()
   await testR135FirstContactErrors()
+  await testR150PaidUrlElicitation()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

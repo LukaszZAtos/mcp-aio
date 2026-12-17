@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 281 |
-| Source lines scanned | 153844 |
+| Source lines scanned | 154165 |
 | `server.registerTool(` registrations | 262 |
 | `fetch(` call sites | 77 |
 | `shell: false` occurrences | 12 |
@@ -68,7 +68,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:417` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:424` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:388` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -104,7 +104,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:413,770` | node:vm context is used for the JavaScript sandbox. |
-| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:413` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:415` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes
 

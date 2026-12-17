@@ -3601,3 +3601,60 @@ Status jest w **Ustawienia → Automatyczne aktualizacje** i pod
 auto-update i nie są podmieniane. Auto-update nie wdraża strony marketingowej
 ani Cloudflare; dotyczy tylko procesu Node/Docker. Pełny opis:
 `console/docs/auto-update.md`, dowód: `console/docs/proof/r148-auto-update.md`.
+
+## 49. Elicitation URL mode i płatne wyzwania (R150, luka L4)
+
+MCP 2026-07-28 mówi, że serwery **MUST NOT** proszą form mode o hasła,
+klucze API, tokeny ani dane płatnicze; do tego służy URL mode (`mode: "url"`,
+`message`, `url`). Klient pokazuje domenę i pyta o zgodę; nie pobiera URL-a
+automatycznie i serwer też go nigdy nie pobiera.
+
+### Możliwości klienta
+
+`clientSupportsElicitationMode(ctx, 'form' | 'url')` czyta
+`capabilities.elicitation` z koperty 2026-07-28: pusty obiekt `{}` oznacza
+tylko form, `{ form: {} }` tylko form, `{ url: {} }` tylko URL, a
+`{ form: {}, url: {} }` oba tryby. `clientSupportsElicitation` zostaje jako
+wrapper na form dla zgodności. Form mode nadal służy wyłącznie brakującemu
+parametrowi odczytu (`path`, `key`, `id`, `name`, `goalId`); nie prosi o
+sekrety.
+
+### Płatny 402 / MPP / x402
+
+- Klient modern z `elicitation.url` i wyzwaniem zawierającym bezpieczny URL
+  (`url`, `checkoutUrl`/`checkout_url`, `paymentUrl`/`payment_url`,
+  `authorizationUrl`/`authorization_url`, approval/verification URI) dostaje
+  `input_required` z jednym `elicitation/create` w URL mode i podpisanym
+  `requestState`. Dotychczasowy payload `PAYMENT_REQUIRED` zostaje w
+  `structuredContent` z `autoPay: false`, `paid: false`,
+  `budgetCharged: false`.
+- Klient bez `elicitation.url` (tylko form, brak elicitation np. Hermes, era
+  legacy) dostaje dotychczasowy błąd `PAYMENT_REQUIRED` z tekstowym
+  `next_step`; nie dostaje `mode: "url"`.
+- `validateElicitationUrl` / `urlElicitation` w
+  `console/agent-env-mcp-server/src/lib/elicitation.ts` przyjmują
+  wyłącznie `https:`, odrzucają dane logowania w URL oraz tokeny, klucze i
+  sekrety w query lub fragmencie, a także host spoza allowlisty. Komunikaty
+  błędów nie zawierają pełnego URL-a ani sekretów.
+- `AGENT_ENV_ELICITATION_URL_ALLOWED_HOSTS` to opcjonalna lista hostów
+  dostawcy rozdzielona przecinkami; domyślnie pusta, czyli każde HTTPS jest
+  dozwolone. Warto ją ustawić, gdy znasz domeny checkoutu dostawcy.
+- Niebezpieczny URL (HTTP, `user:pass@`, token w query, host spoza listy) jest
+  odrzucany z czytelnym powodem w `next_step`, a URL nie pojawia się w
+  odpowiedzi. Nie ma automatycznego `fetch` ani automatycznej płatności.
+- Po powrocie użytkownika z URL-a ponowny call przechodzi normalny preflight:
+  potrzebna jest nowa jednorazowa zgoda operatora (albo odmowa
+  `PAID_CONSENT_REQUIRED`), a sukces płatności nie jest zakładany.
+- Receipts, trace i pliki stanu nie zawierają URL-a wyzwania, nagłówków
+  dostawcy ani sekretów.
+
+Kod: `console/agent-env-mcp-server/src/lib/elicitation.ts`,
+`console/agent-env-mcp-server/src/irreversible/mrtr.ts`,
+`console/agent-env-mcp-server/src/paid/guard.ts`,
+`console/agent-env-mcp-server/src/runtime.ts`,
+`console/agent-env-mcp-server/src/tools/gateway.ts` (`tool_dispatch` przekazuje
+`structuredContent`/`_meta` przy `input_required`). Testy rozszerzają
+`tests/mcp-apps.test.ts` i `tests/execution-security.test.ts` (88 suit bez
+nowej suity). Proof: `console/docs/proof/r150-elicitation-url-mode.md`.
+Wersja 0.1.72, 378 narzędzi w 52 grupach, bez publikacji, tagu, force push,
+zmian `nightly` i strony.

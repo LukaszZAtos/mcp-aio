@@ -151,6 +151,8 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             resultType: 'input_required',
             ...(result.inputRequests ? { inputRequests: result.inputRequests } : {}),
             ...(result.requestState ? { requestState: result.requestState } : {}),
+            ...(result.structuredContent ? { structuredContent: result.structuredContent } : {}),
+            ...(result._meta ? { _meta: result._meta } : {}),
           } as unknown as ReturnType<typeof okJson>
         }
         return {

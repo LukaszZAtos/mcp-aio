@@ -15,11 +15,15 @@
 import { appendFile, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import type { ServerContext } from '@modelcontextprotocol/server'
+
 import type { Config } from '../config.js'
 import { guardCall, type GuardDecision } from '../budget/guard.js'
 import { ensureDir } from '../lib/fsx.js'
+import { ElicitationUrlError, urlElicitation, validateElicitationUrl } from '../lib/elicitation.js'
 import { redactText } from '../lib/redact.js'
 import { failCode, okJson, type ToolTextResult } from '../lib/result.js'
+import { clientSupportsElicitationMode, isModernRequest, mrtrCodec, mrtrDigest } from '../irreversible/mrtr.js'
 import { statusOf, type BudgetEnvelope, type EnvelopeStatus } from '../store/budgets.js'
 import {
   computeParamsHash,
@@ -85,6 +89,7 @@ export interface PaymentRequiredPayload {
   code: 'PAYMENT_REQUIRED'
   message: string
   hint: string
+  next_step: string
   payment_required: PaidChallengeTerms & {
     tool: string
     provider: string | null
@@ -476,6 +481,32 @@ interface RawChallenge {
   description: string | null
   expiresAt: string | null
   terms: Array<Record<string, unknown>>
+  /** R150: provider checkout/authorization URL; only used after URL validation. */
+  url: string | null
+}
+
+const CHALLENGE_URL_KEYS = [
+  'url',
+  'checkoutUrl',
+  'checkout_url',
+  'paymentUrl',
+  'payment_url',
+  'authorizationUrl',
+  'authorization_url',
+  'approvalUrl',
+  'approval_url',
+  'verification_uri_complete',
+  'verification_uri',
+] as const
+
+function extractChallengeUrl(body: Record<string, unknown>, first: Record<string, unknown>): string | null {
+  for (const source of [body, first]) {
+    for (const key of CHALLENGE_URL_KEYS) {
+      const value = source[key]
+      if (typeof value === 'string' && value.trim() && value.length <= 4096) return value.trim()
+    }
+  }
+  return null
 }
 
 function schemeFromHeaders(headers: Record<string, unknown> | undefined): string {
@@ -492,13 +523,24 @@ function schemeFromHeaders(headers: Record<string, unknown> | undefined): string
   return found[0] ?? ''
 }
 
+function parseBodyObject(value: unknown): Record<string, unknown> | null {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value) as unknown
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
 function extractChallenge(source: Record<string, unknown>, headers?: Record<string, unknown>): RawChallenge | null {
   const body =
-    source.body && typeof source.body === 'object' && !Array.isArray(source.body)
-      ? (source.body as Record<string, unknown>)
-      : source.json && typeof source.json === 'object' && !Array.isArray(source.json)
-        ? (source.json as Record<string, unknown>)
-        : source
+    parseBodyObject(source.body) ??
+    parseBodyObject(source.json) ??
+    source
   const statusRaw = source.status ?? source.statusCode ?? source.httpStatus
   const status = typeof statusRaw === 'number' ? statusRaw : typeof statusRaw === 'string' ? Number(statusRaw) : Number.NaN
   const explicit = source.code === 'PAYMENT_REQUIRED' || source.payment_required !== undefined || body.payment_required !== undefined
@@ -522,7 +564,8 @@ function extractChallenge(source: Record<string, unknown>, headers?: Record<stri
   const description = sanitizeText(body.description ?? first.description, 200)
   const expiresAt =
     sanitizeText(body.expiresAt ?? body.validUntil ?? first.expiresAt ?? first.validUntil, 40) ?? null
-  return { scheme, amount, currency: currencyRaw, network, resource, description, expiresAt, terms }
+  const url = extractChallengeUrl(body, first)
+  return { scheme, amount, currency: currencyRaw, network, resource, description, expiresAt, terms, url }
 }
 
 /**
@@ -563,10 +606,14 @@ export function detectPaymentChallenge(value: unknown): RawChallenge | null {
   return extractChallenge(obj, headers)
 }
 
+export const PAYMENT_REQUIRED_NEXT_STEP =
+  'Ask the operator to pay through the provider checkout page, check the domain, then call the tool again if you want to pay through the provider. Nothing is paid automatically.'
+
 export function paymentRequiredResult(
   tool: string,
   price: PaidToolPrice,
   challenge: RawChallenge,
+  nextStep: string = PAYMENT_REQUIRED_NEXT_STEP,
 ): { result: ToolTextResult; payload: PaymentRequiredPayload } {
   const amount = challenge.amount !== null && challenge.amount > 0 ? challenge.amount : price.maxAmount
   const currency = challenge.currency && /^[A-Z]{3}$/.test(challenge.currency) ? challenge.currency : price.currency
@@ -575,6 +622,7 @@ export function paymentRequiredResult(
     code: 'PAYMENT_REQUIRED',
     message: `The provider returned a payment challenge (402) for "${tool}". The server does not pay automatically.`,
     hint: 'Ask the operator to grant one-time consent for this tool, amount, currency and parameter fingerprint, then call the tool again if you want to pay through the provider.',
+    next_step: nextStep,
     payment_required: {
       tool,
       scheme: challenge.scheme,
@@ -623,16 +671,93 @@ function normalizeProviderResult(value: unknown): ToolTextResult {
  * charged; a successful answer is recorded as a charged receipt; an error is
  * recorded without charging the budget. One audit receipt is written for each.
  */
+export interface PaidElicitationContext {
+  ctx: ServerContext | undefined
+  home: string
+  profileId: string
+  tokenId: string | null
+  args: Record<string, unknown>
+  allowedHosts?: readonly string[]
+}
+
 export async function completePaidCall(input: {
   config: Config
   context: PaidAllowedContext
   result: unknown
+  elicitation?: PaidElicitationContext
 }): Promise<{ result: ToolTextResult; receipt: PaidReceipt }> {
   const { config, context } = input
   const store = new PaidReceiptStore(config.paidReceiptsFile)
   const challenge = detectPaymentChallenge(input.result)
   if (challenge) {
-    const { result } = paymentRequiredResult(context.price.tool, context.price, challenge)
+    let { result } = paymentRequiredResult(context.price.tool, context.price, challenge)
+    const elicitation = input.elicitation
+    if (
+      elicitation &&
+      isModernRequest(elicitation.ctx) &&
+      clientSupportsElicitationMode(elicitation.ctx, 'url')
+    ) {
+      if (!challenge.url) {
+        result = paymentRequiredResult(
+          context.price.tool,
+          context.price,
+          challenge,
+          `The provider returned a payment challenge without a checkout URL. ${PAYMENT_REQUIRED_NEXT_STEP}`,
+        ).result
+      } else {
+        const checked = validateElicitationUrl(challenge.url, { allowedHosts: elicitation.allowedHosts })
+        if (!checked.ok) {
+          result = paymentRequiredResult(
+            context.price.tool,
+            context.price,
+            challenge,
+            `${checked.message} The URL was not shown to the client. ${PAYMENT_REQUIRED_NEXT_STEP}`,
+          ).result
+        } else {
+          try {
+            const ts = Date.now()
+            const digest = mrtrDigest({
+              tool: context.price.tool,
+              args: elicitation.args,
+              profileId: elicitation.profileId,
+              tokenId: elicitation.tokenId,
+              ts,
+            })
+            const requestState = await mrtrCodec(elicitation.home).mint(
+              {
+                v: 1,
+                tool: context.price.tool,
+                digest,
+                profile: elicitation.profileId,
+                token: elicitation.tokenId,
+                ts,
+              },
+              elicitation.ctx,
+            )
+            const payload = result.structuredContent as Record<string, unknown> | undefined
+            result = urlElicitation({
+              message: `Payment is required for "${context.price.tool}". Check the domain before you open the HTTPS payment page. Nothing is paid automatically.`,
+              url: checked.url,
+              requestState,
+              allowedHosts: elicitation.allowedHosts,
+              ...(payload ? { structuredContent: payload } : {}),
+              ...(result._meta ? { meta: result._meta } : {}),
+            }) as unknown as ToolTextResult
+          } catch (error) {
+            const reason =
+              error instanceof ElicitationUrlError
+                ? error.message
+                : 'The provider challenge URL could not be used safely.'
+            result = paymentRequiredResult(
+              context.price.tool,
+              context.price,
+              challenge,
+              `${reason} The URL was not shown to the client. ${PAYMENT_REQUIRED_NEXT_STEP}`,
+            ).result
+          }
+        }
+      }
+    }
     const receipt = store.append({
       tool: context.price.tool,
       amount: context.price.maxAmount,

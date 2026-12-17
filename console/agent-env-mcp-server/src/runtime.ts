@@ -2087,6 +2087,14 @@ function installPolicyGuardAndFilter(
           config: stores.config,
           context: paidContext,
           result: rawResult ?? { content: [] },
+          elicitation: {
+            ctx,
+            home: stores.config.home,
+            profileId: options.mrtr?.profileId ?? 'stdio',
+            tokenId: options.mrtr?.tokenId ?? null,
+            args: rawArgs,
+            allowedHosts: stores.config.elicitationUrlAllowedHosts,
+          },
         })
         setPaidMeta(done.receipt)
         return done.result as McpToolRawResult

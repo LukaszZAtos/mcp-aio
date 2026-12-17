@@ -38,6 +38,26 @@ existing tool keeps its old behaviour and no tool is added to `tools/list`
   `paid: false` and `budgetCharged: false`. The server never pays
   automatically. A 402 does **not** consume the budget; only a successful paid
   call is recorded with `budgetCharged: true`.
+- **URL-mode elicitation for paid challenges (R150, L4).** The MCP
+  2026-07-28 specification forbids form mode for payment data and requires
+  URL mode (`mode: "url"`, `message`, `url`). A modern client that declares
+  `capabilities.elicitation.url` (`{ url: {} }` or `{ form: {}, url: {} }`)
+  receives `input_required` with one `elicitation/create` in URL mode and a
+  signed `requestState` when the 402/MPP/x402 challenge carries a safe
+  checkout or authorization URL (`url`, `checkoutUrl`/`checkout_url`,
+  `paymentUrl`/`payment_url`, `authorizationUrl`/`authorization_url`, or an
+  approval/verification URI). The existing `PAYMENT_REQUIRED` payload stays in
+  `structuredContent` with `autoPay: false`, and the client shows the domain
+  before the user opens the page. The server never fetches the URL. Only
+  `https:` URLs without userinfo and without tokens, keys or other secret
+  values in the query or fragment are accepted; an optional allowlist
+  (`AGENT_ENV_ELICITATION_URL_ALLOWED_HOSTS`, default empty = every HTTPS host)
+  limits provider hostnames. Unsafe URLs are rejected with a clear reason and
+  are never shown. Clients without `url` (form-only, no elicitation such as
+  Hermes, or legacy) keep `PAYMENT_REQUIRED` with a textual `next_step`.
+  Returning from the URL does not assume payment: the next call runs the
+  normal preflight and needs a fresh one-time consent. The challenge URL is
+  never written to receipts, traces or state.
 - **One-time operator consent.** A paid call needs a consent bound to the
   tool, the maximum amount, the currency, the exact parameter fingerprint
   (`paramsHash` = SHA-256 of tool, target and arguments) and the caller
@@ -67,6 +87,7 @@ existing tool keeps its old behaviour and no tool is added to `tools/list`
 | `AGENT_ENV_PAID_CONSENTS_FILE` | Append-only one-time consents (latest line per id wins) | `$AGENT_ENV_HOME/paid/consents.jsonl` |
 | `AGENT_ENV_PAID_RECEIPTS_FILE` | Append-only paid-call receipts | `$AGENT_ENV_HOME/paid/receipts.jsonl` |
 | `AGENT_ENV_PAID_CONSENT_TTL_MS` | Lifetime of one consent in ms (clamped 1 s to 7 days) | `600000` |
+| `AGENT_ENV_ELICITATION_URL_ALLOWED_HOSTS` | Comma-separated hostnames allowed in URL-mode elicitation; empty allows every HTTPS host | empty |
 
 ## Price catalog example
 
@@ -138,4 +159,10 @@ budget while a successful call does; missing consent, retry after grant,
 one-time use, TTL expiry, wrong parameter fingerprint, token A/B separation;
 runtime refusal before the handler, trace receipt and switch-off
 compatibility; and no raw token, key, argument or header data in consents,
-receipts or the payment response.
+receipts or the payment response. R150 adds URL-mode checks in
+`console/tests/execution-security.test.ts` and `console/tests/mcp-apps.test.ts`
+(same 88 suites): URL-only clients get `input_required` with `mode: "url"`,
+form-only and no-elicitation clients keep `PAYMENT_REQUIRED` with `next_step`,
+HTTP/credential/query-token/allowlist failures fall back without showing the
+URL, a resumed call needs a fresh consent, and audit/state/trace files contain
+no secrets or challenge URLs.

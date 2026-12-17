@@ -114,6 +114,8 @@ export interface Config {
   paidConsentsFile: string
   paidReceiptsFile: string
   paidConsentTtlMs: number
+  /** R150 (L4): optional allowlist of hostnames for URL-mode elicitation; empty allows any HTTPS host. */
+  elicitationUrlAllowedHosts: string[]
   /** R138: optional Ed25519 signature on discovery manifest documents. Off by default. */
   serverManifestSigning?: boolean
   /** R120: HMAC provenance for untrusted markers and trusted resources (default on). */
@@ -340,6 +342,11 @@ export const config: Config = {
     process.env.AGENT_ENV_PAID_RECEIPTS_FILE?.trim() || join(home, 'paid', 'receipts.jsonl'),
   ),
   paidConsentTtlMs: intEnv('AGENT_ENV_PAID_CONSENT_TTL_MS', 10 * 60_000),
+  // R150: empty allowlist means any HTTPS host is allowed for URL elicitation.
+  elicitationUrlAllowedHosts: (process.env.AGENT_ENV_ELICITATION_URL_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0),
   // R138: signed manifest stays optional and off by default; it reuses the
   // encrypted snapshot/audit signing key and never exports the private half.
   serverManifestSigning: boolEnv('AGENT_ENV_SERVER_MANIFEST_SIGNING', false),

@@ -57,6 +57,38 @@ in `console/docs/hosts/hermes.md`, new `claude-desktop.md`, `zed.md`,
 groups, no server runtime, `server.json`, registry, nightly, site or MCP Apps
 changes. Proof: `console/docs/proof/r149-hosts-setup-doctor.md`.
 
+### URL-mode elicitation for paid challenges (R150, L4)
+
+`clientSupportsElicitationMode(ctx, 'form' | 'url')` in
+`console/agent-env-mcp-server/src/irreversible/mrtr.ts` reads the 2026-07-28
+capability object: `{}` is form only, `{ form: {}, url: {} }` supports both and
+`{ url: {} }` is URL only; `clientSupportsElicitation` stays as a form-mode
+wrapper so existing form reads and MRTR confirmations keep their behaviour.
+`console/agent-env-mcp-server/src/lib/elicitation.ts` adds
+`validateElicitationUrl` and `urlElicitation`: only `https:`, no userinfo, no
+tokens, keys, passwords or other secret values in the query or fragment, and an
+optional host allowlist from `AGENT_ENV_ELICITATION_URL_ALLOWED_HOSTS` (empty by
+default, so every HTTPS host is allowed). The server never fetches the URL and
+error messages never echo it. When a modern client declares
+`capabilities.elicitation.url` and a provider 402/MPP/x402 challenge carries a
+safe checkout or authorization URL (`url`, `checkoutUrl`/`checkout_url`,
+`paymentUrl`/`payment_url`, `authorizationUrl`/`authorization_url`, or an
+approval/verification URI), the paid guard answers `input_required` with one
+`elicitation/create` in URL mode and a signed `requestState`; the existing
+`PAYMENT_REQUIRED` payload stays in `structuredContent` with `autoPay: false`.
+Clients without URL mode (form-only, no elicitation such as Hermes, or legacy)
+keep `PAYMENT_REQUIRED` with textual `next_step`. An unsafe URL falls back with
+a clear reason and is never shown. A resumed call after the user returns does
+not assume payment: it runs the normal preflight and needs a fresh one-time
+consent. `tool_dispatch` forwards `structuredContent` and `_meta` on
+`input_required`, and receipts, traces and state never contain the challenge URL
+or provider secrets. Docs updated in `console/docs/paid-tools.md`,
+`console/docs/operator-runbook.md` section 49 and the R116 paragraph in
+`console/README.md`. Tests extend existing `console/tests/mcp-apps.test.ts` and
+`console/tests/execution-security.test.ts` (88 suites, no new suite). Version
+stays 0.1.72, 378 tools in 52 groups; no new tool, publish, tag, force push,
+`nightly` or site change. Proof: `console/docs/proof/r150-elicitation-url-mode.md`.
+
 ### Opt-in automatic update from GitHub every 12 h (R148)
 
 `console/src/server/auto-update.ts` adds an opt-in updater for the Node/Docker
