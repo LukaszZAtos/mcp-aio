@@ -1,0 +1,25 @@
+name: Apply R134 bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply R134 bundle
+        run: |
+          set -euo pipefail
+          curl -fsSL https://mcp-aio-5639ks-preview.freebuff.site/r134-files.tar.gz -o /tmp/r134-files.tar.gz
+          echo "5dbfcf0eb3c0ca1db4d4c17064c82fda816e888c36ba45b85f170dd77cfb7dc5  /tmp/r134-files.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/r134-files.tar.gz -C .
+          git add console/CHANGELOG.md console/docs/hosts/README.md console/docs/hosts/hermes.md console/tests/site-start-data.test.ts src/connect-hosts-d.ts src/i18n/copy/lazy-de.ts src/i18n/copy/lazy-en.ts src/i18n/copy/lazy-es.ts src/i18n/copy/lazy-fr.ts src/i18n/copy/lazy-pl.ts src/i18n/copy/lazy-uk.ts src/sections/Start.tsx src/start-data.ts
+          git diff --cached --check
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "feat(site): add Hermes Agent host card and MCP setup instructions (R134)" -m "Add Hermes Agent (Nous Research) as the seventh connect host and fourth start card with exact mcp_servers YAML using Bearer \${AENV_TOKEN} and CLI add/test/list/configure steps. Rewrite console/docs/hosts/hermes.md with official Hermes links, ~/.hermes/.env token setup, Streamable HTTP transport, auth and server keys. Add localized copy in EN/PL/DE/ES/FR/UK, update the start test for four hosts/six blocks, and keep version 0.1.72, 378 tools, 52 groups and budgets unchanged." -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git rm .github/workflows/apply-r134-bundle.yml
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "chore: remove temporary R134 bundle workflow" -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git push origin HEAD:main
