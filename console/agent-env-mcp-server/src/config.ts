@@ -114,6 +114,9 @@ export interface Config {
   paidConsentsFile: string
   paidReceiptsFile: string
   paidConsentTtlMs: number
+  /** R120: HMAC provenance for untrusted markers and trusted resources (default on). */
+  untrustedProvenance?: boolean
+  untrustedKeyFile?: string
   accessMode: 'read' | 'write'
   /** R5 part 2: AGENT_ENV_READONLY=1 hides every non-read-only tool and refuses its calls. */
   readOnly: boolean
@@ -332,6 +335,11 @@ export const config: Config = {
     process.env.AGENT_ENV_PAID_RECEIPTS_FILE?.trim() || join(home, 'paid', 'receipts.jsonl'),
   ),
   paidConsentTtlMs: intEnv('AGENT_ENV_PAID_CONSENT_TTL_MS', 10 * 60_000),
+  // R120: the HMAC key stays local in AGENT_ENV_HOME; the kill switch is off-only.
+  untrustedProvenance: boolEnv('AGENT_ENV_UNTRUSTED_PROVENANCE', true),
+  untrustedKeyFile: resolve(
+    process.env.AGENT_ENV_UNTRUSTED_KEY_FILE?.trim() || join(home, 'untrusted-provenance.key'),
+  ),
   accessMode: process.env.AGENT_ENV_ACCESS?.trim().toLowerCase() === 'read' ? 'read' : 'write',
   readOnly: boolEnv('AGENT_ENV_READONLY', false),
   minRoutingTokens: intEnv('AGENT_ENV_MIN_ROUTING_TOKENS', 1_000),

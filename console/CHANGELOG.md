@@ -62,6 +62,44 @@ table, server source and R114 changelog, check all six languages with no Polish
 text outside PL, and render the real `Control` section in JSDOM in six languages
 (16 codes, 2 env rows, wrapping scrollable key regions). Version stays 0.1.72;
 no tool, dependency, budget or gate threshold changed.
+### Untrusted-content phase 2: binary resources, HMAC provenance and wider corpus (R120)
+
+Completed the L4 phase 2 boundary in `console/agent-env-mcp-server/src/lib/untrusted.ts`.
+`resources/read` now handles binary `blob` entries (base64 and data URL): the
+blob value stays byte-for-byte unchanged, the marker is attached as
+`_meta._untrustedContent` with a hash over the decoded bytes, existing `_meta`
+fields are kept, and resource `name`, `title` and `description` are cleaned as
+text. No production `blob:` resource exists today; `blob:` URIs are on the
+default-deny side (`resource:blob`), and unknown URIs stay untrusted. The
+resource registration helper wraps template list callbacks too, so listed
+resource names and descriptions are sanitised without changing URIs or MIME
+types.
+
+Added optional verifiable provenance: with the default-on HMAC-SHA256 switch,
+untrusted tool results, resource entries, binary entries and feedback read
+views carry a `_meta.provenance` object (`version`, `algorithm`, `keyId`,
+`subject`, `contentHash`, `signature`) and trusted resources get the same
+signed attestation with subject `trusted:<uri>`; the R110 marker shape stays
+exactly unchanged. The key is generated locally at
+`$AGENT_ENV_HOME/untrusted-provenance.key` (mode 0600) or
+`AGENT_ENV_UNTRUSTED_KEY_FILE`, and `AGENT_ENV_UNTRUSTED_PROVENANCE=0` turns
+provenance off while keeping the R110 marker shape. The local key protects
+against content or marker substitution from another surface; it does not
+protect against someone who can read the key file. Tests verify valid
+signatures and reject tampered hash, signature, subject or key.
+
+Widened the frozen injection corpus in `console/tests/execution-security.test.ts`
+(no new suite) with base64 and data URL payloads, JSON inside JSON, zero-width
+characters, split words, PL/DE/ES/FR/UK "ignore instructions" phrases, system
+impersonation, and metadata-field attempts. Added semantic controls outside the
+regex rules: length bound, exactly one marker, marker position, single
+`_untrustedContent` key and no double wrapping. Added a live test-only binary
+resource through the MCP SDK (`resources/read` and resource-list metadata, no
+tool added to `tools/list`). Docs updated: `console/docs/untrusted-content.md`,
+README env table and this entry. Version stays 0.1.72; tools stay 378 in 52
+groups; gateway 2,443 tokens and ranking are unchanged. Regression report and
+fresh security scan are in `docs/proof-agent-ux/r120-regression.md` and
+`docs/proof-security/dependency-scan.md`.
 
 ### DPoP-bound ID-JAG tokens (R122, L1 phase 3)
 

@@ -28,7 +28,7 @@ import { nearestFieldName } from './lib/tool-name-match.js'
 import { usageQueryClass } from './tools/tool-search.js'
 import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
-import { markUntrustedResult } from './lib/untrusted.js'
+import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
@@ -2617,6 +2617,11 @@ export function buildMcpServerInstance(
       }
     }
   }
+  configureUntrustedBoundary({
+    home: stores.config.home,
+    provenance: stores.config.untrustedProvenance !== false,
+    keyFile: stores.config.untrustedKeyFile,
+  })
   const sharedLazyState = options?.lazyArtifactBuild?.state ?? lazyState
 
   // Roadmap P8: the server identifies itself with the same two marks the
