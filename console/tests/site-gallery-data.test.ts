@@ -927,12 +927,9 @@ async function main(): Promise<void> {
     }
   }
 
-  // Import the root Worker through a runtime path so the console tsconfig does
-  // not pull in root-only dependencies such as hono during `npm run lint`.
-  const workerImportPath = '../../src/worker/index.ts'
-  const worker = (await import(workerImportPath)).default as {
-    fetch: (request: Request, env: never) => Promise<Response>
-  }
+  // The asset handler has no framework imports, so the console suite can run it
+  // without installing root-only dependencies such as hono.
+  const { handleAssetRequest } = await import('../../src/worker/app.ts')
   const workerEnv = {
     ASSETS: {
       fetch: async () => new Response(indexSource, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
@@ -940,7 +937,7 @@ async function main(): Promise<void> {
   }
   for (const lang of LANGS) {
     const url = lang === 'en' ? 'https://example.test/' : `https://example.test/?lang=${lang}`
-    const response = await worker.fetch(new Request(url), workerEnv as never)
+    const response = await handleAssetRequest(new Request(url), workerEnv as never)
     assert.equal(response.status, 200, `${lang}: Worker returns 200`)
     const html = await response.text()
     const tag = html.match(/<link\b[^>]*\bid="hero-preload"[^>]*>/i)?.[0] ?? ''

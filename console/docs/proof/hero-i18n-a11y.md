@@ -17,11 +17,13 @@ i18n entries.
 
 ## Live checks on 2026-12-17
 
-Production: `https://mcp-aio.freebuff.site`, deployed at 2026-12-17 15:48 UTC
-from build `1e56019` (site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production
-published). Browser: headless Chromium 159 via Playwright. Check script: the
-temporary round QA runner (not committed); axe-core 4.14.1 from the console
-dependencies.
+Production: `https://mcp-aio.freebuff.site` (site
+`3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production published), deployed on
+2026-12-17. The Worker asset handler was then extracted from its Hono wrapper
+for testability, rebuilt and redeployed with the same site assets; the checks
+below were re-run on that final deployment. Browser: headless Chromium 159 via
+Playwright. Check script: the temporary round QA runner (not committed);
+axe-core 4.14.1 from the console dependencies.
 
 - **18/18 live cases** (6 languages x 3 widths: 1440x900, 390x844, 320x700):
   `html lang` matches the requested language; the hero image `src`,
@@ -70,7 +72,7 @@ dependencies.
   captures, 186 gallery shots across 6 languages, 408 references
   checksummed in `dist/client`), `check-budget` (main JS 100.0/100 kB gzip =
   102386/102400 bytes; EN page 112.2/120 kB; PL page 126.7/155 kB; page images
-  per language EN 481.2, PL 485.0, DE 485.3, ES 491.3, FR 490.8, UK 490.9 kB of
+  per language EN 486.2, PL 489.3, DE 490.0, ES 494.9, FR 493.8, UK 490.9 kB of
   1200 kB), `npm run check:facts` (0.1.72, 378 tools in 52 groups, 88 suites),
   console `npm run security:scan` (high 0, medium 71, 275 files, 391 packages;
   the report `console/docs/proof-security/dependency-scan.md` is current and

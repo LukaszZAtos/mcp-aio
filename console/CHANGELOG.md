@@ -48,7 +48,7 @@ file, and that the built `index.html` preload names only English. It still
 checks all 186 gallery shots and 372 WebP files. `scripts/check-budget.mjs`
 counts the page image budget per language (that language's hero set + OG image)
 instead of summing all six languages; thresholds are unchanged. Final page
-images are EN 481.2, PL 485.0, DE 485.3, ES 491.3, FR 490.8, UK 490.9 kB of
+images are EN 486.2, PL 489.3, DE 490.0, ES 494.9, FR 493.8, UK 490.9 kB of
 1200 kB; main JS is 100.0/100 kB gzip (102386 of 102400 bytes), EN page
 112.2/120 kB, PL page 126.7/155 kB, and the gallery budgets are unchanged.
 
@@ -57,8 +57,8 @@ suite): it reads the hero manifest and the six source PNGs (dimensions, bytes,
 checksum uniqueness), checks `CONSOLE_SHOTS`, renders `Hero` in JSDOM for all
 six languages (language-specific WebP/AVIF srcsets, no cross-language file,
 localized alt/caption, no Polish diacritics outside PL), verifies `applyMeta`
-swaps the preload srcset, and calls the real Worker for every language to check
-localized HTML preload and `Content-Language`. Browser proof: 18/18 language
+swaps the preload srcset, and calls the real Worker asset handler for every
+language to check localized HTML preload and `Content-Language`. Browser proof: 18/18 language
 and width cases (1440/390/320), axe-core 0 violations, 0 px overflow and 0
 console errors, plus EN/DE/UK hero screenshots in `console/docs/proof/`; details
 in `console/docs/proof/hero-i18n-a11y.md`. Version stays 0.1.72, tools 378/52,
