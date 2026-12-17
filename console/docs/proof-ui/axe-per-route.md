@@ -76,6 +76,9 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `learning` | 0 | 0 | — | 0 |
 | `search` | 0 | 0 | — | 0 |
 | `feedback` | 0 | 0 | — | 0 |
+| `consents` | 0 | 0 | — | 0 |
+| `discovery` | 0 | 0 | — | 0 |
+| `deliveries` | 0 | 0 | — | 0 |
 | `call-health` | 0 | 0 | — | 0 |
 | `costs` | 0 | 0 | — | 0 |
 | `skills` | 2 | 16 | `landmark-unique`, `scrollable-region-focusable` | 0 |
