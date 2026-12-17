@@ -4,12 +4,12 @@
   "profiles": {
     "gateway": {
       "count": 5,
-      "hash": "ebfd49194d425dc3f96349ced0be07a343e577c2f892abc77775c7edfc5026eb",
+      "hash": "afb59b128bec1246b0b6d167131e1c9e26df76627b01049b52ad7a1524057f00",
       "tools": [
         {
           "name": "code_mode_exec",
           "title": "Execute multi-step MCP logic inside a Zero-I/O JS Code Mode sandbox",
-          "description": "Anthropic/Cloudflare Code. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Run several MCP tool calls in one code-mode turn and return selected fields. When to use: you need to chain several tool calls in one turn; not other tasks (use tool_dispatch for one call). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -51,7 +51,7 @@
         {
           "name": "submit_feedback",
           "title": "Submit agent feedback",
-          "description": "Report what blocked. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Report a blocked task, missing capability, bug or unclear documentation. When to use: a task was blocked or made harder and no other tool fixes it; not other tasks (use tool_search for a missing capability). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -107,7 +107,7 @@
         {
           "name": "tool_describe",
           "title": "Describe tools and show example calls",
-          "description": "Get the full input schema and an example call for up to 5 tools. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Get the full input schema and an example call for up to 5 tools. When to use: you have a tool name from tool_search and need its schema and example call; not other tasks (use tool_dispatch after this). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -208,7 +208,7 @@
         {
           "name": "tool_dispatch",
           "title": "Dynamically invoke any permitted MCP tool by name",
-          "description": "Progressive Disclosure. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Invoke one permitted tool by name with validated arguments. When to use: you know the exact tool name and arguments for one call; not other tasks (use tool_search first to find them). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -246,7 +246,7 @@
         {
           "name": "tool_search",
           "title": "Find tools by natural-language query",
-          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: you need a tool name or a shortlist for the task; not other tasks (use tool_describe for the schema next). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -375,7 +375,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "e62a31f1a1e71e0bd9ff893661858e2a32c1df153231894c38290b0befffb150",
+      "hash": "e60770800e0164cd3aa260055e06008079eb1968e3e123247e6f2a06c5d6204a",
       "tools": [
         {
           "name": "capability_lookup",
@@ -2628,7 +2628,7 @@
         {
           "name": "tool_search",
           "title": "Find tools by natural-language query",
-          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: you need a tool name or a shortlist for the task; not other tasks (use tool_describe for the schema next). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -6490,7 +6490,7 @@
     },
     "orchestrator": {
       "count": 57,
-      "hash": "530116549a098039d833679cb078dc0779334b5d48f3b85a240eea93ab5cad4c",
+      "hash": "14da5a53bbe59f904e4a0bfdd035796969354512e815eab439251bd6f7997127",
       "tools": [
         {
           "name": "archive_read",
@@ -11976,7 +11976,7 @@
         {
           "name": "submit_feedback",
           "title": "Submit agent feedback",
-          "description": "Report what blocked. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Report a blocked task, missing capability, bug or unclear documentation. When to use: a task was blocked or made harder and no other tool fixes it; not other tasks (use tool_search for a missing capability). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -12904,7 +12904,7 @@
     },
     "research": {
       "count": 176,
-      "hash": "1ef56a3e816832cffb97491d034c5017279661fbb29f696ba69dfd153c83d930",
+      "hash": "4be179f09c1dd32868ab70066dd859887e3ea4359bc2d9a97b0bf2af8481d32a",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -25544,7 +25544,7 @@
         {
           "name": "submit_feedback",
           "title": "Submit agent feedback",
-          "description": "Report what blocked. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Report a blocked task, missing capability, bug or unclear documentation. When to use: a task was blocked or made harder and no other tool fixes it; not other tasks (use tool_search for a missing capability). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -25704,7 +25704,7 @@
         {
           "name": "tool_search",
           "title": "Find tools by natural-language query",
-          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: you need a tool name or a shortlist for the task; not other tasks (use tool_describe for the schema next). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -25963,7 +25963,7 @@
     },
     "ops": {
       "count": 223,
-      "hash": "d66e0d7293bcad46344d4fa5e55241082ce38d582ca201b4884666dd92b69e8d",
+      "hash": "1707225786027e71b4cd04647f5cc7d49254b35d85bb64b4b6adb1347fd562a6",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -41223,7 +41223,7 @@
         {
           "name": "submit_feedback",
           "title": "Submit agent feedback",
-          "description": "Report what blocked. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Report a blocked task, missing capability, bug or unclear documentation. When to use: a task was blocked or made harder and no other tool fixes it; not other tasks (use tool_search for a missing capability). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -42603,7 +42603,7 @@
     },
     "full": {
       "count": 378,
-      "hash": "6d6eb54e2431a23334e523f42f49189cbbdc06f4c845ebdd4e3bb55fbf7cc6ed",
+      "hash": "9ecb65eebb6aa8e926398935b3d6b2181ba59a62a0e65ccdfaf2e7afede9c23b",
       "tools": [
         {
           "name": "agent_activity",
@@ -49684,7 +49684,7 @@
         {
           "name": "code_mode_exec",
           "title": "Execute multi-step MCP logic inside a Zero-I/O JS Code Mode sandbox",
-          "description": "Anthropic/Cloudflare Code. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Run several MCP tool calls in one code-mode turn and return selected fields. When to use: you need to chain several tool calls in one turn; not other tasks (use tool_dispatch for one call). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -68172,7 +68172,7 @@
         {
           "name": "submit_feedback",
           "title": "Submit agent feedback",
-          "description": "Report what blocked. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Report a blocked task, missing capability, bug or unclear documentation. When to use: a task was blocked or made harder and no other tool fixes it; not other tasks (use tool_search for a missing capability). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -69881,7 +69881,7 @@
         {
           "name": "tool_describe",
           "title": "Describe tools and show example calls",
-          "description": "Get the full input schema and an example call for up to 5 tools. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Get the full input schema and an example call for up to 5 tools. When to use: you have a tool name from tool_search and need its schema and example call; not other tasks (use tool_dispatch after this). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -69982,7 +69982,7 @@
         {
           "name": "tool_dispatch",
           "title": "Dynamically invoke any permitted MCP tool by name",
-          "description": "Progressive Disclosure. When to use: run action; not other tasks (use tool_search). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "description": "Invoke one permitted tool by name with validated arguments. When to use: you know the exact tool name and arguments for one call; not other tasks (use tool_search first to find them). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -70020,7 +70020,7 @@
         {
           "name": "tool_search",
           "title": "Find tools by natural-language query",
-          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: read data; not other tasks (use source_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "description": "Find up to 8 tools by natural-language query without loading their schemas. When to use: you need a tool name or a shortlist for the task; not other tasks (use tool_describe for the schema next). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
