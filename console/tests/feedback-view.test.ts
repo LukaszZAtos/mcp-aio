@@ -563,10 +563,10 @@ try {
         tool: 'tool_search',
       },
     ],
-    total: 1,
+    total: 2,
     limit: 50,
     nextCursor: 'cursor-bug',
-    counts: { byType: { bug: 1 }, byTool: { tool_search: 2, unspecified: 1 } },
+    counts: { byType: { bug: 2 }, byTool: { tool_search: 2 } },
     ...extra,
   })
   fetchMode = {
@@ -629,8 +629,20 @@ try {
   assert.ok(text.includes('Filtered bug feedback'), 'filtered response is shown')
   assert.ok(!text.includes('Initial missing capability'), 'filter change replaces the list')
   assert.ok(
-    (filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').includes('Showing 1 of 1'),
+    (filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').includes('Showing 1 of 2'),
     'live region updates after filtering',
+  )
+  const countsSection = filterMount.container.querySelector('section[aria-labelledby="feedback-counts-heading"]')
+  const typeRows = Array.from(countsSection?.querySelectorAll('ul') ?? [])[0]?.querySelectorAll('li') ?? []
+  const bugCountText = Array.from(typeRows).find((row) => row.textContent?.includes('Bug'))?.textContent ?? ''
+  assert.ok(bugCountText.includes('2'), 'type counters use filtered API values, not a client recount')
+  const toolRows = countsSection?.querySelector('[role="group"] ul')?.querySelectorAll('li') ?? []
+  const toolCountText = Array.from(toolRows).find((row) => row.textContent?.includes('tool_search'))?.textContent ?? ''
+  assert.ok(toolCountText.includes('2'), 'tool counters use filtered API values')
+  assert.equal(
+    filterMount.container.querySelectorAll('[aria-live]').length,
+    1,
+    'only one live region announces count changes (no double reading)',
   )
 
   await changeSelect(toolSelect, 'tool_search')
@@ -729,6 +741,51 @@ try {
   assert.ok(text.includes('Recovered after clear'), 'clearing filters restores the list')
   assert.ok(!text.includes('No feedback matches these filters'), 'filtered empty message disappears after clear')
   await act(async () => filteredEmptyMount.root.unmount())
+
+  // R95: history.back() (popstate) reads filters from the URL and reloads.
+  setUrl('?view=feedback&lang=en&range=week')
+  win.history.pushState(null, '', '/?view=feedback&lang=en&type=bug&tool=tool_search&range=week')
+  calls.length = 0
+  dynamicFetch = (url) => {
+    if (url.includes('type=bug') && url.includes('tool=tool_search')) {
+      return bugPage({ nextCursor: null })
+    }
+    return {
+      ok: true,
+      generatedAt: '2026-12-17T10:00:00.000Z',
+      items: [{ id: 'fb-pop', ts: '2026-12-17T09:40:00.000Z', type: 'bug', message: 'Back to range only', tool: 'tool_search' }],
+      total: 5,
+      limit: 50,
+      nextCursor: null,
+      counts: { byType: { bug: 5 }, byTool: { tool_search: 5 } },
+    }
+  }
+  const popMount = await mount()
+  assert.equal(
+    calls[0],
+    '/api/feedback?limit=50&type=bug&tool=tool_search&range=week',
+    'history entry loads with its filters before going back',
+  )
+  assert.equal((popMount.container.querySelector('#feedback-filter-type') as HTMLSelectElement).value, 'bug')
+  assert.equal((popMount.container.querySelector('#feedback-filter-tool') as HTMLSelectElement).value, 'tool_search')
+  const callsBeforeBack = calls.length
+  await act(async () => {
+    win.history.back()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+  })
+  assert.ok(win.location.search.includes('range=week'), 'popstate restores the previous URL range')
+  assert.ok(!win.location.search.includes('type='), 'popstate URL has no type filter')
+  assert.ok(!win.location.search.includes('tool='), 'popstate URL has no tool filter')
+  assert.equal(calls.length, callsBeforeBack + 1, 'popstate sends one request without a replaceState loop')
+  assert.equal(calls[calls.length - 1], '/api/feedback?limit=50&range=week', 'popstate reloads with the URL filters')
+  assert.equal((popMount.container.querySelector('#feedback-filter-type') as HTMLSelectElement).value, '')
+  assert.equal((popMount.container.querySelector('#feedback-filter-tool') as HTMLSelectElement).value, '')
+  assert.equal((popMount.container.querySelector('#feedback-filter-range') as HTMLSelectElement).value, 'week')
+  text = popMount.container.textContent ?? ''
+  assert.ok(text.includes('Back to range only'), 'popstate replaces the list with the URL filter result')
+  assert.ok(!text.includes('Filtered bug feedback'), 'stale filtered rows leave after popstate')
+  assert.equal(popMount.container.querySelectorAll('[aria-live]').length, 1, 'popstate keeps a single live region')
+  await act(async () => popMount.root.unmount())
   dynamicFetch = null
 } finally {
   for (const root of mounted) {
@@ -741,4 +798,4 @@ try {
   globalThis.fetch = originalFetch
 }
 
-console.log('feedback-view: parser, defensive states, cursor paging, filters, URL state, route and i18n catalog OK')
+console.log('feedback-view: parser, defensive states, cursor paging, filters, filtered counts, popstate, URL state, route and i18n catalog OK')

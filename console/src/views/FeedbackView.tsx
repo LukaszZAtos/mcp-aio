@@ -298,6 +298,23 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const requestSeq = useRef(0)
 
   useEffect(() => {
+    const onPopState = () => {
+      const next = parseFeedbackFilters(window.location.search)
+      setFilters((current) =>
+        current.type === next.type &&
+        current.tool === next.tool &&
+        current.range === next.range &&
+        current.from === next.from &&
+        current.to === next.to
+          ? current
+          : next,
+      )
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
     let live = true
     const seq = ++requestSeq.current
     setLoading(true)
@@ -481,7 +498,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <h3 id="feedback-summary-heading" className="text-sm font-semibold text-ink">
               {__t('feedback.summary.title')}
             </h3>
-            <dl className="mt-3 grid gap-3 sm:grid-cols-3" aria-live="polite">
+            <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="min-w-0 border border-line bg-raised p-3">
                 <dt className="text-xs text-muted-ink">{__t('feedback.summary.totalLabel')}</dt>
                 <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
@@ -511,7 +528,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
                 <h3 id="feedback-list-heading" className="min-w-0 text-sm font-semibold text-ink">
                   {__t('feedback.list.title')}
                 </h3>
-                <p className="font-mono text-[11px] tabular-nums text-muted-ink" aria-live="polite">
+                <p className="font-mono text-[11px] tabular-nums text-muted-ink">
                   {__t('feedback.summary.shown', {
                     shown: formatNumber(page.items.length),
                     total: formatNumber(page.total),

@@ -153,6 +153,66 @@ async function storeUnitChecks(): Promise<void> {
     assert.equal(afterSecret.includes(RAW_AENV_TOKEN), false, 'aenv token must not reach feedback.jsonl')
     assert.equal(afterSecret.includes(RAW_API_KEY), false, 'extra secret must not reach feedback.jsonl')
     assert.ok(afterSecret.includes('[REDACTED'), 'redaction marker must replace the secret')
+
+    // Counts follow type/tool filters inside the selected range (R95).
+    const countsFile = join(root, 'feedback-counts.jsonl')
+    const nowMs = Date.parse('2026-12-17T12:00:00.000Z')
+    const countRows = [
+      { id: 'fc-old', ts: '2026-12-15T12:00:00.000Z', type: 'bug', message: 'old bug', tool: 'tool_search' },
+      { id: 'fc-recent-bug', ts: '2026-12-17T11:30:00.000Z', type: 'bug', message: 'recent bug', tool: 'memory_get' },
+      { id: 'fc-recent-missing', ts: '2026-12-17T11:45:00.000Z', type: 'missing_capability', message: 'recent missing', tool: 'tool_search' },
+      { id: 'fc-no-tool', ts: '2026-12-17T11:15:00.000Z', type: 'other', message: 'no tool' },
+    ]
+    await writeFile(countsFile, `${countRows.map((row) => JSON.stringify(row)).join('\n')}\n`, 'utf8')
+    const countsStore = new FeedbackStore(countsFile)
+    const allCounts = await countsStore.query({ now: nowMs })
+    assert.equal(allCounts.total, 4)
+    assert.deepEqual(allCounts.counts.byType, { bug: 2, missing_capability: 1, other: 1 })
+    assert.deepEqual(allCounts.counts.byTool, { tool_search: 2, memory_get: 1, unspecified: 1 })
+
+    const typeCounts = await countsStore.query({ now: nowMs, type: 'bug' })
+    assert.equal(typeCounts.total, 2)
+    assert.deepEqual(typeCounts.counts.byType, { bug: 2 })
+    assert.deepEqual(typeCounts.counts.byTool, { memory_get: 1, tool_search: 1 })
+
+    const toolCounts = await countsStore.query({ now: nowMs, tool: 'tool_search' })
+    assert.equal(toolCounts.total, 2)
+    assert.deepEqual(toolCounts.counts.byType, { missing_capability: 1, bug: 1 })
+    assert.deepEqual(toolCounts.counts.byTool, { tool_search: 2 })
+
+    const dayCounts = await countsStore.query({ now: nowMs, range: 'day' })
+    assert.equal(dayCounts.total, 3)
+    assert.deepEqual(dayCounts.counts.byType, { bug: 1, missing_capability: 1, other: 1 })
+    assert.deepEqual(dayCounts.counts.byTool, { memory_get: 1, tool_search: 1, unspecified: 1 })
+
+    const dayTypeCounts = await countsStore.query({ now: nowMs, range: 'day', type: 'bug' })
+    assert.equal(dayTypeCounts.total, 1)
+    assert.deepEqual(dayTypeCounts.counts.byType, { bug: 1 })
+    assert.deepEqual(dayTypeCounts.counts.byTool, { memory_get: 1 })
+
+    const dayToolCounts = await countsStore.query({ now: nowMs, range: 'day', tool: 'tool_search' })
+    assert.equal(dayToolCounts.total, 1)
+    assert.deepEqual(dayToolCounts.counts.byType, { missing_capability: 1 })
+    assert.deepEqual(dayToolCounts.counts.byTool, { tool_search: 1 })
+
+    const emptyFilteredCounts = await countsStore.query({ now: nowMs, range: 'day', type: 'bug', tool: 'tool_search' })
+    assert.equal(emptyFilteredCounts.total, 0)
+    assert.deepEqual(emptyFilteredCounts.counts, { byType: {}, byTool: {} })
+
+    const customCounts = await countsStore.query({
+      now: nowMs,
+      range: 'custom',
+      fromMs: Date.parse('2026-12-15T00:00:00.000Z'),
+      toMs: Date.parse('2026-12-16T00:00:00.000Z'),
+    })
+    assert.equal(customCounts.total, 1)
+    assert.deepEqual(customCounts.counts.byType, { bug: 1 })
+    assert.deepEqual(customCounts.counts.byTool, { tool_search: 1 })
+
+    const hourOtherCounts = await countsStore.query({ now: nowMs, range: 'hour', type: 'other' })
+    assert.equal(hourOtherCounts.total, 1)
+    assert.deepEqual(hourOtherCounts.counts.byType, { other: 1 })
+    assert.deepEqual(hourOtherCounts.counts.byTool, { unspecified: 1 })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -369,6 +429,22 @@ async function main(): Promise<void> {
     assert.equal(filtered.filters.type, 'bug')
     assert.equal(filtered.filters.tool, 'tool_search')
     assert.equal(filtered.range.preset, 'day')
+    assert.deepEqual(filtered.counts, { byType: { bug: 1 }, byTool: { tool_search: 1 } })
+
+    const typeOnlyResponse = await fetch(`${base}/api/feedback?type=bug`, { headers: apiHeaders })
+    const typeOnly = (await typeOnlyResponse.json()) as Record<string, any>
+    assert.equal(typeOnly.total, 1)
+    assert.deepEqual(typeOnly.counts, { byType: { bug: 1 }, byTool: { tool_search: 1 } })
+
+    const toolOnlyResponse = await fetch(`${base}/api/feedback?tool=memory_search`, { headers: apiHeaders })
+    const toolOnly = (await toolOnlyResponse.json()) as Record<string, any>
+    assert.equal(toolOnly.total, 1)
+    assert.deepEqual(toolOnly.counts, { byType: { missing_capability: 1 }, byTool: { memory_search: 1 } })
+
+    const hourRangeResponse = await fetch(`${base}/api/feedback?range=hour`, { headers: apiHeaders })
+    const hourRange = (await hourRangeResponse.json()) as Record<string, any>
+    assert.equal(hourRange.total, 4, 'range without type/tool keeps all in-range entries')
+    assert.deepEqual(hourRange.counts, apiAll.counts, 'range without type/tool keeps all in-range counters')
 
     const badQuery = await fetch(`${base}/api/feedback?type=nope`, { headers: apiHeaders })
     assert.equal(badQuery.status, 400)

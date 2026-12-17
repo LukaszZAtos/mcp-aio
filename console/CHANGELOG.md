@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Feedback filtered counters and popstate sync (R95)
+
+`GET /api/feedback` now computes `counts.byType` and `counts.byTool` from the
+entries that match `range` plus the optional `type` and `tool` filters, so the
+counters agree with `total` and the filtered list; without those filters the
+in-range counters are unchanged. `console/tests/feedback.test.ts` covers store
+and API counters with type only, tool only, combined type/tool, hour/day/custom
+ranges, empty filtered counters and the unfiltered baseline. The `?view=feedback`
+view renders the API counters for the active filter without client recounting or
+overwriting and keeps one `aria-live` status region (the duplicate live
+attributes on summary/list were removed). A `popstate` listener reads filters
+from the URL on history back/forward and reloads through the normal filter
+request without calling `replaceState`. `console/tests/feedback-view.test.ts`
+covers filtered counters, single live region and `history.back()`. Proof updated
+in `console/docs/proof/feedback-a11y.md` (96 axe scans for the active-filter and
+post-popstate states, width checks, refreshed screenshots). Version stays
+0.1.72; catalog keys stay at 7198 (no new UI text).
+
 ### Feedback console view filters (R90)
 
 Added filters to `?view=feedback` using the existing `GET /api/feedback`

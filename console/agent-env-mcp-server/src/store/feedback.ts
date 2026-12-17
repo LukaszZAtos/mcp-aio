@@ -277,16 +277,16 @@ export class FeedbackStore {
       if (ts > toMs) return false
       return true
     })
-    const counts: FeedbackCounts = { byType: {}, byTool: {} }
-    for (const entry of inRange) {
-      counts.byType[entry.type] = (counts.byType[entry.type] ?? 0) + 1
-      const tool = entry.tool ?? 'unspecified'
-      counts.byTool[tool] = (counts.byTool[tool] ?? 0) + 1
-    }
     const filtered = inRange
       .filter((entry) => (options.type ? entry.type === options.type : true))
       .filter((entry) => (options.tool ? entry.tool === options.tool : true))
       .sort((a, b) => b.ts.localeCompare(a.ts) || b.id.localeCompare(a.id))
+    const counts: FeedbackCounts = { byType: {}, byTool: {} }
+    for (const entry of filtered) {
+      counts.byType[entry.type] = (counts.byType[entry.type] ?? 0) + 1
+      const tool = entry.tool ?? 'unspecified'
+      counts.byTool[tool] = (counts.byTool[tool] ?? 0) + 1
+    }
     const cursor = options.cursor ? decodeCursor(options.cursor) : null
     const afterCursor = cursor
       ? filtered.filter((entry) => entry.ts < cursor.ts || (entry.ts === cursor.ts && entry.id < cursor.id))

@@ -139,8 +139,12 @@ audit view). Query parameters:
 
 Response fields: `ok`, `generatedAt`, `items` (newest first), `total`,
 `limit`, `nextCursor`, `range`, `filters`, `counts: { byType, byTool }` and
-`summary`. Invalid values return `400` with `error` and `hint`. The response
-passes through the same redaction layer as `/api/audit`.
+`summary`. `counts.byType` and `counts.byTool` are computed from the entries
+that match `range` and the optional `type` and `tool` filters, so they match
+`total` and the filtered list (an empty filtered result returns empty counters).
+Without `type` or `tool` the counters cover all entries in `range`, as before.
+Invalid values return `400` with `error` and `hint`. The response passes through
+the same redaction layer as `/api/audit`.
 
 `usage_learning_report` includes a `feedback` section with the same summary
 (`total`, `byType`, `byTool`, `recent`, window). `submit_feedback` is listed
@@ -176,11 +180,13 @@ It requests `GET /api/feedback?limit=50` with the `traces:read` scope and render
   filters with its cursor;
 - filter state in the URL (`?view=feedback&type=bug&tool=tool_search&range=week`),
   with default values omitted and `view`, `lang`, `q` and `tab` preserved;
+  `popstate` reads the filters back from the URL on history back/forward and
+  reloads the view without writing history from the listener;
 - a separate readable **No feedback matches these filters** state with a
   **Clear filters** button when a filtered request is empty, while the original
   empty/loading/error states stay unchanged;
-- accessible labels, keyboard-operable controls, `aria-live` count updates and
-  localized filter options in all six languages;
+- accessible labels, keyboard-operable controls, one `aria-live` status region
+  for count updates and localized filter options in all six languages;
 - a **Show more** button that sends the API's opaque `nextCursor` as `cursor`
   and appends the next page, with a readable error if that request fails.
 
@@ -189,8 +195,9 @@ The filter model and URL helpers live in `console/src/lib/feedback.ts`
 `normalizeFeedbackFilters`, `hasActiveFeedbackFilters` and
 `feedbackRequestPath`). Invalid URL values fall back to defaults; a custom range
 needs valid ISO `from`/`to` with `from <= to`, otherwise it falls back to `all`
-as the API does. As in the API, `type` and `tool` filter the list and `total`,
-while `counts` stay the server's in-range counters (affected by `range`).
+as the API does. `type`, `tool` and `range` narrow the list, `total` and both
+counter groups; the view renders the counters returned by the API for the
+active filter and does not add or overwrite them with client-side counts.
 
 The view is defensive through `console/src/lib/feedback.ts`: missing endpoint
 (`404`/`405`), disabled token or missing scope (`401`/`403`), unreadable data and
@@ -200,10 +207,9 @@ Only `id`, `ts`, `type`, `tool` and the shortened `message` are kept for display
 Raw `feedback.jsonl` lines, agent/session identifiers, extra fields and secrets
 are never shown. The route is registered in the sidebar, command palette, width
 proof (`scripts/i18n-widths.mts`) and axe scan (`scripts/axe-scan.mts`); the
-i18n gate covers the view source and catalog keys. The browser proof (144 axe
-scans across the full, active-filter and filtered-empty states, 72 width
-measurements and refreshed screenshots) is in
-`console/docs/proof/feedback-a11y.md`.
+i18n gate covers the view source and catalog keys. The browser proof (96 axe
+scans across the active-filter and post-popstate states, 72 width measurements
+and refreshed screenshots) is in `console/docs/proof/feedback-a11y.md`.
 
 ## Tests
 
@@ -212,8 +218,9 @@ limit, the per-agent rate limit with its readable error, secret redaction in
 the file and in the answer (no raw token anywhere), damaged lines skipped, the
 byte cap trimming the oldest entries, the `Link` header, the well-known
 document, profile availability, the trace event without the message, the API
-filters, counters and cursor paging, and the `feedback` section in
-`usage_learning_report`.
+filters, filtered counters with and without `type`/`tool` across ranges and
+custom ranges, empty filtered counters, cursor paging, and the `feedback`
+section in `usage_learning_report`.
 
 `console/tests/feedback-view.test.ts` (part of `npm test`) covers the defensive
 parser (full page, bad rows, missing counts, message shortening, discarded
@@ -221,7 +228,8 @@ extra fields), error classification, request/cursor paths, filter parsing and
 URL composition (type, tool, range, custom `from`/`to`, invalid fallbacks,
 defaults omitted), filter request paths with cursor, route registration, all
 six catalogs for the new keys, and the real view in jsdom for the full list,
-cursor paging, filter changes (query, cursor reset, URL, `aria-live` counts),
-show more with filters, URL-initialized filters, filtered empty state with
-clear filters, empty state, disabled/403 state, missing endpoint, invalid data
-and retry.
+cursor paging, filter changes (query, cursor reset, URL, server counters in the
+view, single `aria-live` region), show more with filters, URL-initialized
+filters, `popstate` via `history.back()`, filtered empty state with clear
+filters, empty state, disabled/403 state, missing endpoint, invalid data and
+retry.
