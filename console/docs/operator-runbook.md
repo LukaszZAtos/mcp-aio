@@ -2791,6 +2791,8 @@ Serwer OAuth 2.1 działa w konsoli (`console/src/server/oauth.ts`, trasy w `cons
 | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | Jak długo wpis w pamięci jest ważny (ms). |
 | `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | `100` | Maksymalna liczba klientów CIMD w cache (LRU). |
 
+Ta sama tabela, flaga `client_id_metadata_document_supported: true` i zasady CIMD są pokazane w karcie OAuth w sekcji `#start` strony produktu (R113) w sześciu językach; źródłem dla strony są ten dokument, `console/docs/hosts/README.md` i `console/CHANGELOG.md`.
+
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 
 **401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource"` (ten sam nagłówek jest na `/api/mcp/elevate`). Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://mcp.zielu.uk/...`.

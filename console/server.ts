@@ -44,6 +44,19 @@ import {
   ifNoneMatchMatches,
 } from './src/server/server-card.js'
 import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js'
+import {
+  classifyDeliveryListError,
+  classifyReplayError,
+  emptySummary,
+  parseDeliveriesQuery,
+  parseReplayBody,
+  sanitizeDeliveries,
+  sanitizeSubscription,
+  sanitizeSummary,
+  type SafeDelivery,
+} from './src/server/event-deliveries.js'
+import { encodeEventCursor } from './agent-env-mcp-server/src/store/events.js'
+import { webhooksEnabled } from './agent-env-mcp-server/src/store/webhooks.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
@@ -4497,6 +4510,154 @@ export async function createMcpAioApp(
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R109: thin HTTP adapters over the R97/R100 events delivery log and replay.
+  // The log, cursor paging, outcome/subscription filters, summary and replay
+  // already live in WebhookService; these routes validate input, whitelist the
+  // light delivery fields and add the event name (delivery rows keep only the
+  // event id/seq). Listing is read-only; replay needs admin and targets one
+  // webhook-id from the log.
+  async function eventNameResolver(rows: Array<Record<string, unknown>>): Promise<(record: Record<string, unknown>) => string> {
+    const subscriptions = await stores.webhooks.list({ operator: true })
+    const nameBySubscription = new Map(subscriptions.map((subscription) => [subscription.id, subscription.name]))
+    const missingSeqs = new Set<number>()
+    for (const row of rows) {
+      if (typeof row.subscriptionId === 'string' && nameBySubscription.has(row.subscriptionId)) continue
+      if (typeof row.eventSeq === 'number' && Number.isFinite(row.eventSeq) && row.eventSeq > 0) {
+        missingSeqs.add(Math.floor(row.eventSeq))
+      }
+    }
+    const nameBySeq = new Map<number, string>()
+    for (const seq of missingSeqs) {
+      try {
+        const page = await stores.events.list({
+          access: { operator: true },
+          cursor: encodeEventCursor(seq - 1),
+          limit: 1,
+        })
+        const found = page.events.find((event) => event.seq === seq)
+        if (found) nameBySeq.set(seq, found.name)
+      } catch {
+        // A pruned event cannot be named; the view shows the unknown label.
+      }
+    }
+    return (record) => {
+      const subscriptionId = typeof record.subscriptionId === 'string' ? record.subscriptionId : ''
+      const fromSubscription = nameBySubscription.get(subscriptionId)
+      if (fromSubscription) return fromSubscription
+      const seq = typeof record.eventSeq === 'number' && Number.isFinite(record.eventSeq)
+        ? Math.floor(record.eventSeq)
+        : null
+      return (seq !== null ? nameBySeq.get(seq) : undefined) ?? ''
+    }
+  }
+
+  app.get('/api/events/subscriptions', requireScope('traces:read'), async (_req, res) => {
+    try {
+      if (!webhooksEnabled()) {
+        sendRedactedJson(res, 200, {
+          ok: true,
+          enabled: false,
+          generatedAt: new Date().toISOString(),
+          subscriptions: [],
+        })
+        return
+      }
+      const subscriptions = await stores.webhooks.list({ operator: true })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: true,
+        generatedAt: new Date().toISOString(),
+        subscriptions: subscriptions
+          .map((subscription) => sanitizeSubscription(subscription))
+          .filter((subscription): subscription is NonNullable<typeof subscription> => subscription !== null),
+      })
+    } catch (error) {
+      const mapped = classifyDeliveryListError(error)
+      sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
+    }
+  })
+
+  app.get('/api/events/deliveries', requireScope('traces:read'), async (req, res) => {
+    try {
+      const parsed = parseDeliveriesQuery(req.query as Record<string, unknown>)
+      if (!parsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
+        return
+      }
+      const generatedAt = new Date().toISOString()
+      if (!webhooksEnabled()) {
+        sendRedactedJson(res, 200, {
+          ok: true,
+          enabled: false,
+          generatedAt,
+          deliveries: [],
+          summary: emptySummary(),
+          cursor: null,
+          hasMore: false,
+          truncated: false,
+          limit: parsed.query.limit,
+          filters: {
+            outcome: parsed.query.outcome ?? null,
+            subscriptionId: parsed.query.subscriptionId ?? null,
+          },
+        })
+        return
+      }
+      const page = await stores.webhooks.listDeliveries({ access: { operator: true }, ...parsed.query })
+      const rawRows = page.deliveries as unknown as Array<Record<string, unknown>>
+      const eventNameFor = await eventNameResolver(rawRows)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: true,
+        generatedAt,
+        deliveries: sanitizeDeliveries(rawRows, eventNameFor),
+        summary: sanitizeSummary(page.summary),
+        cursor: page.cursor,
+        hasMore: page.hasMore,
+        truncated: page.truncated,
+        limit: parsed.query.limit,
+        filters: {
+          outcome: parsed.query.outcome ?? null,
+          subscriptionId: parsed.query.subscriptionId ?? null,
+        },
+      })
+    } catch (error) {
+      const mapped = classifyDeliveryListError(error)
+      sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
+    }
+  })
+
+  app.post('/api/events/replay', requireScope('admin'), async (req, res) => {
+    try {
+      const parsed = parseReplayBody(req.body)
+      if (!parsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
+        return
+      }
+      if (!webhooksEnabled()) {
+        sendRedactedJson(res, 503, { ok: false, error: 'webhooks_disabled' })
+        return
+      }
+      const result = await stores.webhooks.replay({ access: { operator: true }, ...parsed.body })
+      const rawRows = result.deliveries as unknown as Array<Record<string, unknown>>
+      const eventNameFor = await eventNameResolver(rawRows)
+      const deliveries: SafeDelivery[] = sanitizeDeliveries(rawRows, eventNameFor)
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: true,
+        generatedAt: new Date().toISOString(),
+        subscriptionId: parsed.body.subscriptionId,
+        replayed: result.replayed,
+        delivered: result.delivered,
+        failed: result.failed,
+        deliveries,
+      })
+    } catch (error) {
+      const mapped = classifyReplayError(error)
+      sendRedactedJson(res, mapped.status, { ok: false, error: mapped.code })
     }
   })
 
