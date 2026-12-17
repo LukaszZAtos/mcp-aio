@@ -535,6 +535,12 @@ jobs:
           cache-dependency-path: console/package-lock.json
       - name: Install exactly what the lockfile records
         run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install root site dependencies imported by shared console tests
+        working-directory: .
+        run: bun install --frozen-lockfile
       - name: Typecheck the console and the server it drives
         run: npx tsc --noEmit
       - name: Check tools/list snapshot per profile
@@ -643,6 +649,12 @@ jobs:
           cache-dependency-path: console/package-lock.json
       - name: Install exactly what the lockfile records
         run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install root site dependencies imported by shared console tests
+        working-directory: .
+        run: bun install --frozen-lockfile
       - name: Typecheck
         run: npm run lint
       - name: Hardcoded text gate
