@@ -9,7 +9,8 @@
  *   npx tsx tests/site-start-data.test.ts
  */
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { access, readFile, symlink } from 'node:fs/promises'
+import { unlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +18,26 @@ import { fileURLToPath } from 'node:url'
 import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+
+// CI installs dependencies only under console/, while this suite renders the
+// root site modules. Link console/node_modules at the repository root when a
+// root install is not present so React resolves for the root site imports.
+const rootNodeModules = join(root, 'node_modules')
+let linkedNodeModules = false
+try {
+  await access(rootNodeModules)
+} catch {
+  await symlink(join(root, 'console', 'node_modules'), rootNodeModules, process.platform === 'win32' ? 'junction' : 'dir')
+  linkedNodeModules = true
+  process.once('exit', () => {
+    try {
+      unlinkSync(rootNodeModules)
+    } catch {
+      // The link is already gone; nothing to clean up.
+    }
+  })
+}
+
 const LANGS = ['en', 'pl', 'de', 'es', 'fr', 'uk'] as const
 
 const EYEBROWS: Record<string, string> = {
