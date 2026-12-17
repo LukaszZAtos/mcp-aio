@@ -1,14 +1,14 @@
 /**
  * Root site console gallery data suite: the canonical manifest and the six
  * lazy language slices must agree, every shot file must match its checksum
- * and size, the six new views (quality, learning, search, feedback, discovery
- * and deliveries) must exist for all six languages in the default phosphor
- * theme, and the gallery copy must carry localized group labels and
- * descriptions with no fallback to Polish or English. The discovery and
- * deliveries tile copy is checked against the R101 and R109 evidence in the
- * repository, and the real ConsoleGallery component is rendered in all six
- * languages to verify the lazy image markup, localized title, description and
- * alt text, srcset and dimensions.
+ * and size, the seven new views (quality, learning, search, feedback,
+ * feedbackReview, discovery and deliveries) must exist for all six languages in
+ * the default phosphor theme, and the gallery copy must carry localized group
+ * labels and descriptions with no fallback to Polish or English. The
+ * discovery, deliveries and feedback-review tile copy is checked against the
+ * R101, R109 and R117 evidence in the repository, and the real ConsoleGallery
+ * component is rendered in all six languages to verify the lazy image markup,
+ * localized title, description and alt text, srcset and dimensions.
  *
  * Run from console/:
  *   npx tsx tests/site-gallery-data.test.ts
@@ -44,7 +44,7 @@ type Lang = 'pl' | 'en' | 'de' | 'es' | 'fr' | 'uk'
 const LANGS: Lang[] = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery', 'deliveries']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
 const NEW_VIEW_THEME = 'phosphor'
 const SERVER_INFO = 'io.github.LukaszZAtos/agent-env'
 const CATALOG_SPEC_VERSION = '0.9'
@@ -214,6 +214,93 @@ async function main(): Promise<void> {
   assert.ok(serverSource.includes("app.get('/api/events/deliveries'"), 'GET /api/events/deliveries route evidence')
   assert.ok(serverSource.includes("app.post('/api/events/replay'"), 'POST /api/events/replay route evidence')
 
+  // Feedback review tile copy must agree with the R117 docs and source.
+  const feedbackDoc = await readFile(join(root, 'console', 'docs', 'feedback.md'), 'utf8')
+  const untrustedDoc = await readFile(join(root, 'console', 'docs', 'untrusted-content.md'), 'utf8')
+  const feedbackProof = await readFile(join(root, 'console', 'docs', 'proof', 'feedback-a11y.md'), 'utf8')
+  for (const marker of [
+    'reviewStatus',
+    'new',
+    'reviewed',
+    'quarantined',
+    'suspicious',
+    'POST /api/feedback/:id/review',
+    'traces:write',
+    '401/403',
+    'statusCounts',
+    'reviewStatus` is accepted as an alias',
+    'status filter',
+    'confirmation dialog with Cancel/Escape',
+    'aria-live',
+    'changes no ranking weight, approval or consent',
+    'status counters stay visible',
+  ]) {
+    assert.ok(feedbackDoc.includes(marker), `feedback.md documents ${marker}`)
+  }
+  for (const marker of [
+    'reviewStatus',
+    'suspicious',
+    '_untrustedContent',
+    'POST /api/feedback/:id/review',
+    'traces:write',
+    'Quarantine changes no ranking weight, approval, consent',
+    'quarantine confirmation',
+  ]) {
+    assert.ok(untrustedDoc.includes(marker), `untrusted-content.md documents ${marker}`)
+  }
+  for (const marker of [
+    'axe-core',
+    'aria-live',
+    'suspicious',
+    'quarantined',
+    'feedback-review-en-1440.png',
+    'feedback-review-pl-375.png',
+  ]) {
+    assert.ok(feedbackProof.includes(marker), `feedback-a11y.md documents ${marker}`)
+  }
+  const feedbackViewSource = await readFile(join(root, 'console', 'src', 'views', 'FeedbackView.tsx'), 'utf8')
+  for (const marker of [
+    "'feedback.status.new'",
+    "'feedback.status.reviewed'",
+    "'feedback.status.quarantined'",
+    "'feedback.badge.suspicious'",
+    "'feedback.review.markReviewed'",
+    "'feedback.review.quarantine'",
+    "'feedback.review.restoreNew'",
+    "'feedback.review.error.forbidden'",
+    'feedback-filter-status',
+    'feedback-status-counts-heading',
+    'feedback-filtered-empty-heading',
+    'feedback-review-notice-heading',
+    'aria-live="polite"',
+    'role="dialog"',
+    'aria-modal="true"',
+  ]) {
+    assert.ok(feedbackViewSource.includes(marker), `FeedbackView has ${marker}`)
+  }
+  const feedbackLibSource = await readFile(join(root, 'console', 'src', 'lib', 'feedback.ts'), 'utf8')
+  for (const marker of [
+    "FEEDBACK_REVIEW_STATUSES = ['new', 'reviewed', 'quarantined']",
+    'feedbackReviewPath',
+    'parseFeedbackReviewResult',
+    'classifyFeedbackReviewError',
+    'statusCounts',
+    'suspicious',
+  ]) {
+    assert.ok(feedbackLibSource.includes(marker), `feedback lib has ${marker}`)
+  }
+  const feedbackQuerySource = await readFile(join(root, 'console', 'src', 'server', 'feedback-query.ts'), 'utf8')
+  assert.ok(feedbackQuerySource.includes('single(query.status) ?? single(query.reviewStatus)'), 'status filter accepts the reviewStatus alias')
+  const feedbackStoreSource = await readFile(
+    join(root, 'console', 'agent-env-mcp-server', 'src', 'store', 'feedback.ts'),
+    'utf8',
+  )
+  assert.ok(feedbackStoreSource.includes('for (const entry of baseFiltered) statusCounts[entry.reviewStatus] += 1'), 'statusCounts is computed before the status filter')
+  assert.ok(serverSource.includes("app.get('/api/feedback', requireScope('traces:read')"), 'GET /api/feedback route evidence')
+  assert.ok(serverSource.includes("app.post('/api/feedback/:id/review', requireScope('traces:write')"), 'POST /api/feedback/:id/review scope evidence')
+  assert.ok(serverSource.includes('status: parsed.query.reviewStatus ?? null'), 'GET /api/feedback echoes filters.status')
+  assert.ok(serverSource.includes('body.status ?? body.reviewStatus'), 'review endpoint accepts status or reviewStatus')
+
   const consoleLocales: Record<string, Record<string, string>> = {}
   for (const lang of LANGS) {
     const locale = await readFile(join(root, 'console', 'src', 'lib', 'locales', `${lang}.ts`), 'utf8')
@@ -222,6 +309,7 @@ async function main(): Promise<void> {
       title: localeValue(locale, 'discovery.title'),
       navDeliveries: localeValue(locale, 'nav.deliveries'),
       deliveriesTitle: localeValue(locale, 'deliveries.title'),
+      feedbackTitle: localeValue(locale, 'feedback.title'),
       skills: localeValue(locale, EXTENSION_KEYS[0]!),
       tasks: localeValue(locale, EXTENSION_KEYS[1]!),
       events: localeValue(locale, EXTENSION_KEYS[2]!),
@@ -304,11 +392,33 @@ async function main(): Promise<void> {
     assert.match(shot.alt, /secrets|sekret|geheimnis|secretos|секрет/i, `${shot.id}: alt names secrets`)
   }
 
+  for (const shot of manifest.newViews.filter((item) => item.route === 'feedbackReview')) {
+    const locale = consoleLocales[shot.lang]!
+    assert.equal(shot.theme, NEW_VIEW_THEME)
+    assert.equal(shot.heading, locale.feedbackTitle, `${shot.id}: heading matches the console feedback title`)
+    for (const marker of [
+      'GET /api/feedback',
+      'POST /api/feedback/:id/review',
+      'statusCounts',
+      'traces:write',
+      'aria-live',
+      'suspicious',
+      'new',
+      'reviewed',
+      'quarantined',
+      '401/403',
+    ]) {
+      assert.ok(shot.alt.includes(marker), `${shot.id}: alt names ${marker}`)
+    }
+    assert.match(shot.alt, /dialog|diálogo|dialogue|діалог/i, `${shot.id}: alt names the quarantine dialog`)
+    assert.ok(shot.alt.includes('0.1.72'), `${shot.id}: alt names the release version`)
+  }
+
   for (const lang of LANGS) {
     const shots = manifest.shots.filter((shot) => shot.lang === lang)
     const newViews = manifest.newViews.filter((shot) => shot.lang === lang)
     assert.equal(shots.length, 24, `${lang} has 24 theme shots`)
-    assert.equal(newViews.length, 6, `${lang} has 6 new views`)
+    assert.equal(newViews.length, 7, `${lang} has 7 new views`)
     for (const theme of THEMES) {
       for (const route of ROUTES) {
         assert.ok(
@@ -364,12 +474,14 @@ async function main(): Promise<void> {
       learning: routeBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
       search: routeBlock.match(/search: '([^']+)'/)?.[1] ?? '',
       feedback: routeBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
+      feedbackReview: routeBlock.match(/feedbackReview: '([^']+)'/)?.[1] ?? '',
       discovery: routeBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
       deliveries: routeBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
       qualityDescription: descriptionBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
       learningDescription: descriptionBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
       searchDescription: descriptionBlock.match(/search: '([^']+)'/)?.[1] ?? '',
       feedbackDescription: descriptionBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
+      feedbackReviewDescription: descriptionBlock.match(/feedbackReview: '([^']+)'/)?.[1] ?? '',
       discoveryDescription: descriptionBlock.match(/discovery: '([^']+)'/)?.[1] ?? '',
       deliveriesDescription: descriptionBlock.match(/deliveries: '([^']+)'/)?.[1] ?? '',
     }
@@ -392,6 +504,26 @@ async function main(): Promise<void> {
     )
     assert.ok(copyValues[code]!.feedbackDescription!.includes('GET /api/feedback'), `${code} feedback tile description names GET /api/feedback`)
     assert.match(copyValues[code]!.feedbackDescription!, /type|typ|tipo|тип/i, `${code} feedback tile description names the type filter`)
+    for (const marker of [
+      'GET /api/feedback',
+      'POST /api/feedback/:id/review',
+      'statusCounts',
+      'traces:write',
+      'aria-live',
+      'suspicious',
+      'new',
+      'reviewed',
+      'quarantined',
+      '401/403',
+    ]) {
+      assert.ok(
+        copyValues[code]!.feedbackReviewDescription!.includes(marker),
+        `${code} feedback review tile description names ${marker}`,
+      )
+    }
+    assert.match(copyValues[code]!.feedbackReviewDescription!, /ranking|classement|рейтинг/i, `${code} feedback review tile description names ranking`)
+    assert.match(copyValues[code]!.feedbackReviewDescription!, /dialog|diálogo|dialogue|діалог/i, `${code} feedback review tile description names the dialog`)
+    assert.match(copyValues[code]!.feedbackReviewDescription!, /empty|leer|vide|vac|pust|порожн|пуст/i, `${code} feedback review tile description names the empty filter result`)
     for (const marker of [
       SERVER_INFO,
       manifest.version,
@@ -442,10 +574,10 @@ async function main(): Promise<void> {
     assert.match(copyValues[code]!.deliveriesDescription!, /replay|wiederhol|odtwórz|repetición|rejeu|повтор/i, `${code} deliveries tile description names manual replay`)
     assert.match(copyValues[code]!.deliveriesDescription!, /disabled|deaktiviert|wyłącz|desactivad|désactiv|вимкн/i, `${code} deliveries tile description names the disabled state`)
     assert.ok(copyValues[code]!.countLabel!.includes('24'), `${code} countLabel has 24 theme shots`)
-    assert.ok(copyValues[code]!.countLabel!.includes('6'), `${code} countLabel has 6 new views`)
+    assert.ok(copyValues[code]!.countLabel!.includes('7'), `${code} countLabel has 7 new views`)
     assert.ok(
-      !/\b(?:2|4|5)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
-      `${code} countLabel does not still say 2, 4 or 5 new views`,
+      !/\b(?:2|4|5|6)\s+(?:nowe|new|neue|nuevas|nouvelles|нові|нових)/u.test(copyValues[code]!.countLabel!),
+      `${code} countLabel does not still say 2, 4, 5 or 6 new views`,
     )
   }
   for (const code of LANGS.filter((lang) => lang !== 'pl')) {
@@ -455,12 +587,14 @@ async function main(): Promise<void> {
       'learning',
       'search',
       'feedback',
+      'feedbackReview',
       'discovery',
       'deliveries',
       'qualityDescription',
       'learningDescription',
       'searchDescription',
       'feedbackDescription',
+      'feedbackReviewDescription',
       'discoveryDescription',
       'deliveriesDescription',
     ]) {
@@ -470,13 +604,15 @@ async function main(): Promise<void> {
         `${code} ${key} is not a Polish fallback`,
       )
     }
-    for (const key of ['deliveries', 'deliveriesDescription']) {
+    for (const key of ['deliveries', 'deliveriesDescription', 'feedbackReview', 'feedbackReviewDescription']) {
       assert.ok(
         !/[ąćęłńśźż]/i.test(copyValues[code]![key]!),
         `${code} ${key} contains no Polish diacritics`,
       )
     }
   }
+  assert.equal(copyValues.pl!.feedbackReview, 'Feedback agentów', 'Polish feedback review tile title')
+  assert.equal(copyValues.en!.feedbackReview, 'Agent feedback', 'English feedback review tile title')
   for (const route of NEW_VIEW_ROUTES) {
     const headings = new Set(
       manifest.newViews.map((shot) => shot.alt.replace(/\d+\.\d+\.\d+.*$/, '')),
@@ -626,6 +762,44 @@ async function main(): Promise<void> {
     for (const marker of ['GET /api/events/deliveries', 'byResult', 'msg_replay_', 'replay: true', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0']) {
       assert.ok(deliveriesText.includes(marker), `${lang}: rendered deliveries description names ${marker}`)
     }
+    const feedbackReviewTile = container.querySelector('[data-new-view="feedbackReview"]') as HTMLElement | null
+    assert.ok(feedbackReviewTile, `${lang}: feedbackReview tile renders`)
+    const feedbackReviewShot = manifest.newViews.find((shot) => shot.lang === lang && shot.route === 'feedbackReview')
+    assert.ok(feedbackReviewShot, `${lang}: feedbackReview shot exists in the manifest`)
+    assert.equal(feedbackReviewTile!.getAttribute('data-shot'), feedbackReviewShot!.id)
+    assert.equal(feedbackReviewTile!.getAttribute('data-theme'), NEW_VIEW_THEME)
+    assert.equal(feedbackReviewTile!.getAttribute('data-version'), manifest.version)
+    assert.equal(feedbackReviewTile!.getAttribute('data-capture-lang'), lang)
+    const feedbackReviewImage = feedbackReviewTile!.querySelector('img') as HTMLImageElement | null
+    assert.ok(feedbackReviewImage, `${lang}: feedbackReview tile has an image`)
+    assert.equal(feedbackReviewImage!.getAttribute('loading'), 'lazy', `${lang}: feedbackReview image is lazy`)
+    assert.equal(feedbackReviewImage!.getAttribute('width'), '2880', `${lang}: feedbackReview image width prevents CLS`)
+    assert.equal(feedbackReviewImage!.getAttribute('height'), '1800', `${lang}: feedbackReview image height prevents CLS`)
+    assert.equal(feedbackReviewImage!.getAttribute('alt'), feedbackReviewShot!.alt, `${lang}: feedbackReview alt matches evidence copy`)
+    assert.equal(feedbackReviewImage!.getAttribute('src'), feedbackReviewShot!.files['1280'], `${lang}: feedbackReview 1280px source`)
+    assert.equal(
+      feedbackReviewImage!.getAttribute('srcset'),
+      `${feedbackReviewShot!.files['640']} 640w, ${feedbackReviewShot!.files['1280']} 1280w`,
+      `${lang}: feedbackReview srcset has both WebP widths`,
+    )
+    assert.equal(feedbackReviewImage!.getAttribute('decoding'), 'async')
+    const feedbackReviewText = feedbackReviewTile!.textContent ?? ''
+    assert.ok(feedbackReviewText.includes(copyValues[lang]!.feedbackReview!), `${lang}: feedbackReview title renders`)
+    assert.ok(feedbackReviewText.includes(copyValues[lang]!.feedbackReviewDescription!), `${lang}: feedbackReview description renders`)
+    for (const marker of [
+      'GET /api/feedback',
+      'POST /api/feedback/:id/review',
+      'statusCounts',
+      'traces:write',
+      'aria-live',
+      'suspicious',
+      'new',
+      'reviewed',
+      'quarantined',
+      '401/403',
+    ]) {
+      assert.ok(feedbackReviewText.includes(marker), `${lang}: rendered feedbackReview description names ${marker}`)
+    }
     if (lang !== 'pl') {
       const visible = `${container.textContent ?? ''} ${Array.from(container.querySelectorAll('img'))
         .map((item) => item.getAttribute('alt') ?? '')
@@ -637,7 +811,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    'site gallery data tests passed: 144 theme shots + 36 new views (6 languages), 360 WebP files, six localized copies, discovery and deliveries evidence and rendered lazy tiles',
+    'site gallery data tests passed: 144 theme shots + 42 new views (6 languages), 372 WebP files, six localized copies, discovery, deliveries and feedback-review evidence and rendered lazy tiles',
   )
 }
 

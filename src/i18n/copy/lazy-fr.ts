@@ -563,7 +563,7 @@ export const lazyFr: LazyCopy = {
     gallery: {
       themesGroup: 'Choisir un thème de console',
       routesGroup: 'Choisir une vue de console',
-      countLabel: '8 thèmes × 3 vues = 24 captures, plus 6 nouvelles vues de la console locale',
+      countLabel: '8 thèmes × 3 vues = 24 captures, plus 7 nouvelles vues de la console locale',
       newViewsGroup: 'Nouvelles vues',
       meta: {
         theme: 'Thème',
@@ -589,6 +589,7 @@ export const lazyFr: LazyCopy = {
         learning: 'Apprentissage par l’usage',
         search: 'Sonde de recherche',
         feedback: 'Retours des agents',
+        feedbackReview: 'Feedback des agents',
         discovery: 'Carte du serveur et catalogue',
         deliveries: 'Livraisons d’événements',
       },
@@ -597,6 +598,7 @@ export const lazyFr: LazyCopy = {
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
         feedback: 'Retours d’agents issus du vrai GET /api/feedback : filtres de type, d’outil et de période, un filtre actif et des compteurs alignés sur la liste.',
+        feedbackReview: 'Feedback des agents du vrai GET /api/feedback avec les statuts de révision new, reviewed et quarantined, un marqueur suspicious, Marquer comme vérifié, Mettre en quarantaine et Rétablir comme nouveau via POST /api/feedback/:id/review, une boîte de dialogue de confirmation de quarantaine, un filtre de statut avec les nombres par statut de statusCounts calculés avant le filtre de statut et visibles même sur un résultat vide, une annonce aria-live, une erreur lisible 401/403 sans traces:write et une quarantaine sans effet sur le classement ni les consentements.',
         discovery: 'La vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie.',
         deliveries: 'Livraisons d’événements du vrai GET /api/events/deliveries : résumé des tentatives, livrées et échouées avec la répartition byResult pour l’ensemble filtré avant la limite, filtres de résultat et d’abonnement, limite et pagination par curseur, une liste sans contenu, URL, en-têtes ni secrets, rejeu manuel avec boîte de dialogue de confirmation qui crée un nouvel webhook-id msg_replay_… et journalise replay: true, et l’état désactivé avec AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },

@@ -569,7 +569,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 6 nowych widoków z lokalnej konsoli',
+      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 7 nowych widoków z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -595,6 +595,7 @@ export const lazyPl: LazyCopy = {
         learning: 'Nauka z użycia',
         search: 'Próbnik wyszukiwania',
         feedback: 'Zgłoszenia agenta',
+        feedbackReview: 'Feedback agentów',
         discovery: 'Karta serwera i katalog',
         deliveries: 'Dostarczenia zdarzeń',
       },
@@ -603,6 +604,7 @@ export const lazyPl: LazyCopy = {
         learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
         feedback: 'Zgłoszenia agenta z prawdziwego GET /api/feedback: filtry typu, narzędzia i zakresu czasu, aktywny filtr i liczniki zgodne z listą.',
+        feedbackReview: 'Feedback agentów z prawdziwego GET /api/feedback: statusy new, reviewed i quarantined (Nowy, Sprawdzony, W kwarantannie), znacznik suspicious, akcje Oznacz jako sprawdzony, Przenieś do kwarantanny i Przywróć jako nowy przez POST /api/feedback/:id/review, dialog potwierdzenia kwarantanny, filtr statusu z liczbą wpisów w każdym statusie z statusCounts liczony przed filtrem statusu także przy pustym wyniku filtra, jeden komunikat aria-live, czytelny błąd 401/403 bez traces:write, a kwarantanna nie wpływa na ranking ani zgody.',
         discovery: 'Karta serwera i katalog z prawdziwego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem.',
         deliveries: 'Dostarczenia zdarzeń z prawdziwego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów, ręczny replay z potwierdzeniem w dialogu, który tworzy nowe webhook-id msg_replay_… i zapisuje replay: true, oraz stan wyłączonych webhooków z AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0.',
       },

@@ -25,6 +25,55 @@ and `Origin` validation (403) is unchanged. Covered in section 1b of
 `tests/host-smoke.test.ts` passes unchanged. Version stays 0.1.72, tools
 378/52 and the R78 limits and ranking are unchanged.
 
+### Gallery tile for the feedback review view (R126)
+
+Added the seventh **New views** tile, `feedbackReview` ("Feedback agentów" /
+"Agent feedback"), for the R117 `?view=feedback` review view, modelled on the
+R118 deliveries tile. The six lazy language copy files (`lazy-{en,pl,de,es,fr,uk}.ts`)
+carry `routeNames.feedbackReview` and `newViewDescriptions.feedbackReview`
+plus the localized screenshot alt text, without Polish diacritics outside PL.
+The copy stays within `console/docs/feedback.md`, `console/docs/untrusted-content.md`,
+`console/docs/proof/feedback-a11y.md`, the R117 changelog entry and the view
+source: review statuses `new`/`reviewed`/`quarantined` (Nowy/Sprawdzony/W
+kwarantannie), the `suspicious` marker, the status filter with counts in every
+status from `statusCounts` counted before the status filter (also on an empty
+filtered result), Mark as reviewed / Move to quarantine / Restore as new via
+`POST /api/feedback/:id/review`, the quarantine confirmation dialog, entry
+refresh and the single `aria-live` notice, readable 401/403 errors without
+`traces:write`, the `status` filter (`reviewStatus` alias) in `GET /api/feedback`,
+and that quarantine changes no ranking or approvals/consent.
+
+`scripts/capture-console-gallery.mjs` adds `feedbackReview` after `feedback`
+for all six languages in the default phosphor theme (144 theme shots + 42 new
+views = 186 captures, 372 WebP files at 640/1280, 31-shot lazy set per
+language). Captures seed 10 reports in a temporary `AGENT_ENV_HOME`
+(`feedback.jsonl`) with two `new` (one `suspicious` with extra `_meta`,
+`_untrustedContent`, secret fields), one `reviewed`, one `quarantined` and six
+other-type entries; open the real `?view=feedback` route as a user; filter
+`type=bug` with `range=all` for four rows (New 2, Reviewed 1, Quarantined 1);
+check the three localized status labels, the counts, the single suspicious
+badge, the review actions, `status=reviewed` with counts still 2/1/1, the
+empty `type=other&status=quarantined` result with counts 1/0/0 and the
+localized empty-state heading, the single `aria-live` region, and that no
+agent/session/reviewer ids, extra fields, `_meta` values, `_untrustedContent`
+text or secret markers reach the DOM; and open the quarantine dialog in the
+Polish variant with focus on Confirm, Escape close and focus return. The new
+tile uses WebP 640/1280 `srcset`, `loading="lazy"`, `decoding="async"`,
+2880×1800 `width`/`height` and per-language alt text.
+
+The budgets were not raised and WebP quality stays 32: final lazy sets (62
+files per language) are PL 1645.6/1800 kB, EN 1588.3, DE 1684.4, ES 1732.5, FR
+1697.2, UK 1676.4. Initial gallery start payloads are 79.7–83.2 kB of 150 kB,
+theme switches 75.7–78.4 kB of 250 kB, main JS 99.8/100 kB gzip and the EN page
+112.0/120 kB. `console/tests/site-gallery-data.test.ts` was extended (no new
+suite, still 88) to check 144 theme shots + 42 new views and 372 WebP files,
+the R117 docs/source/feedback-query/store/server evidence, the six localized
+titles/descriptions/alts, seven rendered tiles and the lazy `feedbackReview`
+tile. `scripts/check-images.mjs` and `scripts/check-budget.mjs` expect seven
+new views and 62 lazy files; README and the feedback accessibility proof were
+updated with fresh seeded screenshots in six languages, PL 375 px and the open
+quarantine dialog. Version stays 0.1.72; no server or console source changed.
+
 ### Readable authorization denials and out-of-band approval card (R121)
 
 Added one card in the `#security` section (`src/sections/Control.tsx`, fed by

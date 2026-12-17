@@ -1,5 +1,29 @@
 # Feedback view: axe, widths and states (R117)
 
+## R126 gallery capture refresh
+
+The R126 gallery capture (`scripts/capture-console-gallery.mjs`, route
+`feedbackReview`) re-ran the seeded `?view=feedback` review view in all six
+languages (EN, PL, DE, ES, FR, UK) in the phosphor theme at 1440×900, plus
+Polish at 375 px and the open quarantine dialog. It seeds 10 reports in a
+temporary `AGENT_ENV_HOME` (`feedback.jsonl`), filters the four bug reports
+with `type=bug` and checks the three localized status labels, status counts
+from `statusCounts` before the status filter (New 2, Reviewed 1, Quarantined 1
+in all six languages), the single `suspicious` badge, the review actions, and
+that no agent/session/reviewer ids, extra fields, `_meta` values, `_untrustedContent`
+text or secret markers reach the DOM. The quarantine confirmation dialog was
+checked in Polish (`role="dialog"`, `aria-modal="true"`, focus on Confirm,
+Escape closes and returns focus) and captured open. The status-count block stays
+visible under the `status=reviewed` filter with the same 2/1/1 counts and on the
+empty `type=other&status=quarantined` result with counts 1/0/0, alongside the
+localized empty-state heading. Fresh proof screenshots from this seed:
+`feedback-review-en-1440.png`, `feedback-review-pl-1440.png`,
+`feedback-review-de-1440.png`, `feedback-review-es-1440.png`,
+`feedback-review-fr-1440.png`, `feedback-review-uk-1440.png`,
+`feedback-review-pl-375.png` and `feedback-review-dialog-pl-375.png`.
+
+## Baseline R117 proof
+
 Checked on the production build (`npm run build`, local console server with a
 fresh seeded `AGENT_ENV_HOME` holding 4 reports: 2 `new` including a
 `suspicious` one, 1 `reviewed`, 1 `quarantined`) on 2026-12-17.
