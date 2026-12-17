@@ -4763,6 +4763,614 @@ export function registerOptimizationJournalTools(
       }
     },
   )
+
+  server.registerTool(
+    'orchestrator_code_patch_peer_review',
+    {
+      title: 'Automated code patch peer review queue in Project Orchestrator with mandatory peer sign-off before deployment',
+      description:
+        'Zautomatyzowana kolejka Peer Review patchy kodu w Orkiestratorze Projektów: pozwala agentom zgłaszać wygenerowane patche unified diff (enqueue), wykonywać automatyczną walidację statyczną i partnerski podpis kryptograficzny (sign_off / auto_review z zakazem samo-akceptacji SELF_PATCH_SIGNOFF_FORBIDDEN) oraz wdrażać zatwierdzone patche (deploy z bramką PATCH_PEER_SIGNOFF_REQUIRED).',
+      inputSchema: z.object({
+        operation: z.enum(['list', 'enqueue', 'sign_off', 'auto_review', 'deploy']).default('list'),
+        projectId: z.string().max(120).optional(),
+        workstreamId: z.string().max(120).optional(),
+        patchId: z.string().max(120).optional(),
+        authorAgentId: z.string().max(120).optional(),
+        authorAgentName: z.string().max(120).optional(),
+        patchTitle: z.string().max(240).optional(),
+        summary: z.string().max(600).optional(),
+        targetFilePaths: z.array(z.string().max(240)).max(25).optional(),
+        unifiedDiffPatch: z.string().max(25_000).optional(),
+        requiredApprovals: z.number().int().min(1).max(4).optional(),
+        reviewerAgentId: z.string().max(120).optional(),
+        reviewerAgentName: z.string().max(120).optional(),
+        verdict: z.enum(['approve', 'request_changes', 'reject']).optional(),
+        reviewComment: z.string().max(600).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!deps.coordinationHub || !deps.orchestrator) {
+          return fail('AgentCoordinationAndEnvHubStore or OrchestratorStore is not initialized.')
+        }
+        const hubDeps = { orchestrator: deps.orchestrator }
+
+        if (args.operation === 'enqueue') {
+          if (
+            !args.authorAgentId ||
+            !args.patchTitle ||
+            !args.unifiedDiffPatch ||
+            !args.targetFilePaths?.length
+          ) {
+            return fail(
+              'authorAgentId, patchTitle, targetFilePaths, and unifiedDiffPatch are required for operation="enqueue".',
+            )
+          }
+          const res = await deps.coordinationHub.enqueueCodePatchForPeerReview(hubDeps, {
+            projectId: args.projectId,
+            workstreamId: args.workstreamId,
+            authorAgentId: args.authorAgentId,
+            authorAgentName: args.authorAgentName,
+            patchTitle: args.patchTitle,
+            summary: args.summary,
+            targetFilePaths: args.targetFilePaths,
+            unifiedDiffPatch: args.unifiedDiffPatch,
+            requiredApprovals: args.requiredApprovals,
+          })
+          return okJson({
+            operation: 'enqueue',
+            enqueuedPatch: res.item,
+            queueSummary: res.queue.summary,
+          })
+        }
+
+        if (args.operation === 'sign_off') {
+          if (!args.patchId || !args.reviewerAgentId || !args.reviewComment) {
+            return fail(
+              'patchId, reviewerAgentId, and reviewComment are required for operation="sign_off".',
+            )
+          }
+          const res = await deps.coordinationHub.submitCodePatchPeerSignOff(hubDeps, {
+            patchId: args.patchId,
+            reviewerAgentId: args.reviewerAgentId,
+            reviewerAgentName: args.reviewerAgentName,
+            verdict: args.verdict ?? 'approve',
+            reviewComment: args.reviewComment,
+          })
+          return okJson({
+            operation: 'sign_off',
+            updatedPatch: res.item,
+            signOff: res.signOff,
+            queueSummary: res.queue.summary,
+          })
+        }
+
+        if (args.operation === 'auto_review') {
+          const res = await deps.coordinationHub.runAutomatedCodePatchPeerReviewCycle(hubDeps, {
+            projectId: args.projectId ?? null,
+            patchId: args.patchId ?? null,
+          })
+          return okJson({
+            operation: 'auto_review',
+            reviewedPatchesCount: res.reviewedPatchesCount,
+            newlyApprovedCount: res.newlyApprovedCount,
+            signOffsGenerated: res.signOffsGenerated,
+            queueSummary: res.queue.summary,
+          })
+        }
+
+        if (args.operation === 'deploy') {
+          if (!args.patchId) {
+            return fail('patchId is required for operation="deploy".')
+          }
+          const res = await deps.coordinationHub.deployApprovedCodePatch(
+            hubDeps,
+            args.patchId,
+            args.reviewerAgentId ?? 'release-gatekeeper',
+          )
+          return okJson({
+            operation: 'deploy',
+            deployedPatch: res.item,
+            deploymentReceiptSha256: res.deploymentReceiptSha256,
+            queueSummary: res.queue.summary,
+          })
+        }
+
+        const queue = await deps.coordinationHub.getCodePatchPeerReviewQueueReport(
+          hubDeps,
+          args.projectId ?? null,
+        )
+        return okJson({
+          operation: 'list',
+          summary: queue.summary,
+          items: queue.items,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_fleet_ping_latency_24h',
+    {
+      title: '24-hour historical ping latency trends across all registered MCP servers',
+      description:
+        'Zwraca 24-godzinną historię trendów latencji ping/heartbeat (RTT ms, P95 ms, jitter ms, dostępność 24h % oraz kierunek trendu) dla wszystkich zarejestrowanych serwerów MCP we flocie.',
+      inputSchema: z.object({
+        serverId: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!deps.coordinationHub) {
+          return fail('AgentCoordinationAndEnvHubStore is not initialized.')
+        }
+        const report = await deps.coordinationHub.getMcpFleetPingLatency24hReport(
+          {
+            traces: deps.traces,
+            bridge: deps.bridge,
+            runs: deps.runs,
+          },
+          {
+            serverId: args.serverId,
+          },
+        )
+        return okJson(report)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_fleet_bulk_export_pdf',
+    {
+      title: 'Bulk export MCP fleet status report in PDF 1.4 format across all or selected servers',
+      description:
+        'Generuje masowy raport PDF 1.4 ze stanu floty serwerów MCP (obejmujący wszystkie lub wybrane serwery, podsumowanie wykonawcze KPI, karty statusu i pinningu per serwer z manifestami SHA-256, trendy 24h Ping RTT, aktywne alerty oraz zbiorczy zrzut ramek JSON-RPC 2.0).',
+      inputSchema: z.object({
+        serverIds: z.array(z.string().max(120)).max(50).optional(),
+        exportProfile: z
+          .enum(['full_fleet_status', 'custom_server_batch', 'degraded_incident_pack'])
+          .optional(),
+        includeExecutiveKpis: z.boolean().optional(),
+        includePerServerStatusSheets: z.boolean().optional(),
+        include24hLatencyTrends: z.boolean().optional(),
+        includeActiveAlertsAndIncidents: z.boolean().optional(),
+        includeRawJsonRpcTraces: z.boolean().optional(),
+        maxJsonRpcFramesPerServer: z.number().int().min(2).max(20).optional(),
+        generatedBy: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!deps.coordinationHub) {
+          return fail('AgentCoordinationAndEnvHubStore is not initialized.')
+        }
+        const report = await deps.coordinationHub.exportBulkMcpFleetStatusPdfReport(
+          {
+            traces: deps.traces,
+            bridge: deps.bridge,
+            runs: deps.runs,
+          },
+          args,
+        )
+        return okJson(report)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'dojo_hardware_resource_monitor',
+    {
+      title: 'Real-time hardware resource monitor (CPU / GPU / VRAM / RAM) & >90% GPU/VRAM alert controller for Dojo',
+      description:
+        'Monitoruje zużycie zasobów sprzętowych (CPU per rdzeń, akcelerator Tensor GPU / VRAM per model / temperatura / moc W, pamięć RAM oraz sterta V8) w czasie rzeczywistym dla aktywnego środowiska Dojo, obsługując powiadomienia wizualne i audio po przekroczeniu 90% GPU oraz 90% VRAM (gpu_overload_90, vram_overload_90, acknowledge_gpu_alert, acknowledge_vram_alert).',
+      inputSchema: z.object({
+        operation: z
+          .enum([
+            'report',
+            'cpu_trend',
+            'ram_trend',
+            'vram_trend',
+            'vram_allocation',
+            'vram_breach_history',
+            'sample',
+            'stress_burst',
+            'gpu_overload_90',
+            'vram_overload_90',
+            'compact_memory',
+            'acknowledge_gpu_alert',
+            'acknowledge_vram_alert',
+            'configure',
+          ])
+          .optional(),
+        trendRange: z.enum(['1h', '24h']).optional(),
+        vramTrendRange: z.enum(['15m', '1h', '6h', '24h']).optional(),
+        alertId: z.string().max(120).optional(),
+        acknowledgeScope: z.enum(['single', 'up_to_target', 'all']).optional(),
+        targetInstanceId: z.string().max(120).optional(),
+        instanceId: z.string().max(120).optional(),
+        modelId: z.string().max(120).optional(),
+        matchScope: z.enum(['primary_culprit', 'participating']).optional(),
+        breachStatus: z.enum(['all', 'active', 'acknowledged']).optional(),
+        breachSeverity: z.enum(['all', 'warning_breach', 'critical_breach']).optional(),
+        search: z.string().max(160).optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+        pollingIntervalMs: z.number().int().min(1000).max(15000).optional(),
+        cpuWarningThresholdPct: z.number().int().min(40).max(98).optional(),
+        gpuWarningThresholdPct: z.number().int().min(40).max(98).optional(),
+        gpuCriticalAlertThresholdPct: z.number().int().min(70).max(99).optional(),
+        vramCriticalAlertThresholdPct: z.number().int().min(70).max(99).optional(),
+        ramWarningThresholdPct: z.number().int().min(40).max(99).optional(),
+        gpuAccelerationProfile: z
+          .enum(['cuda_tensor_rt', 'apple_metal_mps', 'webgpu_vulkan', 'cpu_avx512_fallback'])
+          .optional(),
+        alertNotificationMode: z.enum(['visual_and_audio', 'visual_only', 'muted']).optional(),
+        audioAlertCooldownMs: z.number().int().min(2000).max(60000).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!deps.coordinationHub) {
+          return fail('AgentCoordinationAndEnvHubStore is not initialized.')
+        }
+        const op = args.operation ?? 'report'
+        const compactHw = (r: Awaited<ReturnType<typeof deps.coordinationHub.getDojoRealtimeHardwareMonitorReport>>) => ({
+          ...r,
+          activeVramOverloadAlert: r.activeVramOverloadAlert
+            ? (({ modelInstances: _ami, ...rest }) => rest)(r.activeVramOverloadAlert)
+            : null,
+          recentGpuOverloadAlerts: r.recentGpuOverloadAlerts.slice(0, 2),
+          recentVramOverloadAlerts: r.recentVramOverloadAlerts
+            .slice(0, 2)
+            .map(({ modelInstances: _mi, ...rest }) => rest),
+          telemetryHistory: r.telemetryHistory.slice(-2),
+          vramAllocationHistory: r.vramAllocationHistory.slice(-1),
+        })
+        if (op === 'cpu_trend') {
+          const trend = await deps.coordinationHub.getDojoCpuLoadTrendReport(
+            { runs: deps.runs },
+            { range: args.trendRange ?? '1h' },
+          )
+          return okJson(trend)
+        }
+        if (op === 'ram_trend') {
+          const ramTrend = await deps.coordinationHub.getDojoRamUsageTrendReport(
+            { runs: deps.runs },
+            { range: args.trendRange ?? '1h' },
+          )
+          return okJson(ramTrend)
+        }
+        if (op === 'vram_trend') {
+          const vramTrend = await deps.coordinationHub.getDojoVramUsageTrendReport(
+            { runs: deps.runs },
+            { range: args.vramTrendRange ?? args.trendRange ?? '1h' },
+          )
+          return okJson(vramTrend)
+        }
+        if (op === 'vram_allocation') {
+          const vramReport = await deps.coordinationHub.getDojoVramModelAllocationReport({
+            runs: deps.runs,
+          })
+          return okJson({
+            ...vramReport,
+            history: vramReport.history.slice(-4),
+          })
+        }
+        if (op === 'vram_breach_history') {
+          const breachHistory = await deps.coordinationHub.getDojoVramBreachHistoryReport(
+            { runs: deps.runs },
+            {
+              instanceId: args.instanceId,
+              modelId: args.modelId,
+              matchScope: args.matchScope,
+              status: args.breachStatus,
+              severity: args.breachSeverity,
+              search: args.search,
+              limit: Math.min(args.limit ?? 5, 5),
+            },
+          )
+          return okJson(breachHistory)
+        }
+        if (op === 'configure') {
+          const updated = await deps.coordinationHub.updateDojoHardwareMonitorConfig(
+            { runs: deps.runs },
+            {
+              pollingIntervalMs: args.pollingIntervalMs,
+              cpuWarningThresholdPct: args.cpuWarningThresholdPct,
+              gpuWarningThresholdPct: args.gpuWarningThresholdPct,
+              gpuCriticalAlertThresholdPct: args.gpuCriticalAlertThresholdPct,
+              vramCriticalAlertThresholdPct: args.vramCriticalAlertThresholdPct,
+              ramWarningThresholdPct: args.ramWarningThresholdPct,
+              gpuAccelerationProfile: args.gpuAccelerationProfile,
+              alertNotificationMode: args.alertNotificationMode,
+              audioAlertCooldownMs: args.audioAlertCooldownMs,
+            },
+          )
+          return okJson(compactHw(updated))
+        }
+        if (op === 'acknowledge_gpu_alert') {
+          const acked = await deps.coordinationHub.acknowledgeDojoGpuOverloadAlert(
+            { runs: deps.runs },
+            { alertId: args.alertId, acknowledgedBy: context.agent },
+          )
+          return okJson(compactHw(acked))
+        }
+        if (op === 'acknowledge_vram_alert') {
+          const ackedVram = await deps.coordinationHub.acknowledgeDojoVramOverloadAlert(
+            { runs: deps.runs },
+            {
+              alertId: args.alertId,
+              acknowledgedBy: context.agent,
+              acknowledgeScope: args.acknowledgeScope,
+            },
+          )
+          return okJson(compactHw(ackedVram))
+        }
+        if (
+          op === 'sample' ||
+          op === 'stress_burst' ||
+          op === 'gpu_overload_90' ||
+          op === 'vram_overload_90' ||
+          op === 'compact_memory'
+        ) {
+          const sampled = await deps.coordinationHub.sampleDojoHardwareTelemetryTick(
+            { runs: deps.runs },
+            { action: op, targetInstanceId: args.targetInstanceId },
+          )
+          return okJson(compactHw(sampled))
+        }
+        const report = await deps.coordinationHub.getDojoRealtimeHardwareMonitorReport({
+          runs: deps.runs,
+        })
+        return okJson(compactHw(report))
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'agent_efficiency_export_audit',
+    {
+      title: 'Export full AI Agent Efficiency Audit report in JSON and RFC 4180 CSV formats',
+      description:
+        'Eksportuje pełny raport audytu efektywności AI (KPI podsumowujące, 10 filarów efektywności, rejestr hipotez, kursory checkpointów, księga idempotentności i ostatnie operacje narzędzi) w formacie JSON i/lub RFC 4180 CSV ze skrótem integralności SHA-256 i ochroną przed wstrzyknięciem formuł arkusza.',
+      inputSchema: z.object({
+        format: z.enum(['json', 'csv', 'both']).optional(),
+        includedSections: z
+          .array(
+            z.enum([
+              'summary_kpis',
+              'pillars_matrix',
+              'hypotheses_ledger',
+              'checkpoint_queues',
+              'idempotency_ledger',
+              'recent_operations',
+            ]),
+          )
+          .max(6)
+          .optional(),
+        includeUtf8Bom: z.boolean().optional(),
+        generatedBy: z.string().max(120).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!deps.efficiencyHub) {
+          return fail('AgentEfficiencyHubStore is not initialized.')
+        }
+        const bundle = await deps.efficiencyHub.exportFullEfficiencyAuditReport({
+          format: args.format ?? 'both',
+          includedSections: args.includedSections,
+          includeUtf8Bom: args.includeUtf8Bom,
+          generatedBy: args.generatedBy ?? context.agent,
+        })
+        return okJson(bundle)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'mcp_critical_webhooks_manage',
+    {
+      title: 'Manage outbound webhook notification endpoints for critical MCP agent system events',
+      description:
+        'Zarządza konfiguracją wychodzących powiadomień webhook (HMAC-SHA256, walidacja URL, formaty JSON / Slack Blocks / Discord Embed / PagerDuty Events v2) dla krytycznych zdarzeń w systemie agentów MCP (list, create, update, rotate_secret, delete, test_dispatch).',
+      inputSchema: z.object({
+        operation: z
+          .enum(['list', 'create', 'update', 'rotate_secret', 'delete', 'test_dispatch'])
+          .optional(),
+        webhookId: z.string().max(120).optional(),
+        name: z.string().min(2).max(140).optional(),
+        description: z.string().max(400).optional(),
+        targetUrl: z.string().max(500).optional(),
+        enabled: z.boolean().optional(),
+        subscribedEvents: z
+          .array(
+            z.enum([
+              'mcp_server_disconnected',
+              'mcp_high_latency_spike',
+              'security_policy_blocked',
+              'behavior_audit_critical_finding',
+              'dojo_run_failed_or_stuck',
+              'resource_governor_pressure_80pct',
+              'bridge_schema_drift_quarantine',
+              'patch_peer_review_rejected',
+            ]),
+          )
+          .max(12)
+          .optional(),
+        minSeverity: z.enum(['warning', 'critical']).optional(),
+        payloadFormat: z
+          .enum(['standard_json', 'slack_blocks', 'discord_embed', 'pagerduty_v2'])
+          .optional(),
+        timeoutMs: z.number().int().min(1000).max(10000).optional(),
+        maxRetries: z.number().int().min(0).max(3).optional(),
+        eventType: z
+          .enum([
+            'mcp_server_disconnected',
+            'mcp_high_latency_spike',
+            'security_policy_blocked',
+            'behavior_audit_critical_finding',
+            'dojo_run_failed_or_stuck',
+            'resource_governor_pressure_80pct',
+            'bridge_schema_drift_quarantine',
+            'patch_peer_review_rejected',
+          ])
+          .optional(),
+        dryRunOnly: z.boolean().optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        if (!deps.coordinationHub) {
+          return fail('AgentCoordinationAndEnvHubStore is not initialized.')
+        }
+        const op = args.operation ?? 'list'
+        if (op === 'list') {
+          const overview = await deps.coordinationHub.getCriticalEventWebhooksOverview()
+          return okJson(overview)
+        }
+        if (op === 'create') {
+          if (!args.name || !args.targetUrl) {
+            return fail('Operacja create wymaga parametrów name oraz targetUrl.')
+          }
+          const created = await deps.coordinationHub.createCriticalEventWebhook({
+            name: args.name,
+            description: args.description,
+            targetUrl: args.targetUrl,
+            enabled: args.enabled,
+            subscribedEvents: args.subscribedEvents ?? ['mcp_server_disconnected', 'security_policy_blocked'],
+            minSeverity: args.minSeverity,
+            payloadFormat: args.payloadFormat,
+            timeoutMs: args.timeoutMs,
+            maxRetries: args.maxRetries,
+          })
+          return okJson(created)
+        }
+        if (op === 'update') {
+          if (!args.webhookId) {
+            return fail('Operacja update wymaga parametru webhookId.')
+          }
+          const updated = await deps.coordinationHub.updateCriticalEventWebhook(args.webhookId, {
+            name: args.name,
+            description: args.description,
+            targetUrl: args.targetUrl,
+            enabled: args.enabled,
+            subscribedEvents: args.subscribedEvents,
+            minSeverity: args.minSeverity,
+            payloadFormat: args.payloadFormat,
+            timeoutMs: args.timeoutMs,
+            maxRetries: args.maxRetries,
+          })
+          return okJson(updated)
+        }
+        if (op === 'rotate_secret') {
+          if (!args.webhookId) {
+            return fail('Operacja rotate_secret wymaga parametru webhookId.')
+          }
+          const rotated = await deps.coordinationHub.rotateCriticalEventWebhookSecret(args.webhookId)
+          return okJson(rotated)
+        }
+        if (op === 'delete') {
+          if (!args.webhookId) {
+            return fail('Operacja delete wymaga parametru webhookId.')
+          }
+          const deleted = await deps.coordinationHub.deleteCriticalEventWebhook(args.webhookId)
+          return okJson(deleted)
+        }
+        const dispatched = await deps.coordinationHub.dispatchCriticalSystemEvent({
+          eventType: args.eventType ?? 'mcp_server_disconnected',
+          severity: args.minSeverity ?? 'critical',
+          title: 'Testowe powiadomienie krytyczne z narzędzia MCP',
+          summary: 'Weryfikacja konfiguracji podpisu HMAC-SHA256 i formatu ładunku powiadomienia.',
+          sourceSubsystem: 'MCP Tool mcp_critical_webhooks_manage',
+          targetWebhookId: args.webhookId,
+          dryRunOnly: args.dryRunOnly ?? true,
+          triggeredBy: context.agent,
+        })
+        return okJson(dispatched)
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'optimization_journal_export_pdf',
+    {
+      title: 'Export Agent Optimization Journal & Before/After Skill Refactorings to PDF 1.4',
+      description:
+        'Kompiluje i eksportuje pełny raport dziennika optymalizacji agentów (metryki Przed/Po latencji i kosztów tokenowych, diffy refaktoryzacji skilli, wzorce sekwencji Macro-Tooli, zalecenia Agent Insight Engine oraz FinOps ROI) do wielostronicowego dokumentu PDF 1.4 z pieczęcią integralności SHA-256.',
+      inputSchema: z.object({
+        reportTitle: z.string().min(3).max(160).optional(),
+        skillSlug: z.string().max(120).optional(),
+        includedSections: z
+          .array(
+            z.enum([
+              'executive_summary',
+              'refactorings_ledger',
+              'macro_patterns',
+              'insight_findings',
+              'finops_roi',
+            ]),
+          )
+          .min(1)
+          .max(5)
+          .optional(),
+        includeDiffExcerpts: z.boolean().optional(),
+        includeBase64Pdf: z.boolean().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        const report = await deps.journal.exportOptimizationJournalPdfReport(
+          {
+            traces: deps.traces,
+            runs: deps.runs,
+            patternAnalyzer: deps.patternAnalyzer,
+            roiEngine: deps.roiEngine,
+            artifacts: deps.artifacts,
+            goals: deps.goals,
+          },
+          {
+            reportTitle: args.reportTitle,
+            skillSlug: args.skillSlug,
+            includedSections: args.includedSections,
+            includeDiffExcerpts: args.includeDiffExcerpts,
+            generatedBy: context.agent,
+          },
+        )
+        return okJson({
+          ...report,
+          compiledPdfDocument:
+            args.includeBase64Pdf === false
+              ? {
+                  ...report.compiledPdfDocument,
+                  base64Pdf: '[omitted_when_includeBase64Pdf_false]',
+                }
+              : report.compiledPdfDocument,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
 }
 
 

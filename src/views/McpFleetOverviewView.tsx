@@ -7,9 +7,12 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Download,
   FileDown,
+  FileSpreadsheet,
   Globe,
   HeartPulse,
+  Layers,
   Network,
   Pause,
   Play,
@@ -27,14 +30,32 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { McpFleetAuditExportModal } from '../components/McpFleetAuditExportModal'
+import {
+  downloadBase64Pdf,
+  downloadCsvContent,
+  McpFleetAuditExportModal,
+} from '../components/McpFleetAuditExportModal'
+import { McpFleetPingLatency24hChart } from '../components/McpFleetPingLatency24hChart'
+import { McpFleetRealtimeTrafficChart } from '../components/McpFleetRealtimeTrafficChart'
+import { McpHeartbeatInteractiveStatusBadge } from '../components/McpHeartbeatInteractiveStatusBadge'
 import { McpJsonRpcTelemetryDrawer } from '../components/McpJsonRpcTelemetryDrawer'
+import {
+  computeD3LatencyTrendMetrics,
+  type McpPingPulseAnimationMode,
+  McpServerRealtimeSparkline,
+  type McpSparklineRenderStyle,
+  type McpSparklineStateTransitionMode,
+} from '../components/McpServerRealtimeSparkline'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
+  McpFleetBulkPdfExportReport,
+  McpFleetBulkStatsExportProfile,
+  McpFleetBulkStatsExportResult,
   McpFleetDisconnectAlert,
   McpFleetHeartbeatMonitorReport,
   McpFleetHeartbeatSample,
   McpFleetOverviewReport,
+  McpFleetPingLatency24hReport,
   McpFleetServerAnalyticsEntry,
   McpFleetServerAnalyticsReport,
   NavSection,
@@ -42,6 +63,7 @@ import type {
 
 interface McpFleetOverviewViewProps {
   refreshSignal: number
+  initialEntityId?: string | null
   onNavigate: (section: NavSection, entityId?: string) => void
 }
 
@@ -70,6 +92,7 @@ function getSampleBarColorClass(sample: McpFleetHeartbeatSample): string {
 
 export function McpFleetOverviewView({
   refreshSignal,
+  initialEntityId,
   onNavigate,
 }: McpFleetOverviewViewProps) {
   const [overview, setOverview] = useState<McpFleetOverviewReport | null>(null)
@@ -95,10 +118,61 @@ export function McpFleetOverviewView({
 
   const [auditExportModalOpen, setAuditExportModalOpen] = useState<boolean>(false)
   const [auditExportServerScope, setAuditExportServerScope] = useState<string>('all')
+  const [auditExportModalMode, setAuditExportModalMode] = useState<'bulk_pdf' | 'single_audit'>('bulk_pdf')
+  const [bulkPdfQuickDownloading, setBulkPdfQuickDownloading] = useState<boolean>(false)
+  const [bulkStatsProfile, setBulkStatsProfile] =
+    useState<McpFleetBulkStatsExportProfile>('full_fleet_stats')
+  const [bulkStatsCustomServerIds, setBulkStatsCustomServerIds] = useState<string[] | null>(null)
+  const [bulkStatsApplyViewFilters, setBulkStatsApplyViewFilters] = useState<boolean>(true)
+  const [bulkStatsIncludeAnalytics, setBulkStatsIncludeAnalytics] = useState<boolean>(true)
+  const [bulkStatsIncludeConnections, setBulkStatsIncludeConnections] = useState<boolean>(true)
+  const [bulkStatsIncludeTools, setBulkStatsIncludeTools] = useState<boolean>(true)
+  const [bulkStatsIncludeAlerts, setBulkStatsIncludeAlerts] = useState<boolean>(true)
+  const [bulkStatsBusyMode, setBulkStatsBusyMode] = useState<
+    'quick_csv' | 'pdf' | 'csv' | 'both' | null
+  >(null)
+  const [lastBulkStatsReceipt, setLastBulkStatsReceipt] = useState<{
+    exportId: string
+    formatLabel: string
+    summaryText: string
+    bundleSha256: string
+    generatedAt: string
+  } | null>(null)
   const [analyticsServerFilter, setAnalyticsServerFilter] = useState<string>('all')
   const [refreshingAnalytics, setRefreshingAnalytics] = useState<boolean>(false)
+  const [refreshingPing24h, setRefreshingPing24h] = useState<boolean>(false)
+  const [pingPulseMode, setPingPulseMode] = useState<McpPingPulseAnimationMode>('adaptive')
+  const [sparklineRenderStyle, setSparklineRenderStyle] =
+    useState<McpSparklineRenderStyle>('hybrid_curve_bars')
+  const [sparklineTransitionMode, setSparklineTransitionMode] =
+    useState<McpSparklineStateTransitionMode>('morph_with_echo')
+  const [expandedStatusBadgeServerId, setExpandedStatusBadgeServerId] = useState<string | null>(
+    null,
+  )
+  const [syncSparklineCrosshairs, setSyncSparklineCrosshairs] = useState<boolean>(true)
+  const [syncedSparklineSampleIndex, setSyncedSparklineSampleIndex] = useState<number | null>(null)
 
   const pollInFlightRef = useRef(false)
+
+  const handleRefreshPingLatency24h = useCallback(async () => {
+    setRefreshingPing24h(true)
+    try {
+      const res = await apiRequest<{ pingHistory: McpFleetPingLatency24hReport }>(
+        '/api/mcp/fleet-overview/ping-history-24h',
+      )
+      setOverview((prev) =>
+        prev ? { ...prev, pingLatency24hHistory: res.pingHistory } : prev,
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się odświeżyć 24-godzinnych trendów opóźnienia Ping RTT serwerów MCP.',
+      )
+    } finally {
+      setRefreshingPing24h(false)
+    }
+  }, [])
 
   const handleRefreshServerAnalytics = useCallback(async () => {
     setRefreshingAnalytics(true)
@@ -143,6 +217,12 @@ export function McpFleetOverviewView({
   useEffect(() => {
     void loadFleetOverview()
   }, [loadFleetOverview, refreshSignal])
+
+  useEffect(() => {
+    if (!initialEntityId) return
+    setSelectedServerId(initialEntityId)
+    setAnalyticsServerFilter(initialEntityId)
+  }, [initialEntityId])
 
   const executeHeartbeatPoll = useCallback(async (isBackgroundTick = false) => {
     if (pollInFlightRef.current) return
@@ -339,6 +419,198 @@ export function McpFleetOverviewView({
     }
   }
 
+  async function handleQuickBulkPdfExport() {
+    setBulkPdfQuickDownloading(true)
+    setError(null)
+    try {
+      const report = await apiRequest<McpFleetBulkPdfExportReport>(
+        '/api/mcp/fleet-overview/bulk-export-pdf',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            exportProfile: 'full_fleet_status',
+            includeExecutiveKpis: true,
+            includePerServerStatusSheets: true,
+            include24hLatencyTrends: true,
+            includeActiveAlertsAndIncidents: true,
+            includeRawJsonRpcTraces: true,
+            maxJsonRpcFramesPerServer: 6,
+          }),
+        },
+      )
+      downloadBase64Pdf(
+        report.compiledPdfDocument.base64Pdf,
+        report.compiledPdfDocument.fileName,
+      )
+      setProbeBanner(
+        `Wygenerowano i pobrano masowy raport PDF ze stanu floty MCP (${report.compiledPdfDocument.fileName}, ${report.includedServersCount} serwerów, ${report.compiledPdfDocument.pageCount} str., SHA-256: ${report.bundleSha256Seal.slice(0, 16)}…).`,
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się wygenerować masowego raportu PDF ze stanu floty MCP.',
+      )
+    } finally {
+      setBulkPdfQuickDownloading(false)
+    }
+  }
+
+  const effectiveBulkStatsServerIds = useMemo(() => {
+    const allServers = overview?.servers ?? []
+    if (allServers.length === 0) return []
+    const allIds = allServers.map((s) => s.serverId)
+    if (bulkStatsCustomServerIds === null) return allIds
+    const valid = bulkStatsCustomServerIds.filter((id) => allIds.includes(id))
+    return valid.length > 0 ? valid : [allIds[0]]
+  }, [overview, bulkStatsCustomServerIds])
+
+  const bulkStatsPreviewCounts = useMemo(() => {
+    if (!overview) {
+      return {
+        includedServersCount: 0,
+        activeConnectionsCount: 0,
+        matchedToolsCount: 0,
+        totalInvocationsCount: 0,
+      }
+    }
+    const alertedServerIds = new Set(
+      (overview.heartbeatMonitor?.activeAlerts ?? []).map((a) => a.serverId),
+    )
+    let scopedServers = overview.servers
+    if (bulkStatsProfile === 'custom_server_batch') {
+      const selectedSet = new Set(effectiveBulkStatsServerIds)
+      scopedServers = overview.servers.filter((s) => selectedSet.has(s.serverId))
+      if (scopedServers.length === 0) scopedServers = overview.servers
+    } else if (bulkStatsProfile === 'degraded_incident_pack') {
+      const degraded = overview.servers.filter(
+        (s) => s.healthStatus !== 'healthy' || alertedServerIds.has(s.serverId),
+      )
+      scopedServers = degraded.length > 0 ? degraded : overview.servers
+    }
+
+    const scopedIds = new Set(scopedServers.map((s) => s.serverId))
+    const q = bulkStatsApplyViewFilters ? toolSearch.trim().toLowerCase() : ''
+    const group = bulkStatsApplyViewFilters ? selectedGroup : 'all'
+
+    const scopedTools = overview.toolMetrics.filter((t) => {
+      if (!scopedIds.has(t.serverId)) return false
+      if (group !== 'all' && t.toolGroup !== group) return false
+      if (q) {
+        return (
+          t.toolName.toLowerCase().includes(q) ||
+          t.toolGroup.toLowerCase().includes(q) ||
+          t.serverName.toLowerCase().includes(q)
+        )
+      }
+      return true
+    })
+
+    const scopedConnections = overview.activeConnections.filter((c) => scopedIds.has(c.serverId))
+    const totalInvocationsCount = scopedTools.reduce((acc, t) => acc + t.totalCalls, 0)
+
+    return {
+      includedServersCount: scopedServers.length,
+      activeConnectionsCount: scopedConnections.length,
+      matchedToolsCount: scopedTools.length,
+      totalInvocationsCount,
+    }
+  }, [
+    overview,
+    bulkStatsProfile,
+    effectiveBulkStatsServerIds,
+    bulkStatsApplyViewFilters,
+    selectedGroup,
+    toolSearch,
+  ])
+
+  function handleToggleBulkStatsServer(serverId: string) {
+    setBulkStatsProfile('custom_server_batch')
+    setBulkStatsCustomServerIds((prev) => {
+      const base = prev ?? (overview?.servers.map((s) => s.serverId) ?? [])
+      if (base.includes(serverId)) {
+        const next = base.filter((id) => id !== serverId)
+        return next.length > 0 ? next : [serverId]
+      }
+      return [...base, serverId]
+    })
+  }
+
+  async function handleBulkStatsExport(
+    format: 'pdf' | 'csv' | 'both',
+    quickFullFleet = false,
+  ) {
+    setBulkStatsBusyMode(quickFullFleet ? 'quick_csv' : format)
+    setError(null)
+    try {
+      const targetProfile: McpFleetBulkStatsExportProfile = quickFullFleet
+        ? 'full_fleet_stats'
+        : bulkStatsProfile
+      const res = await apiRequest<{ report: McpFleetBulkStatsExportResult }>(
+        '/api/mcp/fleet-overview/bulk-export-stats',
+        {
+          method: 'POST',
+          body: {
+            format,
+            exportProfile: targetProfile,
+            serverIds:
+              targetProfile === 'custom_server_batch'
+                ? effectiveBulkStatsServerIds
+                : undefined,
+            toolGroupFilter:
+              !quickFullFleet && bulkStatsApplyViewFilters && selectedGroup !== 'all'
+                ? selectedGroup
+                : 'all',
+            toolSearchQuery:
+              !quickFullFleet && bulkStatsApplyViewFilters ? toolSearch.trim() : '',
+            includeServerAnalytics: quickFullFleet ? true : bulkStatsIncludeAnalytics,
+            includeActiveConnections: quickFullFleet ? true : bulkStatsIncludeConnections,
+            includeToolTelemetry: quickFullFleet ? true : bulkStatsIncludeTools,
+            includeAlertsAndIncidents: quickFullFleet ? true : bulkStatsIncludeAlerts,
+          },
+        },
+      )
+
+      const { report } = res
+      const downloadedFiles: string[] = []
+      if (report.pdf) {
+        downloadBase64Pdf(report.pdf.base64, report.pdf.fileName)
+        downloadedFiles.push(
+          `${report.pdf.fileName} (${report.pdf.pageCount} str. · ${Math.max(1, Math.round(report.pdf.byteSize / 1024))} KB)`,
+        )
+      }
+      if (report.csv) {
+        downloadCsvContent(report.csv.content, report.csv.fileName)
+        downloadedFiles.push(
+          `${report.csv.fileName} (${report.csv.rowCount} wierszy · ${Math.max(1, Math.round(report.csv.byteSize / 1024))} KB)`,
+        )
+      }
+
+      const formatLabel =
+        format === 'both' ? 'PDF 1.4 + CSV' : format === 'pdf' ? 'PDF 1.4' : 'CSV (UTF-8 BOM)'
+      const summaryText = `${downloadedFiles.join(' + ')} · Serwery: ${report.statistics.includedServersCount}/${report.statistics.totalFleetServers} · Narzędzia: ${report.statistics.matchedToolsCount}`
+
+      setLastBulkStatsReceipt({
+        exportId: report.exportId,
+        formatLabel,
+        summaryText,
+        bundleSha256: report.bundleSha256,
+        generatedAt: report.generatedAt,
+      })
+      setProbeBanner(
+        `Wyeksportowano masowy raport statystyk floty MCP [${formatLabel}]: ${summaryText} (SHA-256: ${report.bundleSha256.slice(0, 16)}…).`,
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się wyeksportować masowego raportu ze statystykami floty MCP.',
+      )
+    } finally {
+      setBulkStatsBusyMode(null)
+    }
+  }
+
   const availableGroups = useMemo(() => {
     if (!overview) return []
     const set = new Set<string>()
@@ -439,6 +711,15 @@ export function McpFleetOverviewView({
 
           <button
             type="button"
+            onClick={() => onNavigate('mcp-protocol-lab', 'subscriptions')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 cursor-pointer"
+          >
+            <Network className="w-3.5 h-3.5" />
+            MCP 2026: Subskrypcje &amp; Header Routing
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               const firstTool = filteredTools[0] ?? overview?.toolMetrics[0]
               setTracedToolName((prev) => prev ?? firstTool?.toolName ?? 'memory_search')
@@ -453,14 +734,52 @@ export function McpFleetOverviewView({
 
           <button
             type="button"
-            onClick={() => {
-              setAuditExportServerScope(selectedServerId)
-              setAuditExportModalOpen(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer whitespace-nowrap"
+            disabled={bulkPdfQuickDownloading}
+            onClick={() => void handleQuickBulkPdfExport()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
             <FileDown className="w-3.5 h-3.5" />
-            <span>Eksportuj Raport Audytowy PDF</span>
+            <span>
+              {bulkPdfQuickDownloading
+                ? 'Generowanie Masowego PDF…'
+                : 'Masowy Eksport PDF Stanu Floty (Bulk PDF)'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={bulkStatsBusyMode !== null}
+            onClick={() => void handleBulkStatsExport('csv', true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>
+              {bulkStatsBusyMode === 'quick_csv'
+                ? 'Generowanie Masowego CSV…'
+                : 'Masowy Eksport CSV Statystyk Floty (Bulk CSV)'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAuditExportServerScope(selectedServerId)
+              setAuditExportModalMode('bulk_pdf')
+              setAuditExportModalOpen(true)
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 cursor-pointer whitespace-nowrap"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>Konfigurator Eksportu PDF & Audytu JSON-RPC</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('approvals')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 cursor-pointer whitespace-nowrap"
+          >
+            <AlertOctagon className="w-3.5 h-3.5" />
+            Powiadomienia Webhook i Alerty Bezpieczeństwa
           </button>
 
           <button
@@ -688,6 +1007,288 @@ export function McpFleetOverviewView({
               </p>
             </div>
           </div>
+
+          {/* Real-Time MCP Fleet Request Intensity & Latency Chart (Recharts) */}
+          <McpFleetRealtimeTrafficChart
+            selectedServerId={selectedServerId}
+            onSelectServer={(srvId) => {
+              setSelectedServerId(srvId)
+              setAnalyticsServerFilter(srvId)
+            }}
+            livePollingEnabled={livePollingEnabled}
+            pollIntervalMs={pollIntervalMs}
+            slaLatencyThresholdMs={latencyThresholdInput}
+            refreshTrigger={`${refreshSignal}-${overview.generatedAt}-${overview.heartbeatMonitor?.lastPollAt ?? ''}`}
+          />
+
+          {/* Bulk MCP Fleet Statistics Export Panel (PDF 1.4 & RFC 4180 CSV) */}
+          <section
+            aria-label="Masowy eksport raportu ze statystykami floty MCP"
+            className="p-5 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Masowy Eksport Raportu ze Statystykami Floty MCP (PDF &amp; CSV)
+                  </h2>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    · PDF 1.4 A4 · CSV RFC 4180 (UTF-8 BOM) · Pieczęć SHA-256
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Generuje zbiorczy raport statystyczny obejmujący wskaźniki KPI całej floty, analitykę wywołań i błędów per serwer MCP, aktywne połączenia sesji agentów, telemetrię narzędzi oraz otwarte alerty rozłączeń i opóźnień.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={bulkStatsBusyMode !== null}
+                  onClick={() => void handleBulkStatsExport('pdf', false)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>
+                    {bulkStatsBusyMode === 'pdf'
+                      ? 'Kompilacja PDF…'
+                      : 'Eksportuj Masowy PDF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bulkStatsBusyMode !== null}
+                  onClick={() => void handleBulkStatsExport('csv', false)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>
+                    {bulkStatsBusyMode === 'csv'
+                      ? 'Kompilacja CSV…'
+                      : 'Eksportuj Masowy CSV'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bulkStatsBusyMode !== null}
+                  onClick={() => void handleBulkStatsExport('both', false)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md border border-slate-300 dark:border-slate-700 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {bulkStatsBusyMode === 'both'
+                      ? 'Generowanie Pakietu…'
+                      : 'Pobierz Pakiet PDF + CSV'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              {/* Segmented Batch Profile Selector */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-slate-500" />
+                  Zakres pakietu:
+                </span>
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800">
+                  {(
+                    [
+                      {
+                        id: 'full_fleet_stats',
+                        label: `Cała flota MCP (${overview.servers.length})`,
+                      },
+                      {
+                        id: 'custom_server_batch',
+                        label: `Wybrany batch serwerów (${effectiveBulkStatsServerIds.length})`,
+                      },
+                      {
+                        id: 'degraded_incident_pack',
+                        label: 'Tylko zdegradowane i alerty',
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setBulkStatsProfile(item.id)
+                        if (item.id === 'full_fleet_stats') {
+                          setBulkStatsCustomServerIds(overview.servers.map((s) => s.serverId))
+                        }
+                      }}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        bulkStatsProfile === item.id
+                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Batch Tabular Preview */}
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                <span>
+                  Serwery w pakiecie:{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {bulkStatsPreviewCounts.includedServersCount}/{overview.servers.length}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Sesje:{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {bulkStatsPreviewCounts.activeConnectionsCount}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Narzędzia:{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {bulkStatsPreviewCounts.matchedToolsCount}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Wywołania:{' '}
+                  <strong className="text-slate-900 dark:text-slate-100">
+                    {bulkStatsPreviewCounts.totalInvocationsCount}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* Custom Server Batch Picker */}
+            {bulkStatsProfile === 'custom_server_batch' && (
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <span>Wybierz serwery MCP uwzględniane w masowym eksporcie PDF i CSV:</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBulkStatsCustomServerIds(overview.servers.map((s) => s.serverId))
+                    }
+                    className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Zaznacz wszystkie ({overview.servers.length})
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {overview.servers.map((srv) => {
+                    const checked = effectiveBulkStatsServerIds.includes(srv.serverId)
+                    return (
+                      <label
+                        key={srv.serverId}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-blue-500/50 bg-blue-500/10 text-slate-900 dark:text-slate-100'
+                            : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleBulkStatsServer(srv.serverId)}
+                          className="rounded border-slate-300 dark:border-slate-700"
+                        />
+                        <span className="font-medium whitespace-nowrap">{srv.serverName}</span>
+                        <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          · {srv.transport} · {srv.healthStatus}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Section & Filter Toggles */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  Uwzględnione sekcje:
+                </span>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={bulkStatsIncludeAnalytics}
+                    onChange={(e) => setBulkStatsIncludeAnalytics(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Analityka serwerów</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={bulkStatsIncludeConnections}
+                    onChange={(e) => setBulkStatsIncludeConnections(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Aktywne połączenia sesji</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={bulkStatsIncludeTools}
+                    onChange={(e) => setBulkStatsIncludeTools(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Telemetria narzędzi</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={bulkStatsIncludeAlerts}
+                    onChange={(e) => setBulkStatsIncludeAlerts(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-700"
+                  />
+                  <span>Alerty rozłączeń i opóźnień</span>
+                </label>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={bulkStatsApplyViewFilters}
+                  onChange={(e) => setBulkStatsApplyViewFilters(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-700"
+                />
+                <span>
+                  Uwzględnij aktywny filtr narzędzi (
+                  {selectedGroup === 'all' ? 'wszystkie grupy' : selectedGroup}
+                  {toolSearch.trim() ? ` · "${toolSearch.trim()}"` : ''})
+                </span>
+              </label>
+            </div>
+
+            {lastBulkStatsReceipt && (
+              <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                <span>
+                  Ostatni eksport [{lastBulkStatsReceipt.formatLabel}] · ID: {lastBulkStatsReceipt.exportId} ·{' '}
+                  {lastBulkStatsReceipt.summaryText}
+                </span>
+                <span>
+                  SHA-256: {lastBulkStatsReceipt.bundleSha256.slice(0, 20)}… ·{' '}
+                  {formatTimestamp(lastBulkStatsReceipt.generatedAt)}
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* 24-Hour Historical Ping Latency Trends D3 Line Chart across all registered MCP servers */}
+          <McpFleetPingLatency24hChart
+            report={overview.pingLatency24hHistory}
+            selectedServerId={selectedServerId}
+            onSelectServer={setSelectedServerId}
+            onRefresh={() => void handleRefreshPingLatency24h()}
+            refreshing={refreshingPing24h}
+          />
 
           {/* Real-Time MCP Server Analytics Panel (Tool Invocation Frequency & Error Rates per MCP Server) */}
           {overview.serverAnalytics && (
@@ -1093,7 +1694,127 @@ export function McpFleetOverviewView({
                       <option value={1000}>1000 ms</option>
                     </select>
                   </label>
+
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span>Puls RTT:</span>
+                    <select
+                      value={pingPulseMode}
+                      onChange={(e) =>
+                        setPingPulseMode(e.target.value as McpPingPulseAnimationMode)
+                      }
+                      aria-label="Tryb animacji pulsu Ping RTT"
+                      className="px-2 py-1 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="adaptive">Pulse: Adaptive</option>
+                      <option value="all">Pulse: All Servers</option>
+                      <option value="off">Pulse: Off</option>
+                    </select>
+                  </label>
+
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span>Sparkline:</span>
+                    <select
+                      value={sparklineRenderStyle}
+                      onChange={(e) =>
+                        setSparklineRenderStyle(e.target.value as McpSparklineRenderStyle)
+                      }
+                      aria-label="Styl przejścia Real-Time Sparkline"
+                      className="px-2 py-1 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="hybrid_curve_bars">D3 Curve + Sparkbars</option>
+                      <option value="curve_only">D3 Curve + Area</option>
+                    </select>
+                  </label>
+
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span>Przejścia stanu:</span>
+                    <select
+                      value={sparklineTransitionMode}
+                      onChange={(e) =>
+                        setSparklineTransitionMode(
+                          e.target.value as McpSparklineStateTransitionMode,
+                        )
+                      }
+                      aria-label="Tryb płynnych przejść stanu D3 Sparkline w czasie rzeczywistym"
+                      className="px-2 py-1 text-xs font-mono rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="morph_with_echo">D3 Morph + Ghost Echo</option>
+                      <option value="fluid_d3_morph">D3 Fluid Morph</option>
+                      <option value="instant">Instant (Bez animacji)</option>
+                    </select>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => setSyncSparklineCrosshairs((v) => !v)}
+                    className={`px-2.5 py-1 text-[11px] font-mono rounded border cursor-pointer ${
+                      syncSparklineCrosshairs
+                        ? 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300 font-semibold'
+                        : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                    }`}
+                    title="Synchronizuj kursor odczytu D3 Sparkline równocześnie na wszystkich zarejestrowanych serwerach MCP"
+                  >
+                    {syncSparklineCrosshairs ? 'Sync Kursor D3: ON' : 'Sync Kursor D3: OFF'}
+                  </button>
                 </div>
+              </div>
+
+              {/* Instant Fleet-Wide D3 Sparkline Latency Trend Summary Strip */}
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17]/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    Błyskawiczna Analiza Trendów D3 Sparkline ({overview.heartbeatMonitor.serverHeartbeats.length} serwerów):
+                  </span>
+                  {overview.heartbeatMonitor.serverHeartbeats.map((hb) => {
+                    const trend = computeD3LatencyTrendMetrics(
+                      hb.recentSamples,
+                      hb.avgRttMs,
+                      hb.connectionState,
+                    )
+                    return (
+                      <button
+                        key={`trend-pill-${hb.serverId}`}
+                        type="button"
+                        onClick={() =>
+                          setExpandedStatusBadgeServerId((prev) =>
+                            prev === hb.serverId ? null : hb.serverId,
+                          )
+                        }
+                        className={`mcp-status-badge-interactive inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10px] cursor-pointer ${
+                          trend.direction === 'outage'
+                            ? 'bg-red-500/15 border-red-500/40 text-red-700 dark:text-red-300 font-bold'
+                            : trend.direction === 'degrading'
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300 font-semibold'
+                              : trend.direction === 'improving'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-300 font-semibold'
+                                : 'bg-white dark:bg-[#111827] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                        title="Kliknij, aby otworzyć interaktywny inspektor statusu i trendu D3 dla tego serwera"
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            hb.connectionState === 'disconnected'
+                              ? 'bg-red-500'
+                              : hb.connectionState === 'high_latency'
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-500'
+                          } ${pingPulseMode !== 'off' ? 'mcp-ping-beacon-core' : ''}`}
+                        />
+                        <span>{hb.serverName}:</span>
+                        <span className="tabular-nums">
+                          {hb.lastRttMs !== null ? `${hb.lastRttMs}ms` : 'ERR'} (
+                          {trend.slopeMsPerSample >= 0
+                            ? `+${trend.slopeMsPerSample}`
+                            : trend.slopeMsPerSample}
+                          ms/c)
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <span className="text-[10px] text-slate-500">
+                  Najedź na wykres D3, aby zbadać próbkę · Kliknij próbkę, aby przypiąć kotwicę ΔPin · Kliknij badge statusu, aby otworzyć diagnostykę SLA
+                </span>
               </div>
 
               {/* Per-server heartbeat cards */}
@@ -1101,10 +1822,11 @@ export function McpFleetOverviewView({
                 {overview.heartbeatMonitor.serverHeartbeats.map((series) => {
                   const isDisconnected = series.connectionState === 'disconnected'
                   const isHighLatency = series.connectionState === 'high_latency'
+                  const isBadgeExpanded = expandedStatusBadgeServerId === series.serverId
                   return (
                     <div
                       key={series.serverId}
-                      className={`p-4 rounded-lg border space-y-3 ${
+                      className={`p-4 rounded-lg border space-y-3 transition-colors ${
                         isDisconnected
                           ? 'bg-red-50/60 dark:bg-red-950/25 border-red-400 dark:border-red-700'
                           : isHighLatency
@@ -1115,15 +1837,39 @@ export function McpFleetOverviewView({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                isDisconnected
-                                  ? 'bg-red-500 animate-ping'
-                                  : isHighLatency
-                                    ? 'bg-amber-500'
-                                    : 'bg-emerald-500'
-                              }`}
-                            />
+                            <span className="relative inline-flex items-center justify-center w-3.5 h-3.5 shrink-0">
+                              {pingPulseMode !== 'off' && (
+                                <>
+                                  <span
+                                    className={`absolute inset-0 rounded-full mcp-ping-pulse-ring ${
+                                      isDisconnected
+                                        ? 'bg-red-500/50'
+                                        : isHighLatency
+                                          ? 'bg-amber-500/45'
+                                          : 'bg-emerald-500/40'
+                                    }`}
+                                  />
+                                  <span
+                                    className={`absolute inset-0 rounded-full mcp-ping-pulse-ring-delayed ${
+                                      isDisconnected
+                                        ? 'bg-red-500/35'
+                                        : isHighLatency
+                                          ? 'bg-amber-500/30'
+                                          : 'bg-emerald-500/25'
+                                    }`}
+                                  />
+                                </>
+                              )}
+                              <span
+                                className={`relative w-2.5 h-2.5 rounded-full ${
+                                  isDisconnected
+                                    ? 'bg-red-500'
+                                    : isHighLatency
+                                      ? 'bg-amber-500'
+                                      : 'bg-emerald-500'
+                                } ${pingPulseMode !== 'off' ? 'mcp-ping-beacon-core' : ''}`}
+                              />
+                            </span>
                             <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                               {series.serverName}
                             </span>
@@ -1136,21 +1882,34 @@ export function McpFleetOverviewView({
                           </p>
                         </div>
 
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded uppercase shrink-0 ${
-                            isDisconnected
-                              ? 'bg-red-600 text-white'
-                              : isHighLatency
-                                ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40'
-                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                          }`}
-                        >
-                          {isDisconnected
-                            ? 'DISCONNECTED'
-                            : isHighLatency
-                              ? 'HIGH LATENCY'
-                              : 'CONNECTED'}
-                        </span>
+                        {/* Interactive Heartbeat Status Badge with Subtle Live Pulse & SLA Inspector */}
+                        <McpHeartbeatInteractiveStatusBadge
+                          series={series}
+                          slaThresholdMs={latencyThresholdInput}
+                          pulseMode={pingPulseMode}
+                          isExpanded={isBadgeExpanded}
+                          onToggleExpand={() =>
+                            setExpandedStatusBadgeServerId((prev) =>
+                              prev === series.serverId ? null : series.serverId,
+                            )
+                          }
+                          onProbeServer={(srvId) => void handleProbeFleet(srvId)}
+                          onSimulateFault={(srvId, mode) => void handleSimulateFault(srvId, mode)}
+                          onFilterByServer={(srvId) =>
+                            setSelectedServerId((prev) => (prev === srvId ? 'all' : srvId))
+                          }
+                          onOpenJsonRpcTrace={(srvId) => {
+                            const matchingTool = overview.toolMetrics.find(
+                              (t) => t.serverId === srvId,
+                            )
+                            setTracedToolName(matchingTool?.toolName ?? 'memory_search')
+                            setTracedToolServerId(srvId)
+                            setTelemetryDrawerOpen(true)
+                          }}
+                          probing={probing}
+                          faultActionBusyId={faultActionBusyId}
+                          isServerFilterActive={selectedServerId === series.serverId}
+                        />
                       </div>
 
                       {/* Heartbeat RTT Metrics */}
@@ -1198,22 +1957,38 @@ export function McpFleetOverviewView({
                         </div>
                       </div>
 
-                      {/* Rolling Heartbeat Latency Sparkbars */}
-                      <div className="space-y-1">
+                      {/* Real-Time D3 Interactive Sparkline Transitions & Rolling Heartbeat Sparkbars */}
+                      <div className="space-y-1.5">
+                        <McpServerRealtimeSparkline
+                          serverId={series.serverId}
+                          samples={series.recentSamples}
+                          avgRttMs={series.avgRttMs}
+                          slaThresholdMs={latencyThresholdInput}
+                          connectionState={series.connectionState}
+                          pulseMode={pingPulseMode}
+                          renderStyle={sparklineRenderStyle}
+                          transitionMode={sparklineTransitionMode}
+                          syncedHoverIndex={
+                            syncSparklineCrosshairs ? syncedSparklineSampleIndex : null
+                          }
+                          onHoverIndexChange={
+                            syncSparklineCrosshairs ? setSyncedSparklineSampleIndex : undefined
+                          }
+                        />
                         <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-                          <span>Historia próbek Heartbeat RTT ({series.recentSamples.length} ostatnich cykli)</span>
                           <span>
-                            Błędy z rzędu: {series.consecutiveFailures}
+                            Historia próbek Heartbeat RTT ({series.recentSamples.length} ostatnich cykli)
                           </span>
+                          <span>Błędy z rzędu: {series.consecutiveFailures}</span>
                         </div>
-                        <div className="h-9 px-2 py-1 rounded bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 flex items-end gap-1 overflow-hidden">
+                        <div className="h-6 px-2 py-0.5 rounded bg-white dark:bg-[#111827] border border-slate-200/80 dark:border-slate-800 flex items-end gap-1 overflow-hidden">
                           {series.recentSamples.map((sample) => (
                             <div
                               key={sample.sampleId}
                               title={`${formatTimestamp(sample.polledAt)} · ${
                                 sample.rttMs !== null ? `${sample.rttMs} ms` : 'DISCONNECTED'
                               } (${sample.status})`}
-                              className={`flex-1 min-w-[4px] max-w-[12px] rounded-t transition-all ${getSampleBarHeightClass(
+                              className={`flex-1 min-w-[4px] max-w-[12px] rounded-t transition-all duration-300 ${getSampleBarHeightClass(
                                 sample,
                               )} ${getSampleBarColorClass(sample)}`}
                             />
@@ -1347,6 +2122,16 @@ export function McpFleetOverviewView({
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
                 {overview.servers.map((srv) => {
                   const isSelected = selectedServerId === srv.serverId
+                  const hbForServer = overview.heartbeatMonitor?.serverHeartbeats.find(
+                    (h) => h.serverId === srv.serverId,
+                  )
+                  const serverConnectionState =
+                    hbForServer?.connectionState ??
+                    (srv.healthStatus === 'healthy'
+                      ? 'connected'
+                      : srv.healthStatus === 'degraded'
+                        ? 'high_latency'
+                        : 'disconnected')
                   return (
                     <button
                       key={srv.serverId}
@@ -1363,15 +2148,28 @@ export function McpFleetOverviewView({
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                srv.healthStatus === 'healthy'
-                                  ? 'bg-emerald-500'
-                                  : srv.healthStatus === 'degraded'
-                                    ? 'bg-amber-500'
-                                    : 'bg-red-500'
-                              }`}
-                            />
+                            <span className="relative inline-flex items-center justify-center w-3 h-3 shrink-0">
+                              {pingPulseMode !== 'off' && (
+                                <span
+                                  className={`absolute inset-0 rounded-full mcp-ping-pulse-ring ${
+                                    srv.healthStatus === 'healthy'
+                                      ? 'bg-emerald-500/40'
+                                      : srv.healthStatus === 'degraded'
+                                        ? 'bg-amber-500/45'
+                                        : 'bg-red-500/50'
+                                  }`}
+                                />
+                              )}
+                              <span
+                                className={`relative w-2 h-2 rounded-full ${
+                                  srv.healthStatus === 'healthy'
+                                    ? 'bg-emerald-500'
+                                    : srv.healthStatus === 'degraded'
+                                      ? 'bg-amber-500'
+                                      : 'bg-red-500'
+                                } ${pingPulseMode !== 'off' ? 'mcp-ping-beacon-core' : ''}`}
+                              />
+                            </span>
                             <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                               {srv.serverName}
                             </span>
@@ -1398,6 +2196,45 @@ export function McpFleetOverviewView({
                           </span>
                         </div>
                       </div>
+
+                      {/* Compact Real-Time D3 Interactive Sparkline per Registered Server */}
+                      {hbForServer && (
+                        <div
+                          className="pt-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 mb-1">
+                            <span>
+                              Live Ping RTT:{' '}
+                              <strong className="text-slate-800 dark:text-slate-200">
+                                {hbForServer.lastRttMs !== null
+                                  ? `${hbForServer.lastRttMs} ms`
+                                  : 'DISCONNECTED'}
+                              </strong>
+                            </span>
+                            <span>
+                              Śr. RTT: {hbForServer.avgRttMs} ms · Jitter: ±{hbForServer.jitterMs} ms
+                            </span>
+                          </div>
+                          <McpServerRealtimeSparkline
+                            serverId={srv.serverId}
+                            samples={hbForServer.recentSamples}
+                            avgRttMs={hbForServer.avgRttMs}
+                            slaThresholdMs={latencyThresholdInput}
+                            connectionState={serverConnectionState}
+                            pulseMode={pingPulseMode}
+                            renderStyle={sparklineRenderStyle}
+                            transitionMode={sparklineTransitionMode}
+                            compact
+                            syncedHoverIndex={
+                              syncSparklineCrosshairs ? syncedSparklineSampleIndex : null
+                            }
+                            onHoverIndexChange={
+                              syncSparklineCrosshairs ? setSyncedSparklineSampleIndex : undefined
+                            }
+                          />
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-4 gap-2 pt-1 text-[11px] font-mono tabular-nums">
                         <div className="p-1.5 rounded bg-slate-50 dark:bg-[#0B0F17] border border-slate-200/70 dark:border-slate-800">
@@ -1739,6 +2576,7 @@ export function McpFleetOverviewView({
       <McpFleetAuditExportModal
         isOpen={auditExportModalOpen}
         initialServerId={auditExportServerScope}
+        initialMode={auditExportModalMode}
         availableServers={overview?.servers ?? []}
         onClose={() => setAuditExportModalOpen(false)}
       />

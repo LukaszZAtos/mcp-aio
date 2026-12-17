@@ -202,6 +202,686 @@
   animation: d3EdgeSignalFlow 1.8s linear infinite;
 }
 
+@keyframes mcpPingPulseRipple {
+  0% {
+    transform: scale(1);
+    opacity: 0.68;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0.14;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes mcpBeaconCoreBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes mcpSparklineFlow {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes mcpSparkbarRise {
+  0% {
+    transform: scaleY(0.35);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.mcp-ping-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: mcpPingPulseRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.mcp-ping-pulse-ring-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: mcpPingPulseRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) 1.2s infinite;
+}
+
+.mcp-ping-beacon-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mcpBeaconCoreBreath 2.8s ease-in-out infinite;
+}
+
+.mcp-sparkline-path-transition {
+  transition:
+    d 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 260ms ease,
+    stroke-width 220ms ease,
+    opacity 260ms ease;
+}
+
+.mcp-sparkline-area-transition {
+  transition:
+    d 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 260ms ease,
+    opacity 260ms ease;
+}
+
+.mcp-sparkline-live-flow {
+  stroke-dasharray: 5 3;
+  animation: mcpSparklineFlow 1.25s linear infinite;
+}
+
+.mcp-sparkline-bar-enter {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: mcpSparkbarRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  transition:
+    height 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    y 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 240ms ease,
+    opacity 220ms ease;
+}
+
+.mcp-sparkline-point-transition {
+  transition:
+    cx 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    cy 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    r 180ms ease,
+    fill 220ms ease;
+}
+
+@keyframes mcpStatusBadgeHaloConnected {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.04);
+  }
+}
+
+@keyframes mcpStatusBadgeHaloWarning {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.34);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.05);
+  }
+}
+
+@keyframes mcpStatusBadgeHaloCritical {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.06);
+  }
+}
+
+.mcp-status-badge-interactive {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.mcp-status-badge-interactive:hover {
+  transform: translateY(-0.5px);
+}
+
+.mcp-status-badge-pulse-connected {
+  animation: mcpStatusBadgeHaloConnected 2.9s ease-in-out infinite;
+}
+
+.mcp-status-badge-pulse-warning {
+  animation: mcpStatusBadgeHaloWarning 2.2s ease-in-out infinite;
+}
+
+.mcp-status-badge-pulse-critical {
+  animation: mcpStatusBadgeHaloCritical 1.6s ease-in-out infinite;
+}
+
+.mcp-sparkline-crosshair-transition {
+  transition:
+    x1 90ms linear,
+    x2 90ms linear,
+    y1 90ms linear,
+    y2 90ms linear,
+    opacity 150ms ease;
+}
+
+@keyframes mcpSparklineGhostEchoFade {
+  0% {
+    opacity: 0.62;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0.14;
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes mcpSparklineStateScanSweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translateX(105%);
+    opacity: 0;
+  }
+}
+
+@keyframes mcpSparklineHeadStateBurst {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.85);
+    opacity: 0;
+  }
+}
+
+.mcp-sparkline-state-shell {
+  transition:
+    background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mcp-sparkline-state-shift-connected {
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28);
+}
+
+.mcp-sparkline-state-shift-warning {
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.34);
+}
+
+.mcp-sparkline-state-shift-critical {
+  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.42);
+}
+
+.mcp-sparkline-ghost-echo {
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+  animation: mcpSparklineGhostEchoFade 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mcp-sparkline-state-scanline {
+  transform-box: fill-box;
+  transform-origin: left center;
+  pointer-events: none;
+  animation: mcpSparklineStateScanSweep 720ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+.mcp-sparkline-head-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: mcpSparklineHeadStateBurst 640ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+@keyframes dojoHwPulseRippleNominal {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.62;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0.14;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwPulseRippleWarning {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.76;
+  }
+  70% {
+    transform: scale(2.35);
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(2.7);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwPulseRippleCritical {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.88;
+  }
+  68% {
+    transform: scale(2.55);
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(2.95);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwBeaconCoreBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes dojoHwCardHaloWarning {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.04);
+  }
+}
+
+@keyframes dojoHwCardHaloCritical {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.06);
+  }
+}
+
+@keyframes dojoHwGaugeLiveSheen {
+  0% {
+    transform: translateX(-80px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.32;
+  }
+  100% {
+    transform: translateX(320px);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwGhostTrailFade {
+  0% {
+    opacity: 0.56;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -14;
+  }
+}
+
+.dojo-hw-pulse-ring-nominal {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwPulseRippleNominal 2.7s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-pulse-ring-warning {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwPulseRippleWarning 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-pulse-ring-critical {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwPulseRippleCritical 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-pulse-ring-critical-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwPulseRippleCritical 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.56s infinite;
+}
+
+.dojo-hw-beacon-core-live {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dojoHwBeaconCoreBreath 2.3s ease-in-out infinite;
+}
+
+.dojo-hw-card-shell {
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dojo-hw-card-pulse-warning {
+  animation: dojoHwCardHaloWarning 2.2s ease-in-out infinite;
+}
+
+.dojo-hw-card-pulse-critical {
+  animation: dojoHwCardHaloCritical 1.35s ease-in-out infinite;
+}
+
+.dojo-hw-gauge-rect-smooth {
+  transition:
+    fill 260ms ease,
+    opacity 220ms ease;
+}
+
+.dojo-hw-gauge-live-sheen {
+  pointer-events: none;
+  animation: dojoHwGaugeLiveSheen 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-ghost-trail {
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+  animation: dojoHwGhostTrailFade 720ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+.dojo-hw-ram-dash-flow {
+  stroke-dasharray: 5 3;
+  animation: mcpSparklineFlow 2.1s linear infinite;
+}
+
+.dojo-hw-crosshair-smooth {
+  transition:
+    x1 80ms linear,
+    x2 80ms linear,
+    cx 80ms linear,
+    cy 80ms linear,
+    opacity 150ms ease;
+}
+
+@keyframes dojoHwRadialHaloNominal {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.48;
+  }
+  70% {
+    transform: scale(1.16);
+    opacity: 0.1;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwRadialHaloWarning {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.68;
+  }
+  68% {
+    transform: scale(1.22);
+    opacity: 0.16;
+  }
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwRadialHaloCritical {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.86;
+  }
+  65% {
+    transform: scale(1.28);
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwSpikeBurstExpand {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes dojoHwGaugeTipBreath {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scaleY(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.18);
+  }
+}
+
+@keyframes dojoHwMetricValuePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(1.035);
+  }
+}
+
+.dojo-hw-usage-ring-pulse-nominal {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloNominal 2.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-usage-ring-pulse-nominal-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloNominal 2.35s cubic-bezier(0.22, 1, 0.36, 1) 1.17s infinite;
+}
+
+.dojo-hw-usage-ring-pulse-warning {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloWarning 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-usage-ring-pulse-warning-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloWarning 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.75s infinite;
+}
+
+.dojo-hw-usage-ring-pulse-critical {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloCritical 0.98s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dojo-hw-usage-ring-pulse-critical-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialHaloCritical 0.98s cubic-bezier(0.22, 1, 0.36, 1) 0.49s infinite;
+}
+
+@keyframes dojoHwRadialAuraBreathNominal {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.1;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.24;
+  }
+}
+
+@keyframes dojoHwRadialAuraBreathWarning {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.16;
+  }
+  50% {
+    transform: scale(1.13);
+    opacity: 0.34;
+  }
+}
+
+@keyframes dojoHwRadialAuraBreathCritical {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.44;
+  }
+}
+
+@keyframes dojoHwArcTipDotPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.36);
+    opacity: 1;
+  }
+}
+
+@keyframes dojoHwSignalWaveFlow {
+  0% {
+    stroke-dashoffset: 160;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dojo-hw-radial-aura-nominal {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialAuraBreathNominal 2.4s ease-in-out infinite;
+}
+
+.dojo-hw-radial-aura-warning {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialAuraBreathWarning 1.55s ease-in-out infinite;
+}
+
+.dojo-hw-radial-aura-critical {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwRadialAuraBreathCritical 1s ease-in-out infinite;
+}
+
+.dojo-hw-arc-tip-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwArcTipDotPulse 1.4s ease-in-out infinite;
+}
+
+.dojo-hw-signal-wave-flow {
+  stroke-dasharray: 18 142;
+  pointer-events: none;
+  animation: dojoHwSignalWaveFlow 2.2s linear infinite;
+}
+
+.dojo-hw-signal-wave-flow-fast {
+  stroke-dasharray: 22 138;
+  pointer-events: none;
+  animation: dojoHwSignalWaveFlow 1.25s linear infinite;
+}
+
+.dojo-hw-spike-burst-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwSpikeBurstExpand 680ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+.dojo-hw-gauge-tip-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: dojoHwGaugeTipBreath 1.35s ease-in-out infinite;
+}
+
+.dojo-hw-usage-value-pulse-warning {
+  display: inline-block;
+  transform-origin: right center;
+  animation: dojoHwMetricValuePulse 1.75s ease-in-out infinite;
+}
+
+.dojo-hw-usage-value-pulse-critical {
+  display: inline-block;
+  transform-origin: right center;
+  animation: dojoHwMetricValuePulse 1.05s ease-in-out infinite;
+}
+
+.dojo-hw-core-hot-pulse {
+  animation: dojoHwCardHaloWarning 1.7s ease-in-out infinite;
+}
+
+.dojo-hw-core-critical-pulse {
+  animation: dojoHwCardHaloCritical 1.15s ease-in-out infinite;
+}
+
+.dojo-hw-line-series-transition {
+  transition:
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    stroke-width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dojo-hw-series-dimmed {
+  opacity: 0.18;
+}
+
+.dojo-hw-series-highlighted {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -218,10 +898,47 @@
   .d3-node-enter-halo,
   .d3-animated-path-highlight,
   .d3-cluster-hull-active,
-  .d3-cluster-hierarchy-link {
+  .d3-cluster-hierarchy-link,
+  .mcp-ping-pulse-ring,
+  .mcp-ping-pulse-ring-delayed,
+  .mcp-ping-beacon-core,
+  .mcp-sparkline-live-flow,
+  .mcp-sparkline-bar-enter,
+  .mcp-status-badge-pulse-connected,
+  .mcp-status-badge-pulse-warning,
+  .mcp-status-badge-pulse-critical,
+  .mcp-sparkline-ghost-echo,
+  .mcp-sparkline-state-scanline,
+  .mcp-sparkline-head-burst,
+  .dojo-hw-pulse-ring-nominal,
+  .dojo-hw-pulse-ring-warning,
+  .dojo-hw-pulse-ring-critical,
+  .dojo-hw-pulse-ring-critical-delayed,
+  .dojo-hw-beacon-core-live,
+  .dojo-hw-card-pulse-warning,
+  .dojo-hw-card-pulse-critical,
+  .dojo-hw-gauge-live-sheen,
+  .dojo-hw-ghost-trail,
+  .dojo-hw-ram-dash-flow,
+  .dojo-hw-usage-ring-pulse-nominal,
+  .dojo-hw-usage-ring-pulse-nominal-delayed,
+  .dojo-hw-usage-ring-pulse-warning,
+  .dojo-hw-usage-ring-pulse-warning-delayed,
+  .dojo-hw-usage-ring-pulse-critical,
+  .dojo-hw-usage-ring-pulse-critical-delayed,
+  .dojo-hw-radial-aura-nominal,
+  .dojo-hw-radial-aura-warning,
+  .dojo-hw-radial-aura-critical,
+  .dojo-hw-arc-tip-pulse,
+  .dojo-hw-signal-wave-flow,
+  .dojo-hw-signal-wave-flow-fast,
+  .dojo-hw-spike-burst-ring,
+  .dojo-hw-gauge-tip-pulse,
+  .dojo-hw-usage-value-pulse-warning,
+  .dojo-hw-usage-value-pulse-critical,
+  .dojo-hw-core-hot-pulse,
+  .dojo-hw-core-critical-pulse {
     animation: none !important;
   }
 }
-
-
 

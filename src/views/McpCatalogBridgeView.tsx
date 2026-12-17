@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ContextGuardArtifactsPanel } from '../components/ContextGuardArtifactsPanel'
+import { McpAllInOneAutopilotPanel } from '../components/McpAllInOneAutopilotPanel'
 import { McpPluginScaffolderPanel } from '../components/McpPluginScaffolderPanel'
 import { McpValueBoosterPanel } from '../components/McpValueBoosterPanel'
 import {
@@ -45,6 +46,7 @@ import type {
 
 interface McpCatalogBridgeViewProps {
   refreshSignal: number
+  initialEntityId?: string | null
   onNavigate: (section: NavSection, entityId?: string) => void
 }
 
@@ -128,8 +130,21 @@ function extractUriTemplateParams(uriTemplate: string): string[] {
   return params
 }
 
-export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBridgeViewProps) {
-  const [tab, setTab] = useState<'catalog' | 'universal_registry' | 'bridge' | 'scaffolder' | 'resources' | 'guards' | 'booster'>('catalog')
+export function McpCatalogBridgeView({
+  refreshSignal,
+  initialEntityId,
+  onNavigate,
+}: McpCatalogBridgeViewProps) {
+  const [tab, setTab] = useState<
+    | 'catalog'
+    | 'autopilot'
+    | 'universal_registry'
+    | 'bridge'
+    | 'scaffolder'
+    | 'resources'
+    | 'guards'
+    | 'booster'
+  >('catalog')
   const [groups, setGroups] = useState<Array<{ group: string; tools: string[] }>>([])
   const [tools, setTools] = useState<CatalogToolItem[]>([])
   const [bridgeServers, setBridgeServers] = useState<BridgedServerRecord[]>([])
@@ -313,6 +328,43 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
       void loadExplorer()
     }
   }, [tab, resources.length, prompts.length, loadExplorer])
+
+  useEffect(() => {
+    if (!initialEntityId) return
+    if (initialEntityId === 'autopilot') {
+      setTab('autopilot')
+      return
+    }
+    if (initialEntityId.startsWith('tool:')) {
+      const toolName = initialEntityId.slice('tool:'.length)
+      setTab('catalog')
+      setGroupFilter('all')
+      setPolicyFilter('all')
+      setOnlyUsedTools(false)
+      setSearch(toolName)
+      setSelectedToolName(toolName)
+      return
+    }
+    if (initialEntityId.startsWith('resource:')) {
+      const uri = initialEntityId.slice('resource:'.length)
+      setTab('resources')
+      setResourceSearch(uri)
+      setResourceUriInput(uri)
+      return
+    }
+    if (initialEntityId.startsWith('template:')) {
+      const uriTemplate = initialEntityId.slice('template:'.length)
+      setTab('resources')
+      setResourceSearch(uriTemplate)
+      setActiveTemplateUri(uriTemplate)
+      return
+    }
+    if (initialEntityId.startsWith('prompt:')) {
+      const promptName = initialEntityId.slice('prompt:'.length)
+      setTab('resources')
+      setSelectedPromptName(promptName)
+    }
+  }, [initialEntityId])
 
   const toolGroupMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -737,6 +789,24 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             {healedCount} · Mostek: {bridgeServers.length} serwerów ({totalBridgedTools} odkrytych, {bridgeNativeToolsCount}{' '}
             natywnych bridge_*)
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('mcp-protocol-lab', 'structured')}
+              className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3" />
+              MCP 2026: outputSchema &amp; Ikony SEP-973
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('mcp-protocol-lab', 'apps')}
+              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-3 h-3" />
+              MCP Apps Sandbox (`ui://`)
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B0F17]">
@@ -750,6 +820,17 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
               }`}
             >
               Katalog Narzędzi ({tools.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('autopilot')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                tab === 'autopilot'
+                  ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              Autopilot AI &amp; Discovery 2.0
             </button>
             <button
               type="button"
@@ -2248,6 +2329,24 @@ export function McpCatalogBridgeView({ refreshSignal, onNavigate }: McpCatalogBr
             setFeedback(
               `Wstępnie wypełniono formularz Mostka MCP na podstawie wygenerowanego serwera TypeScript "${draft.name}".`,
             )
+          }}
+        />
+      )}
+      {tab === 'autopilot' && (
+        <McpAllInOneAutopilotPanel
+          refreshSignal={refreshSignal}
+          groups={groups}
+          onOpenToolInCatalog={(toolName) => {
+            setTab('catalog')
+            setGroupFilter('all')
+            setPolicyFilter('all')
+            setOnlyUsedTools(false)
+            setSearch(toolName)
+            setSelectedToolName(toolName)
+            const matched = tools.find((t) => t.name === toolName)
+            if (matched) {
+              setArgsJson(buildTemplateFromSchema(matched.inputSchema, true))
+            }
           }}
         />
       )}

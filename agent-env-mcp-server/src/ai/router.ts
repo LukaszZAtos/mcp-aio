@@ -204,6 +204,8 @@ async function runGeminiTurn(input: {
   systemInstruction: string
   messages: NormalizedChatMessage[]
   tools: NormalizedToolDef[]
+  timeoutMs: number
+  signal?: AbortSignal
 }): Promise<ChatTurnResult> {
   const ai = createGeminiClient(input.apiKey)
   const functionDeclarations: FunctionDeclaration[] = input.tools.map((tool) => ({
@@ -239,14 +241,42 @@ async function runGeminiTurn(input: {
     }
   }
 
-  const response = await ai.models.generateContent({
-    model: input.model,
-    contents,
-    config: {
-      systemInstruction: input.systemInstruction,
-      ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
-    },
+  const controller = new AbortController()
+  const onParentAbort = () => controller.abort(input.signal?.reason)
+  if (input.signal) {
+    if (input.signal.aborted) {
+      controller.abort(input.signal.reason)
+    } else {
+      input.signal.addEventListener('abort', onParentAbort, { once: true })
+    }
+  }
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const err = new Error(`Gemini request timed out after ${input.timeoutMs}ms`)
+      controller.abort(err)
+      reject(err)
+    }, input.timeoutMs)
   })
+
+  let response: Awaited<ReturnType<typeof ai.models.generateContent>>
+  try {
+    response = await Promise.race([
+      ai.models.generateContent({
+        model: input.model,
+        contents,
+        config: {
+          systemInstruction: input.systemInstruction,
+          abortSignal: controller.signal,
+          ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
+        },
+      }),
+      timeoutPromise,
+    ])
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId)
+    if (input.signal) input.signal.removeEventListener('abort', onParentAbort)
+  }
 
   const calls: NormalizedToolCall[] = (response.functionCalls ?? []).map((c, idx) => {
     const rawArgs = (c.args && typeof c.args === 'object' ? { ...c.args } : {}) as Record<string, unknown>
@@ -509,6 +539,8 @@ export async function runInferenceChatTurn(input: {
       systemInstruction: input.systemInstruction,
       messages: input.messages,
       tools,
+      timeoutMs,
+      signal: input.signal,
     })
   }
   if (input.provider.apiFormat === 'anthropic') {

@@ -53,6 +53,7 @@ export interface ContextGuardStatus {
 export interface McpToolRawResult {
   isError?: boolean
   content?: Array<{ type: string; text?: string; [k: string]: unknown }>
+  structuredContent?: Record<string, unknown>
 }
 
 interface FailureStreak {
@@ -87,6 +88,7 @@ export const DEFAULT_CONTEXT_GUARD_CONFIG: ContextGuardConfig = {
 }
 
 const SPILL_EXEMPT_TOOLS = new Set([
+  'tool_search',
   'artifact_list',
   'artifact_read',
   'artifact_grep',
@@ -347,7 +349,11 @@ export class ContextGuardService {
         }
         return {
           action: 'cache_hit',
-          result: { isError: false, content: clonedContent },
+          result: {
+            isError: false,
+            content: clonedContent,
+            ...(cached.result.structuredContent ? { structuredContent: cached.result.structuredContent } : {}),
+          },
           hitCount: cached.hitCount,
         }
       }
@@ -501,6 +507,7 @@ export class ContextGuardService {
       finalResult = {
         isError: false,
         content: [{ type: 'text', text: JSON.stringify(envelope, null, 2) }],
+        structuredContent: envelope,
       }
       spilled = true
       artifactId = artifact.id
@@ -535,6 +542,7 @@ export class ContextGuardService {
         result: {
           isError: false,
           content: (finalResult.content ?? []).map((b) => ({ ...b })),
+          ...(finalResult.structuredContent ? { structuredContent: finalResult.structuredContent } : {}),
         },
         expiresAt: Date.now() + this.config.readCacheTtlMs,
         hitCount: 0,

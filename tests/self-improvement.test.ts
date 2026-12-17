@@ -15,11 +15,13 @@ import {
   validateSafeEnvVarName,
 } from '../agent-env-mcp-server/src/store/inference.js'
 import { McpBridgeService } from '../agent-env-mcp-server/src/store/bridge.js'
+import { InteractionLogStore } from '../agent-env-mcp-server/src/store/interaction-log.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
 import { ReflectionStore } from '../agent-env-mcp-server/src/store/reflections.js'
 import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
+import { apiRequest, normalizeApiRequestBody, setMemoryBearerToken } from '../src/lib/api.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
 
 function testConfig(homeDir: string): Config {
@@ -11479,8 +11481,13 @@ async function runTests(): Promise<void> {
                                   assert.equal(mcpScaffoldGenJson.isError, false)
                                   assert.ok(mcpScaffoldGenJson.output.includes('external-rest-wrapper-mcp'))
 
-                                   // 49–51. Export Session Report, MCP Fleet Overview, Real-Time Heartbeat Monitor & Interactive Routing Flowchart
-                                  await runFleetAndFlowchartSuites(base, adminHeaders)
+                                   // 49–62. Export Session Report, MCP Fleet Overview, Real-Time Heartbeat Monitor, Efficiency Audit Export & Critical Event Webhooks
+                                  await runFleetAndFlowchartSuites(
+                                    base,
+                                    adminHeaders,
+                                    stores.coordinationHub,
+                                    stores.pagesStore,
+                                  )
                                 }
                               }
                             }
@@ -11501,7 +11508,7 @@ async function runTests(): Promise<void> {
       }
     }
 
-    process.stdout.write('ALL 59 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
+    process.stdout.write('ALL 65 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED\n')
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
@@ -11510,6 +11517,8 @@ async function runTests(): Promise<void> {
 async function runFleetAndFlowchartSuites(
   base: string,
   adminHeaders: Record<string, string>,
+  coordinationHub: Awaited<ReturnType<typeof createUnifiedStores>>['coordinationHub'],
+  pagesStore?: Awaited<ReturnType<typeof createUnifiedStores>>['pagesStore'],
 ): Promise<void> {
   // 49. Export Session Report (Dojo Execution Logs + Memory Graphs + Skill Evolution Checkpoints -> Markdown & Binary PDF 1.4) + MCP Fleet Overview
   {
@@ -13057,6 +13066,8838 @@ async function runFleetAndFlowchartSuites(
     assert.ok(!panelSrc.includes('style={{'))
     assert.ok(!approvalsViewSrc.includes('style={{'))
   }
+
+  // 60. Automated Code Patch Peer Review Queue in ProjectOrchestrator & 24-Hour Historical Ping Latency D3 Line Chart in McpFleetOverviewView
+  {
+    // 60a. Verify GET /api/orchestrator/patch-peer-review-queue returns seeded peer review queue items
+    const queueInitRes = await fetch(`${base}/api/orchestrator/patch-peer-review-queue`, {
+      headers: adminHeaders,
+    })
+    assert.equal(queueInitRes.status, 200)
+    const queueInitReport = (await queueInitRes.json()) as import('../src/types.ts').CodePatchPeerReviewQueueReport
+    assert.ok(queueInitReport.summary.totalPatchesCount >= 3)
+    assert.ok(queueInitReport.items.length >= 3)
+    assert.ok(queueInitReport.summary.avgAutomatedParityScorePct > 0)
+
+    // 60b. Enqueue a new generated code patch requiring 2 peer sign-offs
+    const enqueueRes = await fetch(`${base}/api/orchestrator/patch-peer-review-queue/enqueue`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'proj-suite-60',
+        workstreamId: 'ws-security-hardening',
+        patchTitle: 'Suite 60 Guarded Sandbox Execution Patch',
+        summary: 'Enforces strict argv array validation before spawning subprocesses.',
+        authorAgentId: 'agent-backend-architect',
+        authorAgentName: 'Backend-Core-Architect',
+        authorRole: 'API & Concurrency Guard',
+        targetFilePaths: ['server.ts', 'src/types.ts'],
+        unifiedDiffPatch:
+          '@@ -15,3 +15,6 @@\n+if (!Array.isArray(argv)) {\n+  throw new Error("INVALID_ARGV");\n+}\n',
+        requiredApprovals: 2,
+      }),
+    })
+    assert.equal(enqueueRes.status, 201)
+    const enqueueBody = (await enqueueRes.json()) as {
+      item: import('../src/types.ts').CodePatchPeerReviewQueueItem
+      queue: import('../src/types.ts').CodePatchPeerReviewQueueReport
+    }
+    const createdPatchId = enqueueBody.item.patchId
+    assert.equal(enqueueBody.item.status, 'queued_for_review')
+    assert.equal(enqueueBody.item.automatedValidation.leaseBoundaryPassed, true)
+    assert.equal(enqueueBody.item.automatedValidation.secretLeakScanPassed, true)
+    assert.equal(enqueueBody.item.automatedValidation.syntaxAndTypeSafetyPassed, true)
+    assert.equal(enqueueBody.item.automatedValidation.contractParityScorePct, 100)
+
+    // 60c. Verify deployment gate blocks deploying an unapproved patch (409 PATCH_PEER_SIGNOFF_REQUIRED)
+    const prematureDeployRes = await fetch(
+      `${base}/api/orchestrator/patch-peer-review-queue/${encodeURIComponent(createdPatchId)}/deploy`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deployedByAgentId: 'orchestrator-release-gate' }),
+      },
+    )
+    assert.equal(prematureDeployRes.status, 409)
+    const prematureDeployErr = (await prematureDeployRes.json()) as { error: string }
+    assert.ok(prematureDeployErr.error.includes('PATCH_PEER_SIGNOFF_REQUIRED'))
+
+    // 60d. Verify anti-self-sign-off invariant blocks the patch author from signing off their own patch (403 SELF_PATCH_SIGNOFF_FORBIDDEN)
+    const selfSignOffRes = await fetch(
+      `${base}/api/orchestrator/patch-peer-review-queue/${encodeURIComponent(createdPatchId)}/sign-off`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewerAgentId: 'agent-backend-architect',
+          reviewerAgentName: 'Backend-Core-Architect',
+          reviewerRole: 'API & Concurrency Guard',
+          verdict: 'approve',
+          reviewComment: 'Attempting self sign-off on own patch.',
+          securityChecklistPassed: true,
+        }),
+      },
+    )
+    assert.equal(selfSignOffRes.status, 403)
+    const selfSignOffErr = (await selfSignOffRes.json()) as { error: string }
+    assert.ok(selfSignOffErr.error.includes('SELF_PATCH_SIGNOFF_FORBIDDEN'))
+
+    // 60e. Submit first peer sign-off from a distinct agent -> status transitions to in_peer_review (1/2 quorum)
+    const peerSignOff1Res = await fetch(
+      `${base}/api/orchestrator/patch-peer-review-queue/${encodeURIComponent(createdPatchId)}/sign-off`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewerAgentId: 'agent-security-auditor',
+          reviewerAgentName: 'Sentinel-Security-Auditor',
+          reviewerRole: 'Security & Policy Verifier',
+          verdict: 'approve',
+          reviewComment: 'Verified zero secret exposure and strict argv validation.',
+          securityChecklistPassed: true,
+        }),
+      },
+    )
+    assert.equal(peerSignOff1Res.status, 200)
+    const peerSignOff1Body = (await peerSignOff1Res.json()) as {
+      item: import('../src/types.ts').CodePatchPeerReviewQueueItem
+      signOff: import('../src/types.ts').CodePatchPeerSignOffRecord
+    }
+    assert.equal(peerSignOff1Body.item.status, 'in_peer_review')
+    assert.equal(peerSignOff1Body.signOff.signatureSha256.length, 64)
+
+    // 60f. Run automated peer review cycle to complete remaining peer sign-offs and reach quorum
+    const autoReviewRes = await fetch(
+      `${base}/api/orchestrator/patch-peer-review-queue/auto-review`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patchId: createdPatchId }),
+      },
+    )
+    assert.equal(autoReviewRes.status, 200)
+    const autoReviewBody = (await autoReviewRes.json()) as {
+      reviewedPatchesCount: number
+      newlyApprovedCount: number
+      queue: import('../src/types.ts').CodePatchPeerReviewQueueReport
+    }
+    assert.ok(autoReviewBody.reviewedPatchesCount >= 1)
+    const approvedPatch = autoReviewBody.queue.items.find((i) => i.patchId === createdPatchId)
+    assert.ok(approvedPatch)
+    assert.equal(approvedPatch.status, 'approved_for_deployment')
+    assert.ok(
+      approvedPatch.peerSignOffs.filter((s) => s.verdict === 'approve').length >=
+        approvedPatch.requiredApprovals,
+    )
+
+    // 60g. Deploy the approved patch through the deployment gate and verify 64-char SHA-256 receipt
+    const deployRes = await fetch(
+      `${base}/api/orchestrator/patch-peer-review-queue/${encodeURIComponent(createdPatchId)}/deploy`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deployedByAgentId: 'orchestrator-release-gate' }),
+      },
+    )
+    assert.equal(deployRes.status, 200)
+    const deployBody = (await deployRes.json()) as {
+      item: import('../src/types.ts').CodePatchPeerReviewQueueItem
+      deploymentReceiptSha256: string
+      deployedAt: string
+    }
+    assert.equal(deployBody.item.status, 'deployed')
+    assert.equal(deployBody.deploymentReceiptSha256.length, 64)
+
+    // 60h. Verify 24-hour historical ping latency trends endpoint & fleet overview payload
+    const [ping24hRes, fleetOverview60Res] = await Promise.all([
+      fetch(`${base}/api/mcp/fleet-overview/ping-history-24h`, { headers: adminHeaders }),
+      fetch(`${base}/api/mcp/fleet-overview`, { headers: adminHeaders }),
+    ])
+    assert.equal(ping24hRes.status, 200)
+    assert.equal(fleetOverview60Res.status, 200)
+    const ping24hBody = (await ping24hRes.json()) as {
+      pingHistory: import('../src/types.ts').McpFleetPingLatency24hReport
+    }
+    const fleet60Body = (await fleetOverview60Res.json()) as {
+      overview: import('../src/types.ts').McpFleetOverviewReport
+    }
+    const historyReport = ping24hBody.pingHistory
+    assert.equal(historyReport.windowHours, 24)
+    assert.ok(historyReport.series.length >= 1)
+    assert.equal(historyReport.series[0]?.points.length, 25)
+    assert.equal(historyReport.series[0]?.points[0]?.hoursAgo, 24)
+    assert.equal(historyReport.series[0]?.points[24]?.hoursAgo, 0)
+    assert.ok(historyReport.fleet24hSummary.fleetAvg24hRttMs > 0)
+    assert.ok(
+      historyReport.fleet24hSummary.fleetP9524hRttMs >=
+        historyReport.fleet24hSummary.fleetAvg24hRttMs,
+    )
+    assert.ok(fleet60Body.overview.pingLatency24hHistory)
+    assert.equal(
+      fleet60Body.overview.pingLatency24hHistory?.series.length,
+      historyReport.series.length,
+    )
+
+    // 60i. Invoke MCP tools orchestrator_code_patch_peer_review & mcp_fleet_ping_latency_24h
+    const [mcpPeerQueueRes, mcpPing24hRes] = await Promise.all([
+      fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'orchestrator_code_patch_peer_review',
+          args: {
+            operation: 'list',
+          },
+        }),
+      }),
+      fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'mcp_fleet_ping_latency_24h',
+          args: {},
+        }),
+      }),
+    ])
+    assert.equal(mcpPeerQueueRes.status, 200)
+    const mcpPeerQueueJson = (await mcpPeerQueueRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpPeerQueueJson.isError, false)
+    assert.ok(mcpPeerQueueJson.output.includes(createdPatchId))
+
+    assert.equal(mcpPing24hRes.status, 200)
+    const mcpPing24hJson = (await mcpPing24hRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpPing24hJson.isError, false)
+    assert.ok(mcpPing24hJson.output.includes('fleetAvg24hRttMs'))
+
+    // 60j. Verify new UI components use D3 and have zero inline style={{}}
+    const [
+      peerReviewPanelSrc,
+      ping24hChartSrc,
+      sparklineSrc,
+      statusBadgeSrc,
+      indexCssSrc,
+      fleetView60Src,
+      orchView60Src,
+    ] = await Promise.all([
+      readFile('src/components/AutomatedCodePatchPeerReviewQueuePanel.tsx', 'utf8'),
+      readFile('src/components/McpFleetPingLatency24hChart.tsx', 'utf8'),
+      readFile('src/components/McpServerRealtimeSparkline.tsx', 'utf8'),
+      readFile('src/components/McpHeartbeatInteractiveStatusBadge.tsx', 'utf8'),
+      readFile('src/index.css', 'utf8'),
+      readFile('src/views/McpFleetOverviewView.tsx', 'utf8'),
+      readFile('src/views/ProjectOrchestratorView.tsx', 'utf8'),
+    ])
+    assert.ok(peerReviewPanelSrc.includes('Automated Code Patch Peer Review Queue'))
+    assert.ok(orchView60Src.includes('AutomatedCodePatchPeerReviewQueuePanel'))
+    assert.ok(ping24hChartSrc.includes("import * as d3 from 'd3'"))
+    assert.ok(ping24hChartSrc.includes('d3.scaleTime'))
+    assert.ok(ping24hChartSrc.includes('d3.scaleLinear'))
+    assert.ok(ping24hChartSrc.includes('.line<McpFleetPingLatency24hPoint>'))
+    assert.ok(ping24hChartSrc.includes('d3.curveMonotoneX'))
+    assert.ok(ping24hChartSrc.includes('mcp-sparkline-path-transition'))
+    assert.ok(ping24hChartSrc.includes('mcp-ping-pulse-ring'))
+    assert.ok(sparklineSrc.includes("import * as d3 from 'd3'"))
+    assert.ok(sparklineSrc.includes('.scaleLinear()'))
+    assert.ok(sparklineSrc.includes('d3.curveMonotoneX'))
+    assert.ok(sparklineSrc.includes('d3.quantileSorted'))
+    assert.ok(sparklineSrc.includes('d3.interpolateNumber'))
+    assert.ok(sparklineSrc.includes('d3.interpolateRgb'))
+    assert.ok(sparklineSrc.includes('d3.easeCubicOut'))
+    assert.ok(sparklineSrc.includes('computeD3LatencyTrendMetrics'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-path-transition'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-area-transition'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-crosshair-transition'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-ghost-echo'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-state-scanline'))
+    assert.ok(sparklineSrc.includes('mcp-sparkline-head-burst'))
+    assert.ok(sparklineSrc.includes('mcp-ping-pulse-ring'))
+    assert.ok(statusBadgeSrc.includes('McpHeartbeatInteractiveStatusBadge'))
+    assert.ok(statusBadgeSrc.includes('mcp-status-badge-interactive'))
+    assert.ok(statusBadgeSrc.includes('mcp-ping-pulse-ring'))
+    assert.ok(indexCssSrc.includes('@keyframes mcpPingPulseRipple'))
+    assert.ok(indexCssSrc.includes('@keyframes mcpSparklineGhostEchoFade'))
+    assert.ok(indexCssSrc.includes('.mcp-sparkline-path-transition'))
+    assert.ok(indexCssSrc.includes('.mcp-sparkline-ghost-echo'))
+    assert.ok(indexCssSrc.includes('.mcp-status-badge-interactive'))
+    assert.ok(fleetView60Src.includes('McpFleetPingLatency24hChart'))
+    assert.ok(fleetView60Src.includes('McpServerRealtimeSparkline'))
+    assert.ok(fleetView60Src.includes('McpHeartbeatInteractiveStatusBadge'))
+    assert.ok(fleetView60Src.includes('sparklineTransitionMode'))
+    assert.ok(!peerReviewPanelSrc.includes('style={{'))
+    assert.ok(!ping24hChartSrc.includes('style={{'))
+    assert.ok(!sparklineSrc.includes('style={{'))
+    assert.ok(!statusBadgeSrc.includes('style={{'))
+    assert.ok(!fleetView60Src.includes('style={{'))
+  }
+
+  // 61. Bulk MCP Fleet Status PDF Export & Dojo Real-Time Hardware Resource Monitor (CPU / GPU / RAM)
+  {
+    // 61a. POST /api/mcp/fleet-overview/bulk-export-pdf (full_fleet_status profile)
+    const bulkPdfRes = await fetch(`${base}/api/mcp/fleet-overview/bulk-export-pdf`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        exportProfile: 'full_fleet_status',
+        includeExecutiveKpis: true,
+        includePerServerStatusSheets: true,
+        include24hLatencyTrends: true,
+        includeActiveAlertsAndIncidents: true,
+        includeRawJsonRpcTraces: true,
+        maxJsonRpcFramesPerServer: 6,
+      }),
+    })
+    assert.equal(bulkPdfRes.status, 200)
+    const bulkReport = (await bulkPdfRes.json()) as {
+      bulkExportId: string
+      exportProfile: string
+      bundleSha256Seal: string
+      includedServersCount: number
+      totalFleetServersCount: number
+      serverManifests: Array<{
+        serverId: string
+        serverName: string
+        serverSheetSha256: string
+      }>
+      compiledPdfDocument: {
+        fileName: string
+        mimeType: string
+        pdfVersion: string
+        pageCount: number
+        byteSize: number
+        base64Pdf: string
+      }
+    }
+    assert.ok(bulkReport.bulkExportId.startsWith('mcp_bulk_pdf_'))
+    assert.equal(bulkReport.exportProfile, 'full_fleet_status')
+    assert.equal(bulkReport.bundleSha256Seal.length, 64)
+    assert.ok(bulkReport.includedServersCount >= 2)
+    assert.equal(bulkReport.serverManifests.length, bulkReport.includedServersCount)
+    assert.equal(bulkReport.serverManifests[0]!.serverSheetSha256.length, 64)
+    assert.equal(bulkReport.compiledPdfDocument.mimeType, 'application/pdf')
+    assert.equal(bulkReport.compiledPdfDocument.pdfVersion, '1.4')
+    assert.ok(bulkReport.compiledPdfDocument.pageCount >= 1)
+    const decodedPdfHeader = Buffer.from(bulkReport.compiledPdfDocument.base64Pdf, 'base64')
+      .subarray(0, 8)
+      .toString('utf8')
+    assert.ok(decodedPdfHeader.startsWith('%PDF-1.4'))
+
+    // 61b. GET /api/mcp/fleet-overview/bulk-export-pdf/download (binary application/pdf stream)
+    const downloadBulkRes = await fetch(
+      `${base}/api/mcp/fleet-overview/bulk-export-pdf/download?exportProfile=custom_server_batch&serverIds=srv_primary_local_stdio`,
+      { headers: adminHeaders },
+    )
+    assert.equal(downloadBulkRes.status, 200)
+    assert.equal(downloadBulkRes.headers.get('content-type'), 'application/pdf')
+    const pdfBytes = Buffer.from(await downloadBulkRes.arrayBuffer())
+    assert.ok(pdfBytes.subarray(0, 8).toString('utf8').startsWith('%PDF-1.4'))
+
+    // 61c. GET /api/mcp/fleet-overview/bulk-export-pdf/history
+    const historyBulkRes = await fetch(`${base}/api/mcp/fleet-overview/bulk-export-pdf/history`, {
+      headers: adminHeaders,
+    })
+    assert.equal(historyBulkRes.status, 200)
+    const historyBulkBody = (await historyBulkRes.json()) as {
+      history: Array<{ bulkExportId: string; bundleSha256Seal: string }>
+    }
+    assert.ok(historyBulkBody.history.length >= 2)
+
+    // 61d. GET /api/dojo/hardware-monitor (Real-Time CPU / GPU / RAM Telemetry)
+    const hwGetRes = await fetch(`${base}/api/dojo/hardware-monitor`, {
+      headers: adminHeaders,
+    })
+    assert.equal(hwGetRes.status, 200)
+    const hwReport = (await hwGetRes.json()) as {
+      environmentId: string
+      overallPressureLevel: string
+      hardwareSpec: {
+        cpuLogicalCores: number
+        gpuVramTotalMb: number
+        ramTotalMb: number
+      }
+      currentSnapshot: {
+        cpuUtilizationPct: number
+        cpuCoreLoadsPct: number[]
+        gpuUtilizationPct: number
+        gpuVramUsedMb: number
+        gpuTemperatureCelsius: number
+        gpuPowerDrawWatts: number
+        ramUtilizationPct: number
+        v8HeapUsedMb: number
+      }
+      telemetryHistory: Array<{ sampleId: string }>
+      activeDojoWorkloads: Array<{
+        runId: string
+        cpuSharePct: number
+        gpuSharePct: number
+        vramAllocatedMb: number
+        ramAllocatedMb: number
+      }>
+    }
+    assert.equal(hwReport.environmentId, 'dojo_active_runtime_v2')
+    assert.ok(hwReport.hardwareSpec.cpuLogicalCores >= 1)
+    assert.equal(hwReport.hardwareSpec.gpuVramTotalMb, 24576)
+    assert.ok(hwReport.currentSnapshot.cpuUtilizationPct > 0)
+    assert.ok(hwReport.currentSnapshot.cpuCoreLoadsPct.length >= 1)
+    assert.ok(hwReport.currentSnapshot.gpuUtilizationPct > 0)
+    assert.ok(hwReport.currentSnapshot.gpuVramUsedMb > 0)
+    assert.ok(hwReport.currentSnapshot.ramUtilizationPct > 0)
+    assert.ok(hwReport.telemetryHistory.length >= 12)
+    assert.ok(hwReport.activeDojoWorkloads.length >= 1)
+
+    // 61e. POST /api/dojo/hardware-monitor/sample & PATCH /api/dojo/hardware-monitor/config
+    const hwSampleRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'stress_burst' }),
+    })
+    assert.equal(hwSampleRes.status, 200)
+
+    const hwConfigRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pollingIntervalMs: 2000,
+        gpuAccelerationProfile: 'apple_metal_mps',
+      }),
+    })
+    assert.equal(hwConfigRes.status, 200)
+    const hwConfigBody = (await hwConfigRes.json()) as {
+      config: { pollingIntervalMs: number; gpuAccelerationProfile: string }
+    }
+    assert.equal(hwConfigBody.config.pollingIntervalMs, 2000)
+    assert.equal(hwConfigBody.config.gpuAccelerationProfile, 'apple_metal_mps')
+
+    // 61f. MCP Tools: mcp_fleet_bulk_export_pdf & dojo_hardware_resource_monitor
+    const mcpBulkPdfRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_fleet_bulk_export_pdf',
+        args: { exportProfile: 'full_fleet_status' },
+      }),
+    })
+    assert.equal(mcpBulkPdfRes.status, 200)
+    const mcpBulkPdfJson = (await mcpBulkPdfRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpBulkPdfJson.isError, false)
+    assert.ok(mcpBulkPdfJson.output.includes('bundleSha256Seal'))
+
+    const mcpHwRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'sample' },
+      }),
+    })
+    assert.equal(mcpHwRes.status, 200)
+    const mcpHwJson = (await mcpHwRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpHwJson.isError, false)
+    assert.ok(mcpHwJson.output.includes('gpuUtilizationPct'))
+
+    // 61g. Static verification of UI components (D3 usage + zero inline style={{}})
+    const [hwMonitorPanelSrc, auditModalSrc, dojoViewSrc] = await Promise.all([
+      readFile('src/components/DojoRealtimeHardwareMonitorPanel.tsx', 'utf8'),
+      readFile('src/components/McpFleetAuditExportModal.tsx', 'utf8'),
+      readFile('src/views/DojoRunsView.tsx', 'utf8'),
+    ])
+    assert.ok(hwMonitorPanelSrc.includes("import * as d3 from 'd3'"))
+    assert.ok(hwMonitorPanelSrc.includes('.scaleLinear()'))
+    assert.ok(hwMonitorPanelSrc.includes('d3.curveMonotoneX'))
+    assert.ok(!hwMonitorPanelSrc.includes('style={{'))
+    assert.ok(auditModalSrc.includes('/api/mcp/fleet-overview/bulk-export-pdf'))
+    assert.ok(!auditModalSrc.includes('style={{'))
+    assert.ok(dojoViewSrc.includes('DojoRealtimeHardwareMonitorPanel'))
+
+    // =========================================================================
+    // Suite 62: Full AI Efficiency Audit Export (JSON & RFC 4180 CSV) +
+    //           Outbound Critical Event Webhook Notifications Configuration
+    // =========================================================================
+    const { createHmac: testCreateHmac } = await import('node:crypto')
+
+    // 62a. Inject formula-like untrusted hypothesis strings to verify CSV Formula Injection neutralization
+    const hypFormulaRes = await fetch(`${base}/api/agent-efficiency/hypotheses`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'propose',
+        agentId: 'security-delta',
+        sessionId: 'sess_csv_formula_guard',
+        title: '=CMD|\' /C calc\'!A0 Test CSV Formula Guard',
+        observation: '@SUM(1+1) Untrusted observation string',
+        hypothesisStatement: '+100-200 Formula prefix test',
+      }),
+    })
+    assert.equal(hypFormulaRes.status, 200)
+
+    // 62b. POST /api/agent-efficiency/export (both JSON & CSV + SHA-256 manifest)
+    const effExpRes = await fetch(`${base}/api/agent-efficiency/export`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'both',
+        includeUtf8Bom: true,
+      }),
+    })
+    assert.equal(effExpRes.status, 200)
+    const effExpBundle = (await effExpRes.json()) as {
+      exportId: string
+      schemaVersion: string
+      totalRecordsExported: number
+      reportSha256: string
+      jsonContent: string
+      csvContent: string
+      recentExportsHistory: Array<{ exportId: string }>
+    }
+    assert.equal(effExpBundle.schemaVersion, 'mcp-aio.ai-efficiency-audit.v1')
+    assert.ok(effExpBundle.totalRecordsExported >= 15)
+    assert.equal(effExpBundle.reportSha256.length, 64)
+    assert.ok(effExpBundle.csvContent.startsWith('\uFEFFrow_number,section,record_type,'))
+    // Verify CSV formula injection neutralization ('=CMD..., '+100..., '@SUM...)
+    assert.ok(
+      effExpBundle.csvContent.includes('"\'=CMD|'),
+      'Expected =CMD cell to be neutralized with leading single quote in CSV output',
+    )
+    assert.ok(
+      effExpBundle.csvContent.includes('"\'+100-200'),
+      'Expected +100-200 cell to be neutralized with leading single quote in CSV output',
+    )
+    const parsedExportedJson = JSON.parse(effExpBundle.jsonContent) as {
+      integrityManifest: { reportSha256: string; verifiedRowsCount: number }
+      auditPillars: unknown[]
+    }
+    assert.equal(parsedExportedJson.integrityManifest.reportSha256, effExpBundle.reportSha256)
+    assert.equal(parsedExportedJson.auditPillars.length, 10)
+
+    // 62c. GET /api/agent-efficiency/export/download?format=csv & ?format=json + history
+    const csvDlRes = await fetch(
+      `${base}/api/agent-efficiency/export/download?format=csv&sections=summary_kpis,pillars_matrix`,
+      { headers: adminHeaders },
+    )
+    assert.equal(csvDlRes.status, 200)
+    assert.ok((csvDlRes.headers.get('content-type') ?? '').includes('text/csv'))
+    assert.ok((csvDlRes.headers.get('content-disposition') ?? '').includes('.csv'))
+    assert.equal((csvDlRes.headers.get('x-mcp-report-sha256') ?? '').length, 64)
+    const csvDlText = await csvDlRes.text()
+    assert.ok(csvDlText.includes('pillars_matrix'))
+    assert.ok(!csvDlText.includes('idempotency_ledger'))
+
+    const jsonDlRes = await fetch(`${base}/api/agent-efficiency/export/download?format=json`, {
+      headers: adminHeaders,
+    })
+    assert.equal(jsonDlRes.status, 200)
+    assert.ok((jsonDlRes.headers.get('content-type') ?? '').includes('application/json'))
+
+    const effHistRes = await fetch(`${base}/api/agent-efficiency/export/history`, {
+      headers: adminHeaders,
+    })
+    assert.equal(effHistRes.status, 200)
+    const effHistBody = (await effHistRes.json()) as { history: Array<{ exportId: string }> }
+    assert.ok(effHistBody.history.length >= 3)
+
+    // 62d. Outbound Critical Event Webhooks: SSRF blocking, RBAC, Secret Masking, Rotation & HMAC-SHA256 Verification
+    const cwhGetInit = await fetch(`${base}/api/webhooks/critical-events`, {
+      headers: adminHeaders,
+    })
+    assert.equal(cwhGetInit.status, 200)
+    const cwhInitOverview = (await cwhGetInit.json()) as {
+      eventCatalog: Array<{ eventType: string }>
+      endpoints: Array<{ id: string; signingSecretMasked: string }>
+    }
+    assert.equal(cwhInitOverview.eventCatalog.length, 8)
+    assert.ok(cwhInitOverview.endpoints.length >= 2)
+
+    // Create a read-only scoped token and verify non-admin cannot create outbound webhooks
+    const roTokenRes = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        label: 'readonly-trace-observer',
+        scopes: ['traces:read'],
+      }),
+    })
+    assert.equal(roTokenRes.status, 201)
+    const roTokenBody = (await roTokenRes.json()) as { token: string }
+
+    const nonAdminCreateRes = await fetch(`${base}/api/webhooks/critical-events`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${roTokenBody.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Unauthorized Webhook',
+        targetUrl: 'https://hooks.example.com/unauth',
+        subscribedEvents: ['mcp_server_disconnected'],
+      }),
+    })
+    assert.equal(nonAdminCreateRes.status, 403)
+
+    // Verify SSRF guard blocks loopback and cloud metadata IPs
+    for (const forbiddenUrl of [
+      'http://127.0.0.1:8080/internal-hook',
+      'http://localhost:3000/api/health',
+      'http://169.254.169.254/latest/meta-data/',
+      'http://10.0.0.5/private-lan',
+    ]) {
+      const ssrfRes = await fetch(`${base}/api/webhooks/critical-events`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Blocked Internal Target',
+          targetUrl: forbiddenUrl,
+          subscribedEvents: ['mcp_server_disconnected'],
+        }),
+      })
+      assert.equal(ssrfRes.status, 400, `Expected 400 rejection for forbidden URL ${forbiddenUrl}`)
+    }
+
+    // Create valid external HTTPS webhook endpoint
+    const createWhRes = await fetch(`${base}/api/webhooks/critical-events`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'SecOps Critical Incident Receiver',
+        description: 'Kanał powiadomień krytycznych zespołu bezpieczeństwa MCP',
+        targetUrl: 'https://hooks.example.com/secops/mcp-critical',
+        enabled: true,
+        subscribedEvents: ['mcp_server_disconnected', 'security_policy_blocked'],
+        minSeverity: 'critical',
+        payloadFormat: 'slack_blocks',
+        customHeaders: [
+          { name: 'X-SecOps-Team', value: 'red-blue-purple' },
+          { name: 'X-Api-Token', value: 'super_sensitive_header_val_999' },
+        ],
+        timeoutMs: 4000,
+        maxRetries: 1,
+      }),
+    })
+    assert.equal(createWhRes.status, 201)
+    const createdWhBody = (await createWhRes.json()) as {
+      endpoint: {
+        id: string
+        signingSecretMasked: string
+        customHeaders: Array<{ name: string; valueMasked: string }>
+      }
+      oneTimeSigningSecret: string
+    }
+    assert.ok(createdWhBody.oneTimeSigningSecret.startsWith('whsec_'))
+    assert.ok(createdWhBody.endpoint.signingSecretMasked.includes('••••'))
+    assert.notEqual(
+      createdWhBody.endpoint.signingSecretMasked,
+      createdWhBody.oneTimeSigningSecret,
+    )
+    const maskedAuthHdr = createdWhBody.endpoint.customHeaders.find(
+      (h) => h.name === 'X-Api-Token',
+    )
+    assert.ok(maskedAuthHdr && maskedAuthHdr.valueMasked.includes('••••'))
+
+    // Rotate HMAC-SHA256 secret and verify signature on dry-run dispatch
+    const rotateWhRes = await fetch(
+      `${base}/api/webhooks/critical-events/${encodeURIComponent(createdWhBody.endpoint.id)}/rotate-secret`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      },
+    )
+    assert.equal(rotateWhRes.status, 200)
+    const rotatedWhBody = (await rotateWhRes.json()) as { oneTimeSigningSecret: string }
+    assert.notEqual(rotatedWhBody.oneTimeSigningSecret, createdWhBody.oneTimeSigningSecret)
+
+    const dryDispatchRes = await fetch(`${base}/api/webhooks/critical-events/dispatch`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: 'mcp_server_disconnected',
+        severity: 'critical',
+        title: 'Utrata połączenia z węzłem mcp-github-prod',
+        summary: '3 kolejne próby ping JSON-RPC zakończone przekroczeniem czasu.',
+        targetWebhookId: createdWhBody.endpoint.id,
+        dryRunOnly: true,
+      }),
+    })
+    assert.equal(dryDispatchRes.status, 200)
+    const dryDispatchBody = (await dryDispatchRes.json()) as {
+      dispatchedCount: number
+      deliveries: Array<{
+        status: string
+        signatureHeader: string
+        timestampHeader: string
+        requestBodyPreview: string
+      }>
+    }
+    assert.equal(dryDispatchBody.dispatchedCount, 1)
+    const dryDel = dryDispatchBody.deliveries[0]!
+    assert.equal(dryDel.status, 'simulated_dry_run')
+    const expectedHmac = testCreateHmac('sha256', rotatedWhBody.oneTimeSigningSecret)
+      .update(`${dryDel.timestampHeader}.${dryDel.requestBodyPreview}`)
+      .digest('hex')
+    assert.equal(dryDel.signatureHeader, `sha256=${expectedHmac}`)
+
+    // Verify live HTTP delivery pipeline via injectable fetch implementation
+    let capturedHeaders: Record<string, string> = {}
+    let capturedRedirectPolicy: string | undefined
+    const liveDeliveryResult = await coordinationHub.dispatchCriticalSystemEvent(
+      {
+        eventType: 'security_policy_blocked',
+        severity: 'critical',
+        title: 'Zablokowano próbę wywołania sandbox_exec',
+        summary: 'Reguła deny zablokowała nieautoryzowane uruchomienie procesu.',
+        targetWebhookId: createdWhBody.endpoint.id,
+        dryRunOnly: false,
+      },
+      {
+        customFetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+          capturedHeaders = (init?.headers ?? {}) as Record<string, string>
+          capturedRedirectPolicy = init?.redirect
+          return new Response('{"ok":true}', { status: 202 })
+        }) as typeof fetch,
+      },
+    )
+    assert.equal(liveDeliveryResult.deliveries[0]?.status, 'delivered')
+    assert.equal(liveDeliveryResult.deliveries[0]?.httpStatusCode, 202)
+    assert.equal(capturedRedirectPolicy, 'error')
+    assert.ok((capturedHeaders['X-MCP-AIO-Signature-256'] ?? '').startsWith('sha256='))
+    assert.equal(capturedHeaders['X-SecOps-Team'], 'red-blue-purple')
+
+    // 62e. MCP Tools: agent_efficiency_export_audit & mcp_critical_webhooks_manage
+    const mcpEffExpRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'agent_efficiency_export_audit',
+        args: { format: 'csv', includedSections: ['summary_kpis', 'pillars_matrix'] },
+      }),
+    })
+    assert.equal(mcpEffExpRes.status, 200)
+    const mcpEffExpBody = (await mcpEffExpRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpEffExpBody.isError, false)
+    assert.ok(mcpEffExpBody.output.includes('reportSha256'))
+
+    const mcpCwhRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_critical_webhooks_manage',
+        args: { operation: 'list' },
+      }),
+    })
+    assert.equal(mcpCwhRes.status, 200)
+    const mcpCwhBody = (await mcpCwhRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpCwhBody.isError, false)
+    assert.ok(mcpCwhBody.output.includes('SecOps Critical Incident Receiver'))
+
+    // Delete created webhook endpoint and confirm cleanup
+    const delWhRes = await fetch(
+      `${base}/api/webhooks/critical-events/${encodeURIComponent(createdWhBody.endpoint.id)}`,
+      {
+        method: 'DELETE',
+        headers: adminHeaders,
+      },
+    )
+    assert.equal(delWhRes.status, 200)
+
+    // 62f. Static verification of new & modified UI components (zero inline style={{}})
+    const [effExportModalSrc, critWhPanelSrc, effHubViewSrc, approvalsViewSrc, autoViewSrc] =
+      await Promise.all([
+        readFile('src/components/AgentEfficiencyAuditExportModal.tsx', 'utf8'),
+        readFile('src/components/CriticalEventWebhooksPanel.tsx', 'utf8'),
+        readFile('src/views/AgentEfficiencyHubView.tsx', 'utf8'),
+        readFile('src/views/ApprovalsPoliciesView.tsx', 'utf8'),
+        readFile('src/views/AutomationsBrowserView.tsx', 'utf8'),
+      ])
+    assert.ok(!effExportModalSrc.includes('style={{'))
+    assert.ok(!critWhPanelSrc.includes('style={{'))
+    assert.ok(!effHubViewSrc.includes('style={{'))
+    assert.ok(!approvalsViewSrc.includes('style={{'))
+    assert.ok(!autoViewSrc.includes('style={{'))
+    assert.ok(effHubViewSrc.includes('AgentEfficiencyAuditExportModal'))
+    assert.ok(approvalsViewSrc.includes('CriticalEventWebhooksPanel'))
+    assert.ok(autoViewSrc.includes('CriticalEventWebhooksPanel'))
+
+    // ---------------------------------------------------------------------------
+    // 63. Real-Time Dojo GPU >90% Audio/Visual Notification System & OptimizationJournalView PDF 1.4 Export
+    // ---------------------------------------------------------------------------
+    // 63a. Dojo GPU >90% overload spike, config update, acknowledgment, and MCP tool operations
+    const gpuSpikeRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'gpu_overload_90' }),
+    })
+    assert.equal(gpuSpikeRes.status, 200)
+    const gpuSpikeBody = (await gpuSpikeRes.json()) as {
+      gpuOverloadActive: boolean
+      hardwareSpec: { gpuDeviceName: string; gpuVramTotalMb: number }
+      currentSnapshot: { gpuUtilizationPct: number; gpuVramUsedMb: number }
+      activeGpuOverloadAlert: {
+        alertId: string
+        gpuUtilizationPct: number
+        thresholdPct: number
+        acknowledged: boolean
+        acknowledgedAt: string | null
+      } | null
+      recentGpuOverloadAlerts: Array<{
+        alertId: string
+        gpuUtilizationPct: number
+        acknowledged: boolean
+      }>
+      pressureAlerts: Array<{ resource: string; severity: string; message: string }>
+      config: {
+        gpuCriticalAlertThresholdPct: number
+        alertNotificationMode: string
+        audioAlertCooldownMs: number
+      }
+    }
+    assert.ok(gpuSpikeBody.hardwareSpec.gpuDeviceName.length > 0)
+    assert.ok(
+      gpuSpikeBody.currentSnapshot.gpuUtilizationPct > 90,
+      `Expected GPU >90% during gpu_overload_90 spike, got ${gpuSpikeBody.currentSnapshot.gpuUtilizationPct}%`,
+    )
+    assert.equal(gpuSpikeBody.gpuOverloadActive, true)
+    assert.ok(gpuSpikeBody.activeGpuOverloadAlert !== null)
+    assert.equal(gpuSpikeBody.activeGpuOverloadAlert?.thresholdPct, 90)
+    assert.equal(gpuSpikeBody.activeGpuOverloadAlert?.acknowledged, false)
+    assert.ok(
+      gpuSpikeBody.pressureAlerts.some(
+        (a) => a.resource === 'GPU' && a.severity === 'critical',
+      ),
+    )
+
+    // Update GPU alert notification config
+    const patchGpuCfgRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        gpuCriticalAlertThresholdPct: 90,
+        alertNotificationMode: 'visual_only',
+        audioAlertCooldownMs: 5000,
+      }),
+    })
+    assert.equal(patchGpuCfgRes.status, 200)
+    const patchGpuCfgBody = (await patchGpuCfgRes.json()) as {
+      config: {
+        gpuCriticalAlertThresholdPct: number
+        alertNotificationMode: string
+        audioAlertCooldownMs: number
+      }
+    }
+    assert.equal(patchGpuCfgBody.config.gpuCriticalAlertThresholdPct, 90)
+    assert.equal(patchGpuCfgBody.config.alertNotificationMode, 'visual_only')
+    assert.equal(patchGpuCfgBody.config.audioAlertCooldownMs, 5000)
+
+    // Acknowledge active GPU >90% alert via REST
+    const activeGpuAlertId = gpuSpikeBody.activeGpuOverloadAlert!.alertId
+    const ackGpuRes = await fetch(`${base}/api/dojo/hardware-monitor/alerts/acknowledge`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alertId: activeGpuAlertId }),
+    })
+    assert.equal(ackGpuRes.status, 200)
+    const ackGpuBody = (await ackGpuRes.json()) as {
+      gpuOverloadActive: boolean
+      activeGpuOverloadAlert: unknown | null
+      recentGpuOverloadAlerts: Array<{
+        alertId: string
+        acknowledged: boolean
+        acknowledgedAt: string | null
+      }>
+    }
+    assert.equal(ackGpuBody.gpuOverloadActive, false)
+    assert.equal(ackGpuBody.activeGpuOverloadAlert, null)
+    const ackedEntry = ackGpuBody.recentGpuOverloadAlerts.find((a) => a.alertId === activeGpuAlertId)
+    assert.ok(ackedEntry && ackedEntry.acknowledged === true && ackedEntry.acknowledgedAt !== null)
+
+    // Verify MCP tool dojo_hardware_resource_monitor supports gpu_overload_90 & acknowledge_gpu_alert
+    const mcpGpuSpikeRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'gpu_overload_90' },
+      }),
+    })
+    assert.equal(mcpGpuSpikeRes.status, 200)
+    const mcpGpuSpikeBody = (await mcpGpuSpikeRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpGpuSpikeBody.isError, false)
+    assert.ok(mcpGpuSpikeBody.output.includes('"gpuOverloadActive": true'))
+
+    const mcpGpuAckRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'acknowledge_gpu_alert' },
+      }),
+    })
+    assert.equal(mcpGpuAckRes.status, 200)
+    const mcpGpuAckBody = (await mcpGpuAckRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpGpuAckBody.isError, false)
+    assert.ok(mcpGpuAckBody.output.includes('"gpuOverloadActive": false'))
+
+    // 63b. OptimizationJournalView PDF 1.4 Report Export (REST + binary download + history + MCP tool)
+    const seedOptRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'optimization_journal_record',
+        args: {
+          skillSlug: 'secops-audit-runner',
+          skillVersionBefore: 'v1.2',
+          skillVersionAfter: 'v1.3',
+          category: 'tool_group_prune',
+          title: 'Redukcja grup narzędziowych i pre-injekcja pamięci kontekstu',
+          description: 'Ograniczono zestaw narzędzi podczas skanu zgodności, redukując koszt tokenów o 38%.',
+          latencyBeforeMs: 4200,
+          latencyAfterMs: 2550,
+          costBeforeTokens: 6400,
+          costAfterTokens: 3960,
+          successRateBeforePct: 84,
+          successRateAfterPct: 96,
+          diffMarkdown: '@@ -1,3 +1,3 @@\n-tools: [all]\n+tools: [policies, traces, behavior_audit]',
+          evidenceTraceIds: ['trc_opt_pdf_01'],
+        },
+      }),
+    })
+    assert.equal(seedOptRes.status, 200)
+
+    const optPdfPostRes = await fetch(`${base}/api/optimization-journal/export-pdf`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        includedSections: [
+          'executive_summary',
+          'refactorings_ledger',
+          'macro_patterns',
+          'insight_findings',
+          'finops_roi',
+        ],
+        includeDiffExcerpts: true,
+        limit: 25,
+      }),
+    })
+    assert.equal(optPdfPostRes.status, 200)
+    const optPdfPostBody = (await optPdfPostRes.json()) as {
+      exportId: string
+      schemaVersion: string
+      reportSha256: string
+      summaryMetrics: {
+        optimizationsCount: number
+        distinctSkillsCount: number
+        totalTokensSavedPerCycle: number
+      }
+      compiledPdfDocument: {
+        fileName: string
+        mimeType: string
+        byteLength: number
+        pageCount: number
+        base64Pdf: string
+        textPreviewExcerpt: string
+      }
+    }
+    assert.equal(optPdfPostBody.schemaVersion, 'mcp-aio.optimization-journal-pdf.v1')
+    assert.match(optPdfPostBody.reportSha256, /^[a-f0-9]{64}$/)
+    assert.ok(optPdfPostBody.summaryMetrics.optimizationsCount >= 1)
+    assert.ok(optPdfPostBody.summaryMetrics.totalTokensSavedPerCycle >= 1)
+    assert.equal(optPdfPostBody.compiledPdfDocument.mimeType, 'application/pdf')
+    assert.ok(optPdfPostBody.compiledPdfDocument.pageCount >= 1)
+    assert.ok(optPdfPostBody.compiledPdfDocument.byteLength > 200)
+    assert.ok(optPdfPostBody.compiledPdfDocument.textPreviewExcerpt.includes('secops-audit-runner'))
+    const decodedOptPdf = Buffer.from(optPdfPostBody.compiledPdfDocument.base64Pdf, 'base64').toString('latin1')
+    assert.ok(decodedOptPdf.startsWith('%PDF-1.4\n'))
+    assert.ok(decodedOptPdf.trimEnd().endsWith('%%EOF'))
+
+    // Direct binary PDF download endpoint
+    const optPdfDlRes = await fetch(
+      `${base}/api/optimization-journal/export-pdf/download?skillSlug=secops-audit-runner&includeDiffExcerpts=true`,
+      { headers: adminHeaders },
+    )
+    assert.equal(optPdfDlRes.status, 200)
+    assert.ok((optPdfDlRes.headers.get('content-type') ?? '').includes('application/pdf'))
+    assert.match(optPdfDlRes.headers.get('x-mcp-report-sha256') ?? '', /^[a-f0-9]{64}$/)
+    const dlBuf = Buffer.from(await optPdfDlRes.arrayBuffer()).toString('latin1')
+    assert.ok(dlBuf.startsWith('%PDF-1.4\n'))
+    assert.ok(dlBuf.includes('xref'))
+
+    // History ledger endpoint
+    const optPdfHistRes = await fetch(`${base}/api/optimization-journal/export-pdf/history`, {
+      headers: adminHeaders,
+    })
+    assert.equal(optPdfHistRes.status, 200)
+    const optPdfHistBody = (await optPdfHistRes.json()) as {
+      history: Array<{ exportId: string; reportSha256: string; pageCount: number }>
+    }
+    assert.ok(optPdfHistBody.history.length >= 2)
+
+    // MCP Tool optimization_journal_export_pdf
+    const mcpOptPdfRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'optimization_journal_export_pdf',
+        args: {
+          includedSections: ['executive_summary', 'refactorings_ledger'],
+          includeBase64Pdf: false,
+          limit: 15,
+        },
+      }),
+    })
+    assert.equal(mcpOptPdfRes.status, 200)
+    const mcpOptPdfBody = (await mcpOptPdfRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpOptPdfBody.isError, false)
+    assert.ok(mcpOptPdfBody.output.includes('mcp-aio.optimization-journal-pdf.v1'))
+    assert.ok(mcpOptPdfBody.output.includes('reportSha256'))
+
+    // 63c. Static verification of new & modified UI components (accessibility + zero inline style={{}})
+    const [
+      s63GpuAudioLibSrc,
+      s63GpuBannerSrc,
+      s63HwMonitorPanelSrc,
+      s63OptPdfModalSrc,
+      s63OptJournalViewSrc,
+      s63AppShellSrc,
+    ] = await Promise.all([
+      readFile('src/lib/gpuAlertAudio.ts', 'utf8'),
+      readFile('src/components/DojoGpuOverloadRealtimeAlertBanner.tsx', 'utf8'),
+      readFile('src/components/DojoRealtimeHardwareMonitorPanel.tsx', 'utf8'),
+      readFile('src/components/OptimizationJournalPdfExportModal.tsx', 'utf8'),
+      readFile('src/views/OptimizationJournalView.tsx', 'utf8'),
+      readFile('src/App.tsx', 'utf8'),
+    ])
+    assert.ok(s63GpuAudioLibSrc.includes('createOscillator'))
+    assert.ok(!s63GpuBannerSrc.includes('style={{'))
+    assert.ok(s63GpuBannerSrc.includes('role="alert"'))
+    assert.ok(s63GpuBannerSrc.includes('aria-live="assertive"'))
+    assert.ok(!s63HwMonitorPanelSrc.includes('style={{'))
+    assert.ok(s63HwMonitorPanelSrc.includes('ALARM GPU >'))
+    assert.ok(s63HwMonitorPanelSrc.includes('gpu_overload_90'))
+    assert.ok(!s63OptPdfModalSrc.includes('style={{'))
+    assert.ok(s63OptPdfModalSrc.includes('role="dialog"'))
+    assert.ok(!s63OptJournalViewSrc.includes('style={{'))
+    assert.ok(s63OptJournalViewSrc.includes('OptimizationJournalPdfExportModal'))
+    assert.ok(s63AppShellSrc.includes('DojoGpuOverloadRealtimeAlertBanner'))
+
+    // 63d. Smooth D3 multi-line transitions & adaptive CPU/GPU/RAM pulse indicators verification
+    const s63IndexCssSrc = await readFile('src/index.css', 'utf8')
+    assert.ok(s63HwMonitorPanelSrc.includes('d3.interpolateNumber'))
+    assert.ok(s63HwMonitorPanelSrc.includes('d3.interpolateRgb'))
+    assert.ok(s63HwMonitorPanelSrc.includes('d3.easeCubicOut'))
+    assert.ok(s63HwMonitorPanelSrc.includes("attrTween('d'"))
+    assert.ok(s63HwMonitorPanelSrc.includes('g.dojo-hw-stage'))
+    assert.ok(s63HwMonitorPanelSrc.includes('ResourcePulseBeacon'))
+    assert.ok(s63HwMonitorPanelSrc.includes('fluid_d3_and_pulse'))
+    assert.ok(s63HwMonitorPanelSrc.includes('prefers-reduced-motion: reduce'))
+    assert.ok(s63IndexCssSrc.includes('.dojo-hw-pulse-ring-nominal'))
+    assert.ok(s63IndexCssSrc.includes('.dojo-hw-pulse-ring-warning'))
+    assert.ok(s63IndexCssSrc.includes('.dojo-hw-pulse-ring-critical'))
+    assert.ok(s63IndexCssSrc.includes('.dojo-hw-ghost-trail'))
+
+    // =========================================================================
+    // Suite 64: MCP 2026 Protocol Upgrade (6 Features + Security + Protocol Lab)
+    // =========================================================================
+
+    // 64a. RFC 9728 Protected Resource Metadata Discovery (public endpoint)
+    const rfc9728Res = await fetch(`${base}/.well-known/oauth-protected-resource`)
+    assert.equal(rfc9728Res.status, 200)
+    assert.equal(rfc9728Res.headers.get('mcp-protocol-version'), '2026-07-28')
+    const rfc9728Body = (await rfc9728Res.json()) as {
+      resource: string
+      authorization_servers: string[]
+      scopes_supported: string[]
+      mcp_protocol_version: string
+      cimd_supported: boolean
+    }
+    assert.ok(rfc9728Body.resource.endsWith('/mcp'))
+    assert.ok(rfc9728Body.authorization_servers.length >= 1)
+    assert.ok(rfc9728Body.scopes_supported.includes('mcp:call'))
+    assert.equal(rfc9728Body.mcp_protocol_version, '2026-07-28')
+    assert.equal(rfc9728Body.cimd_supported, true)
+
+    // 64b. Unauthenticated /mcp returns 401 with RFC 9728 WWW-Authenticate header
+    const unauthMcpRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover', params: {} }),
+    })
+    assert.equal(unauthMcpRes.status, 401)
+    const wwwAuth = unauthMcpRes.headers.get('www-authenticate') ?? ''
+    assert.ok(wwwAuth.includes('resource_metadata='))
+    assert.ok(wwwAuth.includes('scope="mcp:call"'))
+
+    // 64c. Stateless server/discover on /mcp + API Gateway Routing Headers (Mcp-Method, Mcp-Name)
+    const discoverMcpRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 'disc_1', method: 'server/discover', params: {} }),
+    })
+    assert.equal(discoverMcpRes.status, 200)
+    assert.equal(discoverMcpRes.headers.get('mcp-method'), 'server/discover')
+    assert.equal(discoverMcpRes.headers.get('mcp-protocol-version'), '2026-07-28')
+    const discoverMcpBody = (await discoverMcpRes.json()) as {
+      result: {
+        protocolVersion: string
+        stateless: boolean
+        capabilities: { tasks: unknown; elicitation: unknown; extensions: Record<string, unknown> }
+        tools: Array<{ name: string; outputSchema: unknown; icons: Array<{ src: string }> }>
+      }
+    }
+    assert.equal(discoverMcpBody.result.protocolVersion, '2026-07-28')
+    assert.equal(discoverMcpBody.result.stateless, true)
+    assert.ok(discoverMcpBody.result.tools.length >= 6)
+    assert.ok(discoverMcpBody.result.tools[0]?.outputSchema)
+    assert.ok(discoverMcpBody.result.tools[0]?.icons[0]?.src.includes('/api/mcp-protocol/icons/'))
+
+    // 64d. RFC 8707 Resource Indicator Enforcement & CIMD SSRF Protection
+    const badResourceRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        'X-MCP-Resource': 'https://wrong-resource.example/mcp',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'server/discover', params: {} }),
+    })
+    assert.equal(badResourceRes.status, 401)
+
+    const cimdValidRes = await fetch(`${base}/api/mcp-protocol/oauth/cimd/validate`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientIdUrl: 'https://clients.example.com/mcp-agent/metadata.json',
+      }),
+    })
+    assert.equal(cimdValidRes.status, 200)
+    const cimdBlockedRes = await fetch(`${base}/api/mcp-protocol/oauth/cimd/validate`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientIdUrl: 'http://169.254.169.254/latest/meta-data',
+      }),
+    })
+    assert.equal(cimdBlockedRes.status, 400)
+
+    // 64e. MCP Tasks Extension (create via /mcp tools/call with task, get, cancel)
+    const asyncCallRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'task_call_1',
+        method: 'tools/call',
+        params: {
+          name: 'fleet_health_audit',
+          arguments: {},
+          task: { ttl: 60000 },
+        },
+      }),
+    })
+    assert.equal(asyncCallRes.status, 200)
+    assert.equal(asyncCallRes.headers.get('mcp-method'), 'tools/call')
+    assert.equal(asyncCallRes.headers.get('mcp-name'), 'fleet_health_audit')
+    const asyncCallBody = (await asyncCallRes.json()) as {
+      result: { task: { taskId: string; status: string } }
+    }
+    const createdTaskId = asyncCallBody.result.task.taskId
+    assert.ok(createdTaskId.startsWith('task_'))
+
+    const taskCancelRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'task_cancel_1',
+        method: 'tasks/cancel',
+        params: { taskId: createdTaskId, reason: 'Suite 64 cancel check' },
+      }),
+    })
+    assert.equal(taskCancelRes.status, 200)
+    const taskCancelBody = (await taskCancelRes.json()) as { result: { task: { status: string } } }
+    assert.equal(taskCancelBody.result.task.status, 'cancelled')
+
+    // 64f. MCP Elicitation & MRTR (Form validation + URL-Mode safety + Task resumption)
+    const badUrlElicitRes = await fetch(`${base}/api/mcp-protocol/elicitations`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'url',
+        message: 'Unsafe URL test',
+        toolName: 'policy_deployment_gate',
+        url: 'javascript:alert(1)',
+      }),
+    })
+    assert.equal(badUrlElicitRes.status, 400)
+
+    const formElicitRes = await fetch(`${base}/api/mcp-protocol/elicitations`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'form',
+        message: 'Potwierdź parametry wdrożenia canary',
+        toolName: 'policy_deployment_gate',
+      }),
+    })
+    assert.equal(formElicitRes.status, 201)
+    const formElicitBody = (await formElicitRes.json()) as {
+      elicitation: { elicitationId: string; requestState: string; status: string }
+    }
+    assert.equal(formElicitBody.elicitation.status, 'pending')
+
+    // Reject invalid schema payload (missing changeTicket)
+    const invalidElicitResp = await fetch(
+      `${base}/api/mcp-protocol/elicitations/${encodeURIComponent(formElicitBody.elicitation.elicitationId)}/respond`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'accept',
+          requestState: formElicitBody.elicitation.requestState,
+          content: { environment: 'canary' },
+        }),
+      },
+    )
+    assert.equal(invalidElicitResp.status, 400)
+
+    // Accept valid payload with matching MRTR requestState
+    const validElicitResp = await fetch(
+      `${base}/api/mcp-protocol/elicitations/${encodeURIComponent(formElicitBody.elicitation.elicitationId)}/respond`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'accept',
+          requestState: formElicitBody.elicitation.requestState,
+          content: { environment: 'canary', changeTicket: 'CHG-2026-99' },
+        }),
+      },
+    )
+    assert.equal(validElicitResp.status, 200)
+    const validElicitBody = (await validElicitResp.json()) as { elicitation: { status: string } }
+    assert.equal(validElicitBody.elicitation.status, 'accepted')
+
+    // 64g. Structured Output Validation & Live Subscriptions
+    const schemaValidRes = await fetch(`${base}/api/mcp-protocol/structured-schemas/test`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ toolName: 'dojo_benchmark_suite' }),
+    })
+    assert.equal(schemaValidRes.status, 200)
+    const schemaValidBody = (await schemaValidRes.json()) as {
+      validation: { valid: boolean }
+      structuredContent: { passRatePct: number }
+    }
+    assert.equal(schemaValidBody.validation.valid, true)
+    assert.equal(schemaValidBody.structuredContent.passRatePct, 100)
+
+    const subEmitRes = await fetch(`${base}/api/mcp-protocol/subscriptions/emit`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        notificationMethod: 'notifications/tools/list_changed',
+        summary: 'Suite 64 live tools list_changed',
+      }),
+    })
+    assert.equal(subEmitRes.status, 201)
+
+    // 64h. MCP Apps Sandbox JSON-RPC Audit Gate (allowlisted vs blocked method)
+    const appAllowRes = await fetch(`${base}/api/mcp-protocol/apps/rpc`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appUri: 'ui://mcp-aio/fleet-pulse-widget',
+        rpcPayload: { jsonrpc: '2.0', id: 'rpc_ok', method: 'ui/ping', params: {} },
+      }),
+    })
+    assert.equal(appAllowRes.status, 200)
+    const appAllowBody = (await appAllowRes.json()) as {
+      allowed: boolean
+      auditEntry: { decision: string }
+    }
+    assert.equal(appAllowBody.allowed, true)
+    assert.equal(appAllowBody.auditEntry.decision, 'allowed')
+
+    const appBlockRes = await fetch(`${base}/api/mcp-protocol/apps/rpc`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appUri: 'ui://mcp-aio/fleet-pulse-widget',
+        rpcPayload: { jsonrpc: '2.0', id: 'rpc_bad', method: 'admin/wipe_all', params: {} },
+      }),
+    })
+    assert.equal(appBlockRes.status, 200)
+    const appBlockBody = (await appBlockRes.json()) as {
+      allowed: boolean
+      auditEntry: { decision: string }
+    }
+    assert.equal(appBlockBody.allowed, false)
+    assert.equal(appBlockBody.auditEntry.decision, 'blocked')
+
+    // 64i. Static UI verification for McpProtocolLabView & Console shortcuts (zero inline style={{}})
+    const [s64LabSrc, s64CatalogSrc, s64FleetSrc, s64ApprovalsSrc] = await Promise.all([
+      readFile('src/views/McpProtocolLabView.tsx', 'utf8'),
+      readFile('src/views/McpCatalogBridgeView.tsx', 'utf8'),
+      readFile('src/views/McpFleetOverviewView.tsx', 'utf8'),
+      readFile('src/views/ApprovalsPoliciesView.tsx', 'utf8'),
+    ])
+    assert.ok(!s64LabSrc.includes('style={{'))
+    assert.ok(s64LabSrc.includes('sandbox="allow-scripts"'))
+    assert.ok(s64LabSrc.includes('/api/mcp-protocol/apps/rpc'))
+    assert.ok(s64LabSrc.includes('/api/mcp-protocol/wire-inspect'))
+    assert.ok(s64LabSrc.includes('REAL MCP TOOL'))
+    assert.ok(s64LabSrc.includes('/.well-known/oauth-authorization-server'))
+    assert.ok(s64CatalogSrc.includes("onNavigate('mcp-protocol-lab', 'structured')"))
+    assert.ok(s64FleetSrc.includes("onNavigate('mcp-protocol-lab', 'subscriptions')"))
+    assert.ok(s64ApprovalsSrc.includes("onNavigate('mcp-protocol-lab', 'elicitation')"))
+
+    // 64j. RFC 8414 OAuth 2.1 Authorization Server Metadata Discovery (public endpoint)
+    const rfc8414Res = await fetch(`${base}/.well-known/oauth-authorization-server`)
+    assert.equal(rfc8414Res.status, 200)
+    assert.equal(rfc8414Res.headers.get('mcp-protocol-version'), '2026-07-28')
+    const rfc8414Body = (await rfc8414Res.json()) as {
+      issuer: string
+      token_endpoint: string
+      code_challenge_methods_supported: string[]
+      client_id_metadata_document_supported: boolean
+      resource_indicators_supported: boolean
+    }
+    assert.ok(rfc8414Body.issuer.startsWith('http'))
+    assert.ok(rfc8414Body.token_endpoint.includes('/oauth/token'))
+    assert.deepEqual(rfc8414Body.code_challenge_methods_supported, ['S256'])
+    assert.equal(rfc8414Body.client_id_metadata_document_supported, true)
+    assert.equal(rfc8414Body.resource_indicators_supported, true)
+
+    // 64k. Real MCP-AIO Tool Execution via Async MCP Tasks + native /mcp tasks/result
+    const realAsyncRes = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'real_task_1',
+        method: 'tools/call',
+        params: {
+          name: 'env_overview',
+          arguments: {},
+          task: { ttl: 60000, stepDelayMs: 60 },
+        },
+      }),
+    })
+    assert.equal(realAsyncRes.status, 200)
+    const realAsyncBody = (await realAsyncRes.json()) as {
+      result: { task: { taskId: string; status: string } }
+    }
+    const realTaskId = realAsyncBody.result.task.taskId
+    assert.ok(realTaskId.startsWith('task_'))
+
+    // Poll until completed (max 2.5s)
+    let realTaskResultPayload:
+      | {
+          executionMode?: string
+          schemaValid?: boolean
+          structuredContent?: Record<string, unknown>
+        }
+      | null = null
+    for (let attempt = 0; attempt < 25; attempt++) {
+      await new Promise((r) => setTimeout(r, 100))
+      const resCheck = await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: `real_res_${attempt}`,
+          method: 'tasks/result',
+          params: { taskId: realTaskId },
+        }),
+      })
+      if (resCheck.status === 200) {
+        const parsed = (await resCheck.json()) as {
+          result?: {
+            executionMode?: string
+            schemaValid?: boolean
+            structuredContent?: Record<string, unknown>
+          }
+        }
+        if (parsed.result?.structuredContent) {
+          realTaskResultPayload = parsed.result
+          break
+        }
+      }
+    }
+    assert.ok(realTaskResultPayload, 'Real MCP tool async task did not complete in time')
+    assert.equal(realTaskResultPayload.executionMode, 'real_mcp_tool')
+    assert.equal(realTaskResultPayload.schemaValid, true)
+    assert.ok(typeof realTaskResultPayload.structuredContent === 'object' && realTaskResultPayload.structuredContent !== null)
+
+    // 64l. Native /mcp elicitation/create & elicitation/list JSON-RPC methods
+    const nativeElicitCreate = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'elicit_native_1',
+        method: 'elicitation/create',
+        params: {
+          mode: 'form',
+          message: 'Suite 64 native /mcp elicitation',
+          toolName: 'policy_deployment_gate',
+        },
+      }),
+    })
+    assert.equal(nativeElicitCreate.status, 200)
+    const nativeElicitCreateBody = (await nativeElicitCreate.json()) as {
+      result: { elicitation: { elicitationId: string; status: string } }
+    }
+    assert.ok(nativeElicitCreateBody.result.elicitation.elicitationId.startsWith('elicit_'))
+
+    const nativeElicitList = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'elicit_native_list',
+        method: 'elicitation/list',
+        params: { status: 'pending' },
+      }),
+    })
+    assert.equal(nativeElicitList.status, 200)
+    const nativeElicitListBody = (await nativeElicitList.json()) as {
+      result: { elicitations: Array<{ elicitationId: string }> }
+    }
+    assert.ok(
+      nativeElicitListBody.result.elicitations.some(
+        (e) => e.elicitationId === nativeElicitCreateBody.result.elicitation.elicitationId,
+      ),
+    )
+
+    // 64m. Custom Sandboxed MCP App Builder CRUD + XSS Escaping + RPC Allowlist Intersection
+    const createAppRes = await fetch(`${base}/api/mcp-protocol/apps`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Custom <script>alert(1)</script> Panel',
+        description: 'Widget diagnostyczny Suite 64',
+        toolBinding: 'env_overview',
+        allowedRpcMethods: ['ui/ping', 'root/exec'],
+        actions: [
+          { label: 'Ping Sandbox', method: 'ui/ping' },
+          { label: 'Forbidden Exec', method: 'root/exec', danger: true },
+        ],
+      }),
+    })
+    assert.equal(createAppRes.status, 201)
+    const createAppBody = (await createAppRes.json()) as {
+      app: {
+        id: string
+        uri: string
+        htmlTemplate: string
+        sandboxPolicy: { allowedRpcMethods: string[] }
+      }
+    }
+    assert.ok(createAppBody.app.uri.startsWith('ui://custom/'))
+    assert.ok(!createAppBody.app.htmlTemplate.includes('<script>alert(1)</script>'))
+    assert.ok(createAppBody.app.htmlTemplate.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+    assert.ok(createAppBody.app.sandboxPolicy.allowedRpcMethods.includes('ui/ping'))
+    assert.ok(!createAppBody.app.sandboxPolicy.allowedRpcMethods.includes('root/exec'))
+
+    // Verify RPC Gate blocks disallowed method and allows safe method on the custom widget
+    const customRpcBlocked = await fetch(`${base}/api/mcp-protocol/apps/rpc`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appUri: createAppBody.app.uri,
+        rpcPayload: { jsonrpc: '2.0', id: 'cust_bad', method: 'root/exec', params: {} },
+      }),
+    })
+    const customRpcBlockedBody = (await customRpcBlocked.json()) as { allowed: boolean }
+    assert.equal(customRpcBlockedBody.allowed, false)
+
+    const customRpcAllowed = await fetch(`${base}/api/mcp-protocol/apps/rpc`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        appUri: createAppBody.app.uri,
+        rpcPayload: { jsonrpc: '2.0', id: 'cust_ok', method: 'ui/ping', params: {} },
+      }),
+    })
+    const customRpcAllowedBody = (await customRpcAllowed.json()) as { allowed: boolean }
+    assert.equal(customRpcAllowedBody.allowed, true)
+
+    // Delete custom app
+    const deleteAppRes = await fetch(
+      `${base}/api/mcp-protocol/apps/${encodeURIComponent(createAppBody.app.id)}`,
+      { method: 'DELETE', headers: adminHeaders },
+    )
+    assert.equal(deleteAppRes.status, 200)
+
+    // 64n. Live /mcp Wire Console Inspector endpoint
+    const wireRes = await fetch(`${base}/api/mcp-protocol/wire-inspect`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'server/discover', params: { profile: 'gateway' } }),
+    })
+    assert.equal(wireRes.status, 200)
+    const wireBody = (await wireRes.json()) as {
+      httpStatus: number
+      headers: Record<string, string>
+      jsonRpcResponse: { result: { protocolVersion: string } }
+    }
+    assert.equal(wireBody.httpStatus, 200)
+    assert.equal(wireBody.headers['Mcp-Method'], 'server/discover')
+    assert.equal(wireBody.jsonRpcResponse.result.protocolVersion, '2026-07-28')
+
+    // 64o. Automatic Subscription Hook Emission (prompts_updated -> notifications/prompts/list_changed)
+    const promptSaveRes = await fetch(`${base}/api/prompts`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'suite64-auto-sub-prompt',
+        title: 'Suite 64 Auto Subscription Test',
+        template: 'Verify automatic notifications/prompts/list_changed emission.',
+      }),
+    })
+    assert.equal(promptSaveRes.status, 201)
+    await new Promise((r) => setTimeout(r, 120))
+    const overviewAfterPromptRes = await fetch(`${base}/api/mcp-protocol/overview`, {
+      headers: adminHeaders,
+    })
+    assert.equal(overviewAfterPromptRes.status, 200)
+    const overviewAfterPrompt = (await overviewAfterPromptRes.json()) as {
+      subscriptionEvents: Array<{ notificationMethod: string; summary: string }>
+    }
+    assert.ok(
+      overviewAfterPrompt.subscriptionEvents.some(
+        (ev) => ev.notificationMethod === 'notifications/prompts/list_changed',
+      ),
+    )
+
+    // =========================================================================
+    // Suite 65: MCP Browser Studio (19 CDP Tools) + Work Verification + 12-Domain Workflows
+    // =========================================================================
+
+    // 65a. Chromium Headless Shell 155 auto-discovery & capabilities
+    const s65StatusRes = await fetch(`${base}/api/browser/sessions`, { headers: adminHeaders })
+    assert.equal(s65StatusRes.status, 200)
+    const s65Status = (await s65StatusRes.json()) as {
+      browserAvailable: boolean
+      browserVersion: string | null
+      toolsCount: number
+      capabilities: string[]
+    }
+    assert.equal(s65Status.browserAvailable, true)
+    assert.ok(s65Status.browserVersion && s65Status.browserVersion.length > 3)
+    assert.equal(s65Status.toolsCount, 21)
+    assert.ok(s65Status.capabilities.includes('set-of-marks-refs'))
+    assert.ok(s65Status.capabilities.includes('visual-regression-diff'))
+    assert.ok(s65Status.capabilities.includes('ssrf-guard'))
+
+    // 65b. Strict SSRF & unsafe scheme blocking
+    for (const badUrl of [
+      'http://169.254.169.254/latest/meta-data',
+      'http://10.0.0.1/internal',
+      'http://192.168.1.1/router',
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+    ]) {
+      const blockedRes = await fetch(`${base}/api/browser/sessions`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: badUrl }),
+      })
+      assert.equal(blockedRes.status, 400, `Expected SSRF block for ${badUrl}`)
+    }
+
+    // 65c. Live Chromium 155 CDP interactive session + E2E + WCAG + HTTP contract against local fixture
+    const { createServer: createFixtureServer } = await import('node:http')
+    const fixtureServer = createFixtureServer((req, res) => {
+      if (req.url === '/api/health') {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ status: 'ok', service: 'fixture', version: 2 }))
+        return
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html>
+<html lang="pl">
+  <head><title>MCP Browser Fixture</title></head>
+  <body>
+    <main>
+      <h1>Panel Testowy MCP Browser</h1>
+      <p id="status-out">Gotowy</p>
+      <form id="demo-form" onsubmit="event.preventDefault(); document.getElementById('status-out').textContent = 'Wysłano: ' + document.getElementById('q-input').value + ' [' + document.getElementById('env-select').value + ']'; console.warn('fixture-form-submitted');">
+        <input id="q-input" name="query" aria-label="Zapytanie" placeholder="Wpisz hasło" />
+        <select id="env-select" name="env" aria-label="Środowisko">
+          <option value="dev">Dev</option>
+          <option value="prod">Prod</option>
+        </select>
+        <button id="go-btn" type="submit">Zatwierdź</button>
+      </form>
+      <table>
+        <tr><th>Moduł</th><th>Status</th></tr>
+        <tr><td>Browser CDP</td><td>OK</td></tr>
+      </table>
+    </main>
+  </body>
+</html>`)
+    })
+
+    await new Promise<void>((resolve) => fixtureServer.listen(0, '127.0.0.1', () => resolve()))
+    const fixtureAddr = fixtureServer.address()
+    const fixturePort = typeof fixtureAddr === 'object' && fixtureAddr ? fixtureAddr.port : 0
+    const fixtureUrl = `http://127.0.0.1:${fixturePort}/`
+    const prevAllowLoopback = process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK
+    process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK = '1'
+
+    try {
+      // Start live CDP session
+      const startRes = await fetch(`${base}/api/browser/sessions`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: fixtureUrl, preset: 'desktop', includeScreenshot: true, waitMs: 300 }),
+      })
+      assert.equal(startRes.status, 201)
+      const startBody = (await startRes.json()) as {
+        snapshot: {
+          sessionId: string
+          title: string
+          screenshotDataUrl?: string
+          interactiveElements: Array<{ ref: string; id: string | null; rect: { width: number; height: number } }>
+        }
+      }
+      const sid = startBody.snapshot.sessionId
+      assert.equal(startBody.snapshot.title, 'MCP Browser Fixture')
+      assert.ok(startBody.snapshot.screenshotDataUrl?.startsWith('data:image/jpeg;base64,'))
+      const inputEl = startBody.snapshot.interactiveElements.find((e) => e.id === 'q-input')
+      const selectEl = startBody.snapshot.interactiveElements.find((e) => e.id === 'env-select')
+      const btnEl = startBody.snapshot.interactiveElements.find((e) => e.id === 'go-btn')
+      assert.ok(inputEl && inputEl.ref.startsWith('@e'))
+      assert.ok(selectEl && selectEl.ref.startsWith('@e'))
+      assert.ok(btnEl && btnEl.ref.startsWith('@e'))
+      assert.ok(btnEl.rect.width > 0 && btnEl.rect.height > 0)
+
+      // Type by @ref, select dropdown by @ref, click submit by @ref
+      const typeRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'type', ref: inputEl.ref, text: 'Audyt2026', waitMs: 120 }),
+      })
+      assert.equal(typeRes.status, 200)
+
+      const selRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'select', ref: selectEl.ref, value: 'prod', waitMs: 120 }),
+      })
+      assert.equal(selRes.status, 200)
+
+      const clickRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'click', ref: btnEl.ref, waitMs: 200 }),
+      })
+      assert.equal(clickRes.status, 200)
+      const clickBody = (await clickRes.json()) as { snapshot: { text: string } }
+      assert.ok(clickBody.snapshot.text.includes('Wysłano: Audyt2026 [prod]'))
+
+      // Extract tables + check DevTools captured warning & network request
+      const extractRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'extract', mode: 'tables' }),
+      })
+      assert.equal(extractRes.status, 200)
+      const extractBody = (await extractRes.json()) as { extracted: { data: Array<{ headers: string[] }> } }
+      assert.equal(extractBody.extracted.data.length, 1)
+      assert.deepEqual(extractBody.extracted.data[0]?.headers, ['Moduł', 'Status'])
+
+      const devtoolsRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/devtools`, {
+        headers: adminHeaders,
+      })
+      assert.equal(devtoolsRes.status, 200)
+      const devtoolsBody = (await devtoolsRes.json()) as {
+        consoleLogs: Array<{ level: string; text: string }>
+        networkLogs: Array<{ status: number | null; url: string }>
+      }
+      assert.ok(devtoolsBody.consoleLogs.some((c) => c.level === 'warn' && c.text.includes('fixture-form-submitted')))
+      assert.ok(devtoolsBody.networkLogs.some((n) => n.status === 200 && n.url.includes('127.0.0.1')))
+
+      // Atomic multi-step macro (viewport mobile -> extract headings -> viewport desktop)
+      const macroRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'macro',
+          steps: [
+            { action: 'viewport', preset: 'mobile' },
+            { action: 'extract', mode: 'headings' },
+            { action: 'viewport', preset: 'desktop' },
+          ],
+        }),
+      })
+      assert.equal(macroRes.status, 200)
+      const macroBody = (await macroRes.json()) as {
+        macroResult: { ok: boolean; steps: Array<{ ok: boolean }> }
+        snapshot: { width: number }
+      }
+      assert.equal(macroBody.macroResult.ok, true)
+      assert.equal(macroBody.macroResult.steps.length, 3)
+      assert.equal(macroBody.snapshot.width, 1280)
+
+      // Close CDP session
+      const closeRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(sid)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+      assert.equal(closeRes.status, 200)
+
+      // 65d. Work Verification Suite: HTTP Contract + Browser E2E + WCAG + Security + Master Gate
+      const httpCheckRes = await fetch(`${base}/api/verification/http`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: `http://127.0.0.1:${fixturePort}/api/health`,
+          expectedStatus: 200,
+          jsonFields: ['status', 'service', 'version'],
+        }),
+      })
+      assert.equal(httpCheckRes.status, 200)
+      const httpCheckBody = (await httpCheckRes.json()) as { report: { ok: boolean; status: number } }
+      assert.equal(httpCheckBody.report.ok, true)
+      assert.equal(httpCheckBody.report.status, 200)
+
+      const e2eCheckRes = await fetch(`${base}/api/verification/browser-e2e`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: fixtureUrl,
+          expectedText: 'Panel Testowy MCP Browser',
+          requiredSelectors: ['#demo-form', '#go-btn'],
+          checkResponsive: true,
+        }),
+      })
+      assert.equal(e2eCheckRes.status, 200)
+      const e2eCheckBody = (await e2eCheckRes.json()) as { report: { ok: boolean; consoleErrors: number } }
+      assert.equal(e2eCheckBody.report.ok, true)
+      assert.equal(e2eCheckBody.report.consoleErrors, 0)
+
+      const a11yCheckRes = await fetch(`${base}/api/verification/accessibility`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: fixtureUrl }),
+      })
+      assert.equal(a11yCheckRes.status, 200)
+      const a11yCheckBody = (await a11yCheckRes.json()) as {
+        report: { ok: boolean; score: number; summary: { hasLang: boolean; hasTitle: boolean; hasMainLandmark: boolean } }
+      }
+      assert.equal(a11yCheckBody.report.ok, true)
+      assert.equal(a11yCheckBody.report.score, 100)
+      assert.equal(a11yCheckBody.report.summary.hasLang, true)
+      assert.equal(a11yCheckBody.report.summary.hasTitle, true)
+      assert.equal(a11yCheckBody.report.summary.hasMainLandmark, true)
+
+      const secCheckRes = await fetch(`${base}/api/verification/security`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetDir: 'src/views' }),
+      })
+      assert.equal(secCheckRes.status, 200)
+      const secCheckBody = (await secCheckRes.json()) as { report: { ok: boolean; highCount: number } }
+      assert.equal(secCheckBody.report.ok, true)
+      assert.equal(secCheckBody.report.highCount, 0)
+
+      const gateRes = await fetch(`${base}/api/verification/gate`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          runDiff: true,
+          runTypecheck: false,
+          runSecurity: true,
+          runBuild: false,
+          targetDir: 'src/views',
+          httpUrl: `http://127.0.0.1:${fixturePort}/api/health`,
+        }),
+      })
+      assert.equal(gateRes.status, 200)
+      const gateBody = (await gateRes.json()) as { report: { verdict: string; checks: unknown[] } }
+      assert.equal(gateBody.report.verdict, 'PASS')
+      assert.equal(gateBody.report.checks.length, 3)
+    } finally {
+      if (prevAllowLoopback === undefined) delete process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK
+      else process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK = prevAllowLoopback
+      await new Promise<void>((resolve) => fixtureServer.close(() => resolve()))
+    }
+
+    // 65e. 12-Domain Professional Workflow Catalog & Task Matcher
+    const catalogRes = await fetch(`${base}/api/workflows/catalog`, { headers: adminHeaders })
+    assert.equal(catalogRes.status, 200)
+    const catalogBody = (await catalogRes.json()) as { totalDomains: number; catalog: Array<{ id: string }> }
+    assert.equal(catalogBody.totalDomains, 12)
+    assert.equal(catalogBody.catalog.length, 12)
+
+    const matchSecRes = await fetch(`${base}/api/workflows/match`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: 'Przeprowadź audyt bezpieczeństwa OWASP, wykryj XSS, SSRF i sekrety w kodzie' }),
+    })
+    assert.equal(matchSecRes.status, 200)
+    const matchSecBody = (await matchSecRes.json()) as { matches: Array<{ template: { id: string }; score: number }> }
+    assert.equal(matchSecBody.matches[0]?.template.id, 'pro_security_audit')
+
+    const matchQaRes = await fetch(`${base}/api/workflows/match`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task: 'Zrób testy regresji QA E2E w przeglądarce Chromium na https://example.com' }),
+    })
+    assert.equal(matchQaRes.status, 200)
+    const matchQaBody = (await matchQaRes.json()) as { matches: Array<{ template: { id: string } }> }
+    assert.equal(matchQaBody.matches[0]?.template.id, 'pro_qa_e2e_browser')
+
+    const installWfRes = await fetch(`${base}/api/workflows/catalog/install`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ templateId: 'pro_security_audit' }),
+    })
+    assert.equal(installWfRes.status, 201)
+
+    // 65f. Static UI verification for McpBrowserStudioView & TestingWorkflowsProView
+    const [s65BrowserViewSrc, s65TestingViewSrc] = await Promise.all([
+      readFile('src/views/McpBrowserStudioView.tsx', 'utf8'),
+      readFile('src/views/TestingWorkflowsProView.tsx', 'utf8'),
+    ])
+    assert.ok(!s65BrowserViewSrc.includes('style={{'))
+    assert.ok(!s65BrowserViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(s65BrowserViewSrc.includes('Set-of-Marks'))
+    assert.ok(!s65TestingViewSrc.includes('style={{'))
+    assert.ok(!s65TestingViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(s65TestingViewSrc.includes('workflow_match_task'))
+    assert.ok(s65TestingViewSrc.includes('verify_work_gate'))
+
+    // =========================================================================
+    // Suite 66: Visual Regression Diffing + Live MCP Self-Test + Auto-Workflow Pipeline
+    // =========================================================================
+
+    // 66a. Real Chromium PNG pixel + DOM visual regression baseline & diff
+    const visualFixtureServer = createFixtureServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html>
+<html lang="pl">
+  <head>
+    <title>Visual Diff Fixture</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; background: #ffffff; color: #111827; }
+      #banner { padding: 20px; background: #e0f2fe; border: 2px solid #0284c7; font-size: 24px; }
+      #toggle-btn { margin-top: 16px; padding: 12px 20px; font-size: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="banner">STAN POCZĄTKOWY WZORCA</div>
+      <button id="toggle-btn" onclick="const b = document.getElementById('banner'); b.style.background='#dc2626'; b.style.color='#ffffff'; b.style.padding='60px'; b.textContent='ZMIENIONY BANER REGRESJI WIZUALNEJ!';">Zmień układ</button>
+    </main>
+  </body>
+</html>`)
+    })
+    await new Promise<void>((resolve) => visualFixtureServer.listen(0, '127.0.0.1', () => resolve()))
+    const visualAddr = visualFixtureServer.address()
+    const visualPort = typeof visualAddr === 'object' && visualAddr ? visualAddr.port : 0
+    const visualUrl = `http://127.0.0.1:${visualPort}/`
+    const prevAllowLoopback66 = process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK
+    process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK = '1'
+
+    try {
+      const vStartRes = await fetch(`${base}/api/browser/sessions`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: visualUrl, preset: 'desktop', includeScreenshot: false, waitMs: 250 }),
+      })
+      assert.equal(vStartRes.status, 201)
+      const vStartBody = (await vStartRes.json()) as {
+        snapshot: { sessionId: string; interactiveElements: Array<{ ref: string; id: string | null }> }
+      }
+      const vsid = vStartBody.snapshot.sessionId
+      const toggleBtn = vStartBody.snapshot.interactiveElements.find((e) => e.id === 'toggle-btn')
+      assert.ok(toggleBtn && toggleBtn.ref.startsWith('@e'))
+
+      // Save visual baseline
+      const saveBaseRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(vsid)}/visual-baseline`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'fixture-home-v1' }),
+      })
+      assert.equal(saveBaseRes.status, 201)
+
+      const listBaseRes = await fetch(`${base}/api/browser/baselines`, { headers: adminHeaders })
+      assert.equal(listBaseRes.status, 200)
+      const listBaseBody = (await listBaseRes.json()) as { baselines: Array<{ name: string }> }
+      assert.ok(listBaseBody.baselines.some((b) => b.name === 'fixture-home-v1'))
+
+      // Diff unchanged page -> 0% diff, passed: true
+      const diffSameRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(vsid)}/visual-diff`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'fixture-home-v1', maxDiffPercent: 0.5, includeImages: false }),
+      })
+      assert.equal(diffSameRes.status, 200)
+      const diffSameBody = (await diffSameRes.json()) as {
+        report: { passed: boolean; diffPercent: number; diffPixels: number }
+      }
+      assert.equal(diffSameBody.report.passed, true)
+      assert.equal(diffSameBody.report.diffPixels, 0)
+      assert.equal(diffSameBody.report.diffPercent, 0)
+
+      // Click toggle button to trigger visible color + layout regression
+      const vClickRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(vsid)}/action`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'click', ref: toggleBtn.ref, waitMs: 200 }),
+      })
+      assert.equal(vClickRes.status, 200)
+
+      // Diff mutated page -> diffPixels > 0, crimson PNG data URLs, layout drift detected
+      const diffChangedRes = await fetch(`${base}/api/browser/sessions/${encodeURIComponent(vsid)}/visual-diff`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'fixture-home-v1', maxDiffPercent: 0.5, includeImages: true }),
+      })
+      assert.equal(diffChangedRes.status, 200)
+      const diffChangedBody = (await diffChangedRes.json()) as {
+        report: {
+          passed: boolean
+          diffPercent: number
+          diffPixels: number
+          diffDataUrl?: string
+          baselineDataUrl?: string
+          currentDataUrl?: string
+          layoutDrift: { shiftedElements: Array<{ selector: string; dy: number }> }
+        }
+      }
+      assert.equal(diffChangedBody.report.passed, false)
+      assert.ok(diffChangedBody.report.diffPixels > 500)
+      assert.ok(diffChangedBody.report.diffPercent > 0.5)
+      assert.ok(diffChangedBody.report.diffDataUrl?.startsWith('data:image/png;base64,'))
+      assert.ok(diffChangedBody.report.baselineDataUrl?.startsWith('data:image/png;base64,'))
+      assert.ok(diffChangedBody.report.currentDataUrl?.startsWith('data:image/png;base64,'))
+      assert.ok(diffChangedBody.report.layoutDrift.shiftedElements.length >= 1)
+
+      // Clean up baseline & session
+      const delBaseRes = await fetch(`${base}/api/browser/baselines/fixture-home-v1`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+      assert.equal(delBaseRes.status, 200)
+      await fetch(`${base}/api/browser/sessions/${encodeURIComponent(vsid)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+    } finally {
+      if (prevAllowLoopback66 === undefined) delete process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK
+      else process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK = prevAllowLoopback66
+      await new Promise<void>((resolve) => visualFixtureServer.close(() => resolve()))
+    }
+
+    // 66b. Live in-memory MCP Server Self-Test & Schema Compliance Benchmark
+    const mcpHealthRes = await fetch(`${base}/api/verification/mcp-health`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    assert.equal(mcpHealthRes.status, 200)
+    const mcpHealthBody = (await mcpHealthRes.json()) as {
+      report: {
+        ok: boolean
+        totalTools: number
+        schemaCompliancePct: number
+        annotationsCoveragePct: number
+        schemaIssues: unknown[]
+        smokeProbes: Array<{ tool: string; ok: boolean; durationMs: number; structuredContent: boolean }>
+      }
+    }
+    assert.equal(mcpHealthBody.report.ok, true)
+    assert.ok(mcpHealthBody.report.totalTools >= 100)
+    assert.equal(mcpHealthBody.report.schemaCompliancePct, 100)
+    assert.equal(mcpHealthBody.report.schemaIssues.length, 0)
+    assert.ok(mcpHealthBody.report.smokeProbes.length >= 6)
+    assert.ok(mcpHealthBody.report.smokeProbes.every((p) => p.ok && p.structuredContent))
+
+    // 66c. Autonomous End-to-End Task Pipeline (workflow_auto_execute)
+    const autoExecRes = await fetch(`${base}/api/workflows/auto-execute`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        task: 'Przeprowadź audyt bezpieczeństwa OWASP i wykryj potencjalne sekrety lub podatności XSS',
+        inputs: { targetDir: 'src/views' },
+        runVerificationGate: true,
+        runTypecheckInGate: false,
+      }),
+    })
+    assert.equal(autoExecRes.status, 200)
+    const autoExecBody = (await autoExecRes.json()) as {
+      report: {
+        ok: boolean
+        overallStatus: string
+        matchedTemplate: { id: string; domain: string }
+        workflowRun: { status: string; stepResults: Array<{ status: string }> }
+        verificationGate: { verdict: string } | null
+        certificateSummary: string
+      }
+    }
+    assert.equal(autoExecBody.report.ok, true)
+    assert.equal(autoExecBody.report.matchedTemplate.id, 'pro_security_audit')
+    assert.equal(autoExecBody.report.workflowRun.status, 'succeeded')
+    assert.ok(autoExecBody.report.verificationGate !== null)
+    assert.equal(autoExecBody.report.overallStatus, 'VERIFIED')
+    assert.ok(autoExecBody.report.certificateSummary.includes('VERIFIED'))
+
+    // 66d. Static UI checks for Wave 4 Visual Diff, Auto-Execute, MCP Health, and Report Export
+    const [s66BrowserViewSrc, s66TestingViewSrc] = await Promise.all([
+      readFile('src/views/McpBrowserStudioView.tsx', 'utf8'),
+      readFile('src/views/TestingWorkflowsProView.tsx', 'utf8'),
+    ])
+    assert.ok(!s66BrowserViewSrc.includes('style={{'))
+    assert.ok(s66BrowserViewSrc.includes('Visual Diff'))
+    assert.ok(s66BrowserViewSrc.includes('/visual-baseline'))
+    assert.ok(s66BrowserViewSrc.includes('/visual-diff'))
+    assert.ok(!s66TestingViewSrc.includes('style={{'))
+    assert.ok(s66TestingViewSrc.includes('/api/workflows/auto-execute'))
+    assert.ok(s66TestingViewSrc.includes('/api/verification/mcp-health'))
+    assert.ok(s66TestingViewSrc.includes('Eksportuj raport MD'))
+
+    // =========================================================================
+    // Suite 67: Repo Secrets & Git Hygiene Auditor + Minimal MCP Tool Planner
+    // =========================================================================
+
+    // 67a. Live Repo & Git History Secrets Hygiene Audit
+    const repoHygieneRes = await fetch(`${base}/api/verification/repo-hygiene`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scanGitHistory: true, maxFiles: 300 }),
+    })
+    assert.equal(repoHygieneRes.status, 200)
+    const repoHygieneBody = (await repoHygieneRes.json()) as {
+      report: {
+        ok: boolean
+        verdict: string
+        score: number
+        isGitRepo: boolean
+        scannedFiles: number
+        scannedGitCommits: number
+        gitignoreGaps: string[]
+        sensitiveFileFindings: unknown[]
+        secretFindings: Array<{ severity: string; maskedSample: string; likelyTestFixture: boolean }>
+      }
+    }
+    assert.equal(repoHygieneBody.report.ok, true)
+    assert.notEqual(repoHygieneBody.report.verdict, 'CRITICAL_LEAK')
+    assert.equal(repoHygieneBody.report.gitignoreGaps.length, 0)
+    assert.equal(repoHygieneBody.report.sensitiveFileFindings.length, 0)
+    assert.ok(repoHygieneBody.report.scannedFiles >= 20)
+    assert.ok(
+      repoHygieneBody.report.secretFindings.every(
+        (f) => f.severity !== 'critical' && f.maskedSample.includes('[REDACTED]'),
+      ),
+    )
+
+    // 67b. Minimal Least-Privilege MCP Tool Planner
+    const planRes = await fetch(`${base}/api/mcp/recommend-plan`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        task: 'Przeprowadź testy przeglądarkowe Chromium E2E, Visual Diff oraz audyt WCAG dla https://example.com',
+        maxTools: 12,
+      }),
+    })
+    assert.equal(planRes.status, 200)
+    const planBody = (await planRes.json()) as {
+      plan: {
+        recommendedProfile: string
+        recommendedGroups: string[]
+        recommendedToolsCount: number
+        totalCatalogTools: number
+        tokenSavingsPct: number
+        topWorkflowMatch: { id: string } | null
+      }
+    }
+    assert.equal(planBody.plan.recommendedProfile, 'research')
+    assert.ok(planBody.plan.recommendedGroups.includes('browser'))
+    assert.ok(planBody.plan.recommendedGroups.includes('verification'))
+    assert.ok(planBody.plan.recommendedToolsCount <= 12)
+    assert.ok(planBody.plan.tokenSavingsPct >= 80)
+    assert.ok(planBody.plan.topWorkflowMatch !== null)
+
+    // 67c. Static UI checks for Suite 67 panels
+    const s67ViewSrc = await readFile('src/views/TestingWorkflowsProView.tsx', 'utf8')
+    assert.ok(!s67ViewSrc.includes('style={{'))
+    assert.ok(!s67ViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(s67ViewSrc.includes('/api/verification/repo-hygiene'))
+    assert.ok(s67ViewSrc.includes('/api/mcp/recommend-plan'))
+    assert.ok(s67ViewSrc.includes('verify_repo_secrets_hygiene'))
+    assert.ok(s67ViewSrc.includes('tool_recommend_plan'))
+
+    // =========================================================================
+    // Suite 68: MCP 2026 Primitives (Roots, Live Completions, Sampling HITL, ETag 304)
+    // =========================================================================
+
+    // 68a. HTTP-Native ETag Conditional Caching on GET /api/mcp-protocol/discover -> 200 then 304
+    const disc1 = await fetch(`${base}/api/mcp-protocol/discover?profile=gateway`, {
+      method: 'GET',
+      headers: adminHeaders,
+    })
+    assert.equal(disc1.status, 200)
+    const etag1 = disc1.headers.get('etag')
+    const cacheControl1 = disc1.headers.get('cache-control')
+    assert.ok(etag1 && etag1.startsWith('"mcp2026-'), `Expected deterministic mcp2026 ETag, got ${etag1}`)
+    assert.ok(cacheControl1 && cacheControl1.includes('must-revalidate'))
+    const disc1Body = (await disc1.json()) as {
+      capabilities: { roots?: unknown; completions?: unknown; sampling?: unknown; httpCaching?: { etag?: boolean } }
+      etag?: string
+    }
+    assert.ok(disc1Body.capabilities.roots)
+    assert.ok(disc1Body.capabilities.completions)
+    assert.ok(disc1Body.capabilities.sampling)
+    assert.equal(disc1Body.capabilities.httpCaching?.etag, true)
+    assert.equal(disc1Body.etag, etag1)
+
+    const disc2 = await fetch(`${base}/api/mcp-protocol/discover?profile=gateway`, {
+      method: 'GET',
+      headers: { ...adminHeaders, 'If-None-Match': etag1 },
+    })
+    assert.equal(disc2.status, 304, 'Expected 304 Not Modified on matching If-None-Match ETag')
+
+    // 68b. MCP Roots CRUD, Workspace Boundary Confinement & Path Guard
+    const rootsListRes = await fetch(`${base}/api/mcp-protocol/roots`, { headers: adminHeaders })
+    assert.equal(rootsListRes.status, 200)
+    const rootsListBody = (await rootsListRes.json()) as {
+      roots: Array<{ rootId: string; uri: string; isDefault: boolean }>
+    }
+    assert.ok(rootsListBody.roots.some((r) => r.isDefault && r.uri.startsWith('file://')))
+
+    // Reject traversal attempt during root registration
+    const badRootRes = await fetch(`${base}/api/mcp-protocol/roots`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Escape Attempt', relativePath: '../../etc' }),
+    })
+    assert.equal(badRootRes.status, 400)
+
+    // Register valid read-only sub-root
+    const addRootRes = await fetch(`${base}/api/mcp-protocol/roots`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Source ReadOnly', relativePath: 'src', readOnly: true }),
+    })
+    assert.equal(addRootRes.status, 201)
+    const addRootBody = (await addRootRes.json()) as {
+      root: { rootId: string; relativePath: string; readOnly: boolean; uri: string }
+    }
+    assert.equal(addRootBody.root.relativePath, 'src')
+    assert.equal(addRootBody.root.readOnly, true)
+
+    // Check path inside read-only sub-root vs traversal path
+    const checkInRes = await fetch(`${base}/api/mcp-protocol/roots/check`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: 'src/server/mcp-protocol-2026.ts' }),
+    })
+    assert.equal(checkInRes.status, 200)
+    const checkInBody = (await checkInRes.json()) as {
+      check: { allowed: boolean; readOnly: boolean; matchedRoot: { rootId: string } | null }
+    }
+    assert.equal(checkInBody.check.allowed, true)
+    assert.equal(checkInBody.check.readOnly, true)
+    assert.equal(checkInBody.check.matchedRoot?.rootId, addRootBody.root.rootId)
+
+    const checkEscRes = await fetch(`${base}/api/mcp-protocol/roots/check`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: '../../etc/passwd' }),
+    })
+    assert.equal(checkEscRes.status, 200)
+    const checkEscBody = (await checkEscRes.json()) as { check: { allowed: boolean } }
+    assert.equal(checkEscBody.check.allowed, false)
+
+    // Default Workspace Root cannot be deleted (409), custom root can be deleted (200)
+    const delDefaultRes = await fetch(`${base}/api/mcp-protocol/roots/root_workspace_default`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    assert.equal(delDefaultRes.status, 409)
+
+    const delCustomRes = await fetch(`${base}/api/mcp-protocol/roots/${encodeURIComponent(addRootBody.root.rootId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    assert.equal(delCustomRes.status, 200)
+
+    // 68c. Live Argument Completions (completion/complete) backed by stores + catalog
+    const compWfRes = await fetch(`${base}/api/mcp-protocol/completions`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ref: { type: 'ref/prompt', name: 'operator_workflow' },
+        argument: { name: 'workflow', value: 'pro_sec' },
+      }),
+    })
+    assert.equal(compWfRes.status, 200)
+    const compWfBody = (await compWfRes.json()) as {
+      completion: { values: string[]; total: number; hasMore: boolean }
+      source: string
+    }
+    assert.ok(compWfBody.completion.values.includes('pro_security_audit'))
+    assert.ok(compWfBody.source.includes('WorkflowStore'))
+
+    // 68d. Server-Initiated Sampling (sampling/createMessage) HITL Approve & Reject
+    const sampCreateRes = await fetch(`${base}/api/mcp-protocol/sampling`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        originTool: 'suite68_tester',
+        includeContext: 'thisServer',
+        maxTokens: 256,
+        autoExecute: false,
+        modelPreferences: { intelligencePriority: 0.9, speedPriority: 0.3, costPriority: 0.2 },
+        messages: [{ role: 'user', content: { type: 'text', text: 'Sprawdź polityki MCP 2026.' } }],
+      }),
+    })
+    assert.equal(sampCreateRes.status, 201)
+    const sampCreateBody = (await sampCreateRes.json()) as {
+      sampling: { samplingId: string; status: string; selectedRouting: { tier: string } }
+    }
+    assert.equal(sampCreateBody.sampling.status, 'pending')
+    assert.equal(sampCreateBody.sampling.selectedRouting.tier, 'high-intelligence')
+
+    const sampApproveRes = await fetch(
+      `${base}/api/mcp-protocol/sampling/${encodeURIComponent(sampCreateBody.sampling.samplingId)}/decide`,
+      {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: 'approve' }),
+      },
+    )
+    assert.equal(sampApproveRes.status, 200)
+    const sampApproveBody = (await sampApproveRes.json()) as {
+      sampling: { status: string; response: { role: string; content: { text: string } } | null }
+    }
+    assert.equal(sampApproveBody.sampling.status, 'completed')
+    assert.equal(sampApproveBody.sampling.response?.role, 'assistant')
+    assert.ok((sampApproveBody.sampling.response?.content.text.length ?? 0) > 20)
+
+    // 68e. Wire Inspector & Overview Snapshot Verification + Static UI checks
+    const wireRootsRes = await fetch(`${base}/api/mcp-protocol/wire-inspect`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'roots/list', params: {} }),
+    })
+    assert.equal(wireRootsRes.status, 200)
+    const wireRootsBody = (await wireRootsRes.json()) as {
+      httpStatus: number
+      headers: Record<string, string>
+      jsonRpcResponse: { result?: { roots?: unknown[] } }
+    }
+    assert.equal(wireRootsBody.httpStatus, 200)
+    assert.equal(wireRootsBody.headers['Mcp-Method'], 'roots/list')
+    assert.ok(Array.isArray(wireRootsBody.jsonRpcResponse.result?.roots))
+
+    const overview68Res = await fetch(`${base}/api/mcp-protocol/overview`, { headers: adminHeaders })
+    assert.equal(overview68Res.status, 200)
+    const overview68Body = (await overview68Res.json()) as {
+      capabilities: Array<{ id: string }>
+      summary: { etagCacheHits: number; completionsCount: number; totalSamplingRequests: number; rootsCount: number }
+    }
+    assert.ok(overview68Body.capabilities.some((c) => c.id === 'primitives'))
+    assert.ok(overview68Body.summary.etagCacheHits >= 1)
+    assert.ok(overview68Body.summary.completionsCount >= 1)
+    assert.ok(overview68Body.summary.totalSamplingRequests >= 1)
+    assert.ok(overview68Body.summary.rootsCount >= 1)
+
+    const s68ViewSrc = await readFile('src/views/McpProtocolLabView.tsx', 'utf8')
+    assert.ok(!s68ViewSrc.includes('style={{'))
+    assert.ok(!s68ViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(s68ViewSrc.includes('/api/mcp-protocol/roots'))
+    assert.ok(s68ViewSrc.includes('/api/mcp-protocol/completions'))
+    assert.ok(s68ViewSrc.includes('/api/mcp-protocol/sampling'))
+    assert.ok(s68ViewSrc.includes('If-None-Match'))
+
+    // =========================================================================
+    // Suite 69: Agent Command & Swarm Hub (Agents, Scoped Tokens, Commands, Costs, Swarms)
+    // =========================================================================
+
+    // 69a. Overview loads starter fleet + available profiles
+    const hubOv1Res = await fetch(`${base}/api/agent-hub/overview`, { headers: adminHeaders })
+    assert.equal(hubOv1Res.status, 200)
+    const hubOv1 = (await hubOv1Res.json()) as {
+      summary: { totalAgents: number; totalSwarms: number }
+      agents: Array<{ id: string; name: string }>
+      availableProfiles: Array<{ id: string }>
+    }
+    assert.ok(hubOv1.summary.totalAgents >= 4)
+    assert.ok(hubOv1.summary.totalSwarms >= 1)
+    assert.ok(hubOv1.availableProfiles.length >= 3)
+
+    // 69b. Create a new managed agent
+    const createAgRes = await fetch(`${base}/api/agent-hub/agents`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Suite69 DevOps Bot',
+        role: 'Release & Security Engineer',
+        specialization: 'CI/CD, audyt OWASP i testy integracyjne',
+        mcpProfile: 'coding',
+        model: 'gemini-2.5-flash',
+        monthlyBudgetUsd: 30,
+      }),
+    })
+    assert.equal(createAgRes.status, 201)
+    const createAgBody = (await createAgRes.json()) as {
+      agent: { id: string; name: string; sessionId: string }
+    }
+    const newAgentId = createAgBody.agent.id
+    assert.ok(newAgentId.startsWith('agent_'))
+
+    // 69c. Mint scoped bearer token directly for the agent (Cache-Control: no-store) & test live /mcp call with it
+    const mintTokRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}/tokens`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: 'suite69-key', mcpProfile: 'gateway', expiresInDays: 30 }),
+    })
+    assert.equal(mintTokRes.status, 201)
+    assert.equal(mintTokRes.headers.get('cache-control'), 'no-store')
+    const mintTokBody = (await mintTokRes.json()) as {
+      record: { id: string; prefix: string; active: boolean }
+      token: string
+      mcpEndpointUrl: string
+    }
+    assert.ok(mintTokBody.token.startsWith('aenv_'))
+    assert.ok(mintTokBody.mcpEndpointUrl.includes('/mcp?profile=gateway'))
+
+    // Verify minted agent token actually authenticates against /mcp roots/list
+    const mcpWithAgentTok = await fetch(`${base}/mcp?profile=gateway`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${mintTokBody.token}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 's69_tok', method: 'roots/list', params: {} }),
+    })
+    assert.equal(mcpWithAgentTok.status, 200)
+
+    // 69d. Dispatch direct command to the agent & check telemetry/cost rollup
+    const cmdRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}/command`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        command: 'Przeprowadź audyt bezpieczeństwa OWASP i przygotuj plan testów regresji',
+        mode: 'mcp_pipeline',
+      }),
+    })
+    assert.equal(cmdRes.status, 200)
+    const cmdBody = (await cmdRes.json()) as {
+      command: {
+        status: string
+        recommendedProfile: string
+        recommendedTools: string[]
+        costUsd: number
+        output: string
+      }
+    }
+    assert.equal(cmdBody.command.status, 'completed')
+    assert.ok(cmdBody.command.recommendedTools.length >= 2)
+    assert.ok(cmdBody.command.costUsd > 0)
+    assert.ok(cmdBody.command.output.includes('Suite69 DevOps Bot'))
+
+    // Pause agent -> dispatching command while paused returns 400 -> resume
+    const pauseRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'paused', monthlyBudgetUsd: 45 }),
+    })
+    assert.equal(pauseRes.status, 200)
+    const blockedCmdRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}/command`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: 'Test zablokowania wstrzymanego agenta' }),
+    })
+    assert.equal(blockedCmdRes.status, 400)
+    await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'idle' }),
+    })
+
+    // 69e. Combine agents into a Swarm, launch mission, and send operator directive
+    const createSwarmRes = await fetch(`${base}/api/agent-hub/swarms`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Suite69 Security & QA Swarm',
+        objective: 'Wspólna weryfikacja wdrożenia przed publikacją',
+        topology: 'pipeline-handoff',
+        memberAgentIds: [newAgentId, 'agent_sec_auditor', 'agent_qa_verifier'],
+        coordinatorAgentId: newAgentId,
+        sharedBudgetUsd: 25,
+      }),
+    })
+    assert.equal(createSwarmRes.status, 201)
+    const createSwarmBody = (await createSwarmRes.json()) as { swarm: { swarmId: string } }
+    const swarmId = createSwarmBody.swarm.swarmId
+
+    const launchSwarmRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(swarmId)}/launch`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ missionPrompt: 'Zweryfikuj bezpieczeństwo API, tokeny oraz testy przeglądarkowe.' }),
+    })
+    assert.equal(launchSwarmRes.status, 200)
+    const launchSwarmBody = (await launchSwarmRes.json()) as {
+      swarm: { status: string; totalRuns: number; totalCostUsd: number; turns: Array<{ actionKind: string }> }
+    }
+    assert.equal(launchSwarmBody.swarm.status, 'completed')
+    assert.equal(launchSwarmBody.swarm.totalRuns, 1)
+    assert.ok(launchSwarmBody.swarm.totalCostUsd > 0)
+    assert.ok(launchSwarmBody.swarm.turns.length >= 4)
+    assert.ok(launchSwarmBody.swarm.turns.some((t) => t.actionKind === 'synthesis'))
+
+    const dirRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(swarmId)}/directive`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ directive: 'Priorytet: upewnij się, że wszystkie tokeny mają ustawiony TTL.' }),
+    })
+    assert.equal(dirRes.status, 200)
+
+    // Verify overview reflects stats, cost, live activity feed, and token
+    const hubOv2Res = await fetch(`${base}/api/agent-hub/overview`, { headers: adminHeaders })
+    assert.equal(hubOv2Res.status, 200)
+    const hubOv2 = (await hubOv2Res.json()) as {
+      summary: { totalFleetCostUsd: number; totalCommandsExecuted: number; totalActiveTokens: number }
+      agents: Array<{ id: string; monthlyBudgetUsd: number; stats: { totalCostUsd: number; totalCommands: number; activeTokensCount: number } }>
+      liveActivityFeed: Array<{ agentId: string }>
+    }
+    const createdView = hubOv2.agents.find((a) => a.id === newAgentId)
+    assert.ok(createdView)
+    assert.equal(createdView.monthlyBudgetUsd, 45)
+    assert.ok(createdView.stats.totalCommands >= 1)
+    assert.ok(createdView.stats.totalCostUsd > 0)
+    assert.ok(createdView.stats.activeTokensCount >= 1)
+    assert.ok(hubOv2.summary.totalFleetCostUsd > 0)
+    assert.ok(hubOv2.liveActivityFeed.some((ev) => ev.agentId === newAgentId))
+
+    // Clean up token, swarm, and agent
+    const revTokRes = await fetch(
+      `${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}/tokens/${encodeURIComponent(mintTokBody.record.id)}`,
+      { method: 'DELETE', headers: adminHeaders },
+    )
+    assert.equal(revTokRes.status, 200)
+    const delSwarmRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(swarmId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    assert.equal(delSwarmRes.status, 200)
+    const delAgRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(newAgentId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    assert.equal(delAgRes.status, 200)
+
+    // 69f. Static UI checks on AgentCommandHubView
+    const s69ViewSrc = await readFile('src/views/AgentCommandHubView.tsx', 'utf8')
+    assert.ok(!s69ViewSrc.includes('style={{'))
+    assert.ok(!s69ViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(s69ViewSrc.includes('/api/agent-hub/overview'))
+    assert.ok(s69ViewSrc.includes('/api/agent-hub/swarms'))
+    assert.ok(s69ViewSrc.includes('Centrum Zarządzania Agentami i Rojami'))
+
+    // -------------------------------------------------------------------------
+    // SUITE 70: Wave 8 Roadmap — Did-You-Mean Tool Hints, Trace Flush,
+    // Per-Token 429/402 Quotas, External Heartbeats, Parallel Scoped MCP Swarms
+    // + USD Circuit Breaker, Native agent_hub_* MCP Tools & Gateway 3-Tool Invariant
+    // -------------------------------------------------------------------------
+
+    // 70a. Per-token hard daily call limit (429) & monthly USD cap (402) + external heartbeat presence
+    const quotaAgentRes = await fetch(`${base}/api/agent-hub/agents`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Quota Guard Agent',
+        role: 'External CLI Specialist',
+        specialization: 'Zewnętrzny agent testujący limity tokenów i heartbeat',
+        mcpProfile: 'orchestrator',
+        model: 'gemini-2.5-flash',
+        monthlyBudgetUsd: 20,
+      }),
+    })
+    assert.equal(quotaAgentRes.status, 201)
+    const quotaAgentBody = (await quotaAgentRes.json()) as {
+      agent: { id: string; slug: string; sessionId: string }
+    }
+    const quotaAgentId = quotaAgentBody.agent.id
+
+    const quotaTokRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(quotaAgentId)}/tokens`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        label: 'Strict Daily Quota Key',
+        mcpProfile: 'orchestrator',
+        maxDailyCalls: 1,
+        maxMonthlyCostUsd: 5,
+      }),
+    })
+    assert.equal(quotaTokRes.status, 201)
+    const quotaTokBody = (await quotaTokRes.json()) as {
+      record: { id: string; maxDailyCalls: number; maxMonthlyCostUsd: number }
+      token: string
+    }
+    assert.equal(quotaTokBody.record.maxDailyCalls, 1)
+    assert.equal(quotaTokBody.record.maxMonthlyCostUsd, 5)
+
+    // 1st /mcp call succeeds (200) & records live external agent heartbeat
+    const mcpCall1 = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${quotaTokBody.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'X-MCP-Client': 'Cursor-CLI-Test',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 701,
+        method: 'tools/call',
+        params: { name: 'agent_hub_list', arguments: { includePaused: true } },
+      }),
+    })
+    assert.equal(mcpCall1.status, 200)
+    const mcpCall1Text = await mcpCall1.text()
+    assert.ok(mcpCall1Text.includes('Quota Guard Agent'), 'Native agent_hub_list MCP tool should return fleet agents')
+
+    // Verify presence heartbeat became online for the external agent
+    const ovPresenceRes = await fetch(`${base}/api/agent-hub/overview`, { headers: adminHeaders })
+    const ovPresence = (await ovPresenceRes.json()) as {
+      summary: { onlineAgentsCount: number }
+      agents: Array<{
+        id: string
+        presence: { status: string; externalCallsCount: number; lastToolCalled: string | null }
+      }>
+    }
+    const qAgentView = ovPresence.agents.find((a) => a.id === quotaAgentId)
+    assert.ok(qAgentView)
+    assert.equal(qAgentView.presence.status, 'online')
+    assert.ok(qAgentView.presence.externalCallsCount >= 1)
+    assert.ok(ovPresence.summary.onlineAgentsCount >= 1)
+
+    // 2nd /mcp call hits hard daily call limit -> HTTP 429 Too Many Requests + Retry-After
+    const mcpCall2 = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${quotaTokBody.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 702, method: 'tools/list', params: {} }),
+    })
+    assert.equal(mcpCall2.status, 429)
+    assert.ok(mcpCall2.headers.get('retry-after'))
+
+    // Update token quota to allow more daily calls, but tiny monthly USD cap -> HTTP 402 Payment Required
+    const patchQuotaRes = await fetch(
+      `${base}/api/agent-hub/agents/${encodeURIComponent(quotaAgentId)}/tokens/${encodeURIComponent(quotaTokBody.record.id)}/quota`,
+      {
+        method: 'PATCH',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxDailyCalls: 50, maxMonthlyCostUsd: 0.00001 }),
+      },
+    )
+    assert.equal(patchQuotaRes.status, 200)
+
+    const mcpCall3 = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${quotaTokBody.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 703, method: 'tools/list', params: {} }),
+    })
+    assert.equal(mcpCall3.status, 402)
+
+    // 70b. Gateway strictly 3 tools + Did-You-Mean on unknown tool + native agent_hub_dispatch over live /mcp
+    const gwListRes = await fetch(`${base}/mcp?profile=gateway`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 704, method: 'tools/list', params: {} }),
+    })
+    assert.equal(gwListRes.status, 200)
+    assert.equal(gwListRes.headers.get('x-mcp-tool-count'), '3')
+    const gwListText = await gwListRes.text()
+    assert.ok(!gwListText.includes('agent_hub_list'), 'Gateway profile must remain strictly 3 meta-tools')
+
+    // Verify Did-You-Mean on unknown direct MCP tool call over /mcp
+    const dymRes = await fetch(`${base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 705,
+        method: 'tools/call',
+        params: { name: 'workflow_match_for_task', arguments: {} },
+      }),
+    })
+    const dymText = await dymRes.text()
+    assert.ok(dymText.includes('Did you mean:'), `Expected Did-You-Mean hint, got: ${dymText}`)
+    assert.ok(dymText.includes('workflow_match_task'), `Expected workflow_match_task suggestion, got: ${dymText}`)
+
+    // Call agent_hub_dispatch natively via /mcp
+    const nativeDispatchRes = await fetch(`${base}/mcp?profile=orchestrator`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 706,
+        method: 'tools/call',
+        params: {
+          name: 'agent_hub_dispatch',
+          arguments: {
+            agent: quotaAgentBody.agent.slug,
+            command: 'Przeprowadź krótki audyt konfiguracji MCP',
+            mode: 'mcp_pipeline',
+          },
+        },
+      }),
+    })
+    assert.equal(nativeDispatchRes.status, 200)
+    const nativeDispatchText = await nativeDispatchRes.text()
+    assert.ok(nativeDispatchText.includes('commandId'))
+
+    // 70c. Parallel Scoped MCP Swarm Execution + Hard USD Circuit Breaker
+    const parSwarmRes = await fetch(`${base}/api/agent-hub/swarms`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Parallel MCP Audit Swarm',
+        objective: 'Równoległy audyt profili MCP i weryfikacja bezpiecznika kosztowego',
+        topology: 'parallel-specialists',
+        memberAgentIds: [quotaAgentId, hubOv1.agents[0]!.id],
+        sharedBudgetUsd: 10,
+      }),
+    })
+    assert.equal(parSwarmRes.status, 201)
+    const parSwarmId = ((await parSwarmRes.json()) as { swarm: { swarmId: string } }).swarm.swarmId
+
+    const parRunRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(parSwarmId)}/launch`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ missionPrompt: 'Zweryfikuj stan środowiska i dopasuj workflow bezpieczeństwa' }),
+    })
+    assert.equal(parRunRes.status, 200)
+    const parRunBody = (await parRunRes.json()) as {
+      swarm: {
+        lastExecutionMode: string
+        circuitBreakerTripped: boolean
+        turns: Array<{ executedTools?: Array<{ tool: string; scopedProfile: string }> }>
+      }
+    }
+    assert.equal(parRunBody.swarm.lastExecutionMode, 'parallel')
+    assert.equal(parRunBody.swarm.circuitBreakerTripped, false)
+    assert.ok(
+      parRunBody.swarm.turns.some((t) => Array.isArray(t.executedTools) && t.executedTools.length >= 1),
+      'Parallel swarm members must execute real profile-scoped MCP tools',
+    )
+
+    // Hard USD Circuit Breaker trip test
+    const breakerRunRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(parSwarmId)}/launch`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        missionPrompt: 'Uruchom ciężką analizę z mikroskopijnym limitem budżetu',
+        maxMissionBudgetUsd: 0.000001,
+      }),
+    })
+    assert.equal(breakerRunRes.status, 200)
+    const breakerRunBody = (await breakerRunRes.json()) as {
+      swarm: {
+        status: string
+        circuitBreakerTripped: boolean
+        turns: Array<{ actionKind: string }>
+      }
+    }
+    assert.equal(breakerRunBody.swarm.circuitBreakerTripped, true)
+    assert.equal(breakerRunBody.swarm.status, 'halted_budget')
+    assert.ok(breakerRunBody.swarm.turns.some((t) => t.actionKind === 'circuit_breaker'))
+
+    // 70d. Regression: pre-stringified JSON body in apiRequest + Express double-stringified & malformed JSON handling
+    const normPreStringified = normalizeApiRequestBody(
+      JSON.stringify({ targetType: 'agent', targetId: 'architekt-systemu', allocatedBudgetUsd: 35 }),
+    )
+    assert.equal(
+      normPreStringified.serializedBody,
+      '{"targetType":"agent","targetId":"architekt-systemu","allocatedBudgetUsd":35}',
+      'Pre-stringified JSON object must not be double-encoded by normalizeApiRequestBody',
+    )
+    assert.deepEqual(normPreStringified.normalizedBodyForSync, {
+      targetType: 'agent',
+      targetId: 'architekt-systemu',
+      allocatedBudgetUsd: 35,
+    })
+
+    // End-to-end call through actual frontend apiRequest passing body: JSON.stringify({...})
+    const authHeaderVal = (adminHeaders as Record<string, string>).Authorization ?? ''
+    const rawBearer = authHeaderVal.replace(/^Bearer\s+/i, '')
+    setMemoryBearerToken(rawBearer)
+    try {
+      const apiPatchRes = await apiRequest<{ budget: { targetType: string; targetId: string; allocatedBudgetUsd: number } }>(
+        `${base}/api/cost-attribution/budgets`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            targetType: 'agent',
+            targetId: 'architekt-systemu',
+            allocatedBudgetUsd: 42.5,
+            justificationNote: 'Regression test for pre-stringified JSON payload',
+          }),
+        },
+      )
+      assert.equal(apiPatchRes.budget.targetType, 'agent')
+      assert.equal(apiPatchRes.budget.targetId, 'architekt-systemu')
+      assert.equal(apiPatchRes.budget.allocatedBudgetUsd, 42.5)
+    } finally {
+      setMemoryBearerToken(null)
+    }
+
+    // Backend defense-in-depth: double-stringified JSON payload sent directly over HTTP succeeds with 200
+    const doubleStringifiedRes = await fetch(`${base}/api/cost-attribution/budgets`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        JSON.stringify({
+          targetType: 'project',
+          targetId: 'mcp-core-hardening',
+          allocatedBudgetUsd: 55,
+        }),
+      ),
+    })
+    assert.equal(doubleStringifiedRes.status, 200)
+    const doubleStringifiedBody = (await doubleStringifiedRes.json()) as {
+      budget: { targetType: string; targetId: string; allocatedBudgetUsd: number }
+    }
+    assert.equal(doubleStringifiedBody.budget.targetId, 'mcp-core-hardening')
+    assert.equal(doubleStringifiedBody.budget.allocatedBudgetUsd, 55)
+
+    // Backend malformed JSON returns clean 400 JSON error instead of raw SyntaxError HTML
+    const malformedJsonRes = await fetch(`${base}/api/cost-attribution/budgets`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: '{"targetType": "agent", broken_json',
+    })
+    assert.equal(malformedJsonRes.status, 400)
+    assert.ok(malformedJsonRes.headers.get('content-type')?.includes('application/json'))
+    const malformedJsonBody = (await malformedJsonRes.json()) as { error?: string }
+    assert.ok(typeof malformedJsonBody.error === 'string' && malformedJsonBody.error.length > 0)
+
+    // 70e. Agent Cloning, Token Rotation, Parallel Broadcast & Swarm Update / Circuit Breaker Reset
+    const cloneRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(quotaAgentId)}/clone`, {
+      method: 'POST',
+      headers: adminHeaders,
+    })
+    assert.equal(cloneRes.status, 201)
+    const cloneBody = (await cloneRes.json()) as {
+      agent: { id: string; name: string; sessionId: string; tokenIds: string[]; mcpProfile: string }
+    }
+    assert.ok(cloneBody.agent.name.includes('(Kopia)'))
+    assert.notEqual(cloneBody.agent.id, quotaAgentId)
+    assert.notEqual(cloneBody.agent.sessionId, quotaAgentBody.agent.sessionId)
+    assert.equal(cloneBody.agent.tokenIds.length, 0, 'Cloned agent must never copy source agent tokens')
+
+    // Token rotation: old token revoked, new token preserves quotas and authenticates cleanly on /mcp
+    const rotateSrcTokRes = await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(cloneBody.agent.id)}/tokens`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: 'rotate-ci', maxDailyCalls: 15, maxMonthlyCostUsd: 12 }),
+    })
+    assert.equal(rotateSrcTokRes.status, 201)
+    const rotateSrcTok = (await rotateSrcTokRes.json()) as {
+      record: { id: string }
+      token: string
+    }
+
+    const rotatedRes = await fetch(
+      `${base}/api/agent-hub/agents/${encodeURIComponent(cloneBody.agent.id)}/tokens/${encodeURIComponent(rotateSrcTok.record.id)}/rotate`,
+      { method: 'POST', headers: adminHeaders },
+    )
+    assert.equal(rotatedRes.status, 201)
+    assert.equal(rotatedRes.headers.get('cache-control'), 'no-store')
+    const rotatedBody = (await rotatedRes.json()) as {
+      record: { id: string; maxDailyCalls: number | null; maxMonthlyCostUsd: number | null }
+      token: string
+      revokedTokenId: string
+    }
+    assert.equal(rotatedBody.revokedTokenId, rotateSrcTok.record.id)
+    assert.notEqual(rotatedBody.token, rotateSrcTok.token)
+    assert.equal(rotatedBody.record.maxDailyCalls, 15)
+    assert.equal(rotatedBody.record.maxMonthlyCostUsd, 12)
+
+    // Old rotated token must be rejected with 401; new token succeeds with 200
+    const oldTokTry = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${rotateSrcTok.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 708, method: 'tools/list', params: {} }),
+    })
+    assert.equal(oldTokTry.status, 401)
+
+    const newTokTry = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${rotatedBody.token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 709, method: 'tools/list', params: {} }),
+    })
+    assert.equal(newTokTry.status, 200)
+
+    // Parallel broadcast command across quotaAgentId + cloneBody.agent.id
+    const broadcastRes = await fetch(`${base}/api/agent-hub/broadcast`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentIds: [quotaAgentId, cloneBody.agent.id],
+        command: 'Sprawdź profil MCP i zrób szybki przegląd gotowości operacyjnej',
+        mode: 'mcp_pipeline',
+      }),
+    })
+    assert.equal(broadcastRes.status, 200)
+    const broadcastBody = (await broadcastRes.json()) as {
+      dispatchedCount: number
+      results: Array<{ agentId: string; ok: boolean }>
+    }
+    assert.equal(broadcastBody.dispatchedCount, 2)
+    assert.equal(broadcastBody.results.filter((r) => r.ok).length, 2)
+
+    // Swarm PATCH: update topology/budget and reset tripped circuit breaker back to ready
+    const patchSwarmRes = await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(parSwarmId)}`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topology: 'roundtable-consensus',
+        sharedBudgetUsd: 45,
+        memberAgentIds: [quotaAgentId, cloneBody.agent.id, hubOv1.agents[0]!.id],
+        resetCircuitBreaker: true,
+      }),
+    })
+    assert.equal(patchSwarmRes.status, 200)
+    const patchSwarmBody = (await patchSwarmRes.json()) as {
+      swarm: {
+        topology: string
+        sharedBudgetUsd: number
+        status: string
+        circuitBreakerTripped: boolean
+        memberAgentIds: string[]
+      }
+    }
+    assert.equal(patchSwarmBody.swarm.topology, 'roundtable-consensus')
+    assert.equal(patchSwarmBody.swarm.sharedBudgetUsd, 45)
+    assert.equal(patchSwarmBody.swarm.status, 'ready')
+    assert.equal(patchSwarmBody.swarm.circuitBreakerTripped, false)
+    assert.equal(patchSwarmBody.swarm.memberAgentIds.length, 3)
+
+    // 70f. Cloudflare Pages Real-Time Search, Status Filtering & PDF/CSV Statistics Report Export
+    assert.ok(pagesStore, 'pagesStore must be passed to runFleetAndFlowchartSuites')
+    const cfRec1 = await pagesStore.record({
+      cloudflareId: 'cfdep_alpha_prod_001',
+      projectName: 'cf-alpha-portal',
+      branch: 'main',
+      environment: 'production',
+      url: 'https://cf-alpha-portal.pages.dev',
+      productionUrl: 'https://cf-alpha-portal.pages.dev',
+      sourceScope: 'workspace',
+      sourcePath: 'apps/portal',
+      outputPath: 'apps/portal/dist',
+      buildRan: true,
+      buildScript: 'build',
+      buildLogs: 'vite v6 build succeeded in 1.42s',
+      filesUploaded: 24,
+      totalBytes: 184_320,
+      status: 'succeeded',
+      error: null,
+      author: 'suite70-operator',
+    })
+    const cfRec2 = await pagesStore.record({
+      cloudflareId: null,
+      projectName: 'cf-alpha-portal',
+      branch: 'feat/canary-preview',
+      environment: 'preview',
+      url: null,
+      productionUrl: 'https://cf-alpha-portal.pages.dev',
+      sourceScope: 'sandbox',
+      sourcePath: '=cmd|"/C calc"!A0',
+      outputPath: 'dist',
+      buildRan: true,
+      buildScript: 'build',
+      buildLogs: 'Build failed on missing entry',
+      filesUploaded: 0,
+      totalBytes: 0,
+      status: 'failed',
+      error: 'TypeScript compile error TS2322',
+      author: 'suite70-operator',
+    })
+    const cfRec3 = await pagesStore.record({
+      cloudflareId: 'cfdep_beta_prod_002',
+      projectName: 'cf-beta-docs',
+      branch: 'main',
+      environment: 'production',
+      url: 'https://cf-beta-docs.pages.dev',
+      productionUrl: 'https://cf-beta-docs.pages.dev',
+      sourceScope: 'workspace',
+      sourcePath: 'docs',
+      outputPath: 'docs/dist',
+      buildRan: false,
+      buildScript: null,
+      buildLogs: '',
+      filesUploaded: 12,
+      totalBytes: 92_160,
+      status: 'succeeded',
+      error: null,
+      author: 'suite70-operator',
+    })
+
+    // Unauthenticated export request must be rejected with 401
+    const unauthCfExport = await fetch(`${base}/api/cloudflare/export-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'pdf' }),
+    })
+    assert.equal(unauthCfExport.status, 401)
+
+    // Full fleet export (PDF 1.4 + CSV with UTF-8 BOM & formula-injection neutralization)
+    const cfExportBothRes = await fetch(`${base}/api/cloudflare/export-report`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'both',
+        statusFilter: 'all',
+        environmentFilter: 'all',
+        searchQuery: '',
+      }),
+    })
+    assert.equal(cfExportBothRes.status, 200)
+    assert.equal(cfExportBothRes.headers.get('cache-control'), 'no-store')
+    const cfExportBothBody = (await cfExportBothRes.json()) as {
+      report: {
+        exportId: string
+        reportSha256: string
+        statistics: {
+          totalDeployments: number
+          matchedDeployments: number
+          succeededCount: number
+          failedCount: number
+          productionCount: number
+          previewCount: number
+          totalFilesUploaded: number
+          totalBytesUploaded: number
+          successRatePct: number
+        }
+        pdf: {
+          fileName: string
+          mimeType: string
+          pdfVersion: string
+          pageCount: number
+          byteSize: number
+          base64: string
+        } | null
+        csv: {
+          fileName: string
+          mimeType: string
+          rowCount: number
+          byteSize: number
+          content: string
+        } | null
+      }
+    }
+    assert.ok(cfExportBothBody.report.exportId.startsWith('cfrep_'))
+    assert.equal(cfExportBothBody.report.reportSha256.length, 64)
+    assert.ok(cfExportBothBody.report.statistics.matchedDeployments >= 3)
+    assert.ok(cfExportBothBody.report.statistics.succeededCount >= 2)
+    assert.ok(cfExportBothBody.report.statistics.failedCount >= 1)
+    assert.ok(cfExportBothBody.report.statistics.totalFilesUploaded >= 36)
+    assert.ok(cfExportBothBody.report.statistics.totalBytesUploaded >= 276_480)
+
+    assert.ok(cfExportBothBody.report.pdf)
+    assert.equal(cfExportBothBody.report.pdf.mimeType, 'application/pdf')
+    assert.equal(cfExportBothBody.report.pdf.pdfVersion, '1.4')
+    assert.ok(cfExportBothBody.report.pdf.pageCount >= 1)
+    const decodedCfPdf = Buffer.from(cfExportBothBody.report.pdf.base64, 'base64').toString('utf8')
+    assert.ok(decodedCfPdf.startsWith('%PDF-1.4'))
+    assert.ok(decodedCfPdf.includes('RAPORT STATYSTYK I WDROZEN CLOUDFLARE PAGES'))
+    assert.ok(decodedCfPdf.includes('cf-alpha-portal'))
+    assert.ok(decodedCfPdf.trimEnd().endsWith('%%EOF'))
+
+    assert.ok(cfExportBothBody.report.csv)
+    assert.equal(cfExportBothBody.report.csv.mimeType, 'text/csv;charset=utf-8')
+    assert.ok(cfExportBothBody.report.csv.content.startsWith('\uFEFF'))
+    assert.ok(cfExportBothBody.report.csv.content.includes('"PODSUMOWANIE_STATYSTYK"'))
+    assert.ok(cfExportBothBody.report.csv.content.includes('"WDROZENIE"'))
+    assert.ok(!cfExportBothBody.report.csv.content.includes('"=cmd|'), 'CSV formula injection must be neutralized')
+
+    // Filtered export (projectName + statusFilter='failed' + environmentFilter='preview' + searchQuery='canary')
+    const cfFilteredCsvRes = await fetch(`${base}/api/cloudflare/export-report`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'csv',
+        projectName: 'cf-alpha-portal',
+        statusFilter: 'failed',
+        environmentFilter: 'preview',
+        searchQuery: 'canary',
+      }),
+    })
+    assert.equal(cfFilteredCsvRes.status, 200)
+    const cfFilteredBody = (await cfFilteredCsvRes.json()) as typeof cfExportBothBody
+    assert.equal(cfFilteredBody.report.pdf, null)
+    assert.ok(cfFilteredBody.report.csv)
+    assert.equal(cfFilteredBody.report.statistics.matchedDeployments, 1)
+    assert.equal(cfFilteredBody.report.statistics.failedCount, 1)
+    assert.equal(cfFilteredBody.report.statistics.succeededCount, 0)
+    assert.equal(cfFilteredBody.report.statistics.successRatePct, 0)
+    assert.equal(cfFilteredBody.report.csv.rowCount, 1)
+
+    // Static verification of CloudflarePagesView UI invariants
+    const cfViewSrc = await readFile('src/views/CloudflarePagesView.tsx', 'utf8')
+    assert.ok(!cfViewSrc.includes('style={{'))
+    assert.ok(!cfViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!cfViewSrc.includes('border-l-4'))
+    assert.ok(cfViewSrc.includes('/api/cloudflare/export-report'))
+    assert.ok(cfViewSrc.includes('Eksportuj PDF'))
+    assert.ok(cfViewSrc.includes('Eksportuj CSV'))
+    assert.ok(cfViewSrc.includes('Filtr statusu wdrożeń'))
+    assert.ok(cfViewSrc.includes('Wyszukaj wdrożenie w czasie rzeczywistym'))
+
+    await pagesStore.removeDeployment(cfRec1.id)
+    await pagesStore.removeDeployment(cfRec2.id)
+    await pagesStore.removeDeployment(cfRec3.id)
+
+    // 70g. Bulk MCP Fleet Statistics Report Export (PDF 1.4 & RFC 4180 CSV)
+    const fleetStatsUnauthPostRes = await fetch(`${base}/api/mcp/fleet-overview/bulk-export-stats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'both' }),
+    })
+    assert.equal(fleetStatsUnauthPostRes.status, 401)
+
+    const fleetStatsUnauthGetRes = await fetch(
+      `${base}/api/mcp/fleet-overview/bulk-export-stats/download?format=csv`,
+    )
+    assert.equal(fleetStatsUnauthGetRes.status, 401)
+
+    const fleetOverviewCheckRes = await fetch(`${base}/api/mcp/fleet-overview`, {
+      headers: adminHeaders,
+    })
+    assert.equal(fleetOverviewCheckRes.status, 200)
+    const fleetOverviewCheckBody = (await fleetOverviewCheckRes.json()) as {
+      overview: {
+        servers: Array<{ serverId: string; serverName: string }>
+      }
+    }
+    assert.ok(fleetOverviewCheckBody.overview.servers.length >= 1)
+    const firstFleetServerId = fleetOverviewCheckBody.overview.servers[0].serverId
+
+    const fleetStatsBothRes = await fetch(`${base}/api/mcp/fleet-overview/bulk-export-stats`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'both',
+        exportProfile: 'full_fleet_stats',
+        includeServerAnalytics: true,
+        includeActiveConnections: true,
+        includeToolTelemetry: true,
+        includeAlertsAndIncidents: true,
+      }),
+    })
+    assert.equal(fleetStatsBothRes.status, 200)
+    assert.equal(fleetStatsBothRes.headers.get('cache-control'), 'no-store')
+    const fleetStatsBothBody = (await fleetStatsBothRes.json()) as {
+      report: {
+        exportId: string
+        bundleTitle: string
+        bundleSha256: string
+        exportProfile: string
+        statistics: {
+          totalFleetServers: number
+          includedServersCount: number
+          matchedToolsCount: number
+          fleetSuccessRatePct: number
+        }
+        serverRows: Array<{ serverId: string; totalToolCalls: number }>
+        pdf: {
+          fileName: string
+          mimeType: string
+          pdfVersion: string
+          pageCount: number
+          byteSize: number
+          base64: string
+        } | null
+        csv: {
+          fileName: string
+          mimeType: string
+          rowCount: number
+          sectionCounts: {
+            summaryRows: number
+            serverRows: number
+            connectionRows: number
+            toolRows: number
+            alertRows: number
+          }
+          byteSize: number
+          content: string
+        } | null
+      }
+    }
+
+    assert.ok(fleetStatsBothBody.report.exportId.length > 6)
+    assert.equal(fleetStatsBothBody.report.bundleSha256.length, 64)
+    assert.equal(
+      fleetStatsBothBody.report.statistics.includedServersCount,
+      fleetOverviewCheckBody.overview.servers.length,
+    )
+    assert.ok(fleetStatsBothBody.report.statistics.matchedToolsCount >= 1)
+    assert.equal(
+      fleetStatsBothBody.report.serverRows.length,
+      fleetOverviewCheckBody.overview.servers.length,
+    )
+
+    assert.ok(fleetStatsBothBody.report.pdf)
+    assert.equal(fleetStatsBothBody.report.pdf.mimeType, 'application/pdf')
+    assert.equal(fleetStatsBothBody.report.pdf.pdfVersion, '1.4')
+    assert.ok(fleetStatsBothBody.report.pdf.pageCount >= 1)
+    const decodedFleetPdf = Buffer.from(fleetStatsBothBody.report.pdf.base64, 'base64').toString('utf8')
+    assert.ok(decodedFleetPdf.startsWith('%PDF-1.4'))
+    assert.ok(decodedFleetPdf.includes(firstFleetServerId))
+    assert.ok(decodedFleetPdf.trimEnd().endsWith('%%EOF'))
+
+    assert.ok(fleetStatsBothBody.report.csv)
+    assert.equal(fleetStatsBothBody.report.csv.mimeType, 'text/csv;charset=utf-8')
+    assert.ok(fleetStatsBothBody.report.csv.content.startsWith('\uFEFF'))
+    assert.ok(fleetStatsBothBody.report.csv.content.includes('"PODSUMOWANIE_FLOTY"'))
+    assert.ok(fleetStatsBothBody.report.csv.content.includes('"SERWER_MCP"'))
+    assert.ok(fleetStatsBothBody.report.csv.content.includes('"NARZEDZIE_MCP"'))
+    assert.equal(
+      fleetStatsBothBody.report.csv.sectionCounts.serverRows,
+      fleetOverviewCheckBody.overview.servers.length,
+    )
+
+    // Scoped batch CSV export for a single server without connections/alerts sections
+    const fleetStatsBatchCsvRes = await fetch(`${base}/api/mcp/fleet-overview/bulk-export-stats`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        format: 'csv',
+        exportProfile: 'custom_server_batch',
+        serverIds: [firstFleetServerId],
+        includeServerAnalytics: true,
+        includeActiveConnections: false,
+        includeToolTelemetry: true,
+        includeAlertsAndIncidents: false,
+      }),
+    })
+    assert.equal(fleetStatsBatchCsvRes.status, 200)
+    const fleetStatsBatchBody = (await fleetStatsBatchCsvRes.json()) as typeof fleetStatsBothBody
+    assert.equal(fleetStatsBatchBody.report.pdf, null)
+    assert.ok(fleetStatsBatchBody.report.csv)
+    assert.equal(fleetStatsBatchBody.report.statistics.includedServersCount, 1)
+    assert.equal(fleetStatsBatchBody.report.csv.sectionCounts.serverRows, 1)
+    assert.equal(fleetStatsBatchBody.report.csv.sectionCounts.connectionRows, 0)
+    assert.equal(fleetStatsBatchBody.report.csv.sectionCounts.alertRows, 0)
+
+    // Direct streaming download endpoints (?format=csv and ?format=pdf)
+    const fleetDownloadCsvRes = await fetch(
+      `${base}/api/mcp/fleet-overview/bulk-export-stats/download?format=csv&exportProfile=full_fleet_stats`,
+      { headers: adminHeaders },
+    )
+    assert.equal(fleetDownloadCsvRes.status, 200)
+    assert.ok((fleetDownloadCsvRes.headers.get('content-type') ?? '').includes('text/csv'))
+    assert.equal((fleetDownloadCsvRes.headers.get('x-mcp-bundle-sha256') ?? '').length, 64)
+    const fleetDownloadedCsvText = await fleetDownloadCsvRes.text()
+    assert.ok(fleetDownloadedCsvText.includes('"PODSUMOWANIE_FLOTY"'))
+
+    const fleetDownloadPdfRes = await fetch(
+      `${base}/api/mcp/fleet-overview/bulk-export-stats/download?format=pdf&exportProfile=full_fleet_stats`,
+      { headers: adminHeaders },
+    )
+    assert.equal(fleetDownloadPdfRes.status, 200)
+    assert.ok((fleetDownloadPdfRes.headers.get('content-type') ?? '').includes('application/pdf'))
+    const fleetDownloadedPdfBuf = Buffer.from(await fleetDownloadPdfRes.arrayBuffer()).toString('utf8')
+    assert.ok(fleetDownloadedPdfBuf.startsWith('%PDF-1.4'))
+    assert.ok(fleetDownloadedPdfBuf.trimEnd().endsWith('%%EOF'))
+
+    // Static UI checks for McpFleetOverviewView & McpFleetAuditExportModal
+    const mcpFleetViewSrc = await readFile('src/views/McpFleetOverviewView.tsx', 'utf8')
+    const mcpFleetModalSrc = await readFile('src/components/McpFleetAuditExportModal.tsx', 'utf8')
+    assert.ok(!mcpFleetViewSrc.includes('style={{'))
+    assert.ok(!mcpFleetViewSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(mcpFleetViewSrc.includes('/api/mcp/fleet-overview/bulk-export-stats'))
+    assert.ok(mcpFleetViewSrc.includes('Eksportuj Masowy PDF'))
+    assert.ok(mcpFleetViewSrc.includes('Eksportuj Masowy CSV'))
+    assert.ok(mcpFleetViewSrc.includes('Pobierz Pakiet PDF + CSV'))
+    assert.ok(mcpFleetViewSrc.includes('Masowy Eksport CSV Statystyk Floty (Bulk CSV)'))
+    assert.ok(!mcpFleetModalSrc.includes('style={{'))
+    assert.ok(mcpFleetModalSrc.includes('/api/mcp/fleet-overview/bulk-export-stats'))
+    assert.ok(mcpFleetModalSrc.includes('Pobierz Masowy Raport CSV'))
+
+    // 70h. DojoRealtimeHardwareMonitor Smooth D3 Line Animations & CPU/GPU/RAM Pulse Gauges
+    const dojoBeforeRes = await fetch(`${base}/api/dojo/hardware-monitor`, {
+      headers: adminHeaders,
+    })
+    assert.equal(dojoBeforeRes.status, 200)
+    const dojoBeforeBody = (await dojoBeforeRes.json()) as {
+      currentSnapshot: { sampleId: string; cpuUtilizationPct: number; gpuUtilizationPct: number; ramUtilizationPct: number }
+      telemetryHistory: Array<{ sampleId: string }>
+    }
+    assert.ok(dojoBeforeBody.telemetryHistory.length >= 2)
+
+    const dojoBurstRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'stress_burst' }),
+    })
+    assert.equal(dojoBurstRes.status, 200)
+    const dojoBurstBody = (await dojoBurstRes.json()) as typeof dojoBeforeBody
+    assert.notEqual(dojoBurstBody.currentSnapshot.sampleId, dojoBeforeBody.currentSnapshot.sampleId)
+    assert.equal(
+      dojoBurstBody.telemetryHistory[dojoBurstBody.telemetryHistory.length - 1]?.sampleId,
+      dojoBurstBody.currentSnapshot.sampleId,
+    )
+
+    const [dojoHwPanel70Src, dojoHwAlias70Src, dojoIndexCss70Src] = await Promise.all([
+      readFile('src/components/DojoRealtimeHardwareMonitorPanel.tsx', 'utf8'),
+      readFile('src/components/DojoRealtimeHardwareMonitor.tsx', 'utf8'),
+      readFile('src/index.css', 'utf8'),
+    ])
+    assert.ok(!dojoHwPanel70Src.includes('style={{'))
+    assert.ok(!dojoHwPanel70Src.includes('dangerouslySetInnerHTML'))
+    assert.ok(dojoHwPanel70Src.includes('UsageRadialPulseGauge'))
+    assert.ok(dojoHwPanel70Src.includes('ResourceMiniLineSparkline'))
+    assert.ok(dojoHwPanel70Src.includes('SeriesLegendPulseDot'))
+    assert.ok(dojoHwPanel70Src.includes('evaluateMonotoneAtX'))
+    assert.ok(dojoHwPanel70Src.includes('ensureMainTelemetryStage'))
+    assert.ok(dojoHwPanel70Src.includes('ensureMiniSparklineStage'))
+    assert.ok(dojoHwPanel70Src.includes('lastLocalMutationAtRef'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-vram-bar-clip'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-wave-slider'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-main-plot-clip'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-plot-clip-rect'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-signal-waves'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-arc-tip-pulse'))
+    assert.ok(dojoHwPanel70Src.includes('transitionPacing'))
+    assert.ok(dojoHwPanel70Src.includes('prevSampleById'))
+    assert.ok(dojoHwPanel70Src.includes('d3.easeSinInOut'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-cpu-area-grad'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-gpu-area-grad'))
+    assert.ok(dojoHwPanel70Src.includes('dojo-hw-ram-area-grad'))
+    assert.ok(dojoHwPanel70Src.includes('usePrefersReducedMotion'))
+    assert.ok(dojoHwPanel70Src.includes('focusedSeries'))
+    assert.ok(dojoHwPanel70Src.includes('DojoRealtimeHardwareMonitor'))
+    assert.ok(dojoHwAlias70Src.includes('DojoRealtimeHardwareMonitor'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-ring-pulse-nominal'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-ring-pulse-nominal-delayed'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-ring-pulse-warning'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-ring-pulse-warning-delayed'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-ring-pulse-critical'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-radial-aura-nominal'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-radial-aura-warning'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-radial-aura-critical'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-arc-tip-pulse'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-signal-wave-flow'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-usage-value-pulse-warning'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-core-hot-pulse'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-core-critical-pulse'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-spike-burst-ring'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-gauge-tip-pulse'))
+    assert.ok(dojoIndexCss70Src.includes('.dojo-hw-line-series-transition'))
+
+    // 70i. Real-Time Top-Navigation Global Search for Agents & MCP Resources
+    const unauthGlobalSearchRes = await fetch(`${base}/api/global-search?q=agentenv`)
+    assert.equal(unauthGlobalSearchRes.status, 401)
+
+    const invalidGlobalSearchRes = await fetch(`${base}/api/global-search?category=invalid_cat`, {
+      headers: adminHeaders,
+    })
+    assert.equal(invalidGlobalSearchRes.status, 400)
+
+    const initialGlobalSearchRes = await fetch(`${base}/api/global-search?limit=50`, {
+      headers: adminHeaders,
+    })
+    assert.equal(initialGlobalSearchRes.status, 200)
+    assert.equal(initialGlobalSearchRes.headers.get('cache-control'), 'no-store')
+    const initialGlobalSearchBody = (await initialGlobalSearchRes.json()) as {
+      query: string
+      category: string
+      latencyMs: number
+      totalCatalogSize: number
+      counts: {
+        all: number
+        agents: number
+        swarms: number
+        mcp_resources: number
+        mcp_tools: number
+        mcp_servers: number
+        mcp_prompts: number
+      }
+      items: Array<{
+        id: string
+        category: string
+        title: string
+        identifier: string
+        targetSection: string
+        targetEntityId: string
+        resourceUri: string | null
+        score: number
+      }>
+    }
+    assert.equal(initialGlobalSearchBody.query, '')
+    assert.equal(initialGlobalSearchBody.category, 'all')
+    assert.ok(initialGlobalSearchBody.totalCatalogSize >= 10)
+    assert.ok(initialGlobalSearchBody.counts.all >= 10)
+    assert.ok(initialGlobalSearchBody.counts.agents >= 2)
+    assert.ok(initialGlobalSearchBody.counts.swarms >= 1)
+    assert.ok(initialGlobalSearchBody.counts.mcp_resources >= 1)
+    assert.ok(initialGlobalSearchBody.counts.mcp_tools >= 5)
+    assert.ok(initialGlobalSearchBody.counts.mcp_servers >= 1)
+    assert.ok(initialGlobalSearchBody.items.length > 0)
+
+    // Search specific agent by ID/name and verify deep-link target
+    const agentSearchRes = await fetch(
+      `${base}/api/global-search?q=${encodeURIComponent(quotaAgentId)}&category=agents`,
+      { headers: adminHeaders },
+    )
+    assert.equal(agentSearchRes.status, 200)
+    const agentSearchBody = (await agentSearchRes.json()) as typeof initialGlobalSearchBody
+    assert.equal(agentSearchBody.category, 'agents')
+    assert.ok(agentSearchBody.items.length >= 1)
+    assert.ok(agentSearchBody.items.every((item) => item.category === 'agents'))
+    assert.equal(agentSearchBody.items[0]?.identifier, quotaAgentId)
+    assert.equal(agentSearchBody.items[0]?.targetSection, 'agent-command-hub')
+    assert.equal(agentSearchBody.items[0]?.targetEntityId, `agent:${quotaAgentId}`)
+
+    // Search specific MCP resource URI and verify live preview URI availability
+    const resourceSearchRes = await fetch(
+      `${base}/api/global-search?q=${encodeURIComponent('agentenv://manual')}&category=mcp_resources`,
+      { headers: adminHeaders },
+    )
+    assert.equal(resourceSearchRes.status, 200)
+    const resourceSearchBody = (await resourceSearchRes.json()) as typeof initialGlobalSearchBody
+    assert.ok(resourceSearchBody.items.length >= 1)
+    assert.ok(resourceSearchBody.items.every((item) => item.category === 'mcp_resources'))
+    const manualResHit = resourceSearchBody.items.find((item) => item.identifier === 'agentenv://manual')
+    assert.ok(manualResHit, 'Expected agentenv://manual in MCP resource search results')
+    assert.equal(manualResHit.resourceUri, 'agentenv://manual')
+    assert.equal(manualResHit.targetSection, 'mcp-catalog')
+    assert.equal(manualResHit.targetEntityId, 'resource:agentenv://manual')
+
+    // Static verification of GlobalMcpSearchBar & Top Bar wiring
+    const [globalSearchBarSrc, appTopBarSrc] = await Promise.all([
+      readFile('src/components/GlobalMcpSearchBar.tsx', 'utf8'),
+      readFile('src/App.tsx', 'utf8'),
+    ])
+    assert.ok(!globalSearchBarSrc.includes('style={{'))
+    assert.ok(!globalSearchBarSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!globalSearchBarSrc.includes('border-l-4'))
+    assert.ok(globalSearchBarSrc.includes('/api/global-search'))
+    assert.ok(globalSearchBarSrc.includes('/api/mcp/resources/read'))
+    assert.ok(globalSearchBarSrc.includes('role="combobox"'))
+    assert.ok(globalSearchBarSrc.includes('role="listbox"'))
+    assert.ok(globalSearchBarSrc.includes('AbortController'))
+    assert.ok(globalSearchBarSrc.includes('Ctrl+K'))
+    assert.ok(!appTopBarSrc.includes('style={{'))
+    assert.ok(appTopBarSrc.includes('<GlobalMcpSearchBar'))
+
+    // 70j. Dojo Inline GPU & RAM Warning Threshold Editor + 1h / 24h Detailed CPU Load Trend Chart
+    const unauthCpuTrendRes = await fetch(`${base}/api/dojo/hardware-monitor/cpu-trend?range=1h`)
+    assert.equal(unauthCpuTrendRes.status, 401)
+
+    const invalidCpuTrendRangeRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/cpu-trend?range=7d`,
+      { headers: adminHeaders },
+    )
+    assert.equal(invalidCpuTrendRangeRes.status, 400)
+
+    const cpuTrend1hRes = await fetch(`${base}/api/dojo/hardware-monitor/cpu-trend?range=1h`, {
+      headers: adminHeaders,
+    })
+    assert.equal(cpuTrend1hRes.status, 200)
+    assert.equal(cpuTrend1hRes.headers.get('cache-control'), 'no-store')
+    const cpuTrend1hBody = (await cpuTrend1hRes.json()) as {
+      range: string
+      bucketIntervalMinutes: number
+      cpuLogicalCores: number
+      cpuWarningThresholdPct: number
+      summary: {
+        avgCpuPct: number
+        p95CpuPct: number
+        peakCpuPct: number
+        minCpuPct: number
+        avgUserPct: number
+        avgSystemPct: number
+        avgLoad1m: number
+        warningBreachCount: number
+        totalBucketsCount: number
+      }
+      buckets: Array<{
+        bucketIndex: number
+        timestamp: string
+        label: string
+        relativeLabel: string
+        avgCpuPct: number
+        p95CpuPct: number
+        peakCpuPct: number
+        userCpuPct: number
+        systemCpuPct: number
+        loadAvg1m: number
+        activeRunsCount: number
+        exceededWarning: boolean
+      }>
+    }
+    assert.equal(cpuTrend1hBody.range, '1h')
+    assert.equal(cpuTrend1hBody.bucketIntervalMinutes, 2.5)
+    assert.equal(cpuTrend1hBody.buckets.length, 25)
+    assert.equal(cpuTrend1hBody.summary.totalBucketsCount, 25)
+    assert.equal(cpuTrend1hBody.buckets[0]?.relativeLabel, '-60m')
+    assert.equal(cpuTrend1hBody.buckets[24]?.relativeLabel, 'Teraz')
+    assert.ok(cpuTrend1hBody.summary.avgCpuPct > 0)
+    assert.ok(cpuTrend1hBody.summary.peakCpuPct >= cpuTrend1hBody.summary.avgCpuPct)
+
+    const cpuTrend24hRes = await fetch(`${base}/api/dojo/hardware-monitor/cpu-trend?range=24h`, {
+      headers: adminHeaders,
+    })
+    assert.equal(cpuTrend24hRes.status, 200)
+    const cpuTrend24hBody = (await cpuTrend24hRes.json()) as typeof cpuTrend1hBody
+    assert.equal(cpuTrend24hBody.range, '24h')
+    assert.equal(cpuTrend24hBody.bucketIntervalMinutes, 60)
+    assert.equal(cpuTrend24hBody.buckets.length, 25)
+    assert.equal(cpuTrend24hBody.buckets[0]?.relativeLabel, '-24h')
+    assert.equal(cpuTrend24hBody.buckets[24]?.relativeLabel, 'Teraz')
+    assert.ok(cpuTrend24hBody.summary.avgCpuPct > 0)
+
+    // Verify MCP tool dojo_hardware_resource_monitor cpu_trend operation
+    const mcpCpuTrendRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: {
+          operation: 'cpu_trend',
+          trendRange: '24h',
+        },
+      }),
+    })
+    assert.equal(mcpCpuTrendRes.status, 200)
+    const mcpCpuTrendBody = (await mcpCpuTrendRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpCpuTrendBody.isError, false)
+    assert.ok(mcpCpuTrendBody.output.includes('"range": "24h"'))
+    assert.ok(mcpCpuTrendBody.output.includes('"bucketIntervalMinutes": 60'))
+
+    // Verify GPU & RAM Warning Threshold updates and cross-field validation
+    const validThreshPatchRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        gpuWarningThresholdPct: 74,
+        ramWarningThresholdPct: 76,
+        gpuCriticalAlertThresholdPct: 91,
+      }),
+    })
+    assert.equal(validThreshPatchRes.status, 200)
+    const validThreshPatchBody = (await validThreshPatchRes.json()) as {
+      config: {
+        gpuWarningThresholdPct: number
+        ramWarningThresholdPct: number
+        gpuCriticalAlertThresholdPct: number
+      }
+    }
+    assert.equal(validThreshPatchBody.config.gpuWarningThresholdPct, 74)
+    assert.equal(validThreshPatchBody.config.ramWarningThresholdPct, 76)
+    assert.equal(validThreshPatchBody.config.gpuCriticalAlertThresholdPct, 91)
+
+    // Reject cross-field conflict where gpuWarningThresholdPct >= gpuCriticalAlertThresholdPct
+    const conflictingGpuThreshRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        gpuWarningThresholdPct: 93,
+        gpuCriticalAlertThresholdPct: 91,
+      }),
+    })
+    assert.equal(conflictingGpuThreshRes.status, 400)
+
+    // Reject out-of-bounds RAM warning threshold (>98)
+    const outOfBoundsRamThreshRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ramWarningThresholdPct: 99,
+      }),
+    })
+    assert.equal(outOfBoundsRamThreshRes.status, 400)
+
+    // Confirm previous valid thresholds remained intact after rejected mutations
+    const verifyPersistedThreshRes = await fetch(`${base}/api/dojo/hardware-monitor`, {
+      headers: adminHeaders,
+    })
+    assert.equal(verifyPersistedThreshRes.status, 200)
+    const verifyPersistedThreshBody =
+      (await verifyPersistedThreshRes.json()) as typeof validThreshPatchBody
+    assert.equal(verifyPersistedThreshBody.config.gpuWarningThresholdPct, 74)
+    assert.equal(verifyPersistedThreshBody.config.ramWarningThresholdPct, 76)
+    assert.equal(verifyPersistedThreshBody.config.gpuCriticalAlertThresholdPct, 91)
+
+    // Restore default thresholds
+    const restoreThreshRes = await fetch(`${base}/api/dojo/hardware-monitor/config`, {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        gpuWarningThresholdPct: 85,
+        ramWarningThresholdPct: 85,
+        gpuCriticalAlertThresholdPct: 90,
+      }),
+    })
+    assert.equal(restoreThreshRes.status, 200)
+
+    const dojoHwPanel70jSrc = await readFile(
+      'src/components/DojoRealtimeHardwareMonitorPanel.tsx',
+      'utf8',
+    )
+    assert.ok(!dojoHwPanel70jSrc.includes('style={{'))
+    assert.ok(!dojoHwPanel70jSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!dojoHwPanel70jSrc.includes('border-l-4'))
+    assert.ok(dojoHwPanel70jSrc.includes('DojoGpuRamThresholdEditorSection'))
+    assert.ok(dojoHwPanel70jSrc.includes('validateDojoThresholdDraft'))
+    assert.ok(dojoHwPanel70jSrc.includes('dojo-gpu-warning-threshold-input'))
+    assert.ok(dojoHwPanel70jSrc.includes('dojo-ram-warning-threshold-input'))
+    assert.ok(dojoHwPanel70jSrc.includes('DojoCpuLoadTrendChartSection'))
+    assert.ok(dojoHwPanel70jSrc.includes('/api/dojo/hardware-monitor/cpu-trend'))
+    assert.ok(dojoHwPanel70jSrc.includes('Zakres 1h'))
+    assert.ok(dojoHwPanel70jSrc.includes('Zakres 24h'))
+    assert.ok(dojoHwPanel70jSrc.includes('AbortController'))
+
+    // Suite 70k: Fullscreen Mode for Real-Time Dojo Hardware Resource Monitoring Charts
+    assert.ok(dojoHwPanel70jSrc.includes('DojoHardwareFullscreenChartTarget'))
+    assert.ok(dojoHwPanel70jSrc.includes('enterDojoChartsFullscreen'))
+    assert.ok(dojoHwPanel70jSrc.includes('exitDojoChartsFullscreen'))
+    assert.ok(dojoHwPanel70jSrc.includes('requestFullscreen'))
+    assert.ok(dojoHwPanel70jSrc.includes('exitFullscreen'))
+    assert.ok(dojoHwPanel70jSrc.includes('fullscreenchange'))
+    assert.ok(dojoHwPanel70jSrc.includes('Pełny Ekran Wykresów'))
+    assert.ok(dojoHwPanel70jSrc.includes('Zamknij Pełny Ekran (Esc)'))
+    assert.ok(dojoHwPanel70jSrc.includes('Wszystkie Wykresy (1)'))
+    assert.ok(dojoHwPanel70jSrc.includes('Telemetria Live CPU/GPU/RAM (2)'))
+    assert.ok(dojoHwPanel70jSrc.includes('Trend CPU 1h / 24h (3)'))
+    assert.ok(dojoHwPanel70jSrc.includes('fixed inset-0 z-50 w-screen h-screen'))
+    assert.ok(dojoHwPanel70jSrc.includes("role={fullscreenTarget !== null ? 'dialog' : undefined}"))
+    assert.ok(dojoHwPanel70jSrc.includes("aria-modal={fullscreenTarget !== null ? 'true' : undefined}"))
+    assert.ok(dojoHwPanel70jSrc.includes('width: 1240, height: 420'))
+    assert.ok(dojoHwPanel70jSrc.includes('width: 1180, height: 280'))
+    assert.ok(!dojoHwPanel70jSrc.includes('document.body.style'))
+
+    // Suite 70l: Separate 1h / 24h Time-Range Switcher & Backend Endpoint for Dojo RAM Usage Charts
+    const unauthRamTrendRes = await fetch(`${base}/api/dojo/hardware-monitor/ram-trend?range=1h`)
+    assert.equal(unauthRamTrendRes.status, 401)
+
+    const invalidRamTrendRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/ram-trend?range=7d`,
+      { headers: adminHeaders },
+    )
+    assert.equal(invalidRamTrendRes.status, 400)
+
+    const ramTrend1hRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/ram-trend?range=1h`,
+      { headers: adminHeaders },
+    )
+    assert.equal(ramTrend1hRes.status, 200)
+    const ramTrend1hBody = (await ramTrend1hRes.json()) as {
+      range: string
+      bucketIntervalMinutes: number
+      ramTotalMb: number
+      v8HeapLimitMb: number
+      ramWarningThresholdPct: number
+      buckets: Array<{
+        relativeLabel: string
+        avgRamPct: number
+        p95RamPct: number
+        peakRamPct: number
+        avgRamUsedMb: number
+        peakRamUsedMb: number
+        v8HeapUsedMb: number
+        processRssMb: number
+      }>
+      summary: {
+        avgRamPct: number
+        p95RamPct: number
+        peakRamPct: number
+        minRamPct: number
+        avgRamUsedMb: number
+        peakRamUsedMb: number
+        avgV8HeapUsedMb: number
+        avgProcessRssMb: number
+      }
+    }
+    assert.equal(ramTrend1hBody.range, '1h')
+    assert.equal(ramTrend1hBody.bucketIntervalMinutes, 2.5)
+    assert.equal(ramTrend1hBody.buckets.length, 25)
+    assert.equal(ramTrend1hBody.buckets[0]?.relativeLabel, '-60m')
+    assert.equal(ramTrend1hBody.buckets[24]?.relativeLabel, 'Teraz')
+    assert.ok(ramTrend1hBody.ramTotalMb > 0)
+    assert.ok(ramTrend1hBody.v8HeapLimitMb > 0)
+    assert.ok(ramTrend1hBody.summary.avgRamPct > 0)
+    assert.ok(ramTrend1hBody.summary.peakRamPct >= ramTrend1hBody.summary.avgRamPct)
+    assert.ok(ramTrend1hBody.summary.avgRamUsedMb > 0)
+
+    const ramTrend24hRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/ram-trend?range=24h`,
+      { headers: adminHeaders },
+    )
+    assert.equal(ramTrend24hRes.status, 200)
+    const ramTrend24hBody = (await ramTrend24hRes.json()) as typeof ramTrend1hBody
+    assert.equal(ramTrend24hBody.range, '24h')
+    assert.equal(ramTrend24hBody.bucketIntervalMinutes, 60)
+    assert.equal(ramTrend24hBody.buckets.length, 25)
+    assert.equal(ramTrend24hBody.buckets[0]?.relativeLabel, '-24h')
+    assert.equal(ramTrend24hBody.buckets[24]?.relativeLabel, 'Teraz')
+    assert.ok(ramTrend24hBody.summary.avgV8HeapUsedMb > 0)
+    assert.ok(ramTrend24hBody.summary.avgProcessRssMb > 0)
+
+    const mcpRamTrendRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'ram_trend', trendRange: '24h' },
+      }),
+    })
+    assert.equal(mcpRamTrendRes.status, 200)
+    const mcpRamTrendBody = (await mcpRamTrendRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpRamTrendBody.isError, false)
+    const mcpRamTrendParsed = JSON.parse(mcpRamTrendBody.output) as {
+      range?: string
+      bucketIntervalMinutes?: number
+      buckets?: unknown[]
+    }
+    assert.equal(mcpRamTrendParsed.range, '24h')
+    assert.equal(mcpRamTrendParsed.bucketIntervalMinutes, 60)
+    assert.equal(mcpRamTrendParsed.buckets?.length, 25)
+
+    assert.ok(dojoHwPanel70jSrc.includes('DojoRamUsageTrendChartSection'))
+    assert.ok(dojoHwPanel70jSrc.includes('RamTrendMiniSparkline'))
+    assert.ok(dojoHwPanel70jSrc.includes('/api/dojo/hardware-monitor/ram-trend'))
+    assert.ok(
+      dojoHwPanel70jSrc.includes(
+        'Osobny wybór zakresu czasowego 1h lub 24h dla wykresów zużycia pamięci RAM',
+      ),
+    )
+    assert.ok(dojoHwPanel70jSrc.includes('RAM 1h'))
+    assert.ok(dojoHwPanel70jSrc.includes('RAM 24h'))
+    assert.ok(dojoHwPanel70jSrc.includes('Trend RAM 1h / 24h (4)'))
+    assert.ok(dojoHwPanel70jSrc.includes('const [cpuTrendRange, setCpuTrendRange]'))
+    assert.ok(dojoHwPanel70jSrc.includes('const [ramTrendRange, setRamTrendRange]'))
+
+    // 70m. D3 Pie / Donut Chart of Per-Model VRAM Allocation Breakdown (REST + MCP + Conservation Invariants + UI Hygiene)
+    const vramUnauthRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-allocation`)
+    assert.equal(vramUnauthRes.status, 401)
+
+    const vramAllocRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-allocation`, {
+      headers: adminHeaders,
+    })
+    assert.equal(vramAllocRes.status, 200)
+    assert.equal(vramAllocRes.headers.get('cache-control'), 'no-store')
+    const vramAllocBody = (await vramAllocRes.json()) as {
+      environmentId: string
+      sampledAt: string
+      summary: {
+        gpuDeviceName: string
+        gpuVramTotalMb: number
+        gpuVramUsedMb: number
+        gpuVramFreeMb: number
+        gpuVramUtilizationPct: number
+        activeModelInstancesCount: number
+        totalWeightsVramMb: number
+        totalKvCacheVramMb: number
+        largestConsumerInstanceId: string
+        largestConsumerModelId: string
+        largestConsumerVramMb: number
+      }
+      instances: Array<{
+        instanceId: string
+        modelId: string
+        instanceLabel: string
+        role: string
+        quantization: string
+        status: string
+        allocatedVramMb: number
+        weightsVramMb: number
+        kvCacheVramMb: number
+        shareOfUsedVramPct: number
+        shareOfTotalVramPct: number
+      }>
+    }
+    assert.ok(vramAllocBody.instances.length >= 4)
+    assert.equal(
+      vramAllocBody.summary.gpuVramUsedMb + vramAllocBody.summary.gpuVramFreeMb,
+      vramAllocBody.summary.gpuVramTotalMb,
+    )
+    const sumAllocatedMb = vramAllocBody.instances.reduce(
+      (acc, inst) => acc + inst.allocatedVramMb,
+      0,
+    )
+    assert.equal(sumAllocatedMb, vramAllocBody.summary.gpuVramUsedMb)
+    const sumWeightsMb = vramAllocBody.instances.reduce((acc, inst) => acc + inst.weightsVramMb, 0)
+    const sumKvCacheMb = vramAllocBody.instances.reduce((acc, inst) => acc + inst.kvCacheVramMb, 0)
+    assert.equal(sumWeightsMb, vramAllocBody.summary.totalWeightsVramMb)
+    assert.equal(sumKvCacheMb, vramAllocBody.summary.totalKvCacheVramMb)
+    for (const inst of vramAllocBody.instances) {
+      assert.equal(inst.weightsVramMb + inst.kvCacheVramMb, inst.allocatedVramMb)
+      assert.ok(inst.allocatedVramMb > 0)
+    }
+
+    // Verify compact_memory action preserves exact per-model VRAM conservation on main report
+    const compactSampleRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'compact_memory' }),
+    })
+    assert.equal(compactSampleRes.status, 200)
+    const compactSampleBody = (await compactSampleRes.json()) as {
+      currentSnapshot: { gpuVramUsedMb: number; gpuVramTotalMb: number }
+      vramAllocationSummary: { gpuVramUsedMb: number; gpuVramFreeMb: number; gpuVramTotalMb: number }
+      vramModelAllocations: Array<{ allocatedVramMb: number; weightsVramMb: number; kvCacheVramMb: number }>
+    }
+    assert.equal(
+      compactSampleBody.vramAllocationSummary.gpuVramUsedMb,
+      compactSampleBody.currentSnapshot.gpuVramUsedMb,
+    )
+    assert.equal(
+      compactSampleBody.vramModelAllocations.reduce((acc, i) => acc + i.allocatedVramMb, 0),
+      compactSampleBody.currentSnapshot.gpuVramUsedMb,
+    )
+
+    // Verify MCP tool dojo_hardware_resource_monitor operation: 'vram_allocation'
+    const mcpVramRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'vram_allocation' },
+      }),
+    })
+    assert.equal(mcpVramRes.status, 200)
+    const mcpVramBody = (await mcpVramRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpVramBody.isError, false)
+    const mcpVramParsed = JSON.parse(mcpVramBody.output) as {
+      summary?: { gpuVramUsedMb?: number; gpuVramTotalMb?: number }
+      instances?: Array<{ allocatedVramMb: number }>
+    }
+    assert.ok((mcpVramParsed.instances?.length ?? 0) >= 4)
+    assert.equal(
+      mcpVramParsed.instances?.reduce((acc, i) => acc + i.allocatedVramMb, 0),
+      mcpVramParsed.summary?.gpuVramUsedMb,
+    )
+
+    // Verify UI component wiring and strict styling hygiene
+    assert.ok(dojoHwPanel70jSrc.includes('DojoVramModelAllocationPieChartSection'))
+    assert.ok(dojoHwPanel70jSrc.includes('.pie<DojoVramPieSliceDatum>()'))
+    assert.ok(dojoHwPanel70jSrc.includes('/api/dojo/hardware-monitor/vram-allocation'))
+    assert.ok(dojoHwPanel70jSrc.includes('Alokacja VRAM (5)'))
+    assert.ok(dojoHwPanel70jSrc.includes('Całkowity VRAM (z wolną pulą)'))
+    assert.ok(dojoHwPanel70jSrc.includes('Tylko Instancje Modeli'))
+    assert.ok(!dojoHwPanel70jSrc.includes('style={{'))
+    assert.ok(!dojoHwPanel70jSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!dojoHwPanel70jSrc.includes('border-l-4'))
+
+    // 70n. Real-Time Visual & Acoustic VRAM >90% Overload Alerts + Animated Active-Model VRAM Allocation Chart (REST + MCP + Conservation + UI Hygiene)
+    const vramAckUnauthRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/acknowledge`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      },
+    )
+    assert.equal(vramAckUnauthRes.status, 401)
+
+    const vramOverloadRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'vram_overload_90' }),
+    })
+    assert.equal(vramOverloadRes.status, 200)
+    const vramOverloadBody = (await vramOverloadRes.json()) as {
+      vramOverloadActive: boolean
+      activeVramOverloadAlert: {
+        alertId: string
+        vramUtilizationPct: number
+        thresholdPct: number
+        gpuVramUsedMb: number
+        gpuVramTotalMb: number
+        gpuVramFreeMb: number
+        activeModelsCount: number
+        topModelId: string
+        topModelVramMb: number
+        acknowledged: boolean
+      } | null
+      recentVramOverloadAlerts: Array<{ alertId: string; acknowledged: boolean }>
+      currentSnapshot: {
+        gpuVramUsedMb: number
+        gpuVramTotalMb: number
+        gpuVramUtilizationPct: number
+      }
+      vramAllocationSummary: {
+        gpuVramUsedMb: number
+        gpuVramFreeMb: number
+        gpuVramTotalMb: number
+        gpuVramUtilizationPct: number
+      }
+      vramAllocationHistory: Array<{
+        sampleId: string
+        gpuVramUsedMb: number
+        gpuVramTotalMb: number
+        gpuVramFreeMb: number
+        gpuVramUtilizationPct: number
+        exceededCritical90: boolean
+        modelSlices: Array<{
+          instanceId: string
+          modelId: string
+          allocatedVramMb: number
+          weightsVramMb: number
+          kvCacheVramMb: number
+        }>
+      }>
+      pressureAlerts: Array<{ resource: string; severity: string; currentValuePct: number }>
+    }
+
+    assert.ok(
+      vramOverloadBody.currentSnapshot.gpuVramUtilizationPct > 90,
+      `Expected gpuVramUtilizationPct > 90, got ${vramOverloadBody.currentSnapshot.gpuVramUtilizationPct}`,
+    )
+    assert.equal(vramOverloadBody.vramOverloadActive, true)
+    assert.ok(vramOverloadBody.activeVramOverloadAlert !== null)
+    assert.equal(vramOverloadBody.activeVramOverloadAlert?.acknowledged, false)
+    assert.ok((vramOverloadBody.activeVramOverloadAlert?.vramUtilizationPct ?? 0) > 90)
+    assert.equal(vramOverloadBody.activeVramOverloadAlert?.thresholdPct, 90)
+    assert.ok(
+      vramOverloadBody.pressureAlerts.some(
+        (a) => a.resource === 'VRAM' && a.severity === 'critical' && a.currentValuePct > 90,
+      ),
+    )
+    assert.ok(vramOverloadBody.vramAllocationHistory.length >= 12)
+    const latestHistPt =
+      vramOverloadBody.vramAllocationHistory[vramOverloadBody.vramAllocationHistory.length - 1]
+    assert.ok(latestHistPt)
+    assert.equal(latestHistPt.exceededCritical90, true)
+    for (const pt of vramOverloadBody.vramAllocationHistory) {
+      assert.equal(pt.gpuVramUsedMb + pt.gpuVramFreeMb, pt.gpuVramTotalMb)
+      const ptSlicesSum = pt.modelSlices.reduce((acc, s) => acc + s.allocatedVramMb, 0)
+      assert.equal(ptSlicesSum, pt.gpuVramUsedMb)
+      for (const s of pt.modelSlices) {
+        assert.equal(s.weightsVramMb + s.kvCacheVramMb, s.allocatedVramMb)
+      }
+    }
+
+    // Acknowledge the active VRAM >90% alert via REST API
+    const ackVramRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-alerts/acknowledge`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alertId: vramOverloadBody.activeVramOverloadAlert?.alertId }),
+    })
+    assert.equal(ackVramRes.status, 200)
+    const ackVramBody = (await ackVramRes.json()) as {
+      vramOverloadActive: boolean
+      activeVramOverloadAlert: unknown
+      recentVramOverloadAlerts: Array<{ alertId: string; acknowledged: boolean }>
+    }
+    assert.equal(ackVramBody.vramOverloadActive, false)
+    assert.equal(ackVramBody.activeVramOverloadAlert, null)
+    assert.equal(ackVramBody.recentVramOverloadAlerts[0]?.acknowledged, true)
+
+    // Verify MCP tool dojo_hardware_resource_monitor operations: 'vram_overload_90' & 'acknowledge_vram_alert'
+    const mcpVramOverloadRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: { operation: 'vram_overload_90' },
+      }),
+    })
+    assert.equal(mcpVramOverloadRes.status, 200)
+    const mcpVramOverloadBody = (await mcpVramOverloadRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpVramOverloadBody.isError, false)
+    const mcpVramOverloadParsed = JSON.parse(mcpVramOverloadBody.output) as {
+      vramOverloadActive?: boolean
+      currentSnapshot?: { gpuVramUtilizationPct?: number }
+      activeVramOverloadAlert?: { alertId?: string }
+    }
+    assert.equal(mcpVramOverloadParsed.vramOverloadActive, true)
+    assert.ok((mcpVramOverloadParsed.currentSnapshot?.gpuVramUtilizationPct ?? 0) > 90)
+
+    const mcpAckVramRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: {
+          operation: 'acknowledge_vram_alert',
+          alertId: mcpVramOverloadParsed.activeVramOverloadAlert?.alertId,
+        },
+      }),
+    })
+    assert.equal(mcpAckVramRes.status, 200)
+    const mcpAckVramBody = (await mcpAckVramRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpAckVramBody.isError, false)
+    const mcpAckVramParsed = JSON.parse(mcpAckVramBody.output) as {
+      vramOverloadActive?: boolean
+    }
+    assert.equal(mcpAckVramParsed.vramOverloadActive, false)
+
+    // Recover VRAM back to nominal baseline via compact_memory
+    const recoverCompactRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'compact_memory' }),
+    })
+    assert.equal(recoverCompactRes.status, 200)
+
+    // Static UI & strict hygiene verification across Audio Synthesizer, Global VRAM Alert Banner, App Shell & Dojo Panel
+    const gpuAudioSrc = await readFile('src/lib/gpuAlertAudio.ts', 'utf8')
+    const vramBannerSrc = await readFile(
+      'src/components/DojoVramOverloadRealtimeAlertBanner.tsx',
+      'utf8',
+    )
+    const appShell70nSrc = await readFile('src/App.tsx', 'utf8')
+
+    assert.ok(gpuAudioSrc.includes('playDojoVramOverloadChime'))
+    assert.ok(gpuAudioSrc.includes('lastVramChimePlayedAtMs'))
+    assert.ok(gpuAudioSrc.includes('lastVramChimedAlertId'))
+
+    assert.ok(vramBannerSrc.includes('DojoVramOverloadRealtimeAlertBanner'))
+    assert.ok(vramBannerSrc.includes('playDojoVramOverloadChime'))
+    assert.ok(vramBannerSrc.includes('/api/dojo/hardware-monitor/vram-alerts/acknowledge'))
+    assert.ok(vramBannerSrc.includes('role="alert"'))
+    assert.ok(vramBannerSrc.includes('aria-live="assertive"'))
+    assert.ok(!vramBannerSrc.includes('style={{'))
+    assert.ok(!vramBannerSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!vramBannerSrc.includes('border-l-4'))
+
+    assert.ok(appShell70nSrc.includes('DojoVramOverloadRealtimeAlertBanner'))
+    assert.ok(appShell70nSrc.includes('dojo_vram_overload_alert'))
+    assert.ok(appShell70nSrc.includes('dojo_vram_overload_acknowledged'))
+
+    assert.ok(dojoHwPanel70jSrc.includes('DojoAnimatedVramModelAllocationChartSection'))
+    assert.ok(dojoHwPanel70jSrc.includes('playDojoVramOverloadChime'))
+    assert.ok(dojoHwPanel70jSrc.includes('vram_overload_90'))
+    assert.ok(dojoHwPanel70jSrc.includes('/api/dojo/hardware-monitor/vram-alerts/acknowledge'))
+    assert.ok(dojoHwPanel70jSrc.includes('.stack<VramStackTabularRow, string>()'))
+    assert.ok(dojoHwPanel70jSrc.includes('ALARM VRAM >'))
+    assert.ok(dojoHwPanel70jSrc.includes('Tylko Aktywne Modele'))
+    assert.ok(dojoHwPanel70jSrc.includes('Animacja VRAM Modele (6)'))
+
+    // 70o. Dojo VRAM Threshold Breach History View with Model-Instance Filtering (`DojoVramBreachHistoryView` + `GET /api/dojo/hardware-monitor/vram-alerts/history` + MCP `vram_breach_history`)
+    const unauthVramHistRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-alerts/history`)
+    assert.equal(unauthVramHistRes.status, 401)
+
+    const badScopeVramHistRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?matchScope=invalid_scope`,
+      { headers: adminHeaders },
+    )
+    assert.equal(badScopeVramHistRes.status, 400)
+
+    const badStatusVramHistRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?status=bogus`,
+      { headers: adminHeaders },
+    )
+    assert.equal(badStatusVramHistRes.status, 400)
+
+    // Trigger two distinct >90% VRAM breaches attributed to two different model instances
+    const targetInstA = 'vram_inst_gemma_3_12b_guardrail'
+    const targetInstB = 'vram_inst_gemini_embedding_2_rag'
+
+    const breachARes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'vram_overload_90', targetInstanceId: targetInstA }),
+    })
+    assert.equal(breachARes.status, 200)
+    const breachABody = (await breachARes.json()) as {
+      vramOverloadActive: boolean
+      activeVramOverloadAlert: {
+        alertId: string
+        topInstanceId?: string
+        topModelId: string
+        gpuVramUsedMb: number
+        gpuVramTotalMb: number
+        vramUtilizationPct: number
+        thresholdPct: number
+        exceededByMb?: number
+        modelInstances?: Array<{
+          instanceId: string
+          allocatedVramMb: number
+          weightsVramMb: number
+          kvCacheVramMb: number
+        }>
+      } | null
+    }
+    assert.equal(breachABody.vramOverloadActive, true)
+    assert.ok(breachABody.activeVramOverloadAlert)
+    assert.equal(breachABody.activeVramOverloadAlert?.topInstanceId, targetInstA)
+    const breachAId = breachABody.activeVramOverloadAlert!.alertId
+
+    const breachBRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'vram_overload_90', targetInstanceId: targetInstB }),
+    })
+    assert.equal(breachBRes.status, 200)
+    const breachBBody = (await breachBRes.json()) as {
+      vramOverloadActive: boolean
+      activeVramOverloadAlert: {
+        alertId: string
+        topInstanceId?: string
+        topModelId: string
+      } | null
+    }
+    assert.equal(breachBBody.vramOverloadActive, true)
+    assert.ok(breachBBody.activeVramOverloadAlert)
+    assert.equal(breachBBody.activeVramOverloadAlert?.topInstanceId, targetInstB)
+    const breachBId = breachBBody.activeVramOverloadAlert!.alertId
+    assert.notEqual(breachAId, breachBId)
+
+    // Query full VRAM breach history and verify integer VRAM conservation across per-instance snapshots
+    const fullVramHistRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?limit=60`,
+      { headers: adminHeaders },
+    )
+    assert.equal(fullVramHistRes.status, 200)
+    assert.equal(fullVramHistRes.headers.get('cache-control'), 'no-store')
+    const fullVramHistBody = (await fullVramHistRes.json()) as {
+      currentThresholdPct: number
+      gpuVramTotalMb: number
+      availableModelInstances: Array<{
+        instanceId: string
+        modelId: string
+        primaryCulpritCount: number
+        totalBreachParticipations: number
+      }>
+      summary: {
+        totalStoredBreaches: number
+        filteredBreachesCount: number
+        unacknowledgedCount: number
+        acknowledgedCount: number
+        peakVramUtilizationPct: number
+      }
+      events: Array<{
+        alertId: string
+        topInstanceId?: string
+        gpuVramUsedMb: number
+        vramUtilizationPct: number
+        thresholdPct: number
+        acknowledged: boolean
+        modelInstances?: Array<{
+          instanceId: string
+          allocatedVramMb: number
+          weightsVramMb: number
+          kvCacheVramMb: number
+        }>
+      }>
+    }
+    assert.ok(fullVramHistBody.summary.totalStoredBreaches >= 2)
+    assert.ok(fullVramHistBody.availableModelInstances.some((f) => f.instanceId === targetInstA && f.primaryCulpritCount >= 1))
+    assert.ok(fullVramHistBody.availableModelInstances.some((f) => f.instanceId === targetInstB && f.primaryCulpritCount >= 1))
+
+    for (const evt of fullVramHistBody.events) {
+      assert.ok(evt.vramUtilizationPct > evt.thresholdPct)
+      if (Array.isArray(evt.modelInstances) && evt.modelInstances.length > 0) {
+        const sumAllocated = evt.modelInstances.reduce((acc, m) => acc + m.allocatedVramMb, 0)
+        assert.equal(sumAllocated, evt.gpuVramUsedMb)
+        for (const inst of evt.modelInstances) {
+          assert.equal(inst.weightsVramMb + inst.kvCacheVramMb, inst.allocatedVramMb)
+        }
+      }
+    }
+
+    // Filter by targetInstA with matchScope=primary_culprit
+    const filterInstARes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?instanceId=${encodeURIComponent(targetInstA)}&matchScope=primary_culprit`,
+      { headers: adminHeaders },
+    )
+    assert.equal(filterInstARes.status, 200)
+    const filterInstABody = (await filterInstARes.json()) as typeof fullVramHistBody
+    assert.ok(filterInstABody.events.length >= 1)
+    assert.ok(filterInstABody.events.some((e) => e.alertId === breachAId))
+    assert.ok(filterInstABody.events.every((e) => e.topInstanceId === targetInstA))
+
+    // Filter by targetInstB with matchScope=primary_culprit
+    const filterInstBRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?instanceId=${encodeURIComponent(targetInstB)}&matchScope=primary_culprit`,
+      { headers: adminHeaders },
+    )
+    assert.equal(filterInstBRes.status, 200)
+    const filterInstBBody = (await filterInstBRes.json()) as typeof fullVramHistBody
+    assert.ok(filterInstBBody.events.length >= 1)
+    assert.ok(filterInstBBody.events.some((e) => e.alertId === breachBId))
+    assert.ok(filterInstBBody.events.every((e) => e.topInstanceId === targetInstB))
+
+    // Filter by targetInstA with matchScope=participating (includes both breachA and breachB)
+    const filterParticipatingRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?instanceId=${encodeURIComponent(targetInstA)}&matchScope=participating`,
+      { headers: adminHeaders },
+    )
+    assert.equal(filterParticipatingRes.status, 200)
+    const filterParticipatingBody = (await filterParticipatingRes.json()) as typeof fullVramHistBody
+    assert.ok(filterParticipatingBody.events.length > filterInstABody.events.length)
+    assert.ok(filterParticipatingBody.events.some((e) => e.alertId === breachAId))
+    assert.ok(filterParticipatingBody.events.some((e) => e.alertId === breachBId))
+
+    // Acknowledge ONLY breachAId via acknowledgeScope='single', leaving breachBId active
+    const singleAckRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-alerts/acknowledge`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alertId: breachAId, acknowledgeScope: 'single' }),
+    })
+    assert.equal(singleAckRes.status, 200)
+
+    const activeOnlyRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-alerts/history?status=active`,
+      { headers: adminHeaders },
+    )
+    assert.equal(activeOnlyRes.status, 200)
+    const activeOnlyBody = (await activeOnlyRes.json()) as typeof fullVramHistBody
+    assert.ok(!activeOnlyBody.events.some((e) => e.alertId === breachAId))
+    assert.ok(activeOnlyBody.events.some((e) => e.alertId === breachBId))
+
+    // Verify MCP tool operation='vram_breach_history' with instanceId filter (no Context Guard 24k spill)
+    const mcpVramHistRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: {
+          operation: 'vram_breach_history',
+          instanceId: targetInstA,
+          matchScope: 'primary_culprit',
+        },
+      }),
+    })
+    assert.equal(mcpVramHistRes.status, 200)
+    const mcpVramHistBody = (await mcpVramHistRes.json()) as { isError: boolean; output: string }
+    assert.equal(mcpVramHistBody.isError, false)
+    const mcpVramHistParsed = JSON.parse(mcpVramHistBody.output) as {
+      events: Array<{ alertId: string; topInstanceId?: string }>
+    }
+    assert.ok(mcpVramHistParsed.events.some((e) => e.alertId === breachAId))
+    assert.ok(mcpVramHistParsed.events.every((e) => e.topInstanceId === targetInstA))
+
+    // Acknowledge all remaining active VRAM alerts & recover VRAM via compact_memory
+    const ackAllVramRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-alerts/acknowledge`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledgeScope: 'all' }),
+    })
+    assert.equal(ackAllVramRes.status, 200)
+
+    const recoverVram70oRes = await fetch(`${base}/api/dojo/hardware-monitor/sample`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'compact_memory' }),
+    })
+    assert.equal(recoverVram70oRes.status, 200)
+
+    // Static UI & strict hygiene verification on DojoVramBreachHistoryView, DojoRealtimeHardwareMonitorPanel & DojoRunsView
+    const vramBreachHistorySrc = await readFile(
+      'src/components/DojoVramBreachHistoryView.tsx',
+      'utf8',
+    )
+    const dojoHwPanel70oSrc = await readFile(
+      'src/components/DojoRealtimeHardwareMonitorPanel.tsx',
+      'utf8',
+    )
+    const dojoRunsView70oSrc = await readFile('src/views/DojoRunsView.tsx', 'utf8')
+
+    assert.ok(vramBreachHistorySrc.includes('DojoVramBreachHistoryView'))
+    assert.ok(vramBreachHistorySrc.includes('vram-breach-instance-filter'))
+    assert.ok(vramBreachHistorySrc.includes('/api/dojo/hardware-monitor/vram-alerts/history'))
+    assert.ok(vramBreachHistorySrc.includes('primary_culprit'))
+    assert.ok(vramBreachHistorySrc.includes('participating'))
+    assert.ok(!vramBreachHistorySrc.includes('style={{'))
+    assert.ok(!vramBreachHistorySrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!vramBreachHistorySrc.includes('border-l-4'))
+
+    assert.ok(dojoHwPanel70oSrc.includes('DojoVramBreachHistoryView'))
+    assert.ok(dojoHwPanel70oSrc.includes('Historia przekroczeń tej instancji'))
+    assert.ok(dojoRunsView70oSrc.includes('DojoVramBreachHistoryView'))
+    assert.ok(dojoRunsView70oSrc.includes('Historia Przekroczeń VRAM'))
+
+    // 70p. Dojo Historical VRAM Usage Trend Line Chart with Time-Range Selection (`DojoVramUsageTrendChart` + `GET /api/dojo/hardware-monitor/vram-trend?range=15m|1h|6h|24h` + MCP `vram_trend`)
+    const unauthVramTrendRes = await fetch(`${base}/api/dojo/hardware-monitor/vram-trend?range=1h`)
+    assert.equal(unauthVramTrendRes.status, 401)
+
+    const invalidVramTrendRes = await fetch(
+      `${base}/api/dojo/hardware-monitor/vram-trend?range=7d`,
+      { headers: adminHeaders },
+    )
+    assert.equal(invalidVramTrendRes.status, 400)
+
+    const expectedIntervals: Record<'15m' | '1h' | '6h' | '24h', number> = {
+      '15m': 0.625,
+      '1h': 2.5,
+      '6h': 15,
+      '24h': 60,
+    }
+    for (const rng of ['15m', '1h', '6h', '24h'] as const) {
+      const vtRes = await fetch(
+        `${base}/api/dojo/hardware-monitor/vram-trend?range=${rng}`,
+        { headers: adminHeaders },
+      )
+      assert.equal(vtRes.status, 200)
+      assert.equal(vtRes.headers.get('cache-control'), 'no-store')
+      const vtBody = (await vtRes.json()) as {
+        range: string
+        bucketIntervalMinutes: number
+        gpuVramTotalMb: number
+        vramCriticalThresholdPct: number
+        summary: {
+          avgVramPct: number
+          p95VramPct: number
+          peakVramPct: number
+          minVramPct: number
+          avgVramUsedMb: number
+          peakVramUsedMb: number
+          avgWeightsVramMb: number
+          avgKvCacheVramMb: number
+          totalBucketsCount: number
+        }
+        buckets: Array<{
+          bucketIndex: number
+          relativeLabel: string
+          avgVramPct: number
+          p95VramPct: number
+          peakVramPct: number
+          vramUsedMb: number
+          peakVramUsedMb: number
+          weightsVramMb: number
+          kvCacheVramMb: number
+          exceededCriticalThreshold: boolean
+        }>
+      }
+      assert.equal(vtBody.range, rng)
+      assert.equal(vtBody.bucketIntervalMinutes, expectedIntervals[rng])
+      assert.equal(vtBody.buckets.length, 25)
+      assert.equal(vtBody.summary.totalBucketsCount, 25)
+      assert.equal(vtBody.buckets[24]?.relativeLabel, 'Teraz')
+      assert.ok(vtBody.gpuVramTotalMb >= 4096)
+      assert.ok(vtBody.summary.peakVramPct >= vtBody.summary.avgVramPct)
+      for (const b of vtBody.buckets) {
+        assert.ok(b.avgVramPct >= 0 && b.avgVramPct <= 100)
+        assert.ok(b.peakVramPct >= b.avgVramPct)
+        assert.equal(b.weightsVramMb + b.kvCacheVramMb, b.vramUsedMb)
+      }
+    }
+
+    // Verify MCP tool operation='vram_trend' with vramTrendRange='6h'
+    const mcpVramTrendRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'dojo_hardware_resource_monitor',
+        args: {
+          operation: 'vram_trend',
+          vramTrendRange: '6h',
+        },
+      }),
+    })
+    assert.equal(mcpVramTrendRes.status, 200)
+    const mcpVramTrendBody = (await mcpVramTrendRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(mcpVramTrendBody.isError, false)
+    const mcpVramTrendParsed = JSON.parse(mcpVramTrendBody.output) as {
+      range: string
+      buckets: Array<{ relativeLabel: string }>
+    }
+    assert.equal(mcpVramTrendParsed.range, '6h')
+    assert.equal(mcpVramTrendParsed.buckets.length, 25)
+    assert.equal(mcpVramTrendParsed.buckets[24]?.relativeLabel, 'Teraz')
+
+    // Static UI & strict hygiene verification on DojoVramUsageTrendChart & integrations
+    const vramTrendChartSrc = await readFile(
+      'src/components/DojoVramUsageTrendChart.tsx',
+      'utf8',
+    )
+    const dojoHwPanel70pSrc = await readFile(
+      'src/components/DojoRealtimeHardwareMonitorPanel.tsx',
+      'utf8',
+    )
+    const dojoRunsView70pSrc = await readFile('src/views/DojoRunsView.tsx', 'utf8')
+
+    assert.ok(vramTrendChartSrc.includes('DojoVramUsageTrendChart'))
+    assert.ok(vramTrendChartSrc.includes('/api/dojo/hardware-monitor/vram-trend'))
+    assert.ok(vramTrendChartSrc.includes('dojo-vram-trend-range-selector'))
+    assert.ok(vramTrendChartSrc.includes("'15m'"))
+    assert.ok(vramTrendChartSrc.includes("'1h'"))
+    assert.ok(vramTrendChartSrc.includes("'6h'"))
+    assert.ok(vramTrendChartSrc.includes("'24h'"))
+    assert.ok(!vramTrendChartSrc.includes('style={{'))
+    assert.ok(!vramTrendChartSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!vramTrendChartSrc.includes('border-l-4'))
+
+    assert.ok(dojoHwPanel70pSrc.includes('DojoVramUsageTrendChart'))
+    assert.ok(dojoHwPanel70pSrc.includes('Trend VRAM (7)'))
+    assert.ok(dojoRunsView70pSrc.includes('DojoVramUsageTrendChart'))
+
+    // 70q. All-in-One MCP 2.0 Upgrade: /.well-known/mcp.json, BM25F tool_search v2, Super-Gateway Batch Piping, Code Mode mcp.parallel + Scratchpad, Transactional Autopilot Rollback & Seal
+    const parseStreamableMcpRpc = (rawBody: string): {
+      result?: {
+        isError?: boolean
+        content?: Array<{ type: string; text?: string }>
+        structuredContent?: Record<string, unknown>
+      }
+      error?: { code: number; message: string }
+    } => {
+      const trimmed = rawBody.trim()
+      if (trimmed.startsWith('{')) {
+        return JSON.parse(trimmed)
+      }
+      const dataLines = trimmed
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice('data:'.length).trim())
+        .filter(Boolean)
+      for (let i = dataLines.length - 1; i >= 0; i -= 1) {
+        const parsed = JSON.parse(dataLines[i]!) as { result?: unknown; error?: unknown }
+        if (parsed.result !== undefined || parsed.error !== undefined) {
+          return parsed as ReturnType<typeof parseStreamableMcpRpc>
+        }
+      }
+      throw new Error(`Unable to parse MCP JSON-RPC response from: ${rawBody.slice(0, 300)}`)
+    }
+
+    // 1) /.well-known/mcp.json Discovery Manifest + SHA-256 ETag / 304 Not Modified
+    const wellKnownRes = await fetch(`${base}/.well-known/mcp.json`)
+    assert.equal(wellKnownRes.status, 200)
+    const wellKnownEtag = wellKnownRes.headers.get('etag')
+    assert.ok(wellKnownEtag && wellKnownEtag.startsWith('"sha256-'), 'Expected SHA-256 ETag on /.well-known/mcp.json')
+    const wellKnownJson = (await wellKnownRes.json()) as {
+      schemaVersion: string
+      ttlMs: number
+      catalogSummary: { gatewayToolsCount: number; gatewaySchemaTokensPerTurn: number }
+      capabilities: Record<string, boolean>
+      profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+    }
+    assert.equal(wellKnownJson.schemaVersion, 'mcp.discovery.2026-07-28')
+    assert.equal(wellKnownJson.ttlMs, 60_000)
+    assert.equal(wellKnownJson.catalogSummary.gatewayToolsCount, 3)
+    assert.equal(wellKnownJson.catalogSummary.gatewaySchemaTokensPerTurn, 195)
+    assert.equal(wellKnownJson.capabilities.semanticToolSearchBm25f, true)
+    assert.equal(wellKnownJson.capabilities.declarativeBatchPiping, true)
+    assert.equal(wellKnownJson.capabilities.codeModeParallelFanOut, true)
+    assert.equal(wellKnownJson.capabilities.codeModeSessionScratchpad, true)
+    assert.equal(wellKnownJson.capabilities.transactionalWorkspaceRollback, true)
+    const codingManifestProfile = wellKnownJson.profiles.find((p) => p.id === 'coding')
+    assert.ok(codingManifestProfile && codingManifestProfile.toolCount <= 40 && codingManifestProfile.cursorCompatible)
+
+    const wellKnown304Res = await fetch(`${base}/.well-known/mcp.json`, {
+      headers: { 'If-None-Match': wellKnownEtag! },
+    })
+    assert.equal(wellKnown304Res.status, 304)
+
+    // 2) Multi-word EN & PL BM25F tool_search v2 over live /mcp?profile=gateway
+    const gwSearchEnRes = await fetch(`${base}/mcp?profile=gateway&session=suite70q_gw`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7071,
+        method: 'tools/call',
+        params: {
+          name: 'tool_search',
+          arguments: {
+            query: 'rollback file transaction snapshot workspace',
+            limit: 6,
+          },
+        },
+      }),
+    })
+    assert.equal(gwSearchEnRes.status, 200)
+    assert.equal(gwSearchEnRes.headers.get('x-mcp-tool-count'), '3')
+    const gwSearchEnRpc = parseStreamableMcpRpc(await gwSearchEnRes.text())
+    assert.equal(gwSearchEnRpc.result?.isError ?? false, false)
+    const gwSearchEnStructured = gwSearchEnRpc.result?.structuredContent as {
+      ttlMs: number
+      returned: number
+      matches: Array<{
+        tool: string
+        annotations: { readOnlyHint: boolean; destructiveHint: boolean }
+        matchedTerms: string[]
+        gatewayDispatchHint: string
+      }>
+    }
+    assert.ok(gwSearchEnStructured, 'tool_search v2 must emit structuredContent')
+    assert.equal(gwSearchEnStructured.ttlMs, 60_000)
+    assert.ok(gwSearchEnStructured.returned >= 1)
+    assert.ok(
+      gwSearchEnStructured.matches.some(
+        (m) => m.tool === 'mcp_booster_tx_rollback' || m.tool === 'mcp_autopilot_pipeline_run',
+      ),
+      `Expected transactional rollback tool in top matches, got: ${gwSearchEnStructured.matches.map((m) => m.tool).join(', ')}`,
+    )
+
+    const gwSearchPlVramRes = await fetch(`${base}/mcp?profile=gateway&session=suite70q_gw`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7072,
+        method: 'tools/call',
+        params: {
+          name: 'tool_search',
+          arguments: {
+            query: 'trend historycznego zużycia pamięci vram gpu',
+            excludeDestructive: true,
+            limit: 6,
+          },
+        },
+      }),
+    })
+    assert.equal(gwSearchPlVramRes.status, 200)
+    const gwSearchPlVramStructured = parseStreamableMcpRpc(await gwSearchPlVramRes.text()).result
+      ?.structuredContent as {
+      matches: Array<{
+        tool: string
+        annotations: { readOnlyHint: boolean; destructiveHint: boolean }
+      }>
+    }
+    assert.ok(gwSearchPlVramStructured.matches.length >= 1)
+    assert.ok(gwSearchPlVramStructured.matches.some((m) => m.tool === 'dojo_hardware_resource_monitor'))
+    assert.ok(gwSearchPlVramStructured.matches.every((m) => m.annotations.destructiveHint === false))
+
+    const gwSearchPlRoRes = await fetch(`${base}/mcp?profile=gateway&session=suite70q_gw`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 70721,
+        method: 'tools/call',
+        params: {
+          name: 'tool_search',
+          arguments: {
+            query: 'zapytanie sql oraz schemat tabeli w bazie sqlite',
+            onlyReadOnly: true,
+            excludeDestructive: true,
+            limit: 6,
+          },
+        },
+      }),
+    })
+    assert.equal(gwSearchPlRoRes.status, 200)
+    const gwSearchPlStructured = parseStreamableMcpRpc(await gwSearchPlRoRes.text()).result
+      ?.structuredContent as {
+      matches: Array<{
+        tool: string
+        annotations: { readOnlyHint: boolean; destructiveHint: boolean }
+      }>
+    }
+    assert.ok(gwSearchPlStructured.matches.length >= 1)
+    assert.ok(
+      gwSearchPlStructured.matches.some((m) => m.tool === 'db_query' || m.tool === 'db_schema'),
+    )
+    assert.ok(
+      gwSearchPlStructured.matches.every(
+        (m) => m.annotations.readOnlyHint === true && m.annotations.destructiveHint === false,
+      ),
+      'onlyReadOnly + excludeDestructive must strictly filter tool_search results',
+    )
+
+    // 3) Super-Gateway v2 tool_dispatch declarative batch pipeline with $steps.<id>.<dotPath> output piping
+    const gwBatchRes = await fetch(`${base}/mcp?profile=gateway&session=suite70q_gw`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7073,
+        method: 'tools/call',
+        params: {
+          name: 'tool_dispatch',
+          arguments: {
+            parallelReadOnly: true,
+            stopOnError: true,
+            batch: [
+              {
+                id: 'seedMem',
+                tool: 'memory_set',
+                args: {
+                  key: 'autopilot/suite70q-piped-fact',
+                  value: 'Deterministyczny potok DAG Super-Gateway v2 działa w 1 wywołaniu.',
+                  tags: ['autopilot', 'suite70q'],
+                },
+              },
+              {
+                id: 'readPiped',
+                tool: 'memory_get',
+                args: {
+                  key: '$steps.seedMem.record.key',
+                },
+              },
+            ],
+          },
+        },
+      }),
+    })
+    assert.equal(gwBatchRes.status, 200)
+    const gwBatchRpc = parseStreamableMcpRpc(await gwBatchRes.text())
+    assert.equal(gwBatchRpc.result?.isError ?? false, false)
+    const gwBatchStructured = gwBatchRpc.result?.structuredContent as {
+      mode: string
+      ok: boolean
+      succeededSteps: number
+      wavesExecuted: number
+      steps: Array<{ id: string; ok: boolean; data: Record<string, unknown> }>
+    }
+    assert.equal(gwBatchStructured.mode, 'batch')
+    assert.equal(gwBatchStructured.ok, true)
+    assert.equal(gwBatchStructured.succeededSteps, 2)
+    assert.equal(gwBatchStructured.wavesExecuted, 2)
+    const pipedReadText = JSON.stringify(gwBatchStructured.steps[1]?.data ?? {})
+    assert.ok(pipedReadText.includes('Deterministyczny potok DAG Super-Gateway v2'))
+
+    // 4) Code Mode 2.0: mcp.parallel fan-out + cross-turn session-scoped mcp.scratchpad
+    const cmTurn1Res = await fetch(`${base}/mcp?profile=gateway&session=suite70q_scratchpad_sess`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7074,
+        method: 'tools/call',
+        params: {
+          name: 'code_mode_exec',
+          arguments: {
+            code: `
+              const hits = mcp.search('verify goal completion', { onlyReadOnly: true, limit: 3 });
+              const [memItem, goalList] = await mcp.parallel([
+                { tool: 'memory_get', args: { key: 'autopilot/suite70q-piped-fact' } },
+                { tool: 'goal_list', args: {} }
+              ], { concurrency: 2 });
+              mcp.scratchpad.set('audit_capsule', {
+                topHit: hits.matches[0]?.tool ?? null,
+                memOk: Boolean(memItem),
+                goalsSeen: Array.isArray(goalList?.goals) ? goalList.goals.length : 0
+              });
+              return { savedKeys: mcp.scratchpad.list(), topHit: hits.matches[0]?.tool ?? null };
+            `,
+          },
+        },
+      }),
+    })
+    assert.equal(cmTurn1Res.status, 200)
+    const cmTurn1Rpc = parseStreamableMcpRpc(await cmTurn1Res.text())
+    assert.equal(cmTurn1Rpc.result?.isError ?? false, false)
+    const cmTurn1Structured = cmTurn1Rpc.result?.structuredContent as {
+      ok: boolean
+      callsCount: number
+      scratchpadKeys: number
+      result: { savedKeys: Array<{ key: string; bytes: number }>; topHit: string | null }
+    }
+    assert.equal(cmTurn1Structured.ok, true)
+    assert.equal(cmTurn1Structured.callsCount, 2)
+    assert.equal(cmTurn1Structured.scratchpadKeys, 1)
+    assert.ok(cmTurn1Structured.result.savedKeys.some((e) => e.key === 'audit_capsule'))
+
+    const cmTurn2Res = await fetch(`${base}/mcp?profile=gateway&session=suite70q_scratchpad_sess`, {
+      method: 'POST',
+      headers: {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 7075,
+        method: 'tools/call',
+        params: {
+          name: 'code_mode_exec',
+          arguments: {
+            code: `
+              const capsule = mcp.scratchpad.get('audit_capsule');
+              return { recoveredFromScratchpad: capsule };
+            `,
+          },
+        },
+      }),
+    })
+    assert.equal(cmTurn2Res.status, 200)
+    const cmTurn2Structured = parseStreamableMcpRpc(await cmTurn2Res.text()).result
+      ?.structuredContent as {
+      ok: boolean
+      callsCount: number
+      result: { recoveredFromScratchpad: { memOk: boolean; topHit: string | null } }
+    }
+    assert.equal(cmTurn2Structured.ok, true)
+    assert.equal(cmTurn2Structured.callsCount, 0)
+    assert.equal(cmTurn2Structured.result.recoveredFromScratchpad.memOk, true)
+
+    // 5) Transactional Autopilot Pipeline with Atomic SHA-256 Workspace File Rollback + Verify & Seal
+    const txRollbackRelPath = 'suite70q-autopilot-ephemeral-rollback.txt'
+    const txPipelineFailRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_autopilot_pipeline_run',
+        args: {
+          label: 'suite70q-atomic-rollback-verify',
+          atomicWorkspacePaths: [txRollbackRelPath],
+          stopOnError: true,
+          steps: [
+            {
+              id: 'mutateFile',
+              tool: 'fs_write',
+              args: {
+                path: txRollbackRelPath,
+                content: 'UNCOMMITTED_MUTATION_MUST_BE_ROLLED_BACK',
+              },
+            },
+            {
+              id: 'failingStep',
+              tool: 'fs_read',
+              args: {
+                path: 'non-existent-file-triggering-rollback-70q.txt',
+              },
+            },
+          ],
+        },
+        bypassApprovalGate: true,
+      }),
+    })
+    assert.equal(txPipelineFailRes.status, 200)
+    const txPipelineFailBody = (await txPipelineFailRes.json()) as {
+      isError: boolean
+      output: string
+    }
+    assert.equal(txPipelineFailBody.isError, true)
+    const txPipelineFailReport = JSON.parse(txPipelineFailBody.output) as {
+      ok: boolean
+      transaction: {
+        enabled: boolean
+        status: string
+        deletedNewFiles: string[]
+      }
+    }
+    assert.equal(txPipelineFailReport.ok, false)
+    assert.equal(txPipelineFailReport.transaction.enabled, true)
+    assert.equal(txPipelineFailReport.transaction.status, 'rolled_back')
+    assert.ok(txPipelineFailReport.transaction.deletedNewFiles.includes(txRollbackRelPath))
+
+    // Confirm the rolled-back file does NOT exist in workspace
+    const verifyRolledBackRead = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'fs_read',
+        args: { path: txRollbackRelPath },
+      }),
+    })
+    const verifyRolledBackReadBody = (await verifyRolledBackRead.json()) as { isError: boolean }
+    assert.equal(verifyRolledBackReadBody.isError, true, 'Rolled-back new file must be removed from disk')
+
+    // Commit a valid file via mcp_autopilot_pipeline_run and seal it via mcp_autopilot_verify_and_seal
+    const sealedRelPath = 'suite70q-autopilot-verified.ts'
+    const txPipelineOkRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_autopilot_pipeline_run',
+        args: {
+          label: 'suite70q-atomic-commit',
+          atomicWorkspacePaths: [sealedRelPath],
+          steps: [
+            {
+              id: 'writeCleanModule',
+              tool: 'fs_write',
+              args: {
+                path: sealedRelPath,
+                content: 'export const AUTOPILOT_2_READY = true;\n',
+              },
+            },
+          ],
+        },
+        bypassApprovalGate: true,
+      }),
+    })
+    assert.equal(txPipelineOkRes.status, 200)
+    const txPipelineOkReport = JSON.parse(
+      ((await txPipelineOkRes.json()) as { output: string }).output,
+    ) as { ok: boolean; transaction: { status: string } }
+    assert.equal(txPipelineOkReport.ok, true)
+    assert.equal(txPipelineOkReport.transaction.status, 'committed')
+
+    const sealRes = await fetch(`${base}/api/tools/invoke`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: 'mcp_autopilot_verify_and_seal',
+        args: {
+          changedPaths: [sealedRelPath],
+          summary:
+            'Zweryfikowano architekturę All-in-One MCP 2.0: BM25F tool_search v2, potoki DAG Super-Gateway i atomowy rollback SHA-256.',
+          memoryKey: 'autopilot/verified/suite70q-all-in-one',
+          vaultSlug: 'suite70q-all-in-one-mcp-architecture',
+          tags: ['mcp-2026', 'autopilot', 'verified'],
+        },
+      }),
+    })
+    assert.equal(sealRes.status, 200)
+    const sealBody = (await sealRes.json()) as { isError: boolean; output: string }
+    assert.equal(sealBody.isError, false)
+    const sealReport = JSON.parse(sealBody.output) as {
+      ok: boolean
+      verdict: string
+      receiptSha256: string
+      sealedArtifacts: {
+        memoryKey: string | null
+        vaultSlug: string | null
+        vaultContentSha256: string | null
+      }
+    }
+    assert.equal(sealReport.ok, true)
+    assert.equal(sealReport.verdict, 'VERIFIED_AND_SEALED')
+    assert.equal(sealReport.receiptSha256.length, 64)
+    assert.equal(sealReport.sealedArtifacts.memoryKey, 'autopilot/verified/suite70q-all-in-one')
+    assert.equal(sealReport.sealedArtifacts.vaultSlug, 'suite70q-all-in-one-mcp-architecture')
+    assert.equal(sealReport.sealedArtifacts.vaultContentSha256?.length, 64)
+
+    // 6) REST /api/mcp/all-in-one/* Auth, Validation, Empirical Benchmark & Auto-Heal
+    const unauthReadinessRes = await fetch(`${base}/api/mcp/all-in-one/readiness`)
+    assert.equal(unauthReadinessRes.status, 401)
+
+    const invalidSearchRes = await fetch(`${base}/api/mcp/all-in-one/search`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: '' }),
+    })
+    assert.equal(invalidSearchRes.status, 400)
+
+    const readinessRes = await fetch(`${base}/api/mcp/all-in-one/readiness`, {
+      headers: adminHeaders,
+    })
+    assert.equal(readinessRes.status, 200)
+    const readinessBody = (await readinessRes.json()) as {
+      overallScorePct: number
+      pillars: Array<{ id: string; scorePct: number }>
+      catalogStats: {
+        gatewayProfileTools: number
+        gatewaySchemaTokens: number
+        cursorCompatible: boolean
+      }
+      discoveryBenchmark: {
+        evaluatedCases: number
+        legacyRecallAt5Pct: number
+        semanticRecallAt5Pct: number
+        recallLiftPctPoints: number
+      }
+    }
+    assert.equal(readinessBody.pillars.length, 6)
+    assert.equal(readinessBody.catalogStats.gatewayProfileTools, 3)
+    assert.equal(readinessBody.catalogStats.gatewaySchemaTokens, 195)
+    assert.equal(readinessBody.catalogStats.cursorCompatible, true)
+    assert.equal(readinessBody.discoveryBenchmark.evaluatedCases, 12)
+    assert.ok(
+      readinessBody.discoveryBenchmark.semanticRecallAt5Pct >= 85 &&
+        readinessBody.discoveryBenchmark.semanticRecallAt5Pct >
+          readinessBody.discoveryBenchmark.legacyRecallAt5Pct &&
+        readinessBody.discoveryBenchmark.recallLiftPctPoints >= 50,
+      `Expected dramatic Recall@5 lift from BM25F+Intent, got semantic=${readinessBody.discoveryBenchmark.semanticRecallAt5Pct}% vs legacy=${readinessBody.discoveryBenchmark.legacyRecallAt5Pct}%`,
+    )
+
+    const briefApiRes = await fetch(`${base}/api/mcp/all-in-one/autopilot-brief`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        task: 'Zweryfikuj kontrakty bezpieczeństwa MCP i zapisz ustalenia w Knowledge Vault',
+        candidatePaths: [sealedRelPath],
+        maxTools: 5,
+      }),
+    })
+    assert.equal(briefApiRes.status, 200)
+    const briefApiBody = (await briefApiRes.json()) as {
+      brief: {
+        briefId: string
+        coldStartCallsReplaced: number
+        recommendedTools: Array<{ tool: string }>
+        pathLeaseChecks: Array<{ path: string; allowed: boolean }>
+      }
+    }
+    assert.ok(briefApiBody.brief.briefId.startsWith('apb_'))
+    assert.ok(briefApiBody.brief.coldStartCallsReplaced >= 5)
+    assert.ok(briefApiBody.brief.recommendedTools.length >= 2)
+    assert.equal(briefApiBody.brief.pathLeaseChecks[0]?.path, sealedRelPath)
+
+    const optimizeApiRes = await fetch(`${base}/api/mcp/all-in-one/autopilot-optimize`, {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoHealTopTools: 4 }),
+    })
+    assert.equal(optimizeApiRes.status, 200)
+    const optimizeApiBody = (await optimizeApiRes.json()) as {
+      catalogStats: { healedDocstringsCount: number }
+    }
+    assert.ok(optimizeApiBody.catalogStats.healedDocstringsCount >= 4)
+
+    // 7) Static UI & anti-slop hygiene verification on McpAllInOneAutopilotPanel & McpCatalogBridgeView
+    const autopilotPanelSrc = await readFile(
+      'src/components/McpAllInOneAutopilotPanel.tsx',
+      'utf8',
+    )
+    const catalogBridgeViewSrc = await readFile('src/views/McpCatalogBridgeView.tsx', 'utf8')
+    assert.ok(autopilotPanelSrc.includes('/api/mcp/all-in-one/readiness'))
+    assert.ok(autopilotPanelSrc.includes('/api/mcp/all-in-one/search'))
+    assert.ok(autopilotPanelSrc.includes('/api/mcp/all-in-one/autopilot-brief'))
+    assert.ok(autopilotPanelSrc.includes('/api/mcp/all-in-one/autopilot-optimize'))
+    assert.ok(autopilotPanelSrc.includes('tabular-nums'))
+    assert.ok(!autopilotPanelSrc.includes('style={{'))
+    assert.ok(!autopilotPanelSrc.includes('dangerouslySetInnerHTML'))
+    assert.ok(!autopilotPanelSrc.includes('border-l-4'))
+    assert.ok(catalogBridgeViewSrc.includes('McpAllInOneAutopilotPanel'))
+    assert.ok(catalogBridgeViewSrc.includes('Autopilot AI &amp; Discovery 2.0'))
+
+    // -------------------------------------------------------------------------
+    // Suite 70r: All-in-One MCP 2.1 Wave 2 (Conditional DAG when/pick/dryRun,
+    //            Structured Schema Recovery, Native MCP Resources & Prompts,
+    //            Interactive Pipeline/Verify-Seal/Scratchpad REST APIs)
+    // -------------------------------------------------------------------------
+    {
+      // 1) Discovery manifest exposes Wave 2 capabilities while preserving 3-tool gateway invariant
+      const wkWave2Res = await fetch(`${base}/.well-known/mcp.json`)
+      assert.equal(wkWave2Res.status, 200)
+      const wkWave2 = (await wkWave2Res.json()) as {
+        catalogSummary: { gatewayToolsCount: number; gatewaySchemaTokensPerTurn: number }
+        capabilities: Record<string, boolean>
+        featuredResources: string[]
+        featuredPrompts: string[]
+      }
+      assert.equal(wkWave2.catalogSummary.gatewayToolsCount, 3)
+      assert.equal(wkWave2.catalogSummary.gatewaySchemaTokensPerTurn, 195)
+      assert.equal(wkWave2.capabilities.conditionalDagBranching, true)
+      assert.equal(wkWave2.capabilities.stepOutputProjection, true)
+      assert.equal(wkWave2.capabilities.pipelineDryRunPreflight, true)
+      assert.equal(wkWave2.capabilities.structuredSchemaRecovery, true)
+      assert.equal(wkWave2.capabilities.autopilotMissionPrompt, true)
+      assert.equal(wkWave2.capabilities.nativeScratchpadResources, true)
+      assert.ok(wkWave2.featuredResources.includes('agentenv://autopilot/readiness'))
+      assert.ok(wkWave2.featuredResources.includes('agentenv://gateway/scratchpad'))
+      assert.ok(wkWave2.featuredPrompts.includes('autopilot_mission'))
+
+      // 2) tool_dispatch over /mcp?profile=gateway: dryRun, conditional when, pick projection & schema recovery
+      const wave2McpSession = `ses_wave2_${Date.now().toString(36)}`
+      const wave2McpHeaders = {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'X-MCP-Session-Id': wave2McpSession,
+      }
+
+      const dryBatchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7081,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              dryRun: true,
+              parallelReadOnly: true,
+              batch: [
+                { id: 'env', tool: 'env_overview', args: {}, pick: ['name', 'version'] },
+                { id: 'mem', tool: 'memory_list', args: { limit: 3 }, pick: ['total'] },
+                {
+                  id: 'cond',
+                  tool: 'workflow_list',
+                  args: {},
+                  when: { path: '$steps.mem.total', notEquals: -1 },
+                },
+              ],
+            },
+          },
+        }),
+      })
+      assert.equal(dryBatchRes.status, 200)
+      const dryBatchStructured = parseStreamableMcpRpc(await dryBatchRes.text()).result
+        ?.structuredContent as {
+        dryRun: boolean
+        ok: boolean
+        plannedWaves: number
+        plan: Array<{ id: string; wave: number; conditional: boolean; projectedFields: string[] }>
+      }
+      assert.equal(dryBatchStructured.dryRun, true)
+      assert.equal(dryBatchStructured.ok, true)
+      assert.equal(dryBatchStructured.plannedWaves, 2)
+      assert.equal(dryBatchStructured.plan.find((p) => p.id === 'cond')?.conditional, true)
+      assert.deepEqual(dryBatchStructured.plan.find((p) => p.id === 'env')?.projectedFields, [
+        'name',
+        'version',
+      ])
+
+      const liveCondBatchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7082,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              parallelReadOnly: true,
+              batch: [
+                { id: 'probe', tool: 'env_overview', args: {}, pick: ['name'] },
+                {
+                  id: 'shouldSkip',
+                  tool: 'memory_list',
+                  args: { limit: 2 },
+                  when: { path: '$steps.probe.name', equals: '__IMPOSSIBLE_NAME__' },
+                },
+                {
+                  id: 'shouldRun',
+                  tool: 'memory_list',
+                  args: { limit: 2 },
+                  when: { path: '$steps.probe.name', exists: true },
+                  pick: ['total'],
+                },
+              ],
+            },
+          },
+        }),
+      })
+      assert.equal(liveCondBatchRes.status, 200)
+      const liveCondStructured = parseStreamableMcpRpc(await liveCondBatchRes.text()).result
+        ?.structuredContent as {
+        ok: boolean
+        skippedSteps: number
+        executedSteps: number
+        steps: Array<{
+          id: string
+          ok: boolean
+          skipped?: boolean
+          projected?: boolean
+          data: Record<string, unknown>
+        }>
+      }
+      assert.equal(liveCondStructured.ok, true)
+      assert.equal(liveCondStructured.skippedSteps, 1)
+      assert.equal(liveCondStructured.executedSteps, 2)
+      const probeStep = liveCondStructured.steps.find((s) => s.id === 'probe')
+      assert.equal(probeStep?.projected, true)
+      assert.ok(typeof probeStep?.data?.name === 'string')
+      assert.equal('counts' in (probeStep?.data ?? {}), false, 'Projected output must omit unpicked keys')
+      assert.equal(liveCondStructured.steps.find((s) => s.id === 'shouldSkip')?.skipped, true)
+      assert.equal(liveCondStructured.steps.find((s) => s.id === 'shouldRun')?.skipped, undefined)
+
+      // 3) Structured Schema Recovery hints when invalid tool args are dispatched
+      const invalidArgsRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7083,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              tool: 'memory_set',
+              args: {},
+            },
+          },
+        }),
+      })
+      assert.equal(invalidArgsRes.status, 200)
+      const invalidArgsResult = parseStreamableMcpRpc(await invalidArgsRes.text()).result as {
+        isError?: boolean
+        structuredContent?: {
+          recovery?: {
+            errorCode: string
+            tool: string
+            requiredParameters: string[]
+          }
+        }
+      }
+      assert.equal(invalidArgsResult.isError, true)
+      assert.equal(invalidArgsResult.structuredContent?.recovery?.errorCode, 'INVALID_TOOL_ARGUMENTS')
+      assert.equal(invalidArgsResult.structuredContent?.recovery?.tool, 'memory_set')
+      assert.ok(invalidArgsResult.structuredContent?.recovery?.requiredParameters.includes('key'))
+      assert.ok(invalidArgsResult.structuredContent?.recovery?.requiredParameters.includes('value'))
+
+      // 4) Populate session scratchpad via code_mode_exec, then read MCP Resources & Prompt
+      const seedScratchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7084,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `mcp.scratchpad.set('wave2_probe', { ok: true, tag: 'zero-token' }); return { stored: true };`,
+            },
+          },
+        }),
+      })
+      assert.equal(seedScratchRes.status, 200)
+
+      const readReadinessResourceRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7085,
+          method: 'resources/read',
+          params: { uri: 'agentenv://autopilot/readiness' },
+        }),
+      })
+      assert.equal(readReadinessResourceRes.status, 200)
+      const readinessResourceParsed = parseStreamableMcpRpc(await readReadinessResourceRes.text()).result as {
+        contents?: Array<{ text?: string }>
+      }
+      const readinessResJson = JSON.parse(readinessResourceParsed.contents?.[0]?.text ?? '{}') as {
+        overallScorePct: number
+        pillars: unknown[]
+      }
+      assert.ok(readinessResJson.overallScorePct >= 80)
+      assert.equal(readinessResJson.pillars.length, 6)
+
+      const readScratchResourceRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7086,
+          method: 'resources/read',
+          params: { uri: `agentenv://gateway/scratchpad/${encodeURIComponent(wave2McpSession)}` },
+        }),
+      })
+      assert.equal(readScratchResourceRes.status, 200)
+      const scratchResourceParsed = parseStreamableMcpRpc(await readScratchResourceRes.text()).result as {
+        contents?: Array<{ text?: string }>
+      }
+      const scratchResJson = JSON.parse(scratchResourceParsed.contents?.[0]?.text ?? '{}') as {
+        sessionId: string
+        entries: Array<{ key: string }>
+      }
+      assert.equal(scratchResJson.sessionId, wave2McpSession)
+      assert.ok(scratchResJson.entries.some((e) => e.key === 'wave2_probe'))
+
+      const autopilotPromptRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave2McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7087,
+          method: 'prompts/get',
+          params: {
+            name: 'autopilot_mission',
+            arguments: {
+              task: 'Audit security policies and verify MCP contracts',
+              only_read_only: 'true',
+            },
+          },
+        }),
+      })
+      assert.equal(autopilotPromptRes.status, 200)
+      const autopilotPromptBody = parseStreamableMcpRpc(await autopilotPromptRes.text()).result as {
+        messages?: Array<{ content?: { text?: string } }>
+      }
+      const promptMarkdown = autopilotPromptBody.messages?.[0]?.content?.text ?? ''
+      assert.ok(promptMarkdown.includes('# Autopilot Mission Brief'))
+      assert.ok(promptMarkdown.includes('## Recommended Tools'))
+
+      // 5) REST APIs: /api/mcp/all-in-one/{pipeline-run, verify-and-seal, scratchpad}
+      const unauthPipeRes = await fetch(`${base}/api/mcp/all-in-one/pipeline-run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ steps: [{ tool: 'env_overview' }] }),
+      })
+      assert.equal(unauthPipeRes.status, 401)
+
+      const restDryPipeRes = await fetch(`${base}/api/mcp/all-in-one/pipeline-run`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label: 'suite70r-rest-dryrun',
+          dryRun: true,
+          steps: [
+            { id: 's1', tool: 'env_overview', args: {}, pick: ['name'] },
+            { id: 's2', tool: 'memory_list', args: { limit: 2 }, pick: ['total'] },
+          ],
+        }),
+      })
+      assert.equal(restDryPipeRes.status, 200)
+      const restDryPipeBody = (await restDryPipeRes.json()) as {
+        report: {
+          ok: boolean
+          dryRun: boolean
+          executedSteps: number
+          preflight: { readyToExecute: boolean; plannedWaves: number }
+        }
+      }
+      assert.equal(restDryPipeBody.report.dryRun, true)
+      assert.equal(restDryPipeBody.report.ok, true)
+      assert.equal(restDryPipeBody.report.executedSteps, 0)
+      assert.equal(restDryPipeBody.report.preflight.readyToExecute, true)
+      assert.equal(restDryPipeBody.report.preflight.plannedWaves, 1)
+
+      const restLivePipeRes = await fetch(`${base}/api/mcp/all-in-one/pipeline-run`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label: 'suite70r-rest-live',
+          dryRun: false,
+          steps: [
+            { id: 's1', tool: 'env_overview', args: {}, pick: ['name'] },
+            {
+              id: 's2',
+              tool: 'memory_list',
+              args: { limit: 2 },
+              when: { path: '$steps.s1.name', equals: '__NEVER__' },
+            },
+          ],
+        }),
+      })
+      assert.equal(restLivePipeRes.status, 200)
+      const restLivePipeBody = (await restLivePipeRes.json()) as {
+        report: { ok: boolean; skippedSteps: number; executedSteps: number }
+      }
+      assert.equal(restLivePipeBody.report.ok, true)
+      assert.equal(restLivePipeBody.report.skippedSteps, 1)
+      assert.equal(restLivePipeBody.report.executedSteps, 1)
+
+      const restVerifyRes = await fetch(`${base}/api/mcp/all-in-one/verify-and-seal`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          summary: 'Suite 70r verification receipt for All-in-One MCP 2.1 Wave 2.',
+          changedPaths: [sealedRelPath],
+        }),
+      })
+      assert.equal(restVerifyRes.status, 200)
+      const restVerifyBody = (await restVerifyRes.json()) as {
+        report: { ok: boolean; receiptSha256: string }
+      }
+      assert.equal(restVerifyBody.report.ok, true)
+      assert.equal(restVerifyBody.report.receiptSha256.length, 64)
+
+      const scratchGetRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad`, {
+        headers: adminHeaders,
+      })
+      assert.equal(scratchGetRes.status, 200)
+      const scratchGetBody = (await scratchGetRes.json()) as {
+        stats: { activeSessions: number }
+        sessions: Array<{ sessionId: string }>
+      }
+      assert.ok(scratchGetBody.stats.activeSessions >= 1)
+      assert.ok(scratchGetBody.sessions.some((s) => s.sessionId === wave2McpSession))
+
+      const scratchDelRes = await fetch(
+        `${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(wave2McpSession)}`,
+        { method: 'DELETE', headers: adminHeaders },
+      )
+      assert.equal(scratchDelRes.status, 200)
+      const scratchDelBody = (await scratchDelRes.json()) as { cleared: boolean; removedKeys: number }
+      assert.equal(scratchDelBody.cleared, true)
+      assert.equal(scratchDelBody.removedKeys, 1)
+
+      // 6) Static hygiene check on new workbench component
+      const workbenchSrc = await readFile(
+        'src/components/McpAutopilotExecutionWorkbench.tsx',
+        'utf8',
+      )
+      assert.ok(workbenchSrc.includes('/api/mcp/all-in-one/pipeline-run'))
+      assert.ok(workbenchSrc.includes('/api/mcp/all-in-one/verify-and-seal'))
+      assert.ok(workbenchSrc.includes('/api/mcp/all-in-one/scratchpad'))
+      assert.ok(workbenchSrc.includes('tabular-nums'))
+      assert.ok(!workbenchSrc.includes('style={{'))
+      assert.ok(!workbenchSrc.includes('dangerouslySetInnerHTML'))
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 70s: All-in-One MCP 2.2 Wave 3 (Self-Healing retry/fallback DAG,
+    //            Code Mode mcp.memo() + mcp.schema(), Persistent Parameterized
+    //            DAG Recipe Library + MCP Resources, Live Gateway Telemetry,
+    //            and Verify & Seal UI Contract Regression Guard)
+    // -------------------------------------------------------------------------
+    {
+      // 1) Discovery manifest exposes Wave 3 capabilities & preserves gateway/coding invariants
+      const wkWave3Res = await fetch(`${base}/.well-known/mcp.json`)
+      assert.equal(wkWave3Res.status, 200)
+      const wkWave3 = (await wkWave3Res.json()) as {
+        catalogSummary: { gatewayToolsCount: number; gatewaySchemaTokensPerTurn: number }
+        profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+        capabilities: Record<string, boolean>
+        featuredResources: string[]
+      }
+      assert.equal(wkWave3.catalogSummary.gatewayToolsCount, 3)
+      assert.equal(wkWave3.catalogSummary.gatewaySchemaTokensPerTurn, 195)
+      const codingProf = wkWave3.profiles.find((p) => p.id === 'coding')
+      assert.ok(codingProf && codingProf.toolCount <= 40 && codingProf.cursorCompatible)
+      assert.equal(wkWave3.capabilities.stepRetryAndFallback, true)
+      assert.equal(wkWave3.capabilities.codeModeMemoization, true)
+      assert.equal(wkWave3.capabilities.codeModeRuntimeSchemaIntrospection, true)
+      assert.equal(wkWave3.capabilities.parameterizedDagRecipes, true)
+      assert.equal(wkWave3.capabilities.liveGatewayTelemetry, true)
+      assert.ok(wkWave3.featuredResources.includes('agentenv://autopilot/recipes'))
+
+      const wave3McpSession = `ses_wave3_${Date.now().toString(36)}`
+      const wave3McpHeaders = {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'X-MCP-Session-Id': wave3McpSession,
+      }
+
+      // 2) Self-healing tool_dispatch batch: onError="fallback" recovers in 1 turn
+      const fbBatchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7091,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              batch: [
+                {
+                  id: 'mem_heal',
+                  tool: 'memory_get',
+                  args: { key: 'suite70s/does-not-exist-key' },
+                  retry: { maxAttempts: 2, backoffMs: 10 },
+                  onError: 'fallback',
+                  fallback: { tool: 'memory_list', args: { limit: 3 } },
+                },
+              ],
+            },
+          },
+        }),
+      })
+      assert.equal(fbBatchRes.status, 200)
+      const fbStructured = parseStreamableMcpRpc(await fbBatchRes.text()).result?.structuredContent as {
+        ok: boolean
+        steps: Array<{
+          id: string
+          ok: boolean
+          attempts?: number
+          fallbackUsed?: boolean
+          fallbackTool?: string
+        }>
+      }
+      assert.equal(fbStructured.ok, true)
+      assert.equal(fbStructured.steps[0]?.ok, true)
+      assert.equal(fbStructured.steps[0]?.attempts, 2)
+      assert.equal(fbStructured.steps[0]?.fallbackUsed, true)
+      assert.equal(fbStructured.steps[0]?.fallbackTool, 'memory_list')
+
+      // Non-retryable policy/approval gate error must NEVER retry (attempts === 1)
+      const noRetryPolicyRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7092,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              batch: [
+                {
+                  id: 'gated_del',
+                  tool: 'memory_delete',
+                  args: { key: 'suite70s/protected-key' },
+                  retry: { maxAttempts: 3, backoffMs: 10 },
+                },
+              ],
+            },
+          },
+        }),
+      })
+      assert.equal(noRetryPolicyRes.status, 200)
+      const noRetryStructured = parseStreamableMcpRpc(await noRetryPolicyRes.text()).result
+        ?.structuredContent as {
+        ok: boolean
+        steps: Array<{ id: string; ok: boolean; attempts?: number; errorText?: string }>
+      }
+      assert.equal(noRetryStructured.ok, false)
+      assert.equal(noRetryStructured.steps[0]?.attempts, 1, 'APPROVAL_REQUIRED must not be retried')
+      assert.ok((noRetryStructured.steps[0]?.errorText ?? '').includes('APPROVAL_REQUIRED'))
+
+      // 3) Code Mode 2.2: mcp.memo() cross-turn caching (1 call -> 0 calls) + mcp.schema()
+      const cmTurn1Res = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7093,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `
+                const schemaInfo = mcp.schema('memory_set');
+                const envData = await mcp.memo('wave3_env', async () => {
+                  const r = await mcp.call('env_overview', {});
+                  return r.data;
+                });
+                return {
+                  schemaExists: schemaInfo.exists,
+                  requiredParams: schemaInfo.requiredParameters,
+                  envName: envData && envData.name ? envData.name : 'unknown',
+                };
+              `,
+            },
+          },
+        }),
+      })
+      assert.equal(cmTurn1Res.status, 200)
+      const cmTurn1 = parseStreamableMcpRpc(await cmTurn1Res.text()).result?.structuredContent as {
+        ok: boolean
+        callsCount: number
+        result: { schemaExists: boolean; requiredParams: string[]; envName: string }
+      }
+      assert.equal(cmTurn1.ok, true)
+      assert.equal(cmTurn1.callsCount, 1)
+      assert.equal(cmTurn1.result.schemaExists, true)
+      assert.ok(cmTurn1.result.requiredParams.includes('key'))
+      assert.ok(cmTurn1.result.requiredParams.includes('value'))
+
+      const cmTurn2Res = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7094,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `
+                const cached = await mcp.memo('wave3_env', async () => {
+                  const r = await mcp.call('env_overview', {});
+                  return r.data;
+                });
+                return { fromMemo: Boolean(cached && cached.name) };
+              `,
+            },
+          },
+        }),
+      })
+      assert.equal(cmTurn2Res.status, 200)
+      const cmTurn2 = parseStreamableMcpRpc(await cmTurn2Res.text()).result?.structuredContent as {
+        ok: boolean
+        callsCount: number
+        result: { fromMemo: boolean }
+      }
+      assert.equal(cmTurn2.ok, true)
+      assert.equal(cmTurn2.callsCount, 0, 'Second mcp.memo() call in same session must execute 0 tool calls')
+      assert.equal(cmTurn2.result.fromMemo, true)
+
+      // 4) Parameterized Autopilot DAG Recipe tools & native MCP Resources
+      const customSlug = `suite70s-recipe-${Date.now().toString(36)}`
+      const saveRecipeRpc = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7095,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              tool: 'mcp_autopilot_recipe_save',
+              args: {
+                slug: customSlug,
+                title: 'Suite 70s Parameterized Search Recipe',
+                description: 'Searches MCP tools using {{inputs.q}} and projects total matches.',
+                category: 'recon',
+                parameters: [{ name: 'q', description: 'Search query', required: true, defaultValue: 'memory' }],
+                steps: [
+                  {
+                    id: 'find',
+                    tool: 'tool_search',
+                    args: { query: '{{inputs.q}}', limit: 3 },
+                    pick: ['total', 'returned'],
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      })
+      assert.equal(saveRecipeRpc.status, 200)
+      const saveRecipeBody = parseStreamableMcpRpc(await saveRecipeRpc.text()).result as {
+        isError?: boolean
+        structuredContent?: { ok: boolean; recipe: { slug: string } }
+      }
+      assert.equal(Boolean(saveRecipeBody.isError), false)
+      assert.equal(saveRecipeBody.structuredContent?.recipe.slug, customSlug)
+
+      const runRecipeRpc = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7096,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              tool: 'mcp_autopilot_recipe_run',
+              args: { slug: customSlug, inputs: { q: 'verify security' }, dryRun: false },
+            },
+          },
+        }),
+      })
+      assert.equal(runRecipeRpc.status, 200)
+      const runRecipeBody = parseStreamableMcpRpc(await runRecipeRpc.text()).result?.structuredContent as {
+        recipe: { slug: string }
+        resolvedInputs: { q: string }
+        report: { ok: boolean; executedSteps: number }
+      }
+      assert.equal(runRecipeBody.recipe.slug, customSlug)
+      assert.equal(runRecipeBody.resolvedInputs.q, 'verify security')
+      assert.equal(runRecipeBody.report.ok, true)
+      assert.equal(runRecipeBody.report.executedSteps, 1)
+
+      // Read native MCP resources agentenv://autopilot/recipes and agentenv://autopilot/recipes/{slug}
+      const resRecipesIdx = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7097,
+          method: 'resources/read',
+          params: { uri: 'agentenv://autopilot/recipes' },
+        }),
+      })
+      assert.equal(resRecipesIdx.status, 200)
+      const recipesIdxText =
+        (
+          parseStreamableMcpRpc(await resRecipesIdx.text()).result as {
+            contents?: Array<{ text?: string }>
+          }
+        )?.contents?.[0]?.text ?? '{}'
+      const recipesIdxJson = JSON.parse(recipesIdxText) as {
+        count: number
+        recipes: Array<{ slug: string; builtin: boolean }>
+      }
+      assert.ok(recipesIdxJson.count >= 4)
+      assert.ok(recipesIdxJson.recipes.some((r) => r.slug === 'resilient-memory-lookup' && r.builtin))
+      assert.ok(recipesIdxJson.recipes.some((r) => r.slug === customSlug && !r.builtin))
+
+      const resRecipeDetail = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave3McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7098,
+          method: 'resources/read',
+          params: { uri: `agentenv://autopilot/recipes/${encodeURIComponent(customSlug)}` },
+        }),
+      })
+      assert.equal(resRecipeDetail.status, 200)
+      const recipeDetailJson = JSON.parse(
+        (
+          parseStreamableMcpRpc(await resRecipeDetail.text()).result as {
+            contents?: Array<{ text?: string }>
+          }
+        )?.contents?.[0]?.text ?? '{}',
+      ) as { slug: string; steps: unknown[] }
+      assert.equal(recipeDetailJson.slug, customSlug)
+      assert.equal(recipeDetailJson.steps.length, 1)
+
+      // 5) REST APIs: /api/mcp/all-in-one/{telemetry, recipes, recipes/:slug/run} + auth & builtin guard
+      const unauthTelRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`)
+      assert.equal(unauthTelRes.status, 401)
+
+      const telRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+      assert.equal(telRes.status, 200)
+      const telBody = (await telRes.json()) as {
+        telemetry: {
+          fallbackRecoveries: number
+          memoCacheHits: number
+          schemaLookups: number
+          recipeRuns: number
+        }
+        recipesSummary: { total: number; builtin: number; custom: number }
+      }
+      assert.ok(telBody.telemetry.fallbackRecoveries >= 1)
+      assert.ok(telBody.telemetry.memoCacheHits >= 1)
+      assert.ok(telBody.telemetry.schemaLookups >= 1)
+      assert.ok(telBody.telemetry.recipeRuns >= 1)
+      assert.ok(telBody.recipesSummary.builtin >= 3)
+
+      const runBuiltinRest = await fetch(
+        `${base}/api/mcp/all-in-one/recipes/resilient-memory-lookup/run`,
+        {
+          method: 'POST',
+          headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inputs: { key: 'suite70s/missing-rest-key' },
+            dryRun: false,
+          }),
+        },
+      )
+      assert.equal(runBuiltinRest.status, 200)
+      const runBuiltinBody = (await runBuiltinRest.json()) as {
+        report: { ok: boolean; steps: Array<{ fallbackUsed?: boolean; fallbackTool?: string }> }
+      }
+      assert.equal(runBuiltinBody.report.ok, true)
+      assert.equal(runBuiltinBody.report.steps[0]?.fallbackUsed, true)
+      assert.equal(runBuiltinBody.report.steps[0]?.fallbackTool, 'memory_list')
+
+      // Built-in recipe deletion must be rejected with 400
+      const delBuiltinRes = await fetch(
+        `${base}/api/mcp/all-in-one/recipes/workspace-health-recon`,
+        { method: 'DELETE', headers: adminHeaders },
+      )
+      assert.equal(delBuiltinRes.status, 400)
+
+      // Custom recipe deletion must succeed
+      const delCustomRes = await fetch(
+        `${base}/api/mcp/all-in-one/recipes/${encodeURIComponent(customSlug)}`,
+        { method: 'DELETE', headers: adminHeaders },
+      )
+      assert.equal(delCustomRes.status, 200)
+      const delCustomBody = (await delCustomRes.json()) as { deleted: boolean }
+      assert.equal(delCustomBody.deleted, true)
+
+      // Clean up Wave 3 scratchpad session
+      await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(wave3McpSession)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+
+      // 6) Regression guard for fixed Verify & Seal UI/backend contract
+      const verifyContractRes = await fetch(`${base}/api/mcp/all-in-one/verify-and-seal`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          summary: 'Suite 70s verify-and-seal contract alignment verification.',
+          changedPaths: [sealedRelPath],
+        }),
+      })
+      assert.equal(verifyContractRes.status, 200)
+      const verifyContractBody = (await verifyContractRes.json()) as {
+        report: {
+          verdict: string
+          securityCheck: { scanned: boolean; highCount: number; mediumCount: number; lowCount: number }
+          sealedArtifacts: { memoryKey: string | null; vaultSlug: string | null }
+        }
+      }
+      assert.equal(typeof verifyContractBody.report.securityCheck.scanned, 'boolean')
+      assert.equal(typeof verifyContractBody.report.securityCheck.highCount, 'number')
+      assert.ok('sealedArtifacts' in verifyContractBody.report)
+
+      const wbSrcWave3 = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+      assert.ok(wbSrcWave3.includes('sealReport.securityCheck'))
+      assert.ok(wbSrcWave3.includes('sealReport.sealedArtifacts'))
+      assert.ok(!wbSrcWave3.includes('securitySummary'))
+      assert.ok(!wbSrcWave3.includes('sealReport.blockers'))
+      assert.ok(wbSrcWave3.includes('/api/mcp/all-in-one/recipes'))
+      assert.ok(wbSrcWave3.includes('/api/mcp/all-in-one/telemetry'))
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 70t: All-in-One MCP 2.3 Wave 4 (Code Mode mcp.recipe() + mcp.assert(),
+    //            Adaptive Tool Affinity & Markov Co-Occurrence in tool_search,
+    //            Native agentenv://gateway/telemetry Resource, verify_and_close_mission
+    //            MCP Prompt, Guarded REST /api/mcp/all-in-one/code-mode-exec,
+    //            and Workbench Code Mode 2.3 Console + Brief Handoff)
+    // -------------------------------------------------------------------------
+    {
+      // 1) Discovery manifest exposes Wave 4 flags + resource + prompt while preserving invariants
+      const wkWave4Res = await fetch(`${base}/.well-known/mcp.json`)
+      assert.equal(wkWave4Res.status, 200)
+      const wkWave4 = (await wkWave4Res.json()) as {
+        catalogSummary: { gatewayToolsCount: number; gatewaySchemaTokensPerTurn: number }
+        profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+        capabilities: Record<string, boolean>
+        featuredResources: string[]
+        featuredPrompts: string[]
+      }
+      assert.equal(wkWave4.catalogSummary.gatewayToolsCount, 3)
+      assert.equal(wkWave4.catalogSummary.gatewaySchemaTokensPerTurn, 195)
+      const codingProf4 = wkWave4.profiles.find((p) => p.id === 'coding')
+      assert.ok(codingProf4 && codingProf4.toolCount <= 40 && codingProf4.cursorCompatible)
+      assert.equal(wkWave4.capabilities.codeModeRecipeInvocation, true)
+      assert.equal(wkWave4.capabilities.codeModeAssertions, true)
+      assert.equal(wkWave4.capabilities.toolAffinityCoOccurrence, true)
+      assert.equal(wkWave4.capabilities.gatewayTelemetryResource, true)
+      assert.equal(wkWave4.capabilities.verifyAndClosePrompt, true)
+      assert.ok(wkWave4.featuredResources.includes('agentenv://gateway/telemetry'))
+      assert.ok(wkWave4.featuredPrompts.includes('verify_and_close_mission'))
+
+      const wave4McpSession = `ses_wave4_${Date.now().toString(36)}`
+      const wave4McpHeaders = {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'X-MCP-Session-Id': wave4McpSession,
+      }
+
+      // 2) Code Mode 2.3 over /mcp?profile=gateway: mcp.recipe() + mcp.assert(true)
+      const cmRecipeOkRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7101,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `
+                const run = await mcp.recipe('workspace-health-recon', {}, { dryRun: false });
+                mcp.assert(run.ok && run.data && run.data.report && run.data.report.ok === true, 'Recipe must pass');
+                return { slug: run.data.recipe.slug, executedSteps: run.data.report.executedSteps };
+              `,
+            },
+          },
+        }),
+      })
+      assert.equal(cmRecipeOkRes.status, 200)
+      const cmRecipeOkBody = parseStreamableMcpRpc(await cmRecipeOkRes.text()).result as {
+        isError?: boolean
+        structuredContent?: {
+          ok: boolean
+          callsCount: number
+          result: { slug: string; executedSteps: number }
+        }
+      }
+      assert.equal(Boolean(cmRecipeOkBody.isError), false)
+      assert.equal(cmRecipeOkBody.structuredContent?.ok, true)
+      assert.equal(cmRecipeOkBody.structuredContent?.callsCount, 1)
+      assert.equal(cmRecipeOkBody.structuredContent?.result.slug, 'workspace-health-recon')
+      assert.ok((cmRecipeOkBody.structuredContent?.result.executedSteps ?? 0) >= 2)
+
+      // 3) Code Mode 2.3 failing mcp.assert(false, 'custom boom') returns CODE_MODE_ASSERTION_FAILED
+      const cmAssertFailRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7102,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `mcp.assert(false, 'custom boom'); return { ok: true };`,
+            },
+          },
+        }),
+      })
+      assert.equal(cmAssertFailRes.status, 200)
+      const cmAssertFailBody = parseStreamableMcpRpc(await cmAssertFailRes.text()).result as {
+        isError?: boolean
+        content?: Array<{ text?: string }>
+      }
+      assert.equal(cmAssertFailBody.isError, true)
+      const cmAssertFailText = cmAssertFailBody.content?.map((c) => c.text ?? '').join('\n') ?? ''
+      assert.ok(cmAssertFailText.includes('CODE_MODE_ASSERTION_FAILED'))
+      assert.ok(cmAssertFailText.includes('custom boom'))
+
+      // 4) Adaptive Tool Affinity & Co-Occurrence: env_overview -> memory_list in same session
+      const affStep1 = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7103,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: { tool: 'env_overview', args: {} },
+          },
+        }),
+      })
+      assert.equal(affStep1.status, 200)
+
+      const affStep2 = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7104,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: { tool: 'memory_list', args: { limit: 3 } },
+          },
+        }),
+      })
+      assert.equal(affStep2.status, 200)
+
+      // Read native MCP resource agentenv://gateway/telemetry and verify affinity & coOccurrences
+      const resGwTel = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7105,
+          method: 'resources/read',
+          params: { uri: 'agentenv://gateway/telemetry' },
+        }),
+      })
+      assert.equal(resGwTel.status, 200)
+      const gwTelText =
+        (
+          parseStreamableMcpRpc(await resGwTel.text()).result as {
+            contents?: Array<{ text?: string }>
+          }
+        )?.contents?.[0]?.text ?? '{}'
+      const gwTelJson = JSON.parse(gwTelText) as {
+        telemetry: { codeModeRuns: number; singleDispatchCalls: number }
+        affinity: {
+          trackedToolsCount: number
+          topTools: Array<{ tool: string; invocations: number; successRatePct: number }>
+          coOccurrences: Record<string, Array<{ nextTool: string; count: number }>>
+        }
+      }
+      assert.ok(gwTelJson.telemetry.codeModeRuns >= 1)
+      assert.ok(gwTelJson.affinity.trackedToolsCount >= 2)
+      assert.ok(gwTelJson.affinity.topTools.some((t) => t.tool === 'env_overview'))
+      assert.ok(
+        (gwTelJson.affinity.coOccurrences['env_overview'] ?? []).some(
+          (c) => c.nextTool === 'memory_list' && c.count >= 1,
+        ),
+        'Expected env_overview -> memory_list co-occurrence transition',
+      )
+
+      // tool_search for env_overview should surface recommendedFollowUps including memory_list
+      const searchFollowUpRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7106,
+          method: 'tools/call',
+          params: {
+            name: 'tool_search',
+            arguments: { query: 'env_overview', limit: 3 },
+          },
+        }),
+      })
+      assert.equal(searchFollowUpRes.status, 200)
+      const searchFollowUpBody = parseStreamableMcpRpc(await searchFollowUpRes.text()).result
+        ?.structuredContent as {
+        matches: Array<{ tool: string }>
+        recommendedFollowUps?: Array<{ nextTool: string; count: number }>
+      }
+      assert.equal(searchFollowUpBody.matches[0]?.tool, 'env_overview')
+      assert.ok(
+        (searchFollowUpBody.recommendedFollowUps ?? []).some((f) => f.nextTool === 'memory_list'),
+        'Expected tool_search recommendedFollowUps to include memory_list after env_overview',
+      )
+
+      // 5) MCP Prompt verify_and_close_mission via prompts/get over /mcp?profile=gateway
+      const closePromptRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave4McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7107,
+          method: 'prompts/get',
+          params: {
+            name: 'verify_and_close_mission',
+            arguments: {
+              summary: 'Suite 70t verified Wave 4 Code Mode 2.3 and tool affinity.',
+              changed_paths: `${sealedRelPath}, nonexistent-wave4-check.txt`,
+              memory_key: 'audit/suite70t-close',
+            },
+          },
+        }),
+      })
+      assert.equal(closePromptRes.status, 200)
+      const closePromptText =
+        (
+          parseStreamableMcpRpc(await closePromptRes.text()).result as {
+            messages?: Array<{ content?: { text?: string } }>
+          }
+        )?.messages?.[0]?.content?.text ?? ''
+      assert.ok(closePromptText.includes('Verify & Close Mission Checklist'))
+      assert.ok(closePromptText.includes('EXISTS_FILE'))
+      assert.ok(closePromptText.includes('MISSING'))
+      assert.ok(closePromptText.includes('mcp_autopilot_verify_and_seal'))
+      assert.ok(closePromptText.includes('audit/suite70t-close'))
+
+      // 6) Guarded REST POST /api/mcp/all-in-one/code-mode-exec
+      const unauthCmRest = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'return 1;' }),
+      })
+      assert.equal(unauthCmRest.status, 401)
+
+      const blockedCmRest = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'return process.env;' }),
+      })
+      assert.equal(blockedCmRest.status, 200)
+      const blockedCmBody = (await blockedCmRest.json()) as { isError: boolean; text: string }
+      assert.equal(blockedCmBody.isError, true)
+      assert.ok(blockedCmBody.text.includes('CODE_MODE_POLICY_BLOCKED'))
+
+      // 2 consecutive runs with mcp.memo() & same sessionId -> callsCount 1 then 0
+      const restCmSession = `rest_cm_${Date.now().toString(36)}`
+      const memoScript = `
+        const data = await mcp.memo('rest_cm_key', async () => {
+          const env = await mcp.call('env_overview', {});
+          return { name: env?.data?.name ?? 'ok' };
+        });
+        mcp.assert(Boolean(data && data.name), 'Memo data required');
+        return data;
+      `
+      const memoRun1 = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: memoScript, sessionId: restCmSession }),
+      })
+      assert.equal(memoRun1.status, 200)
+      const memoBody1 = (await memoRun1.json()) as {
+        isError: boolean
+        sessionId: string
+        payload: { ok: boolean; callsCount: number; scratchpadKeys: number }
+      }
+      assert.equal(memoBody1.isError, false)
+      assert.equal(memoBody1.sessionId, restCmSession)
+      assert.equal(memoBody1.payload.callsCount, 1)
+      assert.ok(memoBody1.payload.scratchpadKeys >= 1)
+
+      const memoRun2 = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: memoScript, sessionId: restCmSession }),
+      })
+      assert.equal(memoRun2.status, 200)
+      const memoBody2 = (await memoRun2.json()) as {
+        isError: boolean
+        payload: { ok: boolean; callsCount: number }
+      }
+      assert.equal(memoBody2.isError, false)
+      assert.equal(memoBody2.payload.callsCount, 0, 'Second mcp.memo run must hit scratchpad with 0 tool calls')
+
+      // REST /api/mcp/all-in-one/telemetry includes affinity summary
+      const restTelWave4 = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+      assert.equal(restTelWave4.status, 200)
+      const restTelWave4Body = (await restTelWave4.json()) as {
+        affinity?: { trackedToolsCount: number; topTools: unknown[] }
+      }
+      assert.ok((restTelWave4Body.affinity?.trackedToolsCount ?? 0) >= 2)
+      assert.ok((restTelWave4Body.affinity?.topTools.length ?? 0) >= 1)
+
+      // Clean up Wave 4 scratchpad sessions
+      await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(restCmSession)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+
+      // 7) Static UI integration assertions for Wave 4 Workbench Console & Brief Handoff
+      const wbSrcWave4 = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+      assert.ok(wbSrcWave4.includes('/api/mcp/all-in-one/code-mode-exec'))
+      assert.ok(wbSrcWave4.includes('importedCodeModeJs'))
+      assert.ok(wbSrcWave4.includes('Adaptive Affinity'))
+      const panelSrcWave4 = await readFile('src/components/McpAllInOneAutopilotPanel.tsx', 'utf8')
+      assert.ok(panelSrcWave4.includes('importedCodeModeJs'))
+      assert.ok(panelSrcWave4.includes('Załaduj do Code Mode 2.3'))
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 70u: All-in-One MCP 2.4 Wave 5 (Zero-Token Cross-Primitive `saveAs`
+    //            Bridge, Code Mode 2.4 `mcp.batch()` + `mcp.budget()` +
+    //            `mcp.scratchpad.keys()`, Bounded Redacted Gateway History
+    //            Resource `agentenv://gateway/history`, Guarded REST
+    //            `/api/mcp/all-in-one/history`, and Workbench History & Replay)
+    // -------------------------------------------------------------------------
+    {
+      // 1) Discovery manifest exposes Wave 5 flags + history resource while keeping invariants
+      const wkWave5Res = await fetch(`${base}/.well-known/mcp.json`)
+      assert.equal(wkWave5Res.status, 200)
+      const wkWave5 = (await wkWave5Res.json()) as {
+        catalogSummary: { gatewayToolsCount: number; gatewaySchemaTokensPerTurn: number }
+        profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+        capabilities: Record<string, boolean>
+        featuredResources: string[]
+      }
+      assert.equal(wkWave5.catalogSummary.gatewayToolsCount, 3)
+      assert.equal(wkWave5.catalogSummary.gatewaySchemaTokensPerTurn, 195)
+      const codingProf5 = wkWave5.profiles.find((p) => p.id === 'coding')
+      assert.ok(codingProf5 && codingProf5.toolCount <= 40 && codingProf5.cursorCompatible)
+      assert.equal(wkWave5.capabilities.codeModeBatchHelper, true)
+      assert.equal(wkWave5.capabilities.codeModeBudgetIntrospection, true)
+      assert.equal(wkWave5.capabilities.batchScratchpadSaveAsBridge, true)
+      assert.equal(wkWave5.capabilities.gatewayExecutionHistoryResource, true)
+      assert.ok(wkWave5.featuredResources.includes('agentenv://gateway/history'))
+
+      const wave5McpSession = `ses_wave5_${Date.now().toString(36)}`
+      const wave5McpHeaders = {
+        ...adminHeaders,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'X-MCP-Session-Id': wave5McpSession,
+      }
+
+      // 2) Zero-Token Cross-Primitive Bridge (`saveAs`): Turn 1 batch DAG projects tiny payload
+      //    for LLM while saving full redacted step output to session Scratchpad
+      const bridgeBatchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave5McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7201,
+          method: 'tools/call',
+          params: {
+            name: 'tool_dispatch',
+            arguments: {
+              batch: [
+                {
+                  id: 'env',
+                  tool: 'env_overview',
+                  args: {},
+                  pick: ['name'],
+                  saveAs: 'wave5_bridge_env',
+                },
+              ],
+            },
+          },
+        }),
+      })
+      assert.equal(bridgeBatchRes.status, 200)
+      const bridgeBatchBody = parseStreamableMcpRpc(await bridgeBatchRes.text()).result as {
+        isError?: boolean
+        structuredContent?: {
+          ok: boolean
+          executionId: string
+          savedScratchpadKeys: string[]
+        }
+      }
+      assert.equal(bridgeBatchBody.isError, false)
+      assert.equal(bridgeBatchBody.structuredContent?.ok, true)
+      assert.ok(bridgeBatchBody.structuredContent?.executionId?.startsWith('gwx_'))
+      assert.ok(bridgeBatchBody.structuredContent?.savedScratchpadKeys?.includes('wave5_bridge_env'))
+
+      // Turn 2: Code Mode reads full bridged object at 0 tool calls and 0 extra LLM tokens
+      const bridgeCmRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave5McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7202,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              code: `
+                const keys = mcp.scratchpad.keys();
+                const env = mcp.scratchpad.get('wave5_bridge_env');
+                mcp.assert(keys.includes('wave5_bridge_env'), 'Bridged key missing');
+                mcp.assert(Boolean(env && typeof env === 'object'), 'Bridged object missing');
+                return { keysCount: keys.length, hasName: Boolean(env.name || env.workspaceDir) };
+              `,
+            },
+          },
+        }),
+      })
+      assert.equal(bridgeCmRes.status, 200)
+      const bridgeCmBody = parseStreamableMcpRpc(await bridgeCmRes.text()).result as {
+        isError?: boolean
+        structuredContent?: {
+          ok: boolean
+          executionId: string
+          callsCount: number
+          result: { keysCount: number; hasName: boolean }
+        }
+      }
+      assert.equal(bridgeCmBody.isError, false)
+      assert.equal(bridgeCmBody.structuredContent?.ok, true)
+      assert.ok(bridgeCmBody.structuredContent?.executionId?.startsWith('gwx_'))
+      assert.equal(
+        bridgeCmBody.structuredContent?.callsCount,
+        0,
+        'Code Mode reading saveAs scratchpad value must consume 0 tool calls',
+      )
+      assert.ok((bridgeCmBody.structuredContent?.result?.keysCount ?? 0) >= 1)
+      assert.equal(bridgeCmBody.structuredContent?.result?.hasName, true)
+
+      // 3) Code Mode 2.4: mcp.batch() with fallback + saveAs + mcp.budget() introspection
+      const cmBatchRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave5McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7203,
+          method: 'tools/call',
+          params: {
+            name: 'code_mode_exec',
+            arguments: {
+              maxCalls: 8,
+              code: `
+                const before = mcp.budget();
+                const dag = await mcp.batch([
+                  { id: 'env', tool: 'env_overview', args: {}, saveAs: 'cm_batch_env' },
+                  {
+                    id: 'mem_safe',
+                    tool: 'memory_get',
+                    args: { key: '__suite70u_nonexistent_key__' },
+                    onError: 'fallback',
+                    fallback: { tool: 'memory_list', args: {} },
+                    saveAs: 'cm_batch_mem_fallback',
+                  },
+                ]);
+                const after = mcp.budget();
+                mcp.assert(dag.ok === true, 'mcp.batch DAG must recover via fallback');
+                mcp.assert(after.callsRemaining < before.callsRemaining, 'budget callsRemaining must decrement');
+                mcp.assert(after.remainingMs > 0, 'budget remainingMs must be positive');
+                return {
+                  before,
+                  after,
+                  executedSteps: dag.executedSteps,
+                  fallbackUsed: dag.steps[1]?.fallbackUsed === true,
+                  fallbackTool: dag.steps[1]?.fallbackTool ?? null,
+                  hasSavedEnv: Boolean(mcp.scratchpad.get('cm_batch_env')),
+                  hasSavedMem: Boolean(mcp.scratchpad.get('cm_batch_mem_fallback')),
+                };
+              `,
+            },
+          },
+        }),
+      })
+      assert.equal(cmBatchRes.status, 200)
+      const cmBatchBody = parseStreamableMcpRpc(await cmBatchRes.text()).result as {
+        isError?: boolean
+        structuredContent?: {
+          ok: boolean
+          callsCount: number
+          result: {
+            before: { maxCalls: number; callsRemaining: number }
+            after: { maxCalls: number; callsRemaining: number; remainingMs: number }
+            executedSteps: number
+            fallbackUsed: boolean
+            fallbackTool: string | null
+            hasSavedEnv: boolean
+            hasSavedMem: boolean
+          }
+        }
+      }
+      assert.equal(cmBatchBody.isError, false)
+      assert.equal(cmBatchBody.structuredContent?.ok, true)
+      assert.equal(cmBatchBody.structuredContent?.result?.executedSteps, 2)
+      assert.equal(cmBatchBody.structuredContent?.result?.fallbackUsed, true)
+      assert.equal(cmBatchBody.structuredContent?.result?.fallbackTool, 'memory_list')
+      assert.equal(cmBatchBody.structuredContent?.result?.hasSavedEnv, true)
+      assert.equal(cmBatchBody.structuredContent?.result?.hasSavedMem, true)
+      assert.ok(
+        (cmBatchBody.structuredContent?.result?.after.callsRemaining ?? 99) <
+          (cmBatchBody.structuredContent?.result?.before.callsRemaining ?? 0),
+      )
+
+      // 4) Native MCP Resource `agentenv://gateway/history`
+      const histResourceRes = await fetch(`${base}/mcp?profile=gateway`, {
+        method: 'POST',
+        headers: wave5McpHeaders,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 7204,
+          method: 'resources/read',
+          params: { uri: 'agentenv://gateway/history' },
+        }),
+      })
+      assert.equal(histResourceRes.status, 200)
+      const histResourcePayload = JSON.parse(
+        (
+          parseStreamableMcpRpc(await histResourceRes.text()).result as {
+            contents?: Array<{ text?: string }>
+          }
+        )?.contents?.[0]?.text ?? '{}',
+      ) as {
+        count: number
+        entries: Array<{
+          id: string
+          mode: string
+          sessionId: string
+          savedScratchpadKeys: string[]
+          replayPayload?: { mode: string }
+        }>
+      }
+      assert.ok(histResourcePayload.count >= 2)
+      const wave5BatchHist = histResourcePayload.entries.find(
+        (e) => e.mode === 'batch' && e.sessionId === wave5McpSession,
+      )
+      const wave5CmHist = histResourcePayload.entries.find(
+        (e) => e.mode === 'code_mode' && e.sessionId === wave5McpSession,
+      )
+      assert.ok(wave5BatchHist && wave5BatchHist.savedScratchpadKeys.includes('wave5_bridge_env'))
+      assert.equal(wave5BatchHist.replayPayload?.mode, 'batch')
+      assert.ok(wave5CmHist && wave5CmHist.replayPayload?.mode === 'code_mode')
+
+      // 5) Guarded REST `/api/mcp/all-in-one/history` + `pipeline-run` `saveAs` + Telemetry 2.4
+      const unauthHistGet = await fetch(`${base}/api/mcp/all-in-one/history`)
+      assert.equal(unauthHistGet.status, 401)
+      const unauthHistDel = await fetch(`${base}/api/mcp/all-in-one/history`, { method: 'DELETE' })
+      assert.equal(unauthHistDel.status, 401)
+
+      const filteredHistRes = await fetch(
+        `${base}/api/mcp/all-in-one/history?mode=code_mode&limit=10`,
+        { headers: adminHeaders },
+      )
+      assert.equal(filteredHistRes.status, 200)
+      const filteredHistBody = (await filteredHistRes.json()) as {
+        count: number
+        entries: Array<{ mode: string; id: string }>
+      }
+      assert.ok(filteredHistBody.count >= 1)
+      assert.ok(filteredHistBody.entries.every((e) => e.mode === 'code_mode'))
+
+      // REST pipeline-run with saveAs + explicit sessionId bridges to scratchpad
+      const restPipeSession = `rest_pipe5_${Date.now().toString(36)}`
+      const restPipeRes = await fetch(`${base}/api/mcp/all-in-one/pipeline-run`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          label: 'suite-70u-save-as-bridge',
+          dryRun: false,
+          sessionId: restPipeSession,
+          steps: [
+            {
+              id: 'env',
+              tool: 'env_overview',
+              args: {},
+              pick: ['name'],
+              saveAs: 'rest_pipe_env',
+            },
+          ],
+        }),
+      })
+      assert.equal(restPipeRes.status, 200)
+      const restPipeBody = (await restPipeRes.json()) as {
+        report: { ok: boolean; steps: Array<{ savedToScratchpad?: { key: string; bytes: number } }> }
+      }
+      assert.equal(restPipeBody.report.ok, true)
+      assert.equal(restPipeBody.report.steps[0]?.savedToScratchpad?.key, 'rest_pipe_env')
+      assert.ok((restPipeBody.report.steps[0]?.savedToScratchpad?.bytes ?? 0) > 0)
+
+      const spInspectRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad`, {
+        headers: adminHeaders,
+      })
+      assert.equal(spInspectRes.status, 200)
+      const spInspectBody = (await spInspectRes.json()) as {
+        sessions: Array<{ sessionId: string; keys: Array<{ key: string }> }>
+      }
+      const restPipeBucket = spInspectBody.sessions.find((s) => s.sessionId === restPipeSession)
+      assert.ok(
+        restPipeBucket && restPipeBucket.keys.some((k) => k.key === 'rest_pipe_env'),
+        'REST pipeline-run saveAs must populate target session scratchpad',
+      )
+
+      // Telemetry 2.4 tracks scratchpadBridgedSaves and codeModeBatchRuns
+      const telWave5Res = await fetch(`${base}/api/mcp/all-in-one/telemetry`, {
+        headers: adminHeaders,
+      })
+      assert.equal(telWave5Res.status, 200)
+      const telWave5Body = (await telWave5Res.json()) as {
+        telemetry: { scratchpadBridgedSaves: number; codeModeBatchRuns: number }
+      }
+      assert.ok(telWave5Body.telemetry.scratchpadBridgedSaves >= 2)
+      assert.ok(telWave5Body.telemetry.codeModeBatchRuns >= 1)
+
+      // Clean up Wave 5 scratchpad + session history
+      await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(wave5McpSession)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+      await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(restPipeSession)}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      })
+      const delSessHistRes = await fetch(
+        `${base}/api/mcp/all-in-one/history?sessionId=${encodeURIComponent(wave5McpSession)}`,
+        { method: 'DELETE', headers: adminHeaders },
+      )
+      assert.equal(delSessHistRes.status, 200)
+
+      // 6) Static UI integration assertions for Wave 5 History & Replay Inspector
+      const wbSrcWave5 = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+      assert.ok(wbSrcWave5.includes('/api/mcp/all-in-one/history'))
+      assert.ok(wbSrcWave5.includes('agentenv://gateway/history'))
+      assert.ok(wbSrcWave5.includes('mcp.batch'))
+      assert.ok(wbSrcWave5.includes('mcp.budget'))
+      assert.ok(wbSrcWave5.includes('saveAs'))
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 70v: Agent Interaction Logs — Advanced Full-Text Search (phrases,
+    //            -exclusions, field:value operators, Polish diacritic folding),
+    //            Status Breakdown Facets, Multi-Tag Filtering (AND/OR),
+    //            Guarded REST `GET /api/interaction-logs` & `PATCH /:id/tags`,
+    //            MCP `interaction_log_query`, and UI safety assertions
+    // -------------------------------------------------------------------------
+    {
+      // 1) Isolated unit tests for InteractionLogStore FTS, status inference & tag facets
+      const ilogTmpDir = await mkdtemp(join(tmpdir(), 'mcp-aio-ilog-70v-'))
+      try {
+        const ilogStore = new InteractionLogStore(join(ilogTmpDir, 'interaction-logs.json'))
+        await ilogStore.init()
+
+        const e1 = await ilogStore.record({
+          fromAgent: 'Architect-Alpha',
+          toAgent: 'Coder-Beta',
+          speakerRole: 'alpha',
+          kind: 'error',
+          tool: 'memory_set',
+          content: 'Krytyczny błąd walidacji bezpieczeństwa #security #api-v2 w pamięci współdzielonej',
+          sharedMemoryKeys: ['collab/col_70v/spec'],
+          tokens: 420,
+          source: 'collab_runner',
+        })
+        const e2 = await ilogStore.record({
+          fromAgent: 'Coder-Beta',
+          toAgent: 'Architect-Alpha',
+          speakerRole: 'beta',
+          kind: 'approval_wait',
+          tool: 'fs_write',
+          content: 'Oczekuje na zgodę operatora przed zapisem migracji #security',
+          partitionPaths: ['src/db/migration.sql'],
+          tokens: 180,
+          source: 'collab_runner',
+        })
+        const e3 = await ilogStore.record({
+          fromAgent: 'Security-Delta',
+          toAgent: 'all',
+          speakerRole: 'orchestrator_agent',
+          kind: 'contract_publish',
+          tool: 'orchestrator_publish_contract',
+          content: 'Ostrzeżenie: wykryto dryf kontraktu draft przed wdrożeniem #release',
+          tokens: 95,
+          source: 'orchestrator',
+        })
+        const e4 = await ilogStore.record({
+          fromAgent: 'Architect-Alpha',
+          toAgent: 'Coder-Beta',
+          speakerRole: 'alpha',
+          kind: 'synthesis',
+          content: 'Podział zadań i synteza zakończona pomyślnie #release #verified',
+          tokens: 610,
+          source: 'collab_runner',
+        })
+
+        assert.equal(e1.status, 'error')
+        assert.equal(e2.status, 'pending_approval')
+        assert.equal(e3.status, 'warning')
+        assert.equal(e4.status, 'completed')
+
+        // Diacritic-folded full-text phrase + exclusion search
+        const ftsPhrase = await ilogStore.query({
+          search: '"blad walidacji" wspoldzielonej -draft',
+          searchMode: 'all_terms',
+          sortBy: 'relevance',
+        })
+        assert.equal(ftsPhrase.summary.totalUnfiltered, 4)
+        assert.equal(ftsPhrase.summary.totalMatched, 1)
+        assert.equal(ftsPhrase.entries[0]?.id, e1.id)
+        assert.ok((ftsPhrase.entries[0]?.relevanceScore ?? 0) > 0)
+        assert.ok((ftsPhrase.entries[0]?.matchedTerms?.length ?? 0) >= 1)
+
+        // Field operator + negation
+        const ftsOperator = await ilogStore.query({
+          search: 'tag:release -draft',
+        })
+        assert.equal(ftsOperator.summary.totalMatched, 1)
+        assert.equal(ftsOperator.entries[0]?.id, e4.id)
+
+        // Multi-status filter + sibling status facets preserved
+        const statusFiltered = await ilogStore.query({
+          statuses: ['error', 'pending_approval'],
+        })
+        assert.equal(statusFiltered.summary.totalMatched, 2)
+        const completedFacet = statusFiltered.facets.statuses.find((s) => s.status === 'completed')
+        assert.equal(
+          completedFacet?.count,
+          1,
+          'Sibling status facet count must remain visible when filtering by other statuses',
+        )
+
+        // Multi-tag AND vs OR mode
+        const tagAll = await ilogStore.query({
+          tags: ['security', 'api-v2'],
+          tagMode: 'all',
+        })
+        assert.equal(tagAll.summary.totalMatched, 1)
+        assert.equal(tagAll.entries[0]?.id, e1.id)
+
+        const tagAny = await ilogStore.query({
+          tags: ['api-v2', 'verified'],
+          tagMode: 'any',
+        })
+        assert.equal(tagAny.summary.totalMatched, 2)
+
+        // Persist custom tags via updateEntryTags
+        const tagUpdated = await ilogStore.updateEntryTags(e2.id, ['incident-p1', 'reviewed'])
+        assert.equal(tagUpdated.updated, true)
+        assert.ok(tagUpdated.tags.includes('incident-p1'))
+        const afterCustomTag = await ilogStore.query({
+          tags: ['incident-p1', 'reviewed'],
+          tagMode: 'all',
+        })
+        assert.equal(afterCustomTag.summary.totalMatched, 1)
+        assert.equal(afterCustomTag.entries[0]?.id, e2.id)
+        const customFacet = afterCustomTag.facets.tags.find((t) => t.tag === 'incident-p1')
+        assert.ok(customFacet && customFacet.isCustom === true && customFacet.count === 1)
+      } finally {
+        await rm(ilogTmpDir, { recursive: true, force: true })
+      }
+
+      // 2) Guarded REST API: auth checks, validation, live facets & custom tag PATCH
+      const unauthIlogGet = await fetch(`${base}/api/interaction-logs`)
+      assert.equal(unauthIlogGet.status, 401)
+      const unauthIlogPatch = await fetch(`${base}/api/interaction-logs/ilog_test_unauth/tags`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags: ['test'] }),
+      })
+      assert.equal(unauthIlogPatch.status, 401)
+
+      const invalidStatusRes = await fetch(`${base}/api/interaction-logs?statuses=not_a_real_status`, {
+        headers: adminHeaders,
+      })
+      assert.equal(invalidStatusRes.status, 400)
+
+      const liveIlogAllRes = await fetch(`${base}/api/interaction-logs?limit=50`, {
+        headers: adminHeaders,
+      })
+      assert.equal(liveIlogAllRes.status, 200)
+      const liveIlogAll = (await liveIlogAllRes.json()) as {
+        entries: Array<{ id: string; status: string; tags: string[] }>
+        summary: { totalUnfiltered: number; totalMatched: number; statusCounts: Record<string, number> }
+        facets: {
+          statuses: Array<{ status: string; count: number }>
+          tags: Array<{ tag: string; count: number; isCustom: boolean }>
+        }
+        queryMeta: { searchMode: string; tagMode: string; sortBy: string }
+      }
+      assert.equal(liveIlogAll.facets.statuses.length, 5)
+      assert.equal(typeof liveIlogAll.summary.totalUnfiltered, 'number')
+      assert.ok(liveIlogAll.queryMeta.tagMode === 'all' || liveIlogAll.queryMeta.tagMode === 'any')
+
+      if (liveIlogAll.entries.length > 0) {
+        const targetEntry = liveIlogAll.entries[0]!
+        const patchTagRes = await fetch(
+          `${base}/api/interaction-logs/${encodeURIComponent(targetEntry.id)}/tags`,
+          {
+            method: 'PATCH',
+            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tags: ['suite70v-tag', 'audit-ok'] }),
+          },
+        )
+        assert.equal(patchTagRes.status, 200)
+
+        const filteredByTagRes = await fetch(
+          `${base}/api/interaction-logs?tags=suite70v-tag,audit-ok&tagMode=all&q=tag:suite70v-tag`,
+          { headers: adminHeaders },
+        )
+        assert.equal(filteredByTagRes.status, 200)
+        const filteredByTag = (await filteredByTagRes.json()) as {
+          entries: Array<{ id: string; tags: string[] }>
+          summary: { totalMatched: number }
+        }
+        assert.ok(filteredByTag.summary.totalMatched >= 1)
+        assert.ok(filteredByTag.entries.some((e) => e.id === targetEntry.id))
+
+        // Clean up custom tags on the entry
+        const clearTagRes = await fetch(
+          `${base}/api/interaction-logs/${encodeURIComponent(targetEntry.id)}/tags`,
+          {
+            method: 'PATCH',
+            headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tags: [] }),
+          },
+        )
+        assert.equal(clearTagRes.status, 200)
+      }
+
+      // 3) MCP tool `interaction_log_query` returns facets & queryMeta
+      const mcpIlogRes = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'interaction_log_query',
+          args: {
+            statuses: ['completed', 'error'],
+            tagMode: 'any',
+            searchMode: 'all_terms',
+            limit: 10,
+          },
+        }),
+      })
+      assert.equal(mcpIlogRes.status, 200)
+      const mcpIlogBody = (await mcpIlogRes.json()) as {
+        isError: boolean
+        output: string
+      }
+      assert.equal(mcpIlogBody.isError, false)
+      const mcpIlogParsed = JSON.parse(mcpIlogBody.output) as {
+        facets?: { statuses?: unknown[]; tags?: unknown[] }
+        queryMeta?: { tagMode?: string }
+      }
+      assert.equal(mcpIlogParsed.facets?.statuses?.length, 5)
+      assert.equal(mcpIlogParsed.queryMeta?.tagMode, 'any')
+
+      // 4) Static UI verification & safety checks for AgentInteractionLogView
+      const ilogViewSrc = await readFile('src/views/AgentInteractionLogView.tsx', 'utf8')
+      assert.ok(ilogViewSrc.includes('renderMultiHighlightedText'))
+      assert.ok(ilogViewSrc.includes('Podział na statusy'))
+      assert.ok(ilogViewSrc.includes('Podział na tagi'))
+      assert.ok(ilogViewSrc.includes('/api/interaction-logs'))
+      assert.ok(ilogViewSrc.includes('AbortController'))
+      assert.ok(ilogViewSrc.includes('searchMode'))
+      assert.ok(ilogViewSrc.includes('tagMode'))
+      assert.ok(!ilogViewSrc.includes('dangerouslySetInnerHTML'))
+      assert.ok(!ilogViewSrc.includes('style={{'))
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 70w: AI Operator Advanced Filters & Execution Time Summary Widget
+    //            (speakerRole, tool, min/max durationMs & tokens, evidence flags,
+    //             duration_desc/asc sort, role: FTS, executionTime percentiles &
+    //             latency buckets, REST validation, MCP interaction_log_query, UI)
+    // -------------------------------------------------------------------------
+    {
+      // 1) Isolated InteractionLogStore unit tests for executionTime & operator filters
+      const ilog70wDir = await mkdtemp(join(tmpdir(), 'mcp-aio-ilog-70w-'))
+      try {
+        const store = new InteractionLogStore(join(ilog70wDir, 'interaction-logs.json'))
+        await store.init()
+
+        const fastEntry = await store.record({
+          fromAgent: 'Architect-Alpha',
+          toAgent: 'Coder-Beta',
+          speakerRole: 'alpha',
+          kind: 'tool_call',
+          tool: 'memory_search',
+          content: 'Szybkie zapytanie pamięci współdzielonej o kontrakt API',
+          sharedMemoryKeys: ['collab/70w/api-contract'],
+          tokens: 120,
+          durationMs: 45,
+          source: 'collab_runner',
+        })
+        const normalEntry = await store.record({
+          fromAgent: 'Coder-Beta',
+          toAgent: 'Architect-Alpha',
+          speakerRole: 'beta',
+          kind: 'tool_call',
+          tool: 'fs_write',
+          content: 'Zapis implementacji modułu walidacji',
+          partitionPaths: ['src/validator.ts'],
+          tokens: 340,
+          durationMs: 240,
+          source: 'collab_runner',
+        })
+        const slowEntry = await store.record({
+          fromAgent: 'Coder-Beta',
+          toAgent: 'Security-Delta',
+          speakerRole: 'beta',
+          kind: 'tool_result',
+          tool: 'memory_set',
+          content: 'Zapisano długi raport audytu w pamięci współdzielonej',
+          sharedMemoryKeys: ['collab/70w/audit-report'],
+          tokens: 580,
+          durationMs: 850,
+          source: 'collab_runner',
+        })
+        const criticalEntry = await store.record({
+          fromAgent: 'Security-Delta',
+          toAgent: 'all',
+          speakerRole: 'orchestrator_agent',
+          kind: 'error',
+          tool: 'sandbox_exec',
+          content: 'Timeout testu izolacji w piaskownicy wykonawczej',
+          partitionPaths: ['src/sandbox.ts'],
+          tokens: 920,
+          durationMs: 2600,
+          source: 'orchestrator',
+        })
+        const unmeasuredEntry = await store.record({
+          fromAgent: 'Operator',
+          toAgent: 'Architect-Alpha',
+          speakerRole: 'operator',
+          kind: 'operator_note',
+          content: 'Dyrektywa operatora bez zmierzonego czasu wykonania',
+          tokens: 60,
+          durationMs: null,
+          source: 'manual_mcp',
+        })
+
+        // Verify executionTime summary across entire dataset (excluding null from latency stats)
+        const allRes = await store.query({ limit: 50 })
+        const et = allRes.summary.executionTime
+        assert.equal(et.measuredCount, 4)
+        assert.equal(et.unmeasuredCount, 1)
+        assert.equal(et.coveragePct, 80)
+        assert.equal(et.totalDurationMs, 3735)
+        assert.equal(et.avgDurationMs, 934)
+        assert.equal(et.minDurationMs, 45)
+        assert.equal(et.maxDurationMs, 2600)
+        assert.equal(et.p50DurationMs, 240)
+        assert.equal(et.p95DurationMs, 2600)
+        assert.equal(et.buckets.length, 4)
+        assert.deepEqual(
+          et.buckets.map((b) => ({ id: b.id, count: b.count })),
+          [
+            { id: 'fast', count: 1 },
+            { id: 'normal', count: 1 },
+            { id: 'slow', count: 1 },
+            { id: 'critical', count: 1 },
+          ],
+        )
+        assert.equal(et.byTool[0]?.tool, 'sandbox_exec')
+        assert.equal(et.byTool[0]?.p95DurationMs, 2600)
+        assert.equal(et.slowestEntries[0]?.id, criticalEntry.id)
+        assert.equal(et.slowestEntries[0]?.durationMs, 2600)
+
+        // Duration bounds exclude unmeasured entries
+        const slowRange = await store.query({ minDurationMs: 500, maxDurationMs: 1000 })
+        assert.equal(slowRange.summary.totalMatched, 1)
+        assert.equal(slowRange.entries[0]?.id, slowEntry.id)
+
+        const measuredOnly = await store.query({ onlyMeasuredDuration: true })
+        assert.equal(measuredOnly.summary.totalMatched, 4)
+        assert.ok(!measuredOnly.entries.some((e) => e.id === unmeasuredEntry.id))
+
+        // Token range filter
+        const tokenRange = await store.query({ minTokens: 300, maxTokens: 700 })
+        assert.equal(tokenRange.summary.totalMatched, 2)
+        assert.ok(tokenRange.entries.some((e) => e.id === normalEntry.id))
+        assert.ok(tokenRange.entries.some((e) => e.id === slowEntry.id))
+
+        // speakerRole filter + sibling speakerRoles facet counts preserved
+        const roleBeta = await store.query({ speakerRole: 'beta' })
+        assert.equal(roleBeta.summary.totalMatched, 2)
+        const alphaRoleFacet = roleBeta.facets.speakerRoles.find((r) => r.role === 'alpha')
+        assert.equal(alphaRoleFacet?.count, 1)
+
+        // Tool substring filter + tool facets
+        const memTools = await store.query({ tool: 'memory_' })
+        assert.equal(memTools.summary.totalMatched, 2)
+        assert.ok(memTools.facets.tools.some((t) => t.tool === 'sandbox_exec' && t.avgDurationMs === 2600))
+
+        // Evidence boolean toggles
+        const withTool = await store.query({ onlyWithTool: true })
+        assert.equal(withTool.summary.totalMatched, 4)
+        const withMem = await store.query({ onlyWithSharedMemory: true })
+        assert.equal(withMem.summary.totalMatched, 2)
+        const withPaths = await store.query({ onlyWithPaths: true })
+        assert.equal(withPaths.summary.totalMatched, 2)
+
+        // Duration sorting (null entries always placed last)
+        const durDesc = await store.query({ sortBy: 'duration_desc' })
+        assert.equal(durDesc.entries[0]?.id, criticalEntry.id)
+        assert.equal(durDesc.entries[3]?.id, fastEntry.id)
+        assert.equal(durDesc.entries[4]?.id, unmeasuredEntry.id)
+
+        const durAsc = await store.query({ sortBy: 'duration_asc' })
+        assert.equal(durAsc.entries[0]?.id, fastEntry.id)
+        assert.equal(durAsc.entries[3]?.id, criticalEntry.id)
+        assert.equal(durAsc.entries[4]?.id, unmeasuredEntry.id)
+
+        // role: FTS field operator
+        const ftsRole = await store.query({ search: 'role:alpha' })
+        assert.equal(ftsRole.summary.totalMatched, 1)
+        assert.equal(ftsRole.entries[0]?.id, fastEntry.id)
+      } finally {
+        await rm(ilog70wDir, { recursive: true, force: true })
+      }
+
+      // 2) Live REST GET /api/interaction-logs validation & operator filters
+      const badDurRangeRes = await fetch(
+        `${base}/api/interaction-logs?minDurationMs=500&maxDurationMs=100`,
+        { headers: adminHeaders },
+      )
+      assert.equal(badDurRangeRes.status, 400)
+
+      const badTokRangeRes = await fetch(
+        `${base}/api/interaction-logs?minTokens=500&maxTokens=100`,
+        { headers: adminHeaders },
+      )
+      assert.equal(badTokRangeRes.status, 400)
+
+      const badRoleRes = await fetch(`${base}/api/interaction-logs?speakerRole=invalid_role`, {
+        headers: adminHeaders,
+      })
+      assert.equal(badRoleRes.status, 400)
+
+      const opQueryRes = await fetch(
+        `${base}/api/interaction-logs?onlyWithTool=true&sortBy=duration_desc&limit=25`,
+        { headers: adminHeaders },
+      )
+      assert.equal(opQueryRes.status, 200)
+      const opQueryBody = (await opQueryRes.json()) as {
+        summary: {
+          executionTime: {
+            measuredCount: number
+            unmeasuredCount: number
+            coveragePct: number
+            buckets: Array<{ id: string; count: number }>
+          }
+        }
+        facets: {
+          speakerRoles: Array<{ role: string; count: number }>
+          tools: Array<{ tool: string; count: number }>
+        }
+        queryMeta: { sortBy: string }
+      }
+      assert.equal(opQueryBody.queryMeta.sortBy, 'duration_desc')
+      assert.equal(opQueryBody.summary.executionTime.buckets.length, 4)
+      assert.equal(typeof opQueryBody.summary.executionTime.measuredCount, 'number')
+      assert.equal(typeof opQueryBody.summary.executionTime.coveragePct, 'number')
+      assert.equal(opQueryBody.facets.speakerRoles.length, 5)
+      assert.ok(Array.isArray(opQueryBody.facets.tools))
+
+      // 3) Live MCP interaction_log_query tool forwarding new operator filters & executionTime
+      const mcpOpRes = await fetch(`${base}/api/tools/invoke`, {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: 'interaction_log_query',
+          args: {
+            minDurationMs: 0,
+            onlyMeasuredDuration: false,
+            sortBy: 'duration_desc',
+            limit: 5,
+          },
+        }),
+      })
+      assert.equal(mcpOpRes.status, 200)
+      const mcpOpBody = (await mcpOpRes.json()) as { isError: boolean; output: string }
+      assert.equal(mcpOpBody.isError, false, `Unexpected MCP tool error: ${mcpOpBody.output.slice(0, 300)}`)
+      const mcpOpParsed = JSON.parse(mcpOpBody.output) as {
+        summary?: { executionTime?: { buckets?: unknown[] } }
+        facets?: { speakerRoles?: unknown[]; tools?: unknown[] }
+        queryMeta?: { sortBy?: string }
+      }
+      assert.equal(
+        mcpOpParsed.summary?.executionTime?.buckets?.length,
+        4,
+        `Unexpected MCP interaction_log_query payload: ${mcpOpBody.output.slice(0, 400)}`,
+      )
+      assert.equal(mcpOpParsed.facets?.speakerRoles?.length, 5)
+      assert.ok(Array.isArray(mcpOpParsed.facets?.tools))
+      assert.equal(mcpOpParsed.queryMeta?.sortBy, 'duration_desc')
+
+      // 4) Static UI verification & safety checks for Widget + Operator Filters
+      const widgetSrc = await readFile('src/components/InteractionExecutionTimeWidget.tsx', 'utf8')
+      assert.ok(widgetSrc.includes('Podsumowanie czasu wykonania'))
+      assert.ok(widgetSrc.includes('p95DurationMs'))
+      assert.ok(widgetSrc.includes('formatDurationMs'))
+      assert.ok(!widgetSrc.includes('dangerouslySetInnerHTML'))
+      assert.ok(!widgetSrc.includes('style={{'))
+
+      const ilogViewSrc70w = await readFile('src/views/AgentInteractionLogView.tsx', 'utf8')
+      assert.ok(ilogViewSrc70w.includes('InteractionExecutionTimeWidget'))
+      assert.ok(ilogViewSrc70w.includes('Presety operatora AI'))
+      assert.ok(ilogViewSrc70w.includes('speakerRole'))
+      assert.ok(ilogViewSrc70w.includes('minDurationMs'))
+      assert.ok(ilogViewSrc70w.includes('maxDurationMs'))
+      assert.ok(ilogViewSrc70w.includes('minTokens'))
+      assert.ok(ilogViewSrc70w.includes('maxTokens'))
+      assert.ok(ilogViewSrc70w.includes('onlyWithTool'))
+      assert.ok(ilogViewSrc70w.includes('onlyWithSharedMemory'))
+      assert.ok(ilogViewSrc70w.includes('onlyWithPaths'))
+      assert.ok(ilogViewSrc70w.includes('onlyMeasuredDuration'))
+      assert.ok(ilogViewSrc70w.includes('duration_desc'))
+      assert.ok(ilogViewSrc70w.includes('duration_asc'))
+      assert.ok(!ilogViewSrc70w.includes('dangerouslySetInnerHTML'))
+      assert.ok(!ilogViewSrc70w.includes('style={{'))
+    }
+
+    // 70x. Interaction Logs Global Filter (searchScope + timeWindow), Multi-Phrase Highlighting & Persistent Saved Queries
+    await runSuite70x(base, adminHeaders)
+
+    // 70y. MCP Fleet Real-Time Request Intensity & Latency Recharts Telemetry API + UI Checks
+    await runSuite70y(base, adminHeaders)
+
+    // 70z. All-in-One MCP 2.5: Durable Gateway Persistence, Code Mode 2.5 Primitives, Scratchpad Promote & 1-Click History Replay
+    await runSuite70z(base, adminHeaders)
+
+    // 71. All-in-One MCP 2.6: Cross-Turn $scratchpad Interpolation, idempotencyKey Deduplication, Code Mode mcp.validate & History->Recipe Promotion
+    await runSuite71(base, adminHeaders)
+
+    // 72. All-in-One MCP 2.7: Rich when Operators, Code Mode mcp.plan(), Auto-Param Promotion, Idempotency Inspector & debug_failed_execution Prompt
+    await runSuite72(base, adminHeaders)
+
+    // 73. All-in-One MCP 2.8: Topological dependsOn DAG & Cycle Check, Scratchpad Snapshots, Brief matchedRecipes & Affinity Health Resource
+    await runSuite73(base, adminHeaders)
+
+    // 74. All-in-One MCP 2.9: Per-Step timeoutMs & assert, History A vs B Compare, Scratchpad Diff Endpoint, Code Mode mcp.history() & optimize_dag_pipeline Prompt
+    await runSuite74(base, adminHeaders)
+
+    // Cleanup Suite 70 entities
+    await fetch(`${base}/api/agent-hub/swarms/${encodeURIComponent(parSwarmId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(cloneBody.agent.id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+    await fetch(`${base}/api/agent-hub/agents/${encodeURIComponent(quotaAgentId)}`, {
+      method: 'DELETE',
+      headers: adminHeaders,
+    })
+  }
+}
+
+async function runSuite70x(base: string, adminHeaders: Record<string, string>) {
+  // 1) Isolated InteractionLogStore unit tests: searchScope isolation + savedQueries CRUD & persistence
+  const ilog70xDir = await mkdtemp(join(tmpdir(), 'mcp-aio-ilog-70x-'))
+  try {
+    const filePath = join(ilog70xDir, 'interaction-logs.json')
+    const store = new InteractionLogStore(filePath)
+    await store.init()
+
+    const eContentOnly = await store.record({
+      fromAgent: 'Architect-Alpha',
+      toAgent: 'Coder-Beta',
+      speakerRole: 'alpha',
+      kind: 'reasoning',
+      content: 'Analiza anomalii kwantowej w treści wiadomości bez narzędzia',
+      argsSummary: '{"traceMarker":"alpha-payload"}',
+      tokens: 180,
+      durationMs: 120,
+      source: 'collab_runner',
+    })
+    const eToolOnly = await store.record({
+      fromAgent: 'Security-Delta',
+      toAgent: 'Architect-Alpha',
+      speakerRole: 'orchestrator_agent',
+      kind: 'tool_call',
+      tool: 'quantum_audit_scanner',
+      content: 'Standardowe wywołanie audytu konfiguracji',
+      tokens: 210,
+      durationMs: 310,
+      source: 'orchestrator',
+    })
+    const eArtifactOnly = await store.record({
+      fromAgent: 'Coder-Beta',
+      toAgent: 'Security-Delta',
+      speakerRole: 'beta',
+      kind: 'memory_share',
+      content: 'Przekazanie artefaktów sesji',
+      sharedMemoryKeys: ['collab/70x/quantum-key'],
+      partitionPaths: ['src/quantum/router.ts'],
+      tokens: 140,
+      durationMs: 95,
+      source: 'collab_runner',
+    })
+
+    // searchScope='all' matches across content, tool, and artifacts
+    const scopeAll = await store.query({ search: 'quantum', searchScope: 'all' })
+    assert.equal(scopeAll.queryMeta.searchScope, 'all')
+    assert.equal(scopeAll.summary.totalMatched, 2)
+
+    // searchScope='agents_tools' matches ONLY eToolOnly (ignores partitionPaths/sharedMemoryKeys)
+    const scopeAgentsTools = await store.query({
+      search: 'quantum',
+      searchScope: 'agents_tools',
+    })
+    assert.equal(scopeAgentsTools.queryMeta.searchScope, 'agents_tools')
+    assert.equal(scopeAgentsTools.summary.totalMatched, 1)
+    assert.equal(scopeAgentsTools.entries[0]?.id, eToolOnly.id)
+
+    // searchScope='artifacts' matches ONLY eArtifactOnly (ignores tool name)
+    const scopeArtifacts = await store.query({
+      search: 'quantum',
+      searchScope: 'artifacts',
+    })
+    assert.equal(scopeArtifacts.queryMeta.searchScope, 'artifacts')
+    assert.equal(scopeArtifacts.summary.totalMatched, 1)
+    assert.equal(scopeArtifacts.entries[0]?.id, eArtifactOnly.id)
+
+    // searchScope='content_args' matches content & argsSummary, NOT tool or artifact-only terms
+    const scopeContentMiss = await store.query({
+      search: 'quantum',
+      searchScope: 'content_args',
+    })
+    assert.equal(scopeContentMiss.queryMeta.searchScope, 'content_args')
+    assert.equal(scopeContentMiss.summary.totalMatched, 0)
+
+    const scopeContentHit = await store.query({
+      search: 'alpha-payload',
+      searchScope: 'content_args',
+    })
+    assert.equal(scopeContentHit.summary.totalMatched, 1)
+    assert.equal(scopeContentHit.entries[0]?.id, eContentOnly.id)
+
+    // Saved queries CRUD, duplicate name guard, ordering & disk persistence
+    const { query: q1, created: q1Created } = await store.saveQuery({
+      name: 'Audyt narzędzi MCP',
+      description: 'Szybki widok narzędzi z podświetlaniem fraz',
+      pinned: false,
+      filters: {
+        q: 'quantum',
+        searchScope: 'agents_tools',
+        timeWindow: '24h',
+        highlightPhrases: ['timeout', 'quantum', 'timeout'],
+      },
+    })
+    assert.equal(q1Created, true)
+    assert.ok(q1.id.startsWith('ilq_'))
+    assert.deepEqual(q1.filters.highlightPhrases, ['timeout', 'quantum'])
+
+    // Duplicate name rejected (case-insensitive)
+    await assert.rejects(
+      () =>
+        store.saveQuery({
+          name: 'audyt narzędzi mcp',
+          filters: { q: 'test' },
+        }),
+      /już istnieje/i,
+    )
+
+    const { query: q2 } = await store.saveQuery({
+      name: 'Krytyczne błędy 1h',
+      pinned: true,
+      filters: {
+        statuses: ['error'],
+        timeWindow: '1h',
+        highlightPhrases: ['bloker'],
+      },
+    })
+
+    // Pinned query sorts ahead of unpinned
+    const listed = await store.listSavedQueries()
+    assert.equal(listed.length, 2)
+    assert.equal(listed[0]?.id, q2.id)
+    assert.equal(listed[1]?.id, q1.id)
+
+    // Update pin + usage increment
+    const updatedQ1 = await store.updateSavedQuery(q1.id, {
+      pinned: true,
+      incrementUsage: true,
+      filters: {
+        ...q1.filters,
+        highlightPhrases: ['quantum', 'retry'],
+      },
+    })
+    assert.ok(updatedQ1)
+    assert.equal(updatedQ1.pinned, true)
+    assert.equal(updatedQ1.usageCount, 1)
+    assert.deepEqual(updatedQ1.filters.highlightPhrases, ['quantum', 'retry'])
+
+    // Verify persistence across fresh InteractionLogStore instance
+    const reloadedStore = new InteractionLogStore(filePath)
+    await reloadedStore.init()
+    const reloadedList = await reloadedStore.listSavedQueries()
+    assert.equal(reloadedList.length, 2)
+    assert.equal(reloadedList[0]?.id, q1.id)
+    assert.equal(reloadedList[0]?.usageCount, 1)
+
+    const deletedOk = await reloadedStore.deleteSavedQuery(q2.id)
+    assert.equal(deletedOk.deleted, true)
+    assert.equal((await reloadedStore.deleteSavedQuery(q2.id)).deleted, false)
+    assert.equal((await reloadedStore.listSavedQueries()).length, 1)
+  } finally {
+    await rm(ilog70xDir, { recursive: true, force: true })
+  }
+
+  // 2) Live REST security & CRUD for /api/interaction-logs/saved-queries + searchScope validation
+  const unauthSavedList = await fetch(`${base}/api/interaction-logs/saved-queries`)
+  assert.equal(unauthSavedList.status, 401)
+
+  const unauthSavedCreate = await fetch(`${base}/api/interaction-logs/saved-queries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Unauthorized query', filters: {} }),
+  })
+  assert.equal(unauthSavedCreate.status, 401)
+
+  const badScopeRes = await fetch(
+    `${base}/api/interaction-logs?q=memory&searchScope=bogus_scope`,
+    { headers: adminHeaders },
+  )
+  assert.equal(badScopeRes.status, 400)
+
+  const validScopeRes = await fetch(
+    `${base}/api/interaction-logs?q=memory&searchScope=agents_tools&limit=10`,
+    { headers: adminHeaders },
+  )
+  assert.equal(validScopeRes.status, 200)
+  const validScopeBody = (await validScopeRes.json()) as {
+    queryMeta: { searchScope?: string }
+  }
+  assert.equal(validScopeBody.queryMeta.searchScope, 'agents_tools')
+
+  // POST create saved query
+  const uniqueQueryName = `Suite 70x Audit ${Date.now()}`
+  const createSqRes = await fetch(`${base}/api/interaction-logs/saved-queries`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: uniqueQueryName,
+      description: 'Filtr globalny z frazami podświetlania do weryfikacji 70x',
+      pinned: false,
+      filters: {
+        q: 'memory',
+        searchScope: 'content_args',
+        timeWindow: '7d',
+        statuses: ['completed', 'warning'],
+        highlightPhrases: ['kontrakt', 'timeout'],
+      },
+    }),
+  })
+  assert.equal(createSqRes.status, 201)
+  assert.equal(createSqRes.headers.get('cache-control'), 'no-store')
+  const createdSqBody = (await createSqRes.json()) as {
+    query: {
+      id: string
+      name: string
+      pinned: boolean
+      usageCount: number
+      filters: { q?: string; searchScope?: string; highlightPhrases?: string[] }
+    }
+  }
+  const createdSqId = createdSqBody.query.id
+  assert.ok(createdSqId.startsWith('ilq_'))
+  assert.equal(createdSqBody.query.filters.q, 'memory')
+  assert.equal(createdSqBody.query.filters.searchScope, 'content_args')
+  assert.deepEqual(createdSqBody.query.filters.highlightPhrases, ['kontrakt', 'timeout'])
+
+  // Duplicate name returns 400
+  const dupSqRes = await fetch(`${base}/api/interaction-logs/saved-queries`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: uniqueQueryName,
+      filters: {},
+    }),
+  })
+  assert.equal(dupSqRes.status, 400)
+
+  // GET list contains created query
+  const listSqRes = await fetch(`${base}/api/interaction-logs/saved-queries`, {
+    headers: adminHeaders,
+  })
+  assert.equal(listSqRes.status, 200)
+  const listSqBody = (await listSqRes.json()) as {
+    queries: Array<{ id: string; name: string }>
+    total: number
+  }
+  assert.ok(listSqBody.queries.some((item: { id: string }) => item.id === createdSqId))
+
+  // PATCH pin + incrementUsage
+  const patchSqRes = await fetch(
+    `${base}/api/interaction-logs/saved-queries/${encodeURIComponent(createdSqId)}`,
+    {
+      method: 'PATCH',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinned: true, incrementUsage: true }),
+    },
+  )
+  assert.equal(patchSqRes.status, 200)
+  const patchSqBody = (await patchSqRes.json()) as {
+    query: { pinned: boolean; usageCount: number }
+  }
+  assert.equal(patchSqBody.query.pinned, true)
+  assert.equal(patchSqBody.query.usageCount, 1)
+
+  // 3) Live MCP interaction_log_query with savedQueryId + includeSavedQueries (limit: 5 to avoid artifact spill)
+  const mcpSqRes = await fetch(`${base}/api/tools/invoke`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tool: 'interaction_log_query',
+      args: {
+        savedQueryId: createdSqId,
+        includeSavedQueries: true,
+        limit: 5,
+      },
+    }),
+  })
+  assert.equal(mcpSqRes.status, 200)
+  const mcpSqBody = (await mcpSqRes.json()) as { isError: boolean; output: string }
+  assert.equal(
+    mcpSqBody.isError,
+    false,
+    `Unexpected MCP savedQueryId error: ${mcpSqBody.output.slice(0, 300)}`,
+  )
+  const mcpSqParsed = JSON.parse(mcpSqBody.output) as {
+    queryMeta?: { searchScope?: string }
+    appliedSavedQuery?: { id: string; name: string; highlightPhrases: string[] } | null
+    savedQueries?: Array<{ id: string }>
+  }
+  assert.equal(mcpSqParsed.appliedSavedQuery?.id, createdSqId)
+  assert.deepEqual(mcpSqParsed.appliedSavedQuery?.highlightPhrases, ['kontrakt', 'timeout'])
+  assert.equal(mcpSqParsed.queryMeta?.searchScope, 'content_args')
+  assert.ok(mcpSqParsed.savedQueries?.some((item: { id: string }) => item.id === createdSqId))
+
+  // Cleanup saved query via DELETE + verify 404 on second delete
+  const delSqRes = await fetch(
+    `${base}/api/interaction-logs/saved-queries/${encodeURIComponent(createdSqId)}`,
+    {
+      method: 'DELETE',
+      headers: adminHeaders,
+    },
+  )
+  assert.equal(delSqRes.status, 200)
+  const delSqAgain = await fetch(
+    `${base}/api/interaction-logs/saved-queries/${encodeURIComponent(createdSqId)}`,
+    {
+      method: 'DELETE',
+      headers: adminHeaders,
+    },
+  )
+  assert.equal(delSqAgain.status, 404)
+
+  // 4) Static UI & security checks for Multi-Phrase Highlighter + Saved Queries Bar + Log View
+  const hlSrc = await readFile('src/lib/interactionHighlight.tsx', 'utf8')
+  assert.ok(hlSrc.includes('renderMultiHighlightedText'))
+  assert.ok(hlSrc.includes('PHRASE_HIGHLIGHT_PALETTE'))
+  assert.ok(!hlSrc.includes('dangerouslySetInnerHTML'))
+  assert.ok(!hlSrc.includes('style={{'))
+
+  const sqBarSrc = await readFile('src/components/InteractionSavedQueriesBar.tsx', 'utf8')
+  assert.ok(sqBarSrc.includes('Ulubione i zapisane zapytania'))
+  assert.ok(sqBarSrc.includes('Zapisz bieżące zapytanie'))
+  assert.ok(!sqBarSrc.includes('window.confirm'))
+  assert.ok(!sqBarSrc.includes('dangerouslySetInnerHTML'))
+  assert.ok(!sqBarSrc.includes('style={{'))
+
+  const ilogViewSrc70x = await readFile('src/views/AgentInteractionLogView.tsx', 'utf8')
+  assert.ok(ilogViewSrc70x.includes('InteractionSavedQueriesBar'))
+  assert.ok(ilogViewSrc70x.includes('renderMultiHighlightedText'))
+  assert.ok(ilogViewSrc70x.includes('Zakres filtra globalnego'))
+  assert.ok(ilogViewSrc70x.includes('Podświetlanie fraz'))
+  assert.ok(ilogViewSrc70x.includes('/api/interaction-logs/saved-queries'))
+  assert.ok(!ilogViewSrc70x.includes('dangerouslySetInnerHTML'))
+  assert.ok(!ilogViewSrc70x.includes('style={{'))
+}
+
+async function runSuite70y(base: string, adminHeaders: Record<string, string>) {
+  // 1) Auth guard: unauthenticated request must return 401
+  const unauthRes = await fetch(`${base}/api/mcp/fleet-overview/realtime-traffic`)
+  assert.equal(unauthRes.status, 401)
+
+  // 2) Strict query validation: invalid windowSeconds, buckets, and serverId return 400
+  const badWindowRes = await fetch(
+    `${base}/api/mcp/fleet-overview/realtime-traffic?windowSeconds=42`,
+    { headers: adminHeaders },
+  )
+  assert.equal(badWindowRes.status, 400)
+
+  const badBucketsRes = await fetch(
+    `${base}/api/mcp/fleet-overview/realtime-traffic?buckets=999`,
+    { headers: adminHeaders },
+  )
+  assert.equal(badBucketsRes.status, 400)
+
+  const badServerIdRes = await fetch(
+    `${base}/api/mcp/fleet-overview/realtime-traffic?serverId=${encodeURIComponent('../etc/passwd')}`,
+    { headers: adminHeaders },
+  )
+  assert.equal(badServerIdRes.status, 400)
+
+  // 3) Generate real MCP tool trace + heartbeat sample, then query 5m / 20-bucket telemetry
+  const invokeRes = await fetch(`${base}/api/tools/invoke`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tool: 'memory_list', args: { limit: 3 } }),
+  })
+  assert.equal(invokeRes.status, 200)
+
+  await fetch(`${base}/api/mcp/fleet-overview/heartbeat-poll`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+
+  const trafficRes = await fetch(
+    `${base}/api/mcp/fleet-overview/realtime-traffic?windowSeconds=300&buckets=20`,
+    { headers: adminHeaders },
+  )
+  assert.equal(trafficRes.status, 200)
+  assert.ok((trafficRes.headers.get('cache-control') ?? '').includes('no-store'))
+
+  const trafficBody = (await trafficRes.json()) as {
+    traffic: {
+      windowSeconds: number
+      bucketCount: number
+      scopeServerId: string
+      slaLatencyThresholdMs: number
+      summary: {
+        totalRequests: number
+        peakRpm: number
+        avgLatencyMs: number | null
+        p95LatencyMs: number | null
+      }
+      servers: Array<{ serverId: string; serverName: string; totalRequestsInWindow: number }>
+      points: Array<{
+        bucketIndex: number
+        label: string
+        requestCount: number
+        requestsPerMin: number
+        perServer: Array<{ serverId: string; requestCount: number }>
+      }>
+    }
+  }
+  assert.equal(trafficBody.traffic.windowSeconds, 300)
+  assert.equal(trafficBody.traffic.bucketCount, 20)
+  assert.equal(trafficBody.traffic.scopeServerId, 'all')
+  assert.equal(trafficBody.traffic.points.length, 20)
+  assert.ok(trafficBody.traffic.summary.totalRequests >= 1)
+  assert.ok(trafficBody.traffic.summary.peakRpm > 0)
+  assert.ok(typeof trafficBody.traffic.summary.avgLatencyMs === 'number')
+  assert.ok(typeof trafficBody.traffic.summary.p95LatencyMs === 'number')
+  assert.ok(trafficBody.traffic.servers.length >= 1)
+
+  // 4) Verify 1-minute window + serverId filter
+  const scopedServerId = trafficBody.traffic.servers[0]!.serverId
+  const scopedRes = await fetch(
+    `${base}/api/mcp/fleet-overview/realtime-traffic?windowSeconds=60&buckets=12&serverId=${encodeURIComponent(scopedServerId)}`,
+    { headers: adminHeaders },
+  )
+  assert.equal(scopedRes.status, 200)
+  const scopedBody = (await scopedRes.json()) as {
+    traffic: { windowSeconds: number; bucketCount: number; scopeServerId: string; points: unknown[] }
+  }
+  assert.equal(scopedBody.traffic.windowSeconds, 60)
+  assert.equal(scopedBody.traffic.bucketCount, 12)
+  assert.equal(scopedBody.traffic.scopeServerId, scopedServerId)
+  assert.equal(scopedBody.traffic.points.length, 12)
+
+  // 5) Static UI & security checks on Recharts chart component and MCP Fleet integration
+  const chartSrc = await readFile('src/components/McpFleetRealtimeTrafficChart.tsx', 'utf8')
+  assert.ok(chartSrc.includes("from 'recharts'"))
+  assert.ok(chartSrc.includes('ComposedChart'))
+  assert.ok(chartSrc.includes('ResponsiveContainer'))
+  assert.ok(chartSrc.includes('ReferenceLine'))
+  assert.ok(chartSrc.includes('Brush'))
+  assert.ok(chartSrc.includes('/api/mcp/fleet-overview/realtime-traffic'))
+  assert.ok(chartSrc.includes('apiRequest'))
+  assert.ok(!chartSrc.includes('dangerouslySetInnerHTML'))
+  assert.ok(!chartSrc.includes('style={{'))
+
+  const fleetViewSrc = await readFile('src/views/McpFleetOverviewView.tsx', 'utf8')
+  assert.ok(fleetViewSrc.includes('McpFleetRealtimeTrafficChart'))
+  assert.ok(!fleetViewSrc.includes('dangerouslySetInnerHTML'))
+}
+
+async function runSuite70z(base: string, adminHeaders: Record<string, string>) {
+  const sessionId = `suite70z_cm_${Date.now().toString(36)}`
+  const promotedMemKey = `suite70z/promoted-cm-${Date.now().toString(36)}`
+  const restPromotedMemKey = `suite70z/promoted-rest-${Date.now().toString(36)}`
+
+  // 1) Auth guards on new MCP 2.5 endpoints
+  const unauthPromote = await fetch(`${base}/api/mcp/all-in-one/scratchpad/promote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, key: 'k' }),
+  })
+  assert.equal(unauthPromote.status, 401)
+
+  const unauthReplay = await fetch(`${base}/api/mcp/all-in-one/history/gwx_missing/replay`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  assert.equal(unauthReplay.status, 401)
+
+  // 2) Execute Code Mode 2.5 script exercising mcp.map, mcp.retry, mcp.pick, mcp.diff, and mcp.scratchpad.promote
+  const cmCode = `
+    let attemptCounter = 0;
+    const retried = await mcp.retry(async (attempt) => {
+      attemptCounter = attempt;
+      if (attempt === 1) throw new Error('transient network blip');
+      return await mcp.call('memory_list', { limit: 3 });
+    }, { maxAttempts: 2, backoffMs: 10 });
+    mcp.assert(attemptCounter === 2 && retried.ok === true, 'mcp.retry should recover on attempt 2');
+
+    const mapped = await mcp.map(['memory_list', 'workflow_list'], async (name) => {
+      const s = mcp.schema(name);
+      return mcp.pick(s, ['tool', 'exists', 'annotations.readOnlyHint']);
+    }, { concurrency: 2 });
+    mcp.assert(mapped.length === 2 && mapped[0].tool === 'memory_list', 'mcp.map + mcp.pick failed');
+
+    const diff = mcp.diff(
+      { version: '2.4', count: 1, keep: true },
+      { version: '2.5', count: 2, keep: true, extra: 'ok' },
+    );
+    mcp.assert(diff.changed === true && diff.addedCount === 1 && diff.modifiedCount === 2, 'mcp.diff mismatch');
+
+    mcp.scratchpad.set('v25_key', { mappedCount: mapped.length, diffChanged: diff.changed });
+    const promo = await mcp.scratchpad.promote('v25_key', {
+      memoryKey: ${JSON.stringify(promotedMemKey)},
+      tags: ['suite70z'],
+    });
+    mcp.assert(promo.ok === true && promo.memoryKey === ${JSON.stringify(promotedMemKey)}, 'scratchpad.promote failed');
+
+    return {
+      attemptCounter,
+      mappedCount: mapped.length,
+      diffSummary: { changed: diff.changed, added: diff.addedCount, modified: diff.modifiedCount },
+      promotedMemoryKey: promo.memoryKey,
+    };
+  `
+
+  const cmRes = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: cmCode, sessionId, timeoutMs: 8000, maxCalls: 10 }),
+  })
+  assert.equal(cmRes.status, 200)
+  const cmBody = (await cmRes.json()) as {
+    isError: boolean
+    payload: {
+      ok: boolean
+      executionId?: string
+      result: {
+        attemptCounter: number
+        mappedCount: number
+        diffSummary: { changed: boolean; added: number; modified: number }
+        promotedMemoryKey: string
+      }
+    } | null
+    text: string
+  }
+  assert.equal(cmBody.isError, false, `Code Mode 2.5 failed: ${cmBody.text}`)
+  assert.ok(cmBody.payload && cmBody.payload.ok === true)
+  assert.equal(cmBody.payload.result.attemptCounter, 2)
+  assert.equal(cmBody.payload.result.mappedCount, 2)
+  assert.equal(cmBody.payload.result.diffSummary.changed, true)
+  assert.equal(cmBody.payload.result.diffSummary.added, 1)
+  assert.equal(cmBody.payload.result.diffSummary.modified, 2)
+  assert.equal(cmBody.payload.result.promotedMemoryKey, promotedMemKey)
+
+  // Verify the promoted memory key actually exists in MemoryStore
+  const memCheckRes = await fetch(`${base}/api/memory`, {
+    headers: adminHeaders,
+  })
+  assert.equal(memCheckRes.status, 200)
+  const memCheckBody = (await memCheckRes.json()) as { items: Array<{ key: string }> }
+  assert.ok(memCheckBody.items.some((item) => item.key === promotedMemKey))
+
+  // 3) REST scratchpad promote: 400 on bad key, 404 on missing key, 200 on real key
+  const badPromoteRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad/promote`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, key: 'bad key with spaces!' }),
+  })
+  assert.equal(badPromoteRes.status, 400)
+
+  const missingPromoteRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad/promote`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, key: 'does_not_exist' }),
+  })
+  assert.equal(missingPromoteRes.status, 404)
+
+  const restPromoteRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad/promote`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sessionId,
+      key: 'v25_key',
+      memoryKey: restPromotedMemKey,
+      tags: ['suite70z-rest'],
+    }),
+  })
+  assert.equal(restPromoteRes.status, 200)
+  const restPromoteBody = (await restPromoteRes.json()) as {
+    ok: boolean
+    memoryKey: string
+    tags: string[]
+  }
+  assert.equal(restPromoteBody.ok, true)
+  assert.equal(restPromoteBody.memoryKey, restPromotedMemKey)
+  assert.ok(restPromoteBody.tags.includes('scratchpad-promoted'))
+
+  // 4) REST 1-click history replay: 404 for unknown ID, 200 for our real Code Mode execution
+  const missingReplayRes = await fetch(`${base}/api/mcp/all-in-one/history/gwx_nonexistent_999/replay`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  assert.equal(missingReplayRes.status, 404)
+
+  const execId = cmBody.payload.executionId
+  assert.ok(typeof execId === 'string' && execId.startsWith('gwx_'))
+  const replayRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/${encodeURIComponent(execId)}/replay`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    },
+  )
+  assert.equal(replayRes.status, 200)
+  const replayBody = (await replayRes.json()) as {
+    ok: boolean
+    replayedFromId: string
+    mode: string
+  }
+  assert.equal(replayBody.ok, true)
+  assert.equal(replayBody.replayedFromId, execId)
+  assert.equal(replayBody.mode, 'code_mode')
+
+  // 5) Telemetry reports durable persistence + MCP 2.5 counters + discovery manifest advertises MCP 2.5
+  const telRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(telRes.status, 200)
+  const telBody = (await telRes.json()) as {
+    telemetry: {
+      codeModeMapRuns: number
+      codeModeDiffOps: number
+      scratchpadPromotions: number
+      historyReplays: number
+      persistence: { enabled: boolean; fileName: string | null; persistedHistoryEntries: number }
+    }
+  }
+  assert.equal(telBody.telemetry.persistence.enabled, true)
+  assert.equal(telBody.telemetry.persistence.fileName, 'gateway-state.json')
+  assert.ok(telBody.telemetry.persistence.persistedHistoryEntries >= 1)
+  assert.ok(telBody.telemetry.codeModeMapRuns >= 2)
+  assert.ok(telBody.telemetry.codeModeDiffOps >= 2)
+  assert.ok(telBody.telemetry.scratchpadPromotions >= 2)
+  assert.ok(telBody.telemetry.historyReplays >= 1)
+
+  const wellKnownRes = await fetch(`${base}/.well-known/mcp.json`)
+  assert.equal(wellKnownRes.status, 200)
+  const wellKnownBody = (await wellKnownRes.json()) as {
+    capabilities: Record<string, boolean>
+    profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+  }
+  assert.equal(wellKnownBody.capabilities.durableGatewayStatePersistence, true)
+  assert.equal(wellKnownBody.capabilities.codeModeRetryAndMap, true)
+  assert.equal(wellKnownBody.capabilities.codeModeStructuralDiffAndPick, true)
+  assert.equal(wellKnownBody.capabilities.scratchpadPromoteToMemory, true)
+  assert.equal(wellKnownBody.capabilities.gatewayHistoryOneClickReplay, true)
+  const gwProf = wellKnownBody.profiles.find((p) => p.id === 'gateway')
+  const codingProf = wellKnownBody.profiles.find((p) => p.id === 'coding')
+  assert.equal(gwProf?.toolCount, 3)
+  assert.equal(codingProf?.cursorCompatible, true)
+  assert.ok((codingProf?.toolCount ?? 99) <= 40)
+
+  // 6) Static UI & security checks on McpAutopilotExecutionWorkbench
+  const wbSrc = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+  assert.ok(wbSrc.includes('/api/mcp/all-in-one/scratchpad/promote'))
+  assert.ok(wbSrc.includes('/replay'))
+  assert.ok(wbSrc.includes('Promuj do Pamięci'))
+  assert.ok(wbSrc.includes('Odtwórz teraz'))
+  assert.ok(wbSrc.includes('Trwały stan:'))
+  assert.ok(!wbSrc.includes('dangerouslySetInnerHTML'))
+  assert.ok(!wbSrc.includes('style={{'))
+  assert.ok(!wbSrc.includes('window.alert'))
+  assert.ok(!wbSrc.includes('window.prompt'))
+
+  // Cleanup test memory keys & scratchpad session
+  await fetch(`${base}/api/memory?key=${encodeURIComponent(promotedMemKey)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+  await fetch(`${base}/api/memory?key=${encodeURIComponent(restPromotedMemKey)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+  await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+}
+
+async function runSuite71(base: string, adminHeaders: Record<string, string>) {
+  const parseStreamableMcpRpc = (rawText: string): { result?: unknown; error?: unknown } => {
+    const trimmed = rawText.trim()
+    if (trimmed.startsWith('{')) return JSON.parse(trimmed) as { result?: unknown; error?: unknown }
+    const dataLines = trimmed
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trim())
+      .filter(Boolean)
+    const lastPayload = dataLines[dataLines.length - 1] ?? '{}'
+    return JSON.parse(lastPayload) as { result?: unknown; error?: unknown }
+  }
+  const suffix = Date.now().toString(36)
+  const sessionId = `suite71_mcp26_${suffix}`
+  const idempKey = `s71_idemp_${suffix}`
+  const promotedSlug = `suite71-promoted-${suffix}`
+
+  // 1) Auth guard on History -> DAG Recipe promotion endpoint
+  const unauthPromoteRecipe = await fetch(`${base}/api/mcp/all-in-one/history/gwx_unauth_71/promote-recipe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  assert.equal(unauthPromoteRecipe.status, 401)
+
+  const mcpHeaders = {
+    ...adminHeaders,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    'X-MCP-Session-Id': sessionId,
+  }
+
+  // 2) Cross-turn $scratchpad interpolation & when guards over /mcp?profile=gateway
+  // Turn 1: Save env_overview into durable session scratchpad via saveAs
+  const turn1Res = await fetch(`${base}/mcp?profile=gateway`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 71001,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          batch: [
+            {
+              id: 'seed_env',
+              tool: 'env_overview',
+              args: {},
+              pick: ['name', 'version'],
+              saveAs: 's71_env_ctx',
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(turn1Res.status, 200)
+  const turn1Rpc = parseStreamableMcpRpc(await turn1Res.text()).result as {
+    isError?: boolean
+    structuredContent?: {
+      ok: boolean
+      executionId?: string
+      savedScratchpadKeys?: string[]
+    }
+  }
+  assert.equal(Boolean(turn1Rpc.isError), false)
+  assert.equal(turn1Rpc.structuredContent?.ok, true)
+  const batchExecId = turn1Rpc.structuredContent?.executionId
+  assert.ok(typeof batchExecId === 'string' && batchExecId.startsWith('gwx_'))
+  assert.ok((turn1Rpc.structuredContent?.savedScratchpadKeys ?? []).includes('s71_env_ctx'))
+
+  // Turn 2: Separate request in same session consumes $scratchpad.s71_env_ctx.name in both `when` and `args`
+  const turn2Res = await fetch(`${base}/mcp?profile=gateway`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 71002,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          batch: [
+            {
+              id: 'use_scratchpad',
+              tool: 'tool_search',
+              when: { path: '$scratchpad.s71_env_ctx.name', exists: true },
+              args: { query: '{{$scratchpad.s71_env_ctx.name}} memory', onlyReadOnly: true, limit: 2 },
+              pick: ['total'],
+            },
+            {
+              id: 'skip_missing_field',
+              tool: 'memory_list',
+              when: { path: '$scratchpad.s71_env_ctx.nonexistentField', exists: true },
+              args: { limit: 1 },
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(turn2Res.status, 200)
+  const turn2Rpc = parseStreamableMcpRpc(await turn2Res.text()).result as {
+    isError?: boolean
+    structuredContent?: {
+      ok: boolean
+      executedSteps: number
+      skippedSteps: number
+      steps: Array<{ id: string; ok: boolean; skipped?: boolean; data?: Record<string, unknown> }>
+    }
+  }
+  assert.equal(Boolean(turn2Rpc.isError), false)
+  assert.equal(turn2Rpc.structuredContent?.ok, true)
+  assert.equal(turn2Rpc.structuredContent?.executedSteps, 1)
+  assert.equal(turn2Rpc.structuredContent?.skippedSteps, 1)
+  const usedStep = turn2Rpc.structuredContent?.steps.find((s) => s.id === 'use_scratchpad')
+  const skippedStep = turn2Rpc.structuredContent?.steps.find((s) => s.id === 'skip_missing_field')
+  assert.equal(usedStep?.ok, true)
+  assert.equal(Boolean(usedStep?.skipped), false)
+  assert.equal(skippedStep?.skipped, true)
+
+  // 3) tool_dispatch idempotencyKey deduplication (1st executes, 2nd deduplicates without incrementing singleDispatchCalls)
+  const telBeforeRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(telBeforeRes.status, 200)
+  const telBefore = (await telBeforeRes.json()) as {
+    telemetry: { singleDispatchCalls: number; idempotencyHits: number }
+  }
+
+  const idempCall1Res = await fetch(`${base}/mcp?profile=gateway`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 71003,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          tool: 'memory_list',
+          args: { limit: 2 },
+          idempotencyKey: idempKey,
+        },
+      },
+    }),
+  })
+  assert.equal(idempCall1Res.status, 200)
+  const idempCall1Rpc = parseStreamableMcpRpc(await idempCall1Res.text()).result as {
+    isError?: boolean
+    structuredContent?: { deduplicated?: boolean; idempotencyKey?: string }
+  }
+  assert.equal(Boolean(idempCall1Rpc.isError), false)
+  assert.equal(idempCall1Rpc.structuredContent?.deduplicated, false)
+  assert.equal(idempCall1Rpc.structuredContent?.idempotencyKey, idempKey)
+
+  const idempCall2Res = await fetch(`${base}/mcp?profile=gateway`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 71004,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          tool: 'memory_list',
+          args: { limit: 2 },
+          idempotencyKey: idempKey,
+        },
+      },
+    }),
+  })
+  assert.equal(idempCall2Res.status, 200)
+  const idempCall2Rpc = parseStreamableMcpRpc(await idempCall2Res.text()).result as {
+    isError?: boolean
+    structuredContent?: { deduplicated?: boolean; idempotencyKey?: string; cachedFromExecutionId?: string }
+  }
+  assert.equal(Boolean(idempCall2Rpc.isError), false)
+  assert.equal(idempCall2Rpc.structuredContent?.deduplicated, true)
+  assert.equal(idempCall2Rpc.structuredContent?.idempotencyKey, idempKey)
+  assert.ok(
+    typeof idempCall2Rpc.structuredContent?.cachedFromExecutionId === 'string' &&
+      idempCall2Rpc.structuredContent.cachedFromExecutionId.startsWith('gwx_'),
+  )
+
+  const telAfterIdempRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(telAfterIdempRes.status, 200)
+  const telAfterIdemp = (await telAfterIdempRes.json()) as {
+    telemetry: { singleDispatchCalls: number; idempotencyHits: number }
+  }
+  assert.equal(
+    telAfterIdemp.telemetry.singleDispatchCalls,
+    telBefore.telemetry.singleDispatchCalls + 1,
+    'Duplicate idempotencyKey retry must not increment singleDispatchCalls',
+  )
+  assert.ok(telAfterIdemp.telemetry.idempotencyHits >= telBefore.telemetry.idempotencyHits + 1)
+
+  // 4) Code Mode 2.6 mcp.validate() + cross-turn $scratchpad inside mcp.batch()
+  const cm26Code = `
+    const validRes = mcp.validate('memory_list', { prefix: 'audit/' });
+    const typoRes = mcp.validate('memory_list', { prefx: 'audit/' });
+    const unknownRes = mcp.validate('nonexistent_tool_xyz_71', {});
+    mcp.assert(validRes.valid === true && validRes.dispatchable === true, 'memory_list valid args must pass');
+    mcp.assert(typoRes.valid === false && typoRes.unknownProperties.includes('prefx'), 'typo must be detected');
+    mcp.assert(unknownRes.valid === false && unknownRes.dispatchable === false, 'unknown tool must be rejected');
+
+    const batchRes = await mcp.batch([
+      {
+        id: 'cm_sp',
+        tool: 'tool_search',
+        when: { path: '$scratchpad.s71_env_ctx.name', exists: true },
+        args: { query: '{{$scratchpad.s71_env_ctx.name}} security', onlyReadOnly: true, limit: 2 },
+        pick: ['total'],
+      },
+    ]);
+    mcp.assert(batchRes.ok === true && batchRes.executedSteps === 1, 'mcp.batch with $scratchpad must execute');
+    return {
+      validOk: validRes.valid,
+      typoUnknown: typoRes.unknownProperties,
+      typoSuggestions: typoRes.suggestions,
+      unknownDispatchable: unknownRes.dispatchable,
+      batchExecuted: batchRes.executedSteps,
+    };
+  `
+  const cm26Res = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: cm26Code, sessionId, timeoutMs: 8000, maxCalls: 8 }),
+  })
+  assert.equal(cm26Res.status, 200)
+  const cm26Body = (await cm26Res.json()) as {
+    isError: boolean
+    payload: {
+      ok: boolean
+      executionId?: string
+      result: {
+        validOk: boolean
+        typoUnknown: string[]
+        typoSuggestions: Record<string, string>
+        unknownDispatchable: boolean
+        batchExecuted: number
+      }
+    } | null
+    text: string
+  }
+  assert.equal(cm26Body.isError, false, `Code Mode 2.6 failed: ${cm26Body.text}`)
+  assert.equal(cm26Body.payload?.ok, true)
+  assert.equal(cm26Body.payload?.result.validOk, true)
+  assert.ok(cm26Body.payload?.result.typoUnknown.includes('prefx'))
+  assert.ok((cm26Body.payload?.result.typoSuggestions.prefx ?? '').includes('prefix'))
+  assert.equal(cm26Body.payload?.result.unknownDispatchable, false)
+  assert.equal(cm26Body.payload?.result.batchExecuted, 1)
+  const cmExecId = cm26Body.payload?.executionId
+  assert.ok(typeof cmExecId === 'string' && cmExecId.startsWith('gwx_'))
+
+  // 5) POST /api/mcp/all-in-one/history/:id/promote-recipe (404 missing, 400 code_mode, 201 batch)
+  const missingPromoteRecipeRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/gwx_missing_71/promote-recipe`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    },
+  )
+  assert.equal(missingPromoteRecipeRes.status, 404)
+
+  const cmPromoteRecipeRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/${encodeURIComponent(cmExecId)}/promote-recipe`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    },
+  )
+  assert.equal(cmPromoteRecipeRes.status, 400)
+
+  const batchPromoteRecipeRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/${encodeURIComponent(batchExecId)}/promote-recipe`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: promotedSlug,
+        title: 'Suite 71 Promoted DAG Recipe',
+        category: 'recon',
+        tags: ['suite71'],
+      }),
+    },
+  )
+  assert.equal(batchPromoteRecipeRes.status, 201)
+  const batchPromoteRecipeBody = (await batchPromoteRecipeRes.json()) as {
+    ok: boolean
+    promotedFromId: string
+    recipe: { slug: string; steps: Array<{ tool: string }> }
+    recipes: Array<{ slug: string }>
+  }
+  assert.equal(batchPromoteRecipeBody.ok, true)
+  assert.equal(batchPromoteRecipeBody.promotedFromId, batchExecId)
+  assert.equal(batchPromoteRecipeBody.recipe.slug, promotedSlug)
+  assert.equal(batchPromoteRecipeBody.recipe.steps[0]?.tool, 'env_overview')
+  assert.ok(batchPromoteRecipeBody.recipes.some((r) => r.slug === promotedSlug))
+
+  // Verify the promoted recipe runs cleanly in dryRun mode
+  const runPromotedRes = await fetch(
+    `${base}/api/mcp/all-in-one/recipes/${encodeURIComponent(promotedSlug)}/run`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputs: {}, dryRun: true }),
+    },
+  )
+  assert.equal(runPromotedRes.status, 200)
+  const runPromotedBody = (await runPromotedRes.json()) as { report: { ok: boolean; dryRun?: boolean } }
+  assert.equal(runPromotedBody.report.ok, true)
+  assert.equal(runPromotedBody.report.dryRun, true)
+
+  // 6) Verify MCP 2.6 telemetry counters & discovery manifest capabilities
+  const telFinalRes = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(telFinalRes.status, 200)
+  const telFinal = (await telFinalRes.json()) as {
+    telemetry: {
+      idempotencyHits: number
+      scratchpadInterpolations: number
+      schemaValidations: number
+      historyRecipePromotions: number
+      persistence: {
+        enabled: boolean
+        persistedIdempotencyKeys: number
+        persistedAffinityTools: number
+      }
+    }
+  }
+  assert.ok(telFinal.telemetry.idempotencyHits >= 1)
+  assert.ok(telFinal.telemetry.scratchpadInterpolations >= 2)
+  assert.ok(telFinal.telemetry.schemaValidations >= 3)
+  assert.ok(telFinal.telemetry.historyRecipePromotions >= 1)
+  assert.equal(telFinal.telemetry.persistence.enabled, true)
+  assert.ok(telFinal.telemetry.persistence.persistedIdempotencyKeys >= 1)
+  assert.ok(telFinal.telemetry.persistence.persistedAffinityTools >= 1)
+
+  const wk26Res = await fetch(`${base}/.well-known/mcp.json`)
+  assert.equal(wk26Res.status, 200)
+  const wk26 = (await wk26Res.json()) as {
+    capabilities: Record<string, boolean>
+    profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+  }
+  assert.equal(wk26.capabilities.crossTurnScratchpadInterpolation, true)
+  assert.equal(wk26.capabilities.toolDispatchIdempotencyKey, true)
+  assert.equal(wk26.capabilities.codeModePreflightSchemaValidation, true)
+  assert.equal(wk26.capabilities.durableToolAffinityPersistence, true)
+  assert.equal(wk26.capabilities.historyToRecipePromotion, true)
+  assert.equal(wk26.profiles.find((p) => p.id === 'gateway')?.toolCount, 3)
+  const coding26 = wk26.profiles.find((p) => p.id === 'coding')
+  assert.equal(coding26?.cursorCompatible, true)
+  assert.ok((coding26?.toolCount ?? 99) <= 40)
+
+  // 7) Static UI & security checks on McpAutopilotExecutionWorkbench
+  const wb26Src = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+  assert.ok(wb26Src.includes('/promote-recipe'))
+  assert.ok(wb26Src.includes('Zapisz jako Przepis'))
+  assert.ok(wb26Src.includes('mcp.validate('))
+  assert.ok(wb26Src.includes('Idempotency hits:'))
+  assert.ok(wb26Src.includes('Telemetria Bramy MCP 2.'))
+  assert.ok(!wb26Src.includes('dangerouslySetInnerHTML'))
+  assert.ok(!wb26Src.includes('style={{'))
+  assert.ok(!wb26Src.includes('window.alert'))
+  assert.ok(!wb26Src.includes('window.prompt'))
+
+  // 8) Cleanup promoted recipe & test scratchpad session
+  await fetch(`${base}/api/mcp/all-in-one/recipes/${encodeURIComponent(promotedSlug)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+  await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+}
+
+async function runSuite72(base: string, adminHeaders: Record<string, string>) {
+  const sessionId = 'suite72-mcp27-sess'
+  const promotedSlug = 'suite72-auto-param-recipe'
+  const idempKey = 'suite72-idemp-key-01'
+  const mcpHeaders = {
+    ...adminHeaders,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  }
+  const parseRpc = (rawText: string): { result?: unknown; error?: unknown } => {
+    const trimmed = rawText.trim()
+    if (trimmed.startsWith('{')) return JSON.parse(trimmed) as { result?: unknown; error?: unknown }
+    const dataLine = trimmed
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trim())
+      .find((line) => line.startsWith('{'))
+    assert.ok(dataLine, `Expected JSON-RPC payload in MCP response, got: ${trimmed.slice(0, 200)}`)
+    return JSON.parse(dataLine) as { result?: unknown; error?: unknown }
+  }
+
+  // 1) Auth guard 401 on idempotency REST endpoints
+  const unauthGetIdemp = await fetch(`${base}/api/mcp/all-in-one/idempotency`)
+  assert.equal(unauthGetIdemp.status, 401)
+  const unauthDelIdemp = await fetch(`${base}/api/mcp/all-in-one/idempotency`, { method: 'DELETE' })
+  assert.equal(unauthDelIdemp.status, 401)
+
+  // 2) Rich `when` operators (gt, lte, contains, in) in tool_dispatch batch over /mcp?profile=gateway
+  const richWhenRes = await fetch(`${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 72001,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          parallelReadOnly: true,
+          batch: [
+            {
+              id: 'probe',
+              tool: 'tool_search',
+              args: { query: 'memory', onlyReadOnly: true, limit: 3 },
+              pick: ['query', 'total', 'matches'],
+            },
+            {
+              id: 'run_gt',
+              tool: 'workflow_list',
+              args: {},
+              when: { path: '$steps.probe.total', gt: 0 },
+              pick: ['total'],
+            },
+            {
+              id: 'skip_lte',
+              tool: 'memory_list',
+              args: { prefix: 'audit/' },
+              when: { path: '$steps.probe.total', lte: 0 },
+            },
+            {
+              id: 'run_contains',
+              tool: 'env_overview',
+              args: {},
+              when: { path: '$steps.probe.query', contains: 'mem' },
+              pick: ['name'],
+            },
+            {
+              id: 'run_in',
+              tool: 'goal_list',
+              args: {},
+              when: { path: '$steps.probe.query', in: ['memory', 'security'] },
+              pick: ['total'],
+            },
+            {
+              id: 'skip_in',
+              tool: 'memory_list',
+              args: { prefix: 'nope/' },
+              when: { path: '$steps.probe.query', in: ['unmatched_a', 'unmatched_b'] },
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(richWhenRes.status, 200)
+  const richWhenRpc = parseRpc(await richWhenRes.text()).result as {
+    isError?: boolean
+    structuredContent?: {
+      ok: boolean
+      executionId: string
+      executedSteps: number
+      skippedSteps: number
+      steps: Array<{ id: string; ok: boolean; skipped?: boolean; skipReason?: string }>
+    }
+  }
+  assert.equal(Boolean(richWhenRpc.isError), false)
+  assert.equal(richWhenRpc.structuredContent?.ok, true)
+  assert.equal(richWhenRpc.structuredContent?.executedSteps, 4)
+  assert.equal(richWhenRpc.structuredContent?.skippedSteps, 2)
+  const stepById = new Map((richWhenRpc.structuredContent?.steps ?? []).map((s) => [s.id, s]))
+  assert.equal(Boolean(stepById.get('run_gt')?.skipped), false)
+  assert.equal(stepById.get('skip_lte')?.skipped, true)
+  assert.equal(Boolean(stepById.get('run_contains')?.skipped), false)
+  assert.equal(Boolean(stepById.get('run_in')?.skipped), false)
+  assert.equal(stepById.get('skip_in')?.skipped, true)
+  const richBatchExecId = richWhenRpc.structuredContent!.executionId
+  assert.ok(richBatchExecId.startsWith('gwx_'))
+
+  // 3) Code Mode 2.7 mcp.plan() zero-side-effect DAG wave & schema pre-flight planner
+  const cm27Code = `
+    const typoPlan = mcp.plan([
+      { id: 'bad', tool: 'memory_list', args: { prefx: 'audit/' } },
+    ]);
+    const badRefPlan = mcp.plan([
+      { id: 'first', tool: 'env_overview', args: {}, when: { path: '$steps.nonexistent.ok', equals: true } },
+    ]);
+    const goodPlan = mcp.plan([
+      { id: 'a', tool: 'env_overview', args: {} },
+      { id: 'b', tool: 'tool_search', args: { query: 'memory', onlyReadOnly: true, limit: 2 } },
+      { id: 'c', tool: 'workflow_list', args: {}, when: { path: '$steps.b.total', gt: 0 } },
+    ], { parallelReadOnly: true });
+    mcp.assert(typoPlan.ok === false && typoPlan.steps[0].unknownProperties.includes('prefx'), 'typoPlan must fail');
+    mcp.assert(badRefPlan.ok === false && badRefPlan.issues.length > 0, 'badRefPlan must catch missing prior step');
+    mcp.assert(goodPlan.ok === true && goodPlan.plannedWavesCount === 2, 'goodPlan must group wave1 parallel and wave2 conditional');
+    mcp.assert(goodPlan.waves[0].parallel === true && goodPlan.waves[0].stepIds.length === 2, 'wave 1 must be parallel [a, b]');
+    return {
+      typoOk: typoPlan.ok,
+      typoIssues: typoPlan.issues,
+      badRefOk: badRefPlan.ok,
+      goodOk: goodPlan.ok,
+      waves: goodPlan.waves,
+      callsUsed: mcp.budget().callsUsed,
+    };
+  `
+  const cm27Res = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: cm27Code, sessionId, timeoutMs: 8000, maxCalls: 6 }),
+  })
+  assert.equal(cm27Res.status, 200)
+  const cm27Body = (await cm27Res.json()) as {
+    isError: boolean
+    payload: {
+      ok: boolean
+      result: {
+        typoOk: boolean
+        badRefOk: boolean
+        goodOk: boolean
+        waves: Array<{ wave: number; parallel: boolean; stepIds: string[] }>
+        callsUsed: number
+      }
+    } | null
+    text: string
+  }
+  assert.equal(cm27Body.isError, false, `Code Mode 2.7 failed: ${cm27Body.text}`)
+  assert.equal(cm27Body.payload?.ok, true)
+  assert.equal(cm27Body.payload?.result.typoOk, false)
+  assert.equal(cm27Body.payload?.result.badRefOk, false)
+  assert.equal(cm27Body.payload?.result.goodOk, true)
+  assert.equal(cm27Body.payload?.result.callsUsed, 0, 'mcp.plan() must execute with zero side-effect tool calls')
+
+  // 4) Auto-parameterized History -> DAG Recipe promotion
+  const autoPromoteRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/${encodeURIComponent(richBatchExecId)}/promote-recipe`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: promotedSlug,
+        title: 'Suite 72 Auto-Parameterized Recipe',
+        category: 'recon',
+        autoParameterize: true,
+      }),
+    },
+  )
+  assert.equal(autoPromoteRes.status, 201)
+  const autoPromoteBody = (await autoPromoteRes.json()) as {
+    ok: boolean
+    autoParameterizedCount: number
+    recipe: {
+      slug: string
+      tags: string[]
+      parameters: Array<{ name: string; defaultValue?: string }>
+      steps: Array<{ id?: string; tool: string; args?: Record<string, unknown> }>
+    }
+  }
+  assert.equal(autoPromoteBody.ok, true)
+  assert.ok(autoPromoteBody.autoParameterizedCount >= 1)
+  assert.ok(autoPromoteBody.recipe.tags.includes('auto-parameterized'))
+  const queryParam = autoPromoteBody.recipe.parameters.find((p) => p.name === 'query')
+  assert.ok(queryParam, 'Expected auto-extracted query parameter')
+  assert.equal(queryParam.defaultValue, 'memory')
+  assert.equal(autoPromoteBody.recipe.steps[0]?.args?.query, '{{inputs.query}}')
+
+  // Execute promoted recipe with overridden input parameter
+  const runAutoParamRes = await fetch(
+    `${base}/api/mcp/all-in-one/recipes/${encodeURIComponent(promotedSlug)}/run`,
+    {
+      method: 'POST',
+      headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputs: { query: 'security' }, dryRun: false }),
+    },
+  )
+  assert.equal(runAutoParamRes.status, 200)
+  const runAutoParamBody = (await runAutoParamRes.json()) as { report: { ok: boolean } }
+  assert.equal(runAutoParamBody.report.ok, true)
+
+  // 5) Idempotency inspector (REST + native MCP resource) & selective invalidation
+  const idemp1Res = await fetch(`${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 72002,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: { tool: 'memory_list', args: {}, idempotencyKey: idempKey },
+      },
+    }),
+  })
+  assert.equal(idemp1Res.status, 200)
+  const idemp1Rpc = parseRpc(await idemp1Res.text()).result as {
+    structuredContent?: { deduplicated?: boolean }
+  }
+  assert.equal(idemp1Rpc.structuredContent?.deduplicated, false)
+
+  const idempListRes = await fetch(`${base}/api/mcp/all-in-one/idempotency?sessionId=${encodeURIComponent(sessionId)}`, {
+    headers: adminHeaders,
+  })
+  assert.equal(idempListRes.status, 200)
+  const idempListBody = (await idempListRes.json()) as {
+    count: number
+    entries: Array<{ idempotencyKey: string; sessionId: string; ttlRemainingMs: number }>
+  }
+  assert.ok(idempListBody.entries.some((e) => e.idempotencyKey === idempKey && e.ttlRemainingMs > 0))
+
+  // Native MCP resource agentenv://gateway/idempotency
+  const idempResourceRes = await fetch(`${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 72003,
+      method: 'resources/read',
+      params: { uri: 'agentenv://gateway/idempotency' },
+    }),
+  })
+  assert.equal(idempResourceRes.status, 200)
+  const idempResourceRpc = parseRpc(await idempResourceRes.text()).result as {
+    contents?: Array<{ text?: string }>
+  }
+  assert.ok((idempResourceRpc.contents?.[0]?.text ?? '').includes(idempKey))
+
+  // Invalidate key via DELETE and verify next dispatch executes fresh (deduplicated: false)
+  const delIdempRes = await fetch(
+    `${base}/api/mcp/all-in-one/idempotency?key=${encodeURIComponent(idempKey)}&sessionId=${encodeURIComponent(sessionId)}`,
+    { method: 'DELETE', headers: adminHeaders },
+  )
+  assert.equal(delIdempRes.status, 200)
+  const delIdempBody = (await delIdempRes.json()) as { clearedCount: number }
+  assert.equal(delIdempBody.clearedCount, 1)
+
+  const idempAfterDelRes = await fetch(`${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 72004,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: { tool: 'memory_list', args: {}, idempotencyKey: idempKey },
+      },
+    }),
+  })
+  assert.equal(idempAfterDelRes.status, 200)
+  const idempAfterDelRpc = parseRpc(await idempAfterDelRes.text()).result as {
+    structuredContent?: { deduplicated?: boolean }
+  }
+  assert.equal(idempAfterDelRpc.structuredContent?.deduplicated, false)
+
+  // 6) Native MCP prompt `debug_failed_execution`
+  const failCmRes = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      code: `mcp.assert(false, 'suite72_controlled_failure');`,
+      sessionId,
+      timeoutMs: 4000,
+      maxCalls: 2,
+    }),
+  })
+  assert.equal(failCmRes.status, 200)
+  const debugPromptRes = await fetch(`${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 72005,
+      method: 'prompts/get',
+      params: { name: 'debug_failed_execution', arguments: {} },
+    }),
+  })
+  assert.equal(debugPromptRes.status, 200)
+  const debugPromptRpc = parseRpc(await debugPromptRes.text()).result as {
+    messages?: Array<{ content?: { text?: string } }>
+  }
+  const promptText = debugPromptRpc.messages?.[0]?.content?.text ?? ''
+  assert.ok(promptText.includes('# Debug Failed MCP Gateway Execution'))
+  assert.ok(promptText.includes('FAILED'))
+  assert.ok(promptText.includes('mcp.plan'))
+  assert.ok(promptText.includes('mcp.validate'))
+
+  // 7) Verify telemetry dagPlansComputed, /.well-known/mcp.json MCP 2.7 flags & profile invariants
+  const tel27Res = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(tel27Res.status, 200)
+  const tel27 = (await tel27Res.json()) as { telemetry: { dagPlansComputed: number } }
+  assert.ok(tel27.telemetry.dagPlansComputed >= 3)
+
+  const wk27Res = await fetch(`${base}/.well-known/mcp.json`)
+  assert.equal(wk27Res.status, 200)
+  const wk27 = (await wk27Res.json()) as {
+    capabilities: Record<string, boolean>
+    featuredResources: string[]
+    featuredPrompts: string[]
+    profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+  }
+  assert.equal(wk27.capabilities.richDagWhenOperators, true)
+  assert.equal(wk27.capabilities.codeModeDagPreflightPlanner, true)
+  assert.equal(wk27.capabilities.autoParameterizedHistoryRecipePromotion, true)
+  assert.equal(wk27.capabilities.gatewayIdempotencyInspectorResource, true)
+  assert.equal(wk27.capabilities.debugFailedExecutionPrompt, true)
+  assert.ok(wk27.featuredResources.includes('agentenv://gateway/idempotency'))
+  assert.ok(wk27.featuredPrompts.includes('debug_failed_execution'))
+  assert.equal(wk27.profiles.find((p) => p.id === 'gateway')?.toolCount, 3)
+  const coding27 = wk27.profiles.find((p) => p.id === 'coding')
+  assert.equal(coding27?.cursorCompatible, true)
+  assert.ok((coding27?.toolCount ?? 99) <= 40)
+
+  // 8) Static UI & security checks on McpAutopilotExecutionWorkbench
+  const wb27Src = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+  assert.ok(wb27Src.includes('Telemetria Bramy MCP 2.'))
+  assert.ok(wb27Src.includes('mcp.plan('))
+  assert.ok(wb27Src.includes('autoParameterize'))
+  assert.ok(wb27Src.includes('/api/mcp/all-in-one/idempotency'))
+  assert.ok(wb27Src.includes('Unieważnij klucz'))
+  assert.ok(!wb27Src.includes('dangerouslySetInnerHTML'))
+  assert.ok(!wb27Src.includes('style={{'))
+  assert.ok(!wb27Src.includes('window.alert'))
+  assert.ok(!wb27Src.includes('window.prompt'))
+
+  // 9) Cleanup test artifacts
+  await fetch(`${base}/api/mcp/all-in-one/recipes/${encodeURIComponent(promotedSlug)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+  await fetch(
+    `${base}/api/mcp/all-in-one/idempotency?key=${encodeURIComponent(idempKey)}&sessionId=${encodeURIComponent(sessionId)}`,
+    { method: 'DELETE', headers: adminHeaders },
+  )
+}
+
+async function runSuite73(base: string, adminHeaders: Record<string, string>) {
+  const sessionId = `suite73_mcp28_${Date.now().toString(36)}`
+  const mcpUrl = `${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`
+  const mcpHeaders = {
+    ...adminHeaders,
+    Accept: 'application/json, text/event-stream',
+  }
+
+  const parseRpcBody73 = async (res: Response): Promise<Record<string, unknown>> => {
+    const text = await res.text()
+    const ct = res.headers.get('content-type') ?? ''
+    if (ct.includes('text/event-stream')) {
+      const dataLines = text
+        .split('\n')
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => l.slice(5).trim())
+        .filter(Boolean)
+      const last = dataLines[dataLines.length - 1]
+      return last ? (JSON.parse(last) as Record<string, unknown>) : {}
+    }
+    return text ? (JSON.parse(text) as Record<string, unknown>) : {}
+  }
+
+  // 1) Auth 401 guards on new MCP 2.8 endpoints
+  const unauthAffGet = await fetch(`${base}/api/mcp/all-in-one/affinity`)
+  assert.equal(unauthAffGet.status, 401, 'GET /api/mcp/all-in-one/affinity must require auth')
+  const unauthAffDel = await fetch(`${base}/api/mcp/all-in-one/affinity`, { method: 'DELETE' })
+  assert.equal(unauthAffDel.status, 401, 'DELETE /api/mcp/all-in-one/affinity must require auth')
+  const unauthSnapCreate = await fetch(`${base}/api/mcp/all-in-one/scratchpad/s_unauth/snapshot`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'cp1' }),
+  })
+  assert.equal(unauthSnapCreate.status, 401, 'POST /api/mcp/all-in-one/scratchpad/:sid/snapshot must require auth')
+  const unauthSnapRestore = await fetch(`${base}/api/mcp/all-in-one/scratchpad/s_unauth/restore`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'cp1' }),
+  })
+  assert.equal(unauthSnapRestore.status, 401, 'POST /api/mcp/all-in-one/scratchpad/:sid/restore must require auth')
+
+  // 2) Topological dependsOn fan-out / fan-in DAG execution over /mcp?profile=gateway
+  const dagRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7301,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          parallelReadOnly: true,
+          batch: [
+            { id: 'root', tool: 'env_overview', args: {}, pick: ['name'] },
+            { id: 'branch_wf', tool: 'workflow_list', dependsOn: ['root'], args: {}, pick: ['total'] },
+            { id: 'branch_mem', tool: 'memory_list', dependsOn: ['root'], args: { limit: 3 }, pick: ['total'] },
+            {
+              id: 'join',
+              tool: 'tool_search',
+              dependsOn: ['branch_wf', 'branch_mem'],
+              args: { query: 'memory', onlyReadOnly: true, limit: 2 },
+              pick: ['total'],
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(dagRes.status, 200)
+  const dagRpc = await parseRpcBody73(dagRes)
+  const dagStructured = (dagRpc.result as { structuredContent?: Record<string, unknown> } | undefined)?.structuredContent as {
+    ok: boolean
+    usedExplicitDag: boolean
+    wavesExecuted: number
+    steps: Array<{ id: string; wave: number; ok: boolean }>
+  }
+  assert.equal(dagStructured?.ok, true, 'Topological fan-out/fan-in DAG must succeed')
+  assert.equal(dagStructured?.usedExplicitDag, true, 'Batch with dependsOn must activate topological scheduler')
+  assert.equal(dagStructured?.wavesExecuted, 3, 'Diamond DAG must execute in exactly 3 waves (root -> [wf, mem] -> join)')
+  const waveById = new Map(dagStructured.steps.map((s) => [s.id, s.wave]))
+  assert.equal(waveById.get('root'), 1)
+  assert.equal(waveById.get('branch_wf'), 2)
+  assert.equal(waveById.get('branch_mem'), 2)
+  assert.equal(waveById.get('join'), 3)
+
+  // 3) Cycle detection & unknown dependency detection in tool_dispatch
+  const cycleRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7302,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          batch: [
+            { id: 'a', tool: 'env_overview', dependsOn: ['b'], args: {} },
+            { id: 'b', tool: 'memory_list', dependsOn: ['a'], args: {} },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(cycleRes.status, 200)
+  const cycleRpc = await parseRpcBody73(cycleRes)
+  const cycleResult = cycleRpc.result as { isError?: boolean; content?: Array<{ text?: string }> }
+  assert.equal(cycleResult?.isError, true, 'Cyclic DAG must fail fast with error')
+  assert.ok((cycleResult?.content?.[0]?.text ?? '').includes('DAG_CYCLE_DETECTED'))
+
+  const unknownDepRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7303,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          batch: [{ id: 'a', tool: 'env_overview', dependsOn: ['ghost_step'], args: {} }],
+        },
+      },
+    }),
+  })
+  assert.equal(unknownDepRes.status, 200)
+  const unknownDepRpc = await parseRpcBody73(unknownDepRes)
+  const unknownDepResult = unknownDepRpc.result as { isError?: boolean; content?: Array<{ text?: string }> }
+  assert.equal(unknownDepResult?.isError, true)
+  assert.ok((unknownDepResult?.content?.[0]?.text ?? '').includes('DAG_UNKNOWN_DEPENDENCY'))
+
+  // 4) Code Mode 2.8: mcp.plan(dependsOn + cycle) & mcp.scratchpad.{snapshot, listSnapshots, diffSnapshot, restore}
+  const cm28Code = `
+    const cyclic = mcp.plan([
+      { id: 'x', tool: 'env_overview', dependsOn: ['y'], args: {} },
+      { id: 'y', tool: 'memory_list', dependsOn: ['x'], args: {} },
+    ]);
+    const diamond = mcp.plan([
+      { id: 'root', tool: 'env_overview', args: {} },
+      { id: 'b1', tool: 'workflow_list', dependsOn: ['root'], args: {} },
+      { id: 'b2', tool: 'memory_list', dependsOn: ['root'], args: {} },
+      { id: 'join', tool: 'tool_search', dependsOn: ['b1', 'b2'], args: { query: 'audit', limit: 2 } },
+    ], { parallelReadOnly: true });
+    mcp.scratchpad.set('k1', { phase: 'clean', rev: 1 });
+    const snap = mcp.scratchpad.snapshot('cp1');
+    mcp.scratchpad.set('k1', { phase: 'mutated', rev: 2 });
+    mcp.scratchpad.set('k2', { added: true });
+    const diff = mcp.scratchpad.diffSnapshot('cp1');
+    const restored = mcp.scratchpad.restore('cp1');
+    return {
+      cyclicOk: cyclic.ok,
+      cyclicHasCode: cyclic.issues.some((m) => m.includes('DAG_CYCLE_DETECTED')),
+      diamondOk: diamond.ok,
+      diamondExplicit: diamond.usedExplicitDag,
+      diamondWaves: diamond.plannedWavesCount,
+      wave2Parallel: diamond.waves[1]?.parallel === true,
+      snapName: snap.name,
+      diffChanged: diff.diff.changed,
+      diffAdded: diff.diff.addedCount,
+      diffModified: diff.diff.modifiedCount,
+      restoredKeys: restored.restoredKeys,
+      k1After: mcp.scratchpad.get('k1'),
+      k2After: mcp.scratchpad.get('k2'),
+      snapshotsList: mcp.scratchpad.listSnapshots(),
+    };
+  `
+  const cm28Res = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ code: cm28Code, sessionId, timeoutMs: 5000, maxCalls: 4 }),
+  })
+  assert.equal(cm28Res.status, 200)
+  const cm28Body = (await cm28Res.json()) as {
+    isError: boolean
+    payload: {
+      ok: boolean
+      callsCount: number
+      result: {
+        cyclicOk: boolean
+        cyclicHasCode: boolean
+        diamondOk: boolean
+        diamondExplicit: boolean
+        diamondWaves: number
+        wave2Parallel: boolean
+        snapName: string
+        diffChanged: boolean
+        diffAdded: number
+        diffModified: number
+        restoredKeys: number
+        k1After: { phase: string; rev: number }
+        k2After: unknown
+        snapshotsList: Array<{ name: string }>
+      }
+    } | null
+  }
+  assert.equal(cm28Body.isError, false)
+  assert.equal(cm28Body.payload?.ok, true)
+  assert.equal(cm28Body.payload?.callsCount, 0, 'mcp.plan + scratchpad snapshot/restore must use 0 tool calls')
+  assert.equal(cm28Body.payload?.result.cyclicOk, false)
+  assert.equal(cm28Body.payload?.result.cyclicHasCode, true)
+  assert.equal(cm28Body.payload?.result.diamondOk, true)
+  assert.equal(cm28Body.payload?.result.diamondExplicit, true)
+  assert.equal(cm28Body.payload?.result.diamondWaves, 3)
+  assert.equal(cm28Body.payload?.result.wave2Parallel, true)
+  assert.equal(cm28Body.payload?.result.snapName, 'cp1')
+  assert.equal(cm28Body.payload?.result.diffChanged, true)
+  assert.equal(cm28Body.payload?.result.diffAdded, 1)
+  assert.equal(cm28Body.payload?.result.diffModified, 2)
+  assert.equal(cm28Body.payload?.result.restoredKeys, 1)
+  assert.equal(cm28Body.payload?.result.k1After?.phase, 'clean')
+  assert.equal(cm28Body.payload?.result.k2After, null)
+  assert.ok(cm28Body.payload?.result.snapshotsList.some((s) => s.name === 'cp1'))
+
+  // 5) REST scratchpad snapshot & restore endpoints
+  const restSnapRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}/snapshot`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ name: 'rest_cp2' }),
+  })
+  assert.equal(restSnapRes.status, 200)
+  const restSnapBody = (await restSnapRes.json()) as { ok: boolean; name: string; keyCount: number }
+  assert.equal(restSnapBody.ok, true)
+  assert.equal(restSnapBody.name, 'rest_cp2')
+  assert.equal(restSnapBody.keyCount, 1)
+
+  const missingRestoreRes = await fetch(
+    `${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}/restore`,
+    {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ name: 'nonexistent_cp' }),
+    },
+  )
+  assert.equal(missingRestoreRes.status, 404)
+
+  const okRestoreRes = await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}/restore`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ name: 'rest_cp2' }),
+  })
+  assert.equal(okRestoreRes.status, 200)
+  const okRestoreBody = (await okRestoreRes.json()) as { ok: boolean; restoredKeys: number }
+  assert.equal(okRestoreBody.ok, true)
+  assert.equal(okRestoreBody.restoredKeys, 1)
+
+  // 6) Autopilot Mission Brief includes matchedRecipes
+  const briefRes = await fetch(`${base}/api/mcp/all-in-one/autopilot-brief`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ task: 'audit workspace health and memory recon' }),
+  })
+  assert.equal(briefRes.status, 200)
+  const briefBody = (await briefRes.json()) as {
+    brief: {
+      matchedRecipes?: Array<{ slug: string; invocationHint: string; score: number }>
+    }
+  }
+  assert.ok(Array.isArray(briefBody.brief?.matchedRecipes) && briefBody.brief.matchedRecipes.length > 0)
+  assert.ok(
+    briefBody.brief.matchedRecipes.some((r) => r.slug === 'workspace-health-recon'),
+    'Autopilot brief should recommend matching built-in recipe workspace-health-recon',
+  )
+  assert.ok(briefBody.brief.matchedRecipes[0]!.invocationHint.includes('mcp_autopilot_recipe_run'))
+
+  // 7) Native MCP resource agentenv://gateway/affinity + REST GET/DELETE /api/mcp/all-in-one/affinity
+  const affRes = await fetch(`${base}/api/mcp/all-in-one/affinity?limit=15`, { headers: adminHeaders })
+  assert.equal(affRes.status, 200)
+  const affBody = (await affRes.json()) as {
+    trackedToolsCount: number
+    topTools: Array<{ tool: string }>
+    degradedTools: Array<{ tool: string }>
+    coOccurrences: Record<string, unknown>
+  }
+  assert.ok(affBody.trackedToolsCount >= 1, 'Affinity should track tools invoked during DAG batch')
+  assert.ok(Array.isArray(affBody.degradedTools), 'Affinity summary must expose degradedTools array')
+
+  const affMcpRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7304,
+      method: 'resources/read',
+      params: { uri: 'agentenv://gateway/affinity' },
+    }),
+  })
+  assert.equal(affMcpRes.status, 200)
+  const affMcpRpc = await parseRpcBody73(affMcpRes)
+  const affText =
+    (affMcpRpc.result as { contents?: Array<{ text?: string }> } | undefined)?.contents?.[0]?.text ?? '{}'
+  const affParsed = JSON.parse(affText) as { trackedToolsCount: number; degradedTools: unknown[] }
+  assert.ok(affParsed.trackedToolsCount >= 1)
+  assert.ok(Array.isArray(affParsed.degradedTools))
+
+  const delAffRes = await fetch(`${base}/api/mcp/all-in-one/affinity`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+  assert.equal(delAffRes.status, 200)
+  const delAffBody = (await delAffRes.json()) as { ok: boolean; clearedTools: number; affinity: { trackedToolsCount: number } }
+  assert.equal(delAffBody.ok, true)
+  assert.ok(delAffBody.clearedTools >= 1)
+  assert.equal(delAffBody.affinity.trackedToolsCount, 0)
+
+  // 8) Telemetry 2.8 counters + /.well-known/mcp.json manifest & profile invariants
+  const tel28Res = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(tel28Res.status, 200)
+  const tel28Body = (await tel28Res.json()) as {
+    telemetry: { dagDependencyWaves?: number; scratchpadSnapshots?: number }
+  }
+  assert.ok((tel28Body.telemetry.dagDependencyWaves ?? 0) >= 3)
+  assert.ok((tel28Body.telemetry.scratchpadSnapshots ?? 0) >= 2)
+
+  const wk28Res = await fetch(`${base}/.well-known/mcp.json`)
+  assert.equal(wk28Res.status, 200)
+  const wk28 = (await wk28Res.json()) as {
+    capabilities: Record<string, boolean>
+    featuredResources: string[]
+    profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+  }
+  assert.equal(wk28.capabilities.topologicalDagDependsOnScheduling, true)
+  assert.equal(wk28.capabilities.codeModeScratchpadSnapshots, true)
+  assert.equal(wk28.capabilities.autopilotBriefMatchedRecipes, true)
+  assert.equal(wk28.capabilities.gatewayAffinityHealthResource, true)
+  assert.equal(wk28.capabilities.dagCyclePreflightDetection, true)
+  assert.ok(wk28.featuredResources.includes('agentenv://gateway/affinity'))
+  assert.equal(wk28.profiles.find((p) => p.id === 'gateway')?.toolCount, 3)
+  const coding28 = wk28.profiles.find((p) => p.id === 'coding')
+  assert.equal(coding28?.cursorCompatible, true)
+  assert.ok((coding28?.toolCount ?? 99) <= 40)
+
+  // 9) Static UI & security hygiene checks on Workbench & Autopilot Panel
+  const wb28Src = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+  const ap28Src = await readFile('src/components/McpAllInOneAutopilotPanel.tsx', 'utf8')
+  assert.ok(wb28Src.includes('Telemetria Bramy MCP 2.'))
+  assert.ok(wb28Src.includes('/api/mcp/all-in-one/affinity'))
+  assert.ok(wb28Src.includes('Zapisz snapshot'))
+  assert.ok(wb28Src.includes('Resetuj Affinity'))
+  assert.ok(ap28Src.includes('matchedRecipes'))
+  for (const srcText of [wb28Src, ap28Src]) {
+    assert.ok(!srcText.includes('dangerouslySetInnerHTML'))
+    assert.ok(!srcText.includes('style={{'))
+    assert.ok(!srcText.includes('window.alert'))
+    assert.ok(!srcText.includes('window.prompt'))
+    assert.ok(!srcText.includes('window.confirm'))
+  }
+
+  // 10) Cleanup test scratchpad session
+  await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
+}
+
+async function runSuite74(base: string, adminHeaders: Record<string, string>) {
+  const parseRpcBody74 = async (res: Response): Promise<Record<string, unknown>> => {
+    const raw = await res.text()
+    const trimmed = raw.trim()
+    if (trimmed.startsWith('{')) return JSON.parse(trimmed) as Record<string, unknown>
+    const dataLine = raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('data:'))
+      .pop()
+    if (!dataLine) throw new Error(`Expected JSON or SSE payload, got: ${raw.slice(0, 200)}`)
+    return JSON.parse(dataLine.slice(5).trim()) as Record<string, unknown>
+  }
+
+  // 1) Auth guards on new MCP 2.9 endpoints
+  const cmpUnauth = await fetch(`${base}/api/mcp/all-in-one/history/compare?a=gwx_1&b=gwx_2`)
+  assert.equal(cmpUnauth.status, 401, 'GET /api/mcp/all-in-one/history/compare must require auth')
+  const diffUnauth = await fetch(`${base}/api/mcp/all-in-one/scratchpad/s1/diff?snapshot=cp1`)
+  assert.equal(diffUnauth.status, 401, 'GET /api/mcp/all-in-one/scratchpad/:sid/diff must require auth')
+
+  const tokRes = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      label: 'suite74-mcp29-client',
+      scopes: ['mcp:call', 'traces:read', 'memory:write'],
+    }),
+  })
+  assert.equal(tokRes.status, 201)
+  const tokBody = (await tokRes.json()) as { token?: string }
+  assert.ok(tokBody.token && tokBody.token.startsWith('aenv_'))
+
+  const sessionId = `suite74_v29_${Date.now().toString(36)}`
+  const mcpUrl = `${base}/mcp?profile=gateway&session=${encodeURIComponent(sessionId)}`
+  const mcpHeaders = {
+    Authorization: `Bearer ${tokBody.token}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  }
+
+  // 2) Declarative per-step timeoutMs + assert ($output.<path>) in tool_dispatch batch (pass, skip, and hard fail)
+  const dryRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7400,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          dryRun: true,
+          batch: [
+            {
+              id: 'env_step',
+              tool: 'env_overview',
+              args: {},
+              timeoutMs: 4000,
+              assert: { path: '$output.name', exists: true },
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(dryRes.status, 200)
+  const dryRpc = await parseRpcBody74(dryRes)
+  const dryStruct = (dryRpc.result as { structuredContent?: Record<string, unknown> } | undefined)?.structuredContent as {
+    ok: boolean
+    plan: Array<{ id: string; timeoutMs: number | null; hasAssertion: boolean }>
+  }
+  assert.equal(dryStruct?.ok, true)
+  assert.equal(dryStruct?.plan?.[0]?.timeoutMs, 4000)
+  assert.equal(dryStruct?.plan?.[0]?.hasAssertion, true)
+
+  const assertSkipRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7401,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          parallelReadOnly: true,
+          batch: [
+            {
+              id: 'env_ok',
+              tool: 'env_overview',
+              args: {},
+              timeoutMs: 5000,
+              assert: { path: '$output.name', exists: true },
+              pick: ['name'],
+            },
+            {
+              id: 'mem_skip',
+              tool: 'memory_list',
+              dependsOn: ['env_ok'],
+              args: {},
+              timeoutMs: 3000,
+              assert: { path: '$output.count', gte: 99999 },
+              onError: 'skip',
+            },
+            {
+              id: 'wf_ok',
+              tool: 'workflow_list',
+              dependsOn: ['mem_skip'],
+              args: {},
+              timeoutMs: 3000,
+              assert: { path: '$output.count', gte: 0 },
+              pick: ['count'],
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(assertSkipRes.status, 200)
+  const assertSkipRpc = await parseRpcBody74(assertSkipRes)
+  const assertSkipStruct = (assertSkipRpc.result as { structuredContent?: Record<string, unknown> } | undefined)
+    ?.structuredContent as {
+    ok: boolean
+    executionId: string
+    skippedSteps: number
+    succeededSteps: number
+    steps: Array<{ id: string; ok: boolean; skipped?: boolean; skipReason?: string }>
+  }
+  assert.equal(assertSkipStruct?.ok, true, 'Self-verifying DAG with onError:skip on failed assert must succeed')
+  assert.equal(assertSkipStruct?.skippedSteps, 1)
+  assert.equal(assertSkipStruct?.succeededSteps, 2)
+  assert.ok(assertSkipStruct?.executionId?.startsWith('gwx_'))
+  const skippedRow = assertSkipStruct.steps.find((s) => s.id === 'mem_skip')
+  assert.equal(skippedRow?.skipped, true)
+  assert.ok((skippedRow?.skipReason ?? '').includes('STEP_ASSERTION_FAILED'))
+
+  const assertFailRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7402,
+      method: 'tools/call',
+      params: {
+        name: 'tool_dispatch',
+        arguments: {
+          batch: [
+            {
+              id: 'strict_fail',
+              tool: 'env_overview',
+              args: {},
+              timeoutMs: 3000,
+              assert: { path: '$output.name', equals: '__IMPOSSIBLE_NAME__' },
+            },
+          ],
+        },
+      },
+    }),
+  })
+  assert.equal(assertFailRes.status, 200)
+  const assertFailRpc = await parseRpcBody74(assertFailRes)
+  const assertFailResult = assertFailRpc.result as {
+    isError?: boolean
+    structuredContent?: { ok?: boolean; executionId?: string; steps?: Array<{ errorText?: string }> }
+  }
+  assert.equal(assertFailResult?.isError, true, 'Failed post-step assertion with default onError=fail must fail batch')
+  assert.equal(assertFailResult?.structuredContent?.ok, false)
+  assert.ok((assertFailResult?.structuredContent?.steps?.[0]?.errorText ?? '').includes('STEP_ASSERTION_FAILED'))
+  const failedExecId = assertFailResult.structuredContent?.executionId ?? ''
+  assert.ok(failedExecId.startsWith('gwx_'))
+
+  // 3) Code Mode 2.9: mcp.history(5) + mcp.batch() with timeoutMs & assert + scratchpad mutation for REST diff
+  const cm29Code = `
+    const hist = mcp.history(5);
+    const dag = await mcp.batch([
+      {
+        id: 'env',
+        tool: 'env_overview',
+        args: {},
+        timeoutMs: 4000,
+        assert: { path: '$output.name', exists: true },
+        pick: ['name'],
+      },
+      {
+        id: 'skipped_assert',
+        tool: 'memory_list',
+        dependsOn: ['env'],
+        args: {},
+        timeoutMs: 3000,
+        assert: { path: '$output.count', gt: 99999 },
+        onError: 'skip',
+      },
+    ]);
+    mcp.scratchpad.set('alpha', { stage: 'base', v: 1 });
+    mcp.scratchpad.snapshot('snap_v29');
+    mcp.scratchpad.set('alpha', { stage: 'changed', v: 2 });
+    mcp.scratchpad.set('beta', { extra: true });
+    return {
+      historyCount: hist.length,
+      firstHistId: hist[0]?.id ?? null,
+      dagOk: dag.ok,
+      dagSkipped: dag.skippedSteps,
+    };
+  `
+  const cm29Res = await fetch(`${base}/api/mcp/all-in-one/code-mode-exec`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ code: cm29Code, sessionId, timeoutMs: 6000, maxCalls: 6 }),
+  })
+  assert.equal(cm29Res.status, 200)
+  const cm29Body = (await cm29Res.json()) as {
+    isError: boolean
+    payload: {
+      ok: boolean
+      executionId: string
+      result: { historyCount: number; firstHistId: string | null; dagOk: boolean; dagSkipped: number }
+    } | null
+  }
+  assert.equal(cm29Body.isError, false)
+  assert.equal(cm29Body.payload?.ok, true)
+  assert.ok((cm29Body.payload?.result.historyCount ?? 0) >= 2, 'mcp.history() should return prior executions in session')
+  assert.equal(cm29Body.payload?.result.dagOk, true)
+  assert.equal(cm29Body.payload?.result.dagSkipped, 1)
+
+  // 4) REST GET /api/mcp/all-in-one/history/compare (200 delta, 404 missing, 400 invalid)
+  const cmpRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/compare?a=${encodeURIComponent(assertSkipStruct.executionId)}&b=${encodeURIComponent(failedExecId)}`,
+    { headers: adminHeaders },
+  )
+  assert.equal(cmpRes.status, 200)
+  const cmpBody = (await cmpRes.json()) as {
+    ok: boolean
+    entryA: { id: string; ok: boolean }
+    entryB: { id: string; ok: boolean }
+    delta: {
+      statusChanged: boolean
+      removedTools: string[]
+      replayDiff: { changed: boolean; entries: unknown[] }
+    }
+  }
+  assert.equal(cmpBody.ok, true)
+  assert.equal(cmpBody.entryA.id, assertSkipStruct.executionId)
+  assert.equal(cmpBody.entryB.id, failedExecId)
+  assert.equal(cmpBody.delta.statusChanged, true)
+  assert.ok(cmpBody.delta.removedTools.includes('workflow_list'))
+  assert.equal(cmpBody.delta.replayDiff.changed, true)
+
+  const cmpMissingRes = await fetch(
+    `${base}/api/mcp/all-in-one/history/compare?a=${encodeURIComponent(failedExecId)}&b=gwx_nonexistent_999`,
+    { headers: adminHeaders },
+  )
+  assert.equal(cmpMissingRes.status, 404)
+
+  const cmpBadRes = await fetch(`${base}/api/mcp/all-in-one/history/compare?a=only_one`, { headers: adminHeaders })
+  assert.equal(cmpBadRes.status, 400)
+
+  // 5) REST GET /api/mcp/all-in-one/scratchpad/:sessionId/diff?snapshot=...
+  const diffRes = await fetch(
+    `${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}/diff?snapshot=snap_v29`,
+    { headers: adminHeaders },
+  )
+  assert.equal(diffRes.status, 200)
+  const diffBody = (await diffRes.json()) as {
+    ok: boolean
+    sessionId: string
+    name: string
+    diff: { changed: boolean; addedCount: number; modifiedCount: number; entries: Array<{ path: string }> }
+  }
+  assert.equal(diffBody.ok, true)
+  assert.equal(diffBody.sessionId, sessionId)
+  assert.equal(diffBody.name, 'snap_v29')
+  assert.equal(diffBody.diff.changed, true)
+  assert.equal(diffBody.diff.addedCount, 1)
+  assert.equal(diffBody.diff.modifiedCount, 2)
+
+  const diffMissingRes = await fetch(
+    `${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}/diff?snapshot=missing_snap`,
+    { headers: adminHeaders },
+  )
+  assert.equal(diffMissingRes.status, 404)
+
+  // 6) Native MCP Prompt optimize_dag_pipeline via prompts/get
+  const promptRes = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: mcpHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7403,
+      method: 'prompts/get',
+      params: {
+        name: 'optimize_dag_pipeline',
+        arguments: {
+          goal: 'Accelerate workspace audit DAG',
+          execution_id: assertSkipStruct.executionId,
+        },
+      },
+    }),
+  })
+  assert.equal(promptRes.status, 200)
+  const promptRpc = await parseRpcBody74(promptRes)
+  const promptText =
+    (promptRpc.result as { messages?: Array<{ content?: { text?: string } }> } | undefined)?.messages?.[0]?.content
+      ?.text ?? ''
+  assert.ok(promptText.includes('Optimize MCP DAG Pipeline (All-in-One MCP 2.9)'))
+  assert.ok(promptText.includes(assertSkipStruct.executionId))
+  assert.ok(promptText.includes('timeoutMs'))
+  assert.ok(promptText.includes('assert'))
+
+  // 7) Telemetry 2.9 counters + /.well-known/mcp.json manifest & profile invariants
+  const tel29Res = await fetch(`${base}/api/mcp/all-in-one/telemetry`, { headers: adminHeaders })
+  assert.equal(tel29Res.status, 200)
+  const tel29Body = (await tel29Res.json()) as {
+    telemetry: { stepAssertionsChecked?: number; stepTimeoutsTriggered?: number }
+  }
+  assert.ok((tel29Body.telemetry.stepAssertionsChecked ?? 0) >= 4, 'Telemetry must record stepAssertionsChecked')
+  assert.equal(typeof tel29Body.telemetry.stepTimeoutsTriggered, 'number')
+
+  const wk29Res = await fetch(`${base}/.well-known/mcp.json`)
+  assert.equal(wk29Res.status, 200)
+  const wk29 = (await wk29Res.json()) as {
+    capabilities: Record<string, boolean>
+    featuredPrompts: string[]
+    profiles: Array<{ id: string; toolCount: number; cursorCompatible: boolean }>
+  }
+  assert.equal(wk29.capabilities.perStepTimeoutGuard, true)
+  assert.equal(wk29.capabilities.declarativeStepAssertions, true)
+  assert.equal(wk29.capabilities.gatewayHistoryExecutionCompare, true)
+  assert.equal(wk29.capabilities.scratchpadSnapshotDiffEndpoint, true)
+  assert.equal(wk29.capabilities.optimizeDagPipelinePrompt, true)
+  assert.ok(wk29.featuredPrompts.includes('optimize_dag_pipeline'))
+  assert.equal(wk29.profiles.find((p) => p.id === 'gateway')?.toolCount, 3)
+  const coding29 = wk29.profiles.find((p) => p.id === 'coding')
+  assert.equal(coding29?.cursorCompatible, true)
+  assert.ok((coding29?.toolCount ?? 99) <= 40)
+
+  // 8) Static UI & security hygiene checks on Workbench 2.9
+  const wb29Src = await readFile('src/components/McpAutopilotExecutionWorkbench.tsx', 'utf8')
+  assert.ok(wb29Src.includes('Telemetria Bramy MCP 2.9'))
+  assert.ok(wb29Src.includes('/api/mcp/all-in-one/history/compare'))
+  assert.ok(wb29Src.includes('Porównaj A vs B'))
+  assert.ok(wb29Src.includes('/diff?snapshot='))
+  assert.ok(wb29Src.includes('Asercje DAG:'))
+  assert.ok(wb29Src.includes('Timeouty kroków:'))
+  assert.ok(!wb29Src.includes('dangerouslySetInnerHTML'))
+  assert.ok(!wb29Src.includes('style={{'))
+  assert.ok(!wb29Src.includes('window.alert'))
+  assert.ok(!wb29Src.includes('window.prompt'))
+  assert.ok(!wb29Src.includes('window.confirm'))
+
+  // 9) Cleanup test scratchpad session
+  await fetch(`${base}/api/mcp/all-in-one/scratchpad/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: adminHeaders,
+  })
 }
 
 runTests().catch((err) => {

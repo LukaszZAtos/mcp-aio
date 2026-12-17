@@ -23,6 +23,9 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AgentPersonaModelerPanel } from '../components/AgentPersonaModelerPanel'
 import { AgentProfiler } from '../components/AgentProfiler'
 import { DojoMultimodalAndDriftPanel } from '../components/DojoMultimodalAndDriftPanel'
+import { DojoRealtimeHardwareMonitorPanel } from '../components/DojoRealtimeHardwareMonitorPanel'
+import { DojoVramBreachHistoryView } from '../components/DojoVramBreachHistoryView'
+import { DojoVramUsageTrendChart } from '../components/DojoVramUsageTrendChart'
 import { SessionReportExportModal } from '../components/SessionReportExportModal'
 import {
   extractArtifactIdsFromText,
@@ -95,6 +98,7 @@ export function DojoRunsView({
     | 'runner'
     | 'personas'
     | 'multimodal-drift'
+    | 'vram-history'
     | 'comparison'
     | 'guardian'
     | 'templates'
@@ -102,6 +106,7 @@ export function DojoRunsView({
     | 'toolbench'
   >('runner')
   const [profilerRunId, setProfilerRunId] = useState<string | null>(null)
+  const [vramHistorySyncTick, setVramHistorySyncTick] = useState<number>(0)
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
   const [selectedRunId, setSelectedRunId] = useState<string | null>(initialRunId)
   const [selectedDetail, setSelectedDetail] = useState<{
@@ -1187,6 +1192,18 @@ export function DojoRunsView({
           >
             <ShieldAlert className="w-3.5 h-3.5" />
             Health Guardian ({guardianData?.activeStuckCount ?? 0} zawieszonych)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('vram-history')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              mode === 'vram-history'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 text-rose-500" />
+            Historia Przekroczeń VRAM
           </button>
           <button
             type="button"
@@ -3802,8 +3819,33 @@ export function DojoRunsView({
             setActionSuccess(`Zastosowano dyrektywę naprawczą Re-Anchor (${reportId}) w formularzu uruchomienia Dojo.`)
           }}
         />
+      ) : mode === 'vram-history' ? (
+        <div className="space-y-4">
+          <DojoVramUsageTrendChart
+            standaloneCard
+            refreshToken={refreshSignal + vramHistorySyncTick}
+          />
+          <DojoVramBreachHistoryView
+            refreshToken={refreshSignal}
+            onHardwareReportUpdated={() => setVramHistorySyncTick((prev) => prev + 1)}
+            onSelectRun={(runId) => {
+              setSelectedRunId(runId)
+              setMode('runner')
+              void loadRunDetail(runId)
+            }}
+          />
+        </div>
       ) : (
         <>
+          {/* Real-Time Hardware Resource Monitor (CPU / GPU / RAM) for Active Dojo Environment */}
+          <DojoRealtimeHardwareMonitorPanel
+            refreshSignal={refreshSignal}
+            onSelectRun={(runId) => {
+              setSelectedRunId(runId)
+              void loadRunDetail(runId)
+            }}
+          />
+
           {/* Agent Health Guardian Live Alert Banner when Stuck Agent Processes are Detected */}
           {guardianData && guardianData.activeStuckCount > 0 && (() => {
             const firstStuck = guardianData.incidents.find((i) => i.status === 'detected') ?? guardianData.incidents[0]

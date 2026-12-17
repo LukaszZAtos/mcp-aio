@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
 import { MANUAL } from './manual.js'
+import type { AgentAutopilotService } from './store/agent-autopilot.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
 import type { ContextGuardService } from './store/context-guard.js'
 import type { EvalStore } from './store/evals.js'
@@ -14,10 +15,21 @@ import type { OrchestratorStore } from './store/orchestrator.js'
 import type { PolicyStore } from './store/policies.js'
 import type { PromptStore } from './store/prompts.js'
 import type { RagStore } from './store/rag.js'
+import type { SecretStore } from './store/secrets.js'
 import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
 import type { WorkflowStore } from './store/workflows.js'
 import { CURSOR_TOOL_LIMIT, MCP_CLIENT_PROFILES, resolveMcpProfileSelection } from './tools/env.js'
+import {
+  getCodeModeScratchpadSession,
+  getCodeModeScratchpadStats,
+  getGatewayExecutionTelemetry,
+  getGatewayToolAffinitySummary,
+  listCodeModeScratchpadSessions,
+  listGatewayExecutionHistory,
+  listIdempotencyCacheEntries,
+} from './tools/gateway.js'
+import type { RegisteredToolCatalogEntry } from './tools/sources.js'
 
 function first(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? ''
@@ -43,6 +55,9 @@ export function registerResources(
     evals?: EvalStore
     artifacts?: ArtifactSpillStore
     contextGuard?: ContextGuardService
+    autopilot?: AgentAutopilotService
+    secrets?: SecretStore
+    getToolCatalog?: () => RegisteredToolCatalogEntry[]
   },
 ): void {
   server.registerResource(
@@ -534,6 +549,234 @@ export function registerResources(
             text: JSON.stringify({ cursorToolLimit: CURSOR_TOOL_LIMIT, profiles }, null, 2),
           },
         ],
+      }
+    },
+  )
+
+  if (extra?.autopilot && extra?.getToolCatalog) {
+    const autopilot = extra.autopilot
+    const getToolCatalog = extra.getToolCatalog
+    server.registerResource(
+      'autopilot-readiness',
+      'agentenv://autopilot/readiness',
+      {
+        title: 'All-in-One MCP Readiness & Discovery Benchmark',
+        description:
+          'Live empirical readiness score across 6 pillars: multi-word Recall@5/MRR, Progressive Gateway token savings, MCP 2026 annotations, Code Mode scratchpad telemetry, Autopilot rollback, and docstring clarity.',
+        mimeType: 'application/json',
+      },
+      async (uri) => {
+        const report = await autopilot.evaluateAllInOneReadiness(getToolCatalog(), { autoHealTopTools: 0 })
+        return {
+          contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(report, null, 2) }],
+        }
+      },
+    )
+
+    server.registerResource(
+      'autopilot-recipes-index',
+      'agentenv://autopilot/recipes',
+      {
+        title: 'Parameterized Autopilot DAG Recipes',
+        description:
+          'Built-in and custom reusable multi-tool DAG pipelines with {{inputs.<param>}} templates, when guards, pick projections, and retry/fallback policies.',
+        mimeType: 'application/json',
+      },
+      async (uri) => {
+        const recipes = await autopilot.listRecipes()
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json',
+              text: JSON.stringify({ count: recipes.length, recipes }, null, 2),
+            },
+          ],
+        }
+      },
+    )
+
+    server.registerResource(
+      'autopilot-recipe-detail',
+      new ResourceTemplate('agentenv://autopilot/recipes/{slug}', {
+        list: async () => {
+          const all = await autopilot.listRecipes()
+          return {
+            resources: all.map((r) => ({
+              uri: `agentenv://autopilot/recipes/${encodeURIComponent(r.slug)}`,
+              name: r.slug,
+              title: r.title,
+              description: `${r.builtin ? 'builtin' : 'custom'} · ${r.steps.length} steps · ${r.description}`,
+              mimeType: 'application/json',
+            })),
+          }
+        },
+        complete: {
+          slug: async (value) => {
+            const all = await autopilot.listRecipes()
+            return all
+              .map((r) => r.slug)
+              .filter((slug) => slug.toLowerCase().includes(value.toLowerCase()))
+              .slice(0, 20)
+          },
+        },
+      }),
+      {
+        title: 'Autopilot DAG Recipe Definition',
+        description: 'Full parameterized DAG recipe definition (parameters, steps, retry/fallback, pick/when) addressable by slug.',
+        mimeType: 'application/json',
+      },
+      async (uri, variables) => {
+        const slug = decodeURIComponent(first(variables.slug))
+        const recipe = await autopilot.getRecipe(slug)
+        if (!recipe) throw new Error(`No Autopilot DAG recipe found for slug "${slug}".`)
+        return {
+          contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(recipe, null, 2) }],
+        }
+      },
+    )
+  }
+
+  server.registerResource(
+    'gateway-telemetry',
+    'agentenv://gateway/telemetry',
+    {
+      title: 'Live Gateway execution telemetry & adaptive tool affinity',
+      description:
+        'Live runtime metrics for tool_dispatch (topological dependsOn DAG/retry/fallback/rich when/idempotency), Code Mode 2.8 (validate/plan/scratchpad snapshots/memo/schema/recipe/assert), scratchpad byte stats, top invoked tools, degraded tool alerts, and persistent Markov co-occurrence pairs.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const payload = {
+        telemetry: getGatewayExecutionTelemetry(),
+        scratchpad: getCodeModeScratchpadStats(),
+        affinity: getGatewayToolAffinitySummary(12),
+      }
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(payload, null, 2) }],
+      }
+    },
+  )
+
+  server.registerResource(
+    'gateway-tool-affinity',
+    'agentenv://gateway/affinity',
+    {
+      title: 'Adaptive Tool Affinity, Degraded Tool Health & Markov Co-Occurrence Matrix',
+      description:
+        'Dedicated live tool health & affinity resource tracking per-tool invocation counts, success rates, average latencies, degradedTools alerts (successRatePct <= 75%), and Markov follow-up transition pairs.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const summary = getGatewayToolAffinitySummary(25)
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(summary, null, 2) }],
+      }
+    },
+  )
+
+  server.registerResource(
+    'gateway-history',
+    'agentenv://gateway/history',
+    {
+      title: 'Gateway Execution History & Replay Ledger',
+      description:
+        'Recent redacted single, batch DAG, and Code Mode 2.7 gateway executions with tool traces, saved scratchpad keys, durations, and replay payloads.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const entries = listGatewayExecutionHistory({ limit: 30 })
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify({ count: entries.length, entries }, null, 2),
+          },
+        ],
+      }
+    },
+  )
+
+  server.registerResource(
+    'gateway-idempotency-cache',
+    'agentenv://gateway/idempotency',
+    {
+      title: 'Active tool_dispatch Idempotency Deduplication Cache',
+      description:
+        'Live list of active 15-minute idempotencyKey entries stored by tool_dispatch (session, mode, executionId, error flag, and remaining TTL) for safe retry auditing.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const entries = listIdempotencyCacheEntries({ limit: 50 })
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify({ count: entries.length, entries }, null, 2),
+          },
+        ],
+      }
+    },
+  )
+
+  server.registerResource(
+    'gateway-scratchpad-index',
+    'agentenv://gateway/scratchpad',
+    {
+      title: 'Code Mode 0-token session scratchpad index',
+      description: 'Active server-side Code Mode scratchpad sessions, key counts, byte usage, and redacted entry previews.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const extraSecrets = extra?.secrets ? await extra.secrets.rawValues().catch(() => []) : []
+      const payload = {
+        stats: getCodeModeScratchpadStats(),
+        sessions: listCodeModeScratchpadSessions(extraSecrets),
+      }
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(payload, null, 2) }],
+      }
+    },
+  )
+
+  server.registerResource(
+    'gateway-scratchpad-session',
+    new ResourceTemplate('agentenv://gateway/scratchpad/{sessionId}', {
+      list: async () => {
+        const sessions = listCodeModeScratchpadSessions()
+        return {
+          resources: sessions.map((s) => ({
+            uri: `agentenv://gateway/scratchpad/${encodeURIComponent(s.sessionId)}`,
+            name: s.sessionId,
+            title: `Scratchpad (${s.keyCount} keys · ${s.totalBytes} B)`,
+            description: `Updated ${s.updatedAt}`,
+            mimeType: 'application/json',
+          })),
+        }
+      },
+      complete: {
+        sessionId: async (value) => {
+          return listCodeModeScratchpadSessions()
+            .map((s) => s.sessionId)
+            .filter((id) => id.toLowerCase().includes(value.toLowerCase()))
+            .slice(0, 20)
+        },
+      },
+    }),
+    {
+      title: 'Code Mode session scratchpad entries',
+      description: 'Redacted entries stored in a specific Code Mode session scratchpad (0 LLM tokens while retained server-side).',
+      mimeType: 'application/json',
+    },
+    async (uri, variables) => {
+      const sid = decodeURIComponent(first(variables.sessionId))
+      const extraSecrets = extra?.secrets ? await extra.secrets.rawValues().catch(() => []) : []
+      const bucket = getCodeModeScratchpadSession(sid, extraSecrets)
+      if (!bucket) throw new Error(`No Code Mode scratchpad entries stored for session "${sid}".`)
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(bucket, null, 2) }],
       }
     },
   )

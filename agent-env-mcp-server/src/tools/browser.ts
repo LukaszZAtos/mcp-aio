@@ -3,15 +3,16 @@ import { dirname, join, relative } from 'node:path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import type { InteractiveBrowserManager } from '../browser/cdp.js'
+import type { BrowserMacroStep, InteractiveBrowserManager } from '../browser/cdp.js'
 import {
+  assertSafeBrowserUrl,
   browserInfo,
   BrowserError,
   captureScreenshot,
   extractLinks,
   extractTitle,
+  htmlToMarkdown,
   htmlToText,
-  normalizeUrl,
   renderPage,
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
@@ -27,13 +28,28 @@ interface HttpProbe {
 
 async function probeHttp(url: string): Promise<HttpProbe> {
   try {
-    const response = await fetch(url, {
-      redirect: 'follow',
-      headers: { 'user-agent': 'agent-env/browser_open' },
-      signal: AbortSignal.timeout(10_000),
-    })
-    await response.body?.cancel()
-    return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: response.url, error: null }
+    let current = assertSafeBrowserUrl(url)
+    for (let hops = 0; hops < 5; hops++) {
+      const response = await fetch(current, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'agent-env/browser_open' },
+        signal: AbortSignal.timeout(10_000),
+      })
+      const loc = response.headers.get('location')
+      if (response.status >= 300 && response.status < 400 && loc) {
+        await response.body?.cancel()
+        current = assertSafeBrowserUrl(new URL(loc, current).toString())
+        continue
+      }
+      await response.body?.cancel()
+      return {
+        status: response.status,
+        contentType: response.headers.get('content-type'),
+        finalUrl: current,
+        error: null,
+      }
+    }
+    return { status: null, contentType: null, finalUrl: current, error: 'Too many redirects' }
   } catch (error) {
     return { status: null, contentType: null, finalUrl: null, error: describeError(error) }
   }
@@ -43,14 +59,57 @@ function stamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').replace('Z', '')
 }
 
+function handleBrowserErr(error: unknown) {
+  if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
+  return fail(describeError(error))
+}
+
+const macroStepSchema = z.object({
+  action: z.enum([
+    'navigate',
+    'click',
+    'hover',
+    'type',
+    'select',
+    'press_key',
+    'scroll',
+    'wait_for',
+    'extract',
+    'viewport',
+    'back',
+    'forward',
+    'reload',
+  ]),
+  url: z.string().max(2000).optional(),
+  target: z.string().max(400).optional().describe('Element ref (@e1) or CSS selector'),
+  selector: z.string().max(400).optional(),
+  ref: z.string().max(32).optional(),
+  text: z.string().max(4000).optional(),
+  clear: z.boolean().optional(),
+  submit: z.boolean().optional(),
+  value: z.string().max(400).optional(),
+  label: z.string().max(400).optional(),
+  checked: z.boolean().optional(),
+  key: z.string().max(40).optional(),
+  direction: z.enum(['up', 'down', 'top', 'bottom']).optional(),
+  amountPx: z.number().int().min(50).max(5000).optional(),
+  mode: z.enum(['markdown', 'links', 'tables', 'forms', 'metadata', 'headings', 'a11y_tree', 'selector_text']).optional(),
+  preset: z.enum(['desktop', 'wide', 'tablet', 'mobile', 'custom']).optional(),
+  width: z.number().int().min(320).max(1920).optional(),
+  height: z.number().int().min(240).max(1200).optional(),
+  timeoutMs: z.number().int().min(200).max(20_000).optional(),
+  waitMs: z.number().int().min(50).max(15_000).optional(),
+})
+
 export function registerBrowserTools(server: McpServer, config: Config, sessions?: InteractiveBrowserManager): void {
   server.registerTool(
     'browser_open',
     {
       title: 'Open a page in a headless browser',
-      description: 'Load a web page in a real headless browser and return what it renders: title, visible text, links and HTTP status.',
+      description:
+        'Load a web page in real headless Chromium (SSRF-protected) and return title, clean Markdown, visible text, links, and HTTP status.',
       inputSchema: z.object({
-        url: z.string().min(1).max(2000).describe('Page to open (http/https)'),
+        url: z.string().min(1).max(2000).describe('Page to open (public http/https)'),
         wait_ms: z.number().int().min(0).max(30_000).default(1500).describe('Time the page gets to settle'),
         max_chars: z.number().int().min(500).max(100_000).default(8000).describe('Cap on the returned text'),
         include_html: z.boolean().default(false).describe('Also return the rendered HTML'),
@@ -60,10 +119,9 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     async (args) => {
       let url: string
       try {
-        url = normalizeUrl(args.url)
+        url = assertSafeBrowserUrl(args.url)
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
       }
 
       const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
@@ -71,20 +129,23 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
 
       try {
         const probe = await probeHttp(url)
+        const finalSafeUrl = probe.finalUrl ? assertSafeBrowserUrl(probe.finalUrl) : url
         const rendered = await renderPage(info, {
-          url,
+          url: finalSafeUrl,
           waitMs: args.wait_ms,
           timeoutMs: config.browserTimeoutMs,
         })
         const text = capText(htmlToText(rendered.html), args.max_chars)
-        const links = extractLinks(rendered.html, probe.finalUrl ?? url, 40)
+        const markdown = capText(htmlToMarkdown(rendered.html, finalSafeUrl), args.max_chars)
+        const links = extractLinks(rendered.html, finalSafeUrl, 40)
 
         return okJson({
           url,
-          final_url: probe.finalUrl ?? url,
+          final_url: finalSafeUrl,
           status: probe.status,
           content_type: probe.contentType,
           title: extractTitle(rendered.html),
+          markdown: markdown.text,
           text: text.text,
           text_chars: text.originalChars,
           truncated: text.truncated,
@@ -96,8 +157,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
           browser: { command: info.command, version: info.version, headless: rendered.headless },
         })
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
       }
     },
   )
@@ -105,24 +165,45 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
   server.registerTool(
     'browser_screenshot',
     {
-      title: 'Screenshot a page',
-      description: 'Render a web page and save a PNG screenshot.',
+      title: 'Screenshot a page or active browser session',
+      description: 'Render a web page (or capture an active CDP session) and save a PNG screenshot.',
       inputSchema: z.object({
-        url: z.string().min(1).max(2000).describe('Page to capture (http/https)'),
+        url: z.string().min(1).max(2000).optional().describe('Page to capture (http/https) when sessionId is omitted'),
+        sessionId: z.string().min(1).max(80).optional().describe('Capture an active CDP session instead of launching one-shot'),
         path: z.string().min(1).max(500).optional().describe('PNG path, relative to the workspace'),
         width: z.number().int().min(320).max(3840).default(1280).describe('Viewport width'),
         height: z.number().int().min(240).max(2160).default(800).describe('Viewport height'),
+        fullPage: z.boolean().default(false).describe('Capture beyond viewport when capturing an active session'),
         wait_ms: z.number().int().min(0).max(30_000).default(1500).describe('Time the page gets to settle'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async (args) => {
+      if (args.sessionId && sessions) {
+        try {
+          const shot = await sessions.captureSessionScreenshot(args.sessionId, args.path, { fullPage: args.fullPage })
+          const inWorkspace = relative(config.workspaceDir, shot.path)
+          return okJson({
+            sessionId: args.sessionId,
+            path: shot.path,
+            ...(inWorkspace && !inWorkspace.startsWith('..') ? { workspace_path: inWorkspace.split('\\').join('/') } : {}),
+            bytes: shot.bytes,
+            fullPage: args.fullPage,
+          })
+        } catch (error) {
+          return handleBrowserErr(error)
+        }
+      }
+
+      if (!args.url) {
+        return fail('Provide either "url" or "sessionId".')
+      }
+
       let url: string
       try {
-        url = normalizeUrl(args.url)
+        url = assertSafeBrowserUrl(args.url)
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
       }
 
       const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
@@ -167,8 +248,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
           browser: { command: info.command, version: info.version, headless: shot.headless },
         })
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error), 'Check that the folder is writable and the URL answers.')
+        return handleBrowserErr(error)
       }
     },
   )
@@ -179,7 +259,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     'browser_sessions_list',
     {
       title: 'List active interactive CDP browser sessions',
-      description: 'Return all open interactive browser sessions (session ID, current URL, title, viewport, last activity).',
+      description: 'Return all open Chromium CDP sessions with viewport preset, console/network counts, and engine version.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -188,7 +268,9 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
         const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
         return okJson({
           browserAvailable: info.available,
+          browserCommand: info.command,
           browserVersion: info.version,
+          isHeadlessShell: Boolean(info.isHeadlessShell),
           browserHint: info.available ? null : info.hint,
           sessions: sessions.listSessions(),
         })
@@ -202,12 +284,14 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     'browser_session_start',
     {
       title: 'Start a persistent interactive headless browser session',
-      description: 'Launch an isolated headless Chromium session via Chrome DevTools Protocol, navigate to a URL, and return visible text and interactive DOM selectors.',
+      description:
+        'Launch an isolated headless Chromium CDP session with Network/Console capture, responsive viewport presets, and Set-of-Marks @eN Accessibility Refs.',
       inputSchema: z.object({
-        url: z.string().min(1).max(2000).describe('Initial http:// or https:// URL'),
-        width: z.number().int().min(320).max(1920).default(1280),
-        height: z.number().int().min(240).max(1200).default(800),
-        waitMs: z.number().int().min(150).max(15_000).default(1200),
+        url: z.string().min(1).max(2000).describe('Initial public http:// or https:// URL'),
+        preset: z.enum(['desktop', 'wide', 'tablet', 'mobile', 'custom']).default('desktop'),
+        width: z.number().int().min(320).max(1920).optional(),
+        height: z.number().int().min(240).max(1200).optional(),
+        waitMs: z.number().int().min(150).max(15_000).default(1000),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -215,8 +299,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       try {
         return okJson(await sessions.startSession(args))
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
       }
     },
   )
@@ -225,11 +308,11 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     'browser_navigate',
     {
       title: 'Navigate an active browser session to a URL',
-      description: 'Load a new URL inside an existing interactive browser session and return updated text and interactive elements.',
+      description: 'Load a new URL inside an existing interactive browser session and return updated Markdown and @eN interactive refs.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(80),
         url: z.string().min(1).max(2000),
-        waitMs: z.number().int().min(150).max(15_000).default(1200),
+        waitMs: z.number().int().min(150).max(15_000).default(1000),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -237,8 +320,28 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       try {
         return okJson(await sessions.navigate(args.sessionId, { url: args.url, waitMs: args.waitMs }))
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_history',
+    {
+      title: 'Navigate browser history (back, forward, reload)',
+      description: 'Go back, forward, or reload the current page in an active Chromium CDP session.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        direction: z.enum(['back', 'forward', 'reload']),
+        waitMs: z.number().int().min(100).max(10_000).default(600),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.history(args.sessionId, { direction: args.direction, waitMs: args.waitMs }))
+      } catch (error) {
+        return handleBrowserErr(error)
       }
     },
   )
@@ -246,21 +349,51 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
   server.registerTool(
     'browser_click',
     {
-      title: 'Click an element in an interactive browser session',
-      description: 'Click a DOM element matching a CSS selector inside an active interactive browser session and return the updated DOM state.',
+      title: 'Click an element or coordinate in a browser session',
+      description: 'Click an element by @eN Accessibility Ref, CSS selector, or viewport (x, y) coordinates.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(80),
-        selector: z.string().min(1).max(400).describe('CSS selector (e.g. from browser_inspect)'),
-        waitMs: z.number().int().min(100).max(10_000).default(600),
+        selector: z.string().min(1).max(400).optional().describe('Element ref (e.g. @e1) or CSS selector'),
+        ref: z.string().min(1).max(32).optional().describe('Element ref from browser_inspect (e.g. @e3)'),
+        x: z.number().min(0).max(3840).optional().describe('Optional viewport X coordinate'),
+        y: z.number().min(0).max(2160).optional().describe('Optional viewport Y coordinate'),
+        waitMs: z.number().int().min(100).max(10_000).default(500),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async (args) => {
       try {
-        return okJson(await sessions.click(args.sessionId, { selector: args.selector, waitMs: args.waitMs }))
+        return okJson(
+          await sessions.click(args.sessionId, {
+            ref: args.ref,
+            selector: args.selector,
+            x: args.x,
+            y: args.y,
+            waitMs: args.waitMs,
+          }),
+        )
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_hover',
+    {
+      title: 'Hover mouse pointer over an element',
+      description: 'Move the real Chromium mouse cursor onto an element by @eN ref or CSS selector to reveal hover menus/tooltips.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        target: z.string().min(1).max(400).describe('Element ref (@e1) or CSS selector'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.hover(args.sessionId, { target: args.target }))
+      } catch (error) {
+        return handleBrowserErr(error)
       }
     },
   )
@@ -269,14 +402,15 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     'browser_type',
     {
       title: 'Type text into a form input in an interactive browser session',
-      description: 'Fill a form input or textarea matching a CSS selector and optionally submit its form.',
+      description: 'Fill a form input or textarea by @eN ref or CSS selector and optionally submit its enclosing form.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(80),
-        selector: z.string().min(1).max(400),
+        selector: z.string().min(1).max(400).optional().describe('Element ref (@e2) or CSS selector'),
+        ref: z.string().min(1).max(32).optional().describe('Element ref from browser_inspect (e.g. @e2)'),
         text: z.string().max(4000),
         clear: z.boolean().default(true).describe('Replace existing field value before typing'),
         submit: z.boolean().default(false).describe('Submit enclosing form after typing'),
-        waitMs: z.number().int().min(100).max(10_000).default(400),
+        waitMs: z.number().int().min(100).max(10_000).default(350),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
@@ -284,8 +418,122 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       try {
         return okJson(await sessions.type(args.sessionId, args))
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_select',
+    {
+      title: 'Select dropdown option or toggle checkbox/radio',
+      description: 'Choose an option in a <select> dropdown (by value or visible label) or toggle a checkbox/radio button.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        target: z.string().min(1).max(400).describe('Element ref (@e4) or CSS selector'),
+        value: z.string().max(400).optional(),
+        label: z.string().max(400).optional(),
+        checked: z.boolean().optional(),
+        waitMs: z.number().int().min(80).max(8_000).default(250),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.selectOption(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_press_key',
+    {
+      title: 'Press a keyboard key in a browser session',
+      description: 'Send a real keyboard keyDown/keyUp event via CDP (e.g. Enter, Escape, Tab, ArrowDown, PageDown, Backspace).',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        key: z.string().min(1).max(40).describe('Key name (Enter, Escape, Tab, ArrowDown, PageDown, Space, etc.)'),
+        waitMs: z.number().int().min(80).max(8_000).default(300),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.pressKey(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_scroll',
+    {
+      title: 'Scroll the page or scroll an element into view',
+      description: 'Scroll up, down, top, bottom, or bring a specific @eN element / CSS selector into view.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        direction: z.enum(['up', 'down', 'top', 'bottom']).default('down'),
+        amountPx: z.number().int().min(50).max(5000).optional(),
+        target: z.string().max(400).optional().describe('Optional @eN ref or CSS selector to scroll into view'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.scroll(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_wait_for',
+    {
+      title: 'Wait for text or a DOM selector to appear',
+      description: 'Poll the live page DOM until specific visible text and/or a CSS selector appears.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        text: z.string().max(400).optional(),
+        selector: z.string().max(400).optional(),
+        timeoutMs: z.number().int().min(200).max(20_000).default(6000),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      if (!args.text && !args.selector) {
+        return fail('Provide at least "text" or "selector" to wait for.')
+      }
+      try {
+        return okJson(await sessions.waitFor(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_viewport',
+    {
+      title: 'Switch browser viewport size or device preset',
+      description: 'Emulate Desktop (1280x800), Wide (1440x900), Tablet (820x1024), Mobile (390x844), or custom dimensions.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        preset: z.enum(['desktop', 'wide', 'tablet', 'mobile', 'custom']).optional(),
+        width: z.number().int().min(320).max(1920).optional(),
+        height: z.number().int().min(240).max(1200).optional(),
+        mobile: z.boolean().optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.setViewport(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
       }
     },
   )
@@ -293,8 +541,9 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
   server.registerTool(
     'browser_inspect',
     {
-      title: 'Inspect DOM text and interactive elements of a browser session',
-      description: 'Read current URL, page title, visible text, and clickable/editable DOM selectors from an active browser session.',
+      title: 'Inspect DOM, Markdown, and @eN Accessibility Refs',
+      description:
+        'Read current URL, page title, Markdown, visible text, scroll metrics, and interactive DOM elements with stable @e1..@eN refs and viewport bounding boxes.',
       inputSchema: z.object({
         sessionId: z.string().min(1).max(80),
         selector: z.string().max(400).optional().describe('Optional CSS container selector'),
@@ -306,8 +555,155 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       try {
         return okJson(await sessions.inspect(args.sessionId, { selector: args.selector, maxChars: args.maxChars }))
       } catch (error) {
-        if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
-        return fail(describeError(error))
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_extract',
+    {
+      title: 'Extract structured data from an active browser page',
+      description:
+        'Extract clean Markdown, Links, HTML Tables, Forms, OpenGraph Metadata, Headings outline, Accessibility Tree, or CSS selector text.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        mode: z.enum(['markdown', 'links', 'tables', 'forms', 'metadata', 'headings', 'a11y_tree', 'selector_text']).default('markdown'),
+        selector: z.string().max(400).optional(),
+        maxChars: z.number().int().min(500).max(50_000).default(16_000),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(await sessions.extract(args.sessionId, args))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_devtools_logs',
+    {
+      title: 'Read Chromium Console logs, Network waterfall, and Cookies',
+      description:
+        'Inspect live console messages/errors, HTTP network requests (status, latency, bytes, failures), session cookies, and navigation history.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        consoleLevel: z.enum(['all', 'log', 'info', 'warn', 'error', 'debug']).default('all'),
+        networkFilter: z.string().max(200).optional(),
+        failedOnly: z.boolean().default(false),
+        limit: z.number().int().min(1).max(200).default(80),
+        clearCookies: z.boolean().default(false).describe('Optionally clear all session cookies before returning snapshot'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (args.clearCookies) {
+          await sessions.clearCookies(args.sessionId)
+        }
+        return okJson(
+          await sessions.getDevToolsSnapshot(args.sessionId, {
+            consoleLevel: args.consoleLevel,
+            networkFilter: args.networkFilter,
+            failedOnly: args.failedOnly,
+            limit: args.limit,
+          }),
+        )
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_macro_run',
+    {
+      title: 'Run a multi-step browser automation workflow atomically',
+      description:
+        'Execute up to 20 deterministic browser steps (navigate, wait_for, type, select, click, press_key, scroll, viewport, extract) in a single MCP call with per-step timing.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        steps: z.array(macroStepSchema).min(1).max(20),
+        stopOnError: z.boolean().default(true),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        return okJson(
+          await sessions.runMacro(args.sessionId, args.steps as BrowserMacroStep[], {
+            includeScreenshot: false,
+            stopOnError: args.stopOnError,
+          }),
+        )
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_visual_baseline',
+    {
+      title: 'Save, list, or delete named visual regression baselines',
+      description:
+        'Capture and store a full-resolution PNG + DOM layout geometry baseline for the active Chromium session, list all saved baselines, or delete an obsolete baseline.',
+      inputSchema: z.object({
+        action: z.enum(['save', 'list', 'delete']).default('save'),
+        sessionId: z.string().min(1).max(80).optional().describe('Required when action="save"'),
+        name: z.string().min(1).max(80).optional().describe('Baseline name (e.g. homepage-desktop). Required for save/delete'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (args.action === 'list') {
+          const baselines = await sessions.listVisualBaselines()
+          return okJson({ count: baselines.length, baselines })
+        }
+        if (args.action === 'delete') {
+          if (!args.name?.trim()) return fail('Podaj nazwę baseline (name) do usunięcia.')
+          return okJson(await sessions.deleteVisualBaseline(args.name.trim()))
+        }
+        if (!args.sessionId?.trim()) return fail('Podaj sessionId przy zapisywaniu baseline.')
+        if (!args.name?.trim()) return fail('Podaj nazwę baseline (name).')
+        return okJson(await sessions.saveVisualBaseline(args.sessionId.trim(), { name: args.name.trim() }))
+      } catch (error) {
+        return handleBrowserErr(error)
+      }
+    },
+  )
+
+  server.registerTool(
+    'browser_visual_diff',
+    {
+      title: 'Compare current browser viewport against a saved visual baseline',
+      description:
+        'Run pixel-by-pixel RGBA visual regression diffing and structural DOM geometry drift detection against a named baseline, emitting diffPercent, layoutDrift, and a crimson-highlighted diff PNG.',
+      inputSchema: z.object({
+        sessionId: z.string().min(1).max(80),
+        name: z.string().min(1).max(80).describe('Saved baseline name to compare against'),
+        maxDiffPercent: z.number().min(0).max(100).default(1.0).describe('Maximum allowed pixel difference percentage before failing'),
+        pixelTolerance: z.number().int().min(0).max(128).default(14).describe('Per-channel RGBA anti-aliasing tolerance (0-128)'),
+        includeImages: z.boolean().default(false).describe('Include base64 data URLs for baseline, current, and highlighted diff PNGs'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        return okJson(
+          await sessions.diffAgainstBaseline(args.sessionId, {
+            name: args.name,
+            maxDiffPercent: args.maxDiffPercent,
+            pixelTolerance: args.pixelTolerance,
+            includeImages: args.includeImages,
+          }),
+        )
+      } catch (error) {
+        return handleBrowserErr(error)
       }
     },
   )
@@ -331,4 +727,3 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     },
   )
 }
-

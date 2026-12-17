@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { McpServer } from '@modelcontextprotocol/server'
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
@@ -9,6 +10,7 @@ import { config, type Config } from './config.js'
 import { GitService } from './git/service.js'
 import { ensureDir } from './lib/fsx.js'
 import { fail } from './lib/result.js'
+import { formatDidYouMeanHint } from './lib/tool-suggestions.js'
 import { installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import { registerPrompts } from './prompts.js'
@@ -39,6 +41,7 @@ import { AgentEfficiencyHubStore } from './store/agent-efficiency-hub.js'
 import { DojoMultimodalDriftStore } from './store/dojo-multimodal-drift.js'
 import { SweeperAndPrioritizerStore } from './store/sweeper-prioritizer.js'
 import { ComplianceAndBrainstormingStore } from './store/compliance-brainstorming.js'
+import { AgentAutopilotService } from './store/agent-autopilot.js'
 import { AgentCoordinationAndEnvHubStore } from './store/agent-coordination-hub.js'
 import { GraphStore } from './store/graph.js'
 import { HandoverStore } from './store/handovers.js'
@@ -61,8 +64,10 @@ import { TaskStore } from './store/tasks.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { WorkflowStore } from './store/workflows.js'
+import { registerAgentHubTools, type AgentHubMcpBridge } from './tools/agent-hub.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerArtifactTools } from './tools/artifacts.js'
+import { registerAutopilotTools } from './tools/autopilot.js'
 import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
 import { registerBrowserTools } from './tools/browser.js'
@@ -70,7 +75,7 @@ import { registerCloudflareTools } from './tools/cloudflare.js'
 import { registerDojoSchedulerAndInteractionTools } from './tools/dojo-scheduler.js'
 import { registerEnvTools, TOOL_GROUPS } from './tools/env.js'
 import { registerEvolutionTools } from './tools/evolution.js'
-import { registerGatewayTools } from './tools/gateway.js'
+import { initGatewayStatePersistence, registerGatewayTools } from './tools/gateway.js'
 import { registerGitTools } from './tools/git.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
@@ -90,6 +95,7 @@ import { registerSqliteTools } from './tools/sqlite.js'
 import { registerTaskTools } from './tools/tasks.js'
 import { newSessionId, registerTraceTools } from './tools/telemetry.js'
 import { registerTokenTools } from './tools/tokens.js'
+import { registerVerificationAndWorkflowCatalogTools } from './tools/verification.js'
 import { registerWebTools } from './tools/web.js'
 import { registerWorkflowTools } from './tools/workflows.js'
 import { registerWorkspaceTools } from './tools/workspace.js'
@@ -151,6 +157,7 @@ export interface UnifiedStores {
   sweeperPrioritizer: SweeperAndPrioritizerStore
   complianceBrainstorming: ComplianceAndBrainstormingStore
   coordinationHub: AgentCoordinationAndEnvHubStore
+  autopilot: AgentAutopilotService
   dojoTriggerHook?: (taskId: string, source: 'mcp_tool') => Promise<unknown>
   agentRunHook?: (input: {
     title: string
@@ -162,6 +169,7 @@ export interface UnifiedStores {
     maxSteps?: number
     waitForCompletion?: boolean
   }) => Promise<{ runId: string; summary: string; finalOutput?: string; status: string }>
+  agentHubBridge?: AgentHubMcpBridge
 }
 
 export async function prepareAgentHome(cfg: Config = config): Promise<void> {
@@ -289,7 +297,25 @@ export async function createUnifiedStores(
     sweeperPrioritizer.init(),
     complianceBrainstorming.init(),
     coordinationHub.init(),
+    initGatewayStatePersistence(join(cfg.home, 'gateway-state.json')),
   ])
+
+  const autopilot = new AgentAutopilotService({
+    config: cfg,
+    memory,
+    skills,
+    goals,
+    tasks,
+    evals,
+    policies,
+    secrets,
+    orchestrator,
+    mcpValueBooster,
+    knowledgeVault,
+    coordinationHub,
+    optimizationJournal,
+    bridge,
+  })
 
   return {
     config: cfg,
@@ -348,6 +374,7 @@ export async function createUnifiedStores(
     sweeperPrioritizer,
     complianceBrainstorming,
     coordinationHub,
+    autopilot,
   }
 }
 
@@ -437,7 +464,12 @@ function installPolicyGuardAndFilter(
         title?: string
         description?: string
         inputSchema?: unknown
-        annotations?: { readOnlyHint?: boolean }
+        annotations?: {
+          readOnlyHint?: boolean
+          destructiveHint?: boolean
+          idempotentHint?: boolean
+          openWorldHint?: boolean
+        }
       }
       readOnlyHint = cfg.annotations?.readOnlyHint === true
       if (cfg.inputSchema && typeof cfg.inputSchema === 'object' && ('_zod' in cfg.inputSchema || '_def' in cfg.inputSchema)) {
@@ -457,6 +489,7 @@ function installPolicyGuardAndFilter(
         title: typeof cfg.title === 'string' ? cfg.title : name,
         description: effectiveDescription,
         inputSchema: toSafeJsonSchema(cfg.inputSchema),
+        annotations: cfg.annotations ?? null,
       }
       if (isExposed) {
         options.exposedCatalogRegistry?.push(catalogEntry)
@@ -575,8 +608,32 @@ function installPolicyGuardAndFilter(
             const issues = parsed.error.issues
               .slice(0, 5)
               .map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`)
-              .join('; ')
-            return fail(`Nieprawidłowe parametry narzędzia "${name}": ${issues}`)
+            const jsonSchema = catalogEntry?.inputSchema ?? null
+            const requiredParameters = Array.isArray(jsonSchema?.required)
+              ? (jsonSchema.required as unknown[]).filter((k): k is string => typeof k === 'string')
+              : []
+            const allowedProperties =
+              jsonSchema?.properties && typeof jsonSchema.properties === 'object' && !Array.isArray(jsonSchema.properties)
+                ? Object.keys(jsonSchema.properties as Record<string, unknown>).slice(0, 30)
+                : []
+            const message = `Nieprawidłowe parametry narzędzia "${name}": ${issues.join('; ')}`
+            const recovery = {
+              ok: false,
+              errorCode: 'INVALID_TOOL_ARGUMENTS',
+              tool: name,
+              issues,
+              requiredParameters,
+              allowedProperties,
+              hint:
+                requiredParameters.length > 0
+                  ? `Wymagane pola: ${requiredParameters.join(', ')}. Popraw argumenty i ponów wywołanie.`
+                  : 'Sprawdź dozwolone pola w allowedProperties i ponów wywołanie.',
+            }
+            return {
+              isError: true,
+              content: [{ type: 'text' as const, text: `${message}\n${recovery.hint}` }],
+              structuredContent: { error: message, recovery },
+            }
           }
           return tracedGuarded(parsed.data)
         }
@@ -605,7 +662,23 @@ export function buildMcpServerInstance(
     maxInlineOutputChars?: number | null
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   },
-): { server: McpServer; sessionId: string; agent: string; registeredToolsCount: number; registeredTools: string[] } {
+): {
+  server: McpServer
+  sessionId: string
+  agent: string
+  registeredToolsCount: number
+  registeredTools: string[]
+  dispatchCatalog: RegisteredToolCatalogEntry[]
+  invokeGuardedTool: (
+    toolName: string,
+    toolArgs: Record<string, unknown>,
+  ) => Promise<{
+    isError: boolean
+    content: Array<{ type: 'text'; text: string }>
+    text: string
+    structuredContent?: Record<string, unknown>
+  }>
+} {
   const sessionId = options?.sessionId ?? newSessionId()
   const agent = options?.agent ?? stores.config.agentLabel
   const enforcePolicyGates = options?.enforcePolicyGates ?? false
@@ -640,18 +713,35 @@ export function buildMcpServerInstance(
   const invokeGuardedTool = async (
     toolName: string,
     toolArgs: Record<string, unknown>,
-  ): Promise<{ isError: boolean; content: Array<{ type: 'text'; text: string }>; text: string }> => {
+  ): Promise<{
+    isError: boolean
+    content: Array<{ type: 'text'; text: string }>
+    text: string
+    structuredContent?: Record<string, unknown>
+  }> => {
     const fn = handlerRegistry.get(toolName)
     if (!fn) {
-      const msg = `Narzędzie "${toolName}" nie jest dostępne w bieżącej sesji.`
+      const hint = formatDidYouMeanHint(toolName, Array.from(handlerRegistry.keys()), 3)
+      const msg = hint
+        ? `Narzędzie "${toolName}" nie jest dostępne w bieżącej sesji. ${hint}`
+        : `Narzędzie "${toolName}" nie jest dostępne w bieżącej sesji.`
       return { isError: true, content: [{ type: 'text', text: msg }], text: msg }
     }
-    const raw = (await fn(toolArgs)) as { isError?: boolean; content?: Array<{ type: string; text?: string }> }
+    const raw = (await fn(toolArgs)) as {
+      isError?: boolean
+      content?: Array<{ type: string; text?: string }>
+      structuredContent?: Record<string, unknown>
+    }
     const content = (raw?.content ?? [])
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
       .map((c) => ({ type: 'text' as const, text: c.text! }))
     const text = content.map((c) => c.text).join('\n')
-    return { isError: Boolean(raw?.isError), content, text }
+    return {
+      isError: Boolean(raw?.isError),
+      content,
+      text,
+      ...(raw?.structuredContent ? { structuredContent: raw.structuredContent } : {}),
+    }
   }
 
   const invokeLocalTool = async (
@@ -670,12 +760,22 @@ export function buildMcpServerInstance(
     getToolCatalog: () => dispatchCatalogRegistry,
   })
   registerGatewayTools(server, {
+    sessionId,
     invokeGuardedTool,
     isToolDispatchable: (tool) => handlerRegistry.has(tool),
     listDispatchableCatalog: () => dispatchCatalogRegistry,
     maxOutputChars: stores.config.maxOutputChars,
     secrets: stores.secrets,
   })
+  registerAutopilotTools(
+    server,
+    {
+      autopilot: stores.autopilot,
+      getToolCatalog: () => dispatchCatalogRegistry,
+      invokeGuardedTool,
+    },
+    context,
+  )
   registerTaskTools(server, stores.tasks, stores.traces, context)
   registerGoalTools(
     server,
@@ -840,6 +940,19 @@ export function buildMcpServerInstance(
   registerAppTools(server, stores.apps)
   registerCloudflareTools(server, stores.pages, stores.traces, stores.graph, context)
   registerBrowserTools(server, stores.config, stores.browserSessions)
+  registerVerificationAndWorkflowCatalogTools(
+    server,
+    {
+      config: stores.config,
+      browserSessions: stores.browserSessions,
+      workflows: stores.workflows,
+      inference: stores.inference,
+      invokeTool: invokeLocalTool,
+      startAgentRun: stores.agentRunHook,
+      runMcpSelfTest: () => runMcpToolsSelfTest(stores),
+    },
+    context,
+  )
   registerOrchestratorTools(server, stores.orchestrator, stores.memory, stores.graph, context)
   registerDojoSchedulerAndInteractionTools(
     server,
@@ -892,7 +1005,11 @@ export function buildMcpServerInstance(
     evals: stores.evals,
     artifacts: stores.artifacts,
     contextGuard: stores.contextGuard,
+    autopilot: stores.autopilot,
+    secrets: stores.secrets,
+    getToolCatalog: () => dispatchCatalogRegistry,
   })
+  registerAgentHubTools(server, () => stores.agentHubBridge)
   registerPrompts(
     server,
     stores.config,
@@ -908,8 +1025,52 @@ export function buildMcpServerInstance(
       reflections: stores.reflections,
       goals: stores.goals,
       evals: stores.evals,
+      autopilot: stores.autopilot,
+      getToolCatalog: () => dispatchCatalogRegistry,
     },
   )
+
+  // Enrich unknown tools/call errors with actionable "Did you mean: ...?" hints
+  const lowLevelServer = (server as unknown as {
+    server?: {
+      _requestHandlers?: Map<string, (request: Record<string, unknown>, extra: unknown) => Promise<unknown>>
+    }
+  }).server
+  const existingToolsCallHandler = lowLevelServer?._requestHandlers?.get('tools/call')
+  if (lowLevelServer?._requestHandlers && typeof existingToolsCallHandler === 'function') {
+    lowLevelServer._requestHandlers.set('tools/call', async (request, extra) => {
+      try {
+        return await existingToolsCallHandler(request, extra)
+      } catch (err) {
+        const params = request?.params as { name?: unknown } | undefined
+        const requestedName = typeof params?.name === 'string' ? params.name.trim() : ''
+        const errMsg = err instanceof Error ? err.message : String(err)
+        if (requestedName && /not found/i.test(errMsg) && !/Did you mean:/i.test(errMsg)) {
+          const allCandidates = Array.from(
+            new Set([
+              ...exposedCatalogRegistry.map((e) => e.name),
+              ...dispatchCatalogRegistry.map((e) => e.name),
+            ]),
+          )
+          const hint = formatDidYouMeanHint(requestedName, allCandidates, 3)
+          if (hint && err instanceof Error) {
+            err.message = `${err.message} (${hint})`
+          }
+        }
+        throw err
+      }
+    })
+  }
+
+  // Ensure pending trace writes are flushed cleanly whenever an MCP server instance closes
+  const originalClose = server.close.bind(server)
+  server.close = async () => {
+    try {
+      await originalClose()
+    } finally {
+      await stores.traces.flush()
+    }
+  }
 
   return {
     server,
@@ -917,5 +1078,118 @@ export function buildMcpServerInstance(
     agent,
     registeredToolsCount: exposedCatalogRegistry.length,
     registeredTools: exposedCatalogRegistry.map((entry) => entry.name),
+    dispatchCatalog: dispatchCatalogRegistry,
+    invokeGuardedTool,
+  }
+}
+
+export function collectDispatchableToolCatalog(stores: UnifiedStores): RegisteredToolCatalogEntry[] {
+  const built = buildMcpServerInstance(stores, {
+    sessionId: 'catalog_probe',
+    agent: stores.config.agentLabel,
+    enforcePolicyGates: false,
+  })
+  return built.dispatchCatalog
+}
+
+export async function runMcpToolsSelfTest(
+  stores: UnifiedStores,
+): Promise<import('./tools/verification.js').McpToolsHealthReport> {
+  const started = Date.now()
+  const built = buildMcpServerInstance(stores, {
+    agent: 'mcp-self-test',
+    sessionId: `ses_selftest_${Date.now().toString(36)}`,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'mcp-self-test-probe', version: '1.0.0' })
+
+  try {
+    await Promise.all([built.server.connect(serverTransport), client.connect(clientTransport)])
+    const listed = await client.listTools()
+    const tools = listed.tools ?? []
+
+    let schemaValidCount = 0
+    let annotatedCount = 0
+    let readOnlyCount = 0
+    let destructiveCount = 0
+    const schemaIssues: Array<{ tool: string; issue: string }> = []
+
+    for (const tool of tools) {
+      const hasDesc = typeof tool.description === 'string' && tool.description.trim().length >= 8
+      const schemaObj = tool.inputSchema as Record<string, unknown> | undefined
+      const hasSchema = Boolean(schemaObj && schemaObj.type === 'object')
+      if (hasDesc && hasSchema) {
+        schemaValidCount++
+      } else {
+        if (!hasDesc) schemaIssues.push({ tool: tool.name, issue: 'Brak lub zbyt krótki opis narzędzia' })
+        if (!hasSchema) schemaIssues.push({ tool: tool.name, issue: 'inputSchema nie jest obiektem JSON Schema' })
+      }
+      if (tool.annotations) {
+        annotatedCount++
+        if (tool.annotations.readOnlyHint) readOnlyCount++
+        if (tool.annotations.destructiveHint) destructiveCount++
+      }
+    }
+
+    const smokeTargets: Array<{ name: string; args: Record<string, unknown> }> = [
+      { name: 'env_overview', args: {} },
+      { name: 'tool_search', args: { query: 'browser' } },
+      { name: 'browser_sessions_list', args: {} },
+      { name: 'workflow_list', args: {} },
+      { name: 'workflow_match_task', args: { task: 'security audit and typecheck', limit: 2 } },
+      { name: 'memory_list', args: { limit: 5 } },
+      { name: 'verify_diff_review', args: {} },
+    ]
+    const availableNames = new Set(tools.map((t) => t.name))
+    const smokeProbes: import('./tools/verification.js').McpToolSmokeProbe[] = []
+
+    for (const probe of smokeTargets) {
+      if (!availableNames.has(probe.name)) continue
+      const t0 = Date.now()
+      try {
+        const res = await client.callTool({ name: probe.name, arguments: probe.args })
+        const raw = res as Record<string, unknown>
+        const isErr = Boolean(raw.isError)
+        const hasStructured = raw.structuredContent !== undefined && raw.structuredContent !== null
+        smokeProbes.push({
+          tool: probe.name,
+          ok: !isErr,
+          durationMs: Math.max(1, Date.now() - t0),
+          structuredContent: hasStructured,
+          ...(isErr ? { error: 'Tool returned isError=true' } : {}),
+        })
+      } catch (err) {
+        smokeProbes.push({
+          tool: probe.name,
+          ok: false,
+          durationMs: Math.max(1, Date.now() - t0),
+          structuredContent: false,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
+
+    const totalTools = tools.length
+    const schemaCompliancePct = totalTools > 0 ? Math.round((schemaValidCount / totalTools) * 100) : 100
+    const annotationsCoveragePct = totalTools > 0 ? Math.round((annotatedCount / totalTools) * 100) : 100
+    const allProbesOk = smokeProbes.every((p) => p.ok)
+
+    return {
+      ok: schemaIssues.length === 0 && allProbesOk && totalTools > 0,
+      checkedAt: new Date().toISOString(),
+      durationMs: Math.max(1, Date.now() - started),
+      totalTools,
+      schemaValidCount,
+      schemaCompliancePct,
+      annotatedCount,
+      annotationsCoveragePct,
+      readOnlyCount,
+      destructiveCount,
+      schemaIssues: schemaIssues.slice(0, 30),
+      smokeProbes,
+    }
+  } finally {
+    await client.close().catch(() => undefined)
+    await built.server.close().catch(() => undefined)
   }
 }

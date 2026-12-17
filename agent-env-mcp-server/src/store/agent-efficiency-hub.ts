@@ -286,6 +286,68 @@ export interface AgentEfficiencyHubStateFile {
       preventedFailuresTotal: number
     }
   >
+  exportHistory?: AgentEfficiencyAuditExportReceipt[]
+}
+
+export type AgentEfficiencyAuditExportSection =
+  | 'summary_kpis'
+  | 'pillars_matrix'
+  | 'hypotheses_ledger'
+  | 'checkpoint_queues'
+  | 'idempotency_ledger'
+  | 'recent_operations'
+
+export type AgentEfficiencyAuditExportFormat = 'json' | 'csv' | 'both'
+
+export interface AgentEfficiencyAuditCsvRow {
+  rowNumber: number
+  section: AgentEfficiencyAuditExportSection
+  recordType: string
+  recordId: string
+  pillarOrModule: string
+  titleOrTarget: string
+  statusOrStrategy: string
+  invocationsOrCount: number
+  tokensSavedOrBudget: number
+  preventedFailuresOrScore: number
+  detailsSummary: string
+  timestamp: string
+  rowSha256: string
+}
+
+export interface AgentEfficiencyAuditExportReceipt {
+  exportId: string
+  generatedAt: string
+  generatedBy: string
+  format: AgentEfficiencyAuditExportFormat
+  includedSections: AgentEfficiencyAuditExportSection[]
+  includeUtf8Bom: boolean
+  totalRecordsExported: number
+  jsonByteSize: number
+  csvByteSize: number
+  reportSha256: string
+  jsonFileName: string
+  csvFileName: string
+}
+
+export interface AgentEfficiencyAuditExportBundle {
+  exportId: string
+  schemaVersion: 'mcp-aio.ai-efficiency-audit.v1'
+  generatedAt: string
+  generatedBy: string
+  format: AgentEfficiencyAuditExportFormat
+  includedSections: AgentEfficiencyAuditExportSection[]
+  includeUtf8Bom: boolean
+  totalRecordsExported: number
+  reportSha256: string
+  jsonFileName: string
+  csvFileName: string
+  jsonByteSize: number
+  csvByteSize: number
+  jsonContent: string
+  csvContent: string
+  normalizedRowsPreview: AgentEfficiencyAuditCsvRow[]
+  recentExportsHistory: AgentEfficiencyAuditExportReceipt[]
 }
 
 export interface AgentEfficiencyHubOverviewReport {
@@ -683,6 +745,7 @@ export class AgentEfficiencyHubStore {
         resumable_checkpoint_cursor: { usageCount: 16, tokensSavedTotal: 42000, preventedFailuresTotal: 10 },
         idempotency_side_effect_guard: { usageCount: 27, tokensSavedTotal: 19500, preventedFailuresTotal: 15 },
       },
+      exportHistory: [],
     }
   }
 
@@ -2207,4 +2270,421 @@ export class AgentEfficiencyHubStore {
       recentJsonRepairs: this.state.recentJsonRepairs,
     }
   }
+
+  getEfficiencyAuditExportHistory(): AgentEfficiencyAuditExportReceipt[] {
+    return Array.isArray(this.state.exportHistory) ? [...this.state.exportHistory] : []
+  }
+
+  async exportFullEfficiencyAuditReport(options?: {
+    format?: AgentEfficiencyAuditExportFormat
+    includedSections?: AgentEfficiencyAuditExportSection[]
+    includeUtf8Bom?: boolean
+    generatedBy?: string
+    persistReceipt?: boolean
+  }): Promise<AgentEfficiencyAuditExportBundle> {
+    const overview = this.getOverviewReport()
+    const generatedAt = new Date().toISOString()
+    const exportId = `eff_exp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+    const format: AgentEfficiencyAuditExportFormat = options?.format ?? 'both'
+    const allSections: AgentEfficiencyAuditExportSection[] = [
+      'summary_kpis',
+      'pillars_matrix',
+      'hypotheses_ledger',
+      'checkpoint_queues',
+      'idempotency_ledger',
+      'recent_operations',
+    ]
+    const includedSections: AgentEfficiencyAuditExportSection[] =
+      Array.isArray(options?.includedSections) && options.includedSections.length > 0
+        ? allSections.filter((s) => options.includedSections!.includes(s))
+        : allSections
+    const effectiveSections = includedSections.length > 0 ? includedSections : allSections
+    const includeUtf8Bom = Boolean(options?.includeUtf8Bom)
+    const generatedBy = (options?.generatedBy ?? 'operator-console').trim() || 'operator-console'
+
+    const rows: AgentEfficiencyAuditCsvRow[] = []
+    const pushRow = (
+      entry: Omit<AgentEfficiencyAuditCsvRow, 'rowNumber' | 'rowSha256'>,
+    ) => {
+      const rowNumber = rows.length + 1
+      const rowSha256 = createHash('sha256')
+        .update(
+          JSON.stringify({
+            section: entry.section,
+            recordType: entry.recordType,
+            recordId: entry.recordId,
+            titleOrTarget: entry.titleOrTarget,
+            statusOrStrategy: entry.statusOrStrategy,
+            invocationsOrCount: entry.invocationsOrCount,
+            tokensSavedOrBudget: entry.tokensSavedOrBudget,
+            preventedFailuresOrScore: entry.preventedFailuresOrScore,
+            timestamp: entry.timestamp,
+          }),
+        )
+        .digest('hex')
+      rows.push({
+        rowNumber,
+        ...entry,
+        rowSha256,
+      })
+    }
+
+    if (effectiveSections.includes('summary_kpis')) {
+      pushRow({
+        section: 'summary_kpis',
+        recordType: 'executive_summary',
+        recordId: 'hub_kpi_totals',
+        pillarOrModule: 'agent_efficiency_hub',
+        titleOrTarget: 'Globalne podsumowanie 10 filarow efektywnosci AI',
+        statusOrStrategy: `${overview.summary.totalPillarsActive}/10_active`,
+        invocationsOrCount: overview.summary.totalEfficiencyInvocations,
+        tokensSavedOrBudget: overview.summary.totalTokensSavedByHub,
+        preventedFailuresOrScore: overview.summary.totalPreventedAgentFailures,
+        detailsSummary: `Potwierdzone hipotezy: ${overview.summary.confirmedHypothesesCount}, zablokowane slepe zaulki: ${overview.summary.refutedDeadEndsBlocked}, deduplikacje idempotency: ${overview.summary.idempotencyDeduplicatedReplays}, sredni grounding: ${overview.summary.averageGroundingScorePct}%`,
+        timestamp: overview.generatedAt,
+      })
+    }
+
+    if (effectiveSections.includes('pillars_matrix')) {
+      for (const p of overview.auditPillars) {
+        pushRow({
+          section: 'pillars_matrix',
+          recordType: 'efficiency_pillar',
+          recordId: p.id,
+          pillarOrModule: `#${p.pillarNumber} ${p.mcpToolName}`,
+          titleOrTarget: p.title,
+          statusOrStrategy: p.status,
+          invocationsOrCount: p.usageCount,
+          tokensSavedOrBudget: p.tokensSavedTotal,
+          preventedFailuresOrScore: p.preventedFailuresTotal,
+          detailsSummary: `${p.apiEndpoint} | Wplyw: ${p.measurableImpact}`,
+          timestamp: overview.generatedAt,
+        })
+      }
+    }
+
+    if (effectiveSections.includes('hypotheses_ledger')) {
+      for (const h of overview.hypotheses) {
+        pushRow({
+          section: 'hypotheses_ledger',
+          recordType: 'agent_hypothesis',
+          recordId: h.id,
+          pillarOrModule: `hypothesis_ledger (${h.agentId})`,
+          titleOrTarget: h.title,
+          statusOrStrategy: h.status,
+          invocationsOrCount: h.supportingEvidenceRefs.length + h.contradictingEvidenceRefs.length,
+          tokensSavedOrBudget: 0,
+          preventedFailuresOrScore: h.confidencePct,
+          detailsSummary: `${h.hypothesisStatement} | Obserwacja: ${h.observation}`,
+          timestamp: h.updatedAt,
+        })
+      }
+    }
+
+    if (effectiveSections.includes('checkpoint_queues')) {
+      for (const q of overview.checkpointQueues) {
+        pushRow({
+          section: 'checkpoint_queues',
+          recordType: 'checkpoint_queue',
+          recordId: q.queueId,
+          pillarOrModule: `resumable_checkpoint_cursor (${q.agentId})`,
+          titleOrTarget: q.title,
+          statusOrStrategy: q.status,
+          invocationsOrCount: q.completedCount,
+          tokensSavedOrBudget: q.totalItems,
+          preventedFailuresOrScore: q.progressPct,
+          detailsSummary: `Ukonczono ${q.completedCount}/${q.totalItems}, bledy: ${q.failedCount}, nastepny element: ${q.nextPendingItem ?? 'brak'}`,
+          timestamp: q.updatedAt,
+        })
+      }
+    }
+
+    if (effectiveSections.includes('idempotency_ledger')) {
+      for (const rec of overview.idempotencyLedger) {
+        pushRow({
+          section: 'idempotency_ledger',
+          recordType: 'idempotency_key',
+          recordId: rec.idempotencyKey,
+          pillarOrModule: rec.toolName,
+          titleOrTarget: `Agent: ${rec.agentId} (SHA-256: ${rec.argsSha256.slice(0, 16)})`,
+          statusOrStrategy: rec.status,
+          invocationsOrCount: rec.executionCount,
+          tokensSavedOrBudget: rec.deduplicatedHits * 650,
+          preventedFailuresOrScore: rec.deduplicatedHits,
+          detailsSummary: `Wygasa: ${rec.expiresAt} | Zablokowane duplikaty: ${rec.deduplicatedHits}`,
+          timestamp: rec.updatedAt,
+        })
+      }
+    }
+
+    if (effectiveSections.includes('recent_operations')) {
+      for (const fp of overview.recentFuzzyPatches) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'fuzzy_patch',
+          recordId: fp.id,
+          pillarOrModule: 'agent_efficiency_fuzzy_patch',
+          titleOrTarget: fp.path,
+          statusOrStrategy: fp.matchStrategy,
+          invocationsOrCount: 1,
+          tokensSavedOrBudget: fp.tokensSavedVsFullRewrite,
+          preventedFailuresOrScore: fp.matchConfidencePct,
+          detailsSummary: `Matched: ${fp.matched}, IndentationHealed: ${fp.indentationHealed}, Lines: ${fp.matchedStartLine ?? '-'}-${fp.matchedEndLine ?? '-'}`,
+          timestamp: fp.createdAt,
+        })
+      }
+      for (const sk of overview.recentSymbolSkeletons) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'symbol_skeleton',
+          recordId: sk.id,
+          pillarOrModule: 'agent_efficiency_symbol_skeleton',
+          titleOrTarget: sk.path,
+          statusOrStrategy: `${sk.compressionRatioPct}%_compression`,
+          invocationsOrCount: sk.symbolsCount,
+          tokensSavedOrBudget: Math.max(0, sk.originalEstimatedTokens - sk.skeletonEstimatedTokens),
+          preventedFailuresOrScore: sk.compressionRatioPct,
+          detailsSummary: `Linie: ${sk.totalLines}, Tokeny pelne: ${sk.originalEstimatedTokens} -> szkielet: ${sk.skeletonEstimatedTokens}`,
+          timestamp: sk.createdAt,
+        })
+      }
+      for (const dr of overview.recentDryRuns) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'dry_run_simulation',
+          recordId: dr.id,
+          pillarOrModule: 'agent_efficiency_dry_run_simulate',
+          titleOrTarget: `${dr.agentId} (${dr.sessionId})`,
+          statusOrStrategy: dr.canProceedWithoutBlocker ? 'autonomous_safe' : 'requires_remediation',
+          invocationsOrCount: dr.totalSteps,
+          tokensSavedOrBudget: dr.totalEstimatedTokens,
+          preventedFailuresOrScore:
+            dr.approvalGatesTriggered + dr.leaseConflictsCount + dr.missingPathsCount,
+          detailsSummary: dr.remediationAdvice,
+          timestamp: dr.createdAt,
+        })
+      }
+      for (const cp of overview.recentContextPacks) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'budgeted_context_pack',
+          recordId: cp.id,
+          pillarOrModule: 'agent_efficiency_context_pack',
+          titleOrTarget: cp.query,
+          statusOrStrategy: `${cp.budgetUtilizationPct}%_budget_used`,
+          invocationsOrCount: cp.includedChunksCount,
+          tokensSavedOrBudget: Math.max(0, cp.maxTokenBudget - cp.totalTokensUsed) + cp.omittedChunksCount * 180,
+          preventedFailuresOrScore: cp.omittedChunksCount,
+          detailsSummary: `Uzyto ${cp.totalTokensUsed}/${cp.maxTokenBudget} tok, pominieto niskiego sygnalu: ${cp.omittedChunksCount}`,
+          timestamp: cp.createdAt,
+        })
+      }
+      for (const gr of overview.recentGroundingReports) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'grounding_verification',
+          recordId: gr.id,
+          pillarOrModule: 'agent_efficiency_verify_grounding',
+          titleOrTarget: gr.summary,
+          statusOrStrategy: gr.isSafeToPublish ? 'safe_to_publish' : 'hallucination_blocked',
+          invocationsOrCount: gr.totalReferencesChecked,
+          tokensSavedOrBudget: gr.hallucinatedCount * 900,
+          preventedFailuresOrScore: gr.groundingScorePct,
+          detailsSummary: `Zweryfikowane: ${gr.verifiedCount}/${gr.totalReferencesChecked}, halucynacje: ${gr.hallucinatedCount}`,
+          timestamp: gr.createdAt,
+        })
+      }
+      for (const mr of overview.recentModelRoutes) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'adaptive_model_route',
+          recordId: mr.id,
+          pillarOrModule: 'agent_efficiency_model_tier_route',
+          titleOrTarget: `${mr.primaryModel} (${mr.recommendedTier})`,
+          statusOrStrategy: mr.complexityClassification,
+          invocationsOrCount: 1,
+          tokensSavedOrBudget: mr.estimatedInputTokens,
+          preventedFailuresOrScore: Math.round(mr.costSavingsPct),
+          detailsSummary: `${mr.rationale} | Koszt est.: $${mr.estimatedCostUsd.toFixed(5)} vs frontier $${mr.baselineFrontierCostUsd.toFixed(5)}`,
+          timestamp: mr.createdAt,
+        })
+      }
+      for (const jr of overview.recentJsonRepairs) {
+        pushRow({
+          section: 'recent_operations',
+          recordType: 'json_auto_repair',
+          recordId: jr.id,
+          pillarOrModule: 'agent_efficiency_json_repair',
+          titleOrTarget: jr.repairsApplied.join(', ') || 'valid_json',
+          statusOrStrategy: jr.isValidAfterRepair ? 'repaired_valid' : 'unrecoverable',
+          invocationsOrCount: jr.repairsApplied.length,
+          tokensSavedOrBudget: jr.wasMalformed && jr.isValidAfterRepair ? 1200 : 0,
+          preventedFailuresOrScore: jr.wasMalformed && jr.isValidAfterRepair ? 1 : 0,
+          detailsSummary: jr.repairedJsonString.replace(/\s+/g, ' ').slice(0, 180),
+          timestamp: jr.createdAt,
+        })
+      }
+    }
+
+    const structuredJsonPayload: Record<string, unknown> = {
+      schemaVersion: 'mcp-aio.ai-efficiency-audit.v1',
+      exportId,
+      generatedAt,
+      generatedBy,
+      includedSections: effectiveSections,
+      totalRecordsExported: rows.length,
+    }
+    if (effectiveSections.includes('summary_kpis')) {
+      structuredJsonPayload.summary = overview.summary
+    }
+    if (effectiveSections.includes('pillars_matrix')) {
+      structuredJsonPayload.auditPillars = overview.auditPillars
+    }
+    if (effectiveSections.includes('hypotheses_ledger')) {
+      structuredJsonPayload.hypotheses = overview.hypotheses
+    }
+    if (effectiveSections.includes('checkpoint_queues')) {
+      structuredJsonPayload.checkpointQueues = overview.checkpointQueues
+    }
+    if (effectiveSections.includes('idempotency_ledger')) {
+      structuredJsonPayload.idempotencyLedger = overview.idempotencyLedger
+    }
+    if (effectiveSections.includes('recent_operations')) {
+      structuredJsonPayload.recentOperations = {
+        fuzzyPatches: overview.recentFuzzyPatches,
+        symbolSkeletons: overview.recentSymbolSkeletons,
+        dryRuns: overview.recentDryRuns,
+        contextPacks: overview.recentContextPacks,
+        groundingReports: overview.recentGroundingReports,
+        modelRoutes: overview.recentModelRoutes,
+        jsonRepairs: overview.recentJsonRepairs,
+      }
+    }
+    structuredJsonPayload.normalizedAuditLedger = rows
+
+    const reportSha256 = createHash('sha256')
+      .update(JSON.stringify(structuredJsonPayload))
+      .digest('hex')
+
+    const finalJsonObject = {
+      ...structuredJsonPayload,
+      integrityManifest: {
+        algorithm: 'SHA-256',
+        reportSha256,
+        verifiedRowsCount: rows.length,
+      },
+    }
+    const jsonContent = `${JSON.stringify(finalJsonObject, null, 2)}\n`
+
+    // RFC 4180 CSV serialization with Spreadsheet Formula Injection neutralization (=, +, -, @, \t, \r)
+    const sanitizeCsvCell = (rawVal: string | number | boolean | null | undefined): string => {
+      if (rawVal === null || rawVal === undefined) return '""'
+      if (typeof rawVal === 'number' || typeof rawVal === 'boolean') {
+        return String(rawVal)
+      }
+      let normalized = String(rawVal).replace(/\r\n/g, ' ').replace(/[\r\n]+/g, ' ')
+      const trimmedLeading = normalized.trimStart()
+      if (
+        trimmedLeading.startsWith('=') ||
+        trimmedLeading.startsWith('+') ||
+        trimmedLeading.startsWith('-') ||
+        trimmedLeading.startsWith('@') ||
+        normalized.startsWith('\t') ||
+        normalized.startsWith('\r')
+      ) {
+        normalized = `'${normalized}`
+      }
+      const escaped = normalized.replace(/"/g, '""')
+      return `"${escaped}"`
+    }
+
+    const csvHeaders = [
+      'row_number',
+      'section',
+      'record_type',
+      'record_id',
+      'pillar_or_module',
+      'title_or_target',
+      'status_or_strategy',
+      'invocations_or_count',
+      'tokens_saved_or_budget',
+      'prevented_failures_or_score',
+      'details_summary',
+      'timestamp',
+      'row_sha256',
+      'report_sha256',
+    ]
+
+    const csvLines: string[] = [csvHeaders.join(',')]
+    for (const r of rows) {
+      csvLines.push(
+        [
+          sanitizeCsvCell(r.rowNumber),
+          sanitizeCsvCell(r.section),
+          sanitizeCsvCell(r.recordType),
+          sanitizeCsvCell(r.recordId),
+          sanitizeCsvCell(r.pillarOrModule),
+          sanitizeCsvCell(r.titleOrTarget),
+          sanitizeCsvCell(r.statusOrStrategy),
+          sanitizeCsvCell(r.invocationsOrCount),
+          sanitizeCsvCell(r.tokensSavedOrBudget),
+          sanitizeCsvCell(r.preventedFailuresOrScore),
+          sanitizeCsvCell(r.detailsSummary),
+          sanitizeCsvCell(r.timestamp),
+          sanitizeCsvCell(r.rowSha256),
+          sanitizeCsvCell(reportSha256),
+        ].join(','),
+      )
+    }
+    const rawCsvBody = `${csvLines.join('\r\n')}\r\n`
+    const csvContent = includeUtf8Bom ? `\uFEFF${rawCsvBody}` : rawCsvBody
+
+    const dateStamp = generatedAt.slice(0, 19).replace(/[:T]/g, '-')
+    const jsonFileName = `ai-efficiency-audit-report-${dateStamp}.json`
+    const csvFileName = `ai-efficiency-audit-report-${dateStamp}.csv`
+    const jsonByteSize = Buffer.byteLength(jsonContent, 'utf8')
+    const csvByteSize = Buffer.byteLength(csvContent, 'utf8')
+
+    const receipt: AgentEfficiencyAuditExportReceipt = {
+      exportId,
+      generatedAt,
+      generatedBy,
+      format,
+      includedSections: effectiveSections,
+      includeUtf8Bom,
+      totalRecordsExported: rows.length,
+      jsonByteSize,
+      csvByteSize,
+      reportSha256,
+      jsonFileName,
+      csvFileName,
+    }
+
+    if (options?.persistReceipt !== false) {
+      const existing = Array.isArray(this.state.exportHistory) ? this.state.exportHistory : []
+      this.state.exportHistory = [receipt, ...existing].slice(0, 25)
+      await this.persist()
+    }
+
+    return {
+      exportId,
+      schemaVersion: 'mcp-aio.ai-efficiency-audit.v1',
+      generatedAt,
+      generatedBy,
+      format,
+      includedSections: effectiveSections,
+      includeUtf8Bom,
+      totalRecordsExported: rows.length,
+      reportSha256,
+      jsonFileName,
+      csvFileName,
+      jsonByteSize,
+      csvByteSize,
+      jsonContent,
+      csvContent,
+      normalizedRowsPreview: rows.slice(0, 40),
+      recentExportsHistory: this.getEfficiencyAuditExportHistory(),
+    }
+  }
 }
+

@@ -2,6 +2,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   FileCode2,
+  FileDown,
   Layers,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { OptimizationJournalPdfExportModal } from '../components/OptimizationJournalPdfExportModal'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   AgentInsightFinding,
@@ -56,6 +58,7 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [pdfModalOpen, setPdfModalOpen] = useState(false)
 
   const loadData = useCallback(async () => {
     try {
@@ -335,7 +338,15 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPdfModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>Eksportuj Dziennik PDF</span>
+          </button>
           <button
             type="button"
             onClick={() => void handleScanPatterns()}
@@ -815,19 +826,29 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Optimization Records Table */}
           <div className="lg:col-span-7 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 Historia Zmian i Metryki Przed/Po
               </h3>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Filtruj skill lub tytuł..."
-                  value={skillFilter}
-                  onChange={(e) => setSkillFilter(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 w-48 sm:w-60"
-                />
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Filtruj skill lub tytuł..."
+                    value={skillFilter}
+                    onChange={(e) => setSkillFilter(e.target.value)}
+                    className="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 w-44 sm:w-56"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPdfModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>PDF</span>
+                </button>
               </div>
             </div>
 
@@ -1380,6 +1401,17 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
           </div>
         </div>
       )}
+
+      <OptimizationJournalPdfExportModal
+        open={pdfModalOpen}
+        initialSkillFilter={skillFilter}
+        onClose={() => setPdfModalOpen(false)}
+        onExportSuccess={(report) => {
+          setFeedback(
+            `Wyeksportowano raport PDF dziennika optymalizacji (${report.compiledPdfDocument.fileName}, ${report.compiledPdfDocument.pageCount} str., SHA-256: ${report.reportSha256.slice(0, 14)}…).`,
+          )
+        }}
+      />
     </div>
   )
 }

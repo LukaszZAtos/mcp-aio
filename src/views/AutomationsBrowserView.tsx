@@ -1,6 +1,7 @@
 import { Clock, Copy, Globe, Play, Plus, RefreshCw, Trash2, Webhook } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { CriticalEventWebhooksPanel } from '../components/CriticalEventWebhooksPanel'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AutomationExecutionRecord,
@@ -29,7 +30,9 @@ interface BrowserSessionsResponse {
 }
 
 export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserViewProps) {
-  const [tab, setTab] = useState<'cron' | 'webhooks' | 'history' | 'browser'>('cron')
+  const [tab, setTab] = useState<
+    'cron' | 'webhooks' | 'critical_webhooks' | 'history' | 'browser'
+  >('cron')
   const [cronJobs, setCronJobs] = useState<CronJobRecord[]>([])
   const [webhooks, setWebhooks] = useState<WebhookRecord[]>([])
   const [executions, setExecutions] = useState<AutomationExecutionRecord[]>([])
@@ -267,11 +270,12 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B0F17]">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B0F17]">
             {(
               [
                 ['cron', `Cron (${cronJobs.length})`],
-                ['webhooks', `Webhooki (${webhooks.length})`],
+                ['webhooks', `Webhooki Wejściowe (${webhooks.length})`],
+                ['critical_webhooks', 'Powiadomienia Krytyczne MCP'],
                 ['history', `Historia (${executions.length})`],
                 ['browser', `Przeglądarka (${browserState?.sessions.length ?? 0})`],
               ] as const
@@ -310,6 +314,10 @@ export function AutomationsBrowserView({ refreshSignal }: AutomationsBrowserView
         <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
           {feedback}
         </div>
+      )}
+
+      {tab === 'critical_webhooks' && (
+        <CriticalEventWebhooksPanel refreshSignal={refreshSignal} />
       )}
 
       {tab === 'cron' && (

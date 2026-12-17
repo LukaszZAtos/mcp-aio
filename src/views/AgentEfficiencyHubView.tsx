@@ -1,7 +1,9 @@
 import {
   CheckCircle2,
   Cpu,
+  Download,
   FileCode2,
+  FileSpreadsheet,
   GitCompare,
   Layers,
   ListChecks,
@@ -14,9 +16,14 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import {
+  AgentEfficiencyAuditExportModal,
+  downloadEfficiencyAuditFile,
+} from '../components/AgentEfficiencyAuditExportModal'
 import { apiRequest } from '../lib/api'
 import type {
   AdaptiveModelRouteDecision,
+  AgentEfficiencyAuditExportBundle,
   AgentEfficiencyAuditPillar,
   AgentEfficiencyHubOverviewReport,
   BudgetedContextPackResult,
@@ -44,6 +51,9 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<ActivePillarTab>('fuzzy_ast_patch')
   const [busy, setBusy] = useState(false)
+  const [exportingFormat, setExportingFormat] = useState<'json' | 'csv' | null>(null)
+  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false)
+  const [exportModalFormat, setExportModalFormat] = useState<'json' | 'csv' | 'both'>('both')
 
   // #1 Fuzzy Patch state
   const [fpPath, setFpPath] = useState('src/server/ai-engine.ts')
@@ -409,6 +419,51 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
     )
   }
 
+  async function handleQuickFullExport(format: 'json' | 'csv') {
+    setExportingFormat(format)
+    setError(null)
+    setActionMessage(null)
+    try {
+      const bundle = await apiRequest<AgentEfficiencyAuditExportBundle>(
+        '/api/agent-efficiency/export',
+        {
+          method: 'POST',
+          body: {
+            format,
+            includeUtf8Bom: true,
+          },
+        },
+      )
+      if (format === 'json') {
+        downloadEfficiencyAuditFile(
+          bundle.jsonContent,
+          bundle.jsonFileName,
+          'application/json;charset=utf-8',
+        )
+        setActionMessage(
+          `Wyeksportowano pełny raport audytu efektywności AI w formacie JSON (${bundle.totalRecordsExported} rekordów, SHA-256: ${bundle.reportSha256.slice(0, 16)}…).`,
+        )
+      } else {
+        downloadEfficiencyAuditFile(
+          bundle.csvContent,
+          bundle.csvFileName,
+          'text/csv;charset=utf-8',
+        )
+        setActionMessage(
+          `Wyeksportowano pełny raport audytu efektywności AI w formacie CSV RFC 4180 (${bundle.totalRecordsExported} wierszy, SHA-256: ${bundle.reportSha256.slice(0, 16)}…).`,
+        )
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się wyeksportować pełnego raportu audytu efektywności AI.',
+      )
+    } finally {
+      setExportingFormat(null)
+    }
+  }
+
   const summary = report?.summary
   const pillars = report?.auditPillars ?? []
   const activePillarMeta = pillars.find((p) => p.id === activeTab) ?? pillars[0] ?? null
@@ -431,6 +486,41 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleQuickFullExport('json')}
+              data-testid="quick-export-efficiency-json"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-500/20 disabled:opacity-50 cursor-pointer"
+            >
+              <FileCode2 className="w-3.5 h-3.5" />
+              {exportingFormat === 'json' ? 'Eksport JSON…' : 'Eksportuj Pełny Audyt (JSON)'}
+            </button>
+
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleQuickFullExport('csv')}
+              data-testid="quick-export-efficiency-csv"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              {exportingFormat === 'csv' ? 'Eksport CSV…' : 'Eksportuj Pełny Audyt (CSV)'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setExportModalFormat('both')
+                setExportModalOpen(true)
+              }}
+              data-testid="open-efficiency-export-configurator"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Konfigurator Eksportu JSON / CSV
+            </button>
+
             <button
               type="button"
               onClick={() => onNavigate('dojo')}
@@ -1412,6 +1502,12 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
           </div>
         )}
       </div>
+
+      <AgentEfficiencyAuditExportModal
+        isOpen={exportModalOpen}
+        initialFormat={exportModalFormat}
+        onClose={() => setExportModalOpen(false)}
+      />
     </div>
   )
 }

@@ -128,8 +128,15 @@ export class TraceStore {
     this.writeQueue = this.writeQueue
       .catch(() => {})
       .then(async () => {
-        await ensureDir(this.dir)
-        await appendFile(this.filePath, `${JSON.stringify(event)}\n`, 'utf8')
+        try {
+          await ensureDir(this.dir)
+          await appendFile(this.filePath, `${JSON.stringify(event)}\n`, 'utf8')
+        } catch (err) {
+          const code = (err as NodeJS.ErrnoException | null)?.code
+          if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+            throw err
+          }
+        }
       })
 
     return event
@@ -137,6 +144,10 @@ export class TraceStore {
 
   async waitForPending(): Promise<void> {
     await this.writeQueue.catch(() => {})
+  }
+
+  async flush(): Promise<void> {
+    await this.waitForPending()
   }
 
   private async loadAll(): Promise<TraceEvent[]> {

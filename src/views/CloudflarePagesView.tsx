@@ -1,7 +1,9 @@
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   FolderUp,
   Globe,
@@ -19,10 +21,14 @@ import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   CloudflareCredentialSource,
   CloudflareDeploymentLogsView,
+  CloudflareDeploymentStatusFilter,
   CloudflareDeploymentSummary,
+  CloudflareEnvironmentFilter,
   CloudflareProjectSummary,
+  CloudflareReportExportResult,
   CloudflareStatusView,
   NavSection,
+  NormalizedCloudflareDeploymentStatus,
   PagesLocalDeploymentRecord,
 } from '../types'
 
@@ -47,6 +53,105 @@ function sourceLabel(src: CloudflareCredentialSource): string {
   return 'brak'
 }
 
+function classifyDeploymentStatus(rawStatus: string | null | undefined): NormalizedCloudflareDeploymentStatus {
+  const s = (rawStatus ?? '').trim().toLowerCase()
+  if (s === 'success' || s === 'succeeded' || s === 'ok') return 'succeeded'
+  if (s === 'failure' || s === 'failed' || s === 'error') return 'failed'
+  if (s === 'canceled' || s === 'cancelled' || s === 'skipped' || s === 'aborted') return 'canceled'
+  return 'in_progress'
+}
+
+function statusLabelPl(status: NormalizedCloudflareDeploymentStatus): string {
+  switch (status) {
+    case 'succeeded':
+      return 'Udane'
+    case 'in_progress':
+      return 'W toku'
+    case 'failed':
+      return 'Nieudane'
+    case 'canceled':
+      return 'Anulowane'
+  }
+}
+
+function statusTextColorClass(status: NormalizedCloudflareDeploymentStatus): string {
+  switch (status) {
+    case 'succeeded':
+      return 'text-emerald-600 dark:text-emerald-400'
+    case 'failed':
+      return 'text-red-600 dark:text-red-400'
+    case 'canceled':
+      return 'text-slate-500 dark:text-slate-400'
+    case 'in_progress':
+      return 'text-amber-600 dark:text-amber-400'
+  }
+}
+
+function formatBytesCompact(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = window.atob(base64)
+  const buffer = new ArrayBuffer(binary.length)
+  const bytes = new Uint8Array(buffer)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return buffer
+}
+
+function triggerBrowserFileDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+interface UnifiedStatsItem {
+  key: string
+  projectName: string
+  id: string
+  shortId: string
+  environment: 'production' | 'preview'
+  branch: string
+  rawStatus: string
+  normalizedStatus: NormalizedCloudflareDeploymentStatus
+  url: string | null
+  searchBlob: string
+  buildRan: boolean
+  filesUploaded: number
+  totalBytes: number
+}
+
+const DEPLOYMENT_STATUS_OPTIONS: Array<{
+  value: CloudflareDeploymentStatusFilter
+  label: string
+}> = [
+  { value: 'all', label: 'Wszystkie' },
+  { value: 'succeeded', label: 'Udane' },
+  { value: 'in_progress', label: 'W toku' },
+  { value: 'failed', label: 'Nieudane' },
+  { value: 'canceled', label: 'Anulowane' },
+]
+
+const ENVIRONMENT_FILTER_OPTIONS: Array<{
+  value: CloudflareEnvironmentFilter
+  label: string
+}> = [
+  { value: 'all', label: 'Wszystkie środowiska' },
+  { value: 'production', label: 'Production' },
+  { value: 'preview', label: 'Preview' },
+]
+
 export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePagesViewProps) {
   const [status, setStatus] = useState<CloudflareStatusView | null>(null)
   const [projects, setProjects] = useState<CloudflareProjectSummary[]>([])
@@ -61,7 +166,14 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
   const [selectedLogs, setSelectedLogs] = useState<CloudflareDeploymentLogsView | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
 
+  // Real-time search & status filters (Projects sidebar + Deployments table/history)
   const [searchQuery, setSearchQuery] = useState('')
+  const [projectStatusFilter, setProjectStatusFilter] = useState<'all' | 'succeeded' | 'in_progress' | 'failed'>('all')
+  const [deploymentSearchQuery, setDeploymentSearchQuery] = useState('')
+  const [deploymentStatusFilter, setDeploymentStatusFilter] = useState<CloudflareDeploymentStatusFilter>('all')
+  const [deploymentEnvFilter, setDeploymentEnvFilter] = useState<CloudflareEnvironmentFilter>('all')
+  const [exportingFormat, setExportingFormat] = useState<'pdf' | 'csv' | null>(null)
+
   const [loading, setLoading] = useState(true)
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -151,19 +263,405 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    if (!q) return projects
-    return projects.filter(
-      (p) =>
+    return projects.filter((p) => {
+      if (projectStatusFilter !== 'all') {
+        if (!p.latestDeploymentStatus) return false
+        if (classifyDeploymentStatus(p.latestDeploymentStatus) !== projectStatusFilter) return false
+      }
+      if (!q) return true
+      return (
         p.name.toLowerCase().includes(q) ||
+        p.productionBranch.toLowerCase().includes(q) ||
         (p.productionUrl ?? '').toLowerCase().includes(q) ||
-        p.domains.some((d) => d.toLowerCase().includes(q)),
-    )
-  }, [projects, searchQuery])
+        (p.latestDeploymentStatus ?? '').toLowerCase().includes(q) ||
+        p.domains.some((d) => d.toLowerCase().includes(q))
+      )
+    })
+  }, [projects, searchQuery, projectStatusFilter])
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.name === selectedProjectName) ?? null,
     [projects, selectedProjectName],
   )
+
+  const matchesDeploymentQueryAndEnv = useCallback(
+    (params: {
+      normalizedStatus: NormalizedCloudflareDeploymentStatus
+      environment: 'production' | 'preview'
+      haystack: string
+      ignoreStatusFilter?: boolean
+    }) => {
+      if (!params.ignoreStatusFilter && deploymentStatusFilter !== 'all' && params.normalizedStatus !== deploymentStatusFilter) {
+        return false
+      }
+      if (deploymentEnvFilter !== 'all' && params.environment !== deploymentEnvFilter) {
+        return false
+      }
+      const q = deploymentSearchQuery.trim().toLowerCase()
+      if (!q) return true
+      return params.haystack.includes(q)
+    },
+    [deploymentStatusFilter, deploymentEnvFilter, deploymentSearchQuery],
+  )
+
+  const filteredProjectDeployments = useMemo(() => {
+    return projectDeployments.filter((dep) => {
+      const normalizedStatus = classifyDeploymentStatus(dep.status)
+      const haystack = [
+        dep.id,
+        dep.shortId,
+        dep.projectName,
+        dep.environment,
+        dep.branch ?? '',
+        dep.status,
+        statusLabelPl(normalizedStatus),
+        dep.url ?? '',
+        dep.aliases.join(' '),
+        dep.commitMessage ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+      return matchesDeploymentQueryAndEnv({
+        normalizedStatus,
+        environment: dep.environment,
+        haystack,
+      })
+    })
+  }, [projectDeployments, matchesDeploymentQueryAndEnv])
+
+  const filteredLocalHistory = useMemo(() => {
+    return localHistory.filter((item) => {
+      const normalizedStatus = classifyDeploymentStatus(item.status)
+      const haystack = [
+        item.id,
+        item.cloudflareId ?? '',
+        item.projectName,
+        item.environment,
+        item.branch ?? '',
+        item.status,
+        statusLabelPl(normalizedStatus),
+        item.url ?? '',
+        item.productionUrl ?? '',
+        item.sourceScope,
+        item.sourcePath,
+        item.outputPath,
+        item.author,
+        item.error ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+      return matchesDeploymentQueryAndEnv({
+        normalizedStatus,
+        environment: item.environment,
+        haystack,
+      })
+    })
+  }, [localHistory, matchesDeploymentQueryAndEnv])
+
+  // Unified dataset for live statistics & status filter counters (merges active remote project deployments with local MCP records)
+  const unifiedActiveItems = useMemo<UnifiedStatsItem[]>(() => {
+    if (selectedProject) {
+      const localByCfId = new Map<string, PagesLocalDeploymentRecord>()
+      const usedLocalIds = new Set<string>()
+      for (const loc of projectLocalHistory) {
+        if (loc.cloudflareId) localByCfId.set(loc.cloudflareId, loc)
+      }
+      const items: UnifiedStatsItem[] = []
+      for (const dep of projectDeployments) {
+        const linked =
+          localByCfId.get(dep.id) ??
+          (dep.localRecordId ? projectLocalHistory.find((l) => l.id === dep.localRecordId) : undefined)
+        if (linked) usedLocalIds.add(linked.id)
+        const normalizedStatus = classifyDeploymentStatus(dep.status)
+        items.push({
+          key: `rem:${dep.id}`,
+          projectName: dep.projectName,
+          id: dep.id,
+          shortId: dep.shortId,
+          environment: dep.environment,
+          branch: dep.branch ?? linked?.branch ?? '—',
+          rawStatus: dep.status,
+          normalizedStatus,
+          url: dep.url ?? linked?.url ?? null,
+          searchBlob: [
+            dep.id,
+            dep.shortId,
+            dep.projectName,
+            dep.environment,
+            dep.branch ?? '',
+            dep.status,
+            statusLabelPl(normalizedStatus),
+            dep.url ?? '',
+            dep.aliases.join(' '),
+            dep.commitMessage ?? '',
+          ]
+            .join(' ')
+            .toLowerCase(),
+          buildRan: dep.buildRan || Boolean(linked?.buildRan),
+          filesUploaded: linked?.filesUploaded ?? 0,
+          totalBytes: linked?.totalBytes ?? 0,
+        })
+      }
+      for (const loc of projectLocalHistory) {
+        if (usedLocalIds.has(loc.id)) continue
+        const normalizedStatus = classifyDeploymentStatus(loc.status)
+        items.push({
+          key: `loc:${loc.id}`,
+          projectName: loc.projectName,
+          id: loc.cloudflareId ?? loc.id,
+          shortId: (loc.cloudflareId ?? loc.id).slice(0, 8),
+          environment: loc.environment,
+          branch: loc.branch ?? '—',
+          rawStatus: loc.status,
+          normalizedStatus,
+          url: loc.url ?? loc.productionUrl ?? null,
+          searchBlob: [
+            loc.id,
+            loc.cloudflareId ?? '',
+            loc.projectName,
+            loc.environment,
+            loc.branch ?? '',
+            loc.status,
+            statusLabelPl(normalizedStatus),
+            loc.url ?? '',
+            loc.sourcePath,
+            loc.outputPath,
+            loc.author,
+          ]
+            .join(' ')
+            .toLowerCase(),
+          buildRan: loc.buildRan,
+          filesUploaded: loc.filesUploaded,
+          totalBytes: loc.totalBytes,
+        })
+      }
+      return items
+    }
+
+    return localHistory.map((loc) => {
+      const normalizedStatus = classifyDeploymentStatus(loc.status)
+      return {
+        key: `loc:${loc.id}`,
+        projectName: loc.projectName,
+        id: loc.cloudflareId ?? loc.id,
+        shortId: (loc.cloudflareId ?? loc.id).slice(0, 8),
+        environment: loc.environment,
+        branch: loc.branch ?? '—',
+        rawStatus: loc.status,
+        normalizedStatus,
+        url: loc.url ?? loc.productionUrl ?? null,
+        searchBlob: [
+          loc.id,
+          loc.cloudflareId ?? '',
+          loc.projectName,
+          loc.environment,
+          loc.branch ?? '',
+          loc.status,
+          statusLabelPl(normalizedStatus),
+          loc.url ?? '',
+          loc.productionUrl ?? '',
+          loc.sourceScope,
+          loc.sourcePath,
+          loc.outputPath,
+          loc.author,
+          loc.error ?? '',
+        ]
+          .join(' ')
+          .toLowerCase(),
+        buildRan: loc.buildRan,
+        filesUploaded: loc.filesUploaded,
+        totalBytes: loc.totalBytes,
+      }
+    })
+  }, [selectedProject, projectDeployments, projectLocalHistory, localHistory])
+
+  // Counts per status (respecting current search query & environment filter so segmented tabs show exact counts)
+  const statusCounts = useMemo(() => {
+    const counts: Record<CloudflareDeploymentStatusFilter, number> = {
+      all: 0,
+      succeeded: 0,
+      in_progress: 0,
+      failed: 0,
+      canceled: 0,
+    }
+    const sourceList = selectedProject
+      ? projectDeployments.map((dep) => {
+          const normalizedStatus = classifyDeploymentStatus(dep.status)
+          return {
+            normalizedStatus,
+            environment: dep.environment,
+            haystack: [
+              dep.id,
+              dep.shortId,
+              dep.projectName,
+              dep.environment,
+              dep.branch ?? '',
+              dep.status,
+              statusLabelPl(normalizedStatus),
+              dep.url ?? '',
+              dep.aliases.join(' '),
+              dep.commitMessage ?? '',
+            ]
+              .join(' ')
+              .toLowerCase(),
+          }
+        })
+      : localHistory.map((item) => {
+          const normalizedStatus = classifyDeploymentStatus(item.status)
+          return {
+            normalizedStatus,
+            environment: item.environment,
+            haystack: [
+              item.id,
+              item.cloudflareId ?? '',
+              item.projectName,
+              item.environment,
+              item.branch ?? '',
+              item.status,
+              statusLabelPl(normalizedStatus),
+              item.url ?? '',
+              item.productionUrl ?? '',
+              item.sourceScope,
+              item.sourcePath,
+              item.outputPath,
+              item.author,
+              item.error ?? '',
+            ]
+              .join(' ')
+              .toLowerCase(),
+          }
+        })
+
+    for (const entry of sourceList) {
+      if (
+        matchesDeploymentQueryAndEnv({
+          normalizedStatus: entry.normalizedStatus,
+          environment: entry.environment,
+          haystack: entry.haystack,
+          ignoreStatusFilter: true,
+        })
+      ) {
+        counts.all += 1
+        counts[entry.normalizedStatus] += 1
+      }
+    }
+    return counts
+  }, [selectedProject, projectDeployments, localHistory, matchesDeploymentQueryAndEnv])
+
+  const liveStats = useMemo(() => {
+    const matched = unifiedActiveItems.filter((item) =>
+      matchesDeploymentQueryAndEnv({
+        normalizedStatus: item.normalizedStatus,
+        environment: item.environment,
+        haystack: item.searchBlob,
+      }),
+    )
+    let succeeded = 0
+    let failed = 0
+    let inProgress = 0
+    let canceled = 0
+    let production = 0
+    let preview = 0
+    let buildsRan = 0
+    let totalFiles = 0
+    let totalBytes = 0
+
+    for (const item of matched) {
+      if (item.normalizedStatus === 'succeeded') succeeded += 1
+      else if (item.normalizedStatus === 'failed') failed += 1
+      else if (item.normalizedStatus === 'canceled') canceled += 1
+      else inProgress += 1
+
+      if (item.environment === 'production') production += 1
+      else preview += 1
+
+      if (item.buildRan) buildsRan += 1
+      totalFiles += item.filesUploaded
+      totalBytes += item.totalBytes
+    }
+
+    const finished = succeeded + failed
+    const successRatePct =
+      finished > 0 ? Number(((succeeded / finished) * 100).toFixed(1)) : matched.length > 0 ? 100 : 0
+    const customDomains = projects.reduce((acc, p) => acc + p.domains.length, 0)
+
+    return {
+      totalCount: unifiedActiveItems.length,
+      matchedCount: matched.length,
+      succeeded,
+      failed,
+      inProgress,
+      canceled,
+      successRatePct,
+      production,
+      preview,
+      buildsRan,
+      totalFiles,
+      totalBytes,
+      customDomains,
+    }
+  }, [unifiedActiveItems, matchesDeploymentQueryAndEnv, projects])
+
+  const hasActiveDeploymentFilters =
+    deploymentStatusFilter !== 'all' ||
+    deploymentEnvFilter !== 'all' ||
+    deploymentSearchQuery.trim().length > 0
+
+  const hasActiveProjectFilters = projectStatusFilter !== 'all' || searchQuery.trim().length > 0
+
+  function resetDeploymentFilters() {
+    setDeploymentStatusFilter('all')
+    setDeploymentEnvFilter('all')
+    setDeploymentSearchQuery('')
+  }
+
+  async function handleExportReport(format: 'pdf' | 'csv') {
+    setExportingFormat(format)
+    setError(null)
+    setFeedback(null)
+    try {
+      const res = await apiRequest<{ report: CloudflareReportExportResult }>('/api/cloudflare/export-report', {
+        method: 'POST',
+        body: {
+          format,
+          projectName: selectedProjectName ?? null,
+          statusFilter: deploymentStatusFilter,
+          environmentFilter: deploymentEnvFilter,
+          searchQuery: deploymentSearchQuery.trim(),
+        },
+      })
+
+      const { report } = res
+      if (format === 'pdf') {
+        if (!report.pdf) {
+          throw new Error('Serwer nie zwrócił strumienia PDF w odpowiedzi eksportu.')
+        }
+        const pdfBuffer = decodeBase64ToArrayBuffer(report.pdf.base64)
+        const blob = new Blob([pdfBuffer], { type: 'application/pdf' })
+        triggerBrowserFileDownload(blob, report.pdf.fileName)
+        setFeedback(
+          `Wyeksportowano raport PDF "${report.pdf.fileName}" (${formatBytesCompact(report.pdf.byteSize)}, stron: ${report.pdf.pageCount}, wdrożeń: ${report.statistics.matchedDeployments}, SHA-256: ${report.reportSha256.slice(0, 16)}…).`,
+        )
+      } else {
+        if (!report.csv) {
+          throw new Error('Serwer nie zwrócił zawartości CSV w odpowiedzi eksportu.')
+        }
+        const blob = new Blob([report.csv.content], { type: 'text/csv;charset=utf-8' })
+        triggerBrowserFileDownload(blob, report.csv.fileName)
+        setFeedback(
+          `Wyeksportowano raport CSV "${report.csv.fileName}" (${formatBytesCompact(report.csv.byteSize)}, wierszy wdrożeń: ${report.csv.rowCount}, SHA-256: ${report.reportSha256.slice(0, 16)}…).`,
+        )
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Nie udało się wyeksportować raportu statystyk Cloudflare Pages do formatu ${format.toUpperCase()}.`,
+      )
+    } finally {
+      setExportingFormat(null)
+    }
+  }
 
   async function handleCopy(key: string, text: string) {
     if (await copyTextSafe(text)) {
@@ -312,10 +810,98 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
     }
   }
 
+  const deploymentFilterToolbar = (
+    <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F17]/60 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <input
+            type="search"
+            value={deploymentSearchQuery}
+            onChange={(e) => setDeploymentSearchQuery(e.target.value)}
+            aria-label="Wyszukaj wdrożenie w czasie rzeczywistym"
+            placeholder="Szukaj wdrożenia (ID, gałąź, URL, status, ścieżka, commit)…"
+            className="w-full pl-8 pr-8 py-1.5 text-xs rounded-md bg-white dark:bg-[#111827] border border-slate-300 dark:border-slate-700"
+          />
+          {deploymentSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setDeploymentSearchQuery('')}
+              aria-label="Wyczyść wyszukiwanie wdrożeń"
+              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-1.5 top-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-md bg-slate-200/70 dark:bg-slate-800/80">
+          {ENVIRONMENT_FILTER_OPTIONS.map((opt) => {
+            const active = deploymentEnvFilter === opt.value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setDeploymentEnvFilter(opt.value)}
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Filtr statusu wdrożeń"
+          className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-slate-200/70 dark:bg-slate-800/80"
+        >
+          {DEPLOYMENT_STATUS_OPTIONS.map((opt) => {
+            const active = deploymentStatusFilter === opt.value
+            const count = statusCounts[opt.value]
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setDeploymentStatusFilter(opt.value)}
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
+                  active
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                }`}
+              >
+                {opt.label} ({count})
+              </button>
+            )
+          })}
+        </div>
+
+        {hasActiveDeploymentFilters && (
+          <button
+            type="button"
+            onClick={resetDeploymentFilters}
+            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Wyczyść filtry wdrożeń
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
   if (loading && !status) {
     return (
       <div className="space-y-4">
         <div className="h-20 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 animate-pulse" />
+        <div className="h-28 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 animate-pulse" />
         <div className="h-80 rounded-lg bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 animate-pulse" />
       </div>
     )
@@ -581,6 +1167,100 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
         )}
       </section>
 
+      {/* Live Statistics Summary & PDF / CSV Report Export Strip */}
+      <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-semibold">Statystyki wdrożeń i eksport raportu Cloudflare Pages</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              <span>
+                Zakres: <strong className="font-mono text-slate-700 dark:text-slate-200">{selectedProjectName ?? 'wszystkie projekty (rejestr MCP)'}</strong>
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span>
+                Uwzględnione wdrożenia: <strong className="text-slate-700 dark:text-slate-200">{liveStats.matchedCount}</strong> z {liveStats.totalCount}
+              </span>
+              {hasActiveDeploymentFilters && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <span className="text-blue-600 dark:text-blue-400">eksport uwzględnia aktywne filtry widoku</span>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportReport('pdf')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {exportingFormat === 'pdf' ? 'Generowanie PDF…' : 'Eksportuj PDF'}
+            </button>
+
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportReport('csv')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              {exportingFormat === 'csv' ? 'Generowanie CSV…' : 'Eksportuj CSV'}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs tabular-nums">
+          <div className="space-y-0.5">
+            <p className="text-slate-500 dark:text-slate-400">Skuteczność wdrożeń</p>
+            <p className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100">
+              {liveStats.successRatePct}%
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              Udane: <span className="text-emerald-600 dark:text-emerald-400 font-medium">{liveStats.succeeded}</span>
+              <span aria-hidden="true"> · </span>
+              Nieudane: <span className="text-red-600 dark:text-red-400 font-medium">{liveStats.failed}</span>
+            </p>
+          </div>
+
+          <div className="space-y-0.5">
+            <p className="text-slate-500 dark:text-slate-400">Aktywne i zakończone</p>
+            <p className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100">
+              {liveStats.matchedCount}
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              W toku: {liveStats.inProgress}
+              <span aria-hidden="true"> · </span>
+              Anulowane: {liveStats.canceled}
+            </p>
+          </div>
+
+          <div className="space-y-0.5">
+            <p className="text-slate-500 dark:text-slate-400">Podział środowisk</p>
+            <p className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100">
+              {liveStats.production} prod / {liveStats.preview} preview
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              Z automatycznym buildem: {liveStats.buildsRan}
+            </p>
+          </div>
+
+          <div className="space-y-0.5">
+            <p className="text-slate-500 dark:text-slate-400">Zasoby Direct Upload</p>
+            <p className="text-base font-semibold font-mono text-slate-900 dark:text-slate-100">
+              {liveStats.totalFiles} plików
+            </p>
+            <p className="text-slate-500 dark:text-slate-400">
+              {formatBytesCompact(liveStats.totalBytes)}
+              <span aria-hidden="true"> · </span>
+              Projekty: {projects.length} ({liveStats.customDomains} domen)
+            </p>
+          </div>
+        </div>
+      </section>
+
       {error && (
         <div role="alert" className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-900 text-xs text-red-700 dark:text-red-300 whitespace-pre-wrap">
           {error}
@@ -619,7 +1299,9 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
         <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Projekty Cloudflare ({projects.length})</h3>
+              <h3 className="text-sm font-semibold tabular-nums">
+                Projekty Cloudflare ({filteredProjects.length}/{projects.length})
+              </h3>
               {status?.configured && (
                 <button
                   type="button"
@@ -636,24 +1318,86 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Szukaj projektu lub domeny…"
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
+                aria-label="Wyszukaj projekt Cloudflare Pages"
+                placeholder="Szukaj projektu, gałęzi lub domeny…"
+                className="w-full pl-9 pr-8 py-1.5 text-xs rounded-md bg-slate-50 dark:bg-[#0B0F17] border border-slate-300 dark:border-slate-700"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Wyczyść wyszukiwanie projektów"
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-1.5 top-1 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
+
+            {projects.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filtr ostatniego statusu projektu"
+                className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-slate-800/80"
+              >
+                {(
+                  [
+                    { value: 'all', label: 'Wszystkie' },
+                    { value: 'succeeded', label: 'Udane' },
+                    { value: 'in_progress', label: 'W toku' },
+                    { value: 'failed', label: 'Nieudane' },
+                  ] as const
+                ).map((opt) => {
+                  const active = projectStatusFilter === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setProjectStatusFilter(opt.value)}
+                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {filteredProjects.length === 0 ? (
-            <div className="p-6 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+            <div className="p-6 text-xs text-slate-500 dark:text-slate-400 space-y-2.5">
               <p>
-                {status?.configured
-                  ? 'Brak projektów Cloudflare Pages pasujących do filtra. Uruchom pierwsze wdrożenie, aby utworzyć projekt automatycznie.'
-                  : 'Lista projektów pojawi się po skonfigurowaniu poświadczeń Cloudflare.'}
+                {!status?.configured
+                  ? 'Lista projektów pojawi się po skonfigurowaniu poświadczeń Cloudflare.'
+                  : projects.length === 0
+                    ? 'Brak projektów na koncie Cloudflare Pages. Uruchom pierwsze wdrożenie, aby utworzyć projekt automatycznie.'
+                    : 'Brak projektów Cloudflare Pages pasujących do wybranych filtrów.'}
               </p>
+              {projects.length > 0 && hasActiveProjectFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('')
+                    setProjectStatusFilter('all')
+                  }}
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Wyczyść filtry projektów
+                </button>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-[560px] overflow-y-auto">
               {filteredProjects.map((proj) => {
                 const active = proj.name === selectedProjectName
+                const normLatest = proj.latestDeploymentStatus
+                  ? classifyDeploymentStatus(proj.latestDeploymentStatus)
+                  : null
                 return (
                   <button
                     key={proj.name}
@@ -668,8 +1412,15 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                       {proj.productionUrl ?? `${proj.name}.pages.dev`}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
-                      gałąź: {proj.productionBranch}
-                      {proj.latestDeploymentStatus ? ` · ostatnie: ${proj.latestDeploymentStatus}` : ''}
+                      <span>gałąź: {proj.productionBranch}</span>
+                      {normLatest && (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span className={statusTextColorClass(normLatest)}>
+                            ostatnie: {statusLabelPl(normLatest)}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </button>
                 )
@@ -756,19 +1507,26 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                 </div>
               </section>
 
-              {/* Deployments History Table */}
+              {/* Deployments History Table with Real-Time Search & Status Filter */}
               <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-                  <h3 className="text-sm font-semibold">Historia wdrożeń ({projectDeployments.length})</h3>
+                  <h3 className="text-sm font-semibold tabular-nums">
+                    Historia wdrożeń ({filteredProjectDeployments.length}
+                    {filteredProjectDeployments.length !== projectDeployments.length
+                      ? ` z ${projectDeployments.length}`
+                      : ''})
+                  </h3>
                   <button
                     type="button"
                     onClick={() => void loadProjectDeployments(selectedProject.name)}
                     disabled={deploymentsLoading}
-                    className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${deploymentsLoading ? 'animate-spin' : ''}`} /> Odśwież
                   </button>
                 </div>
+
+                {deploymentFilterToolbar}
 
                 {deploymentsLoading && projectDeployments.length === 0 ? (
                   <div className="p-5 space-y-2">
@@ -779,6 +1537,17 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                 ) : projectDeployments.length === 0 ? (
                   <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
                     Ten projekt nie ma jeszcze żadnych wdrożeń na Cloudflare Pages.
+                  </div>
+                ) : filteredProjectDeployments.length === 0 ? (
+                  <div className="p-6 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+                    <p>Brak wdrożeń projektu „{selectedProject.name}” spełniających aktywne kryteria statusu lub wyszukiwania.</p>
+                    <button
+                      type="button"
+                      onClick={resetDeploymentFilters}
+                      className="font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      Wyczyść filtry wdrożeń
+                    </button>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -793,25 +1562,25 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800 font-mono">
-                        {projectDeployments.map((dep) => {
+                        {filteredProjectDeployments.map((dep) => {
                           const depHref = safeHttpsHref(dep.url)
-                          const statusColor =
-                            dep.status === 'success'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : dep.status === 'failure'
-                                ? 'text-red-600 dark:text-red-400'
-                                : 'text-amber-600 dark:text-amber-400'
+                          const normStatus = classifyDeploymentStatus(dep.status)
+                          const statusColor = statusTextColorClass(normStatus)
                           return (
                             <tr key={dep.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                               <td className="py-2.5 px-4 whitespace-nowrap">
-                                <span className="font-semibold text-slate-900 dark:text-slate-100">{dep.shortId}</span>
+                                <span className="font-semibold text-slate-900 dark:text-slate-100" title={dep.id}>
+                                  {dep.shortId}
+                                </span>
                                 <span className="block text-[11px] text-slate-500">
                                   {dep.environment}{dep.buildRan ? ' · build' : ''}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap">
                                 <span className="block">{dep.branch ?? '—'}</span>
-                                <span className={`text-[11px] ${statusColor}`}>{dep.status}</span>
+                                <span className={`text-[11px] ${statusColor}`}>
+                                  {statusLabelPl(normStatus)} ({dep.status})
+                                </span>
                               </td>
                               <td className="py-2.5 px-3 max-w-xs">
                                 {depHref ? (
@@ -836,6 +1605,11 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                                 ) : (
                                   <span className="text-slate-500">—</span>
                                 )}
+                                {dep.commitMessage && (
+                                  <span className="block text-[11px] font-sans text-slate-500 truncate" title={dep.commitMessage}>
+                                    {dep.commitMessage}
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2.5 px-3 whitespace-nowrap tabular-nums text-slate-500">
                                 {dep.createdOn ? formatTimestamp(dep.createdOn) : '—'}
@@ -845,7 +1619,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                                   <button
                                     type="button"
                                     onClick={() => void handleOpenLogs(selectedProject.name, dep.id)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
                                   >
                                     <FileText className="w-3 h-3" /> Logi
                                   </button>
@@ -856,14 +1630,14 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                                         type="button"
                                         disabled={deletingKey === `dep:${dep.id}`}
                                         onClick={() => void handleDeleteDeployment(selectedProject.name, dep.id)}
-                                        className="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-500 text-white cursor-pointer disabled:opacity-50"
+                                        className="px-2 py-1 text-xs rounded bg-red-600 hover:bg-red-500 text-white whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                                       >
                                         Potwierdź
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteDeploymentId(null)}
-                                        className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
+                                        className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 whitespace-nowrap shrink-0 cursor-pointer"
                                       >
                                         Nie
                                       </button>
@@ -944,27 +1718,56 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
               )}
             </>
           ) : (
-            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg p-6 space-y-3">
-              <h3 className="text-sm font-semibold">Ostatnie wdrożenia zarejestrowane w MCP-AIO ({localHistory.length})</h3>
+            <section className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold tabular-nums">
+                  Ostatnie wdrożenia zarejestrowane w MCP-AIO ({filteredLocalHistory.length}
+                  {filteredLocalHistory.length !== localHistory.length ? ` z ${localHistory.length}` : ''})
+                </h3>
+              </div>
+
+              {deploymentFilterToolbar}
+
               {localHistory.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="p-6 text-xs text-slate-500 dark:text-slate-400">
                   Wybierz projekt z listy po lewej stronie lub uruchom publikację przez agenta (<code className="font-mono">pages_deploy</code>), aby zobaczyć linki, historię i logi.
                 </p>
+              ) : filteredLocalHistory.length === 0 ? (
+                <div className="p-6 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+                  <p>Brak lokalnych wdrożeń spełniających wybrane kryteria wyszukiwania lub statusu.</p>
+                  <button
+                    type="button"
+                    onClick={resetDeploymentFilters}
+                    className="font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    Wyczyść filtry wdrożeń
+                  </button>
+                </div>
               ) : (
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                  {localHistory.slice(0, 15).map((item) => {
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs px-5">
+                  {filteredLocalHistory.slice(0, 30).map((item) => {
                     const href = safeHttpsHref(item.url)
+                    const normStatus = classifyDeploymentStatus(item.status)
                     return (
                       <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="space-y-0.5 min-w-0">
-                          <p className="font-mono font-medium">
-                            {item.projectName} · {item.environment} ·{' '}
-                            <span className={item.status === 'succeeded' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
-                              {item.status}
+                          <p className="font-mono font-medium tabular-nums">
+                            <span>{item.projectName}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{item.environment}</span>
+                            {item.branch && (
+                              <>
+                                <span aria-hidden="true"> · </span>
+                                <span>gałąź: {item.branch}</span>
+                              </>
+                            )}
+                            <span aria-hidden="true"> · </span>
+                            <span className={statusTextColorClass(normStatus)}>
+                              {statusLabelPl(normStatus)} ({item.status})
                             </span>
                           </p>
-                          <p className="text-slate-500 font-mono truncate">
-                            źródło: {item.sourceScope}:{item.sourcePath} → {item.outputPath} · {formatTimestamp(item.createdAt)}
+                          <p className="text-slate-500 font-mono truncate tabular-nums">
+                            źródło: {item.sourceScope}:{item.sourcePath} → {item.outputPath} · pliki: {item.filesUploaded} ({formatBytesCompact(item.totalBytes)}) · {formatTimestamp(item.createdAt)}
                           </p>
                           {item.error && <p className="text-red-600 dark:text-red-400 break-words">{item.error}</p>}
                         </div>
@@ -973,7 +1776,7 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-mono text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                            className="inline-flex items-center gap-1 font-mono text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
                           >
                             Otwórz <ExternalLink className="w-3.5 h-3.5" />
                           </a>

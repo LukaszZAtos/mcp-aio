@@ -24,20 +24,51 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorizedCallback = fn
 }
 
+export function normalizeApiRequestBody(rawBody: unknown): {
+  serializedBody: string | undefined
+  normalizedBodyForSync: unknown
+} {
+  if (rawBody === undefined) {
+    return { serializedBody: undefined, normalizedBodyForSync: undefined }
+  }
+  if (typeof rawBody === 'string') {
+    const trimmed = rawBody.trim()
+    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      try {
+        const parsedBody: unknown = JSON.parse(trimmed)
+        if (parsedBody !== null && typeof parsedBody === 'object') {
+          return {
+            serializedBody: rawBody,
+            normalizedBodyForSync: parsedBody,
+          }
+        }
+      } catch {
+        // Fall through to standard JSON.stringify below if string is not valid JSON object/array
+      }
+    }
+  }
+  return {
+    serializedBody: JSON.stringify(rawBody),
+    normalizedBodyForSync: rawBody,
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options?: {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     body?: unknown
     skipAuth?: boolean
+    signal?: AbortSignal
   },
 ): Promise<T> {
   const method = options?.method ?? 'GET'
+  const { serializedBody, normalizedBodyForSync } = normalizeApiRequestBody(options?.body)
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-MCP-Tab-Id': getLocalTabInstanceId(),
   }
-  if (options?.body !== undefined) {
+  if (serializedBody !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
   if (!options?.skipAuth && inMemoryBearerToken) {
@@ -47,11 +78,12 @@ export async function apiRequest<T>(
   const response = await fetch(path, {
     method,
     headers,
-    ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(serializedBody !== undefined ? { body: serializedBody } : {}),
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   if (response.status === 204) {
-    notifyCrossTabMutationFromApi(method, path, options?.body, null)
+    notifyCrossTabMutationFromApi(method, path, normalizedBodyForSync, null)
     return undefined as T
   }
 
@@ -83,7 +115,7 @@ export async function apiRequest<T>(
     )
   }
 
-  notifyCrossTabMutationFromApi(method, path, options?.body, parsed)
+  notifyCrossTabMutationFromApi(method, path, normalizedBodyForSync, parsed)
   return parsed as T
 }
 

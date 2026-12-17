@@ -1,8 +1,10 @@
+import { stat } from 'node:fs/promises'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from './config.js'
-import { walk } from './lib/fsx.js'
+import { resolveInside, walk } from './lib/fsx.js'
+import type { AgentAutopilotService } from './store/agent-autopilot.js'
 import type { EvalStore } from './store/evals.js'
 import type { GoalStore } from './store/goals.js'
 import type { HandoverStore } from './store/handovers.js'
@@ -14,6 +16,12 @@ import type { SecretStore } from './store/secrets.js'
 import type { SkillStore } from './store/skills.js'
 import type { TaskStore } from './store/tasks.js'
 import type { TraceStore } from './store/traces.js'
+import {
+  getGatewayExecutionHistoryEntry,
+  getGatewayToolAffinitySummary,
+  listGatewayExecutionHistory,
+} from './tools/gateway.js'
+import type { RegisteredToolCatalogEntry } from './tools/sources.js'
 
 /** Builds the opening context an agent would otherwise have to assemble by hand. */
 export function registerPrompts(
@@ -31,6 +39,8 @@ export function registerPrompts(
     reflections?: ReflectionStore
     goals?: GoalStore
     evals?: EvalStore
+    autopilot?: AgentAutopilotService
+    getToolCatalog?: () => RegisteredToolCatalogEntry[]
   },
 ): void {
   server.registerPrompt(
@@ -333,4 +343,378 @@ export function registerPrompts(
       },
     )
   }
+
+  if (extra?.autopilot && extra?.getToolCatalog) {
+    const autopilot = extra.autopilot
+    const getToolCatalog = extra.getToolCatalog
+    server.registerPrompt(
+      'autopilot_mission',
+      {
+        title: '1-call All-in-One Autopilot mission brief',
+        description:
+          'Synthesize a compact <600-token mission packet combining BM25F semantic tool picks, SKILL.md directives, workflows, grounded Memory/KnowledgeVault facts, Orchestrator path leases, Approval warnings, and a ready-to-run tool_dispatch DAG template.',
+        argsSchema: z.object({
+          task: z.string().min(3).max(1500).describe('Engineering objective or security investigation task'),
+          candidate_paths: z
+            .string()
+            .max(600)
+            .optional()
+            .describe('Optional comma-separated workspace relative file paths planned for editing'),
+          only_read_only: z.enum(['true', 'false']).optional().describe('Restrict recommended tools to read-only probes'),
+        }),
+      },
+      async (args) => {
+        const candidatePaths = args.candidate_paths
+          ? args.candidate_paths
+              .split(',')
+              .map((p) => p.trim())
+              .filter(Boolean)
+              .slice(0, 10)
+          : undefined
+        const brief = await autopilot.buildMissionBrief(
+          {
+            task: args.task,
+            candidatePaths,
+            onlyReadOnly: args.only_read_only === 'true',
+            maxTools: 6,
+            maxContextTokens: 650,
+          },
+          getToolCatalog(),
+        )
+        const lines: string[] = [
+          `# Autopilot Mission Brief (${brief.briefId})`,
+          `Task: ${brief.task}`,
+          `Estimated tokens: ~${brief.estimatedBriefTokens} (replaces ${brief.coldStartCallsReplaced} cold-start calls) · Strategy: \`${brief.executionStrategy.recommendedMode}\``,
+          '',
+          '## Recommended Tools',
+          ...brief.recommendedTools.map(
+            (t) =>
+              `- \`${t.tool}\` [${t.group}, ${t.annotations.readOnlyHint ? 'read-only' : 'mutating'}, policy=${t.policyAction}]: ${t.title} — \`${t.gatewayDispatchHint}\``,
+          ),
+          '',
+          '## Grounded Knowledge & Skills',
+          ...(brief.matchedSkills.length > 0
+            ? brief.matchedSkills.map((s) => `- Skill \`${s.slug}\`: ${s.description}`)
+            : ['- Brak dopasowanych umiejętności SKILL.md.']),
+          ...(brief.groundedKnowledge.length > 0
+            ? brief.groundedKnowledge.map((k) => `- [${k.source}:${k.status}] \`${k.key}\`: ${k.excerpt}`)
+            : ['- Brak pasujących wpisów w pamięci roboczej / Knowledge Vault.']),
+          ...(brief.pathLeaseChecks.length > 0
+            ? [
+                '',
+                '## Path Lease Pre-Check',
+                ...brief.pathLeaseChecks.map(
+                  (p) => `- \`${p.path}\`: ${p.allowed ? 'ALLOWED' : `BLOCKED (${p.reason ?? 'lease conflict'})`}`,
+                ),
+              ]
+            : []),
+          ...(brief.executionStrategy.approvalWarnings.length > 0
+            ? [
+                '',
+                '## Approval Gate Warnings',
+                ...brief.executionStrategy.approvalWarnings.map((w) => `- ${w}`),
+              ]
+            : []),
+          '',
+          '## Execution Strategy',
+          brief.executionStrategy.rationale,
+          '',
+          '```json',
+          JSON.stringify(brief.executionStrategy.gatewayBatchTemplate, null, 2),
+          '```',
+        ]
+        return {
+          messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+        }
+      },
+    )
+
+    server.registerPrompt(
+      'verify_and_close_mission',
+      {
+        title: 'Post-task verification & sealing mission closure checklist',
+        description:
+          'Perform a safe read-only pre-closure check (changed file existence inside workspace, active Orchestrator path-lease boundaries) and emit a ready-to-run mcp_autopilot_verify_and_seal JSON payload to verify & seal the mission into Memory / Knowledge Vault.',
+        argsSchema: z.object({
+          summary: z.string().min(5).max(2000).describe('Concise summary of verified work completed in this mission'),
+          changed_paths: z
+            .string()
+            .max(1000)
+            .optional()
+            .describe('Optional comma-separated workspace relative file paths modified during the mission'),
+          memory_key: z
+            .string()
+            .max(120)
+            .optional()
+            .describe('Optional Memory key under which to seal the verified summary'),
+          vault_slug: z
+            .string()
+            .max(120)
+            .optional()
+            .describe('Optional Knowledge Vault note slug to seal long-term architectural decisions'),
+        }),
+      },
+      async (args) => {
+        const changedPaths = args.changed_paths
+          ? args.changed_paths
+              .split(',')
+              .map((p) => p.trim())
+              .filter(Boolean)
+              .slice(0, 20)
+          : []
+
+        const fileChecks: Array<{ path: string; status: string; bytes?: number }> = []
+        for (const relPath of changedPaths) {
+          try {
+            const abs = resolveInside(config.workspaceDir, relPath)
+            const info = await stat(abs)
+            fileChecks.push({
+              path: relPath,
+              status: info.isFile() ? 'EXISTS_FILE' : info.isDirectory() ? 'EXISTS_DIR' : 'EXISTS_OTHER',
+              bytes: info.size,
+            })
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err)
+            fileChecks.push({
+              path: relPath,
+              status: msg.includes('escapes') || msg.includes('outside') ? 'OUTSIDE_WORKSPACE_BLOCKED' : 'MISSING',
+            })
+          }
+        }
+
+        const leaseNotes: string[] = []
+        if (extra?.orchestrator && changedPaths.length > 0) {
+          const projects = await extra.orchestrator.listProjects().catch(() => [])
+          const activeProjects = projects.filter((p) => p.status === 'active')
+          for (const proj of activeProjects) {
+            for (const ws of proj.workstreams) {
+              if (ws.ownedPaths.length === 0) continue
+              const touched = changedPaths.filter((cp) =>
+                ws.ownedPaths.some((op) => cp === op || cp.startsWith(op.endsWith('/') ? op : `${op}/`)),
+              )
+              if (touched.length > 0) {
+                leaseNotes.push(
+                  `- Project \`${proj.id}\` · workstream \`${ws.agentId}\` (${ws.status}) owns: ${touched.map((p) => `\`${p}\``).join(', ')}`,
+                )
+              }
+            }
+          }
+        }
+
+        const sealPayload: Record<string, unknown> = {
+          summary: args.summary.trim(),
+          ...(changedPaths.length > 0 ? { changedPaths } : {}),
+          ...(args.memory_key?.trim() ? { memoryKey: args.memory_key.trim() } : {}),
+          ...(args.vault_slug?.trim() ? { vaultSlug: args.vault_slug.trim() } : {}),
+          runSecurityScan: true,
+        }
+
+        const lines: string[] = [
+          '# Verify & Close Mission Checklist (Read-Only Pre-Check)',
+          '',
+          '## Mission Summary',
+          args.summary.trim(),
+          '',
+          '## Changed Paths Verification',
+          ...(fileChecks.length > 0
+            ? fileChecks.map(
+                (f) => `- \`${f.path}\`: **${f.status}**${typeof f.bytes === 'number' ? ` (${f.bytes} B)` : ''}`,
+              )
+            : ['- Brak jawnej listy zmienionych ścieżek (`changed_paths`).']),
+          ...(leaseNotes.length > 0 ? ['', '## Active Orchestrator Lease Overlaps', ...leaseNotes] : []),
+          '',
+          '## Required Closure Steps',
+          '1. Potwierdź brak nieoczekiwanych plików `MISSING` lub `OUTSIDE_WORKSPACE_BLOCKED` powyżej.',
+          '2. Uruchom narzędzie `mcp_autopilot_verify_and_seal` (przez `tool_dispatch` lub `code_mode_exec`) z poniższym ładunkiem, aby wykonać skan sekretów i zapieczętować wynik w pamięci / Knowledge Vault.',
+          '3. Jeżeli zmieniły się kontrakty API lub architektura, zaktualizuj dokument kontekstu przed zamknięciem sesji.',
+          '',
+          '## Ready-to-Run `mcp_autopilot_verify_and_seal` Payload',
+          '```json',
+          JSON.stringify(
+            {
+              tool: 'mcp_autopilot_verify_and_seal',
+              arguments: sealPayload,
+            },
+            null,
+            2,
+          ),
+          '```',
+        ]
+        return {
+          messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+        }
+      },
+    )
+  }
+
+  server.registerPrompt(
+    'debug_failed_execution',
+    {
+      title: 'Diagnose & recover a failed MCP Gateway execution',
+      description:
+        'Inspects a specific gwx_* gateway execution (or the latest failed run), extracts involved tool input schemas and replay payloads, and generates a structured root-cause & zero-side-effect recovery plan using mcp.validate(), mcp.plan(), and dryRun.',
+      argsSchema: z.object({
+        execution_id: z
+          .string()
+          .trim()
+          .max(80)
+          .optional()
+          .describe('Optional gwx_* execution ID from agentenv://gateway/history; omits to inspect the latest failed execution'),
+      }),
+    },
+    async (args) => {
+      const requestedId = args.execution_id?.trim()
+      const recent = listGatewayExecutionHistory({ limit: 30 })
+      const target = requestedId
+        ? getGatewayExecutionHistoryEntry(requestedId)
+        : (recent.find((entry) => !entry.ok) ?? recent[0] ?? null)
+
+      if (!target) {
+        const emptyText = requestedId
+          ? `# Debug Failed Execution\n\nNie znaleziono wpisu historii wykonania o identyfikatorze \`${requestedId}\`.\nSprawdź dostępne wykonania w zasobie \`agentenv://gateway/history\`.`
+          : '# Debug Failed Execution\n\nBrak zarejestrowanych wykonań bramy w `agentenv://gateway/history`. Uruchom najpierw `tool_dispatch` lub `code_mode_exec`.'
+        return {
+          messages: [{ role: 'user', content: { type: 'text', text: emptyText } }],
+        }
+      }
+
+      const catalog = extra?.getToolCatalog?.() ?? []
+      const catalogByName = new Map(catalog.map((c) => [c.name, c]))
+      const toolSchemaNotes = target.tools.slice(0, 8).map((toolName) => {
+        const entry = catalogByName.get(toolName)
+        if (!entry) {
+          return `- \`${toolName}\`: **nieobecne w bieżącym katalogu** (możliwa blokada profilu lub Token Policy Ceiling)`
+        }
+        const schema = entry.inputSchema as { required?: unknown; properties?: Record<string, unknown> } | undefined
+        const required = Array.isArray(schema?.required)
+          ? schema.required.filter((k): k is string => typeof k === 'string')
+          : []
+        const allowed =
+          schema?.properties && typeof schema.properties === 'object'
+            ? Object.keys(schema.properties).slice(0, 12)
+            : []
+        return `- \`${toolName}\`: required=[${required.join(', ') || 'none'}] · allowed=[${allowed.join(', ') || 'any'}]`
+      })
+
+      const replayPreview = JSON.stringify(target.replayPayload, null, 2).slice(0, 2_400)
+      const lines = [
+        '# Debug Failed MCP Gateway Execution',
+        '',
+        `## Target Execution: \`${target.id}\``,
+        `- **Status**: ${target.ok ? 'OK (brak awarii — tryb przeglądu)' : 'FAILED'}`,
+        `- **Mode**: \`${target.mode}\` · **Session**: \`${target.sessionId}\` · **Duration**: ${target.durationMs} ms`,
+        `- **Timestamp**: ${target.ts}`,
+        `- **Calls**: ${target.callsCount} · **Skipped**: ${target.skippedSteps}`,
+        `- **Summary**: ${target.summary}`,
+        '',
+        '## Involved Tool Schemas & Availability',
+        ...(toolSchemaNotes.length > 0 ? toolSchemaNotes : ['- Brak zarejestrowanych wywołań narzędzi podrzędnych.']),
+        '',
+        '## Redacted Replay Payload',
+        '```json',
+        replayPreview,
+        '```',
+        '',
+        '## Guided Zero-Side-Effect Recovery Plan',
+        '1. Zweryfikuj parametry i politykę tokenu za pomocą `code_mode_exec` z `mcp.validate(tool, args)` (pojedyncze narzędzie) lub `mcp.plan(steps)` (cały DAG) — 0 ms, bez efektów ubocznych.',
+        '2. Jeżeli błąd wynikał z powtórzonego klucza `idempotencyKey`, sprawdź `agentenv://gateway/idempotency` lub unieważnij klucz przed ponowieniem.',
+        '3. Przetestuj poprawiony ładunek z `dryRun: true` w `tool_dispatch`, zanim uruchomisz rzeczywistą mutację.',
+        '4. Zwróć zwięzłą przyczynę źródłową (root cause), poprawione argumenty oraz minimalny plan weryfikacji.',
+      ]
+
+      return {
+        messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+      }
+    },
+  )
+
+  server.registerPrompt(
+    'optimize_dag_pipeline',
+    {
+      title: 'Optimize a multi-step MCP DAG pipeline for speed, tokens & reliability',
+      description:
+        'Analyzes recent MCP Gateway executions, tool latency/degraded health (agentenv://gateway/affinity), and existing Autopilot recipes to generate a concrete optimization plan using parallel dependsOn fan-out waves, pick output projection, timeoutMs guards, post-step assert checks, and idempotencyKey.',
+      argsSchema: z.object({
+        goal: z
+          .string()
+          .trim()
+          .max(400)
+          .optional()
+          .describe('Optional pipeline goal or workflow description to optimize'),
+        execution_id: z
+          .string()
+          .trim()
+          .max(80)
+          .optional()
+          .describe('Optional gwx_* execution ID to optimize as baseline'),
+      }),
+    },
+    async (args) => {
+      const recent = listGatewayExecutionHistory({ limit: 15 })
+      const baseline = args.execution_id
+        ? getGatewayExecutionHistoryEntry(args.execution_id)
+        : (recent.find((e) => e.mode === 'batch') ?? recent[0] ?? null)
+      const affinity = getGatewayToolAffinitySummary(12)
+      const recipes = extra?.autopilot ? await extra.autopilot.listRecipes().catch(() => []) : []
+
+      const slowOrDegraded = [
+        ...affinity.degradedTools.map(
+          (d) =>
+            `- **DEGRADED** \`${d.tool}\`: success=${d.successRatePct}%, avg=${d.avgDurationMs}ms (${d.invocations} wywołań) — zalecane \`timeoutMs\` + \`retry\` / \`onError: "fallback"\``,
+        ),
+        ...affinity.topTools
+          .filter((t) => t.avgDurationMs >= 250 && !affinity.degradedTools.some((d) => d.tool === t.tool))
+          .slice(0, 5)
+          .map(
+            (t) =>
+              `- **SLOW** \`${t.tool}\`: avg=${t.avgDurationMs}ms, success=${t.successRatePct}% — kandydat do równoległej fali \`dependsOn\` + \`pick\``,
+          ),
+      ]
+
+      const recentLines = recent.slice(0, 6).map(
+        (e) =>
+          `- \`${e.id}\` [${e.mode}] ${e.ok ? 'OK' : 'ERR'} · ${e.durationMs}ms · calls=${e.callsCount} · tools=[${e.tools.slice(0, 4).join(', ')}]`,
+      )
+
+      const recipeLines = recipes.slice(0, 5).map(
+        (r) => `- \`${r.slug}\` (${r.category}): ${r.title} [${r.steps.length} kroków]`,
+      )
+
+      const lines = [
+        '# Optimize MCP DAG Pipeline (All-in-One MCP 2.9)',
+        '',
+        ...(args.goal ? [`## Target Goal`, args.goal, ''] : []),
+        '## Baseline Execution',
+        ...(baseline
+          ? [
+              `- **ID**: \`${baseline.id}\` · **Mode**: \`${baseline.mode}\` · **Status**: ${baseline.ok ? 'OK' : 'FAILED'} · **Duration**: ${baseline.durationMs} ms`,
+              `- **Tools**: ${baseline.tools.join(', ') || 'brak'}`,
+              `- **Summary**: ${baseline.summary}`,
+            ]
+          : ['- Brak bazowego wykonania — zaprojektuj zoptymalizowany DAG od zera na podstawie celu.']),
+        '',
+        '## Live Latency & Degraded Tool Telemetry (`agentenv://gateway/affinity`)',
+        ...(slowOrDegraded.length > 0
+          ? slowOrDegraded
+          : ['- Wszystkie monitorowane narzędzia działają w normie (brak zdegradowanych lub wolnych narzędzi).']),
+        '',
+        '## Recent Gateway Executions',
+        ...(recentLines.length > 0 ? recentLines : ['- Brak historii wykonań.']),
+        '',
+        '## Reusable Autopilot Recipes (`agentenv://autopilot/recipes`)',
+        ...(recipeLines.length > 0 ? recipeLines : ['- Brak zapisanych przepisów.']),
+        '',
+        '## MCP 2.9 Optimization Checklist',
+        '1. **Fan-Out / Fan-In Waves**: zastąp sekwencyjne wywołania read-only jawnymi zależnościami `dependsOn` (`parallelReadOnly: true`, do 4 kroków/falę).',
+        '2. **Token Compression (`pick` + `saveAs`)**: użyj `pick: ["field.sub"]` aby obciąć zbędny JSON, a pełne wyniki odkładaj w scratchpadzie (`saveAs`).',
+        '3. **Self-Verifying Guards (`timeoutMs` + `assert`)**: dodaj `timeoutMs` (100..30000 ms) oraz deklaratywne `assert: { path: "$output.<field>", ... }` dla krytycznych kroków; połącz z `onError: "skip" | "fallback"` oraz `retry`.',
+        '4. **Safe Retries (`idempotencyKey`)**: dla mutacji ustaw klucz `idempotencyKey` (15-min deduplikacja).',
+        '5. **Zero-Cost Preflight**: zweryfikuj zoptymalizowany graf za pomocą `mcp.plan(steps)` (0 ms) lub `tool_dispatch({ batch, dryRun: true })` przed uruchomieniem.',
+      ]
+
+      return {
+        messages: [{ role: 'user', content: { type: 'text', text: lines.join('\n') } }],
+      }
+    },
+  )
 }

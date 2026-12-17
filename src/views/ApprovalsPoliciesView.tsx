@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   FlaskConical,
   Play,
@@ -17,11 +18,14 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { AgentBehaviorAuditPanel } from '../components/AgentBehaviorAuditPanel'
+import { CriticalEventWebhooksPanel } from '../components/CriticalEventWebhooksPanel'
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
   ApprovalRequestRecord,
   ComplianceAuditorReport,
   ComplianceFinding,
+  Mcp2026ElicitationRequest,
+  NavSection,
   PolicyAction,
   PolicySimulationResponse,
   RiskLevel,
@@ -30,6 +34,7 @@ import type {
 
 interface ApprovalsPoliciesViewProps {
   refreshSignal: number
+  onNavigate?: (section: NavSection, entityId?: string) => void
 }
 
 interface DraftScenarioItem {
@@ -72,10 +77,13 @@ const DEFAULT_SCENARIOS: DraftScenarioItem[] = [
   },
 ]
 
-export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewProps) {
-  const [viewMode, setViewMode] = useState<'live' | 'simulator' | 'compliance' | 'behavior_audit'>('live')
+export function ApprovalsPoliciesView({ refreshSignal, onNavigate }: ApprovalsPoliciesViewProps) {
+  const [viewMode, setViewMode] = useState<
+    'live' | 'simulator' | 'compliance' | 'behavior_audit' | 'critical_webhooks'
+  >('live')
   const [rules, setRules] = useState<ToolPolicyRule[]>([])
   const [approvals, setApprovals] = useState<ApprovalRequestRecord[]>([])
+  const [pendingElicitationsCount, setPendingElicitationsCount] = useState<number>(0)
   const [complianceReport, setComplianceReport] = useState<ComplianceAuditorReport | null>(null)
   const [complianceCategoryFilter, setComplianceCategoryFilter] = useState<
     'all' | 'security_misconfiguration' | 'outdated_api_pattern' | 'remediated'
@@ -111,15 +119,19 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
   const loadData = useCallback(async () => {
     try {
-      const [res, compRes] = await Promise.all([
+      const [res, compRes, elicitRes] = await Promise.all([
         apiRequest<{ rules?: ToolPolicyRule[]; approvals?: ApprovalRequestRecord[] } | null>('/api/policies'),
         apiRequest<ComplianceAuditorReport | null>('/api/dojo/compliance-auditor').catch(() => null),
+        apiRequest<{ elicitations?: Mcp2026ElicitationRequest[] } | null>(
+          '/api/mcp-protocol/elicitations?status=pending',
+        ).catch(() => null),
       ])
       if (!res || typeof res !== 'object' || !Array.isArray(res.rules) || !Array.isArray(res.approvals)) {
         throw new Error('Otrzymano niepełną odpowiedź z endpointu polityk bezpieczeństwa.')
       }
       setRules(res.rules)
       setApprovals(res.approvals)
+      setPendingElicitationsCount(Array.isArray(elicitRes?.elicitations) ? elicitRes.elicitations.length : 0)
       if (compRes && Array.isArray(compRes.findings)) {
         setComplianceReport(compRes)
         setSelectedFindingId((prev) => prev ?? compRes.findings.find((f) => f.status === 'open')?.id ?? compRes.findings[0]?.id ?? null)
@@ -455,6 +467,26 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
 
   return (
     <div className="space-y-6">
+      {/* MCP 2026 HITL Elicitation Quick Shortcut Banner */}
+      {onNavigate && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
+            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>MCP 2026 HITL Elicitation &amp; MRTR:</strong>{' '}
+              <span className="font-mono tabular-nums font-semibold">{pendingElicitationsCount}</span> oczekujących formularzy JSON Schema / przepływów URL out-of-band.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('mcp-protocol-lab', 'elicitation')}
+            className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-500 transition-colors cursor-pointer"
+          >
+            Otwórz kolejkę Elicitation w MCP Protocol Lab
+          </button>
+        </div>
+      )}
+
       {/* Mode Switch Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="inline-flex flex-wrap p-1 rounded-lg bg-slate-200/70 dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
@@ -506,6 +538,19 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
           >
             <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
             Agent Behavior Audit (Prompty i Uprawnienia)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('critical_webhooks')}
+            data-testid="tab-critical-webhooks"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              viewMode === 'critical_webhooks'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <BellRing className="w-3.5 h-3.5 text-rose-500" />
+            Powiadomienia Webhook (Krytyczne Zdarzenia)
           </button>
         </div>
 
@@ -569,7 +614,9 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
         </div>
       )}
 
-      {viewMode === 'behavior_audit' ? (
+      {viewMode === 'critical_webhooks' ? (
+        <CriticalEventWebhooksPanel refreshSignal={refreshSignal} />
+      ) : viewMode === 'behavior_audit' ? (
         <AgentBehaviorAuditPanel
           refreshSignal={refreshSignal}
           onAuditUpdated={() => void loadData()}

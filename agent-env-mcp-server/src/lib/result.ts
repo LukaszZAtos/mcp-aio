@@ -4,10 +4,12 @@ export interface ToolTextResult {
   [key: string]: unknown
   isError?: boolean
   content: Array<{ type: 'text'; text: string }>
+  structuredContent?: Record<string, unknown>
 }
 
 export function okJson(data: unknown, extraSecrets: string[] = []): ToolTextResult {
   const safe = redactMessage(data, extraSecrets)
+  const isPlainObject = safe !== null && typeof safe === 'object' && !Array.isArray(safe)
   return {
     content: [
       {
@@ -15,6 +17,7 @@ export function okJson(data: unknown, extraSecrets: string[] = []): ToolTextResu
         text: JSON.stringify(safe, null, 2),
       },
     ],
+    ...(isPlainObject ? { structuredContent: safe as Record<string, unknown> } : {}),
   }
 }
 

@@ -30,6 +30,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { AgentDependencyGraph } from '../components/AgentDependencyGraph'
+import { AutomatedCodePatchPeerReviewQueuePanel } from '../components/AutomatedCodePatchPeerReviewQueuePanel'
 import { AutonomousSwarmAnalyticsDashboard } from '../components/AutonomousSwarmAnalyticsDashboard'
 import { AutonomousSwarmPanel } from '../components/AutonomousSwarmPanel'
 import { DojoTaskPrioritizerPanel } from '../components/DojoTaskPrioritizerPanel'
@@ -1209,6 +1210,13 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         refreshSignal={refreshSignal}
         onSwarmCycleTriggered={() => void loadData()}
         onNavigate={onNavigate}
+      />
+
+      {/* Automated Code Patch Peer Review Queue (Pre-Deployment Multi-Agent Validation & Sign-Off Gate) */}
+      <AutomatedCodePatchPeerReviewQueuePanel
+        projectId={selectedProject?.id ?? null}
+        refreshSignal={refreshSignal}
+        onQueueUpdated={() => void loadData()}
       />
 
       {projects.length === 0 ? (

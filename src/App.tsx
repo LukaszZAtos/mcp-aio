@@ -47,7 +47,17 @@ import {
   setMemoryBearerToken,
   setUnauthorizedHandler,
 } from './lib/api'
-import type { AuthStatusResponse, DojoRunPrefillDraft, NavSection, OverviewResponse, SessionInfo } from './types'
+import type {
+  AuthStatusResponse,
+  DojoGpuAlertNotificationMode,
+  DojoGpuOverloadAlertEvent,
+  DojoRealtimeHardwareMonitorReport,
+  DojoRunPrefillDraft,
+  DojoVramOverloadAlertEvent,
+  NavSection,
+  OverviewResponse,
+  SessionInfo,
+} from './types'
 import { AccessSecretsView } from './views/AccessSecretsView'
 import { AgentCollaborationView } from './views/AgentCollaborationView'
 import { AgentHealthView } from './views/AgentHealthView'
@@ -83,8 +93,16 @@ import { AgentEfficiencyHubView } from './views/AgentEfficiencyHubView'
 import { AgentBrainstormingView } from './views/AgentBrainstormingView'
 import { AgentCoordinationHubView } from './views/AgentCoordinationHubView'
 import { McpFleetOverviewView } from './views/McpFleetOverviewView'
+import { McpProtocolLabView } from './views/McpProtocolLabView'
+import { McpBrowserStudioView } from './views/McpBrowserStudioView'
+import { TestingWorkflowsProView } from './views/TestingWorkflowsProView'
+import { AgentCommandHubView } from './views/AgentCommandHubView'
 import { ResourceNotificationToasts } from './components/ResourceNotificationToasts'
 import { AgentStateSyncBar } from './components/AgentStateSyncBar'
+import { GlobalMcpSearchBar } from './components/GlobalMcpSearchBar'
+import { DojoGpuOverloadRealtimeAlertBanner } from './components/DojoGpuOverloadRealtimeAlertBanner'
+import { DojoVramOverloadRealtimeAlertBanner } from './components/DojoVramOverloadRealtimeAlertBanner'
+import { unlockGpuAlertAudioContext } from './lib/gpuAlertAudio'
 
 interface NavItem {
   id: NavSection
@@ -95,14 +113,18 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Audyt 10 Filarów Efektywności', primaryActionTarget: 'agent-efficiency' },
+  { id: 'overview', label: 'Przegląd', icon: LayoutDashboard, primaryActionLabel: 'Centrum Agentów i Rojów', primaryActionTarget: 'agent-command-hub' },
+  { id: 'agent-command-hub', label: 'Centrum Agentów i Rojów', icon: Users, primaryActionLabel: 'MCP Protocol Lab 2026', primaryActionTarget: 'mcp-protocol-lab' },
   { id: 'agent-efficiency', label: 'Audyt i 10 Filarów Efektywności AI', icon: Sparkles, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'agent-setup', label: 'Asystent Konfiguracji Agenta', icon: Wrench, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'inference', label: 'Dostawcy AI', icon: Cpu, primaryActionLabel: 'Poligon i Runner', primaryActionTarget: 'dojo' },
   { id: 'workflows', label: 'Workflows i RAG', icon: Workflow, primaryActionLabel: 'Dostawcy AI', primaryActionTarget: 'inference' },
   { id: 'prompts', label: 'Prompty i Procesy', icon: FileCode2, primaryActionLabel: 'Katalog MCP', primaryActionTarget: 'mcp-catalog' },
-  { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'Flota Serwerów MCP (Fleet)', primaryActionTarget: 'mcp-fleet' },
-  { id: 'mcp-fleet', label: 'Flota Serwerów MCP (Fleet)', icon: Globe, primaryActionLabel: 'Katalog i Mostek MCP', primaryActionTarget: 'mcp-catalog' },
+  { id: 'mcp-catalog', label: 'Katalog i Mostek MCP', icon: Blocks, primaryActionLabel: 'MCP Protocol Lab 2026', primaryActionTarget: 'mcp-protocol-lab' },
+  { id: 'mcp-fleet', label: 'Flota Serwerów MCP (Fleet)', icon: Globe, primaryActionLabel: 'MCP Protocol Lab 2026', primaryActionTarget: 'mcp-protocol-lab' },
+  { id: 'mcp-protocol-lab', label: 'MCP Protocol Lab 2026', icon: Sparkles, primaryActionLabel: 'MCP Browser Studio', primaryActionTarget: 'mcp-browser' },
+  { id: 'mcp-browser', label: 'MCP Browser Studio (CDP)', icon: Globe, primaryActionLabel: 'Testy i Workflowy Pro', primaryActionTarget: 'testing-workflows-pro' },
+  { id: 'testing-workflows-pro', label: 'Testy Pracy i Workflowy Pro', icon: ShieldCheck, primaryActionLabel: 'MCP Browser Studio', primaryActionTarget: 'mcp-browser' },
   { id: 'dojo', label: 'Poligon i Runner', icon: Play, primaryActionLabel: 'Timeline Debugger', primaryActionTarget: 'timeline' },
   { id: 'brainstorming', label: 'Burza Mózgów Agentów (Canvas)', icon: Network, primaryActionLabel: 'Koordynacja i Wspólne Środowisko', primaryActionTarget: 'coordination-hub' },
   { id: 'coordination-hub', label: 'Koordynacja i Wspólne Środowisko', icon: Users, primaryActionLabel: 'Orkiestrator Projektów', primaryActionTarget: 'orchestrator' },
@@ -153,6 +175,14 @@ export default function App() {
   const [lastSyncIso, setLastSyncIso] = useState<string | null>(null)
   const streamCleanupRef = useRef<(() => void) | null>(null)
 
+  const [liveGpuOverloadAlert, setLiveGpuOverloadAlert] =
+    useState<DojoGpuOverloadAlertEvent | null>(null)
+  const [liveVramOverloadAlert, setLiveVramOverloadAlert] =
+    useState<DojoVramOverloadAlertEvent | null>(null)
+  const [gpuAlertMode, setGpuAlertMode] =
+    useState<DojoGpuAlertNotificationMode>('visual_and_audio')
+  const [gpuAudioCooldownMs, setGpuAudioCooldownMs] = useState<number>(8000)
+
   useEffect(() => {
     const root = document.documentElement
     if (theme === 'dark') {
@@ -198,11 +228,31 @@ export default function App() {
     }
   }, [session])
 
+  const syncInitialDojoGpuAlertState = useCallback(async () => {
+    if (!session) return
+    try {
+      const hw = await apiRequest<DojoRealtimeHardwareMonitorReport>('/api/dojo/hardware-monitor')
+      if (hw.config) {
+        setGpuAlertMode(hw.config.alertNotificationMode ?? 'visual_and_audio')
+        setGpuAudioCooldownMs(hw.config.audioAlertCooldownMs ?? 8000)
+      }
+      if (hw.gpuOverloadActive && hw.activeGpuOverloadAlert && !hw.activeGpuOverloadAlert.acknowledged) {
+        setLiveGpuOverloadAlert(hw.activeGpuOverloadAlert)
+      }
+      if (hw.vramOverloadActive && hw.activeVramOverloadAlert && !hw.activeVramOverloadAlert.acknowledged) {
+        setLiveVramOverloadAlert(hw.activeVramOverloadAlert)
+      }
+    } catch {
+      // Ignore transient initial hardware fetch errors
+    }
+  }, [session])
+
   // Real-time SSE connection with one-time ticket
   useEffect(() => {
     if (!session) return
     let active = true
     void fetchOverview()
+    void syncInitialDojoGpuAlertState()
 
     const connect = async () => {
       try {
@@ -215,6 +265,52 @@ export default function App() {
           onEvent: (msg) => {
             if (!active) return
             setLastSyncIso(msg.ts || new Date().toISOString())
+            if (msg.type === 'dojo_gpu_overload_alert' && msg.payload) {
+              const maybeAlert = msg.payload.alert as DojoGpuOverloadAlertEvent | undefined
+              const maybeCfg = msg.payload.config as
+                | DojoRealtimeHardwareMonitorReport['config']
+                | undefined
+              if (maybeCfg?.alertNotificationMode) {
+                setGpuAlertMode(maybeCfg.alertNotificationMode)
+              }
+              if (typeof maybeCfg?.audioAlertCooldownMs === 'number') {
+                setGpuAudioCooldownMs(maybeCfg.audioAlertCooldownMs)
+              }
+              if (maybeAlert && !maybeAlert.acknowledged) {
+                setLiveGpuOverloadAlert(maybeAlert)
+              }
+            } else if (msg.type === 'dojo_gpu_overload_acknowledged') {
+              setLiveGpuOverloadAlert(null)
+            } else if (msg.type === 'dojo_vram_overload_alert' && msg.payload) {
+              const maybeVramAlert = msg.payload.alert as DojoVramOverloadAlertEvent | undefined
+              const maybeCfg = msg.payload.config as
+                | DojoRealtimeHardwareMonitorReport['config']
+                | undefined
+              if (maybeCfg?.alertNotificationMode) {
+                setGpuAlertMode(maybeCfg.alertNotificationMode)
+              }
+              if (typeof maybeCfg?.audioAlertCooldownMs === 'number') {
+                setGpuAudioCooldownMs(maybeCfg.audioAlertCooldownMs)
+              }
+              if (maybeVramAlert && !maybeVramAlert.acknowledged) {
+                setLiveVramOverloadAlert(maybeVramAlert)
+              }
+            } else if (msg.type === 'dojo_vram_overload_acknowledged') {
+              setLiveVramOverloadAlert(null)
+            } else if (
+              msg.type === 'coordination_hub_updated' &&
+              msg.payload?.action === 'dojo_hardware_monitor_configured'
+            ) {
+              const cfg = msg.payload.config as
+                | DojoRealtimeHardwareMonitorReport['config']
+                | undefined
+              if (cfg?.alertNotificationMode) {
+                setGpuAlertMode(cfg.alertNotificationMode)
+              }
+              if (typeof cfg?.audioAlertCooldownMs === 'number') {
+                setGpuAudioCooldownMs(cfg.audioAlertCooldownMs)
+              }
+            }
             if (msg.type !== 'heartbeat' && msg.type !== 'connected') {
               setRefreshSignal((s) => s + 1)
               void fetchOverview()
@@ -241,7 +337,22 @@ export default function App() {
       streamCleanupRef.current?.()
       streamCleanupRef.current = null
     }
-  }, [session, fetchOverview])
+  }, [session, fetchOverview, syncInitialDojoGpuAlertState])
+
+  async function handleChangeGpuAlertMode(nextMode: DojoGpuAlertNotificationMode) {
+    setGpuAlertMode(nextMode)
+    if (nextMode === 'visual_and_audio') {
+      void unlockGpuAlertAudioContext()
+    }
+    try {
+      await apiRequest('/api/dojo/hardware-monitor/config', {
+        method: 'PATCH',
+        body: { alertNotificationMode: nextMode },
+      })
+    } catch {
+      // Keep local preference if session lacks traces:write scope
+    }
+  }
 
   function handleAuthenticated(nextSession: SessionInfo) {
     setMemoryBearerToken(nextSession.sessionToken)
@@ -425,9 +536,9 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* 1-row Top Bar: Breadcrumb + 1 Contextual Primary Action */}
-        <header className="h-14 px-4 sm:px-6 bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* 1-row Top Bar: Breadcrumb + Real-Time Global Search + Contextual Primary Action */}
+        <header className="h-14 px-4 sm:px-6 bg-white dark:bg-[#111827] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 sm:gap-6 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -437,11 +548,16 @@ export default function App() {
               <Menu className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">MCP-AIO</span>
-              <span className="text-slate-400 hidden sm:inline">/</span>
-              <h1 className="text-sm font-semibold truncate">{currentNav.label}</h1>
+              <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap shrink-0">MCP-AIO</span>
+              <span className="text-slate-400 hidden sm:inline shrink-0">/</span>
+              <h1 className="text-sm font-semibold truncate max-w-[140px] xl:max-w-[240px]">{currentNav.label}</h1>
             </div>
           </div>
+
+          <GlobalMcpSearchBar
+            refreshSignal={refreshSignal}
+            onNavigate={handleNavigate}
+          />
 
           <div className="flex items-center gap-3 shrink-0">
             <AgentStateSyncBar
@@ -452,7 +568,7 @@ export default function App() {
               }}
               onNavigate={(nextSec) => handleNavigate(nextSec)}
             />
-            <span className="hidden md:inline text-xs font-mono text-slate-500 dark:text-slate-400">
+            <span className="hidden xl:inline text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
               {session.label} ({session.role})
             </span>
             {currentNav.primaryActionTarget && (
@@ -466,6 +582,32 @@ export default function App() {
             )}
           </div>
         </header>
+
+        <DojoGpuOverloadRealtimeAlertBanner
+          liveAlert={liveGpuOverloadAlert}
+          notificationMode={gpuAlertMode}
+          cooldownMs={gpuAudioCooldownMs}
+          currentSection={section}
+          onChangeMode={(m) => void handleChangeGpuAlertMode(m)}
+          onAcknowledged={() => {
+            setLiveGpuOverloadAlert(null)
+            setRefreshSignal((s) => s + 1)
+          }}
+          onOpenDojoMonitor={() => handleNavigate('dojo')}
+        />
+
+        <DojoVramOverloadRealtimeAlertBanner
+          liveAlert={liveVramOverloadAlert}
+          notificationMode={gpuAlertMode}
+          cooldownMs={gpuAudioCooldownMs}
+          currentSection={section}
+          onChangeMode={(m) => void handleChangeGpuAlertMode(m)}
+          onAcknowledged={() => {
+            setLiveVramOverloadAlert(null)
+            setRefreshSignal((s) => s + 1)
+          }}
+          onOpenDojoMonitor={() => handleNavigate('dojo')}
+        />
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
           {section === 'overview' && (
@@ -485,10 +627,36 @@ export default function App() {
           )}
           {section === 'prompts' && <PromptsProcessesView refreshSignal={refreshSignal} />}
           {section === 'mcp-catalog' && (
-            <McpCatalogBridgeView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+            <McpCatalogBridgeView
+              refreshSignal={refreshSignal}
+              initialEntityId={selectedEntityId}
+              onNavigate={handleNavigate}
+            />
           )}
           {section === 'mcp-fleet' && (
-            <McpFleetOverviewView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+            <McpFleetOverviewView
+              refreshSignal={refreshSignal}
+              initialEntityId={selectedEntityId}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {section === 'mcp-protocol-lab' && (
+            <McpProtocolLabView
+              refreshSignal={refreshSignal}
+              initialTab={selectedEntityId}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {section === 'mcp-browser' && <McpBrowserStudioView refreshSignal={refreshSignal} />}
+          {section === 'testing-workflows-pro' && (
+            <TestingWorkflowsProView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
+          {section === 'agent-command-hub' && (
+            <AgentCommandHubView
+              refreshSignal={refreshSignal}
+              initialEntityId={selectedEntityId}
+              onNavigate={handleNavigate}
+            />
           )}
           {section === 'dojo' && (
             <DojoRunsView
@@ -529,7 +697,9 @@ export default function App() {
           {section === 'batches' && (
             <BatchRunnerView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
-          {section === 'approvals' && <ApprovalsPoliciesView refreshSignal={refreshSignal} />}
+          {section === 'approvals' && (
+            <ApprovalsPoliciesView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
+          )}
           {section === 'sandboxes' && <SecureSandboxesView refreshSignal={refreshSignal} />}
           {section === 'git' && <GitControlView refreshSignal={refreshSignal} />}
           {section === 'database' && <SqliteDatabaseView refreshSignal={refreshSignal} />}

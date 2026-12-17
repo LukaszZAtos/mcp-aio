@@ -172,33 +172,101 @@ export function registerDojoSchedulerAndInteractionTools(
     {
       title: 'Query multi-agent dialogue and task partitioning interaction logs',
       description:
-        'Audit multi-agent dialogue traces, shared memory handoffs, and task partitioning. Filter by collaborationId (from Agent Collaboration) or orchestrator projectId.',
+        'Audit multi-agent dialogue traces, shared memory handoffs, and task partitioning with full-text search, status breakdown, multi-tag filtering, AI operator filters (speakerRole, tool, duration/token bounds, evidence flags), and execution time summary (avg, P50, P95, buckets, slowest tools).',
       inputSchema: z.object({
         collaborationId: z.string().max(80).optional(),
         projectId: z.string().max(80).optional(),
         speaker: z.string().max(80).optional(),
-        kind: z.string().max(40).optional(),
-        search: z.string().max(200).optional(),
+        speakerRole: z.enum(['alpha', 'beta', 'operator', 'system', 'orchestrator_agent']).optional(),
+        tool: z.string().max(120).optional(),
+        kind: z.string().max(120).optional(),
+        statuses: z
+          .array(z.enum(['completed', 'in_progress', 'pending_approval', 'warning', 'error']))
+          .max(5)
+          .optional(),
+        tags: z.array(z.string().trim().min(1).max(48)).max(20).optional(),
+        tagMode: z.enum(['all', 'any']).optional(),
+        source: z.enum(['collab_runner', 'orchestrator', 'manual_mcp', 'collab_backfill']).optional(),
+        search: z.string().max(300).optional(),
+        searchMode: z.enum(['all_terms', 'any_term', 'exact_phrase']).optional(),
+        searchScope: z.enum(['all', 'content_args', 'agents_tools', 'artifacts']).optional(),
+        savedQueryId: z.string().max(80).optional(),
+        includeSavedQueries: z.boolean().optional().default(false),
+        minTokens: z.number().int().min(0).max(10_000_000).optional(),
+        maxTokens: z.number().int().min(0).max(10_000_000).optional(),
+        minDurationMs: z.number().int().min(0).max(3_600_000).optional(),
+        maxDurationMs: z.number().int().min(0).max(3_600_000).optional(),
+        onlyWithTool: z.boolean().optional(),
+        onlyWithSharedMemory: z.boolean().optional(),
+        onlyWithPaths: z.boolean().optional(),
+        onlyMeasuredDuration: z.boolean().optional(),
+        sortBy: z.enum(['newest', 'oldest', 'relevance', 'tokens', 'duration_desc', 'duration_asc']).optional(),
+        dateFrom: z.string().max(64).optional(),
+        dateTo: z.string().max(64).optional(),
         limit: z.number().int().min(1).max(300).default(80),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
+        let appliedSavedQuery = null
+        if (args.savedQueryId) {
+          appliedSavedQuery = await deps.interactionLogs.getSavedQuery(args.savedQueryId)
+          if (!appliedSavedQuery) {
+            return fail(`Zapisane zapytanie "${args.savedQueryId}" nie istnieje.`)
+          }
+        }
+        const sf = appliedSavedQuery?.filters ?? {}
         const result = await deps.interactionLogs.query({
           collaborations: deps.collaborations,
           orchestrator: deps.orchestrator,
-          collaborationId: args.collaborationId,
-          projectId: args.projectId,
-          speaker: args.speaker,
-          kind: args.kind,
-          search: args.search,
+          collaborationId: args.collaborationId ?? sf.collaborationId,
+          projectId: args.projectId ?? sf.projectId,
+          speaker: args.speaker ?? sf.speaker,
+          speakerRole: args.speakerRole ?? (sf.speakerRole || undefined),
+          tool: args.tool ?? sf.tool,
+          kind: args.kind ?? sf.kind,
+          statuses: args.statuses ?? sf.statuses,
+          tags: args.tags ?? sf.tags,
+          tagMode: args.tagMode ?? sf.tagMode,
+          source: args.source ?? (sf.source || undefined),
+          search: args.search ?? sf.q,
+          searchMode: args.searchMode ?? sf.searchMode,
+          searchScope: args.searchScope ?? sf.searchScope,
+          minTokens: args.minTokens ?? (typeof sf.minTokens === 'number' ? sf.minTokens : undefined),
+          maxTokens: args.maxTokens ?? (typeof sf.maxTokens === 'number' ? sf.maxTokens : undefined),
+          minDurationMs:
+            args.minDurationMs ?? (typeof sf.minDurationMs === 'number' ? sf.minDurationMs : undefined),
+          maxDurationMs:
+            args.maxDurationMs ?? (typeof sf.maxDurationMs === 'number' ? sf.maxDurationMs : undefined),
+          onlyWithTool: args.onlyWithTool ?? sf.onlyWithTool,
+          onlyWithSharedMemory: args.onlyWithSharedMemory ?? sf.onlyWithSharedMemory,
+          onlyWithPaths: args.onlyWithPaths ?? sf.onlyWithPaths,
+          onlyMeasuredDuration: args.onlyMeasuredDuration ?? sf.onlyMeasuredDuration,
+          sortBy: args.sortBy ?? sf.sortBy,
+          dateFrom: args.dateFrom,
+          dateTo: args.dateTo,
           limit: args.limit,
         })
+        const savedQueries = args.includeSavedQueries
+          ? await deps.interactionLogs.listSavedQueries()
+          : undefined
         return okJson({
           summary: result.summary,
+          facets: result.facets,
+          queryMeta: result.queryMeta,
           entries: result.entries,
           collaborationsCount: result.collaborations.length,
+          ...(appliedSavedQuery
+            ? {
+                appliedSavedQuery: {
+                  id: appliedSavedQuery.id,
+                  name: appliedSavedQuery.name,
+                  highlightPhrases: appliedSavedQuery.filters.highlightPhrases ?? [],
+                },
+              }
+            : {}),
+          ...(savedQueries ? { savedQueries } : {}),
         })
       } catch (error) {
         return fail(describeError(error))
