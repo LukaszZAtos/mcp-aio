@@ -89,6 +89,25 @@ approve/deny/wrong passcode/admin checkbox, 401 after deny/revocation and the
 read-only `mcp:call` token on `gateway`. Version stays 0.1.72, 378 tools in 52
 groups, no `MCP_SCOPES` or token-name change, no publish, tag or force push.
 
+### Research round 15: new gaps and next steps (R143)
+
+Added `console/docs/research/round15-2026-12.md`, a Polish research document
+that checks the current MCP standard (2026-07-28 and the planned 2027-03-30
+release with its SEPs), the MCP Registry and AI Catalog v0.9, the main hosts
+(Copilot CLI headless OAuth, Claude Code, Codex, Gemini CLI, Hermes Agent and
+MCP Apps support), security guidance and incidents from December 2026, and
+cost research on `tool_search`. It records what is already implemented after
+rounds 13 and 14 (R124, R125, R128, R131, R135, R136, R138, R139) and lists
+seven new gaps L1-L7: DPoP for all OAuth grants, machine OAuth fields in the
+host installer, Hermes and the remaining generator hosts in `setup`/`doctor`,
+elicitation URL mode for paid 402 challenges, AI Catalog publisher/version/
+digest/Trust Manifest, measured `tool_search` overhead with a non-ranking hint,
+and RFC 9207 `iss` in authorization responses. Each gap has evidence with links
+and access date 2026-12-17, files to change, cost, risk, acceptance criteria
+and dependencies; R140, R141 and R142 stay out of scope. Version stays 0.1.72;
+no server or console application source changed, tools stay at 378 in 52
+groups, 88 suites and no new dependency was added.
+
 ### Hermes Agent host instructions and start card (R134)
 
 Added Hermes Agent (Nous Research) as the seventh host in `#connect` and the
