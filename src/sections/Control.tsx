@@ -1,9 +1,14 @@
 import { Check, Lock } from '../components/icons'
 
+import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../approvals-data'
 import { Container } from '../components/Container'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
+import { REPO } from '../content'
+import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
+
+const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
 /*
   Layout: split-reverse. The call walks from request to receipt above; the
@@ -14,11 +19,13 @@ import { useLazyCopy } from '../i18n/useLazyCopy'
 const AGENT_SCOPES = ['agents:read', 'agents:write', 'agents:command']
 
 export function Control() {
+  const { t } = useI18n()
   const lazy = useLazyCopy()
   if (!lazy) return <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-busy="true" />
   const agents = lazy.agents
   const coordination = lazy.coordination
   const security = lazy.security
+  const approvals = security.approvals
   const control = lazy.control
   return (
     <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="control-title">
@@ -138,6 +145,162 @@ export function Control() {
               </ul>
             </details>
           </div>
+        </div>
+
+        <div className="col-span-12 mt-12 min-w-0 border-t border-line pt-8" data-auth-denials>
+          <article aria-labelledby="auth-denials-title" className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 id="auth-denials-title" className="min-w-0 break-words t-body font-semibold text-fg">
+                {approvals.title}
+              </h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{approvals.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{approvals.body}</p>
+            <div className="mt-4 flex min-w-0 flex-wrap gap-1.5">
+              {[
+                'authorizationDenial',
+                'structuredContent',
+                APPROVAL_FACTS.denialMetaKey,
+                APPROVAL_FACTS.approvalIdHeader,
+                APPROVAL_FACTS.approvalIdExample,
+                APPROVAL_FACTS.policyApprovalExample,
+              ].map((item) => (
+                <code
+                  key={item}
+                  className="inline-block max-w-full break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft"
+                >
+                  {item}
+                </code>
+              ))}
+            </div>
+
+            <div className="mt-6 min-w-0" data-auth-denial-table>
+              <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.denialsTitle}</h4>
+              <p className="mt-1.5 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{approvals.denialsNote}</p>
+              <ul className="mt-3 grid border-t border-line">
+                {AUTHORIZATION_DENIALS.map((row) => (
+                  <li key={row.id} data-auth-denial={row.id} className="min-w-0 border-b border-line py-3">
+                    <div className="grid min-w-0 gap-2.5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_minmax(0,1.4fr)] md:gap-4">
+                      <div className="min-w-0">
+                        <code data-denial-code className="block break-all font-mono text-[12px] leading-[1.45] text-soft">
+                          {row.code}
+                        </code>
+                        <code data-denial-reason className="mt-0.5 block break-all font-mono text-[11px] leading-[1.4] text-faint">
+                          {row.reason}
+                        </code>
+                      </div>
+                      <div className="flex min-w-0 flex-wrap content-start gap-1">
+                        {(['requestable', 'approvable', 'retryable'] as const).map((flag) => {
+                          const value = row[flag]
+                          return (
+                            <span
+                              key={flag}
+                              data-denial-flag={flag}
+                              data-denial-value={String(value)}
+                              className={`inline-flex max-w-full items-baseline gap-1 rounded-[6px] px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] ring-1 ring-inset ${value ? 'bg-raised text-brand-text ring-line' : 'bg-page text-faint ring-line'}`}
+                            >
+                              <span className="break-all">{approvals.flags[flag]}</span>
+                              <span>{value ? approvals.yes : approvals.no}</span>
+                            </span>
+                          )
+                        })}
+                      </div>
+                      <p data-denial-next className="min-w-0 break-words t-body-sm leading-[1.45] text-muted">
+                        {approvals.nextSteps[row.id]}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-2" data-oob-approvals>
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.oobTitle}</h4>
+                <p className="mt-2 break-words t-body-sm leading-[1.5] text-muted">{approvals.oobBody}</p>
+                <ul className="mt-3 grid gap-2.5">
+                  {approvals.oobPoints.map((item) => (
+                    <li key={item} className="flex min-w-0 gap-2.5 t-body-sm leading-[1.5] text-muted">
+                      <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                      <span className="min-w-0 break-words">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.envTitle}</h4>
+                <ul className="mt-3 grid border-t border-line">
+                  {APPROVAL_ENV.map((row) => (
+                    <li key={row.id} data-approval-env={row.id} className="min-w-0 border-b border-line py-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <code data-approval-name className="break-all font-mono text-[12px] leading-[1.45] text-soft">
+                          {row.name}
+                        </code>
+                        <span data-approval-default className="font-mono text-[12px] text-brand-text">
+                          {row.default}
+                        </span>
+                      </div>
+                      <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{approvals.envNotes[row.id]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.cliTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{approvals.cliNote}</p>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label={approvals.cliAria}
+                  data-approval-cli
+                  className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 py-3 t-mono text-[12px] leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
+                >
+                  {`${APPROVAL_FACTS.cliApprove}\n${APPROVAL_FACTS.cliReject}\n${APPROVAL_FACTS.cliList}`}
+                </pre>
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.apiTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{approvals.apiNote}</p>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label={approvals.apiAria}
+                  data-approval-api
+                  className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 py-3 t-mono text-[12px] leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
+                >
+                  {`${APPROVAL_FACTS.apiListSpec}\n${APPROVAL_FACTS.apiList}\n${APPROVAL_FACTS.apiDecideSpec}\n${APPROVAL_FACTS.apiDecide}`}
+                </pre>
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{approvals.retryTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{approvals.retryNote}</p>
+                <pre
+                  tabIndex={0}
+                  role="region"
+                  aria-label={approvals.retryAria}
+                  data-approval-retry
+                  className="scrollbar-thin mt-2 max-h-72 overflow-auto rounded-[10px] bg-page px-3 py-3 t-mono text-[12px] leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
+                >
+                  {APPROVAL_FACTS.retryExample}
+                </pre>
+              </div>
+            </div>
+
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {APPROVAL_FACTS.docs.runbook}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.readme}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {APPROVAL_FACTS.docs.readme}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.denialSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {APPROVAL_FACTS.docs.denialSource}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.oobSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {APPROVAL_FACTS.docs.oobSource}
+              </a>
+            </p>
+          </article>
         </div>
       </Container>
     </section>

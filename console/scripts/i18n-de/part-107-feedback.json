@@ -2,7 +2,7 @@
   "nav.feedback": "Agent-Rückmeldungen",
   "navShort.feedback": "Rückmeldungen",
   "feedback.title": "Agenten-Rückmeldung",
-  "feedback.badge": "nur lesen · traces:read",
+  "feedback.badge": "Prüfung · traces:read / traces:write",
   "feedback.subtitle": "Meldungen, die submit_feedback in feedback.jsonl geschrieben hat: Typ, Werkzeug, gekürzte Nachricht, Zeit und Zähler. Geheimnisse entfernt der Server vor dem Speichern.",
   "feedback.loading": "Rückmeldungen werden geladen…",
   "feedback.refresh": "Rückmeldungen aktualisieren",

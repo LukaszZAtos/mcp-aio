@@ -1981,6 +1981,48 @@ Błędy, które zobaczysz:
 - `-32003` / `-32001` — brak zakresu `mcp:call` albo brak tokenu; to zostaje bez
   zmian i dotyczy obu er.
 
+### Nagłówek `Host` i `Content-Type` na `/mcp` (R124 / SEP-3609)
+
+`/mcp` (POST, GET i DELETE, obie ery protokołu) wymaga nagłówka `Host` z
+dozwolonej listy. Walidacja działa przed `Origin`, uwierzytelnieniem i
+dispatch'em, więc obcy `Host` nie otworzy strumienia SSE ani nie wykona narzędzia:
+
+- Brak, pusty albo zduplikowany `Host` → `421` z
+  `{"jsonrpc":"2.0","error":{"code":-32000,"message":"Misdirected Request: Host header is required for this endpoint.","data":{"code":"HOST_REQUIRED"}},"id":null,"code":"HOST_REQUIRED"}`.
+- `Host` spoza listy (obcy, spoofowany, np. `localhost.evil.example`, albo
+  próba DNS rebinding) → `421` z kodem `HOST_NOT_ALLOWED` i komunikatem
+  `Misdirected Request: Host header is not allowed for this endpoint.`.
+  Odpowiedź nie wymienia dozwolonych hostów ani wewnętrznych adresów.
+- `Host` jest parsowany razem z portem (IPv6 w nawiasach), bez rozróżniania
+  wielkości liter i z ignorowanym końcowym kropką; w środku nie może mieć
+  przecinka, białych znaków, `/` ani `@`. `X-Forwarded-Host` nie rozszerza listy.
+
+Domyślnie dozwolone są loopback (`localhost`, `127.0.0.1`, `[::1]`) oraz
+hosty z konfiguracji publicznej: `AGENT_ENV_PUBLIC_URL`, `APP_URL`,
+`AGENT_ENV_DEPLOY_URL` / `stores.config.deployUrl` i
+`AGENT_ENV_MCP_ALLOWED_ORIGINS`. Dodatkowe hosty dodaje
+`AGENT_ENV_HTTP_ALLOWED_HOSTS` (lista rozdzielona przecinkami, np.
+`console.example,192.0.2.10:3000`). Pusta lista nic nie dodaje; nie ma
+wieloznacznika `*`.
+
+`POST /mcp` z treścią (nagłówek `Content-Length > 0` albo `Transfer-Encoding`)
+musi mieć `Content-Type` w postaci `application/json` z opcjonalnymi
+parametrami (`application/json; charset=utf-8` jest dozwolone). Inny typ,
+np. `text/plain`, albo brak typu → `415 Unsupported Media Type` z tekstem
+problemu w JSON:
+
+```json
+{"error":"Unsupported Media Type: Content-Type must be application/json.","message":"Content-Type must be application/json.","code":"UNSUPPORTED_MEDIA_TYPE"}
+```
+
+Sprawdzenie działa tylko dla `POST` z treścią; puste `POST`, `GET` i `DELETE`
+zachowują dotychczasowe odpowiedzi. Walidacja `Origin` zostaje bez zmian
+(403 dla obcego `Origin`, lista `AGENT_ENV_MCP_ALLOWED_ORIGINS`, publiczny
+origin z konfiguracji). Testy: sekcja 1b w `tests/transport-conformance.test.ts`
+(dobre/złe/spoofowane/rebinding `Host`, brak `Host`, `415` dla `text/plain` i
+braku typu, `application/json; charset=utf-8`, `GET`/`DELETE`/puste `POST`);
+`tests/host-smoke.test.ts` nadal przechodzi bez zmian po stronie klienta.
+
 ### Gdy trzeba wyłączyć legacy
 
 W `server.ts` zmień opcję na `legacy: 'reject'`:
@@ -2243,6 +2285,141 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+### Strukturalne odmowy autoryzacji i zatwierdzanie poza pasmem (R114)
+
+R114 dodaje jeden strukturalny kształt odmowy autoryzacji (SEP-2643) oraz
+zatwierdzanie poza pasmem (SEP-2848) na istniejących zgodach i MRTR. Domyślnie
+nowe zachowanie jest wyłączone: dotychczasowe kody, teksty i przebieg MRTR
+zostają bez zmian. Włącza je `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1`.
+
+#### Koperta odmowy
+
+Każda odmowa narzędzia zachowuje stary kod w treści (np.
+`IRREVERSIBLE_CONSENT_REQUIRED`, `APPROVAL_REQUIRED`, `READ_ONLY_MODE`,
+`MCP_SCOPE_ELEVATION_REQUIRED`) i dostaje kopertę w `structuredContent` oraz w
+`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`. Wyjątkiem są
+odpowiedzi MRTR `MRTR_DECLINED`/`MRTR_CANCELLED`/`MRTR_STATE_MISMATCH`: ich
+`structuredContent` zostaje jak dotychczas pusty, a koperta jest tylko w
+`_meta` (zachowanie wsteczne):
+
+```json
+{
+  "version": 1,
+  "code": "CONSENT_REQUIRED",
+  "reason": "no_consent",
+  "requestable": true,
+  "retryable": true,
+  "approvable": true,
+  "requiredScopes": [],
+  "requestId": null,
+  "approvalId": null,
+  "actionId": "home_delete",
+  "paramsDigest": "<sha256>",
+  "status": "none",
+  "legacyCode": "IRREVERSIBLE_CONSENT_REQUIRED",
+  "remediation": {
+    "hint": "…",
+    "command": "npx agent-env-mcp-server --consent grant --action home_delete --by operator",
+    "url": null
+  }
+}
+```
+
+`requestable` mówi, czy da się poprosić o zgodę, `approvable` — czy operator
+może ją zatwierdzić, a `retryable` — czy ponowienie ma sens. `requestId` i
+`approvalId` to ten sam identyfikator żądania (gdy istnieje); `paramsDigest` to
+SHA-256 odcisku wywołania. Koperta nie zawiera argumentów, wyników, tokenów,
+nagłówków, sekretów ani ścieżek lokalnych; `remediation.command` używa nazwy
+`agent-env-mcp-server`, a `remediation.url` jest względnym adresem API.
+
+| Klasa odmowy | `code` w kopercie | `reason` | `requestable` / `approvable` / `retryable` |
+| --- | --- | --- | --- |
+| brak tokenu | `AUTH_TOKEN_MISSING` | `missing_token` | `false` / `false` / `true` |
+| zły token | `AUTH_TOKEN_INVALID` | `invalid_token` | `false` / `false` / `true` |
+| brak zakresu | `AUTH_SCOPE_REQUIRED` | `missing_scope` | `false` / `false` / `true`; `requiredScopes` |
+| podniesienie zakresu | `MCP_SCOPE_ELEVATION_REQUIRED` | `missing_scope` | `true` / `false` / `true`; `requiredScopes: ["mcp:write"]`, URL `/api/mcp/elevate` |
+| tryb tylko do odczytu | `READ_ONLY_MODE` | `read_only_access` | `false` / `false` / `false` |
+| brak zgody | `CONSENT_REQUIRED` | `no_consent` | `true` / `true` / `true` |
+| zgoda wygasła | `CONSENT_EXPIRED` | `expired` | `true` / `true` / `true` (poza pasmem: `false` / `false` / `false`) |
+| zgoda odwołana | `CONSENT_REVOKED` | `revoked` | `false` / `false` / `false` |
+| inne parametry | `CONSENT_PARAMS_MISMATCH` | `params_mismatch` | `true` / `true` / `true` |
+| drugi operator | `CONSENT_SECOND_EYE_REQUIRED` | `second_eye_required` | `true` / `true` / `true` |
+| odrzucona zgoda | `CONSENT_REJECTED` | `consent_rejected` | `true` / `false` / `false` |
+| użyty identyfikator | `CONSENT_ALREADY_USED` | `approval_used` | `true` / `false` / `false` |
+| oczekiwanie | `APPROVAL_PENDING` | `approval_pending` | `true` / `true` / `true` |
+| nieznany identyfikator | `APPROVAL_NOT_FOUND` | `approval_not_found` | `true` / `false` / `false` |
+| polityka `deny` | `POLICY_DENIED` | `policy_denied` | `false` / `false` / `false` |
+| polityka `require_approval` | `POLICY_APPROVAL_REQUIRED` | `policy_approval_required` | `true` / `true` / `true`; `approvalId` = `apr_...` |
+
+Odmowy HTTP `/mcp` (401/403) mają tę samą kopertę w
+`error.data.authorizationDenial` (obok starych kodów `-32001`/`-32003`), a
+odmowy REST `requireScope` i `/api/mcp/elevate` w polu `denial`. Odpowiedź 428
+operacji agentowych (`/api/agents/...`) ma `denial` oraz pola
+`code`/`reason`/`requestId`/`approvalId`.
+
+#### Zatwierdzanie poza pasmem
+
+Przy `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` wywołanie, które wymaga zgody
+dla powodu `no_consent`, `expired` lub `params_mismatch`, nie kończy się od razu
+odmową ani MRTR. Zwraca `isError: true` z kodem `APPROVAL_PENDING` i
+identyfikatorem `oob_...` (w kopercie: `requestId` = `approvalId`, `status:
+"pending"`). Nic nie jest wykonywane. Żądanie jest zapisane w
+`$AGENT_ENV_HOME/consents/approvals.jsonl` (tylko identyfikatory, akcja,
+narzędzie, odcisk, profil, token, aktor i czasy — bez argumentów i treści).
+TTL ustawia `AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS` (domyślnie 900000 ms,
+zakres 1000–86400000 ms).
+
+Operator zatwierdza lub odrzuca żądanie istniejącym mechanizmem zgód:
+
+```sh
+# CLI (to samo --consent co dotychczas)
+npx tsx agent-env-mcp-server/src/index.ts --consent approve --id oob_... --by operator
+npx tsx agent-env-mcp-server/src/index.ts --consent reject --id oob_... --by operator --note "nie teraz"
+npx tsx agent-env-mcp-server/src/index.ts --consent list --all
+
+# API konsoli (admin dla decyzji, traces:read dla listy)
+curl -H "Authorization: Bearer $ADMIN" http://127.0.0.1:3000/api/consents/oob
+curl -X POST -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json'   -d '{"decision":"approved"}' http://127.0.0.1:3000/api/consents/oob/oob_.../decide
+```
+
+Te same decyzje można podjąć w konsoli w widoku `?view=consents`
+(„Zgody poza pasmem”): lista z filtrem statusu, liczbami, przełącznikiem
+„wszystkie”/„tylko oczekujące” i potwierdzanymi akcjami „Zatwierdź”/„Odrzuć”.
+Opis widoku, pól odczytu `enabled`/`statusCounts` i stanów jest w
+[`consents.md`](consents.md).
+
+Ponowienie tego samego wywołania z tym samym identyfikatorem w `_meta` (albo w
+nagłówku `X-MCP-Approval-Id`) wykonuje akcję dokładnie raz:
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "memory_delete",
+    "arguments": { "key": "notes/old" },
+    "_meta": {
+      "io.github.LukaszZAtos/agent-env/approvalId": "oob_..."
+    }
+  }
+}
+```
+
+Identyfikator jest związany z akcją, narzędziem, argumentami, profilem i
+tokenem (ten sam odcisk co MRTR). Zmiana któregokolwiek z nich daje
+`CONSENT_PARAMS_MISMATCH`; token B nie użyje zgody tokenu A. Po jednym
+wykonaniu identyfikator jest zużyty (`CONSENT_ALREADY_USED`). Odrzucenie daje
+`CONSENT_REJECTED`, wygaśnięcie `CONSENT_EXPIRED`, nieznany identyfikator
+`APPROVAL_NOT_FOUND`. Odrzucenie, wygaśnięcie i użycie nie wykonują akcji.
+Zgoda jednorazowa nie tworzy stałej zgody w `consents.jsonl`; kolejne wywołanie
+bez identyfikatora znów wraca jako `APPROVAL_PENDING`.
+
+Operacje REST `/api/agents/...` przechodzą tę samą bramkę zgód: przy włączonym
+przełączniku zwracają 428 z `APPROVAL_PENDING` i `oob_...`, a po zatwierdzeniu
+ponowienie z nagłówkiem `X-MCP-Approval-Id` (lub polem `approvalId` w ciele)
+przechodzi dalej. Akcje z `fourEyes`, `revoked` i tryb tylko do odczytu nie są
+`requestable` i zachowują dotychczasową odmowę. Przy wyłączonym przełączniku
+MRTR, stare kody i teksty działają bez zmian; nowa koperta jest tylko dodana.
 
 ## 33. Zadania długich narzędzi (rozszerzenie Tasks, rewizja 2026-07-28)
 
@@ -2753,7 +2930,7 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 | Ścieżka | Kod | Treść |
 | --- | --- | --- |
 | `/.well-known/oauth-protected-resource` | 200 | `resource` (`<base>/mcp`), `resource_name`, `authorization_servers` (`[<base>]`), `bearer_methods_supported` (`["header"]`), `scopes_supported` (`mcp:call`, `mcp:write`, `admin`), `oauth_supported` (`true`), `authentication`, `token_source` |
-| `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `registration_endpoint` (`<base>/oauth/register`), `client_id_metadata_document_supported` (`true` domyślnie, `false` po wyłączeniu CIMD), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
+| `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `registration_endpoint` (`<base>/oauth/register`), `client_id_metadata_document_supported` (`true` domyślnie, `false` po wyłączeniu CIMD), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`; po włączeniu ID-JAG dodatkowo `urn:ietf:params:oauth:grant-type:token-exchange` i `urn:ietf:params:oauth:grant-type:jwt-bearer`), `authorization_grant_profiles_supported` (`["urn:ietf:params:oauth:grant-profile:id-jag"]` tylko po włączeniu ID-JAG), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
 | `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth` |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
@@ -2793,6 +2970,40 @@ Serwer OAuth 2.1 działa w konsoli (`console/src/server/oauth.ts`, trasy w `cons
 
 Ta sama tabela, flaga `client_id_metadata_document_supported: true` i zasady CIMD są pokazane w karcie OAuth w sekcji `#start` strony produktu (R113) w sześciu językach; źródłem dla strony są ten dokument, `console/docs/hosts/README.md` i `console/CHANGELOG.md`.
 
+**Enterprise-Managed Authorization / ID-JAG (R115):** domyślnie wyłączona wymiana tokenu dla zaufanego IdP. Po ustawieniu `AGENT_ENV_OAUTH_IDJAG_ENABLED=1` endpoint `POST /token` przyjmuje `grant_type=urn:ietf:params:oauth:grant-type:token-exchange` z `subject_token` (ID-JAG) i `subject_token_type=urn:ietf:params:oauth:token-type:id-jag` oraz, zgodnie z profilem Enterprise-Managed Authorization, `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` z `assertion` (ID-JAG). Klient musi być zarejestrowany przez DCR albo mieć poprawny dokument CIMD w `client_id`; brak lub nieznany klient daje generyczne 400 `invalid_client`. `scope` w żądaniu może tylko zawęzić zakres z tokenu; `admin` nie jest mapowany. Nieznany `iss`, zły `aud`, wygasły token, `nbf`/`iat` z przyszłości, zły podpis, powtórzony `jti` albo zakres szerszy niż mapowanie dają generyczne 400 `invalid_grant` (brakujące lub błędne pola żądania: 400 `invalid_request`), bez adresów, issuerów i szczegółów wewnętrznych. Po wyłączeniu `AGENT_ENV_OAUTH_IDJAG_ENABLED=0` oba granty wracają do `unsupported_grant_type`, a metadane nie ogłaszają profilu ID-JAG.
+
+Walidacja ID-JAG: tylko JWT podpisane algorytmami asymetrycznymi `RS256` albo `ES256` (żadnego `none` ani `HS*`), `kid` musi wskazywać klucz z JWKS zaufanego issuera, `iss` musi być na liście `AGENT_ENV_OAUTH_IDJAG_ISSUERS`, `aud` musi zawierać oczekiwany audience (`AGENT_ENV_OAUTH_IDJAG_AUDIENCE`, domyślnie issuer zasobu, czyli `<base>`), `exp`/`nbf`/`iat` są sprawdzane z tolerancją `AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS`, a `jti` i `sub` są wymagane. JWKS jest pobierany wyłącznie z HTTPS (albo z `AGENT_ENV_OAUTH_IDJAG_JWKS_URL`, jednego adresu lub listy par `issuer=url`, a bez niego z `<issuer>/.well-known/jwks.json`) z tymi samymi twardymi regułami co CIMD: bez przekierowań, z przypiętym DNS i blokadą adresów prywatnych, loopback, link-local i metadanych chmury, timeoutem, limitem rozmiaru oraz cache w pamięci z TTL i limitem wpisów (LRU). `jti` jest jednorazowe w obrębie TTL tokenu: skrót `sha256(iss + jti)` trafia do `oauth-state.json` pod wspólną blokadą, więc dwie repliki nie przyjmą tego samego ID-JAG, a wpis wygasa razem z tokenem; kategoria ma limit 2000 wpisów i jest przycinana wraz z całym plikiem poniżej 1 MB.
+
+Zakresy z claimu `scope` (albo `scp`) są mapowane tylko na istniejące scope'y: `mcp:call`, `mcp:write`, istniejące scope'y konsoli (np. `memory:read`, `traces:read`, `skills:read`, `agents:read`) bezpośrednio albo z prefiksem `console:` (np. `console:traces:read`), a `console:*` obejmuje wszystkie scope'y konsoli poza MCP; `admin` jest odrzucany. Każdy nieznany zakres odrzuca cały token. Wydany token to zwykły rekord `TokenStore` (`aenv_...`, etykieta `idjag:<nazwa klienta>`) z zakresem będącym przecięciem mapowania i żądanego `scope`, widoczny w liście tokenów i unieważnialny przez `DELETE /api/tokens/:id`; jego TTL to minimum z `exp` ID-JAG i polityki serwera `AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS`. Odpowiedź token-exchange zawiera `issued_token_type: urn:ietf:params:oauth:token-type:access_token`, `access_token`, `token_type: Bearer`, `scope` i `expires_in`. Każda próba wymiany (także odrzucona) trafia do istniejącego trace jako zdarzenie `oauth_idjag` z `iss`, `sub`, skrótem `jti` (16 znaków hex), mapowanymi zakresami i wynikiem; token, podpis i sekrety nigdy nie trafiają do trace.
+
+| Zmienna ID-JAG | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_OAUTH_IDJAG_ENABLED` | `0` | Wyłącznik wymiany ID-JAG; `0`/`false`/`off` zostawia tylko `authorization_code` i `unsupported_grant_type` dla obu grantów ID-JAG. |
+| `AGENT_ENV_OAUTH_IDJAG_ISSUERS` | puste | Lista zaufanych issuerów ID-JAG (rozdzielana przecinkami lub spacjami); dokładne dopasowanie `iss`. |
+| `AGENT_ENV_OAUTH_IDJAG_AUDIENCE` | issuer zasobu (`<base>`) | Oczekiwany claim `aud`; puste oznacza issuer zasobu z metadanych. |
+| `AGENT_ENV_OAUTH_IDJAG_JWKS_URL` | puste (`<issuer>/.well-known/jwks.json`) | Adres JWKS (HTTPS) albo lista par `issuer=url`; pobierany z regułami SSRF jak CIMD. |
+| `AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS` | `30` | Tolerancja zegara dla `exp`/`nbf`/`iat` w sekundach (`0` wyłącza tolerancję). |
+| `AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS` | `3600` | Górny TTL wydanego tokenu z polityki serwera; `exp` ID-JAG zawsze może go tylko skrócić. |
+| `AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS` | `300000` | TTL cache JWKS w ms. |
+| `AGENT_ENV_OAUTH_IDJAG_CACHE_MAX_ENTRIES` | `20` | Maksymalna liczba wpisów JWKS w cache (LRU). |
+| `AGENT_ENV_OAUTH_IDJAG_TIMEOUT_MS` | `3000` | Limit czasu pobrania JWKS w ms. |
+| `AGENT_ENV_OAUTH_IDJAG_MAX_BYTES` | `65536` | Maksymalny rozmiar dokumentu JWKS w bajtach. |
+| `AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP` | `0` | Tylko do testów: pozwala pobierać JWKS po `http://` (produkcja wymaga HTTPS). |
+| `AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE` | `0` | Tylko do testów: pozwala łączyć się z loopback i siecią prywatną; link-local, metadane chmury i przekierowania zostają zablokowane. |
+
+Metadane `/.well-known/oauth-authorization-server` ogłaszają profil ID-JAG tylko wtedy, gdy `AGENT_ENV_OAUTH_IDJAG_ENABLED=1`: `grant_types_supported` zawiera wtedy `authorization_code`, `urn:ietf:params:oauth:grant-type:token-exchange` i `urn:ietf:params:oauth:grant-type:jwt-bearer`, a `authorization_grant_profiles_supported` zawiera `urn:ietf:params:oauth:grant-profile:id-jag`. Nagłówek i tabela zmiennych są pokryte testami w `console/tests/oauth-discovery.test.ts` (bez nowej suity, nadal 88 suit); CIMD i DCR pozostają bez zmian i działają równolegle.
+
+**DPoP dla tokenów ID-JAG (R122):** opcjonalne wiązanie tokenu z kluczem klienta (RFC 9449), domyślnie wyłączone (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). Przy `0` zachowanie i metadane są bez zmian, a nagłówek `DPoP` jest ignorowany. Po włączeniu `POST /token` dla ID-JAG przyjmuje nagłówek `DPoP` z proof JWT (`typ: dpop+jwt`, tylko `ES256`, `RS256`, `PS256`, `EdDSA` — bez `none` i `HS*`) i wiąże wydany token z odciskiem `jkt` klucza z nagłówka `jwk` (RFC 7638 SHA-256, odpowiednik `cnf.jkt`); odpowiedź ma `token_type: "DPoP"`. Proof jest sprawdzany pod kątem podpisu, `htm` = metoda, `htu` = pełny URL `/token` bez query i fragmentu, `iat` w oknie tolerancji oraz jednorazowego `jti` w tym samym mechanizmie replay i pliku `oauth-state.json` co ID-JAG (osobna kategoria `dpopReplay`, TTL, limit 2000 wpisów); `nonce` nie jest wymagane. Błędny, wygasły lub powtórzony proof daje 400 `invalid_dpop_proof` z bezpiecznym opisem. Gdy `AGENT_ENV_OAUTH_DPOP_REQUIRED=0` (domyślnie) brak nagłówka `DPoP` nadal wydaje zwykły token Bearer; `1` wymaga proof przy wymianie ID-JAG. Dla tokenu z `dpopJkt` (ID-JAG, rola inna niż `admin`) wywołania MCP (`/mcp`, `/api/mcp/elevate`) i API konsoli wymagają nagłówka `DPoP` z proof podpisanym tym samym kluczem, zawierającym `ath` = base64url SHA-256 tokenu, `htm` i `htu` żądania; brak proof lub niezgodny klucz daje 401 z `WWW-Authenticate: DPoP` i kodem `invalid_token`, a zły podpis, metoda/URL, `ath`, wygaśnięcie lub powtórzony `jti` — 401 `invalid_dpop_proof`. Tokeny Bearer z DCR, CIMD, ID-JAG bez DPoP i admin działają bez zmian, a rewokacja tokenu działa jak dotąd. Każda walidacja DPoP zapisuje zdarzenie `oauth_dpop` w trace z 16-znakowym skrótem `jkt`, wynikiem i powodem, bez tokenu, proof i sekretów. Po włączeniu metadane AS ogłaszają `dpop_signing_alg_values_supported: ["ES256", "RS256", "PS256", "EdDSA"]`; po wyłączeniu ten klucz znika. RAR/`authorization_details` nie jest częścią tej rundy.
+
+| Zmienna DPoP | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_OAUTH_DPOP_ENABLED` | `0` | Wyłącznik DPoP dla ID-JAG; `0`/`false`/`off` ignoruje nagłówek `DPoP`, wydaje Bearer i nie ogłasza metadanych DPoP. |
+| `AGENT_ENV_OAUTH_DPOP_REQUIRED` | `0` | Gdy DPoP włączone: `1` wymaga poprawnego proof przy wymianie ID-JAG; `0` pozwala nadal wydać Bearer bez nagłówka `DPoP`. |
+| `AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS` | `300` | Maksymalny wiek `iat` proof w sekundach (1–86400). |
+| `AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS` | `30` | Tolerancja przyszłego `iat` w sekundach (0–3600). |
+| `AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS` | `300` | Jak długo `jti` proof zostaje w cache replay (1–86400). |
+| `AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES` | `4096` | Maksymalny rozmiar publicznego `jwk` w nagłówku proof w bajtach (128–65536). |
+
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 
 **401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource"` (ten sam nagłówek jest na `/api/mcp/elevate`). Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://mcp.zielu.uk/...`.
@@ -2811,6 +3022,18 @@ npx tsx scripts/i18n-widths.mts
 AXE_THEME=all npx tsx scripts/axe-scan.mts
 npx tsx scripts/ui-density.mts
 ```
+
+### Odmowy autoryzacji i zgody poza pasmem (R114)
+
+Błędy tokenu i zakresu na `/mcp` oraz w REST mają stabilną kopertę
+`authorizationDenial` (kody `AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`,
+`AUTH_SCOPE_REQUIRED`, `MCP_SCOPE_ELEVATION_REQUIRED`) z listą wymaganych
+zakresów i bezpieczną remediacją, bez tokenów i ścieżek. Zgody na akcje
+nieodwracalne można zatwierdzać poza pasmem (`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1`)
+przez CLI `--consent approve|reject` albo API `/api/consents/oob`; szczegóły,
+kody i tabelę mapowania opisuje sekcja 32 („Strukturalne odmowy autoryzacji i
+zatwierdzanie poza pasmem (R114)”), a widok konsoli `?view=consents` opisuje
+[`consents.md`](consents.md).
 
 ## 39. Wzór opisu narzędzia (R2)
 
@@ -3174,3 +3397,73 @@ Skrót `Ctrl+K` (na Macu `Cmd+K`) otwiera jedno okno wyszukiwania nad całą kon
 - **Napisy.** Wszystkie nowe klucze `palette.*` są w sześciu katalogach (`i18n-base.json` i `part-99-palette.json` dla DE, ES, UK, FR); `i18n-build` raportuje 6 306 kluczy i 0 luk.
 - **Testy i zrzuty.** `console/tests/command-palette.test.ts` sprawdza skrót `Ctrl+K`/`Cmd+K`, `Escape`, grupowanie i filtrowanie tras oraz narzędzi, wybór strzałkami i `Enter` (trasa, narzędzie, wywołanie — właściwy adres i identyfikator), brak trafień z dwiema podpowiedziami oraz powrót fokusa. Zrzuty okna z wynikami (EN, 1440 px i PL, 375 px) są publikowane jako artefakt CI w `docs/proof-i18n/shots/` (katalog generowany, poza repozytorium).
 
+
+## 47. Rate limiting wywołań narzędzi (R125, L2)
+
+`tools/call` ma limiter token bucket w pamięci procesu: osobny koszyk na token
+(globalny limit wywołań) i osobny na parę `(token, narzędzie)`. Klucz zawiera
+id tokenu albo skrót poświadczenia — nigdy surowy token. Limiter działa przed
+`readOnly`, autoryzacją i preflightem płatnych wywołań, więc odmowa nie uruchamia
+handlera, nic nie zapisuje i nie zużywa budżetu płatnego wywołania. `tools/list`
+i `resources/read` nie przechodzą przez ten limiter. Limity OAuth, feedbacku i
+eventów zostają bez zmian.
+
+### Zmienne środowiskowe
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED` | `1` | Włącznik limitera `tools/call`; `0`, `false`, `off` albo `no` wyłącza go całkowicie. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_BURST` | `600` | Maksymalny rozmiar koszyka (burst) dla tokenu i dla pary `(token, narzędzie)`. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE` | `1200` | Uzupełnianie koszyka tokenu: wywołania na minutę. |
+| `AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE` | `300` | Uzupełnianie koszyka pary `(token, narzędzie)`: wywołania na minutę. |
+
+Pojemność koszyka to `min(BURST, rate)` dla danego koszyka, więc niski limit na
+minutę nie jest obchodzony dużym burstem. Niepoprawne lub niedodatnie wartości
+wracają do domyślnych. Koszyki są ulotne (stan w pamięci procesu): wpis
+bezczynny dłużej niż 10 minut jest usuwany przy sprawdzeniu, a mapa ma twardy
+limit 10 000 wpisów (najstarsze są usuwane). Restart procesu zeruje liczniki.
+
+### Zachowanie po przekroczeniu
+
+- Odpowiedź HTTP ma status `429` i nagłówek `Retry-After` z liczbą całkowitą
+  sekund (`>= 1`) wyliczoną z czasu do uzupełnienia brakującego żetonu.
+- Wynik narzędzia ma `isError: true` i kopertę odmowy R114: `code:
+  "RATE_LIMITED"`, `reason: "rate_limited"`, `retryable: true`, `requestable:
+  false`, `approvable: false`, `retryAfterMs` i `retryAfterSeconds`. Ta sama
+  koperta jest w `structuredContent` i w `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`;
+  tekst wyniku ma `code: "RATE_LIMITED"`.
+- Odmowa nie zużywa żetonu z koszyka, nie uruchamia handlera i nie tworzy
+  pokwitowania płatnego wywołania. Komunikat nie zawiera surowego tokenu ani
+  listy dozwolonych wartości.
+
+Przykład nagłówków i fragmentu odpowiedzi:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 60
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":125,"result":{"isError":true,"structuredContent":{"version":1,"code":"RATE_LIMITED","reason":"rate_limited","retryable":true,"retryAfterMs":60000,"retryAfterSeconds":60}}}
+```
+
+### Audyt bez sekretów
+
+Każda odmowa dopisuje zdarzenie do `TraceStore` (`kind: "tool"`, `tool`,
+`status: "error"`, `error: "RATE_LIMITED"`) z `meta.rateLimit` zawierającym
+`result: "denied"`, `tool`, `tokenRef` (id tokenu albo skrót `tok_…`),
+`retryAfterMs`, `retryAfterSeconds` i `scope` (`token` albo `tool`). Argumenty,
+token i sekrety nie trafiają do zdarzenia. Strukturalny log na stderr ma
+poziom `warning` i również tylko `tokenRef`, narzędzie oraz wynik.
+
+### Testy
+
+- Jednostkowy test limitera (czas podstawiony): granica, odmowa bez zużycia,
+  `Retry-After`, osobne koszyki tokenów i narzędzi, TTL/sprzątanie, limit
+  rozmiaru i wyłącznik.
+- Test HTTP w `console/tests/execution-security.test.ts`: `429` +
+  `Retry-After`, koperta `RATE_LIMITED` w `structuredContent`/`_meta`, osobne
+  koszyki dla tokenów i narzędzi, `tools/list` i `resources/read` bez limitu,
+  audyt w trace i wyłącznik.
+- Test płatnego wywołania w `console/tests/token-budget.test.ts`: wywołanie
+  odrzucone przez limiter nie tworzy pokwitowania i nie zapisuje danych, więc
+  budżet płatny zostaje bez zmian.

@@ -5,22 +5,30 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG).   It also captures the five new views (quality, learning, search,
-  feedback and discovery) in the default phosphor theme and all six languages.
-  That is 174 captures and 348 WebP files at 640 and 1280 pixels. The discovery
-  captures open the real ?view=discovery route from GET /api/discovery and check
-  the card name, card version 0.1.72, catalog specVersion 0.9, remotes, Skills/Tasks/Events
-  extensions, feedback media type, ETag/304/406 probes and the raw JSON copy
-  control. WebP quality is 32 so the 29-shot lazy set stays under 1.8 MB per
-  language after adding the discovery pair. The temporary AGENT_ENV_HOME holds
+  PNG). It also captures the seven new views (quality, learning, search,
+  feedback, feedbackReview, discovery and deliveries) in the default phosphor
+  theme and all six languages. That is 186 captures and 372 WebP files at 640
+  and 1280 pixels. The discovery captures open the real ?view=discovery route
+  from GET /api/discovery and check the card name, card version 0.1.72, catalog
+  specVersion 0.9, remotes, Skills/Tasks/Events extensions, feedback media type,
+  ETag/304/406 probes and the raw JSON copy control. The deliveries captures
+  seed the R109 webhook log in the temporary AGENT_ENV_HOME, open the real
+  ?view=deliveries route from GET /api/events/deliveries and check the summary,
+  byResult, filters, table, replay badge and privacy markers. The feedbackReview
+  captures open ?view=feedback with the R117 review statuses, suspicious marker,
+  status counts, review actions and quarantine dialog check. WebP quality is 32
+  so the 31-shot lazy set stays under 1.8 MB per language after adding the new
+  feedback review pair. The
+  temporary AGENT_ENV_HOME holds
   a usage-learning.json seed with transitions, hint statistics and failure
   counters so the learning route shows the next-tool hint and failed-calls
   sections from the real server API; those captures scroll to the live section
   so both sections are visible in the 1440x900 viewport. The search captures
   fill the query field with a localized example and wait for real scored hits
-  from the live tool catalog. The feedback captures seed feedback.jsonl in the
-  temporary home, open the real ?view=feedback route from GET /api/feedback and
-  apply the type=bug and range=week filters through the UI.
+  from the live tool catalog. The feedback captures seed feedback.jsonl in
+  the temporary home, open the real ?view=feedback route from GET /api/feedback and
+  apply the type=bug and range=week filters through the UI. A second feedback
+  tile (feedbackReview) shows the review statuses, status counts and actions.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -64,7 +72,7 @@ const WEBP_QUALITY = 32
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'feedbackReview', 'discovery', 'deliveries']
 const NEW_VIEW_THEME = 'phosphor'
 const NEW_VIEW_QUERIES = {
   pl: 'zapisz notatkę w pamięci',
@@ -147,7 +155,9 @@ const ROUTE_ALT = {
     learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
     search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
     feedback: 'widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback',
+    feedbackReview: 'widok Feedbacku agentów z prawdziwego GET /api/feedback: statusy new, reviewed i quarantined (Nowy, Sprawdzony, W kwarantannie), znacznik suspicious, akcje Oznacz jako sprawdzony, Przenieś do kwarantanny i Przywróć jako nowy przez POST /api/feedback/:id/review, dialog potwierdzenia kwarantanny, filtr statusu z liczbą wpisów w każdym statusie z statusCounts przed filtrem statusu, jeden komunikat aria-live i czytelny błąd 401/403 bez traces:write',
     discovery: 'widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem',
+    deliveries: 'widok Dostarczeń zdarzeń z lokalnego GET /api/events/deliveries: podsumowanie prób, dostarczonych i nieudanych z rozkładem byResult dla przefiltrowanego zbioru przed limitem, filtry wyniku i subskrypcji, limit i paginacja kursorami, lista bez treści, adresów URL, nagłówków i sekretów oraz wiersz ręcznego replay z nowym webhook-id msg_replay_… i replay: true',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -157,7 +167,9 @@ const ROUTE_ALT = {
     learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
     search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
     feedback: 'the Agent feedback view with type, tool and time-range filters, an active type filter and counters from GET /api/feedback',
+    feedbackReview: 'the Agent feedback review view from the real GET /api/feedback: review status new, reviewed and quarantined labels, a suspicious marker, Mark as reviewed, Move to quarantine and Restore as new through POST /api/feedback/:id/review, a quarantine confirmation dialog, a status filter with counts per status from statusCounts before the status filter, one aria-live notice and a readable 401/403 error without traces:write',
     discovery: 'the Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy',
+    deliveries: 'the Event deliveries view from the local GET /api/events/deliveries: attempts, delivered and failed summary with the byResult breakdown for the filtered set before the limit, outcome and subscription filters, limit and cursor pagination, a list without content, URLs, headers or secrets, and a manual replay row with a new msg_replay_… webhook-id and replay: true',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
@@ -167,7 +179,9 @@ const ROUTE_ALT = {
     learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
     search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
     feedback: 'die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback',
+    feedbackReview: 'die Ansicht Agenten-Feedback aus dem echten GET /api/feedback: Prüfstatus new, reviewed und quarantined, eine suspicious-Markierung, Als geprüft markieren, In Quarantäne verschieben und Als neu wiederherstellen über POST /api/feedback/:id/review, ein Quarantäne-Bestätigungsdialog, ein Statusfilter mit Zahlen je Status aus statusCounts vor dem Statusfilter, eine aria-live-Meldung und ein lesbarer 401/403-Fehler ohne traces:write',
     discovery: 'die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren',
+    deliveries: 'die Ansicht Ereigniszustellungen aus dem lokalen GET /api/events/deliveries: Zusammenfassung der Versuche, zugestellten und fehlgeschlagenen mit der byResult-Verteilung für die gefilterte Menge vor dem Limit, Filter für Ergebnis und Abonnement, Limit und Cursor-Paginierung, eine Liste ohne Inhalt, URLs, Header oder Geheimnisse sowie eine manuelle Wiederholungszeile mit neuer webhook-id msg_replay_… und replay: true',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
@@ -177,7 +191,9 @@ const ROUTE_ALT = {
     learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
     search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
     feedback: 'la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback',
+    feedbackReview: 'la vista Feedback de agentes del GET /api/feedback real: estados de revisión new, reviewed y quarantined, una marca suspicious, Marcar como revisado, Mover a cuarentena y Restaurar como nuevo mediante POST /api/feedback/:id/review, un diálogo de confirmación de cuarentena, un filtro de estado con recuentos por estado de statusCounts antes del filtro de estado, un aviso aria-live y un error legible 401/403 sin traces:write',
     discovery: 'la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia',
+    deliveries: 'la vista Entregas de eventos del GET /api/events/deliveries local: resumen de intentos, entregados y fallidos con el desglose byResult para el conjunto filtrado antes del límite, filtros de resultado y suscripción, límite y paginación por cursor, una lista sin contenido, URL, cabeceras ni secretos, y una fila de repetición manual con nuevo webhook-id msg_replay_… y replay: true',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
@@ -187,7 +203,9 @@ const ROUTE_ALT = {
     learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
     search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
     feedback: 'la vue Retours des agents avec filtres de type, d’outil et de période, un filtre de type actif et les compteurs de GET /api/feedback',
+    feedbackReview: 'la vue Feedback des agents du vrai GET /api/feedback : statuts de révision new, reviewed et quarantined, un marqueur suspicious, Marquer comme vérifié, Mettre en quarantaine et Rétablir comme nouveau via POST /api/feedback/:id/review, une boîte de dialogue de confirmation de quarantaine, un filtre de statut avec les nombres par statut de statusCounts avant le filtre de statut, une annonce aria-live et une erreur lisible 401/403 sans traces:write',
     discovery: 'la vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie',
+    deliveries: 'la vue Livraisons d’événements du GET /api/events/deliveries local : résumé des tentatives, livrées et échouées avec la répartition byResult pour l’ensemble filtré avant la limite, filtres de résultat et d’abonnement, limite et pagination par curseur, une liste sans contenu, URL, en-têtes ni secrets, et une ligne de rejeu manuel avec un nouvel webhook-id msg_replay_… et replay: true',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
@@ -197,7 +215,9 @@ const ROUTE_ALT = {
     learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
     search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
     feedback: 'вигляд «Відгуки агентів» із фільтрами типу, інструмента й діапазону часу, активним фільтром типу та лічильниками з GET /api/feedback',
+    feedbackReview: 'вигляд «Фідбек агентів» із реального GET /api/feedback: статуси перегляду new, reviewed і quarantined, позначка suspicious, дії «Позначити як перевірений», «Перемістити в карантин» і «Відновити як новий» через POST /api/feedback/:id/review, діалог підтвердження карантину, фільтр статусу з лічильниками statusCounts перед фільтром статусу, одне повідомлення aria-live і зрозуміла помилка 401/403 без traces:write',
     discovery: 'вигляд «Картка сервера й каталог» із реального GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, версія картки 0.1.72, specVersion каталогу 0.9, remotes, розширення Навички, Завдання й Події, тип медіа точки відгуків application/json, перевірки ETag/304/406 і сирий JSON із копіюванням',
+    deliveries: 'вигляд «Доставки подій» із локального GET /api/events/deliveries: підсумок спроб, доставлених і невдалих із розподілом byResult для відфільтрованого набору до ліміту, фільтри результату й підписки, ліміт і курсорна пагінація, список без вмісту, URL-адрес, заголовків і секретів та рядок ручного повтору з новим webhook-id msg_replay_… і replay: true',
   },
 }
 
@@ -223,6 +243,7 @@ const NAV_KEYS = [
   'navShort.search',
   'navShort.feedback',
   'navShort.discovery',
+  'navShort.deliveries',
 ]
 const ROUTE_UI = {
   overview: {
@@ -293,6 +314,41 @@ const ROUTE_UI = {
     filter: { type: 'bug', range: 'week' },
     expectFiltered: 3,
   },
+  feedbackReview: {
+    heading: 'feedback.title',
+    columns: [],
+    navId: 'feedback',
+    view: 'feedback',
+    labels: [
+      'feedback.title',
+      'feedback.filters.title',
+      'feedback.filters.status',
+      'feedback.filters.allStatuses',
+      'feedback.filters.type',
+      'feedback.status.new',
+      'feedback.status.reviewed',
+      'feedback.status.quarantined',
+      'feedback.counts.byStatus',
+      'feedback.badge.suspicious',
+      'feedback.list.title',
+      'feedback.note',
+      'feedback.review.actionsLabel',
+      'feedback.review.markReviewed',
+      'feedback.review.quarantine',
+      'feedback.review.restoreNew',
+      'feedback.review.aria.quarantine',
+      'feedback.review.quarantineTitle',
+      'feedback.review.quarantineDescription',
+      'feedback.review.cancel',
+      'feedback.review.confirmQuarantine',
+      'feedback.filteredEmpty.title',
+      'feedback.filters.clear',
+    ],
+    expectRows: 4,
+    expectStatusCounts: [2, 1, 1],
+    emptyScopeCounts: [1, 0, 0],
+    dialogLang: 'pl',
+  },
   discovery: {
     heading: 'discovery.title',
     columns: [],
@@ -315,6 +371,34 @@ const ROUTE_UI = {
         'io.modelcontextprotocol/events',
       ],
       probePaths: ['/server-card', '/.well-known/ai-catalog.json', '/.well-known/agent-feedback'],
+    },
+  },
+  deliveries: {
+    heading: 'deliveries.title',
+    columns: [],
+    labels: [
+      'deliveries.filters.title',
+      'deliveries.filters.outcome',
+      'deliveries.filters.subscription',
+      'deliveries.filters.limit',
+      'deliveries.summary.title',
+      'deliveries.summary.scope',
+      'deliveries.summary.attempts',
+      'deliveries.summary.delivered',
+      'deliveries.summary.failed',
+      'deliveries.summary.byResult',
+      'deliveries.outcome.delivered',
+      'deliveries.list.title',
+      'deliveries.note',
+      'deliveries.replay.button',
+      'deliveries.row.replayBadge',
+    ],
+    expect: {
+      attempts: 4,
+      delivered: 2,
+      failed: 2,
+      rows: 4,
+      replayWebhookId: 'msg_replay_wsub_second_4_15348529',
     },
   },
 }
@@ -437,7 +521,7 @@ async function main() {
   for (const lang of LANGS) catalogs[lang] = await readConsoleCatalog(lang)
   /* A few valid translations have the same spelling as Polish (German "Typ");
      only those exact key/language pairs may match the Polish catalogue. */
-  const SAME_AS_POLISH_OK = new Set(['de:feedback.filters.type'])
+  const SAME_AS_POLISH_OK = new Set(['de:feedback.filters.type', 'en:deliveries.table.id'])
   for (const lang of LANGS) {
     if (lang === 'pl') continue
     for (const key of UI_CATALOG_KEYS) {
@@ -525,15 +609,17 @@ async function main() {
   }
   await writeFile(join(home, 'usage-learning.json'), `${JSON.stringify(usageSeed, null, 2)}\n`)
   /* Seed feedback.jsonl in the temporary home so ?view=feedback shows real
-     GET /api/feedback data. The type=bug + range=week filter in the capture
+     GET /api/feedback data. The type=bug + range=week filter in the R98 capture
      matches exactly three bug reports from the last seven days; one older bug
-     and four other report types stay outside that filter. */
+     and six other report types stay outside that filter. The R126 feedbackReview
+     capture adds type=bug with range=all: four bug reports cover all three
+     review statuses (new 2, reviewed 1, quarantined 1) and one suspicious flag. */
   const ago = (ms) => new Date(seedAt.getTime() - ms).toISOString()
   const feedbackSeed = [
-    { id: 'fb_gallery_01', ts: ago(20 * 60_000), type: 'bug', message: 'tool_search ranked an unrelated calendar tool first for a memory question. The memory tool matched only after scrolling.', tool: 'tool_search', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
-    { id: 'fb_gallery_02', ts: ago(3 * 3600_000), type: 'bug', message: 'fs_read returned a cut file without a warning; the complete text should be kept or linked.', tool: 'fs_read', agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
-    { id: 'fb_gallery_03', ts: ago(2 * 24 * 3600_000), type: 'bug', message: 'code_mode_exec lost the last lines of stdout when the output was long.', tool: 'code_mode_exec', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
-    { id: 'fb_gallery_04', ts: ago(12 * 24 * 3600_000), type: 'bug', message: 'An older report outside the last seven days.', tool: 'http_request', agent: 'gallery-agent-b', sessionId: 'gallery-session-4' },
+    { id: 'fb_gallery_01', ts: ago(20 * 60_000), type: 'bug', message: 'tool_search ranked an unrelated calendar tool first for a memory question. The memory tool matched only after scrolling.', tool: 'tool_search', reviewStatus: 'new', suspicious: true, agent: 'gallery-agent-a', sessionId: 'gallery-session-1', _meta: { secret: 'META_SECRET_VALUE' }, _untrustedContent: { raw: 'ENVELOPE_SECRET_VALUE' }, extraSecret: 'EXTRA_SECRET_VALUE' },
+    { id: 'fb_gallery_02', ts: ago(3 * 3600_000), type: 'bug', message: 'fs_read returned a cut file without a warning; the complete text should be kept or linked.', tool: 'fs_read', reviewStatus: 'new', suspicious: false, agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
+    { id: 'fb_gallery_03', ts: ago(2 * 24 * 3600_000), type: 'bug', message: 'code_mode_exec lost the last lines of stdout when the output was long.', tool: 'code_mode_exec', reviewStatus: 'reviewed', suspicious: false, reviewedAt: ago(1 * 24 * 3600_000), reviewedBy: 'gallery-reviewer-secret', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
+    { id: 'fb_gallery_04', ts: ago(12 * 24 * 3600_000), type: 'bug', message: 'An older report outside the last seven days.', tool: 'http_request', reviewStatus: 'quarantined', suspicious: false, reviewedAt: ago(10 * 24 * 3600_000), reviewedBy: 'gallery-reviewer-secret', agent: 'gallery-agent-b', sessionId: 'gallery-session-4' },
     { id: 'fb_gallery_05', ts: ago(5 * 3600_000), type: 'missing_capability', message: 'Looking for a prompt-template library; no matching tool exists in the catalog.', tool: 'memory_get', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
     { id: 'fb_gallery_06', ts: ago(1 * 24 * 3600_000), type: 'unclear_documentation', message: 'The digest mismatch error does not explain how to refresh the manifest.', tool: 'skills/get', agent: 'gallery-agent-c', sessionId: 'gallery-session-5' },
     { id: 'fb_gallery_07', ts: ago(4 * 3600_000), type: 'unexpected_response', message: 'web_fetch returned HTML where the page title was expected.', tool: 'web_fetch', agent: 'gallery-agent-c', sessionId: 'gallery-session-6' },
@@ -557,11 +643,89 @@ async function main() {
         AGENT_ENV_HOME: home,
         AGENT_ENV_UI_TOKEN: token,
         AGENT_ENV_DEMO: '1',
+        AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     server.stderr.on('data', (chunk) => process.stderr.write(`[console] ${chunk}`))
     await waitForServer(base)
+    // Seed the R109 delivery log through a real admin token so the deliveries
+    // view reads real GET /api/events/deliveries data in every capture.
+    const tokenResponse = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: 'gallery-deliveries', role: 'admin' }),
+    })
+    if (!tokenResponse.ok) {
+      throw new Error(`could not create the gallery delivery token: HTTP ${tokenResponse.status}`)
+    }
+    const tokenBody = await tokenResponse.json()
+    const ownerId = tokenBody?.record?.id
+    if (typeof ownerId !== 'string' || !ownerId) throw new Error('gallery delivery token has no id')
+    const eventsDir = join(home, 'events')
+    await mkdir(eventsDir, { recursive: true })
+    const deliveryNow = Date.now()
+    const deliveryIso = (offsetMs) => new Date(deliveryNow - offsetMs).toISOString()
+    const deliveryExpires = new Date(deliveryNow + 24 * 3600_000).toISOString()
+    const deliveryCursor = Buffer.from(JSON.stringify({ v: 1, seq: 0 }), 'utf8').toString('base64url')
+    const subscription = (id, name, url) => ({
+      id,
+      ownerId,
+      operator: true,
+      name,
+      url,
+      arguments: {},
+      createdAt: deliveryIso(6 * 3600_000),
+      expiresAt: deliveryExpires,
+      secretDigest: 'a'.repeat(64),
+      cursor: deliveryCursor,
+      lastAttemptAt: null,
+      lastDeliveredAt: null,
+      lastStatus: null,
+      lastError: null,
+    })
+    await writeFile(
+      join(eventsDir, 'webhooks.json'),
+      `${JSON.stringify({
+        version: 1,
+        subscriptions: [
+          subscription('wsub_demo', 'feedback.created', 'https://hook.example/SECRET_URL?token=WEBHOOK_SECRET'),
+          subscription('wsub_second', 'task.finished', 'https://hook.example/second'),
+        ],
+      }, null, 2)}\n`,
+    )
+    const delivery = (seq, subscriptionId, eventId, eventSeq, webhookId, attempt, replay, timestamp, durationMs, outcome, httpStatus) => ({
+      id: `wdel_${seq}_gallery`,
+      seq,
+      subscriptionId,
+      ownerId,
+      eventId,
+      eventSeq,
+      webhookId,
+      attempt,
+      replay,
+      timestamp,
+      durationMs,
+      outcome,
+      httpStatus,
+      error: null,
+      url: 'https://hook.example/SECRET_URL',
+      headers: { Authorization: 'Bearer HEADER_SECRET' },
+      content: 'EVENT_BODY_SECRET',
+    })
+    await writeFile(
+      join(eventsDir, 'webhook-deliveries.json'),
+      `${JSON.stringify({
+        version: 1,
+        nextSeq: 5,
+        entries: [
+          delivery(1, 'wsub_demo', 'evt_1', 1, 'msg_wsub_demo_1', 1, false, deliveryIso(4 * 3600_000), 18, 'delivered', 200),
+          delivery(2, 'wsub_demo', 'evt_2', 2, 'msg_wsub_demo_2', 2, false, deliveryIso(3 * 3600_000), 120, 'http_error', 500),
+          delivery(3, 'wsub_second', 'evt_3', 3, 'msg_wsub_second_3', 2, false, deliveryIso(1 * 3600_000), 5000, 'timeout', null),
+          delivery(4, 'wsub_second', 'evt_4', 4, 'msg_replay_wsub_second_4_15348529', 1, true, deliveryIso(30 * 60_000), 21, 'delivered', 200),
+        ],
+      }, null, 2)}\n`,
+    )
     console.log(`capture-console-gallery: console ${version} on ${base}`)
 
     browser = await chromium.launch({
@@ -611,10 +775,12 @@ async function main() {
     async function captureRoute(lang, catalog, theme, route, sink) {
       const themeLabel = catalog[`theme.${theme}.name`]
       const ui = ROUTE_UI[route]
+      const navId = ui.navId ?? route
+      const expectedView = ui.view ?? route
       const expectedHeading = catalog[ui.heading]
       const expectedColumns = ui.columns.map((key) => catalog[key])
       const expectedSections = (ui.sections ?? []).map((key) => catalog[key])
-      await page.locator(`[data-nav-id="${route}"]`).first().click()
+      await page.locator(`[data-nav-id="${navId}"]`).first().click()
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.waitForFunction(
         ({ id, language, heading, columns }) => {
@@ -629,7 +795,7 @@ async function main() {
           if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
           return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
         },
-        { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
+        { id: navId, language: lang, heading: expectedHeading, columns: expectedColumns },
         { timeout: 30_000 },
       )
       if (route === 'quality') {
@@ -724,6 +890,170 @@ async function main() {
           throw new Error(`${lang}/${route}: filtered counters do not match the seeded GET /api/feedback data: ${JSON.stringify(counters)}`)
         }
       }
+      if (route === 'feedbackReview') {
+        const label = (key) => catalog[key]
+        const labels = Object.fromEntries(ui.labels.map((key) => [key, catalog[key]]))
+        const statusLabels = [
+          label('feedback.status.new'),
+          label('feedback.status.reviewed'),
+          label('feedback.status.quarantined'),
+        ]
+        await page.locator('#feedback-filter-type').waitFor({ state: 'visible', timeout: 30_000 })
+        await page.locator('#feedback-filter-type').selectOption('bug')
+        await page.locator('#feedback-filter-range').selectOption('all')
+        const readStatusCounts = () =>
+          page.evaluate(() => {
+            const group = document.querySelector('[aria-labelledby="feedback-status-counts-heading"]')
+            return [...(group?.querySelectorAll('ul li') ?? [])].map((li) => {
+              const spans = [...li.querySelectorAll('span')]
+              return [spans[0]?.textContent?.trim() ?? '', spans[spans.length - 1]?.textContent?.trim() ?? '']
+            })
+          })
+        await page.waitForFunction(
+          ({ expectedStatuses, expectedRows, suspiciousLabel, allStatusesLabel }) => {
+            const url = new URL(location.href)
+            if (url.searchParams.get('view') !== 'feedback' || url.searchParams.get('type') !== 'bug') return false
+            const rows = [...document.querySelectorAll('main ol li')]
+            if (rows.length !== expectedRows) return false
+            const text = document.querySelector('main')?.textContent ?? ''
+            if (!expectedStatuses.every((status) => text.includes(status))) return false
+            if (rows.filter((row) => (row.textContent ?? '').includes(suspiciousLabel)).length !== 1) return false
+            const group = document.querySelector('[aria-labelledby="feedback-status-counts-heading"]')
+            if (!group || group.querySelectorAll('ul li').length !== 3) return false
+            const statusOptions = [...document.querySelectorAll('#feedback-filter-status option')].map((option) => (option.textContent ?? '').trim())
+            if (!statusOptions.includes(allStatusesLabel)) return false
+            if (!expectedStatuses.every((status) => statusOptions.includes(status))) return false
+            const live = document.querySelectorAll('[aria-live]')
+            return live.length === 1 && live[0].getAttribute('aria-live') === 'polite'
+          },
+          {
+            expectedStatuses: statusLabels,
+            expectedRows: ui.expectRows,
+            suspiciousLabel: label('feedback.badge.suspicious'),
+            allStatusesLabel: label('feedback.filters.allStatuses'),
+          },
+          { timeout: 30_000 },
+        )
+        const counts = await readStatusCounts()
+        if (
+          JSON.stringify(counts.map(([status]) => status)) !== JSON.stringify(statusLabels) ||
+          JSON.stringify(counts.map(([, value]) => value)) !== JSON.stringify(ui.expectStatusCounts.map(String))
+        ) {
+          throw new Error(`${lang}/${route}: status counts are ${JSON.stringify(counts)}`)
+        }
+        const rowState = await page.evaluate(
+          ({ statuses, suspiciousLabel }) => {
+            const rows = [...document.querySelectorAll('main ol li')]
+            return {
+              rows: rows.length,
+              byStatus: statuses.map((status) => rows.filter((row) => (row.textContent ?? '').includes(status)).length),
+              suspicious: rows.filter((row) => (row.textContent ?? '').includes(suspiciousLabel)).length,
+              leaks: ['gallery-agent-a', 'gallery-session-1', 'gallery-reviewer-secret', 'EXTRA_SECRET_VALUE', 'META_SECRET_VALUE', 'ENVELOPE_SECRET_VALUE', '_untrustedContent', 'dataOnly', '_meta', 'reviewedBy'].filter((marker) =>
+                (document.querySelector('main')?.innerText ?? '').includes(marker),
+              ),
+            }
+          },
+          { statuses: statusLabels, suspiciousLabel: label('feedback.badge.suspicious') },
+        )
+        if (rowState.byStatus.some((count) => count === 0)) {
+          throw new Error(`${lang}/${route}: a review status label is missing from the list rows: ${JSON.stringify(rowState)}`)
+        }
+        if (rowState.suspicious !== 1) {
+          throw new Error(`${lang}/${route}: suspicious marker count is ${rowState.suspicious}, expected 1`)
+        }
+        if (rowState.leaks.length) {
+          throw new Error(`${lang}/${route}: rendered feedback view leaks ${rowState.leaks.join(', ')}`)
+        }
+        for (const actionKey of ['feedback.review.markReviewed', 'feedback.review.quarantine', 'feedback.review.restoreNew']) {
+          const visible = await page.evaluate((action) =>
+            [...document.querySelectorAll('main ol li button')].some((button) => (button.textContent ?? '').trim() === action),
+            label(actionKey),
+          )
+          if (!visible) throw new Error(`${lang}/${route}: review action ${actionKey} is missing`)
+        }
+        // The status filter keeps all three counts from statusCounts.
+        await page.locator('#feedback-filter-status').selectOption('reviewed')
+        await page.waitForFunction(
+          ({ reviewedLabel }) => {
+            const rows = [...document.querySelectorAll('main ol li')]
+            return rows.length === 1 && (rows[0].textContent ?? '').includes(reviewedLabel)
+          },
+          { reviewedLabel: label('feedback.status.reviewed') },
+          { timeout: 15_000 },
+        )
+        const filteredCounts = await readStatusCounts()
+        if (JSON.stringify(filteredCounts.map(([, value]) => value)) !== JSON.stringify(ui.expectStatusCounts.map(String))) {
+          throw new Error(`${lang}/${route}: status counts changed under a status filter: ${JSON.stringify(filteredCounts)}`)
+        }
+        await page.locator('#feedback-filter-status').selectOption('')
+        await page.waitForFunction((expectedRows) => document.querySelectorAll('main ol li').length === expectedRows, ui.expectRows, { timeout: 15_000 })
+        // An empty filtered result keeps the status counts section visible.
+        await page.locator('#feedback-filter-type').selectOption('other')
+        await page.locator('#feedback-filter-status').selectOption('quarantined')
+        await page.waitForFunction(
+          ({ emptyTitle, clearLabel }) => {
+            const heading = document.querySelector('#feedback-filtered-empty-heading')
+            if (!heading || heading.textContent?.trim() !== emptyTitle) return false
+            if (document.querySelectorAll('main ol li').length !== 0) return false
+            return (heading.parentElement?.textContent ?? '').includes(clearLabel)
+          },
+          { emptyTitle: label('feedback.filteredEmpty.title'), clearLabel: label('feedback.filters.clear') },
+          { timeout: 15_000 },
+        )
+        const emptyCounts = await readStatusCounts()
+        if (
+          JSON.stringify(emptyCounts.map(([status]) => status)) !== JSON.stringify(statusLabels) ||
+          JSON.stringify(emptyCounts.map(([, value]) => value)) !== JSON.stringify(ui.emptyScopeCounts.map(String))
+        ) {
+          throw new Error(`${lang}/${route}: empty filtered result hides or changes status counts: ${JSON.stringify(emptyCounts)}`)
+        }
+        await page.locator('#feedback-filter-type').selectOption('bug')
+        await page.locator('#feedback-filter-status').selectOption('')
+        await page.waitForFunction((expectedRows) => document.querySelectorAll('main ol li').length === expectedRows, ui.expectRows, { timeout: 15_000 })
+        if (lang === ui.dialogLang) {
+          const targetId = 'fb_gallery_01'
+          const quarantineLabel = label('feedback.review.quarantine')
+          const description = label('feedback.review.quarantineDescription').replace('{id}', targetId)
+          await page.evaluate((actionLabel) => {
+            const row = document.querySelector('main ol li')
+            const button = [...(row?.querySelectorAll('button') ?? [])].find((item) =>
+              (item.getAttribute('aria-label') ?? '').startsWith(actionLabel),
+            )
+            button?.click()
+          }, quarantineLabel)
+          await page.waitForFunction(
+            ({ title, descriptionText, cancelLabel, confirmLabel }) => {
+              const dialog = document.querySelector('[role="dialog"][aria-modal="true"]')
+              if (!dialog) return false
+              if (dialog.getAttribute('aria-labelledby') !== 'feedback-quarantine-title') return false
+              if (dialog.getAttribute('aria-describedby') !== 'feedback-quarantine-description') return false
+              const text = dialog.textContent ?? ''
+              if (!text.includes(title) || !text.includes(descriptionText) || !text.includes(cancelLabel) || !text.includes(confirmLabel)) {
+                return false
+              }
+              const active = document.activeElement
+              return active instanceof HTMLElement && active.textContent?.trim() === confirmLabel
+            },
+            {
+              title: label('feedback.review.quarantineTitle'),
+              descriptionText: description,
+              cancelLabel: label('feedback.review.cancel'),
+              confirmLabel: label('feedback.review.confirmQuarantine'),
+            },
+            { timeout: 15_000 },
+          )
+          await page.keyboard.press('Escape')
+          await page.waitForFunction(
+            ({ actionLabel }) => {
+              if (document.querySelector('[role="dialog"][aria-modal="true"]')) return false
+              const active = document.activeElement
+              return active instanceof HTMLElement && (active.getAttribute('aria-label') ?? '').startsWith(actionLabel)
+            },
+            { actionLabel: quarantineLabel },
+            { timeout: 15_000 },
+          )
+        }
+      }
       if (route === 'discovery') {
         const expect = ui.expect
         const extensionLabels = DISCOVERY_EXTENSION_KEYS.map((key) => catalog[key])
@@ -790,6 +1120,36 @@ async function main() {
           { timeout: 30_000 },
         )
       }
+      if (route === 'deliveries') {
+        const expect = ui.expect
+        const labels = ui.labels.map((key) => catalog[key])
+        const replayBadge = catalog['deliveries.row.replayBadge']
+        await page.waitForFunction(
+          ({ language, labels: expectedLabels, expect: expected, replayBadge: badge }) => {
+            if (document.documentElement.lang !== language) return false
+            if (!document.querySelector('[data-nav-id="deliveries"][aria-current="page"]')) return false
+            const main = document.querySelector('main')
+            if (!main) return false
+            const text = main.textContent || ''
+            if (!expectedLabels.every((label) => text.includes(label))) return false
+            const summary = document.querySelector('section[aria-labelledby="deliveries-summary-heading"]')
+            if (!summary) return false
+            const dd = [...summary.querySelectorAll('dl dd')].map((el) => (el.textContent || '').trim())
+            if (dd.join(',') !== `${expected.attempts},${expected.delivered},${expected.failed}`) return false
+            if (summary.querySelectorAll('ul li').length !== 3) return false
+            const rows = [...document.querySelectorAll('main table tbody tr')]
+            if (rows.length !== expected.rows) return false
+            if (!text.includes(expected.replayWebhookId)) return false
+            if (!text.includes(badge)) return false
+            for (const marker of ['hook.example', 'SECRET_URL', 'WEBHOOK_SECRET', 'HEADER_SECRET', 'EVENT_BODY_SECRET']) {
+              if ((main.innerText || '').includes(marker)) return false
+            }
+            return true
+          },
+          { language: lang, labels, expect, replayBadge },
+          { timeout: 30_000 },
+        )
+      }
       if (ui.query) {
         const query = ui.query[lang]
         if (!query) throw new Error(`${lang}/${route}: no localized search query configured`)
@@ -849,6 +1209,10 @@ async function main() {
           { timeout: 30_000 },
         )
       }
+      if (route === 'feedbackReview') {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await page.waitForTimeout(150)
+      }
       await page.waitForTimeout(350)
       await page.evaluate(() => document.fonts.ready)
       if (ui.sections) {
@@ -900,6 +1264,9 @@ async function main() {
           feedbackType: document.querySelector('#feedback-filter-type')?.value ?? '',
           feedbackRange: document.querySelector('#feedback-filter-range')?.value ?? '',
           feedbackRows: document.querySelectorAll('main ol li').length,
+          deliveryRows: document.querySelectorAll('main table tbody tr').length,
+          deliverySummary: [...document.querySelectorAll('section[aria-labelledby="deliveries-summary-heading"] dl dd')].map((el) => (el.textContent || '').trim()),
+          deliveryByResult: [...document.querySelectorAll('section[aria-labelledby="deliveries-summary-heading"] ul li')].map((el) => (el.textContent || '').trim()),
           scrollY: Math.round(window.scrollY),
         }
       })
@@ -909,7 +1276,7 @@ async function main() {
         throw new Error(`${lang}/${theme}/${route}: sidebar theme label is "${info.themeButton}", expected "${themeLabel}"`)
       }
       if (info.authVisible) throw new Error(`${lang}/${theme}/${route}: capture landed on the login screen`)
-      if (route !== 'overview' && info.view !== route) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
+      if (route !== 'overview' && info.view !== expectedView) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
       if (!info.text.includes(expectedHeading)) {
         throw new Error(`${lang}/${theme}/${route}: rendered page lacks "${expectedHeading}"`)
       }
@@ -937,6 +1304,14 @@ async function main() {
           throw new Error(`${lang}/${theme}/${route}: filtered list has ${info.feedbackRows} rows, expected ${ui.expectFiltered}`)
         }
       }
+      if (route === 'feedbackReview') {
+        if (info.feedbackRows !== ui.expectRows) {
+          throw new Error(`${lang}/${theme}/${route}: review list has ${info.feedbackRows} rows, expected ${ui.expectRows}`)
+        }
+        if (info.view !== 'feedback') {
+          throw new Error(`${lang}/${theme}/${route}: feedback review URL view is ${info.view}`)
+        }
+      }
       if (route === 'discovery') {
         for (const marker of [
           ui.expect.serverInfo,
@@ -952,6 +1327,28 @@ async function main() {
         }
         if (info.view !== 'discovery') {
           throw new Error(`${lang}/${theme}/${route}: discovery URL view is ${info.view}`)
+        }
+      }
+      if (route === 'deliveries') {
+        if (info.deliveryRows !== ui.expect.rows) {
+          throw new Error(`${lang}/${theme}/${route}: delivery table has ${info.deliveryRows} rows, expected ${ui.expect.rows}`)
+        }
+        if (info.deliverySummary.join(',') !== `${ui.expect.attempts},${ui.expect.delivered},${ui.expect.failed}`) {
+          throw new Error(`${lang}/${theme}/${route}: delivery summary is ${info.deliverySummary.join('/')}`)
+        }
+        if (info.deliveryByResult.length !== 3) {
+          throw new Error(`${lang}/${theme}/${route}: byResult has ${info.deliveryByResult.length} rows, expected 3`)
+        }
+        if (!info.text.includes(ui.expect.replayWebhookId)) {
+          throw new Error(`${lang}/${theme}/${route}: rendered deliveries view lacks ${ui.expect.replayWebhookId}`)
+        }
+        if (!info.text.includes(catalog['deliveries.row.replayBadge'])) {
+          throw new Error(`${lang}/${theme}/${route}: rendered deliveries view lacks the replay badge`)
+        }
+        for (const marker of ['hook.example', 'SECRET_URL', 'WEBHOOK_SECRET', 'HEADER_SECRET', 'EVENT_BODY_SECRET']) {
+          if (info.visibleText.includes(marker)) {
+            throw new Error(`${lang}/${theme}/${route}: rendered deliveries view leaks ${marker}`)
+          }
         }
       }
       if (ui.query) {

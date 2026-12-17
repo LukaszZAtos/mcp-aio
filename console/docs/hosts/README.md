@@ -74,6 +74,44 @@ Clients that support OAuth discovery connect without pasting a token:
    `AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD and sets
    `client_id_metadata_document_supported: false`; DCR still works.
 
+   **Enterprise-Managed Authorization / ID-JAG (R115)** is off by default.
+   Set `AGENT_ENV_OAUTH_IDJAG_ENABLED=1`, list the trusted IdP issuers in
+   `AGENT_ENV_OAUTH_IDJAG_ISSUERS` and point `AGENT_ENV_OAUTH_IDJAG_JWKS_URL`
+   at their HTTPS JWKS (or use the per-issuer default
+   `<issuer>/.well-known/jwks.json`). The client then posts an ID-JAG to
+   `POST /token` with `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`,
+   `subject_token`, `subject_token_type=urn:ietf:params:oauth:token-type:id-jag`
+   (or the profile's `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`
+   with `assertion`), a registered DCR or CIMD `client_id`, and an optional
+   narrower `scope`. Only RS256/ES256 signatures from the trusted issuer's
+   JWKS are accepted; `iss`, `aud`, `exp`/`nbf`/`iat`, `jti` and `sub` are
+   checked, a replayed `jti` is refused, unknown scopes are rejected, and the
+   trace gets `oauth_idjag` events with `iss`, `sub`, a short `jti` hash, mapped
+   scopes and result but never the token, signature or secrets. The issued
+   `aenv_` token lives in `TokenStore` with TTL capped by the JWT `exp` and the
+   server policy, so it appears in the token list and revokes like any token.
+   JWKS fetches use the same HTTPS-only, no-redirect, DNS-pinned, private/
+   loopback/link-local/metadata-blocked, timeout/size/cache guards as CIMD.
+   Discovery advertises `authorization_grant_profiles_supported:
+   ["urn:ietf:params:oauth:grant-profile:id-jag"]` and the two ID-JAG grant
+   types only while the feature is enabled; disabling it returns
+   `unsupported_grant_type` for both grants and removes those metadata fields.
+
+   **DPoP for ID-JAG tokens (R122)** is off by default
+   (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When enabled, an ID-JAG exchange with a
+   valid `DPoP` proof header (`typ: dpop+jwt`; ES256/RS256/PS256/EdDSA only;
+   `htm`, `htu`, `iat` and single-use `jti` checked) binds the issued token to
+   the RFC 7638 `jkt` thumbprint of the proof's public `jwk` and answers with
+   `token_type: "DPoP"`. Without a proof the exchange still returns a Bearer
+   token unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. A bound non-admin token
+   must send a fresh `DPoP` proof with `ath` (base64url SHA-256 of the token),
+   `htm` and `htu` on every `/mcp` and console API request; failures return 401
+   with `WWW-Authenticate: DPoP` and `invalid_token` or `invalid_dpop_proof`.
+   Ordinary Bearer tokens (DCR, CIMD, admin, ID-JAG without DPoP) are
+   unchanged, revocation still works, and the trace records `oauth_dpop` with
+   a short `jkt` hash, result and reason without tokens, proofs or secrets.
+   Discovery adds `dpop_signing_alg_values_supported` only while enabled.
+
    OAuth variables and defaults (same values as `console/docs/operator-runbook.md`
    section 38 and the product page `#start` card):
 
@@ -87,6 +125,24 @@ Clients that support OAuth discovery connect without pasting a token:
    | `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | `5120` | Maximum metadata document size in bytes. |
    | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | In-memory CIMD cache TTL in ms. |
    | `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | `100` | Maximum CIMD clients kept in the cache (LRU). |
+   | `AGENT_ENV_OAUTH_IDJAG_ENABLED` | `0` | Enable ID-JAG token exchange at `/token`; `0` keeps only `authorization_code` and removes the ID-JAG metadata. |
+   | `AGENT_ENV_OAUTH_IDJAG_ISSUERS` | empty | Comma/space list of trusted ID-JAG issuers (exact `iss` match). |
+   | `AGENT_ENV_OAUTH_IDJAG_AUDIENCE` | resource issuer (`<base>`) | Expected ID-JAG `aud`; empty uses the authorization server issuer. |
+   | `AGENT_ENV_OAUTH_IDJAG_JWKS_URL` | empty (`<issuer>/.well-known/jwks.json`) | HTTPS JWKS URL, or comma/space list of `issuer=url` pairs. |
+   | `AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS` | `30` | Clock tolerance for `exp`/`nbf`/`iat` in seconds (`0` disables). |
+   | `AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS` | `3600` | Server TTL cap for issued ID-JAG tokens; the JWT `exp` can only shorten it. |
+   | `AGENT_ENV_OAUTH_IDJAG_CACHE_TTL_MS` | `300000` | In-memory JWKS cache TTL in ms. |
+   | `AGENT_ENV_OAUTH_IDJAG_CACHE_MAX_ENTRIES` | `20` | Maximum JWKS entries kept in the cache (LRU). |
+   | `AGENT_ENV_OAUTH_IDJAG_TIMEOUT_MS` | `3000` | Timeout of one JWKS fetch in ms. |
+   | `AGENT_ENV_OAUTH_IDJAG_MAX_BYTES` | `65536` | Maximum JWKS document size in bytes. |
+   | `AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP` | `0` | Test only: allow a JWKS fetch over `http://` instead of HTTPS. |
+   | `AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE` | `0` | Test only: allow loopback and private-network JWKS fetches; link-local, cloud metadata and redirects stay blocked. |
+   | `AGENT_ENV_OAUTH_DPOP_ENABLED` | `0` | Enable RFC 9449 DPoP binding for ID-JAG tokens; `0` ignores the `DPoP` header, issues Bearer and hides DPoP metadata. |
+   | `AGENT_ENV_OAUTH_DPOP_REQUIRED` | `0` | When DPoP is enabled, `1` rejects an ID-JAG exchange without a valid proof; `0` still allows Bearer without a proof. |
+   | `AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS` | `300` | Maximum `iat` age of a DPoP proof in seconds (1–86400). |
+   | `AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS` | `30` | Future clock tolerance for `iat` in seconds (0–3600). |
+   | `AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS` | `300` | Replay-cache TTL for a proof `jti` in seconds (1–86400). |
+   | `AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES` | `4096` | Maximum serialized public `jwk` size in the proof header in bytes (128–65536). |
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
    `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.

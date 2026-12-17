@@ -22,16 +22,31 @@ import { act, createElement } from 'react'
 
 import {
   FEEDBACK_RANGES,
+  FEEDBACK_REVIEW_STATUSES,
   FEEDBACK_TYPES,
   classifyFeedbackError,
+  classifyFeedbackReviewError,
   composeFeedbackFiltersUrl,
   DEFAULT_FEEDBACK_FILTERS,
   feedbackRequestPath,
+  feedbackReviewPath,
   hasActiveFeedbackFilters,
   parseFeedbackFilters,
+  parseFeedbackItem,
   parseFeedbackPage,
+  parseFeedbackReviewResult,
   shortenFeedbackMessage,
 } from '../src/lib/feedback.ts'
+import {
+  classifyConsentDecisionError,
+  classifyConsentsError,
+  consentDecisionPath,
+  consentsRequestPath,
+  DEFAULT_CONSENTS_FILTERS,
+  OOB_APPROVAL_STATUSES,
+  parseOobApprovalsPage,
+  parseOobDecisionResult,
+} from '../src/lib/consents.ts'
 
 const consoleRoot = process.cwd()
 
@@ -81,6 +96,10 @@ assert.equal(full.items[0]!.message.length, 240)
 assert.ok(!full.items[0]!.message.includes('SECRET_TAIL'), 'long tail is cut')
 assert.equal(full.items[1]?.message, 'No image tool', 'message whitespace is collapsed')
 assert.equal(full.items[1]?.tool, null, 'missing tool is null')
+assert.equal(full.items[0]?.reviewStatus, 'new', 'missing reviewStatus defaults to new')
+assert.equal(full.items[0]?.suspicious, false, 'missing suspicious defaults to false')
+assert.deepEqual(full.statusCounts, { new: 2, reviewed: 0, quarantined: 0 }, 'status counts fall back to parsed items')
+assert.ok(!JSON.stringify(full).includes('_untrustedContent'), 'untrusted envelope is not kept in the view model')
 assert.deepEqual(full.countsByType, {
   missing_capability: 3,
   bug: 7,
@@ -137,12 +156,58 @@ assert.equal(parseFeedbackPage({ ok: false, items: [] }), null)
 assert.equal(feedbackRequestPath(), '/api/feedback?limit=50')
 assert.equal(feedbackRequestPath('cursor-2'), '/api/feedback?limit=50&cursor=cursor-2')
 
+// R117: review fields, status counts, review result parser and review errors.
+const reviewItem = parseFeedbackItem({
+  id: 'fb-r',
+  ts: '2026-12-17T09:00:00.000Z',
+  type: 'bug',
+  message: 'Review me',
+  reviewStatus: 'quarantined',
+  suspicious: true,
+  reviewedBy: 'operator-secret',
+  extraSecret: 'SECRET',
+})
+assert.ok(reviewItem)
+assert.equal(reviewItem.reviewStatus, 'quarantined')
+assert.equal(reviewItem.suspicious, true)
+assert.ok(!JSON.stringify(reviewItem).includes('operator-secret'), 'reviewer identity is not kept')
+assert.equal(parseFeedbackItem({ ...reviewItem, reviewStatus: 'made_up' })?.reviewStatus, 'new', 'unknown review status falls back to new')
+assert.equal(parseFeedbackItem({ ...reviewItem, suspicious: 'yes' })?.suspicious, false, 'non-boolean suspicious is false')
+const reviewPage = parseFeedbackPage({
+  ok: true,
+  items: [
+    { id: 'r1', ts: '2026-12-17T09:00:00.000Z', type: 'bug', message: 'one', reviewStatus: 'new', suspicious: true },
+    { id: 'r2', ts: '2026-12-17T08:00:00.000Z', type: 'bug', message: 'two', reviewStatus: 'reviewed' },
+    { id: 'r3', ts: '2026-12-17T07:00:00.000Z', type: 'bug', message: 'three', reviewStatus: 'quarantined' },
+  ],
+  total: 3,
+  statusCounts: { new: 5, reviewed: 4, quarantined: 3, ignored: 99 },
+  counts: { byType: { bug: 3 }, byTool: { tool_search: 3 } },
+})
+assert.ok(reviewPage)
+assert.deepEqual(reviewPage.statusCounts, { new: 5, reviewed: 4, quarantined: 3 })
+assert.equal(reviewPage.items[0]?.suspicious, true)
+assert.equal(reviewPage.items[1]?.reviewStatus, 'reviewed')
+assert.equal(reviewPage.items[2]?.reviewStatus, 'quarantined')
+assert.equal(parseFeedbackReviewResult({ ok: true, item: reviewItem })?.reviewStatus, 'quarantined')
+assert.equal(parseFeedbackReviewResult({ ok: false, item: reviewItem }), null)
+assert.equal(parseFeedbackReviewResult({ ok: true, item: { id: 'bad' } }), null)
+assert.equal(feedbackReviewPath('fb/1 x'), '/api/feedback/fb%2F1%20x/review')
+assert.deepEqual(FEEDBACK_REVIEW_STATUSES, ['new', 'reviewed', 'quarantined'])
+assert.equal(classifyFeedbackReviewError({ status: 401 }), 'forbidden')
+assert.equal(classifyFeedbackReviewError({ status: 403 }), 'forbidden')
+assert.equal(classifyFeedbackReviewError({ status: 400 }), 'invalid')
+assert.equal(classifyFeedbackReviewError({ status: 404 }), 'not_found')
+assert.equal(classifyFeedbackReviewError({ status: 500 }), 'failed')
+assert.equal(classifyFeedbackReviewError(new Error('network')), 'failed')
+
 // --- R90 filters: parsing, URL state and request paths ----------------------
 assert.deepEqual(parseFeedbackFilters(''), DEFAULT_FEEDBACK_FILTERS)
 assert.deepEqual(parseFeedbackFilters('?view=feedback&lang=en'), DEFAULT_FEEDBACK_FILTERS)
 assert.deepEqual(parseFeedbackFilters('?type=bug&tool=tool_search&range=week'), {
   type: 'bug',
   tool: 'tool_search',
+  status: null,
   range: 'week',
   from: null,
   to: null,
@@ -151,15 +216,19 @@ assert.deepEqual(parseFeedbackFilters('?type=made_up&tool=%20%20&range=year'), D
 assert.deepEqual(parseFeedbackFilters('?type=other&tool=memory_get&range=all&from=bad&to=bad'), {
   type: 'other',
   tool: 'memory_get',
+  status: null,
   range: 'all',
   from: null,
   to: null,
 })
+assert.deepEqual(parseFeedbackFilters('?status=quarantined'), { ...DEFAULT_FEEDBACK_FILTERS, status: 'quarantined' })
+assert.deepEqual(parseFeedbackFilters('?status=made_up'), DEFAULT_FEEDBACK_FILTERS, 'unknown status falls back to all')
 const customFrom = '2026-12-01T00:00:00.000Z'
 const customTo = '2026-12-02T00:00:00.000Z'
 assert.deepEqual(parseFeedbackFilters(`?range=custom&from=${encodeURIComponent(customFrom)}&to=${encodeURIComponent(customTo)}`), {
   type: null,
   tool: null,
+  status: null,
   range: 'custom',
   from: customFrom,
   to: customTo,
@@ -174,6 +243,22 @@ assert.equal(hasActiveFeedbackFilters(DEFAULT_FEEDBACK_FILTERS), false)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, type: 'bug' }), true)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, tool: 'tool_search' }), true)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, range: 'month' }), true)
+assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, status: 'reviewed' }), true)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback', { ...DEFAULT_FEEDBACK_FILTERS, status: 'quarantined' }),
+  '?view=feedback&status=quarantined',
+  'status filter is written to the URL',
+)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback&status=quarantined', DEFAULT_FEEDBACK_FILTERS),
+  '?view=feedback',
+  'clearing removes the status filter',
+)
+assert.equal(
+  feedbackRequestPath(null, { ...DEFAULT_FEEDBACK_FILTERS, status: 'reviewed' }),
+  '/api/feedback?limit=50&status=reviewed',
+  'status filter is sent on read',
+)
 assert.equal(
   composeFeedbackFiltersUrl('?view=feedback&lang=en', DEFAULT_FEEDBACK_FILTERS),
   '?view=feedback&lang=en',
@@ -281,6 +366,32 @@ const feedbackKeys = [
   'feedback.filters.clear',
   'feedback.filters.from',
   'feedback.filters.to',
+  'feedback.filters.status',
+  'feedback.filters.allStatuses',
+  'feedback.status.new',
+  'feedback.status.reviewed',
+  'feedback.status.quarantined',
+  'feedback.badge.suspicious',
+  'feedback.counts.byStatus',
+  'feedback.review.actionsLabel',
+  'feedback.review.markReviewed',
+  'feedback.review.quarantine',
+  'feedback.review.restoreNew',
+  'feedback.review.aria.markReviewed',
+  'feedback.review.aria.quarantine',
+  'feedback.review.aria.restoreNew',
+  'feedback.review.quarantineTitle',
+  'feedback.review.quarantineDescription',
+  'feedback.review.cancel',
+  'feedback.review.confirmQuarantine',
+  'feedback.review.sending',
+  'feedback.review.successTitle',
+  'feedback.review.success',
+  'feedback.review.error.forbidden',
+  'feedback.review.error.invalid',
+  'feedback.review.error.notFound',
+  'feedback.review.error.failed',
+  'feedback.summary.statusFilteredScope',
   'feedback.range.all',
   'feedback.range.hour',
   'feedback.range.day',
@@ -302,6 +413,190 @@ for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
 for (const type of FEEDBACK_TYPES) {
   assert.ok(baseKeys.has(`feedback.type.${type}`), `catalog has type ${type}`)
 }
+
+// --- R123 out-of-band approvals: parser, paths, errors and i18n -----------
+const oobSecretArgs = JSON.stringify({ token: 'RAW_TOKEN_SECRET', body: 'args-secret' })
+const oobPage = parseOobApprovalsPage({
+  ok: true,
+  enabled: true,
+  approvals: [
+    {
+      id: 'oob_pending_1',
+      version: 1,
+      action: 'deploy.production',
+      tool: 'deploy_release',
+      digest: 'digest-secret',
+      profileId: 'prod',
+      tokenId: 'token-secret-id',
+      sessionId: 'session-secret-id',
+      agent: 'agent-secret-id',
+      requestedBy: 'requester-secret',
+      decidedBy: 'decider-secret',
+      decisionNote: 'note-secret',
+      arguments: { raw: oobSecretArgs },
+      _meta: { secret: 'META_SECRET' },
+      createdAt: '2026-12-17T09:00:00.000Z',
+      expiresAt: '2026-12-17T09:15:00.000Z',
+      status: 'pending',
+    },
+    {
+      id: 'oob_expired_1',
+      action: 'delete.database',
+      tool: 'db_delete',
+      profileId: 'prod',
+      createdAt: '2026-12-17T08:00:00.000Z',
+      expiresAt: '2026-12-17T08:15:00.000Z',
+      status: 'expired',
+    },
+    { id: 'bad-status', tool: 'x', status: 'made_up' },
+    { id: '', tool: 'x', status: 'pending' },
+    'not-an-object',
+  ],
+  statusCounts: { pending: 3, approved: 2, rejected: 1, expired: 4, consumed: 5, bogus: 99 },
+})
+assert.ok(oobPage, 'R114 approval page parses')
+assert.equal(oobPage.enabled, true)
+assert.equal(oobPage.approvals.length, 2)
+assert.equal(oobPage.skippedItems, 3)
+assert.deepEqual(oobPage.statusCounts, { pending: 3, approved: 2, rejected: 1, expired: 4, consumed: 5 })
+assert.deepEqual(OOB_APPROVAL_STATUSES, ['pending', 'approved', 'rejected', 'expired', 'consumed'])
+const oobSerialized = JSON.stringify(oobPage)
+for (const secret of ['digest-secret', 'token-secret-id', 'session-secret-id', 'agent-secret-id', 'requester-secret', 'decider-secret', 'note-secret', 'RAW_TOKEN_SECRET', 'META_SECRET', 'args-secret']) {
+  assert.ok(!oobSerialized.includes(secret), `view model drops ${secret}`)
+}
+assert.equal(oobPage.approvals[0]?.status, 'pending')
+assert.equal(oobPage.approvals[1]?.status, 'expired')
+const oobNoCounts = parseOobApprovalsPage({
+  ok: true,
+  approvals: [
+    { id: 'oob_a', tool: 't', status: 'pending', expiresAt: '2026-12-17T09:00:00.000Z' },
+    { id: 'oob_b', tool: 't', status: 'pending', expiresAt: '2026-12-17T09:00:00.000Z' },
+  ],
+})
+assert.ok(oobNoCounts)
+assert.equal(oobNoCounts.enabled, true, 'missing enabled defaults to true')
+assert.deepEqual(oobNoCounts.statusCounts, { pending: 2, approved: 0, rejected: 0, expired: 0, consumed: 0 })
+const oobDisabled = parseOobApprovalsPage({ ok: true, enabled: false, approvals: [] })
+assert.ok(oobDisabled)
+assert.equal(oobDisabled.enabled, false, 'explicit enabled false is kept')
+assert.equal(parseOobApprovalsPage(null), null)
+assert.equal(parseOobApprovalsPage({ ok: true }), null)
+assert.equal(parseOobApprovalsPage({ ok: true, approvals: 'nope' }), null)
+assert.equal(parseOobApprovalsPage({ ok: false, approvals: [] }), null)
+assert.equal(parseOobDecisionResult({ ok: true, approval: { id: 'oob_x', tool: 't', status: 'approved' } })?.status, 'approved')
+assert.equal(parseOobDecisionResult({ ok: false, approval: { id: 'oob_x', tool: 't', status: 'approved' } }), null)
+assert.equal(parseOobDecisionResult({ ok: true, approval: { id: 'oob_x', tool: 't', status: 'nope' } }), null)
+assert.equal(consentsRequestPath(), '/api/consents/oob')
+assert.equal(consentsRequestPath(DEFAULT_CONSENTS_FILTERS), '/api/consents/oob')
+assert.equal(consentsRequestPath({ status: null, showAll: true }), '/api/consents/oob?all=1')
+assert.equal(consentsRequestPath({ status: 'approved', showAll: false }), '/api/consents/oob?status=approved')
+assert.equal(consentsRequestPath({ status: 'approved', showAll: true }), '/api/consents/oob?all=1&status=approved')
+assert.equal(consentDecisionPath('oob/1 x'), '/api/consents/oob/oob%2F1%20x/decide')
+assert.equal(classifyConsentsError({ status: 401 }), 'forbidden')
+assert.equal(classifyConsentsError({ status: 403 }), 'forbidden')
+assert.equal(classifyConsentsError({ status: 404 }), 'missing')
+assert.equal(classifyConsentsError({ status: 405 }), 'missing')
+assert.equal(classifyConsentsError({ status: 400 }), 'invalid')
+assert.equal(classifyConsentsError(new Error('offline')), 'network')
+assert.equal(classifyConsentsError({ status: 500 }), 'failed')
+assert.equal(classifyConsentDecisionError({ status: 401 }), 'forbidden')
+assert.equal(classifyConsentDecisionError({ status: 403 }), 'forbidden')
+assert.equal(classifyConsentDecisionError({ status: 404 }), 'not_found')
+assert.equal(classifyConsentDecisionError({ status: 409 }), 'conflict')
+assert.equal(classifyConsentDecisionError({ status: 400 }), 'invalid')
+assert.equal(classifyConsentDecisionError({ status: 405 }), 'missing')
+assert.equal(classifyConsentDecisionError(new Error('offline')), 'network')
+assert.equal(classifyConsentDecisionError({ status: 500 }), 'failed')
+const consentsKeys = [
+  'nav.consents',
+  'navShort.consents',
+  'consents.title',
+  'consents.badge',
+  'consents.subtitle',
+  'consents.refresh',
+  'consents.loading',
+  'consents.note',
+  'consents.live.count',
+  'consents.filters.title',
+  'consents.filters.scope',
+  'consents.filters.pendingOnly',
+  'consents.filters.all',
+  'consents.filters.status',
+  'consents.filters.allStatuses',
+  'consents.filters.clear',
+  'consents.counts.title',
+  'consents.list.title',
+  'consents.item.tool',
+  'consents.item.action',
+  'consents.item.profile',
+  'consents.item.expires',
+  'consents.item.expiredNote',
+  'consents.item.created',
+  'consents.item.decided',
+  'consents.item.unknownTime',
+  'consents.actions.label',
+  'consents.actions.approve',
+  'consents.actions.reject',
+  'consents.actions.ariaApprove',
+  'consents.actions.ariaReject',
+  'consents.dialog.approveTitle',
+  'consents.dialog.rejectTitle',
+  'consents.dialog.approveDescription',
+  'consents.dialog.rejectDescription',
+  'consents.dialog.cancel',
+  'consents.dialog.confirmApprove',
+  'consents.dialog.confirmReject',
+  'consents.dialog.sending',
+  'consents.notice.title',
+  'consents.notice.success',
+  'consents.disabled.title',
+  'consents.disabled.help',
+  'consents.empty.title',
+  'consents.empty.allTitle',
+  'consents.empty.help',
+  'consents.filteredEmpty.title',
+  'consents.filteredEmpty.help',
+  'consents.error.retry',
+  'consents.status.pending',
+  'consents.status.approved',
+  'consents.status.rejected',
+  'consents.status.expired',
+  'consents.status.consumed',
+  'consents.error.forbidden.title',
+  'consents.error.forbidden.help',
+  'consents.error.missing.title',
+  'consents.error.missing.help',
+  'consents.error.invalid.title',
+  'consents.error.invalid.help',
+  'consents.error.network.title',
+  'consents.error.network.help',
+  'consents.error.failed.title',
+  'consents.error.failed.help',
+  'consents.decision.error.forbidden',
+  'consents.decision.error.notFound',
+  'consents.decision.error.conflict',
+  'consents.decision.error.invalid',
+  'consents.decision.error.missing',
+  'consents.decision.error.network',
+  'consents.decision.error.failed',
+]
+const baseCatalog = JSON.parse(readFileSync(join(consoleRoot, 'scripts', 'i18n-base.json'), 'utf8')) as Array<{ key: string }>
+const consentsBaseKeys = new Set(baseCatalog.map((entry) => entry.key))
+for (const key of consentsKeys) assert.ok(consentsBaseKeys.has(key), `base catalog has ${key}`)
+const { CATALOGS: consentCatalogs } = await import('../src/lib/i18n.ts')
+for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+  for (const key of consentsKeys) {
+    const value = (consentCatalogs[lang] as Record<string, string>)[key]
+    assert.ok(value && value.trim(), `${lang} catalog has ${key}`)
+  }
+}
+const appSourceR123 = readFileSync(join(consoleRoot, 'src', 'App.tsx'), 'utf8')
+assert.ok(appSourceR123.includes("id: 'consents'"), 'consents route is in the sidebar nav')
+assert.ok(appSourceR123.includes("section === 'consents'"), 'consents route is rendered')
+const widthsSourceR123 = readFileSync(join(consoleRoot, 'scripts', 'i18n-widths.mts'), 'utf8')
+assert.ok(widthsSourceR123.includes("id: 'consents'"), 'width proof covers consents')
+const axeSourceR123 = readFileSync(join(consoleRoot, 'scripts', 'axe-scan.mts'), 'utf8')
+assert.ok(axeSourceR123.includes("'consents'"), 'axe scan covers consents')
 
 // --- real view renders all states ------------------------------------------
 const dom = new JSDOM('<!doctype html><html lang="en"><body><div id="root"></div></body></html>', {
@@ -349,10 +644,23 @@ type FetchMode = { kind: 'body'; body: unknown } | { kind: 'fail'; status: numbe
 
 let fetchMode: FetchMode = { kind: 'body', body: {} }
 let dynamicFetch: ((url: string) => unknown) | null = null
+let reviewFetch: ((url: string, body: Record<string, unknown>) => { status: number; body: unknown }) | null = null
 const calls: string[] = []
+const postCalls: Array<{ url: string; body: Record<string, unknown> }> = []
 const originalFetch = globalThis.fetch
-globalThis.fetch = (async (input: string | URL | Request) => {
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input)
+  if (init?.method === 'POST') {
+    const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {}
+    calls.push(`POST ${url}`)
+    postCalls.push({ url, body })
+    const result = reviewFetch ? reviewFetch(url, body) : { status: 500, body: { ok: false, error: 'no review handler' } }
+    return {
+      ok: result.status >= 200 && result.status < 300,
+      status: result.status,
+      text: async () => JSON.stringify(result.body),
+    } as Response
+  }
   calls.push(url)
   if (fetchMode.kind === 'fail') {
     const error = new Error('request failed') as Error & { status: number }
@@ -818,6 +1126,634 @@ try {
   assert.ok(!popScopeNote.includes('active type/tool filter'), 'popstate scope note has no stale type/tool filter copy')
   assert.equal(popMount.container.querySelectorAll('[aria-live]').length, 1, 'popstate keeps a single live region')
   await act(async () => popMount.root.unmount())
+
+  // R117: review statuses, suspicious marker, status filter, actions,
+  // quarantine confirmation dialog, refresh, aria-live notice and errors.
+  setUrl('?view=feedback&lang=en')
+  calls.length = 0
+  postCalls.length = 0
+  type ReviewRow = {
+    id: string
+    ts: string
+    type: 'bug'
+    message: string
+    tool?: string
+    reviewStatus: 'new' | 'reviewed' | 'quarantined'
+    suspicious: boolean
+    reviewedBy?: string
+    agent?: string
+    sessionId?: string
+    extraSecret?: string
+    _untrustedContent?: Record<string, unknown>
+  }
+  let reviewItems: ReviewRow[] = [
+    {
+      id: 'fb-new',
+      ts: '2026-12-17T09:55:00.000Z',
+      type: 'bug',
+      message: 'Review action target',
+      tool: 'tool_search',
+      reviewStatus: 'new',
+      suspicious: true,
+      agent: 'agent-secret-value',
+      sessionId: 'session-secret-value',
+      reviewedBy: 'operator-secret-value',
+      extraSecret: 'TOP_SECRET_VALUE',
+      _untrustedContent: { dataOnly: true, raw: 'SECRET_ENVELOPE' },
+    },
+    {
+      id: 'fb-rev',
+      ts: '2026-12-17T09:50:00.000Z',
+      type: 'bug',
+      message: 'Already reviewed item',
+      tool: 'tool_search',
+      reviewStatus: 'reviewed',
+      suspicious: false,
+    },
+    {
+      id: 'fb-quar',
+      ts: '2026-12-17T09:45:00.000Z',
+      type: 'bug',
+      message: 'Quarantined item',
+      tool: 'tool_search',
+      reviewStatus: 'quarantined',
+      suspicious: false,
+    },
+    {
+      id: 'fb-new-2',
+      ts: '2026-12-17T09:40:00.000Z',
+      type: 'bug',
+      message: 'Second new item',
+      tool: 'tool_search',
+      reviewStatus: 'new',
+      suspicious: false,
+    },
+  ]
+  const allStatusCounts = () => ({
+    new: reviewItems.filter((item) => item.reviewStatus === 'new').length,
+    reviewed: reviewItems.filter((item) => item.reviewStatus === 'reviewed').length,
+    quarantined: reviewItems.filter((item) => item.reviewStatus === 'quarantined').length,
+  })
+  dynamicFetch = (url) => {
+    const statusParam = new URL(url, 'http://127.0.0.1').searchParams.get('status')
+    const visible = statusParam
+      ? reviewItems.filter((item) => item.reviewStatus === statusParam)
+      : reviewItems
+    const byType: Record<string, number> = {}
+    const byTool: Record<string, number> = {}
+    for (const item of visible) {
+      byType[item.type] = (byType[item.type] ?? 0) + 1
+      const tool = item.tool ?? 'unspecified'
+      byTool[tool] = (byTool[tool] ?? 0) + 1
+    }
+    return {
+      ok: true,
+      generatedAt: '2026-12-17T10:00:00.000Z',
+      items: visible,
+      total: visible.length,
+      limit: 50,
+      nextCursor: null,
+      statusCounts: allStatusCounts(),
+      counts: { byType, byTool },
+    }
+  }
+  const updateReview = (url: string, body: Record<string, unknown>) => {
+    const id = decodeURIComponent(url.split('/')[3] ?? '')
+    const item = reviewItems.find((row) => row.id === id)
+    if (!item) return { status: 404, body: { ok: false, error: 'not found' } }
+    if (body.status !== 'new' && body.status !== 'reviewed' && body.status !== 'quarantined') {
+      return { status: 400, body: { ok: false, error: 'invalid status' } }
+    }
+    item.reviewStatus = body.status
+    return { status: 200, body: { ok: true, item } }
+  }
+  reviewFetch = updateReview
+  const reviewMount = await mount()
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('Counts by status'), 'status count section is visible')
+  const statusCountsGroup = reviewMount.container.querySelector('[aria-labelledby="feedback-status-counts-heading"]')
+  const statusCountText = statusCountsGroup?.textContent ?? ''
+  assert.ok(statusCountText.includes('New') && statusCountText.includes('2'), 'new count is shown')
+  assert.ok(statusCountText.includes('Reviewed') && statusCountText.includes('1'), 'reviewed count is shown')
+  assert.ok(statusCountText.includes('Quarantined') && statusCountText.includes('1'), 'quarantined count is shown')
+  assert.ok(text.includes('Suspicious'), 'suspicious marker is visible for a suspicious entry')
+  const reviewStatusSelect = reviewMount.container.querySelector('#feedback-filter-status') as HTMLSelectElement | null
+  assert.ok(reviewStatusSelect, 'status filter control renders')
+  assert.ok(reviewMount.container.querySelector('label[for="feedback-filter-status"]'), 'status filter has a label')
+  assert.deepEqual(
+    Array.from(reviewStatusSelect.options).map((option) => option.value),
+    ['', 'new', 'reviewed', 'quarantined'],
+    'status filter offers all, new, reviewed and quarantined',
+  )
+  assert.ok(!text.includes('agent-secret-value'), 'agent secret is never shown in the DOM')
+  assert.ok(!text.includes('session-secret-value'), 'session secret is never shown in the DOM')
+  assert.ok(!text.includes('operator-secret-value'), 'reviewer identity is never shown in the DOM')
+  assert.ok(!text.includes('TOP_SECRET_VALUE'), 'extra fields are never shown in the DOM')
+  assert.ok(!text.includes('SECRET_ENVELOPE') && !text.includes('_untrustedContent'), 'untrusted envelope is not rendered')
+  assert.equal(reviewMount.container.querySelectorAll('[aria-live]').length, 1, 'single live region remains')
+
+  // Direct action: mark reviewed, POST, refresh entry and announce in aria-live.
+  calls.length = 0
+  postCalls.length = 0
+  const markReviewedButton = reviewMount.container.querySelector(
+    'button[aria-label="Mark as reviewed: fb-new"]',
+  ) as HTMLButtonElement | null
+  assert.ok(markReviewedButton, 'mark-reviewed button has an accessible name with the id')
+  await act(async () => {
+    markReviewedButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-new/review',
+    body: { status: 'reviewed' },
+  }, 'mark reviewed posts the target status')
+  assert.ok(calls.includes('/api/feedback?limit=50'), 'success refreshes the feedback list')
+  assert.ok(reviewMount.container.querySelector('#feedback-review-notice-heading'), 'success notice is rendered')
+  assert.equal(
+    win.document.activeElement?.id,
+    'feedback-review-notice-heading',
+    'success notice receives focus',
+  )
+  const liveAfterReview = reviewMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterReview.includes('Feedback status is now: Reviewed.'), 'aria-live announces the new status')
+  const newRowAfterReview = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Review action target'),
+  )
+  assert.ok((newRowAfterReview?.textContent ?? '').includes('Reviewed'), 'refreshed entry shows the reviewed status')
+  assert.ok(!(newRowAfterReview?.textContent ?? '').includes('Mark as reviewed'), 'reviewed entry hides the mark-reviewed action')
+
+  // Quarantine requires a dialog; Escape and cancel do not POST.
+  const quarantineButton = reviewMount.container.querySelector(
+    'button[aria-label="Move to quarantine: fb-new"]',
+  ) as HTMLButtonElement | null
+  assert.ok(quarantineButton, 'quarantine button has an accessible name with the id')
+  postCalls.length = 0
+  await act(async () => {
+    quarantineButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const dialog = reviewMount.container.querySelector('[role="dialog"]') as HTMLElement | null
+  assert.ok(dialog, 'quarantine confirmation dialog opens')
+  assert.equal(dialog.getAttribute('aria-modal'), 'true', 'dialog is modal')
+  assert.ok((dialog.textContent ?? '').includes('fb-new'), 'dialog names the target entry')
+  assert.ok((dialog.textContent ?? '').includes('does not affect ranking or approvals'), 'dialog explains quarantine side effects')
+  assert.equal(postCalls.length, 0, 'opening the dialog does not send a POST')
+  assert.equal(win.document.activeElement?.textContent ?? '', 'Move to quarantine', 'confirm button receives focus')
+  await act(async () => {
+    dialog.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.equal(reviewMount.container.querySelector('[role="dialog"]'), null, 'Escape closes the dialog')
+  assert.equal(postCalls.length, 0, 'Escape does not send a POST')
+  assert.equal(win.document.activeElement, quarantineButton, 'focus returns to the quarantine trigger after Escape')
+
+  await act(async () => {
+    quarantineButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const confirmQuarantine = Array.from(
+    reviewMount.container.querySelectorAll('[role="dialog"] button'),
+  ).find((button) => (button.textContent ?? '').includes('Move to quarantine')) as HTMLButtonElement | undefined
+  assert.ok(confirmQuarantine, 'dialog has a confirm button')
+  await act(async () => {
+    confirmQuarantine.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-new/review',
+    body: { status: 'quarantined' },
+  }, 'confirm posts the quarantined status')
+  assert.equal(reviewMount.container.querySelector('[role="dialog"]'), null, 'dialog closes after success')
+  const liveAfterQuarantine = reviewMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterQuarantine.includes('Feedback status is now: Quarantined.'), 'aria-live announces quarantine')
+  const quarantinedRow = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Review action target'),
+  )
+  assert.ok((quarantinedRow?.textContent ?? '').includes('Quarantined'), 'refreshed entry shows the quarantined status')
+
+  // Restore as new.
+  postCalls.length = 0
+  const restoreButton = reviewMount.container.querySelector(
+    'button[aria-label="Restore as new: fb-rev"]',
+  ) as HTMLButtonElement | null
+  assert.ok(restoreButton, 'restore-as-new button exists for a reviewed entry')
+  await act(async () => {
+    restoreButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-rev/review',
+    body: { status: 'new' },
+  }, 'restore posts the new status')
+  const restoredRow = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Already reviewed item'),
+  )
+  assert.ok((restoredRow?.textContent ?? '').includes('New'), 'restored entry shows the new status')
+
+  // Permission, invalid status/id and generic errors are readable.
+  const restoreTrigger = reviewMount.container.querySelector(
+    'button[aria-label="Restore as new: fb-quar"]',
+  ) as HTMLButtonElement | null
+  assert.ok(restoreTrigger, 'restore button for error checks exists')
+  const errorCases: Array<{ status: number; expected: string }> = [
+    { status: 403, expected: 'Missing traces:write permission' },
+    { status: 400, expected: 'invalid identifier or unknown status' },
+    { status: 404, expected: 'Feedback entry not found' },
+    { status: 500, expected: 'Could not save the review status' },
+  ]
+  for (const errorCase of errorCases) {
+    reviewFetch = () => ({ status: errorCase.status, body: { ok: false, error: 'fail' } })
+    await act(async () => {
+      restoreTrigger.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    const alert = Array.from(reviewMount.container.querySelectorAll('[role="alert"]')).find((node) =>
+      (node.textContent ?? '').includes(errorCase.expected),
+    )
+    assert.ok(alert, `error ${errorCase.status} shows a readable message`)
+  }
+  reviewFetch = updateReview
+
+  // Status filter is sent on read, written to the URL and keeps status counts.
+  calls.length = 0
+  await changeSelect(reviewStatusSelect, 'quarantined')
+  assert.equal(
+    calls[calls.length - 1],
+    '/api/feedback?limit=50&status=quarantined',
+    'status filter is sent to the API',
+  )
+  assert.ok(win.location.search.includes('status=quarantined'), 'status filter is written to the URL')
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('Review action target'), 'quarantined filtered response is shown')
+  assert.ok(!text.includes('Already reviewed item'), 'other statuses leave the filtered list')
+  assert.ok(
+    (reviewMount.container.querySelector('#feedback-scope-note')?.textContent ?? '').includes(
+      'Counts and report totals reflect the active status filter and selected time range.',
+    ),
+    'status filter updates the scope note',
+  )
+  const filteredStatusText = reviewMount.container.querySelector('[aria-labelledby="feedback-status-counts-heading"]')?.textContent ?? ''
+  assert.ok(filteredStatusText.includes('Quarantined') && filteredStatusText.includes('2'), 'status counts stay complete under a status filter')
+  await changeSelect(reviewStatusSelect, 'reviewed')
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('No feedback matches these filters'), 'empty status result uses the filtered-empty state')
+  assert.ok(reviewMount.container.querySelector('#feedback-status-counts-heading'), 'status counts remain visible on filtered empty')
+  assert.ok(findButton(reviewMount.container, 'Clear filters'), 'filtered empty offers clear filters')
+  await act(async () => reviewMount.root.unmount())
+  reviewFetch = null
+  dynamicFetch = null
+
+  // --- R123: out-of-band approvals view states and decisions --------------
+  const { ConsentsView } = await import('../src/views/ConsentsView.tsx')
+  type ConsentRow = Record<string, unknown>
+  let consentRows: ConsentRow[] = []
+  let consentLastRead = ''
+  let consentPostPlan: { status: number; body: unknown } | null = null
+  const consentCounts = () => {
+    const counts: Record<string, number> = { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 }
+    for (const row of consentRows) {
+      const status = String(row.status)
+      if (status in counts) counts[status] += 1
+    }
+    return counts
+  }
+  dynamicFetch = (url) => {
+    if (!url.startsWith('/api/consents/oob')) return fetchMode.kind === 'body' ? fetchMode.body : {}
+    consentLastRead = url
+    const parsed = new URL(url, 'http://127.0.0.1')
+    const status = parsed.searchParams.get('status')
+    const all = parsed.searchParams.get('all') === '1'
+    let visible = [...consentRows]
+    if (status) visible = visible.filter((row) => row.status === status)
+    else if (!all) visible = visible.filter((row) => row.status === 'pending')
+    return { ok: true, enabled: true, approvals: visible, statusCounts: consentCounts() }
+  }
+  reviewFetch = (url, body) => {
+    if (!url.startsWith('/api/consents/oob/')) return { status: 500, body: { ok: false } }
+    if (consentPostPlan) {
+      if (consentPostPlan.status === 0) throw new Error('offline')
+      return consentPostPlan
+    }
+    const rawId = url.slice('/api/consents/oob/'.length, -'/decide'.length)
+    const id = decodeURIComponent(rawId)
+    const row = consentRows.find((item) => item.id === id)
+    if (!row) return { status: 404, body: { ok: false } }
+    row.status = body.decision
+    row.decidedAt = '2026-12-17T10:05:00.000Z'
+    return { status: 200, body: { ok: true, approval: row } }
+  }
+  async function mountConsents() {
+    const container = win.document.createElement('div')
+    win.document.body.appendChild(container)
+    const root = createRoot(container)
+    mounted.push(root)
+    await act(async () => {
+      root.render(createElement(ConsentsView))
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    return { root, container }
+  }
+  function pendingRow(overrides: ConsentRow = {}): ConsentRow {
+    return {
+      id: 'oob_pending_1',
+      action: 'deploy.production',
+      tool: 'deploy_release',
+      digest: 'digest-secret',
+      profileId: 'prod',
+      tokenId: 'token-secret-id',
+      sessionId: 'session-secret-id',
+      agent: 'agent-secret-id',
+      requestedBy: 'requester-secret',
+      decidedBy: 'decider-secret',
+      decisionNote: 'note-secret',
+      arguments: { token: 'RAW_TOKEN_SECRET' },
+      _meta: { secret: 'META_SECRET' },
+      createdAt: '2026-12-17T09:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+      status: 'pending',
+      ...overrides,
+    }
+  }
+  consentRows = [
+    pendingRow(),
+    pendingRow({ id: 'oob_pending_2', tool: 'db_delete', action: 'delete.database' }),
+    pendingRow({ id: 'oob_approved_1', status: 'approved', decidedAt: '2026-12-17T09:30:00.000Z' }),
+    pendingRow({ id: 'oob_expired_1', status: 'expired', expiresAt: '2026-12-17T08:00:00.000Z' }),
+    pendingRow({ id: 'oob_consumed_1', status: 'consumed', expiresAt: '2026-12-17T09:15:00.000Z' }),
+  ]
+  calls.length = 0
+  postCalls.length = 0
+  dynamicFetch = ((baseFetch: typeof dynamicFetch) => (url: string) => {
+    if (url.startsWith('/api/consents/oob')) return baseFetch!(url)
+    return fetchMode.kind === 'body' ? fetchMode.body : {}
+  })(dynamicFetch)
+  const consentMount = await mountConsents()
+  let consentText = consentMount.container.textContent ?? ''
+  assert.equal(calls[0], '/api/consents/oob', 'default consents request loads pending only')
+  assert.ok(consentText.includes('Out-of-band approvals'), 'consents title is visible')
+  assert.ok(consentText.includes('review & decide'), 'consents badge is visible')
+  assert.ok(consentText.includes('oob_pending_1'), 'pending id is visible')
+  assert.ok(consentText.includes('Tool: deploy_release'), 'tool name is visible')
+  assert.ok(consentText.includes('Action: deploy.production'), 'action is visible')
+  assert.ok(consentText.includes('Profile: prod'), 'profile is visible')
+  assert.ok(consentText.includes('Expires:'), 'expiry time is visible')
+  assert.ok(!consentText.includes('oob_approved_1'), 'pending-only hides approved rows')
+  assert.equal(
+    consentMount.container.querySelector('[data-consent-count="approved"]')?.textContent?.trim(),
+    'Approved1',
+    'status counts show all statuses even in pending-only scope',
+  )
+  const serializedDom = consentMount.container.innerHTML
+  for (const secret of ['digest-secret', 'token-secret-id', 'session-secret-id', 'agent-secret-id', 'requester-secret', 'decider-secret', 'note-secret', 'RAW_TOKEN_SECRET', 'META_SECRET']) {
+    assert.ok(!serializedDom.includes(secret), `DOM never contains ${secret}`)
+  }
+  const pendingLi = consentMount.container.querySelector('li[data-consent-id="oob_pending_1"]') as HTMLElement
+  assert.ok(pendingLi.querySelector('button[aria-label="Approve request oob_pending_1"]'), 'pending row has approve action')
+  assert.ok(pendingLi.querySelector('button[aria-label="Reject request oob_pending_1"]'), 'pending row has reject action')
+  const approvedOnlyLiBefore = consentMount.container.querySelector('li[data-consent-id="oob_approved_1"]')
+  assert.equal(approvedOnlyLiBefore, null, 'approved row is not in pending-only list')
+
+  // Filter selects a non-pending status and switches to all mode.
+  const consentStatusSelect = consentMount.container.querySelector('#consents-filter-status') as HTMLSelectElement | null
+  assert.ok(consentStatusSelect, 'status filter select renders with a label')
+  assert.ok(consentMount.container.querySelector('label[for="consents-filter-status"]'), 'status filter has a label')
+  await changeSelect(consentStatusSelect, 'rejected')
+  assert.equal(consentLastRead, '/api/consents/oob?all=1&status=rejected', 'non-pending status filter requests all + status')
+  consentText = consentMount.container.textContent ?? ''
+  assert.ok(consentText.includes('No approvals match these filters'), 'empty filtered result uses filtered-empty state')
+  assert.ok(consentMount.container.querySelector('#consents-counts-heading'), 'status counts remain visible on filtered empty')
+  assert.ok(findButton(consentMount.container, 'Clear filters'), 'filtered empty offers clear filters')
+  await act(async () => {
+    findButton(consentMount.container, 'Clear filters')!.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.equal(consentLastRead, '/api/consents/oob', 'clearing filters returns to pending-only scope')
+  consentText = consentMount.container.textContent ?? ''
+  assert.ok(consentText.includes('oob_pending_1'), 'pending rows return after clearing filters')
+
+  // All toggle matches CLI --all and shows every status plus expiry note.
+  const allToggle = Array.from(consentMount.container.querySelectorAll('button')).find(
+    (button) => (button.textContent ?? '').trim() === 'All',
+  ) as HTMLButtonElement | undefined
+  assert.ok(allToggle, 'all toggle is present')
+  await act(async () => {
+    allToggle.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.equal(consentLastRead, '/api/consents/oob?all=1', 'all toggle requests all=1')
+  consentText = consentMount.container.textContent ?? ''
+  assert.ok(consentText.includes('oob_approved_1'), 'all scope shows approved rows')
+  assert.ok(consentText.includes('oob_expired_1'), 'all scope shows expired rows')
+  assert.ok(consentText.includes('oob_consumed_1'), 'all scope shows consumed rows')
+  assert.ok(consentText.includes('The request expired'), 'expired row shows expiry explanation')
+  assert.equal(
+    consentMount.container.querySelector('li[data-consent-id="oob_approved_1"] button'),
+    null,
+    'non-pending row has no decision buttons',
+  )
+  const pendingToggle = Array.from(consentMount.container.querySelectorAll('button')).find(
+    (button) => (button.textContent ?? '').trim() === 'Pending only',
+  ) as HTMLButtonElement | undefined
+  assert.ok(pendingToggle, 'pending-only toggle is present')
+  await act(async () => {
+    pendingToggle.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.equal(consentLastRead, '/api/consents/oob', 'pending-only toggle hides non-pending rows')
+  assert.ok(!(consentMount.container.textContent ?? '').includes('oob_approved_1'), 'approved row leaves pending scope')
+  await act(async () => {
+    allToggle.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+
+  // Approve: dialog, Escape/focus return, POST, refresh, focus and aria-live.
+  const approveButton = consentMount.container.querySelector(
+    'button[aria-label="Approve request oob_pending_1"]',
+  ) as HTMLButtonElement
+  postCalls.length = 0
+  await act(async () => {
+    approveButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const approveDialog = consentMount.container.querySelector('[role="dialog"]') as HTMLElement
+  assert.ok(approveDialog, 'approve opens confirmation dialog')
+  assert.equal(approveDialog.getAttribute('aria-modal'), 'true', 'approve dialog is modal')
+  assert.ok((approveDialog.textContent ?? '').includes('Confirm approval'), 'approve dialog title is visible')
+  assert.ok((approveDialog.textContent ?? '').includes('oob_pending_1'), 'approve dialog names the request')
+  assert.ok((approveDialog.textContent ?? '').includes('deploy_release'), 'approve dialog names the tool')
+  assert.equal(postCalls.length, 0, 'opening approve dialog does not POST')
+  assert.equal(win.document.activeElement?.textContent ?? '', 'Approve', 'confirm button receives focus')
+  await act(async () => {
+    approveDialog.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.equal(consentMount.container.querySelector('[role="dialog"]'), null, 'Escape closes approve dialog')
+  assert.equal(postCalls.length, 0, 'Escape does not POST')
+  assert.equal(win.document.activeElement, approveButton, 'focus returns to approve trigger after Escape')
+  await act(async () => {
+    approveButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const dialogApproveConfirm = Array.from(
+    consentMount.container.querySelectorAll('[role="dialog"] button'),
+  ).find((button) => (button.textContent ?? '').trim() === 'Approve') as HTMLButtonElement | undefined
+  assert.ok(dialogApproveConfirm, 'approve dialog has confirm button')
+  await act(async () => {
+    dialogApproveConfirm.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/consents/oob/oob_pending_1/decide',
+    body: { decision: 'approved' },
+  }, 'approve posts the decision')
+  assert.equal(consentLastRead, '/api/consents/oob?all=1', 'success refreshes the current query')
+  assert.equal(consentMount.container.querySelector('[role="dialog"]'), null, 'dialog closes after success')
+  assert.equal(win.document.activeElement?.id, 'consents-notice-heading', 'success notice receives focus')
+  const liveAfterApprove = consentMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterApprove.includes('Request oob_pending_1 status: Approved.'), 'aria-live announces approval')
+  const approvedLi = consentMount.container.querySelector('li[data-consent-id="oob_pending_1"]') as HTMLElement
+  assert.equal(approvedLi.querySelector('[data-consent-status]')?.getAttribute('data-consent-status'), 'approved', 'refreshed row shows approved')
+  assert.equal(approvedLi.querySelector('button'), null, 'approved row hides decision buttons')
+
+  // Reject also uses a confirmation dialog and POSTs rejected.
+  const rejectButton = consentMount.container.querySelector(
+    'button[aria-label="Reject request oob_pending_2"]',
+  ) as HTMLButtonElement
+  postCalls.length = 0
+  await act(async () => {
+    rejectButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const rejectDialog = consentMount.container.querySelector('[role="dialog"]') as HTMLElement
+  assert.ok(rejectDialog, 'reject opens confirmation dialog')
+  assert.ok((rejectDialog.textContent ?? '').includes('Confirm rejection'), 'reject dialog title is visible')
+  assert.ok((rejectDialog.textContent ?? '').includes('will not run'), 'reject dialog explains the action will not run')
+  const dialogRejectConfirm = Array.from(
+    rejectDialog.querySelectorAll('button'),
+  ).find((button) => (button.textContent ?? '').trim() === 'Reject') as HTMLButtonElement | undefined
+  assert.ok(dialogRejectConfirm, 'reject dialog has confirm button')
+  await act(async () => {
+    dialogRejectConfirm.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/consents/oob/oob_pending_2/decide',
+    body: { decision: 'rejected' },
+  }, 'reject posts the decision')
+  const liveAfterReject = consentMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterReject.includes('Request oob_pending_2 status: Rejected.'), 'aria-live announces rejection')
+  const rejectedLi = consentMount.container.querySelector('li[data-consent-id="oob_pending_2"]') as HTMLElement
+  assert.equal(rejectedLi.querySelector('[data-consent-status]')?.getAttribute('data-consent-status'), 'rejected', 'refreshed row shows rejected')
+  await act(async () => consentMount.root.unmount())
+
+  // Decision errors stay readable inside the open dialog.
+  consentRows = [pendingRow({ id: 'oob_err_1' })]
+  calls.length = 0
+  postCalls.length = 0
+  const errorMount = await mountConsents()
+  const consentDecisionErrorCases: Array<{ status: number; expected: string }> = [
+    { status: 403, expected: 'Missing permission' },
+    { status: 404, expected: 'Approval not found (404)' },
+    { status: 409, expected: 'already decided or expired (409)' },
+    { status: 400, expected: 'server rejected the request (400)' },
+    { status: 405, expected: 'Decision endpoint missing (405)' },
+    { status: 0, expected: 'Cannot reach the server' },
+    { status: 500, expected: 'Could not save the decision' },
+  ]
+  for (const errorCase of consentDecisionErrorCases) {
+    consentPostPlan = { status: errorCase.status, body: { ok: false, error: 'fail' } }
+    const rejectErrorButton = errorMount.container.querySelector(
+      'button[aria-label="Reject request oob_err_1"]',
+    ) as HTMLButtonElement
+    assert.ok(rejectErrorButton, 'error test trigger is present')
+    await act(async () => {
+      rejectErrorButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const errorDialog = errorMount.container.querySelector('[role="dialog"]') as HTMLElement
+    const errorConfirm = Array.from(errorDialog.querySelectorAll('button')).find(
+      (button) => (button.textContent ?? '').trim() === 'Reject',
+    ) as HTMLButtonElement
+    await act(async () => {
+      errorConfirm.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    const alertText = errorDialog.querySelector('[role="alert"]')?.textContent ?? ''
+    assert.ok(alertText.includes(errorCase.expected), `decision error ${errorCase.status} is readable`)
+    assert.ok(errorMount.container.querySelector('[role="dialog"]'), 'dialog stays open after decision error')
+    await act(async () => {
+      errorDialog.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  }
+  consentPostPlan = null
+  await act(async () => errorMount.root.unmount())
+
+  // GET errors and retry.
+  dynamicFetch = null
+  fetchMode = { kind: 'fail', status: 403 }
+  const consentForbidden = await mountConsents()
+  consentText = consentForbidden.container.textContent ?? ''
+  assert.ok(consentText.includes('No access to out-of-band approvals'), '401/403 GET shows readable title')
+  assert.ok(consentText.includes('needs traces:read'), '401/403 GET explains scope requirements')
+  assert.ok(consentForbidden.container.querySelector('[role="alert"]'), 'GET error is an alert')
+  fetchMode = { kind: 'fail', status: 404 }
+  const consentMissing = await mountConsents()
+  assert.ok((consentMissing.container.textContent ?? '').includes('Out-of-band approvals endpoint is missing'), '404 GET shows missing endpoint')
+  fetchMode = { kind: 'fail', status: 400 }
+  const consentInvalid = await mountConsents()
+  assert.ok((consentInvalid.container.textContent ?? '').includes('Approval data is invalid'), '400 GET shows invalid data')
+  fetchMode = { kind: 'fail', status: 500 }
+  const consentFailed = await mountConsents()
+  assert.ok((consentFailed.container.textContent ?? '').includes('Could not load approvals'), '500 GET shows generic error')
+  fetchMode = { kind: 'body', body: {} }
+  dynamicFetch = () => { throw new Error('offline') }
+  const consentNetwork = await mountConsents()
+  assert.ok((consentNetwork.container.textContent ?? '').includes('Cannot reach the server'), 'network GET shows readable error')
+  assert.ok(findButton(consentNetwork.container, 'Try again'), 'GET error offers retry')
+  await act(async () => {
+    consentForbidden.root.unmount()
+    consentMissing.root.unmount()
+    consentInvalid.root.unmount()
+    consentFailed.root.unmount()
+    consentNetwork.root.unmount()
+  })
+  dynamicFetch = null
+
+  // Disabled state: not an empty list, explains where to enable.
+  fetchMode = {
+    kind: 'body',
+    body: { ok: true, enabled: false, approvals: [pendingRow()], statusCounts: { pending: 1, approved: 0, rejected: 0, expired: 0, consumed: 0 } },
+  }
+  const consentDisabled = await mountConsents()
+  consentText = consentDisabled.container.textContent ?? ''
+  assert.ok(consentText.includes('Out-of-band approvals are disabled'), 'disabled state title is visible')
+  assert.ok(consentText.includes('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1'), 'disabled state explains where to enable')
+  assert.ok(consentText.includes('The list is not empty'), 'disabled state is not shown as an empty list')
+  assert.equal(consentDisabled.container.querySelector('#consents-filter-status'), null, 'disabled state hides filters')
+  assert.equal(consentDisabled.container.querySelector('[data-consent-id]'), null, 'disabled state shows no rows')
+  assert.ok(consentDisabled.container.querySelector('[data-consents-disabled="true"]'), 'disabled marker is present')
+  assert.ok(!consentText.includes('No pending approvals'), 'disabled state does not show the empty title')
+  await act(async () => consentDisabled.root.unmount())
+
+  // Empty and all-empty states.
+  fetchMode = {
+    kind: 'body',
+    body: { ok: true, enabled: true, approvals: [], statusCounts: { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 } },
+  }
+  const consentEmpty = await mountConsents()
+  consentText = consentEmpty.container.textContent ?? ''
+  assert.ok(consentText.includes('No pending approvals'), 'pending-only empty state is visible')
+  assert.ok(consentText.includes('When an agent requests approval'), 'empty state help is visible')
+  const emptyAllToggle = Array.from(consentEmpty.container.querySelectorAll('button')).find(
+    (button) => (button.textContent ?? '').trim() === 'All',
+  ) as HTMLButtonElement
+  await act(async () => {
+    emptyAllToggle.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.ok((consentEmpty.container.textContent ?? '').includes('No out-of-band approvals'), 'all-empty title is visible')
+  await act(async () => consentEmpty.root.unmount())
   dynamicFetch = null
 } finally {
   for (const root of mounted) {

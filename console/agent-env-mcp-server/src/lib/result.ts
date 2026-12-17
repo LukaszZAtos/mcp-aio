@@ -32,6 +32,8 @@ export interface ToolTextResult {
   [key: string]: unknown
   isError?: boolean
   content: Array<{ type: 'text'; text: string }>
+  /** Optional protocol result metadata, e.g. the R114 authorization denial. */
+  _meta?: Record<string, unknown>
   /**
    * The same object the text block serialises, for the 2026-07-28 revision.
    * Only the tools with a declared `outputSchema` are validated against one; a

@@ -2,7 +2,11 @@ import { ResourceTemplate } from '@modelcontextprotocol/server'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
-import { markUntrustedResourceResult } from './lib/untrusted.js'
+import {
+  configureUntrustedBoundary,
+  markUntrustedResourceResult,
+  sanitizeResourceMetadataFields,
+} from './lib/untrusted.js'
 import { MANUAL } from './manual.js'
 import { PLAYBOOKS, playbookById, playbookMarkdown, playbooksIndex } from './lib/playbooks.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
@@ -25,6 +29,69 @@ import { CURSOR_TOOL_LIMIT, MCP_CLIENT_PROFILES, resolveMcpProfileSelection } fr
 function first(value: string | string[] | undefined): string {
   if (Array.isArray(value)) return value[0] ?? ''
   return value ?? ''
+}
+
+export type GuardedResourceReadResult = { contents: Array<Record<string, unknown>> }
+
+type GuardedResourceHandler = (
+  uri: URL,
+  variables?: Record<string, string | string[]>,
+  extra?: unknown,
+) => Promise<GuardedResourceReadResult>
+
+type ResourceListLike = { resources?: Array<Record<string, unknown>>; [key: string]: unknown }
+
+/**
+ * R120: wraps a resource template's list callback so resource names and
+ * descriptions are cleaned like any other untrusted text, while URIs and MIME
+ * types stay intact.
+ */
+function wrapTemplateList(template: ResourceTemplate): ResourceTemplate {
+  const list = template.listCallback
+  if (!list) return template
+  const complete: Record<string, unknown> = {}
+  for (const variable of template.uriTemplate.variableNames) {
+    const callback = template.completeCallback(variable)
+    if (callback) complete[variable] = callback
+  }
+  return new ResourceTemplate(template.uriTemplate.toString(), {
+    list: async () => {
+      const result = (await (list as unknown as () => Promise<ResourceListLike>)()) as ResourceListLike
+      return {
+        ...result,
+        ...(Array.isArray(result.resources)
+          ? { resources: result.resources.map((resource) => sanitizeResourceMetadataFields(resource)) }
+          : {}),
+      } as never
+    },
+    ...(Object.keys(complete).length > 0 ? { complete } : {}),
+  } as never)
+}
+
+/** Register one resource through the shared R110/R120 untrusted-content boundary. */
+export function registerGuardedResource(
+  server: McpServer,
+  name: string,
+  target: string | ResourceTemplate,
+  metadata: Record<string, unknown>,
+  handler: GuardedResourceHandler,
+): void {
+  const guardedTarget = typeof target === 'string' ? target : wrapTemplateList(target)
+  const wrapped = async (
+    uri: URL,
+    variables?: Record<string, string | string[]>,
+    extra?: unknown,
+  ): Promise<GuardedResourceReadResult> => {
+    const result = await handler(uri, variables, extra)
+    return markUntrustedResourceResult(uri.href, result)
+  }
+  const register = server.registerResource as unknown as (
+    name: string,
+    target: string | ResourceTemplate,
+    metadata: Record<string, unknown>,
+    handler: unknown,
+  ) => void
+  register.call(server, name, guardedTarget, sanitizeResourceMetadataFields(metadata), wrapped)
 }
 
 /** Memory notes, skills, tasks, goals, handovers, orchestrator, policies, profiles, RAG, workflows, providers and prompts are readable by URI. */
@@ -51,14 +118,18 @@ export function registerResources(
     artifactAccess?: { ownerId?: string | null; operator?: boolean }
   },
 ): void {
+  configureUntrustedBoundary({
+    home: config.home,
+    provenance: config.untrustedProvenance !== false,
+    keyFile: config.untrustedKeyFile,
+  })
   type ResourceMetadataLike = {
     title?: string
     description?: string
     mimeType?: string
     [key: string]: unknown
   }
-  type ResourceReadResult = { contents: Array<Record<string, unknown>> }
-  type ResourceHandler = (...args: never[]) => Promise<ResourceReadResult>
+  type ResourceReadResult = GuardedResourceReadResult
 
   function registerResource(name: string, uri: string, metadata: ResourceMetadataLike, handler: (uri: URL) => Promise<ResourceReadResult>): void
   function registerResource(
@@ -71,23 +142,11 @@ export function registerResources(
     name: string,
     target: string | ResourceTemplate,
     metadata: ResourceMetadataLike,
-    handler: ResourceHandler,
+    handler:
+      | GuardedResourceHandler
+      | ((uri: URL, variables: Record<string, string | string[]>) => Promise<ResourceReadResult>),
   ): void {
-    const wrapped = async (uri: URL, variables?: Record<string, string | string[]>, extra?: unknown): Promise<ResourceReadResult> => {
-      const result = await (handler as unknown as (uri: URL, variables?: Record<string, string | string[]>, extra?: unknown) => Promise<ResourceReadResult>)(
-        uri,
-        variables,
-        extra,
-      )
-      return markUntrustedResourceResult(uri.href, result)
-    }
-    const register = server.registerResource as unknown as (
-      name: string,
-      target: string | ResourceTemplate,
-      metadata: ResourceMetadataLike,
-      handler: typeof wrapped,
-    ) => void
-    register.call(server, name, target, metadata, wrapped)
+    registerGuardedResource(server, name, target, metadata, handler as GuardedResourceHandler)
   }
 
   registerResource(

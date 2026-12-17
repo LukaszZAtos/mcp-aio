@@ -23,6 +23,7 @@ export type NavSection =
   | 'learning'
   | 'search'
   | 'feedback'
+  | 'consents'
   | 'discovery'
   | 'deliveries'
   | 'call-health'

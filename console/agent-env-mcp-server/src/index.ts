@@ -12,12 +12,14 @@ import { renderHostConfig } from './hostconfig.js'
 import { createUnifiedStores } from './runtime.js'
 import { describeRegistry, findIrreversibleAction, IRREVERSIBLE_ACTIONS } from './irreversible/registry.js'
 import { ConsentStore, parseConsentDuration } from './store/consents.js'
+import { OobApprovalStore, oobApprovalsFileFor } from './irreversible/oob-approvals.js'
 import { EventStore } from './store/events.js'
 import { TokenStore } from './store/tokens.js'
 import { WebhookError, WebhookService } from './store/webhooks.js'
 import { describeMigrationReport, migrateAgentHome } from './store/schema.js'
 import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
+import { runPaidConsentCommand } from './paid/cli.js'
 
 export interface ServeMcpOptions {
   profile?: string | null
@@ -89,6 +91,7 @@ async function runConsentCommand(args: string[]): Promise<number> {
   const sub = (readFlagValue(args, '--consent') ?? 'list').trim().toLowerCase()
   const store = new ConsentStore(config.consentsFile)
   await store.init()
+  const oobStore = new OobApprovalStore(oobApprovalsFileFor(config.consentsFile))
 
   if (sub === 'list') {
     const action = readFlagValue(args, '--action')
@@ -102,6 +105,7 @@ async function runConsentCommand(args: string[]): Promise<number> {
         {
           registry: describeRegistry(registry),
           consents: listed.consents,
+          approvals: await oobStore.list({ includeInactive: args.includes('--all') }),
           skippedLines: listed.skippedLines,
           file: listed.file,
         },
@@ -159,6 +163,32 @@ async function runConsentCommand(args: string[]): Promise<number> {
     return 0
   }
 
+  if (sub === 'approve' || sub === 'reject') {
+    const id = readFlagValue(args, '--id')
+    if (!id) {
+      process.stderr.write('Pass --id <oob_...>. Use --consent list --all to read the ids.\n')
+      return 1
+    }
+    const result = await oobStore.decide(
+      id,
+      sub === 'approve' ? 'approved' : 'rejected',
+      readFlagValue(args, '--by') ?? 'operator',
+      readFlagValue(args, '--note') ?? null,
+    )
+    if (!result.ok) {
+      process.stderr.write(
+        result.reason === 'not_found'
+          ? `Approval request ${id} does not exist.\n`
+          : result.reason === 'expired'
+            ? `Approval request ${id} expired and cannot be decided.\n`
+            : `Approval request ${id} is no longer pending (current state: ${result.record?.status ?? 'unknown'}).\n`,
+      )
+      return 1
+    }
+    process.stdout.write(`${JSON.stringify({ decided: result.record }, null, 2)}\n`)
+    return 0
+  }
+
   if (sub === 'revoke') {
     const id = readFlagValue(args, '--id')
     if (!id) {
@@ -179,7 +209,7 @@ async function runConsentCommand(args: string[]): Promise<number> {
     }
   }
 
-  process.stderr.write(`Unknown --consent command \"${sub}\". Use list, grant or revoke.\n`)
+  process.stderr.write(`Unknown --consent command \"${sub}\". Use list, grant, approve, reject or revoke.\n`)
   return 1
 }
 
@@ -227,6 +257,9 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --consent list [--action <id>] [--all]   Irreversible actions and live consents\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent grant --action <id> [--ttl 30m] [--by <name>] [--note <text>] [--params <hash>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --consent revoke --id <cns_...> [--by <name>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --consent approve|reject --id <oob_...> [--by <name>] [--note <text>]   Out-of-band approval requests\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent list [--tool <name>] [--all]   Paid-call metadata and one-time consents\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent grant --tool <name> --amount <n> --currency <CUR> --params <fingerprint> --caller <id> [--ttl 10m] [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n` +
@@ -276,6 +309,11 @@ async function main(): Promise<void> {
 
   if (args.includes('--consent')) {
     process.exitCode = await runConsentCommand(args)
+    return
+  }
+
+  if (args.includes('--paid-consent')) {
+    process.exitCode = await runPaidConsentCommand(args, config)
     return
   }
 

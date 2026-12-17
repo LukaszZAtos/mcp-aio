@@ -1,8 +1,17 @@
-import { FEEDBACK_TYPES, type FeedbackQuery, type FeedbackType } from '../../agent-env-mcp-server/src/store/feedback.js'
+import {
+  FEEDBACK_REVIEW_STATUSES,
+  FEEDBACK_TYPES,
+  type FeedbackQuery,
+  type FeedbackReviewStatus,
+  type FeedbackType,
+} from '../../agent-env-mcp-server/src/store/feedback.js'
 
 /**
- * Query parser for GET /api/feedback. Mirrors the audit endpoint style:
- * filters `type` and `tool`, a preset `range`, a limit and a keyset cursor.
+ * Parse GET /api/feedback query parameters.
+ *
+ * R117 adds the read-only `status` filter (`new`, `reviewed`, `quarantined`);
+ * `reviewStatus` is accepted as an alias. Invalid values return 400 with a
+ * readable error, matching the existing type/range validation.
  */
 export function parseFeedbackQuery(
   query: Record<string, unknown>,
@@ -15,6 +24,10 @@ export function parseFeedbackQuery(
   const rawType = single(query.type)
   if (rawType && !(FEEDBACK_TYPES as readonly string[]).includes(rawType)) {
     return { ok: false, error: `type must be one of ${FEEDBACK_TYPES.join(', ')}` }
+  }
+  const rawStatus = single(query.status) ?? single(query.reviewStatus)
+  if (rawStatus && !(FEEDBACK_REVIEW_STATUSES as readonly string[]).includes(rawStatus)) {
+    return { ok: false, error: `status must be one of ${FEEDBACK_REVIEW_STATUSES.join(', ')}` }
   }
   const rangeRaw = single(query.range) ?? 'all'
   if (!['hour', 'day', 'week', 'month', 'all', 'custom'].includes(rangeRaw)) {
@@ -41,6 +54,7 @@ export function parseFeedbackQuery(
     query: {
       ...(rawType ? { type: rawType as FeedbackType } : {}),
       ...(single(query.tool) ? { tool: single(query.tool) } : {}),
+      ...(rawStatus ? { reviewStatus: rawStatus as FeedbackReviewStatus } : {}),
       range: rangeRaw as FeedbackQuery['range'],
       ...(fromMs !== undefined ? { fromMs } : {}),
       ...(toMs !== undefined ? { toMs } : {}),

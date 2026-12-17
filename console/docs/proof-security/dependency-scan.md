@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 268 |
-| Source lines scanned | 142155 |
+| Source files scanned | 275 |
+| Source lines scanned | 146027 |
 | `server.registerTool(` registrations | 247 |
 | `fetch(` call sites | 76 |
 | `shell: false` occurrences | 12 |
@@ -65,7 +65,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:211` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:371` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:412` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:385` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -89,7 +89,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-fr-audit.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-render.mts:25,82` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-widths.mts:627` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-widths.mts:628` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:110,246` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |

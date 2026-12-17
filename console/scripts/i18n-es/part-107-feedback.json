@@ -2,7 +2,7 @@
   "nav.feedback": "Comentarios de agentes",
   "navShort.feedback": "Comentarios",
   "feedback.title": "Comentarios de agentes",
-  "feedback.badge": "solo lectura · traces:read",
+  "feedback.badge": "revisión · traces:read / traces:write",
   "feedback.subtitle": "Informes escritos por submit_feedback en feedback.jsonl: tipo, herramienta, mensaje abreviado, hora y recuentos. El servidor elimina los secretos antes de guardar.",
   "feedback.loading": "Cargando comentarios…",
   "feedback.refresh": "Actualizar comentarios",

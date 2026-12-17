@@ -1,4 +1,4 @@
-# Local usage learning (R54, R63, R69, R72)
+# Local usage learning (R54, R63, R69, R72, R127)
 
 The console MCP server learns from its own use and reports where tokens are
 wasted. Everything stays local in `AGENT_ENV_HOME`: nothing is sent to an
@@ -21,6 +21,28 @@ Counters live in `$AGENT_ENV_HOME/usage-learning.json`, written atomically
 40 pending searches, 30 zero-hit queries and 50 recent queries, a TTL of 30 days
 by default (older rows are dropped on read or write), and a 256 KB byte cap that
 drops the least used rows first.
+
+## Per-caller scope and ranking stability (R127)
+
+`AGENT_ENV_USAGE_LEARNING_SCOPE=caller` keeps a separate ranking, pinned list and
+`next_likely` transition state per caller token; the default `global` keeps the
+single shared `usage-learning.json` and behaves exactly as before. Caller spaces
+are stored in `usage-learning-callers.json` next to the base file (or
+`<base>-callers.json` when `AGENT_ENV_USAGE_LEARNING_FILE` is set). The space key
+is `sha256(tokenId)` (or `sha256(callerId)` when a token has no record id); the
+raw token is never written to either file. The global file is still updated, so
+a cold caller can fall back to the aggregate ranking.
+
+A caller space starts ranking on its own only after one tool reaches 5 calls in
+its state (`AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS`). Below that threshold
+the caller gets the global ranking boosts and pins; above it, the tool, its
+query-class picks/rejects and pinned list come from the caller space. Each space
+pins at most 5 entries. `AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` caps the number of
+spaces (default 32); adding a new space evicts the least recently used one. Each
+space keeps the same 30-day TTL and 256 KB byte cap as the global file. The
+gateway `tools/list` (4 meta-tools) and the prompt prefix are unchanged; only
+`tool_search` ranking and `_meta.next_likely` use the caller state. Callers
+without a token (for example local stdio) use the global state.
 
 ## Ranking from usage
 
@@ -190,9 +212,12 @@ and requires the `traces:read` scope.
 | --- | --- | --- |
 | `AGENT_ENV_USAGE_LEARNING` | `1` | `0` turns counters, ranking and report off; no file is written. |
 | `AGENT_ENV_USAGE_RANKING` | `1` | `0` keeps counters and the report, disables the ranking bonus and pins. |
-| `AGENT_ENV_USAGE_LEARNING_FILE` | `$AGENT_ENV_HOME/usage-learning.json` | Local state file. |
+| `AGENT_ENV_USAGE_LEARNING_FILE` | `$AGENT_ENV_HOME/usage-learning.json` | Local state file; caller spaces use `<base>-callers.json`. |
+| `AGENT_ENV_USAGE_LEARNING_SCOPE` | `global` | `global` keeps one shared ranking; `caller` isolates ranking and hints per `sha256(tokenId)`. |
+| `AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS` | `5` | Calls of one tool in a caller space before it ranks on its own; below it the global ranking is used. |
+| `AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` | `32` | Maximum caller spaces; the least recently used space is dropped. |
 | `AGENT_ENV_USAGE_LEARNING_TTL_MS` | `2592000000` (30 days) | Rows older than this are dropped. |
-| `AGENT_ENV_USAGE_LEARNING_MAX_BYTES` | `262144` | Byte cap for the state file. |
+| `AGENT_ENV_USAGE_LEARNING_MAX_BYTES` | `262144` | Byte cap for the state file and for each caller space. |
 | `AGENT_ENV_USAGE_RANKING_WEIGHT` | `4` | Small bonus/penalty weight; `0` disables the score change. |
 | `AGENT_ENV_USAGE_RANKING_DECAY_MS` | `604800000` (7 days) | Half-life of the learned weights. |
 | `AGENT_ENV_USAGE_PIN_LIMIT` | `5` | Maximum pinned tools in the gateway profile. |

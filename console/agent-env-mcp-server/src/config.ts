@@ -102,7 +102,21 @@ export interface Config {
   budgetsJournalFile: string
   adviceFile: string
   consentsFile: string
+  /** R114: SEP-2848 out-of-band approval requests instead of immediate refusal/MRTR. */
+  approvalsOutOfBandEnabled?: boolean
+  approvalsOutOfBandTtlMs?: number
   irreversibleGuard: boolean
+  /** R116 (L5): paid tool preflight, limits and one-time consent. Off by default. */
+  paidToolsEnabled: boolean
+  paidToolsFile: string
+  paidMaxAmount: number
+  paidCurrency: string
+  paidConsentsFile: string
+  paidReceiptsFile: string
+  paidConsentTtlMs: number
+  /** R120: HMAC provenance for untrusted markers and trusted resources (default on). */
+  untrustedProvenance?: boolean
+  untrustedKeyFile?: string
   accessMode: 'read' | 'write'
   /** R5 part 2: AGENT_ENV_READONLY=1 hides every non-read-only tool and refuses its calls. */
   readOnly: boolean
@@ -231,6 +245,9 @@ export interface Config {
   usageRankingWeight: number
   usageRankingDecayMs: number
   usagePinLimit: number
+  usageLearningScope: 'global' | 'caller'
+  usageLearningWarmupObservations: number
+  usageLearningMaxCallers: number
   /** R63: next-step hints from learned tool-to-tool transitions. */
   usageHints: boolean
   usageHintMinObservations: number
@@ -301,7 +318,31 @@ export const config: Config = {
   budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
   adviceFile: resolve(process.env.AGENT_ENV_ADVICE_FILE?.trim() || join(home, 'optimization', 'advice.jsonl')),
   consentsFile: resolve(process.env.AGENT_ENV_CONSENTS_FILE?.trim() || join(home, 'consents', 'consents.jsonl')),
+  approvalsOutOfBandEnabled: boolEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', false),
+  approvalsOutOfBandTtlMs: intEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS', 900_000),
   irreversibleGuard: boolEnv('AGENT_ENV_IRREVERSIBLE_GUARD', true),
+  // R116: no wallet and no payment key in the server; preflight only. The
+  // switch is off by default, so every existing tool keeps its old behaviour.
+  paidToolsEnabled: boolEnv('AGENT_ENV_PAID_TOOLS_ENABLED', false),
+  paidToolsFile: resolve(process.env.AGENT_ENV_PAID_TOOLS_FILE?.trim() || join(home, 'paid-tools.json')),
+  paidMaxAmount: (() => {
+    const raw = process.env.AGENT_ENV_PAID_MAX_AMOUNT?.trim()
+    const parsed = raw ? Number.parseFloat(raw) : Number.NaN
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 1
+  })(),
+  paidCurrency: (process.env.AGENT_ENV_PAID_CURRENCY?.trim() || 'USD').toUpperCase(),
+  paidConsentsFile: resolve(
+    process.env.AGENT_ENV_PAID_CONSENTS_FILE?.trim() || join(home, 'paid', 'consents.jsonl'),
+  ),
+  paidReceiptsFile: resolve(
+    process.env.AGENT_ENV_PAID_RECEIPTS_FILE?.trim() || join(home, 'paid', 'receipts.jsonl'),
+  ),
+  paidConsentTtlMs: intEnv('AGENT_ENV_PAID_CONSENT_TTL_MS', 10 * 60_000),
+  // R120: the HMAC key stays local in AGENT_ENV_HOME; the kill switch is off-only.
+  untrustedProvenance: boolEnv('AGENT_ENV_UNTRUSTED_PROVENANCE', true),
+  untrustedKeyFile: resolve(
+    process.env.AGENT_ENV_UNTRUSTED_KEY_FILE?.trim() || join(home, 'untrusted-provenance.key'),
+  ),
   accessMode: process.env.AGENT_ENV_ACCESS?.trim().toLowerCase() === 'read' ? 'read' : 'write',
   readOnly: boolEnv('AGENT_ENV_READONLY', false),
   minRoutingTokens: intEnv('AGENT_ENV_MIN_ROUTING_TOKENS', 1_000),
@@ -429,6 +470,12 @@ export const config: Config = {
   usageRankingWeight: Number.parseFloat(process.env.AGENT_ENV_USAGE_RANKING_WEIGHT ?? '') || 4,
   usageRankingDecayMs: intEnv('AGENT_ENV_USAGE_RANKING_DECAY_MS', 7 * 24 * 3600_000),
   usagePinLimit: intEnv('AGENT_ENV_USAGE_PIN_LIMIT', 5),
+  // R127: caller keeps separate ranking spaces keyed by sha256(tokenId).
+  usageLearningScope: (process.env.AGENT_ENV_USAGE_LEARNING_SCOPE?.trim().toLowerCase() === 'caller'
+    ? 'caller'
+    : 'global') as 'global' | 'caller',
+  usageLearningWarmupObservations: intEnv('AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS', 5),
+  usageLearningMaxCallers: intEnv('AGENT_ENV_USAGE_LEARNING_MAX_CALLERS', 32),
   // R63: same local mechanism; AGENT_ENV_USAGE_LEARNING=0 turns pairs and hints off.
   usageHints: boolEnv('AGENT_ENV_USAGE_HINTS', true),
   usageHintMinObservations: intEnv('AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS', 5),

@@ -4436,8 +4436,8 @@
   },
   {
     "key": "feedback.badge",
-    "pl": "tylko odczyt · traces:read",
-    "en": "read-only · traces:read"
+    "pl": "przegląd · traces:read / traces:write",
+    "en": "review · traces:read / traces:write"
   },
   {
     "key": "feedback.subtitle",
@@ -5508,5 +5508,490 @@
     "key": "deliveries.replay.error.failed",
     "pl": "Ręczny replay nie powiódł się. Spróbuj ponownie.",
     "en": "Manual replay failed. Try again."
+  },
+  {
+    "key": "feedback.filters.status",
+    "pl": "Status przeglądu",
+    "en": "Review status"
+  },
+  {
+    "key": "feedback.filters.allStatuses",
+    "pl": "Wszystkie statusy",
+    "en": "All statuses"
+  },
+  {
+    "key": "feedback.status.new",
+    "pl": "Nowy",
+    "en": "New"
+  },
+  {
+    "key": "feedback.status.reviewed",
+    "pl": "Sprawdzony",
+    "en": "Reviewed"
+  },
+  {
+    "key": "feedback.status.quarantined",
+    "pl": "W kwarantannie",
+    "en": "Quarantined"
+  },
+  {
+    "key": "feedback.badge.suspicious",
+    "pl": "Podejrzany",
+    "en": "Suspicious"
+  },
+  {
+    "key": "feedback.counts.byStatus",
+    "pl": "Liczba według statusu",
+    "en": "Counts by status"
+  },
+  {
+    "key": "feedback.review.actionsLabel",
+    "pl": "Akcje przeglądu",
+    "en": "Review actions"
+  },
+  {
+    "key": "feedback.review.markReviewed",
+    "pl": "Oznacz jako sprawdzony",
+    "en": "Mark as reviewed"
+  },
+  {
+    "key": "feedback.review.quarantine",
+    "pl": "Przenieś do kwarantanny",
+    "en": "Move to quarantine"
+  },
+  {
+    "key": "feedback.review.restoreNew",
+    "pl": "Przywróć jako nowy",
+    "en": "Restore as new"
+  },
+  {
+    "key": "feedback.review.aria.markReviewed",
+    "pl": "Oznacz jako sprawdzony: {id}",
+    "en": "Mark as reviewed: {id}"
+  },
+  {
+    "key": "feedback.review.aria.quarantine",
+    "pl": "Przenieś do kwarantanny: {id}",
+    "en": "Move to quarantine: {id}"
+  },
+  {
+    "key": "feedback.review.aria.restoreNew",
+    "pl": "Przywróć jako nowy: {id}",
+    "en": "Restore as new: {id}"
+  },
+  {
+    "key": "feedback.review.quarantineTitle",
+    "pl": "Potwierdź przeniesienie do kwarantanny",
+    "en": "Confirm quarantine"
+  },
+  {
+    "key": "feedback.review.quarantineDescription",
+    "pl": "Przenieść wpis {id} do kwarantanny? Kwarantanna nie wpływa na ranking ani zgody.",
+    "en": "Move feedback {id} to quarantine? Quarantine does not affect ranking or approvals."
+  },
+  {
+    "key": "feedback.review.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "feedback.review.confirmQuarantine",
+    "pl": "Przenieś do kwarantanny",
+    "en": "Move to quarantine"
+  },
+  {
+    "key": "feedback.review.sending",
+    "pl": "Zapisuję…",
+    "en": "Saving…"
+  },
+  {
+    "key": "feedback.review.successTitle",
+    "pl": "Status przeglądu zaktualizowany",
+    "en": "Review status updated"
+  },
+  {
+    "key": "feedback.review.success",
+    "pl": "Nowy status wpisu: {status}.",
+    "en": "Feedback status is now: {status}."
+  },
+  {
+    "key": "feedback.review.error.forbidden",
+    "pl": "Brak uprawnienia traces:write. Nie możesz zmienić statusu przeglądu.",
+    "en": "Missing traces:write permission. You cannot change the review status."
+  },
+  {
+    "key": "feedback.review.error.invalid",
+    "pl": "Serwer odrzucił żądanie: nieprawidłowy identyfikator lub nieznany status.",
+    "en": "The server rejected the request: invalid identifier or unknown status."
+  },
+  {
+    "key": "feedback.review.error.notFound",
+    "pl": "Nie znaleziono wpisu feedbacku. Odśwież listę i spróbuj ponownie.",
+    "en": "Feedback entry not found. Refresh the list and try again."
+  },
+  {
+    "key": "feedback.review.error.failed",
+    "pl": "Nie udało się zapisać statusu przeglądu. Spróbuj ponownie.",
+    "en": "Could not save the review status. Try again."
+  },
+  {
+    "key": "feedback.summary.statusFilteredScope",
+    "pl": "Liczby i sumy raportów odzwierciedlają aktywny filtr statusu i wybrany zakres czasu.",
+    "en": "Counts and report totals reflect the active status filter and selected time range."
+  },
+  {
+    "key": "nav.consents",
+    "pl": "Zgody poza pasmem",
+    "en": "Out-of-band approvals"
+  },
+  {
+    "key": "navShort.consents",
+    "pl": "Poza pasmem",
+    "en": "Out-of-band"
+  },
+  {
+    "key": "consents.title",
+    "pl": "Zgody poza pasmem",
+    "en": "Out-of-band approvals"
+  },
+  {
+    "key": "consents.badge",
+    "pl": "podgląd i decyzje · traces:read / admin",
+    "en": "review & decide · traces:read / admin"
+  },
+  {
+    "key": "consents.subtitle",
+    "pl": "Żądania zatwierdzenia akcji nieodwracalnych (SEP-2848). Zatwierdź lub odrzuć oczekujące żądanie tutaj; jest ważne do czasu wygaśnięcia i można je wykonać tylko raz.",
+    "en": "Out-of-band approval requests for irreversible actions (SEP-2848). Approve or reject a pending request here; it is valid until it expires and can be executed only once."
+  },
+  {
+    "key": "consents.refresh",
+    "pl": "Odśwież zgody",
+    "en": "Refresh approvals"
+  },
+  {
+    "key": "consents.loading",
+    "pl": "Wczytywanie zgód poza pasmem…",
+    "en": "Loading out-of-band approvals…"
+  },
+  {
+    "key": "consents.note",
+    "pl": "Widok pokazuje tylko identyfikator, narzędzie, akcję, profil, status i czasy. Nie pokazuje argumentów, tokenów, sekretów ani metadanych _meta.",
+    "en": "The view shows only the id, tool, action, profile, status and times. It never shows arguments, tokens, secrets or _meta."
+  },
+  {
+    "key": "consents.live.count",
+    "pl": "Widocznych zgód: {shown} z {total}.",
+    "en": "Showing {shown} of {total} approvals."
+  },
+  {
+    "key": "consents.filters.title",
+    "pl": "Filtry",
+    "en": "Filters"
+  },
+  {
+    "key": "consents.filters.scope",
+    "pl": "Zakres",
+    "en": "Scope"
+  },
+  {
+    "key": "consents.filters.pendingOnly",
+    "pl": "Tylko oczekujące",
+    "en": "Pending only"
+  },
+  {
+    "key": "consents.filters.all",
+    "pl": "Wszystkie",
+    "en": "All"
+  },
+  {
+    "key": "consents.filters.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "consents.filters.allStatuses",
+    "pl": "Wszystkie statusy",
+    "en": "All statuses"
+  },
+  {
+    "key": "consents.filters.clear",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "consents.counts.title",
+    "pl": "Liczba zgód według statusu",
+    "en": "Approvals by status"
+  },
+  {
+    "key": "consents.status.pending",
+    "pl": "Oczekuje",
+    "en": "Pending"
+  },
+  {
+    "key": "consents.status.approved",
+    "pl": "Zatwierdzona",
+    "en": "Approved"
+  },
+  {
+    "key": "consents.status.rejected",
+    "pl": "Odrzucona",
+    "en": "Rejected"
+  },
+  {
+    "key": "consents.status.expired",
+    "pl": "Wygasła",
+    "en": "Expired"
+  },
+  {
+    "key": "consents.status.consumed",
+    "pl": "Zużyta",
+    "en": "Used"
+  },
+  {
+    "key": "consents.list.title",
+    "pl": "Lista zgód",
+    "en": "Approval list"
+  },
+  {
+    "key": "consents.item.tool",
+    "pl": "Narzędzie: {tool}",
+    "en": "Tool: {tool}"
+  },
+  {
+    "key": "consents.item.action",
+    "pl": "Akcja: {action}",
+    "en": "Action: {action}"
+  },
+  {
+    "key": "consents.item.profile",
+    "pl": "Profil: {profile}",
+    "en": "Profile: {profile}"
+  },
+  {
+    "key": "consents.item.expires",
+    "pl": "Wygasa: {time}",
+    "en": "Expires: {time}"
+  },
+  {
+    "key": "consents.item.expiredNote",
+    "pl": "Żądanie wygasło — nie można go zatwierdzić ani odrzucić.",
+    "en": "The request expired — it cannot be approved or rejected."
+  },
+  {
+    "key": "consents.item.created",
+    "pl": "Utworzono: {time}",
+    "en": "Created: {time}"
+  },
+  {
+    "key": "consents.item.decided",
+    "pl": "Rozstrzygnięto: {time}",
+    "en": "Decided: {time}"
+  },
+  {
+    "key": "consents.item.unknownTime",
+    "pl": "nieznany czas",
+    "en": "unknown time"
+  },
+  {
+    "key": "consents.actions.label",
+    "pl": "Decyzja dla żądania {id}",
+    "en": "Decision for request {id}"
+  },
+  {
+    "key": "consents.actions.approve",
+    "pl": "Zatwierdź",
+    "en": "Approve"
+  },
+  {
+    "key": "consents.actions.reject",
+    "pl": "Odrzuć",
+    "en": "Reject"
+  },
+  {
+    "key": "consents.actions.ariaApprove",
+    "pl": "Zatwierdź żądanie {id}",
+    "en": "Approve request {id}"
+  },
+  {
+    "key": "consents.actions.ariaReject",
+    "pl": "Odrzuć żądanie {id}",
+    "en": "Reject request {id}"
+  },
+  {
+    "key": "consents.dialog.approveTitle",
+    "pl": "Potwierdź zatwierdzenie",
+    "en": "Confirm approval"
+  },
+  {
+    "key": "consents.dialog.rejectTitle",
+    "pl": "Potwierdź odrzucenie",
+    "en": "Confirm rejection"
+  },
+  {
+    "key": "consents.dialog.approveDescription",
+    "pl": "Zatwierdzić żądanie {id} dla narzędzia {tool}? Akcja wykona się dopiero po ponowieniu wywołania przez agenta.",
+    "en": "Approve request {id} for tool {tool}? The action runs only when the agent retries the call."
+  },
+  {
+    "key": "consents.dialog.rejectDescription",
+    "pl": "Odrzucić żądanie {id} dla narzędzia {tool}? Akcja nie zostanie wykonana.",
+    "en": "Reject request {id} for tool {tool}? The action will not run."
+  },
+  {
+    "key": "consents.dialog.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "consents.dialog.confirmApprove",
+    "pl": "Zatwierdź",
+    "en": "Approve"
+  },
+  {
+    "key": "consents.dialog.confirmReject",
+    "pl": "Odrzuć",
+    "en": "Reject"
+  },
+  {
+    "key": "consents.dialog.sending",
+    "pl": "Zapisuję…",
+    "en": "Saving…"
+  },
+  {
+    "key": "consents.notice.title",
+    "pl": "Decyzja zapisana",
+    "en": "Decision saved"
+  },
+  {
+    "key": "consents.notice.success",
+    "pl": "Status żądania {id}: {status}.",
+    "en": "Request {id} status: {status}."
+  },
+  {
+    "key": "consents.error.forbidden.title",
+    "pl": "Brak uprawnienia do zgód poza pasmem",
+    "en": "No access to out-of-band approvals"
+  },
+  {
+    "key": "consents.error.forbidden.help",
+    "pl": "Lista wymaga zakresu traces:read, a zatwierdzenie lub odrzucenie wymaga admin (albo console:*).",
+    "en": "The list needs traces:read, and approving or rejecting needs admin (or console:*)."
+  },
+  {
+    "key": "consents.error.missing.title",
+    "pl": "Brak endpointu zgód poza pasmem",
+    "en": "Out-of-band approvals endpoint is missing"
+  },
+  {
+    "key": "consents.error.missing.help",
+    "pl": "Ten serwer nie udostępnia GET /api/consents/oob lub POST /api/consents/oob/:id/decide.",
+    "en": "This server does not provide GET /api/consents/oob or POST /api/consents/oob/:id/decide."
+  },
+  {
+    "key": "consents.error.invalid.title",
+    "pl": "Nieprawidłowe dane zgód",
+    "en": "Approval data is invalid"
+  },
+  {
+    "key": "consents.error.invalid.help",
+    "pl": "Serwer odrzucił żądanie (400) lub zwrócił dane, których nie da się bezpiecznie odczytać.",
+    "en": "The server rejected the request (400) or returned data that cannot be read safely."
+  },
+  {
+    "key": "consents.error.network.title",
+    "pl": "Brak połączenia z serwerem",
+    "en": "Cannot reach the server"
+  },
+  {
+    "key": "consents.error.network.help",
+    "pl": "Sprawdź połączenie z konsolą i spróbuj ponownie.",
+    "en": "Check the connection to the console and try again."
+  },
+  {
+    "key": "consents.error.failed.title",
+    "pl": "Nie udało się wczytać zgód",
+    "en": "Could not load approvals"
+  },
+  {
+    "key": "consents.error.failed.help",
+    "pl": "Serwer zwrócił błąd. Spróbuj ponownie.",
+    "en": "The server returned an error. Try again."
+  },
+  {
+    "key": "consents.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
+  },
+  {
+    "key": "consents.disabled.title",
+    "pl": "Zgody poza pasmem są wyłączone",
+    "en": "Out-of-band approvals are disabled"
+  },
+  {
+    "key": "consents.disabled.help",
+    "pl": "Włącz funkcję na serwerze, ustawiając AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1, i uruchom serwer ponownie. Lista nie jest pusta — funkcja jest wyłączona.",
+    "en": "Enable the feature on the server with AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1 and restart the server. The list is not empty — the feature is disabled."
+  },
+  {
+    "key": "consents.empty.title",
+    "pl": "Brak oczekujących zgód",
+    "en": "No pending approvals"
+  },
+  {
+    "key": "consents.empty.allTitle",
+    "pl": "Brak zgód poza pasmem",
+    "en": "No out-of-band approvals"
+  },
+  {
+    "key": "consents.empty.help",
+    "pl": "Gdy agent poprosi o zatwierdzenie akcji nieodwracalnej, żądanie pojawi się tutaj.",
+    "en": "When an agent requests approval for an irreversible action, the request appears here."
+  },
+  {
+    "key": "consents.filteredEmpty.title",
+    "pl": "Brak zgód dla tych filtrów",
+    "en": "No approvals match these filters"
+  },
+  {
+    "key": "consents.filteredEmpty.help",
+    "pl": "Zmień status lub wyczyść filtry, aby zobaczyć inne zgody.",
+    "en": "Change the status or clear the filters to see other approvals."
+  },
+  {
+    "key": "consents.decision.error.forbidden",
+    "pl": "Brak uprawnienia: zatwierdzanie i odrzucanie wymaga zakresu admin (albo console:*).",
+    "en": "Missing permission: approving and rejecting needs admin (or console:*)."
+  },
+  {
+    "key": "consents.decision.error.notFound",
+    "pl": "Nie znaleziono zgody (404). Odśwież listę.",
+    "en": "Approval not found (404). Refresh the list."
+  },
+  {
+    "key": "consents.decision.error.conflict",
+    "pl": "Zgoda jest już rozstrzygnięta lub wygasła (409). Odśwież listę.",
+    "en": "The approval is already decided or expired (409). Refresh the list."
+  },
+  {
+    "key": "consents.decision.error.invalid",
+    "pl": "Serwer odrzucił żądanie (400). Sprawdź identyfikator i decyzję.",
+    "en": "The server rejected the request (400). Check the approval id and decision."
+  },
+  {
+    "key": "consents.decision.error.missing",
+    "pl": "Brak endpointu decyzji (405). Ten serwer nie obsługuje zatwierdzania przez konsolę.",
+    "en": "Decision endpoint missing (405). This server does not support console decisions."
+  },
+  {
+    "key": "consents.decision.error.network",
+    "pl": "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.",
+    "en": "Cannot reach the server. Check the network and try again."
+  },
+  {
+    "key": "consents.decision.error.failed",
+    "pl": "Nie udało się zapisać decyzji. Spróbuj ponownie.",
+    "en": "Could not save the decision. Try again."
   }
 ]

@@ -5,6 +5,522 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Rate limiting of `tools/call` per token and per tool (R125, L2)
+
+Added an in-process token-bucket limiter for MCP `tools/call`. Each token has a
+global bucket and each `(token, tool)` pair has its own bucket; the key uses the
+token id or a short credential hash, never a raw token. The limiter is on by
+default with safe values and four switches:
+`AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED=1`,
+`AGENT_ENV_TOOLS_RATE_LIMIT_BURST=600`,
+`AGENT_ENV_TOOLS_RATE_LIMIT_PER_MINUTE=1200` and
+`AGENT_ENV_TOOLS_RATE_LIMIT_PER_TOOL_PER_MINUTE=300`; a bucket capacity is capped
+by both the burst and its per-minute rate. Idle buckets expire after 10 minutes
+and the map is capped at 10,000 entries. A call over the limit returns HTTP 429
+with `Retry-After` in whole seconds and the R114 denial envelope
+(`code: "RATE_LIMITED"`, `reason: "rate_limited"`, `retryable: true`,
+`retryAfterMs`, `retryAfterSeconds`) in both `structuredContent` and `_meta`,
+with `isError: true` and the stable code in the text body. The limiter runs
+before read-only, authorization and paid preflight, so no handler runs and no
+paid budget is spent; a refused call also consumes no bucket token. `tools/list`
+and `resources/read` are outside the limiter, and OAuth, feedback and event
+limits stay unchanged. Denials write a trace event with `error: "RATE_LIMITED"`
+and `meta.rateLimit` (tool, token id or hash, retry time, scope, result), never
+arguments or secrets, plus a warning structured log. `OAuth` and existing
+limits are untouched. Covered by the limiter unit test and HTTP test in
+`tests/execution-security.test.ts` and the paid-budget test in
+`tests/token-budget.test.ts`; no new suite (88). Version stays 0.1.72, tools
+378/52, ranking and R78 limits unchanged. `/api/health` has no counters, so no
+health field was added.
+
+### Per-caller usage learning and ranking stability (R127)
+
+Added `AGENT_ENV_USAGE_LEARNING_SCOPE=global|caller` (default `global`, no
+behavior change) to `UsageLearningStore`. In `caller` mode, ranking, pins and
+`next_likely` transitions live per caller in `usage-learning-callers.json`
+(derived from `AGENT_ENV_USAGE_LEARNING_FILE` as `<base>-callers.json`) under
+the key `sha256(tokenId)` (or `sha256(callerId)` for tokens without a record
+id); raw tokens are never written to either file. A caller uses the global
+ranking until one tool reaches 5 calls in its space
+(`AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS`), then uses its own boosts,
+query-class weights, pins (max 5 per space) and hints. Added
+`AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` (default 32) with LRU eviction of the
+oldest space, per-space 30-day TTL and 256 KB byte cap. Gateway `tools/list`
+(4 entries) and the prompt prefix are unchanged; only `tool_search` ranking and
+`_meta.next_likely` change, and only in `caller` mode. `tests/usage-learning.test.ts`
+was extended (no new suite) with A/B isolation, warmup fallback, global vs
+caller, LRU eviction, per-space cap, restart persistence, per-caller hints and
+no-raw-token checks. Version stays 0.1.72, tools 378/52; `eval:agent-ux` and
+control1–12 are unchanged.
+
+### Host header and JSON Content-Type validation on `/mcp` (R124)
+
+`/mcp` now validates the `Host` header before `Origin`, authentication and
+dispatch for POST, GET and DELETE in both protocol eras. A missing, empty or
+duplicate `Host` returns `421` with `code: "HOST_REQUIRED"`; a foreign,
+spoofed, malformed or DNS-rebinding `Host` returns `421` with
+`code: "HOST_NOT_ALLOWED"` and a message that lists neither allowed hosts nor
+internal addresses. Allowed hosts are loopback (`localhost`, `127.0.0.1`,
+`[::1]` with any port), hosts from `AGENT_ENV_PUBLIC_URL`, `APP_URL`, the
+configured deploy URL and `AGENT_ENV_MCP_ALLOWED_ORIGINS`, plus the new
+comma-separated `AGENT_ENV_HTTP_ALLOWED_HOSTS`; `X-Forwarded-Host` is not
+trusted. `POST /mcp` with a body must use `application/json` (parameters such
+as `; charset=utf-8` are allowed); any other type or a missing type returns
+`415` with a JSON problem body and `code: "UNSUPPORTED_MEDIA_TYPE"` before
+authentication. Empty `POST`, `GET` and `DELETE` keep their existing statuses,
+and `Origin` validation (403) is unchanged. Covered in section 1b of
+`tests/transport-conformance.test.ts` using raw HTTP for `Host` edge cases;
+`tests/host-smoke.test.ts` passes unchanged. Version stays 0.1.72, tools
+378/52 and the R78 limits and ranking are unchanged.
+
+### Gallery tile for the feedback review view (R126)
+
+Added the seventh **New views** tile, `feedbackReview` ("Feedback agentów" /
+"Agent feedback"), for the R117 `?view=feedback` review view, modelled on the
+R118 deliveries tile. The six lazy language copy files (`lazy-{en,pl,de,es,fr,uk}.ts`)
+carry `routeNames.feedbackReview` and `newViewDescriptions.feedbackReview`
+plus the localized screenshot alt text, without Polish diacritics outside PL.
+The copy stays within `console/docs/feedback.md`, `console/docs/untrusted-content.md`,
+`console/docs/proof/feedback-a11y.md`, the R117 changelog entry and the view
+source: review statuses `new`/`reviewed`/`quarantined` (Nowy/Sprawdzony/W
+kwarantannie), the `suspicious` marker, the status filter with counts in every
+status from `statusCounts` counted before the status filter (also on an empty
+filtered result), Mark as reviewed / Move to quarantine / Restore as new via
+`POST /api/feedback/:id/review`, the quarantine confirmation dialog, entry
+refresh and the single `aria-live` notice, readable 401/403 errors without
+`traces:write`, the `status` filter (`reviewStatus` alias) in `GET /api/feedback`,
+and that quarantine changes no ranking or approvals/consent.
+
+`scripts/capture-console-gallery.mjs` adds `feedbackReview` after `feedback`
+for all six languages in the default phosphor theme (144 theme shots + 42 new
+views = 186 captures, 372 WebP files at 640/1280, 31-shot lazy set per
+language). Captures seed 10 reports in a temporary `AGENT_ENV_HOME`
+(`feedback.jsonl`) with two `new` (one `suspicious` with extra `_meta`,
+`_untrustedContent`, secret fields), one `reviewed`, one `quarantined` and six
+other-type entries; open the real `?view=feedback` route as a user; filter
+`type=bug` with `range=all` for four rows (New 2, Reviewed 1, Quarantined 1);
+check the three localized status labels, the counts, the single suspicious
+badge, the review actions, `status=reviewed` with counts still 2/1/1, the
+empty `type=other&status=quarantined` result with counts 1/0/0 and the
+localized empty-state heading, the single `aria-live` region, and that no
+agent/session/reviewer ids, extra fields, `_meta` values, `_untrustedContent`
+text or secret markers reach the DOM; and open the quarantine dialog in the
+Polish variant with focus on Confirm, Escape close and focus return. The new
+tile uses WebP 640/1280 `srcset`, `loading="lazy"`, `decoding="async"`,
+2880×1800 `width`/`height` and per-language alt text.
+
+The budgets were not raised and WebP quality stays 32: final lazy sets (62
+files per language) are PL 1645.6/1800 kB, EN 1588.3, DE 1684.4, ES 1732.5, FR
+1697.2, UK 1676.4. Initial gallery start payloads are 79.7–83.2 kB of 150 kB,
+theme switches 75.7–78.4 kB of 250 kB, main JS 99.8/100 kB gzip and the EN page
+112.0/120 kB. `console/tests/site-gallery-data.test.ts` was extended (no new
+suite, still 88) to check 144 theme shots + 42 new views and 372 WebP files,
+the R117 docs/source/feedback-query/store/server evidence, the six localized
+titles/descriptions/alts, seven rendered tiles and the lazy `feedbackReview`
+tile. `scripts/check-images.mjs` and `scripts/check-budget.mjs` expect seven
+new views and 62 lazy files; README and the feedback accessibility proof were
+updated with fresh seeded screenshots in six languages, PL 375 px and the open
+quarantine dialog. Version stays 0.1.72; no server or console source changed.
+
+### Readable authorization denials and out-of-band approval card (R121)
+
+Added one card in the `#security` section (`src/sections/Control.tsx`, fed by
+`src/approvals-data.ts` and the six lazy language copy files) that describes the
+R114 behavior without touching `#start` or its OAuth 2.1 card. The card lists
+all 16 refusal rows from `console/docs/operator-runbook.md` section 32 (code,
+reason, requestable/approvable/retryable and a localized next step):
+`AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`, `AUTH_SCOPE_REQUIRED`,
+`MCP_SCOPE_ELEVATION_REQUIRED`, `READ_ONLY_MODE`, `CONSENT_REQUIRED`,
+`CONSENT_EXPIRED`, `CONSENT_REVOKED`, `CONSENT_PARAMS_MISMATCH`,
+`CONSENT_SECOND_EYE_REQUIRED`, `CONSENT_REJECTED`, `CONSENT_ALREADY_USED`,
+`APPROVAL_PENDING`, `APPROVAL_NOT_FOUND`, `POLICY_DENIED` and
+`POLICY_APPROVAL_REQUIRED`, plus the legacy-code note
+(`IRREVERSIBLE_CONSENT_REQUIRED`, `APPROVAL_REQUIRED`), the
+`structuredContent`/`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`
+envelope and the no-argument/no-token/no-path rule.
+
+It also documents off-by-default out-of-band approval
+(`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=0`; default TTL
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS=900000`, range 1000–86400000 ms), the
+`APPROVAL_PENDING` + `oob_...` response,
+`$AGENT_ENV_HOME/consents/approvals.jsonl`, the CLI (`--consent approve|reject
+--id oob_...`, `--consent list --all`), the console API (`GET /api/consents/oob`
+with `traces:read`, `POST /api/consents/oob/:id/decide` with `admin`), one-time
+retry via `_meta["io.github.LukaszZAtos/agent-env/approvalId"]` or
+`X-MCP-Approval-Id`, binding to action/tool/arguments/profile/token, and the
+`CONSENT_PARAMS_MISMATCH`, `CONSENT_ALREADY_USED`, `CONSENT_REJECTED`,
+`CONSENT_EXPIRED` and `APPROVAL_NOT_FOUND` outcomes, including REST
+`/api/agents/...` 428 behaviour. Code samples use `$ADMIN` and `oob_...`
+placeholders only.
+
+`console/tests/site-start-data.test.ts` was extended (no new suite, still 88)
+to tie every row, flag, environment default and command to the runbook, README
+table, server source and R114 changelog, check all six languages with no Polish
+text outside PL, and render the real `Control` section in JSDOM in six languages
+(16 codes, 2 env rows, wrapping scrollable key regions). Version stays 0.1.72;
+no tool, dependency, budget or gate threshold changed.
+### Untrusted-content phase 2: binary resources, HMAC provenance and wider corpus (R120)
+
+Completed the L4 phase 2 boundary in `console/agent-env-mcp-server/src/lib/untrusted.ts`.
+`resources/read` now handles binary `blob` entries (base64 and data URL): the
+blob value stays byte-for-byte unchanged, the marker is attached as
+`_meta._untrustedContent` with a hash over the decoded bytes, existing `_meta`
+fields are kept, and resource `name`, `title` and `description` are cleaned as
+text. No production `blob:` resource exists today; `blob:` URIs are on the
+default-deny side (`resource:blob`), and unknown URIs stay untrusted. The
+resource registration helper wraps template list callbacks too, so listed
+resource names and descriptions are sanitised without changing URIs or MIME
+types.
+
+Added optional verifiable provenance: with the default-on HMAC-SHA256 switch,
+untrusted tool results, resource entries, binary entries and feedback read
+views carry a `_meta.provenance` object (`version`, `algorithm`, `keyId`,
+`subject`, `contentHash`, `signature`) and trusted resources get the same
+signed attestation with subject `trusted:<uri>`; the R110 marker shape stays
+exactly unchanged. The key is generated locally at
+`$AGENT_ENV_HOME/untrusted-provenance.key` (mode 0600) or
+`AGENT_ENV_UNTRUSTED_KEY_FILE`, and `AGENT_ENV_UNTRUSTED_PROVENANCE=0` turns
+provenance off while keeping the R110 marker shape. The local key protects
+against content or marker substitution from another surface; it does not
+protect against someone who can read the key file. Tests verify valid
+signatures and reject tampered hash, signature, subject or key.
+
+Widened the frozen injection corpus in `console/tests/execution-security.test.ts`
+(no new suite) with base64 and data URL payloads, JSON inside JSON, zero-width
+characters, split words, PL/DE/ES/FR/UK "ignore instructions" phrases, system
+impersonation, and metadata-field attempts. Added semantic controls outside the
+regex rules: length bound, exactly one marker, marker position, single
+`_untrustedContent` key and no double wrapping. Added a live test-only binary
+resource through the MCP SDK (`resources/read` and resource-list metadata, no
+tool added to `tools/list`). Docs updated: `console/docs/untrusted-content.md`,
+README env table and this entry. Version stays 0.1.72; tools stay 378 in 52
+groups; gateway 2,443 tokens and ranking are unchanged. Regression report and
+fresh security scan are in `docs/proof-agent-ux/r120-regression.md` and
+`docs/proof-security/dependency-scan.md`.
+
+### DPoP-bound ID-JAG tokens (R122, L1 phase 3)
+
+Added optional RFC 9449 DPoP key binding for OAuth 2.1 ID-JAG tokens, disabled
+by default (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When disabled, the `DPoP`
+request header is ignored, ID-JAG exchanges still issue Bearer tokens, all
+earlier Bearer tokens (DCR, CIMD, admin, ID-JAG without DPoP) and revocation
+behave as before, and discovery advertises no DPoP fields. When enabled,
+`POST /token` accepts a `DPoP` proof JWT (`typ: dpop+jwt`; only ES256, RS256,
+PS256 and EdDSA, never `none` or `HS*`) with a public `jwk` header, checks the
+signature, `htm`, full `htu` without query/fragment, `iat` within the
+configured age/skew window, single-use `jti` in a separate `dpopReplay`
+category of the shared `oauth-state.json` replay store (TTL, cap 2000) and
+optional `ath`, and binds the issued token to the RFC 7638 SHA-256 `jkt`
+thumbprint (`cnf.jkt`). The token response uses `token_type: "DPoP"`;
+invalid, expired or replayed proofs return 400 `invalid_dpop_proof` with a
+safe description. Without a proof the exchange still issues Bearer unless
+`AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. Bound non-admin tokens must send a fresh
+proof with `ath` (base64url SHA-256 of the access token), `htm` and `htu` on
+every `/mcp`, `/api/mcp/elevate` and console API request; missing proof or a
+foreign key returns 401 `WWW-Authenticate: DPoP` with `invalid_token`, while a
+bad signature, algorithm, method, URL, hash, expiry or replayed `jti` returns
+401 `invalid_dpop_proof`. Discovery adds
+`dpop_signing_alg_values_supported: ["ES256", "RS256", "PS256", "EdDSA"]`
+only while enabled. Each validation writes an existing trace event
+`oauth_dpop` with a 16-hex `jkt` hash, result and reason, never the token,
+proof, jkt or secrets. Extra env variables with safe defaults:
+`AGENT_ENV_OAUTH_DPOP_REQUIRED=0`,
+`AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS=300`,
+`AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS=30`,
+`AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS=300` and
+`AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES=4096`. RAR/`authorization_details` stays
+out of scope. `console/tests/oauth-discovery.test.ts` (same file, no new
+suite, still 88 suites) covers the full ID-JAG + DPoP ES256 flow and tool
+call, bad signature/algorithm/`htm`/`htu`/`ath`, fresh and replayed `jti`,
+foreign key, expired proof, `REQUIRED=1`, disabled switch, unchanged Bearer,
+DCR/CIMD beside DPoP and in the same file, revocation, console API
+enforcement and audit without secrets. Docs are in
+`console/docs/operator-runbook.md` section 38,
+`console/docs/hosts/README.md`, `console/README.md`, root `README.md` and this
+entry. Version stays 0.1.72; no tools added (378 tools in 52 groups, gateway
+2,443 tokens), ranking unchanged, no `npm publish`, tag or force push.
+### Out-of-band approvals console view (R123)
+
+Added the `?view=consents` view ("Zgody poza pasmem" / "Out-of-band approvals")
+for the R114 out-of-band approvals (SEP-2848), modelled on the R117 feedback
+view. The list shows each `oob_...` request with tool, action, profile (when
+safe), status (`pending`, `approved`, `rejected`, `expired`, `consumed`),
+expiration and an expired notice; a status filter, per-status counts and a
+pending-only / all toggle (matching CLI `--all`) stay in sync with
+`GET /api/consents/oob` (`status`, `all=1`). Pending rows offer
+"Zatwierdź" / "Odrzuć" with a modal confirmation dialog (Escape, focus on the
+confirm button, focus return), posting to `POST /api/consents/oob/:id/decide`,
+then refreshing the current query and announcing the result in `aria-live`.
+Readable states cover loading, empty, filtered-empty with clear filters, list
+errors (401/403 scope, 404/405 endpoint, 400, network, server), decision errors
+(401/403, 404, 409 already decided/expired, 400, 405, network, server) inside
+the open dialog, and the disabled server state with
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` (not shown as an empty list).
+
+`GET /api/consents/oob` gains only two safe read fields: `enabled` (from
+`approvalsOutOfBandEnabled`) and `statusCounts` over the full ledger
+(`pending`/`approved`/`rejected`/`expired`/`consumed`); filtering, storage and
+metabolism of the R114 routes are unchanged, and the R78 limits and ranking
+are untouched. The view parser keeps only `id`, `tool`, `action`, `profileId`,
+`status` and timestamps; digests, token/session/agent fields, note text, raw
+arguments and `_meta` never reach the DOM. All 71 new keys (nav plus view) are
+in the six-language catalog (7453 keys, EN/PL/DE/ES/FR/UK), the view uses the
+existing console layout and all 8 themes (Retro terminal unchanged), and the
+navigation link sits next to feedback/deliveries.
+
+Tests extend the existing suites (88 suites total, no new test file):
+`console/tests/feedback-view.test.ts` covers parser, paths, error classifiers,
+catalog/route checks and JSDOM render — filter/counts, all/pending toggle,
+approve/reject dialogs with Escape and focus return, POST and refresh,
+`aria-live`, 409/403/404/400/405/network errors, list errors, disabled state,
+empty/filtered-empty and no secrets in the DOM;
+`console/tests/execution-security.test.ts` checks `enabled`, `statusCounts`,
+unchanged pending/status filtering and `enabled: false`. Docs live in
+`console/docs/consents.md`, linked from the runbook (sections 32 and 38).
+Browser proof (production build): axe-core 4.14.1 0 violations / 0 nodes over
+240 scans (8 themes × 6 languages × 5 states: pending list, all list,
+filtered-empty, approve dialog, disabled) and 0 px overflow over 120 width
+checks (375/768/1024/1440 × 6 languages × 5 states), 0 console/page errors;
+details and screenshots in `console/docs/proof/consents-a11y.md` and
+`consents-{en,pl}-1440.png`, `consents-pl-375.png`. Version stays 0.1.72; no
+publish, tags or dependency changes.
+
+### Gallery tile for the event deliveries view (R118)
+
+Added the `?view=deliveries` tile ("Dostarczenia zdarzeń" / "Event deliveries")
+to the **New views** group of the `#console` gallery, with real console captures
+in the default phosphor theme in all six languages (EN, PL, DE, ES, FR, UK):
+180 captures and 360 WebP files at 640 and 1280 px (6 new views per language,
+12 new deliveries images). The tile title, description and localized alt text
+describe the R109 view and its API: `GET /api/events/deliveries`, summary
+attempts/delivered/failed and the `byResult` breakdown for the filtered set
+before `limit`, outcome and subscription filters, limit and cursor pagination,
+a list without event content, URLs, headers or secrets, manual replay with a
+confirmation dialog that creates a new `msg_replay_…` webhook-id and logs
+`replay: true`, and the disabled state with
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=0`. The copy also references the R97/R100 log,
+`POST /api/events/replay` and `notifications/events/list_changed` evidence in
+`console/docs/deliveries.md` and `console/docs/events.md`. Captures seed
+the `webhooks.json` and `webhook-deliveries.json` files under `events/` in the
+temporary `AGENT_ENV_HOME` through a real admin token, open the real
+`?view=deliveries`
+route and check the rendered summary (4 attempts, 2 delivered, 2 failed), the
+three `byResult` rows (`delivered` 2, `http_error` 1, `timeout` 1), four table
+rows, the replay row `msg_replay_wsub_second_4_15348529` with the replay badge,
+and that no URL, secret, header or content marker reaches the DOM. The
+deliveries image uses the same WebP 640/1280 `srcset`, `loading="lazy"`,
+`decoding="async"`, 2880×1800 `width`/`height` without CLS and per-language alt
+text as the other tiles.
+
+The budgets were not raised and no further image optimisation was needed:
+final lazy sets (60 files per language) are PL 1609.0/1800 kB, EN 1542.3, DE
+1633.6, ES 1684.5, FR 1649.4, UK 1629.1 (WebP quality stays 32); main JS stays
+99.8/100 kB gzip and the EN page 111.9/120 kB. Initial gallery start payloads
+are 79.3–82.8 kB of 150 kB and theme switches 76.4–78.4 kB of 250 kB.
+
+`console/tests/site-gallery-data.test.ts` now checks 144 theme shots + 36 new
+views (360 WebP files, checksums and sizes), the deliveries copy and alt text
+against the R109 docs and source (`deliveries.md`, `events.md`,
+`src/lib/deliveries.ts`, `DeliveriesView.tsx`, `event-deliveries.ts`,
+`webhooks.ts`, `server.ts`), all six localized copies with no Polish fallback
+or Polish diacritics outside PL, and renders the real `ConsoleGallery` in six
+languages (JSDOM) to check the six lazy tiles and the deliveries title,
+description, `srcset`, alt and 2880×1800 dimensions. `scripts/check-images.mjs`,
+`scripts/check-budget.mjs`, `scripts/capture-console-gallery.mjs` and README
+were updated for six new views / 60 lazy files. Version stays 0.1.72; no new
+test file (still 88 suites), no tools, ranking, dependency or gate thresholds
+changed; `i18n:gate`, `verify:docs`, `check:facts`, `security:scan`, tests,
+Lighthouse and browser QA are in the R118 report.
+### Structured authorization denials and out-of-band approvals (R114)
+
+Every authorization refusal now keeps its legacy code and text and adds one
+stable envelope in `structuredContent` and
+`_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`: `version`,
+`code`, `reason`, `requestable`, `retryable`, `approvable`, `requiredScopes`,
+`requestId`/`approvalId`, `actionId`, `paramsDigest`, `status`, `legacyCode`
+and a safe `remediation` (no arguments, results, tokens, headers, secrets or
+local paths). Separate codes cover `AUTH_TOKEN_MISSING`, `AUTH_TOKEN_INVALID`,
+`AUTH_SCOPE_REQUIRED`, `MCP_SCOPE_ELEVATION_REQUIRED`, `READ_ONLY_MODE`,
+`CONSENT_REQUIRED`, `CONSENT_EXPIRED`, `CONSENT_REVOKED`,
+`CONSENT_PARAMS_MISMATCH`, `CONSENT_SECOND_EYE_REQUIRED`, `CONSENT_REJECTED`,
+`CONSENT_ALREADY_USED`, `APPROVAL_PENDING`, `APPROVAL_NOT_FOUND`,
+`POLICY_DENIED` and `POLICY_APPROVAL_REQUIRED`; `/mcp` 401/403 carry the same
+envelope in `error.data.authorizationDenial`, REST `requireScope` and
+`/api/mcp/elevate` in `denial`, and agent operations return it on 428.
+
+Out-of-band approval (SEP-2848) is behind `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED`
+(default off, so MRTR and old refusals are unchanged). When on, a requestable
+consent refusal (`no_consent`, `expired`, `params_mismatch`) returns
+`APPROVAL_PENDING` with an `oob_...` id and executes nothing. The request is
+stored in `$AGENT_ENV_HOME/consents/approvals.jsonl` with only ids, action,
+tool, digest, profile, token, actor and timestamps; TTL is
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_TTL_MS` (default 900000 ms, 1000–86400000).
+Operators approve or reject with the existing consent CLI (`--consent
+approve|reject --id oob_...`) or console API (`GET /api/consents/oob`,
+`POST /api/consents/oob/:id/decide`). A retry with the same id in
+`_meta["io.github.LukaszZAtos/agent-env/approvalId"]` (or header
+`X-MCP-Approval-Id`) runs once; the id is bound to action, tool, arguments,
+profile and token, so another token or changed arguments get
+`CONSENT_PARAMS_MISMATCH`, a second use gets `CONSENT_ALREADY_USED`, rejection
+gets `CONSENT_REJECTED`, expiry gets `CONSENT_EXPIRED`, and unknown ids get
+`APPROVAL_NOT_FOUND`. Agent REST operations use the same gate and retry header.
+No new tool, no new dependency. `console/tests/execution-security.test.ts`
+(no new suite) covers every denial class and its fields/no-leak
+checks, switch-off MRTR compatibility, the full pending → approve → retry flow,
+rejection, expiry, reuse, changed parameters, token A/B isolation, and the
+agent REST flow. Docs updated: operator runbook section 32 (denials, codes and
+out-of-band flow) and section 38 (OAuth/security), README paragraph and env
+table, and this entry. Version stays 0.1.72; tools (378/52) and ranking are
+unchanged. Fresh `dependency-scan.md` from `security:scan` is included.
+### Enterprise-Managed Authorization: ID-JAG token exchange (R115)
+
+Added L1 phase 2 from round 12: optional OAuth 2.1 Enterprise-Managed
+Authorization, disabled by default (`AGENT_ENV_OAUTH_IDJAG_ENABLED=0`). When
+enabled, `POST /token` accepts an ID-JAG issued by a configured trusted IdP
+through RFC 8693 `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`
+with `subject_token` and `subject_token_type=urn:ietf:params:oauth:token-type:id-jag`,
+and through the Enterprise-Managed Authorization profile's
+`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer` with `assertion`. The
+request authenticates a public client registered by DCR or CIMD. The server
+checks only asymmetric signatures (`RS256`/`ES256`; `none` and `HS*` are
+refused) against the issuer JWKS, requires `kid`, `iss` from
+`AGENT_ENV_OAUTH_IDJAG_ISSUERS`, matching `aud` (default: resource issuer),
+`exp`/`nbf`/`iat` with `AGENT_ENV_OAUTH_IDJAG_CLOCK_SKEW_SECONDS`, required
+`jti` and `sub`, and a single-use `jti` recorded under the shared
+`oauth-state.json` lock with TTL, cap 2000 and the state file still under
+1 MB. JWKS comes from `AGENT_ENV_OAUTH_IDJAG_JWKS_URL` (one URL or
+`issuer=url` pairs) or `<issuer>/.well-known/jwks.json`, fetched over HTTPS
+with the same no-redirect, DNS-pinned, private/loopback/link-local/cloud-
+metadata blocked, timeout, size and TTL/LRU cache rules as CIMD. Scope claims
+map only to existing `mcp:call`, `mcp:write` and console scopes (including
+`console:<scope>` and `console:*`; `admin` is refused); an unknown scope
+rejects the token and the issued scope is the intersection of the mapping and
+the requested `scope`. Issued tokens are ordinary `TokenStore` records
+(`aenv_...`, label `idjag:<client_name>`) with TTL capped by both
+`AGENT_ENV_OAUTH_IDJAG_TOKEN_TTL_SECONDS` (default 3600) and the JWT `exp`, so
+they appear in the console token list and revoke via `DELETE /api/tokens/:id`
+without changes. Every exchange, accepted or rejected, writes an existing
+trace event `oauth_idjag` with `iss`, `sub`, a 16-hex `jti` hash, mapped
+scopes and result, without the token, signature or secrets. Errors stay
+generic (`invalid_grant`/`invalid_request`/`invalid_client`); when disabled
+both grants return `unsupported_grant_type` and no ID-JAG metadata is
+advertised. Discovery adds the two grant types and
+`authorization_grant_profiles_supported: ["urn:ietf:params:oauth:grant-profile:id-jag"]`
+only while enabled. `console/tests/oauth-discovery.test.ts` (same file, no new
+suite, still 88 suites) covers a valid RS256 flow with a narrow token and
+tool call, ES256, scope mapping/narrowing, unknown `iss`, bad `aud`, expired,
+`nbf`/`iat` in the future, bad signature, `none`/HS256, replay, unknown scope,
+missing fields, disabled IdP, JWKS SSRF (loopback, link-local, metadata,
+redirect, HTTP), cache/TTL, token list and revocation, audit without secrets,
+and DCR/CIMD beside ID-JAG. Docs are in `console/docs/operator-runbook.md`
+section 38, `console/docs/hosts/README.md`, `console/README.md` and this
+changelog. Version stays 0.1.72; no new tool in `tools/list` (378/52, gateway
+2,443 tokens), ranking unchanged, no publish or tag.
+
+### Paid tool preflight: price, limit, one-time consent and 402 as payment_required (R116, L5)
+
+Implemented gap L5 from `docs/research/round12-2026-12.md` as an optional
+contract for paid tools: no wallet, no payment key and no automatic payment.
+The switch `AGENT_ENV_PAID_TOOLS_ENABLED` defaults to `0`, so existing tools
+and tool metadata are unchanged; no tool is added (378 tools in 52 groups;
+gateway five entries, 2,443 measured tokens). A price catalog
+(`AGENT_ENV_PAID_TOOLS_FILE`, default `$AGENT_ENV_HOME/paid-tools.json`) gives
+`maxAmount`, `currency`, `validUntil` and optional `validFrom` / `provider`;
+when enabled, `tools/list` adds `_meta.paid` to a catalogued tool before the
+call. The guard refuses a call before the handler and before any network
+request when the price passes `AGENT_ENV_PAID_MAX_AMOUNT` (default `1`),
+the currency differs from `AGENT_ENV_PAID_CURRENCY` (default `USD`), the price
+validity period has expired or not started, or a matching budget envelope hard
+stop refuses it (`PAID_LIMIT_EXCEEDED`, `PAID_CURRENCY_MISMATCH`,
+`PAID_PRICE_EXPIRED`, `PAID_PRICE_NOT_YET_VALID`, `PAID_BUDGET_EXCEEDED`).
+Envelope spend is the C6 receipts plus paid calls already charged; existing
+`budget_*` tools and thresholds are unchanged. A provider 402/MPP/x402 answer
+becomes an MCP error `PAYMENT_REQUIRED` whose `payment_required` object holds
+the allowlisted challenge terms and amount with `autoPay: false`, `paid:
+false` and `budgetCharged: false`; the server never pays automatically, a 402
+never charges the budget, and only a successful paid call is charged. Every
+paid call needs a one-time operator consent bound to tool, maximum amount,
+currency, exact parameter fingerprint and hashed caller, with a TTL
+(`AGENT_ENV_PAID_CONSENT_TTL_MS`, default `600000`, clamped 1 s to 7 days);
+consent is consumed once, so a replay, an expired consent, a different
+parameter fingerprint and token A/B separation are refused with
+`PAID_CONSENT_REQUIRED` and a reason (`no_consent`, `params_mismatch`,
+`amount_mismatch`, `currency_mismatch`, `expired`, `consumed`). Operator CLI:
+`--paid-consent list|grant` with
+`AGENT_ENV_PAID_CONSENTS_FILE` (`$AGENT_ENV_HOME/paid/consents.jsonl`) and
+`AGENT_ENV_PAID_RECEIPTS_FILE` (`$AGENT_ENV_HOME/paid/receipts.jsonl`). Every
+attempt appends a receipt (tool, amount, currency, consent id/grantor, hashed
+caller, parameter fingerprint, task/agent, provider, result, reason,
+`budgetCharged`) and copies it to trace `meta.paid.receipt`, with no tool
+arguments, raw tokens, provider keys or header names/values. The existing
+`console/tests/token-budget.test.ts` suite (still 88 all-in-one suites, no new
+file) covers a simulated provider with no real network or keys: metadata and
+unchanged tool count, over-limit sends no request, 402 as
+`payment_required`, consent missing/retry/one-time/TTL/mismatch/token A-B,
+budget not charged on 402, trace receipt, key/header redaction and switch-off
+compatibility. Docs: `console/docs/paid-tools.md`, README paragraph and env
+table. Full settlement, invoices and an AP2-style signed mandate are left to a
+product decision. Version stays 0.1.72.
+
+### Feedback review status, suspicious marker and actions in the console (R117)
+
+Finished the R110 feedback work in the `?view=feedback` console view in all six
+languages (EN, PL, DE, ES, FR, UK). `GET /api/feedback` gained a read-only
+`status` filter (`new`, `reviewed`, `quarantined`; `reviewStatus` accepted as
+an alias, invalid values return 400) and a top-level
+`statusCounts: { new, reviewed, quarantined }` computed after `range`, `type`
+and `tool` but before the `status` filter, so all three counts stay visible
+while one status is selected; `filters.status` echoes the selection. Existing
+`counts: { byType, byTool }` still follows all active filters and keeps its
+shape. The store query and parser live in
+`agent-env-mcp-server/src/store/feedback.ts` and `src/server/feedback-query.ts`,
+and `console/docs/feedback.md` documents the new read parameter and response
+field. No write path, ranking weight, approval, consent or R78 limit changed;
+quarantine still changes nothing outside the review fields.
+
+The view now shows a localized `new` / `reviewed` / `quarantined` label on each
+entry, a clear `suspicious` badge with an icon, and review actions per entry:
+**Mark as reviewed**, **Move to quarantine** and **Restore as new** (actions
+that keep the current status are hidden). Each action posts `{ status }` to
+`POST /api/feedback/:id/review`; quarantine opens a confirmation dialog (not
+`window.confirm`) with title, description naming the entry id, Cancel/Escape,
+initial focus on Confirm and focus return to the trigger. On success the view
+reloads the current page so the row, actions and counters update, shows a
+focusable status notice and announces the new status in the single
+`aria-live` region. Failures show readable localized errors for missing
+`traces:write` (401/403), invalid identifier or unknown status (400), unknown
+entry (404/405) and other failures; dialog errors stay beside the dialog
+buttons. Action buttons use accessible names that include the visible text
+and the entry id, which cleared the axe `label-content-name-mismatch` finding.
+
+Added the review-status filter (All statuses / New / Reviewed / Quarantined) to
+the filter bar and URL state (`status`), kept existing type/tool/range filters,
+counts per type/per tool, summary, cursor paging and popstate behavior, showed
+counts per review status in the counts section even when a status filter is
+empty, and added a status scope caption. Parsing keeps only `reviewStatus`
+(default `new` for legacy rows) and boolean `suspicious` next to the existing
+safe display fields; reviewer identity, agent/session ids, `_untrustedContent`,
+extra fields and secrets are never displayed, and message shortening and the
+untrusted-content boundary are unchanged. `src/lib/feedback.ts` adds
+`parseFeedbackReviewResult`, `feedbackReviewPath` and
+`classifyFeedbackReviewError`; `src/lib/locales/*` and `scripts/i18n-*` add 26
+new keys in six languages (catalog 7356 -> 7382) and update the view badge;
+`i18n:gate` passes.
+
+`console/tests/feedback-view.test.ts` and `console/tests/feedback.test.ts` were
+extended (no new suite, still 88): store/API status filter and counts, alias,
+invalid status 400, unknown review id 404, parser/review-result/error tests,
+status labels and suspicious marker, status filter and counts, POST body and
+URL, quarantine dialog Escape/focus/confirm, refresh after success, `aria-live`
+notice, 403/400/404/500 readable errors, filtered-empty with status counts, and
+no secrets/envelope fields in the DOM. Browser proof:
+`console/docs/proof/feedback-a11y.md` records 0 axe violations across 144 scans
+(8 themes × 6 languages × 3 states), 0 px overflow across 96 measurements
+(4 widths × 6 languages × 4 states), 0 console/page errors, and screenshots
+`feedback-review-en-1440.png`, `feedback-review-pl-1440.png` and
+`feedback-review-pl-375.png`. Version stays 0.1.72; tools remain 378/52; no
+publish, tags or force push.
+
 ### OAuth 2.1 login card on the product page: DCR and CIMD (R113)
 
 Added one OAuth 2.1 login card to the lazy `#start` section

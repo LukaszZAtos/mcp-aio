@@ -7,6 +7,7 @@
  *   npx tsx tests/usage-learning.test.ts
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -763,12 +764,210 @@ async function testServerWiring(): Promise<void> {
   }
 }
 
+async function testCallerScope(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-caller-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  const file = join(dir, 'usage-learning.json')
+  const callerFile = join(dir, 'usage-learning-callers.json')
+  const entries: SearchableTool[] = [
+    { name: 'alpha_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'beta_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'gamma_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+  ]
+  const cls = usageQueryClass('read report')
+  const tokenA = 'raw-token-A-9f2c'
+  const tokenB = 'raw-token-B-7e1d'
+  let activeToken = tokenA
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const feed = (store: UsageLearningStore, tool: string, count: number, clock: boolean) => {
+    for (let i = 0; i < count; i += 1) {
+      if (clock) now += 1000
+      store.recordSearch({ query: 'read report', classKey: cls, matches: ['alpha_read', 'beta_read', 'gamma_read'], now })
+      store.recordToolCall({ tool, resultTokens: 20, now })
+    }
+  }
+  const settings = baseSettings({
+    scope: 'caller',
+    callerWarmupObservations: 5,
+    maxCallerSpaces: 2,
+  })
+  const callerStore = new UsageLearningStore(file, settings, { now: () => now, callerId: () => activeToken })
+  await callerStore.init()
+  const globalStore = new UsageLearningStore(join(dir, 'global.json'), baseSettings(), { now: () => now })
+  await globalStore.init()
+
+  // Token A: five alpha picks. Global and caller rank alpha first.
+  activeToken = tokenA
+  feed(callerStore, 'alpha_read', 5, false)
+  feed(globalStore, 'alpha_read', 5, false)
+  const providerA = callerStore.rankingProvider({ pin: true })!
+  assert.equal(providerA.pinned[0], 'alpha_read', 'warm token A pins its own tool')
+  assert.ok(providerA.boost('alpha_read', cls) > providerA.boost('beta_read', cls), 'token A ranks alpha above beta')
+
+  // Token B with one call is below the warmup threshold: it uses the global ranking.
+  activeToken = tokenB
+  feed(callerStore, 'beta_read', 1, false)
+  feed(globalStore, 'beta_read', 1, false)
+  const providerBCold = callerStore.rankingProvider({ pin: true })!
+  const globalAfterB1 = globalStore.rankingProvider({ pin: true })!
+  assert.deepEqual(providerBCold.pinned, globalAfterB1.pinned, 'cold caller must use global pins')
+  assert.equal(
+    providerBCold.boost('alpha_read', cls),
+    globalAfterB1.boost('alpha_read', cls),
+    'cold caller must use the global boost for alpha',
+  )
+  assert.equal(
+    providerBCold.boost('beta_read', cls),
+    globalAfterB1.boost('beta_read', cls),
+    'cold caller must use the global boost for beta',
+  )
+
+  // After reaching five calls token B has its own ranking and pins.
+  activeToken = tokenB
+  feed(callerStore, 'beta_read', 4, false)
+  feed(globalStore, 'beta_read', 4, false)
+  const providerB = callerStore.rankingProvider({ pin: true })!
+  assert.equal(providerB.pinned[0], 'beta_read', 'warm token B pins its own tool')
+  assert.ok(providerB.boost('beta_read', cls) > providerB.boost('alpha_read', cls), 'token B ranks beta above alpha')
+  assert.ok(providerA.boost('alpha_read', cls) > providerA.boost('beta_read', cls), 'token A ranking stays isolated from B')
+  const globalAfterB5 = globalStore.rankingProvider({ pin: true })!
+  assert.notEqual(providerB.pinned[0], globalAfterB5.pinned[0], 'caller ranking must differ from global')
+  activeToken = tokenA
+  const searchA = searchToolCatalog(entries, { query: 'read report', limit: 8, usage: callerStore.rankingProvider({ pin: true }) })
+  activeToken = tokenB
+  const searchB = searchToolCatalog(entries, { query: 'read report', limit: 8, usage: callerStore.rankingProvider({ pin: true }) })
+  assert.equal(searchA.matches[0]?.name, 'alpha_read', 'tool_search must use token A ranking')
+  assert.equal(searchB.matches[0]?.name, 'beta_read', 'tool_search must use token B ranking')
+
+  // The default global scope ignores caller identity completely.
+  const globalMode = new UsageLearningStore(join(dir, 'global-mode.json'), baseSettings(), { now: () => now, callerId: () => activeToken })
+  await globalMode.init()
+  activeToken = tokenA
+  feed(globalMode, 'alpha_read', 5, false)
+  activeToken = tokenB
+  feed(globalMode, 'beta_read', 5, false)
+  activeToken = tokenA
+  const globalProvider = globalMode.rankingProvider({ pin: true })!
+  activeToken = tokenB
+  const globalProviderB = globalMode.rankingProvider({ pin: true })!
+  assert.deepEqual(globalProvider.pinned, globalProviderB.pinned, 'global scope must share one ranking')
+  assert.equal(globalProvider.boost('alpha_read', cls), globalProviderB.boost('alpha_read', cls), 'global boost must not depend on caller')
+
+  // LRU cap: touching T1 before adding T3 evicts the older T2, not T1.
+  const lruDir = join(dir, 'lru')
+  await mkdir(lruDir, { recursive: true })
+  const lruFile = join(lruDir, 'usage-learning.json')
+  let lruNow = Date.parse('2026-12-16T12:00:00.000Z')
+  let lruToken = 'raw-token-T1'
+  const lruStore = new UsageLearningStore(lruFile, baseSettings({ scope: 'caller', maxCallerSpaces: 2 }), {
+    now: () => lruNow,
+    callerId: () => lruToken,
+  })
+  await lruStore.init()
+  lruToken = 'raw-token-T1'
+  lruStore.recordToolCall({ tool: 'alpha_read', now: lruNow })
+  lruNow += 1000
+  lruToken = 'raw-token-T2'
+  lruStore.recordToolCall({ tool: 'beta_read', now: lruNow })
+  lruNow += 1000
+  lruToken = 'raw-token-T1'
+  lruStore.recordToolCall({ tool: 'gamma_read', now: lruNow })
+  lruNow += 1000
+  lruToken = 'raw-token-T3'
+  lruStore.recordToolCall({ tool: 'alpha_read', now: lruNow })
+  await lruStore.flush()
+  const lruRaw = await readFile(join(lruDir, 'usage-learning-callers.json'), 'utf8')
+  const lruParsed = JSON.parse(lruRaw) as { spaces: Record<string, { state: { tools: Record<string, unknown> } }> }
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+  assert.ok(lruParsed.spaces[hash('raw-token-T1')], 'recently touched T1 space must stay')
+  assert.ok(lruParsed.spaces[hash('raw-token-T3')], 'new T3 space must exist')
+  assert.equal(lruParsed.spaces[hash('raw-token-T2')], undefined, 'oldest LRU T2 space must be evicted')
+  assert.ok(Object.keys(lruParsed.spaces).every((key) => /^[a-f0-9]{64}$/.test(key)), 'caller keys must be sha256 hashes')
+  for (const token of ['raw-token-T1', 'raw-token-T2', 'raw-token-T3']) {
+    assert.equal(lruRaw.includes(token), false, `caller file must not contain raw token ${token}`)
+  }
+  const globalRaw = await readFile(lruFile, 'utf8')
+  for (const token of ['raw-token-T1', 'raw-token-T2', 'raw-token-T3']) {
+    assert.equal(globalRaw.includes(token), false, `global file must not contain raw token ${token}`)
+  }
+
+  // Persisted caller space keeps working after a restart and per-space byte cap holds.
+  await callerStore.flush()
+  const callerRaw = await readFile(callerFile, 'utf8')
+  for (const token of [tokenA, tokenB]) {
+    assert.equal(callerRaw.includes(token), false, `caller file must not contain raw token ${token}`)
+  }
+  const persisted = JSON.parse(callerRaw) as { spaces: Record<string, { state: unknown }> }
+  assert.ok(persisted.spaces[hash(tokenA)], 'token A space must be stored under sha256')
+  assert.ok(persisted.spaces[hash(tokenB)], 'token B space must be stored under sha256')
+  activeToken = tokenA
+  const reloaded = new UsageLearningStore(file, settings, { now: () => now, callerId: () => activeToken })
+  await reloaded.init()
+  assert.equal(reloaded.rankingProvider({ pin: true })!.pinned[0], 'alpha_read', 'caller space must survive a restart')
+
+  const capDir = join(dir, 'cap')
+  await mkdir(capDir, { recursive: true })
+  const capFile = join(capDir, 'usage-learning.json')
+  const capToken = 'raw-token-cap'
+  const capped = new UsageLearningStore(capFile, baseSettings({ scope: 'caller', maxBytes: 4096 }), {
+    now: () => lruNow,
+    callerId: () => capToken,
+  })
+  await capped.init()
+  for (let i = 0; i < 120; i += 1) {
+    capped.recordSearch({ query: `read report number ${i} with extra words`, classKey: `class_${i}`, matches: [`tool_${i}`, 'alpha_read'] })
+    capped.recordToolCall({ tool: `tool_${i}`, resultTokens: i })
+  }
+  await capped.flush()
+  const capParsed = JSON.parse(await readFile(join(capDir, 'usage-learning-callers.json'), 'utf8')) as {
+    spaces: Record<string, { state: unknown }>
+  }
+  const capSpace = capParsed.spaces[hash(capToken)]!
+  assert.ok(Buffer.byteLength(JSON.stringify(capSpace.state), 'utf8') <= 4096, 'each caller space must obey the byte cap')
+
+  // next_likely pairs are per caller too.
+  const hintDir = join(dir, 'hints')
+  await mkdir(hintDir, { recursive: true })
+  let hintToken = 'raw-token-hint-A'
+  let hintNow = Date.parse('2026-12-16T12:00:00.000Z')
+  const hintStore = new UsageLearningStore(join(hintDir, 'usage-learning.json'), baseSettings({ scope: 'caller' }), {
+    now: () => hintNow,
+    callerId: () => hintToken,
+  })
+  await hintStore.init()
+  const trainHint = (token: string, next: string) => {
+    hintToken = token
+    for (let i = 0; i < 6; i += 1) {
+      hintNow += 1000
+      hintStore.nextStep({ tool: 'alpha_read', isError: false, showHint: false, now: hintNow })
+      hintNow += 1000
+      hintStore.nextStep({ tool: next, isError: false, showHint: false, now: hintNow })
+    }
+  }
+  trainHint('raw-token-hint-A', 'beta_read')
+  trainHint('raw-token-hint-B', 'gamma_read')
+  hintToken = 'raw-token-hint-A'
+  hintNow += 600_000
+  hintStore.nextStep({ tool: 'alpha_read', isError: false, showHint: false, now: hintNow })
+  const hintA = hintStore.nextStep({ tool: 'alpha_read', isError: false, showHint: true, now: hintNow })
+  hintToken = 'raw-token-hint-B'
+  hintNow += 600_000
+  hintStore.nextStep({ tool: 'alpha_read', isError: false, showHint: false, now: hintNow })
+  const hintB = hintStore.nextStep({ tool: 'alpha_read', isError: false, showHint: true, now: hintNow })
+  assert.equal(hintA?.next_likely[0]?.tool, 'beta_read', 'caller A must see its own next_likely hint')
+  assert.equal(hintB?.next_likely[0]?.tool, 'gamma_read', 'caller B must see its own next_likely hint')
+
+  console.log('PASS caller scope: A/B isolation, warmup fallback, LRU cap, per-space cap, hashed keys and per-caller hints')
+  await rm(dir, { recursive: true, force: true })
+}
+
 async function main(): Promise<void> {
   await testStore()
   await testFailureLearning()
   await testNextStepHints()
   await testPersistentNextStep()
   await testPinnedRanking()
+  await testCallerScope()
   await testServerWiring()
   console.log('ALL USAGE LEARNING TESTS PASSED')
 }

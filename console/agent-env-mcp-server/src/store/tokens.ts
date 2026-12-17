@@ -44,6 +44,8 @@ export interface TokenPublicRecord {
   lastUsedAt: string | null
   uses: number
   revokedAt: string | null
+  /** R122: DPoP key thumbprint (jkt) binding for ID-JAG tokens; null for ordinary Bearer tokens. */
+  dpopJkt: string | null
   expired: boolean
   active: boolean
 }
@@ -64,6 +66,7 @@ interface StoredTokenRecord {
   lastUsedAt: string | null
   uses: number
   revokedAt: string | null
+  dpopJkt?: string | null
 }
 
 interface TokensFileShape {
@@ -166,6 +169,7 @@ export class TokenStore {
       lastUsedAt: rec.lastUsedAt,
       uses: rec.uses,
       revokedAt: rec.revokedAt,
+      dpopJkt: typeof rec.dpopJkt === 'string' && rec.dpopJkt.length > 0 ? rec.dpopJkt : null,
       expired,
       active,
     }
@@ -180,6 +184,8 @@ export class TokenStore {
     defaultSessionId?: string | null
     agentId?: string | null
     expiresInDays?: number | null
+    expiresAt?: string | null
+    dpopJkt?: string | null
   }): Promise<{ record: TokenPublicRecord; token: string }> {
     const role = input.role ?? 'agent'
     const defaultScopes: Scope[] =
@@ -212,8 +218,10 @@ export class TokenStore {
     const rawToken = `aenv_${randomBytes(24).toString('base64url')}`
     const prefix = rawToken.slice(0, 12)
     const now = new Date()
-    const expiresAt =
-      input.expiresInDays && input.expiresInDays > 0
+    const explicitExpiry = input.expiresAt ? Date.parse(input.expiresAt) : NaN
+    const expiresAt = Number.isFinite(explicitExpiry)
+      ? new Date(explicitExpiry).toISOString()
+      : input.expiresInDays && input.expiresInDays > 0
         ? new Date(now.getTime() + input.expiresInDays * 86_400_000).toISOString()
         : null
 
@@ -226,6 +234,7 @@ export class TokenStore {
       mcpAllowedGroups,
       defaultSessionId,
       agentId: input.agentId ?? null,
+      dpopJkt: typeof input.dpopJkt === 'string' && input.dpopJkt.length > 0 ? input.dpopJkt : null,
       prefix,
       tokenHash: sha256Hex(rawToken),
       createdAt: now.toISOString(),

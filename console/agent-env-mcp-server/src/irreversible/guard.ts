@@ -13,6 +13,11 @@ import { fileURLToPath } from 'node:url'
 import { isBundledRuntime, stdioEntry } from '../lib/asset-paths.js'
 
 import { fail, okJson, type ToolTextResult } from '../lib/result.js'
+import {
+  attachAuthorizationDenial,
+  consentDenial,
+  type AuthorizationDenial,
+} from '../lib/authorization-denial.js'
 import type { ConsentStore } from '../store/consents.js'
 import type { OutcomeStore } from '../store/outcomes.js'
 import {
@@ -105,6 +110,38 @@ export function classifyIrreversibleCall(
   return detectIrreversibleCall(tool, args, registry)
 }
 
+function safeRemediation(action: IrreversibleAction, requestId?: string | null) {
+  return requestId
+    ? {
+        hint: 'Approve or reject the out-of-band request in the console approval API or with the CLI, then retry with the same approval id.',
+        command: `npx agent-env-mcp-server --consent approve --id ${requestId} --by operator`,
+        url: `/api/consents/oob/${requestId}/decide`,
+      }
+    : {
+        hint: grantHint(action),
+        command: `npx agent-env-mcp-server --consent grant --action ${action.id} --by operator`,
+        url: null,
+      }
+}
+
+function denialFor(
+  action: IrreversibleAction,
+  reason: IrreversibleRefusalReason,
+  match: IrreversibleMatch,
+  extra: { requestId?: string | null; status?: AuthorizationDenial['status']; requestable?: boolean; retryable?: boolean } = {},
+): AuthorizationDenial {
+  return consentDenial({
+    reason: reason === 'read_only_access' ? 'read_only_access' : reason,
+    actionId: action.id,
+    paramsDigest: match.paramsHash,
+    requestId: extra.requestId ?? null,
+    status: extra.status,
+    requestable: extra.requestable,
+    retryable: extra.retryable,
+    remediation: safeRemediation(action, extra.requestId ?? null),
+  })
+}
+
 export async function guardIrreversibleCall(input: IrreversibleGuardInput): Promise<IrreversibleGuardResult> {
   const match = classifyIrreversibleCall(input.tool, input.args, input.registry ?? IRREVERSIBLE_ACTIONS)
   if (!match || !match.action.requiresConsent) {
@@ -164,15 +201,16 @@ export async function guardIrreversibleCall(input: IrreversibleGuardInput): Prom
       workPerformed: false,
       accessMode: input.accessMode,
     })
+    const refusal = fail(
+      `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText('read_only_access', action)}`,
+      `${action.description} Enable write access (AGENT_ENV_ACCESS=write or the ops/full profile) and issue the approval: ${grantHint(action)}`,
+    )
     return {
       allowed: false,
       preview: false,
       action,
       reason: 'read_only_access',
-      response: fail(
-        `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText('read_only_access', action)}`,
-        `${action.description} Enable write access (AGENT_ENV_ACCESS=write or the ops/full profile) and issue the approval: ${grantHint(action)}`,
-      ),
+      response: attachAuthorizationDenial(refusal, denialFor(action, 'read_only_access', match)),
     }
   }
 
@@ -190,15 +228,16 @@ export async function guardIrreversibleCall(input: IrreversibleGuardInput): Prom
       activeConsents: decision.consents.filter((record) => record.active).length,
       grantedBy: decision.grantedBy,
     })
+    const refusal = fail(
+      `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText(reason, action)}`,
+      `${action.description} Waga: ${action.weight}. ${grantHint(action)}`,
+    )
     return {
       allowed: false,
       preview: false,
       action,
       reason,
-      response: fail(
-        `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText(reason, action)}`,
-        `${action.description} Waga: ${action.weight}. ${grantHint(action)}`,
-      ),
+      response: attachAuthorizationDenial(refusal, denialFor(action, reason, match)),
     }
   }
 

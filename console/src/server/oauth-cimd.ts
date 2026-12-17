@@ -30,12 +30,12 @@ export class CimdError extends Error {
   }
 }
 
-function envPositiveInt(name: string, fallback: number): number {
+export function envPositiveInt(name: string, fallback: number): number {
   const parsed = Number.parseInt(process.env[name] ?? '', 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
 }
 
-function envFlag(name: string, fallback: boolean): boolean {
+export function envFlag(name: string, fallback: boolean): boolean {
   const raw = (process.env[name] ?? '').trim().toLowerCase()
   if (!raw) return fallback
   if (['0', 'false', 'off', 'no'].includes(raw)) return false
@@ -111,14 +111,50 @@ const BLOCKED_HOSTNAMES = new Set([
   'fd00:ec2::254',
 ])
 
+const METADATA_HOSTNAMES = new Set(['metadata', 'metadata.google.internal', 'metadata.goog', 'instance-data'])
+const METADATA_ADDRESSES = new Set(['169.254.169.254', '169.254.170.2', '100.100.100.200', 'fd00:ec2::254'])
+
+export class PublicFetchError extends Error {
+  constructor(readonly reason: string) {
+    super(reason)
+    this.name = 'PublicFetchError'
+  }
+}
+
+export interface PublicJsonFetchOptions {
+  allowHttp?: boolean
+  allowPrivate?: boolean
+  timeoutMs?: number
+  maxBytes?: number
+  userAgent?: string
+  requireDocumentPath?: boolean
+  allowQuery?: boolean
+}
+
 export function looksLikeCimdClientId(raw: string): boolean {
   return /^https?:\/\//i.test(raw.trim())
 }
 
-interface CimdTarget {
+interface PublicTarget {
   url: URL
   address: string
   family: 4 | 6
+}
+
+function isMetadataAddress(address: string): boolean {
+  const clean = address.replace(/^\[|\]$/g, '').split('%')[0]?.toLowerCase() ?? ''
+  if (METADATA_ADDRESSES.has(clean)) return true
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(clean) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(clean)
+  return Boolean(mapped?.[1] && METADATA_ADDRESSES.has(mapped[1]))
+}
+
+function isLinkLocalAddress(address: string): boolean {
+  const clean = address.replace(/^\[|\]$/g, '').split('%')[0]?.toLowerCase() ?? ''
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(clean) ?? /^::(\d+\.\d+\.\d+\.\d+)$/.exec(clean)
+  const v4 = mapped?.[1] ?? clean
+  if (isIP(v4) === 4) return blocked.check(v4, 'ipv4') && /^169\.254\./.test(v4)
+  if (isIP(clean) === 6) return /^fe[89ab][0-9a-f]:/.test(clean)
+  return false
 }
 
 function hasDotSegment(raw: string): boolean {
@@ -132,28 +168,32 @@ function hasDotSegment(raw: string): boolean {
   return /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(path) || /(?:^|\/)\.{1,2}(?:\/|$)/.test(raw)
 }
 
-async function resolveCimdTarget(raw: string, options: { allowHttp?: boolean; allowPrivate?: boolean } = {}): Promise<CimdTarget> {
+async function resolvePublicTarget(raw: string, options: PublicJsonFetchOptions = {}): Promise<PublicTarget> {
   const value = raw.trim()
-  if (!value || value.length > 2_048) throw new CimdError('invalid_client', 'invalid client_id URL')
-  if (hasDotSegment(value)) throw new CimdError('invalid_client', 'client_id URL contains a dot segment')
+  if (!value || value.length > 2_048) throw new PublicFetchError('invalid URL')
+  if (hasDotSegment(value)) throw new PublicFetchError('URL contains a dot segment')
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    throw new CimdError('invalid_client', 'client_id is not a URL')
+    throw new PublicFetchError('not a URL')
   }
-  const allowHttp = options.allowHttp ?? cimdAllowHttp()
-  const allowPrivate = options.allowPrivate ?? cimdAllowPrivate()
-  if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) {
-    throw new CimdError('invalid_client', 'client_id must use https')
+  if (url.protocol !== 'https:' && !(options.allowHttp && url.protocol === 'http:')) {
+    throw new PublicFetchError('URL must use https')
   }
-  if (url.username || url.password) throw new CimdError('invalid_client', 'client_id URL contains credentials')
-  if (url.search || url.hash) throw new CimdError('invalid_client', 'client_id URL contains a query or fragment')
-  if (!url.pathname || url.pathname === '/') throw new CimdError('invalid_client', 'client_id URL needs a document path')
+  if (url.username || url.password) throw new PublicFetchError('URL contains credentials')
+  if (url.hash) throw new PublicFetchError('URL contains a fragment')
+  if (!options.allowQuery && url.search) throw new PublicFetchError('URL contains a query')
+  if (options.requireDocumentPath && (!url.pathname || url.pathname === '/')) {
+    throw new PublicFetchError('URL needs a document path')
+  }
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  if (!host || host.includes('%')) throw new CimdError('invalid_client', 'client_id URL needs a plain host')
-  if (!allowPrivate && (BLOCKED_HOSTNAMES.has(host) || host.endsWith('.localhost') || host.endsWith('.local'))) {
-    throw new CimdError('invalid_client', 'client_id host is blocked')
+  if (!host || host.includes('%')) throw new PublicFetchError('URL needs a plain host')
+  if (METADATA_HOSTNAMES.has(host) || host === '169.254.169.254' || host === 'fd00:ec2::254') {
+    throw new PublicFetchError('host is blocked')
+  }
+  if (!options.allowPrivate && (BLOCKED_HOSTNAMES.has(host) || host.endsWith('.localhost') || host.endsWith('.local'))) {
+    throw new PublicFetchError('host is blocked')
   }
   let addresses: Array<{ address: string; family: 4 | 6 }>
   if (isIP(host) === 4) addresses = [{ address: host, family: 4 }]
@@ -165,20 +205,26 @@ async function resolveCimdTarget(raw: string, options: { allowHttp?: boolean; al
         family: entry.family as 4 | 6,
       }))
     } catch {
-      throw new CimdError('invalid_client', 'client_id host did not resolve')
+      throw new PublicFetchError('host did not resolve')
     }
   }
-  if (addresses.length === 0) throw new CimdError('invalid_client', 'client_id host did not resolve')
-  if (!allowPrivate) {
-    for (const entry of addresses) {
-      if (isPrivateCimdAddress(entry.address)) throw new CimdError('invalid_client', 'client_id host is private')
+  if (addresses.length === 0) throw new PublicFetchError('host did not resolve')
+  for (const entry of addresses) {
+    if (isMetadataAddress(entry.address) || isLinkLocalAddress(entry.address)) {
+      throw new PublicFetchError('host is blocked')
+    }
+    if (!options.allowPrivate && isPrivateCimdAddress(entry.address)) {
+      throw new PublicFetchError('host is private')
     }
   }
   const chosen = addresses.find((entry) => entry.family === 4) ?? addresses[0]!
   return { url, address: chosen.address, family: chosen.family }
 }
 
-function fetchCimdDocument(target: CimdTarget, options: { timeoutMs?: number; maxBytes?: number } = {}): Promise<string> {
+function fetchJsonDocument(
+  target: PublicTarget,
+  options: { timeoutMs?: number; maxBytes?: number; userAgent?: string; label?: string } = {},
+): Promise<string> {
   const timeoutMs = options.timeoutMs ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', CIMD_DEFAULT_TIMEOUT_MS)
   const maxBytes = options.maxBytes ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_MAX_BYTES', CIMD_DEFAULT_MAX_BYTES)
   const host = target.url.hostname.replace(/^\[|\]$/g, '')
@@ -187,7 +233,7 @@ function fetchCimdDocument(target: CimdTarget, options: { timeoutMs?: number; ma
     const fail = (reason: string): void => {
       if (settled) return
       settled = true
-      reject(new CimdError('invalid_client', reason))
+      reject(new PublicFetchError(reason))
     }
     const mod = target.url.protocol === 'https:' ? https : http
     const request = mod.request(
@@ -199,7 +245,7 @@ function fetchCimdDocument(target: CimdTarget, options: { timeoutMs?: number; ma
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'mcp-aio-oauth-cimd/1',
+          'User-Agent': options.userAgent ?? 'mcp-aio-oauth-cimd/1',
         },
         servername: target.url.protocol === 'https:' ? host : undefined,
         // Pin the connection to the address validated and checked above.
@@ -266,6 +312,39 @@ function fetchCimdDocument(target: CimdTarget, options: { timeoutMs?: number; ma
     })
     request.on('close', clear)
     request.end()
+  })
+}
+
+/** Fetch one JSON document with the shared SSRF guard: no redirects, DNS pinning, byte/time limits. */
+export async function fetchPublicJson(raw: string, options: PublicJsonFetchOptions = {}): Promise<string> {
+  const target = await resolvePublicTarget(raw, options)
+  return fetchJsonDocument(target, {
+    timeoutMs: options.timeoutMs,
+    maxBytes: options.maxBytes,
+    userAgent: options.userAgent,
+  })
+}
+
+async function resolveCimdTarget(raw: string, options: { allowHttp?: boolean; allowPrivate?: boolean } = {}): Promise<PublicTarget> {
+  try {
+    return await resolvePublicTarget(raw, {
+      allowHttp: options.allowHttp ?? cimdAllowHttp(),
+      allowPrivate: options.allowPrivate ?? cimdAllowPrivate(),
+      requireDocumentPath: true,
+      allowQuery: false,
+    })
+  } catch (error) {
+    throw new CimdError('invalid_client', error instanceof PublicFetchError ? error.reason : 'invalid client_id URL')
+  }
+}
+
+function fetchCimdDocument(target: PublicTarget, options: { timeoutMs?: number; maxBytes?: number } = {}): Promise<string> {
+  return fetchJsonDocument(target, {
+    timeoutMs: options.timeoutMs ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', CIMD_DEFAULT_TIMEOUT_MS),
+    maxBytes: options.maxBytes ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_MAX_BYTES', CIMD_DEFAULT_MAX_BYTES),
+    userAgent: 'mcp-aio-oauth-cimd/1',
+  }).catch((error) => {
+    throw new CimdError('invalid_client', error instanceof PublicFetchError ? error.reason : 'fetch failed')
   })
 }
 

@@ -16,6 +16,17 @@ Large results (R86): a tool result is either complete or stored as a secret-reda
 
 Untrusted content boundary (R110): one shared helper sanitises and marks external content for tool results, `resources/read` and artifacts with `_untrustedContent` / `[UNTRUSTED_CONTENT source=...]` and a SHA-256 hash; unreviewed or quarantined feedback is returned as untrusted data with `reviewStatus` and `suspicious` fields, and reviewed only after `POST /api/feedback/:id/review`. Repository manual, playbooks and promoted skills stay unchanged. See [console/docs/untrusted-content.md](console/docs/untrusted-content.md).
 
+Enterprise-Managed Authorization (R115): off by default (`AGENT_ENV_OAUTH_IDJAG_ENABLED=0`). When enabled for configured trusted issuers, `POST /token` exchanges an ID-JAG via RFC 8693 `grant_type=urn:ietf:params:oauth:grant-type:token-exchange` (`subject_token_type=urn:ietf:params:oauth:token-type:id-jag`) and the profile's `jwt-bearer` assertion grant; only RS256/ES256 signatures from the issuer JWKS are accepted, with `iss`/`aud`/`exp`/`nbf`/`iat`/`jti`/`sub` checks, single-use `jti` replay protection, scope mapping/narrowing to existing MCP and console scopes, TTL capped by `exp`, an `oauth_idjag` trace audit without secrets, and SSRF guards identical to CIMD. Tokens stay ordinary revocable `TokenStore` records; DCR and CIMD are unchanged, no tool is added (378 tools in 52 groups). See [console/docs/operator-runbook.md](console/docs/operator-runbook.md) section 38 and [console/docs/hosts/README.md](console/docs/hosts/README.md). Version stays 0.1.72.
+
+Caller-scoped usage learning (R127): optional `AGENT_ENV_USAGE_LEARNING_SCOPE=caller` isolates
+`tool_search` ranking, pins and `next_likely` hints per `sha256(tokenId)` in
+`usage-learning-callers.json` (raw tokens never written); warmup falls back to the global
+ranking below 5 calls of a tool, pins are capped at 5, LRU bounds the number of spaces and
+each space keeps the 30-day TTL and 256 KB cap. Default `global` and the 4-entry gateway
+`tools/list` are unchanged. See [console/docs/usage-learning.md](console/docs/usage-learning.md).
+
+DPoP for ID-JAG tokens (R122): off by default (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When enabled, an ID-JAG exchange with a valid `DPoP` proof JWT (ES256/RS256/PS256/EdDSA only; `typ: dpop+jwt`, `htm`, `htu`, `iat`, single-use `jti`) issues a token bound to the RFC 7638 `jkt` thumbprint of the proof's public `jwk` (`cnf.jkt`) with `token_type: "DPoP"`; without a proof it stays Bearer unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. A bound non-admin token must send a fresh proof with `ath` (base64url SHA-256 of the token), `htm` and `htu` on `/mcp` and console API requests, otherwise it gets 401 `WWW-Authenticate: DPoP` with `invalid_token` or `invalid_dpop_proof`. Bearer tokens from DCR, CIMD, admin and ID-JAG without DPoP keep working unchanged and revocation is unchanged; the trace records `oauth_dpop` with a short `jkt` hash, result and reason without tokens, proofs or secrets. Metadata advertises `dpop_signing_alg_values_supported` only while enabled. See [console/docs/operator-runbook.md](console/docs/operator-runbook.md) section 38 and [console/docs/hosts/README.md](console/docs/hosts/README.md). Version stays 0.1.72.
+
 Events (R89): `io.modelcontextprotocol/events` adds the `events/list` type catalogue and `events/poll` with cursor, `since`, filters and pagination for real sources (feedback, finished tasks, artifacts, watched files, promoted skills). Poll only this round; push and webhook stay off. No new tools. See [console/docs/events.md](console/docs/events.md).
 
 ```sh
@@ -92,11 +103,19 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
   `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
-  `fr`, `uk`), plus the five new console views (`quality`, `learning`,
-  `search`, `feedback` and `discovery`) in the default phosphor theme and all
-  six languages: 174 captures and 348 WebP files at 640 and 1280. The discovery
-  captures open the real `?view=discovery` route from `GET /api/discovery`
-  and check the local server card, catalog and feedback probes. The learning captures use a temporary
+  `fr`, `uk`), plus the seven new console views (`quality`, `learning`,
+  `search`, `feedback`, `feedbackReview`, `discovery` and `deliveries`) in the
+  default phosphor theme and all six languages: 186 captures and 372 WebP files
+  at 640 and 1280.
+  The discovery captures open the real `?view=discovery` route from
+  `GET /api/discovery` and check the local server card, catalog and feedback
+  probes. The deliveries captures seed the `webhooks.json` and
+  `webhook-deliveries.json` files under `events/` in the temporary
+  `AGENT_ENV_HOME`, open the real `?view=deliveries` route from
+  `GET /api/events/deliveries` and check the
+  summary (4 attempts, 2 delivered, 2 failed), the three `byResult` rows, the
+  four table rows, the `msg_replay_…` replay row with `replay: true`, and that
+  no URL, secret, header or content marker is rendered. The learning captures use a temporary
   `usage-learning.json` seed with transitions, hint statistics and failure
   counters, and scroll to the live server section so the R70 next-tool hint and
   R74 failed-calls sections are visible in the 1440×900 viewport. The search
@@ -109,7 +128,16 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `GET /api/feedback` (R85/R90/R95) and apply the active `type=bug` and
   `range=week` filters through the UI selects; the script checks the URL, the
   selected values, the three filtered rows, the localized labels and the API
-  counters and response. Each shot checks
+  counters and response. The feedback-review captures (R117/R126) use the
+  `type=bug` filter with `range=all` and the four seeded bug reports across the
+  `new`, `reviewed` and `quarantined` review statuses (2 new, 1 reviewed,
+  1 quarantined) with one `suspicious` entry; they check the three localized
+  status labels, the review actions, the status counts from `statusCounts`
+  before the status filter (also under an active status filter and on an empty
+  filtered result), the single `aria-live` region, the quarantine confirmation
+  dialog (open, focus on confirm, Escape and focus return in the Polish
+  variant), and that no agent/session/reviewer identifiers, extra fields,
+  `_meta` values or untrusted envelope text reach the DOM. Each shot checks
   that the rendered console really uses that language: the `html lang`, the
   localized navigation, route heading, table headers and live section headings
   must match the console locale catalogue. A missing language catalogue, a missing translation or a
@@ -118,14 +146,14 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,
   the canonical manifest `src/console-gallery.generated.json` (every entry has
   `lang`, `theme`, `route`, source SHA-256, 640/1280 sizes and `alt` in its own
-  language; the 30 new views live in `newViews` beside the 144 theme shots) and
+  language; the 42 new views live in `newViews` beside the 144 theme shots) and
   one lazy slice per language
   `src/console-gallery-data/gallery-<lang>.json`. `ConsoleGallery` imports only
   the slice for the current site language; there is no language switch in the
   gallery and no fallback to another language. Only the selected theme and
   route image for that language is mounted, inside one fixed 16:10 frame, with
   `loading="lazy"`; the caption is an `aria-live` region. Below it, a **New
-  views** group shows the five new views for the current language as lazy 16:10
+  views** group shows the seven new views for the current language as lazy 16:10
   tiles with localized titles and descriptions and 640/1280 `srcset`. Its six
   language labels, descriptions and caption templates live in
   `console.gallery` of `src/i18n/copy/lazy-*.ts`.
@@ -137,21 +165,21 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   slice, file, checksum, size, capture pair, new view or localized alt text is
   missing or disagrees with the build. A missing figure or language cannot
   reach a reader. `console/tests/site-gallery-data.test.ts` checks the manifest,
-  the six slices, the 348 WebP checksums, all six gallery copy blocks, the
-  discovery copy against the R101 evidence, and the actual rendered gallery in
-  six languages.
+  the six slices, the 372 WebP checksums, all six gallery copy blocks, the
+  discovery, deliveries and feedback-review copy against the R101, R109 and
+  R117 evidence, and the actual rendered gallery in six languages.
 - `scripts/check-budget.mjs` measures the gallery as one page actually loads it,
   not as the whole six-language catalogue. For each language it reports: the
   initial gallery payload (selected 1280px image for the default theme and view
   plus the `Console-*.js` chunk and that language's `gallery-<lang>-*.js`
   slice; image bytes plus gzip JS, limit 150 kB); the largest 1280px image a
-  theme switch can request (limit 250 kB); and the lazy set of 29 shots × 2
-  widths (58 files per language: 24 theme shots plus the 5 new views, because
-  the discovery view adds its own 640w and 1280w pair to each language; the
+  theme switch can request (limit 250 kB); and the lazy set of 31 shots × 2
+  widths (62 files per language: 24 theme shots plus the 7 new views, because
+  each new view adds its own 640w and 1280w pair to each language; the
   original 1.8 MB limit, kept per language). To keep that limit with the extra
-  pair, `capture-console-gallery.mjs` encodes every gallery WebP at quality 32
+  pairs, `capture-console-gallery.mjs` encodes every gallery WebP at quality 32
   instead of 42; the budget was not raised. One page loads only its own
-  language slice and selected image; the other five languages and the 348-file
+  language slice and selected image; the other five languages and the 372-file
   catalogue are never charged to that page, and the total catalogue is printed
   only as information.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and

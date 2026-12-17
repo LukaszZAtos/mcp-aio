@@ -1,22 +1,28 @@
-import { MessageSquareText, RefreshCw, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, MessageSquareText, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import { __t, formatNumber } from '../lib/i18n'
 import {
   classifyFeedbackError,
+  classifyFeedbackReviewError,
   composeFeedbackFiltersUrl,
   FEEDBACK_RANGES,
+  FEEDBACK_REVIEW_STATUSES,
   FEEDBACK_TYPES,
   feedbackRequestPath,
+  feedbackReviewPath,
   hasActiveFeedbackFilters,
   normalizeFeedbackFilters,
   parseFeedbackFilters,
   parseFeedbackPage,
+  parseFeedbackReviewResult,
   type FeedbackErrorState,
   type FeedbackFilters,
   type FeedbackPageView,
   type FeedbackRange,
+  type FeedbackReviewErrorState,
+  type FeedbackReviewStatus,
   type FeedbackType,
 } from '../lib/feedback'
 import { replaceSearch } from '../lib/view-state'
@@ -42,6 +48,12 @@ const RANGE_KEYS: Record<FeedbackRange, string> = {
 
 const RANGE_OPTIONS: FeedbackRange[] = ['all', 'hour', 'day', 'week', 'month', 'custom']
 
+const STATUS_KEYS: Record<FeedbackReviewStatus, string> = {
+  new: 'feedback.status.new',
+  reviewed: 'feedback.status.reviewed',
+  quarantined: 'feedback.status.quarantined',
+}
+
 const ERROR_KEYS: Record<FeedbackErrorState, { title: string; help: string }> = {
   forbidden: {
     title: 'feedback.error.forbidden.title',
@@ -61,12 +73,23 @@ const ERROR_KEYS: Record<FeedbackErrorState, { title: string; help: string }> = 
   },
 }
 
+const REVIEW_ERROR_KEYS: Record<FeedbackReviewErrorState, string> = {
+  forbidden: 'feedback.review.error.forbidden',
+  invalid: 'feedback.review.error.invalid',
+  not_found: 'feedback.review.error.notFound',
+  failed: 'feedback.review.error.failed',
+}
+
 function typeLabel(type: FeedbackType): string {
   return __t(TYPE_KEYS[type])
 }
 
 function rangeLabel(range: FeedbackRange): string {
   return __t(RANGE_KEYS[range])
+}
+
+function statusLabel(status: FeedbackReviewStatus): string {
+  return __t(STATUS_KEYS[status])
 }
 
 function toolCountLabel(tool: string): string {
@@ -165,6 +188,27 @@ function FilterSection({
             {options.map((tool) => (
               <option key={tool} value={tool}>
                 {toolCountLabel(tool)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="feedback-filter-status" className="block text-xs font-semibold text-ink">
+            {__t('feedback.filters.status')}
+          </label>
+          <select
+            id="feedback-filter-status"
+            name="status"
+            value={filters.status ?? ''}
+            onChange={(event) =>
+              onChange({ status: event.target.value ? (event.target.value as FeedbackReviewStatus) : null })
+            }
+            className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            <option value="">{__t('feedback.filters.allStatuses')}</option>
+            {FEEDBACK_REVIEW_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
               </option>
             ))}
           </select>
@@ -280,8 +324,32 @@ function SummarySection({ page }: { page: FeedbackPageView }) {
           </ul>
         )}
       </div>
+
+      <div className="mt-4" role="group" aria-labelledby="feedback-status-counts-heading">
+        <h4 id="feedback-status-counts-heading" className="text-sm font-semibold text-ink">
+          {__t('feedback.counts.byStatus')}
+        </h4>
+        <ul className="mt-2 grid gap-1.5 sm:grid-cols-3">
+          {FEEDBACK_REVIEW_STATUSES.map((status) => (
+            <li
+              key={status}
+              className="flex min-w-0 items-baseline justify-between gap-2 border border-line bg-raised px-2.5 py-1.5"
+            >
+              <span className="min-w-0 break-words text-xs text-ink">{statusLabel(status)}</span>
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
+                {formatNumber(page.statusCounts[status])}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   )
+}
+
+interface ReviewNotice {
+  id: string
+  status: FeedbackReviewStatus
 }
 
 export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) {
@@ -295,7 +363,15 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const [reload, setReload] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreFailed, setMoreFailed] = useState(false)
+  const [reviewing, setReviewing] = useState<{ id: string; status: FeedbackReviewStatus } | null>(null)
+  const [reviewError, setReviewError] = useState<{ id: string; code: FeedbackReviewErrorState } | null>(null)
+  const [quarantineTarget, setQuarantineTarget] = useState<FeedbackPageView['items'][number] | null>(null)
+  const [dialogError, setDialogError] = useState<FeedbackReviewErrorState | null>(null)
+  const [notice, setNotice] = useState<ReviewNotice | null>(null)
   const requestSeq = useRef(0)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const confirmRef = useRef<HTMLButtonElement | null>(null)
+  const noticeRef = useRef<HTMLHeadingElement | null>(null)
 
   useEffect(() => {
     const onPopState = () => {
@@ -303,6 +379,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
       setFilters((current) =>
         current.type === next.type &&
         current.tool === next.tool &&
+        current.status === next.status &&
         current.range === next.range &&
         current.from === next.from &&
         current.to === next.to
@@ -343,6 +420,14 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
       live = false
     }
   }, [filters, refreshSignal, reload])
+
+  useEffect(() => {
+    if (quarantineTarget) confirmRef.current?.focus()
+  }, [quarantineTarget])
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus()
+  }, [notice])
 
   const loadMore = useCallback(async () => {
     if (!page?.nextCursor || loadingMore) return
@@ -394,8 +479,77 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   }
 
   const triggerRefresh = () => setReload((value) => value + 1)
+
+  async function submitReview(
+    item: FeedbackPageView['items'][number],
+    status: FeedbackReviewStatus,
+  ): Promise<boolean> {
+    if (reviewing) return false
+    setReviewing({ id: item.id, status })
+    setReviewError(null)
+    setDialogError(null)
+    try {
+      const raw = await apiRequest<unknown>(feedbackReviewPath(item.id), {
+        method: 'POST',
+        body: { status },
+      })
+      const updated = parseFeedbackReviewResult(raw)
+      if (!updated) {
+        if (status === 'quarantined') setDialogError('invalid')
+        else setReviewError({ id: item.id, code: 'invalid' })
+        return false
+      }
+      setNotice({ id: updated.id, status: updated.reviewStatus })
+      setReload((value) => value + 1)
+      return true
+    } catch (caught) {
+      const code = classifyFeedbackReviewError(caught)
+      if (status === 'quarantined') setDialogError(code)
+      else setReviewError({ id: item.id, code })
+      return false
+    } finally {
+      setReviewing(null)
+    }
+  }
+
+  function openQuarantine(item: FeedbackPageView['items'][number], trigger: HTMLButtonElement) {
+    if (reviewing) return
+    triggerRef.current = trigger
+    setReviewError(null)
+    setDialogError(null)
+    setQuarantineTarget(item)
+  }
+
+  function closeQuarantine() {
+    if (reviewing) return
+    setQuarantineTarget(null)
+    setDialogError(null)
+    const trigger = triggerRef.current
+    setTimeout(() => trigger?.focus(), 0)
+  }
+
+  async function confirmQuarantine() {
+    if (!quarantineTarget || reviewing) return
+    const ok = await submitReview(quarantineTarget, 'quarantined')
+    if (ok) {
+      setQuarantineTarget(null)
+      setDialogError(null)
+    }
+  }
+
   const errorKeys = error ? ERROR_KEYS[error] : null
   const activeFilters = hasActiveFeedbackFilters(filters)
+  const noticeText = notice
+    ? __t('feedback.review.success', { status: statusLabel(notice.status) })
+    : ''
+  const liveText = noticeText
+    ? noticeText
+    : page && !errorKeys
+      ? __t('feedback.live.count', {
+          shown: formatNumber(page.items.length),
+          total: formatNumber(page.total),
+        })
+      : ''
 
   return (
     <div className="space-y-4">
@@ -429,13 +583,22 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">
-        {page && !errorKeys
-          ? __t('feedback.live.count', {
-              shown: formatNumber(page.items.length),
-              total: formatNumber(page.total),
-            })
-          : ''}
+        {liveText}
       </p>
+
+      {notice && (
+        <section className="border border-line bg-surface p-4" aria-labelledby="feedback-review-notice-heading">
+          <h3
+            id="feedback-review-notice-heading"
+            ref={noticeRef}
+            tabIndex={-1}
+            className="text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            {__t('feedback.review.successTitle')}
+          </h3>
+          <p className="mt-1 break-words text-xs text-ink">{noticeText}</p>
+        </section>
+      )}
 
       {!errorKeys && (
         <FilterSection
@@ -499,9 +662,11 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
               {__t('feedback.summary.title')}
             </h3>
             <p id="feedback-scope-note" className="mt-1 text-xs text-muted-ink">
-              {filters.type !== null || filters.tool !== null
-                ? __t('feedback.summary.filteredScope')
-                : __t('feedback.summary.rangeScope')}
+              {filters.status !== null
+                ? __t('feedback.summary.statusFilteredScope')
+                : filters.type !== null || filters.tool !== null
+                  ? __t('feedback.summary.filteredScope')
+                  : __t('feedback.summary.rangeScope')}
             </p>
             <dl className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="min-w-0 border border-line bg-raised p-3">
@@ -525,7 +690,9 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             </dl>
           </section>
 
-          {page.items.length > 0 && <SummarySection page={page} />}
+          {(page.items.length > 0 || Object.values(page.statusCounts).some((count) => count > 0)) && (
+            <SummarySection page={page} />
+          )}
 
           {page.items.length > 0 && (
             <section className="border border-line bg-surface p-4" aria-labelledby="feedback-list-heading">
@@ -542,27 +709,89 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
               </div>
               <p className="mt-1 text-xs text-muted-ink">{__t('feedback.note')}</p>
               <ol className="mt-3 space-y-3">
-                {page.items.map((item) => (
-                  <li key={item.id} className="min-w-0 border border-line bg-raised p-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink">
-                        {typeLabel(item.type)}
-                      </span>
-                      <span className="min-w-0 break-all font-mono text-xs text-muted-ink">
-                        {item.tool
-                          ? __t('feedback.item.tool', { tool: item.tool })
-                          : __t('feedback.item.noTool')}
-                      </span>
-                      <time
-                        dateTime={item.ts}
-                        className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted-ink"
+                {page.items.map((item) => {
+                  const busy = reviewing?.id === item.id
+                  const anyBusy = reviewing !== null
+                  const itemError = reviewError?.id === item.id ? reviewError.code : null
+                  return (
+                    <li key={item.id} className="min-w-0 border border-line bg-raised p-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                          {typeLabel(item.type)}
+                        </span>
+                        <span className="border border-line bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                          {statusLabel(item.reviewStatus)}
+                        </span>
+                        {item.suspicious && (
+                          <span className="inline-flex items-center gap-1 border border-ph bg-raised px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            {__t('feedback.badge.suspicious')}
+                          </span>
+                        )}
+                        <span className="min-w-0 break-all font-mono text-xs text-muted-ink">
+                          {item.tool
+                            ? __t('feedback.item.tool', { tool: item.tool })
+                            : __t('feedback.item.noTool')}
+                        </span>
+                        <time
+                          dateTime={item.ts}
+                          className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted-ink"
+                        >
+                          {formatTimestamp(item.ts)}
+                        </time>
+                      </div>
+                      <p className="mt-2 break-words text-sm text-ink">{item.message}</p>
+                      <div
+                        className="mt-3 flex min-w-0 flex-wrap items-center gap-2"
+                        role="group"
+                        aria-label={__t('feedback.review.actionsLabel')}
                       >
-                        {formatTimestamp(item.ts)}
-                      </time>
-                    </div>
-                    <p className="mt-2 break-words text-sm text-ink">{item.message}</p>
-                  </li>
-                ))}
+                        {item.reviewStatus !== 'reviewed' && (
+                          <button
+                            type="button"
+                            disabled={anyBusy}
+                            onClick={() => void submitReview(item, 'reviewed')}
+                            aria-label={__t('feedback.review.aria.markReviewed', { id: item.id })}
+                            className="inline-flex min-h-[30px] items-center border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
+                          >
+                            {busy && reviewing?.status === 'reviewed'
+                              ? __t('feedback.review.sending')
+                              : __t('feedback.review.markReviewed')}
+                          </button>
+                        )}
+                        {item.reviewStatus !== 'quarantined' && (
+                          <button
+                            type="button"
+                            disabled={anyBusy}
+                            onClick={(event) => openQuarantine(item, event.currentTarget)}
+                            aria-label={__t('feedback.review.aria.quarantine', { id: item.id })}
+                            className="inline-flex min-h-[30px] items-center border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
+                          >
+                            {__t('feedback.review.quarantine')}
+                          </button>
+                        )}
+                        {item.reviewStatus !== 'new' && (
+                          <button
+                            type="button"
+                            disabled={anyBusy}
+                            onClick={() => void submitReview(item, 'new')}
+                            aria-label={__t('feedback.review.aria.restoreNew', { id: item.id })}
+                            className="inline-flex min-h-[30px] items-center border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
+                          >
+                            {busy && reviewing?.status === 'new'
+                              ? __t('feedback.review.sending')
+                              : __t('feedback.review.restoreNew')}
+                          </button>
+                        )}
+                      </div>
+                      {itemError && (
+                        <p role="alert" className="mt-2 border border-line bg-surface p-2.5 text-xs text-ink">
+                          {__t(REVIEW_ERROR_KEYS[itemError])}
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
               </ol>
               {page.nextCursor && (
                 <div className="mt-4">
@@ -584,6 +813,57 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             </section>
           )}
         </>
+      )}
+
+      {quarantineTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-bg/60 p-4"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeQuarantine()
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-quarantine-title"
+            aria-describedby="feedback-quarantine-description"
+            className="w-full max-w-lg border border-line bg-surface p-4 shadow-xl"
+          >
+            <h3 id="feedback-quarantine-title" className="text-sm font-semibold text-ink">
+              {__t('feedback.review.quarantineTitle')}
+            </h3>
+            <p id="feedback-quarantine-description" className="mt-2 text-xs text-ink">
+              {__t('feedback.review.quarantineDescription', { id: quarantineTarget.id })}
+            </p>
+            {dialogError && (
+              <p role="alert" className="mt-3 border border-line bg-raised p-2.5 text-xs text-ink">
+                {__t(REVIEW_ERROR_KEYS[dialogError])}
+              </p>
+            )}
+            <div className="mt-4 flex min-w-0 flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeQuarantine}
+                disabled={reviewing !== null}
+                className="inline-flex min-h-[34px] items-center border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
+              >
+                {__t('feedback.review.cancel')}
+              </button>
+              <button
+                ref={confirmRef}
+                type="button"
+                onClick={() => void confirmQuarantine()}
+                disabled={reviewing !== null}
+                aria-busy={reviewing !== null}
+                className="inline-flex min-h-[34px] items-center border border-line bg-ph px-3 py-1.5 text-xs font-semibold text-ph-ink hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
+              >
+                {reviewing?.status === 'quarantined'
+                  ? __t('feedback.review.sending')
+                  : __t('feedback.review.confirmQuarantine')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

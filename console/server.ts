@@ -58,6 +58,7 @@ import {
 import { encodeEventCursor } from './agent-env-mcp-server/src/store/events.js'
 import { webhooksEnabled } from './agent-env-mcp-server/src/store/webhooks.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
+import { dpopRequestUrl } from './src/server/oauth-dpop.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
   LegacyEventBuffer,
@@ -101,6 +102,18 @@ import {
   type AgentActivitySources,
 } from './agent-env-mcp-server/src/store/agent-control.js'
 import { classifyIrreversibleCall } from './agent-env-mcp-server/src/irreversible/guard.js'
+import {
+  approvalsOutOfBandEnabled,
+  OobApprovalStore,
+  oobApprovalsFileFor,
+} from './agent-env-mcp-server/src/irreversible/oob-approvals.js'
+import {
+  APPROVAL_ID_HEADER,
+  authDenial,
+  consentDenial,
+  makeAuthorizationDenial,
+  type AuthorizationDenial,
+} from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
@@ -204,11 +217,14 @@ interface AuthenticatedCaller {
   mcpProfile?: McpProfileId | null
   mcpAllowedGroups?: string[] | null
   defaultSessionId?: string | null
+  dpopJkt?: string | null
 }
 
 interface McpExchangeState {
   scopeChallengeHeader: string | null
   approvalTriggered: boolean
+  /** R125: HTTP Retry-After in seconds when tools/call was rate limited. */
+  rateLimitRetryAfterSec: number | null
 }
 
 // Per-HTTP-exchange state read by callbacks installed once on a legacy session
@@ -684,31 +700,95 @@ export async function createMcpAioApp(
         mcpProfile: record.mcpProfile,
         mcpAllowedGroups: record.mcpAllowedGroups,
         defaultSessionId: record.defaultSessionId,
+        dpopJkt: record.dpopJkt,
       }
     }
 
     return null
   }
 
-  async function extractCaller(req: Request): Promise<AuthenticatedCaller | null> {
+  interface CallerAuthFailure {
+    error: 'invalid_token' | 'invalid_dpop_proof'
+    reason: string
+  }
+
+  function firstHeaderValue(value: string | string[] | undefined): string | null {
+    if (typeof value === 'string') return value
+    if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+    return null
+  }
+
+  function dpopFailureDescription(failure: CallerAuthFailure): string {
+    if (failure.error === 'invalid_token') {
+      return failure.reason === 'missing_proof'
+        ? 'A DPoP proof is required for this token.'
+        : 'The DPoP proof key does not match the token binding.'
+    }
+    return 'The DPoP proof is invalid, expired or already used.'
+  }
+
+  function dpopChallenge(failure: CallerAuthFailure): string {
+    return `DPoP error="${failure.error}", error_description="${dpopFailureDescription(failure)}"`
+  }
+
+  async function extractCallerResult(req: Request): Promise<{ caller: AuthenticatedCaller | null; dpopError?: CallerAuthFailure }> {
     const header = req.headers.authorization
-    if (!header || !header.toLowerCase().startsWith('bearer ')) return null
-    return authenticateTokenString(header.slice(7))
+    if (!header || !header.toLowerCase().startsWith('bearer ')) return { caller: null }
+    const rawToken = header.slice(7).trim()
+    const caller = await authenticateTokenString(rawToken)
+    if (!caller) return { caller: null }
+    if (caller.dpopJkt && caller.role !== 'admin') {
+      const result = await oauthService.verifyDpopForResource({
+        proof: firstHeaderValue(req.headers.dpop),
+        method: req.method,
+        url: dpopRequestUrl(req, requestBaseUrl(req)),
+        accessToken: rawToken,
+        jkt: caller.dpopJkt,
+      })
+      if (!result.ok) {
+        return { caller: null, dpopError: { error: result.error, reason: result.reason } }
+      }
+    }
+    return { caller }
+  }
+
+  async function extractCaller(req: Request): Promise<AuthenticatedCaller | null> {
+    return (await extractCallerResult(req)).caller
   }
 
   function requireScope(scope: Scope) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const caller = await extractCaller(req)
+        const auth = await extractCallerResult(req)
+        const caller = auth.caller
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
-          res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
+          if (auth.dpopError) res.setHeader('WWW-Authenticate', dpopChallenge(auth.dpopError))
+          const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+          const denial = authDenial({
+            code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+            requiredScopes: [scope],
+            remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid token and the required scope.',
+          })
+          res.status(401).json({
+            error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang),
+            denial,
+            ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}),
+          })
           return
         }
         if (!hasScope(caller, scope)) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
-          res.status(403).json({ error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang) })
+          const denial = authDenial({
+            code: 'AUTH_SCOPE_REQUIRED',
+            requiredScopes: [scope],
+            remediationHint: `Use a token with the "${scope}" scope; ask the operator to issue one.`,
+          })
+          res.status(403).json({
+            error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang),
+            denial,
+          })
           return
         }
         ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
@@ -796,9 +876,51 @@ export async function createMcpAioApp(
       }
       return null
     },
-    issueToken: async ({ label, scopes }) => {
-      const created = await stores.tokens.create({ label, role: 'agent', scopes })
+    issueToken: async ({ label, scopes, expiresAt, dpopJkt }) => {
+      const created = await stores.tokens.create({
+        label,
+        role: 'agent',
+        scopes,
+        ...(expiresAt ? { expiresAt } : {}),
+        ...(dpopJkt ? { dpopJkt } : {}),
+      })
       return { token: created.token, record: { expiresAt: created.record.expiresAt } }
+    },
+    audit: async (event) => {
+      stores.traces.record({
+        sessionId: 'oauth-idjag',
+        agent: 'oauth',
+        kind: 'custom',
+        tool: 'oauth_idjag',
+        status: event.result === 'ok' ? 'ok' : 'error',
+        ...(event.reason ? { error: event.reason.slice(0, 200) } : {}),
+        meta: {
+          result: event.result,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.iss ? { iss: event.iss } : {}),
+          ...(event.sub ? { sub: event.sub } : {}),
+          ...(event.jti ? { jti: event.jti } : {}),
+          ...(event.scopes ? { scopes: event.scopes } : {}),
+          ...(event.clientId ? { clientId: event.clientId } : {}),
+        },
+      })
+      await stores.traces.waitForPending()
+    },
+    auditDpop: async (event) => {
+      stores.traces.record({
+        sessionId: 'oauth-dpop',
+        agent: 'oauth',
+        kind: 'custom',
+        tool: 'oauth_dpop',
+        status: event.result === 'ok' ? 'ok' : 'error',
+        ...(event.reason ? { error: event.reason.slice(0, 200) } : {}),
+        meta: {
+          result: event.result,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.jkt ? { jkt: event.jkt } : {}),
+        },
+      })
+      await stores.traces.waitForPending()
     },
   })
 
@@ -914,7 +1036,7 @@ export async function createMcpAioApp(
 
     // 1. Check if credential is a valid TokenStore token (aenv_...) or AGENT_ENV_UI_TOKEN
     const directCaller = await authenticateTokenString(input)
-    if (directCaller) {
+    if (directCaller && !directCaller.dpopJkt) {
       clearAuthFailures(req)
       const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes)
       sendRedactedJson(res, 200, {
@@ -1096,6 +1218,76 @@ export async function createMcpAioApp(
     }
     return allowed
   }
+
+  // R124 (SEP-3609): validate Host before anything else on /mcp. A rebound page
+  // sends Host: evil.example and may omit Origin on the same-origin GET that
+  // opens the SSE stream, so Origin validation alone does not stop DNS
+  // rebinding. Allowed names are loopback, configured public origins and the
+  // explicit AGENT_ENV_HTTP_ALLOWED_HOSTS list; the raw Host is never used to
+  // widen this set and replies never list internal addresses.
+  const canonicalHostName = (raw: string): string => {
+    let value = raw.trim().toLowerCase()
+    if (value.startsWith('[') && value.endsWith(']')) value = value.slice(1, -1)
+    if (value.endsWith('.')) value = value.slice(0, -1)
+    return value
+  }
+  const hostNameFromHeader = (raw: string): string | null => {
+    const value = raw.trim().toLowerCase()
+    if (!value || /[,\s/@]/.test(value)) return null
+    if (value.startsWith('[')) {
+      const match = /^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/.exec(value)
+      if (!match) return null
+      return match[1].endsWith('.') ? match[1].slice(0, -1) : match[1]
+    }
+    const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/.exec(value)
+    if (!match) return null
+    const host = match[1].replace(/\.$/, '')
+    if (!host || host.startsWith('.') || host.endsWith('.') || host.includes('..')) return null
+    return host
+  }
+  const hostNameFromConfig = (raw: string | undefined): string | null => {
+    const value = raw?.trim()
+    if (!value) return null
+    if (value.includes('://')) {
+      try {
+        return canonicalHostName(new URL(value).hostname)
+      } catch {
+        return null
+      }
+    }
+    return hostNameFromHeader(value)
+  }
+  const allowedMcpHostsFor = (): Set<string> => {
+    const allowed = new Set<string>(['localhost', '127.0.0.1', '::1'])
+    const add = (raw: string | undefined): void => {
+      const host = hostNameFromConfig(raw)
+      if (host) allowed.add(host)
+    }
+    add(process.env.AGENT_ENV_PUBLIC_URL?.trim())
+    add(process.env.APP_URL?.trim())
+    add(stores.config.deployUrl)
+    for (const candidate of stores.config.mcpAllowedOrigins ?? []) add(candidate)
+    for (const candidate of (process.env.AGENT_ENV_HTTP_ALLOWED_HOSTS ?? '').split(/[,\s]+/)) add(candidate)
+    return allowed
+  }
+  const sendHostDenied = (res: Response, code: 'HOST_REQUIRED' | 'HOST_NOT_ALLOWED', message: string): void => {
+    res.status(421).json({
+      jsonrpc: '2.0',
+      error: { code: -32000, message, data: { code } },
+      id: null,
+      code,
+    })
+  }
+
+  function hasPostBody(req: Request): boolean {
+    const transferEncoding = req.headers['transfer-encoding']
+    if (transferEncoding !== undefined) return true
+    const contentLength = req.headers['content-length']
+    if (contentLength === undefined) return false
+    const raw = Array.isArray(contentLength) ? contentLength[0] : contentLength
+    const parsed = Number.parseInt(String(raw).trim(), 10)
+    return Number.isFinite(parsed) && parsed > 0
+  }
   app.get('/.well-known/oauth-protected-resource', (req, res) =>
     sendWellKnown(res, 200, oauthService.protectedResourceMetadata(requestBaseUrl(req))),
   )
@@ -1167,7 +1359,15 @@ export async function createMcpAioApp(
   })
   app.post('/token', oauthFormMiddleware, async (req, res) => {
     try {
-      sendOAuthResult(res, await oauthService.exchangeToken({ body: oauthFormBody(req), clientKey: oauthClientKey(req) }))
+      sendOAuthResult(
+        res,
+        await oauthService.exchangeToken({
+          body: oauthFormBody(req),
+          clientKey: oauthClientKey(req),
+          baseUrl: requestBaseUrl(req),
+          dpopHeader: firstHeaderValue(req.headers.dpop),
+        }),
+      )
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
@@ -1223,17 +1423,36 @@ export async function createMcpAioApp(
   // R5 part 2: explicit escalation endpoint for progressive authorization.
   app.post('/api/mcp/elevate', async (req, res) => {
     try {
-      const caller = await extractCaller(req)
+      const auth = await extractCallerResult(req)
+      const caller = auth.caller
       if (!caller) {
         res.setHeader(
           'WWW-Authenticate',
-          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+          auth.dpopError
+            ? dpopChallenge(auth.dpopError)
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
-        res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.' })
+        const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+        const denial = authDenial({
+          code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+        })
+        res.status(401).json({
+          ok: false,
+          error: 'Provide Authorization: Bearer <aenv_token>.',
+          denial,
+          ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}),
+        })
         return
       }
       if (!hasScope(caller, 'mcp:call')) {
-        res.status(403).json({ ok: false, error: 'Token lacks the "mcp:call" scope for /mcp.' })
+        const denial = authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Use a token with the "mcp:call" scope, then request the elevation again.',
+        })
+        res.status(403).json({ ok: false, error: 'Token lacks the "mcp:call" scope for /mcp.', denial })
         return
       }
       const requestedTtl =
@@ -1362,6 +1581,21 @@ export async function createMcpAioApp(
     res.setHeader('Link', AGENT_FEEDBACK_LINK)
     let cleanupLegacyInFlight = (): void => undefined
     try {
+      // R124: Host validation for /mcp (SEP-3609). Missing, duplicated or
+      // non-allowlisted Host is refused before Origin, auth and dispatch.
+      const rawHostHeader = req.headers.host
+      const hostHeaderCount = Array.isArray(req.rawHeaders)
+        ? req.rawHeaders.reduce((count, value, index) => (index % 2 === 0 && String(value).toLowerCase() === 'host' ? count + 1 : count), 0)
+        : 0
+      if (typeof rawHostHeader !== 'string' || rawHostHeader.trim() === '' || hostHeaderCount > 1) {
+        sendHostDenied(res, 'HOST_REQUIRED', 'Misdirected Request: Host header is required for this endpoint.')
+        return
+      }
+      const presentedHost = hostNameFromHeader(rawHostHeader)
+      if (!presentedHost || !allowedMcpHostsFor().has(presentedHost)) {
+        sendHostDenied(res, 'HOST_NOT_ALLOWED', 'Misdirected Request: Host header is not allowed for this endpoint.')
+        return
+      }
       const rawOrigin = req.headers.origin
       if (rawOrigin !== undefined) {
         const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
@@ -1377,26 +1611,61 @@ export async function createMcpAioApp(
           }
         }
       }
-      const caller = await extractCaller(req)
+      // R124: POST /mcp with a body must be application/json (parameters such
+      // as charset=utf-8 are allowed). Empty POST, GET and DELETE keep their
+      // existing behaviour; the SDK still owns the legacy-era checks.
+      if (req.method === 'POST' && hasPostBody(req)) {
+        const rawContentType = req.headers['content-type']
+        const presentedContentType = Array.isArray(rawContentType) ? rawContentType.join(',') : (rawContentType ?? '')
+        const mediaType = presentedContentType.split(';', 1)[0].trim().toLowerCase()
+        if (mediaType !== 'application/json') {
+          res.status(415).json({
+            error: 'Unsupported Media Type: Content-Type must be application/json.',
+            message: 'Content-Type must be application/json.',
+            code: 'UNSUPPORTED_MEDIA_TYPE',
+          })
+          return
+        }
+      }
+      const auth = await extractCallerResult(req)
+      const caller = auth.caller
       if (!caller) {
         res.setHeader(
           'WWW-Authenticate',
-          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+          auth.dpopError
+            ? dpopChallenge(auth.dpopError)
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
+        const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
+        const denial = authDenial({
+          code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
+        })
         res.status(401).json({
           jsonrpc: '2.0',
-          error: { code: -32001, message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>' },
+          error: {
+            code: -32001,
+            message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>',
+            data: { authorizationDenial: denial, ...denial, ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}) },
+          },
           id: null,
         })
         return
       }
 
       if (!hasScope(caller, 'mcp:call')) {
+        const denial = authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['mcp:call'],
+          remediationHint: 'Use a token with the "mcp:call" scope; ask the operator to issue one.',
+        })
         res.status(403).json({
           jsonrpc: '2.0',
           error: {
             code: -32003,
             message: 'Forbidden: Token lacks required "mcp:call" scope for /mcp endpoint.',
+            data: { authorizationDenial: denial, ...denial },
           },
           id: null,
         })
@@ -1539,7 +1808,7 @@ export async function createMcpAioApp(
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
       let ensureLegacyTools: (() => number) | undefined
-      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false }
+      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false, rateLimitRetryAfterSec: null }
       // R8c: optional write idempotency key from the HTTP header.
       const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
       const idempotencyKey =
@@ -1548,6 +1817,11 @@ export async function createMcpAioApp(
           : null
       const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
       const resilienceCallerId = ownerKey
+      const rawApprovalHeader = req.headers[APPROVAL_ID_HEADER]
+      const oobApprovalId =
+        typeof rawApprovalHeader === 'string' && /^oob_[A-Za-z0-9_-]{4,120}$/.test(rawApprovalHeader.trim())
+          ? rawApprovalHeader.trim()
+          : null
       const requestMethod = req.body && typeof req.body === 'object' ? (req.body as { method?: unknown }).method : undefined
       const toolCallName =
         req.body && typeof req.body === 'object'
@@ -1568,6 +1842,7 @@ export async function createMcpAioApp(
         artifactOperator,
         idempotencyKey,
         callerId: resilienceCallerId,
+        tokenId: caller.tokenId ?? null,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
       })
@@ -1586,12 +1861,20 @@ export async function createMcpAioApp(
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.
           mrtr: { profileId: enforcedProfile.profileId, tokenId: caller.tokenId ?? null },
+          oobApprovalId,
           requestLogLevel,
           requestIsModern,
           mcpApps,
           // R8c: idempotency key (HTTP header) and stable caller identity.
           idempotencyKey,
           callerId: resilienceCallerId,
+          // R125: surface the tools/call limit as HTTP 429 + Retry-After. The
+          // callback reads the per-exchange state, so a cached legacy session
+          // reports the limit on the request that actually hit it.
+          onRateLimited: (info) => {
+            const current = mcpExchangeStorage.getStore() ?? exchange
+            current.rateLimitRetryAfterSec = Math.max(current.rateLimitRetryAfterSec ?? 0, info.retryAfterSeconds)
+          },
           skipToolsDigest,
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
@@ -1830,7 +2113,10 @@ export async function createMcpAioApp(
           ),
         )
       }
-      res.status(exchange.scopeChallengeHeader ? 403 : webRes.status)
+      if (exchange.rateLimitRetryAfterSec !== null) {
+        res.setHeader('Retry-After', String(exchange.rateLimitRetryAfterSec))
+      }
+      res.status(exchange.scopeChallengeHeader ? 403 : exchange.rateLimitRetryAfterSec !== null ? 429 : webRes.status)
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
@@ -3366,6 +3652,77 @@ export async function createMcpAioApp(
     }
   })
 
+  // --- R114: Out-of-band approvals (SEP-2848) ---
+  // R123: read-only fields `enabled` and `statusCounts` let the console show the
+  // disabled state and per-status counts without changing the list/filter behavior.
+  app.get('/api/consents/oob', requireScope('traces:read'), async (req, res) => {
+    try {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined
+      const includeInactive = req.query.all === '1' || req.query.all === 'true'
+      const allApprovals = await store.list({ includeInactive: true })
+      const statusCounts = { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 }
+      for (const item of allApprovals) {
+        if (item.status in statusCounts) statusCounts[item.status] += 1
+      }
+      const approvals = status
+        ? allApprovals.filter((item) => item.status === status)
+        : includeInactive
+          ? allApprovals
+          : allApprovals.filter((item) => item.status === 'pending')
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: approvalsOutOfBandEnabled(stores.config),
+        approvals,
+        statusCounts,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  app.post('/api/consents/oob/:id/decide', requireScope('admin'), async (req, res) => {
+    const schema = z.object({
+      decision: z.enum(['approved', 'rejected']),
+      note: z.string().max(500).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) {
+      sendRedactedJson(res, 400, { error: 'invalid_arguments', code: 'INVALID_ARGUMENTS' })
+      return
+    }
+    try {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const result = await store.decide(req.params.id!, parsed.data.decision, caller?.label ?? 'operator', parsed.data.note ?? null)
+      if (!result.ok) {
+        const status = result.reason === 'not_found' ? 404 : result.reason === 'expired' ? 409 : 409
+        const code = result.reason === 'not_found' ? 'APPROVAL_NOT_FOUND' : result.reason === 'expired' ? 'CONSENT_EXPIRED' : 'CONSENT_ALREADY_DECIDED'
+        sendRedactedJson(res, status, {
+          ok: false,
+          code,
+          reason: result.reason,
+          approval: result.record,
+          denial: consentDenial({
+            reason: result.reason === 'expired' ? 'expired' : result.reason === 'not_found' ? 'approval_not_found' : 'consent_rejected',
+            actionId: result.record?.action ?? 'unknown',
+            paramsDigest: result.record?.digest ?? '',
+            requestId: result.record?.id ?? null,
+            status: result.record?.status === 'expired' ? 'expired' : undefined,
+            requestable: true,
+            retryable: false,
+            approvable: false,
+          }),
+        })
+        return
+      }
+      hub.publish('approval_updated', { approvalId: result.record.id, status: result.record.status })
+      sendRedactedJson(res, 200, { ok: true, approval: result.record })
+    } catch (error) {
+      sendRedactedJson(res, 400, { error: describeError(error) })
+    }
+  })
+
   // --- Policies & Approval Gates ---
   app.get('/api/policies', requireScope('traces:read'), async (req, res) => {
     const status = typeof req.query.status === 'string' ? (req.query.status as 'pending' | 'approved' | 'rejected' | 'expired') : undefined
@@ -4464,7 +4821,11 @@ export async function createMcpAioApp(
         items,
         range: { preset: parsed.query.range ?? 'all', ...page.range },
         limit: parsed.query.limit ?? 50,
-        filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
+        filters: {
+          type: parsed.query.type ?? null,
+          tool: parsed.query.tool ?? null,
+          status: parsed.query.reviewStatus ?? null,
+        },
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -5804,16 +6165,154 @@ export async function createMcpAioApp(
     })
     if (decision.ok) return true
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    sendRedactedJson(res, 428, {
-      error: `IRREVERSIBLE_CONSENT_REQUIRED:${match.action.id}`,
-      action: match.action.id,
-      description: match.action.description,
-      paramsHash: match.paramsHash,
-      reason: decision.reason ?? 'no_consent',
-      requestedBy: caller?.label ?? 'operator',
-      hint: 'Grant consent in the approvals gate, then send the request again.',
+    const requestedBy = caller?.label ?? 'operator'
+    const reason = decision.reason ?? 'no_consent'
+    const rawApproval =
+      req.headers[APPROVAL_ID_HEADER] ??
+      (req.body && typeof req.body === 'object' ? (req.body as { approvalId?: unknown }).approvalId : undefined)
+    const approvalId =
+      typeof rawApproval === 'string' && /^oob_[A-Za-z0-9_-]{4,120}$/.test(rawApproval.trim()) ? rawApproval.trim() : null
+    const oobEnabled = approvalsOutOfBandEnabled(stores.config)
+    const requestable = reason === 'no_consent' || reason === 'expired' || reason === 'params_mismatch'
+    const rejection = (status: number, denial: AuthorizationDenial, message: string) => {
+      sendRedactedJson(res, status, {
+        ok: false,
+        error: message,
+        code: denial.code,
+        reason: denial.reason,
+        action: match.action.id,
+        description: match.action.description,
+        paramsHash: match.paramsHash,
+        requestId: denial.requestId,
+        approvalId: denial.approvalId,
+        requestedBy,
+        hint: denial.remediation.hint,
+        denial,
+      })
+      return false
+    }
+    if (oobEnabled && requestable) {
+      const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
+      const tokenId = caller?.tokenId ?? null
+      const profileId = 'http-agent'
+      if (approvalId) {
+        const checked = await store.verifyAndConsume({
+          id: approvalId,
+          action: match.action.id,
+          tool,
+          args,
+          profileId,
+          tokenId,
+        })
+        if (checked.ok) return true
+        const requestId = checked.record?.id ?? approvalId
+        const status =
+          checked.record?.status === 'rejected'
+            ? 'rejected'
+            : checked.record?.status === 'expired'
+              ? 'expired'
+              : checked.record?.status === 'consumed'
+                ? 'consumed'
+                : checked.record?.status === 'pending'
+                  ? 'pending'
+                  : 'none'
+        if (checked.reason === 'approval_pending') {
+          const denial = consentDenial({
+            reason: 'approval_pending',
+            actionId: match.action.id,
+            paramsDigest: match.paramsHash,
+            requestId,
+            status: 'pending',
+            requestable: true,
+            retryable: true,
+            approvable: true,
+            remediation: {
+              hint: `Approve request ${requestId} with the CLI or POST /api/consents/oob/${requestId}/decide, then retry with header ${APPROVAL_ID_HEADER}: ${requestId}.`,
+              command: `npx agent-env-mcp-server --consent approve --id ${requestId} --by operator`,
+              url: `/api/consents/oob/${requestId}/decide`,
+            },
+          })
+          return rejection(428, denial, `APPROVAL_PENDING:${requestId} — Operation "${tool}" awaits out-of-band operator approval.`)
+        }
+        const deniedReason =
+          checked.reason === 'consent_rejected'
+            ? 'consent_rejected'
+            : checked.reason === 'expired'
+              ? 'expired'
+              : checked.reason === 'approval_used'
+                ? 'approval_used'
+                : checked.reason === 'approval_not_found'
+                  ? 'approval_not_found'
+                  : 'params_mismatch'
+        const code =
+          checked.reason === 'consent_rejected'
+            ? 'CONSENT_REJECTED'
+            : checked.reason === 'expired'
+              ? 'CONSENT_EXPIRED'
+              : checked.reason === 'approval_used'
+                ? 'CONSENT_ALREADY_USED'
+                : checked.reason === 'approval_not_found'
+                  ? 'APPROVAL_NOT_FOUND'
+                  : 'CONSENT_PARAMS_MISMATCH'
+        const denial = consentDenial({
+          reason: deniedReason,
+          actionId: match.action.id,
+          paramsDigest: match.paramsHash,
+          requestId: checked.reason === 'approval_not_found' ? null : requestId,
+          status,
+          requestable: true,
+          retryable: false,
+          approvable: false,
+          remediation: {
+            hint: 'Start a new request without an approval id when the operation is still wanted.',
+            command: null,
+            url: null,
+          },
+        })
+        denial.code = code
+        denial.approvalId = checked.reason === 'approval_not_found' ? null : requestId
+        return rejection(403, denial, `${code} — Operation "${tool}" cannot run with this approval request.`)
+      }
+      const record = await store.request({
+        action: match.action.id,
+        tool,
+        args,
+        profileId,
+        tokenId,
+        sessionId: `http:${caller?.label ?? 'operator'}`,
+        agent: caller?.label ?? 'operator',
+        requestedBy,
+        ttlMs: stores.config.approvalsOutOfBandTtlMs,
+      })
+      const denial = consentDenial({
+        reason: 'approval_pending',
+        actionId: match.action.id,
+        paramsDigest: match.paramsHash,
+        requestId: record.id,
+        status: 'pending',
+        requestable: true,
+        retryable: true,
+        approvable: true,
+        remediation: {
+          hint: `Approve request ${record.id} with the CLI or POST /api/consents/oob/${record.id}/decide, then retry with header ${APPROVAL_ID_HEADER}: ${record.id}.`,
+          command: `npx agent-env-mcp-server --consent approve --id ${record.id} --by operator`,
+          url: `/api/consents/oob/${record.id}/decide`,
+        },
+      })
+      return rejection(428, denial, `APPROVAL_PENDING:${record.id} — Operation "${tool}" awaits out-of-band operator approval.`)
+    }
+    const denial = consentDenial({
+      reason,
+      actionId: match.action.id,
+      paramsDigest: match.paramsHash,
+      requestable,
+      remediation: {
+        hint: 'Grant consent in the approvals gate, then send the request again.',
+        command: `npx agent-env-mcp-server --consent grant --action ${match.action.id} --by operator`,
+        url: null,
+      },
     })
-    return false
+    return rejection(428, denial, `IRREVERSIBLE_CONSENT_REQUIRED:${match.action.id}`)
   }
 
   function agentEvent(action: string, payload: Record<string, unknown>): void {
