@@ -2957,11 +2957,17 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 | `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `revocation_endpoint` (`<base>/oauth/revoke`), `registration_endpoint` (`<base>/oauth/register`), `client_id_metadata_document_supported` (`true` domyślnie, `false` po wyłączeniu CIMD), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`; po włączeniu refresh dodatkowo `refresh_token`; po włączeniu ID-JAG dodatkowo `urn:ietf:params:oauth:grant-type:token-exchange` i `urn:ietf:params:oauth:grant-type:jwt-bearer`), `authorization_grant_profiles_supported` (`["urn:ietf:params:oauth:grant-profile:id-jag"]` tylko po włączeniu ID-JAG), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
 | `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth`; po włączeniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1` dodatkowo `manifestFormat`, `toolsDigest`, `signature`, `keyId`, `algorithm`, `publicKeyPem`, `publicKeyFingerprint` (R138) |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
+| `/.well-known/mcp-setup.json` | 200 | `version: 1`, `server` (`name`, `version`, `endpoint` z `?profile=gateway`, `transport`), `headers`, `auth` (OAuth 2.1, `resource_metadata`, `scope`/`defaultScope` = `mcp:call`, `scopes`, `adminByDefault: false`, awaryjny `bearerHeader`), `profile`, `resources` (`agentenv://setup`, `agentenv://manual`), `next`; ten sam kontrakt `Accept`/`ETag`/`304`/`406`/CORS co karta i katalog, `Cache-Control: public, max-age=3600` (R144) |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
 
-Każda odpowiedź ma `Content-Type: application/json; charset=utf-8` i
-`Cache-Control: public, max-age=300`, nie wymaga tokenu i nie zapisuje wpisu w
-logu błędów. Nazwa i wersja pochodzą z `src/facts.ts` przez
+Każda odpowiedź z `sendWellKnown` ma `Content-Type: application/json; charset=utf-8` i
+`Cache-Control: public, max-age=300`; karta, katalog, agent-feedback i
+`mcp-setup.json` mają `max-age=3600` i `ETag`. Żadna nie wymaga tokenu i nie
+zapisuje wpisu w logu błędów. `/.well-known/mcp-setup.json` jest równy
+`remediation.url` z 401 `authorizationDenial` na `/mcp` i `/api/mcp/elevate`,
+ma wskaźnik w karcie `_meta["io.github.LukaszZAtos/setup"]` i ten sam przepis
+zwraca zasób `agentenv://setup`; dokument nie zawiera tokenów, listy narzędzi
+ani nazw hostów. Nazwa i wersja pochodzą z `src/facts.ts` przez
 `console/src/server/well-known.ts`; `console/package.json` jest tylko zapasem,
 gdy konsola działa poza repozytorium.
 

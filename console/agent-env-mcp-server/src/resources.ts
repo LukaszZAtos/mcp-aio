@@ -9,6 +9,7 @@ import {
 } from './lib/untrusted.js'
 import { MANUAL } from './manual.js'
 import { PLAYBOOKS, playbookById, playbookMarkdown, playbooksIndex } from './lib/playbooks.js'
+import { buildSetupRecipe } from './lib/setup-recipe.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
 import type { ContextGuardService } from './store/context-guard.js'
 import type { EvalStore } from './store/evals.js'
@@ -38,6 +39,7 @@ export type ResourceCacheHint = { ttlMs: number; cacheScope: 'public' | 'private
 
 export const RESOURCE_CACHE_HINTS: Readonly<Record<string, ResourceCacheHint>> = {
   manual: { ttlMs: 30_000, cacheScope: 'public' },
+  setup: { ttlMs: 30_000, cacheScope: 'public' },
   'playbooks-index': { ttlMs: 30_000, cacheScope: 'public' },
   playbook: { ttlMs: 30_000, cacheScope: 'public' },
   'mcp-profiles': { ttlMs: 30_000, cacheScope: 'private' },
@@ -177,6 +179,24 @@ export function registerResources(
       mimeType: 'text/markdown',
     },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MANUAL }] }),
+  )
+
+  registerResource(
+    'setup',
+    'agentenv://setup',
+    {
+      title: 'MCP connection setup recipe',
+      description:
+        'Machine-readable connection recipe: endpoint with profile gateway, OAuth 2.1 metadata, scope mcp:call, resources and next steps. Same contract as /.well-known/mcp-setup.json.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const base = (process.env.APP_URL?.trim() || config.deployUrl).replace(/\/+$/, '')
+      const recipe = buildSetupRecipe({ baseUrl: base, version: config.version })
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(recipe, null, 2) }],
+      }
+    },
   )
 
   registerResource(

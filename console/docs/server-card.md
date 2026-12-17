@@ -11,7 +11,8 @@ po połączeniu nadal obowiązuje żywe `server/discover`.
 | --- | --- | --- | --- |
 | `GET` | `/server-card` | `application/mcp-server-card+json; charset=utf-8` | karta pojedynczego serwera MCP |
 | `GET` | `/.well-known/ai-catalog.json` | `application/ai-catalog+json; charset=utf-8` | katalog z wpisem wskazującym na `/server-card` |
-| `OPTIONS` | obie ścieżki | bez treści (`204`) | nagłówki CORS dla klientów przeglądarkowych |
+| `GET` | `/.well-known/mcp-setup.json` | `application/json; charset=utf-8` | maszynowy przepis połączenia (R144) |
+| `OPTIONS` | wszystkie trzy ścieżki | bez treści (`204`) | nagłówki CORS dla klientów przeglądarkowych |
 
 Oba endpointy nie wymagają uwierzytelnienia i nie zapisują błędów do logu.
 Karta jest też dostępna pod adresem zasobu z prefiksem publicznego URL, np.
@@ -86,6 +87,22 @@ pochodzą ze stałych w `server-identity.ts`; test porównuje sekcję karty,
 katalogu i `server/discover` (`instructions`) oraz sprawdza brak tokenów.
 Szczegóły w [self-setup.md](self-setup.md).
 
+Karta ma też w `_meta["io.github.LukaszZAtos/setup"]` wskaźnik
+`{ "url": "<base>/.well-known/mcp-setup.json", "version": 1 }` (R144), bez
+nowego pola najwyższego poziomu. Sam dokument `GET /.well-known/mcp-setup.json`
+jest czystą funkcją publicznego adresu bazowego, wersji produktu i
+`server-identity.ts`: ma `version: 1`, `server` (`name`, `version`, `endpoint`
+z `?profile=gateway`, `transport`), `headers`, `auth` (OAuth 2.1,
+`resource_metadata`, `scope` i `defaultScope` = `mcp:call`, `scopes`
+`call`/`write`, `adminByDefault: false`, awaryjny `bearerHeader`),
+`profile` (`gateway`, `?profile=gateway`, `X-MCP-Profile`), `resources`
+(`agentenv://setup`, `agentenv://manual`) i `next` z krokami dla agenta. Nie ma
+w nim listy narzędzi, sekretów ani nazw hostów, więc kolejne `GET`-y są
+identyczne bajt w bajt. Ten sam przepis zwraca zasób `agentenv://setup`
+(`resources/read`, bez sieci). Adres dokumentu jest równy
+`remediation.url` w kopercie 401 `authorizationDenial` na `/mcp` i
+`/api/mcp/elevate`.
+
 `resourceUrl` i `remotes[0].url` to ten sam adres `/mcp`. `extensionsInfo`
 zawiera teraz Tasks (`io.modelcontextprotocol/tasks`) i Skills
 (`io.modelcontextprotocol/skills`, R83). Gdy
@@ -142,9 +159,10 @@ walidacja nie potrzebuje sieci.
 
 ## Bezpieczeństwo i granice
 
-- Karta i katalog nie zawierają tokenów, ciasteczek, sekretów, identyfikatorów
-  sesji ani nazw narzędzi. Test pobiera pełną listę narzędzi z `tools/list` i
-  sprawdza, że żadna nazwa nie występuje w dokumentach odkrycia.
+- Karta, katalog i `/.well-known/mcp-setup.json` nie zawierają tokenów,
+  ciasteczek, sekretów, identyfikatorów sesji ani nazw narzędzi. Test pobiera
+  pełną listę narzędzi z `tools/list` i sprawdza, że żadna nazwa nie występuje
+  w dokumentach odkrycia; dokument setupu nie wymienia też nazw hostów.
 - Karta nie jest dowodem bezpieczeństwa ani nie przyznaje uprawnień. Klient
   powinien zweryfikować jej pola przy połączeniu i preferować żywe
   `server/discover`.

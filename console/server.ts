@@ -35,10 +35,13 @@ import {
   AI_CATALOG_MEDIA_TYPE,
   AI_CATALOG_PATH,
   DISCOVERY_CACHE_CONTROL,
+  MCP_SETUP_MEDIA_TYPE,
+  MCP_SETUP_PATH,
   SERVER_CARD_MEDIA_TYPE,
   SERVER_CARD_PATH,
   acceptsMediaType,
   buildAiCatalog,
+  buildMcpSetup,
   buildServerCard,
   etagFor,
   ifNoneMatchMatches,
@@ -1488,7 +1491,16 @@ export async function createMcpAioApp(
       acceptHint: `Send Accept: ${AI_CATALOG_MEDIA_TYPE} to get the AI Catalog.`,
     }),
   )
-  app.options([SERVER_CARD_PATH, AI_CATALOG_PATH], (_req, res) => {
+  // R144: public machine-readable connection recipe referenced by the 401
+  // authorizationDenial remediation.url and the Server Card _meta pointer.
+  app.get(MCP_SETUP_PATH, (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: MCP_SETUP_MEDIA_TYPE,
+      body: buildMcpSetup({ baseUrl: requestBaseUrl(req), version: wellKnownVersion }),
+      acceptHint: `Send Accept: ${MCP_SETUP_MEDIA_TYPE} to get the MCP setup recipe.`,
+    }),
+  )
+  app.options([SERVER_CARD_PATH, AI_CATALOG_PATH, MCP_SETUP_PATH], (_req, res) => {
     setDiscoveryCors(res)
     res.status(204).end()
   })

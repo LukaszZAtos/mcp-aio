@@ -63,6 +63,29 @@ buduje `console/src/server/server-card.ts`. Karta i katalog nie zawierają
 tokenów, sekretów ani nazw narzędzi (sprawdza `tests/server-card.test.ts`,
 w tym schemat `tests/fixtures/server-card.schema.json`).
 
+## 2a. `/.well-known/mcp-setup.json` i `agentenv://setup` (R144)
+
+`GET /.well-known/mcp-setup.json` zwraca maszynowy przepis połączenia pod tym
+samym adresem, który koperta 401 `authorizationDenial` podaje w
+`remediation.url` (na `/mcp` i `/api/mcp/elevate`). Karta ma w
+`_meta["io.github.LukaszZAtos/setup"]` wskaźnik
+`{ "url": "<base>/.well-known/mcp-setup.json", "version": 1 }`. Dokument ma
+`version: 1`, `server` (`name`, `version`, `endpoint` =
+`<base>/mcp?profile=gateway`, `transport`), `headers`, `auth` (OAuth 2.1,
+`resource_metadata`, `scope` i `defaultScope` = `mcp:call`, `scopes`
+`call`/`write`, `adminByDefault: false`, awaryjny `bearerHeader`), `profile`
+(`gateway`, `?profile=gateway`, `X-MCP-Profile`), `resources`
+(`agentenv://setup`, `agentenv://manual`) i `next` z krokami dla agenta. Nie ma
+listy narzędzi, sekretów ani nazw hostów; kolejne `GET`-y są identyczne.
+Kontrakt HTTP jest ten sam co karty i katalogu: `Accept`/`406`, `ETag`/`304`,
+`Cache-Control: public, max-age=3600`, CORS i `OPTIONS 204`.
+
+Ten sam przepis (z bazą `APP_URL` albo `AGENT_ENV_DEPLOY_URL`) zwraca zasób
+`agentenv://setup` przez `resources/read` bez sieci; jest wpisany w
+`resources/list` i oznaczony jako zaufany zasób repo. Źródło prawdy to
+`console/agent-env-mcp-server/src/lib/setup-recipe.ts`; buduje z niego zarówno
+`console/src/server/server-card.ts`, jak i `resources.ts`.
+
 ## 3. `next_step` w błędach pierwszego kontaktu
 
 Koperta R114 (`structuredContent` i `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`)
@@ -111,4 +134,5 @@ cd ../agent-env-mcp-server
 node --test scripts/doctor-config.test.mjs
 ```
 
-Dowód (wyniki i przykład `initialize`): [proof/r135-self-setup.md](proof/r135-self-setup.md).
+Dowód (wyniki i przykład `initialize`): [proof/r135-self-setup.md](proof/r135-self-setup.md);
+`/.well-known/mcp-setup.json` i `agentenv://setup`: [proof/r144-mcp-setup-json.md](proof/r144-mcp-setup-json.md).

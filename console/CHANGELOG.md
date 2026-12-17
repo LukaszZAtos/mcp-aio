@@ -5,6 +5,33 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Public `/.well-known/mcp-setup.json` recipe (R144)
+
+Added `GET /.well-known/mcp-setup.json` in `console/server.ts` before the
+`/.well-known/*` 404 fallback. The document is built from one shared pure
+function (`console/agent-env-mcp-server/src/lib/setup-recipe.ts`) using the
+same identity source as the Server Card and the request base URL. It carries
+`version: 1`, `server` (`name`, `version`, `endpoint` with `?profile=gateway`,
+`transport`), `headers`, `auth` (OAuth 2.1, `resource_metadata`,
+`scope`/`defaultScope` = `mcp:call`, `scopes` `call`/`write`,
+`adminByDefault: false`, fallback `bearerHeader`), `profile`, `resources`
+(`agentenv://setup`, `agentenv://manual`) and `next` steps for the agent. It
+has no tool list, secrets or host names, so repeated GETs are byte-identical.
+It uses the same HTTP contract as the card and catalog: `Accept`/`406`,
+`ETag`/`304`, `Cache-Control: public, max-age=3600`, CORS and `OPTIONS 204`.
+The Server Card now has `_meta["io.github.LukaszZAtos/setup"]` =
+`{ url, version: 1 }` without a new top-level field, and the schema still
+validates. The 401 `remediation.url` from R140 now resolves to this document.
+The `agentenv://setup` resource returns the same recipe without network access
+(using `APP_URL` or `AGENT_ENV_DEPLOY_URL`), is listed in `resources/list` and
+is marked as a trusted repository resource. Tests extend the existing
+`console/tests/server-card.test.ts` suite (same 88 suites): document shape,
+ETag/304/406/CORS/OPTIONS, determinism, no tokens/tool names/host names, no
+`admin` in the default scope, equality with the 401 `remediation.url`, the
+card `_meta` pointer and `resources/read` of `agentenv://setup`. Docs updated
+in `server-card.md`, `self-setup.md` and runbook section 38. Version stays
+0.1.72, 378 tools in 52 groups, no publish, tag, force push or site change.
+
 ### Zero-config agent setup in `#start` (R141)
 
 `#start` now opens with a zero-configuration block (`#zero-config` inside the

@@ -255,9 +255,13 @@ async function main(): Promise<void> {
       },
     })
     const rpc = async (method: string, params: Record<string, unknown> = {}) => {
+      const headerName =
+        method === 'tools/call' || method === 'resources/read'
+          ? String(params.name ?? params.uri ?? '')
+          : undefined
       const res = await fetch(`${base}/mcp?profile=full`, {
         method: 'POST',
-        headers: modernHeaders(method, method === 'tools/call' ? String(params.name ?? '') : undefined),
+        headers: modernHeaders(method, headerName),
         body: JSON.stringify(modernBody(method, params)),
       })
       const text = await res.text()
@@ -350,6 +354,109 @@ async function main(): Promise<void> {
     assert.equal(cardConnection.startUrl, 'https://mcp-aio.freebuff.site/#start')
     assert.equal(cardConnection.readmeUrl, 'https://github.com/LukaszZAtos/mcp-aio/blob/main/console/README.md')
     assert.ok('io.modelcontextprotocol/tasks' in card.remotes[0].extensionsInfo, 'Tasks must be listed in extensionsInfo')
+
+    // (3b) R144: public setup recipe, card _meta pointer and 401 remediation URL.
+    const setupPointer = card._meta?.['io.github.LukaszZAtos/setup'] as Record<string, any>
+    assert.deepEqual(setupPointer, { url: `${base}/.well-known/mcp-setup.json`, version: 1 })
+    const setupRes = await fetch(`${base}/.well-known/mcp-setup.json`, { headers: { Accept: 'application/json' } })
+    assert.equal(setupRes.status, 200)
+    assert.match(setupRes.headers.get('content-type') ?? '', /^application\/json; charset=utf-8$/)
+    assert.equal(setupRes.headers.get('cache-control'), DISCOVERY_CACHE_CONTROL)
+    assert.equal(setupRes.headers.get('access-control-allow-origin'), '*')
+    assert.equal(setupRes.headers.get('access-control-allow-methods'), 'GET')
+    assert.equal(setupRes.headers.get('access-control-allow-headers'), 'Content-Type, If-None-Match')
+    assert.equal(setupRes.headers.get('access-control-expose-headers'), 'ETag')
+    assert.match(setupRes.headers.get('vary') ?? '', /Accept/)
+    const setupEtag = setupRes.headers.get('etag')
+    assert.ok(setupEtag, 'the setup recipe must carry an ETag')
+    const setupText = await setupRes.text()
+    const setup = JSON.parse(setupText) as Record<string, any>
+    const setupAgain = await fetch(`${base}/.well-known/mcp-setup.json`, { headers: { Accept: 'application/json' } })
+    assert.equal(await setupAgain.text(), setupText, 'repeated setup responses must be byte-identical')
+    const setupNotModified = await fetch(`${base}/.well-known/mcp-setup.json`, {
+      headers: { Accept: 'application/json', 'If-None-Match': setupEtag! },
+    })
+    assert.equal(setupNotModified.status, 304)
+    assert.equal(await setupNotModified.text(), '')
+    assert.equal(setupNotModified.headers.get('etag'), setupEtag)
+    const setupWeak = await fetch(`${base}/.well-known/mcp-setup.json`, {
+      headers: { Accept: 'application/json', 'If-None-Match': `W/${setupEtag}` },
+    })
+    assert.equal(setupWeak.status, 304)
+    const setupBad = await fetch(`${base}/.well-known/mcp-setup.json`, { headers: { Accept: 'text/html' } })
+    assert.equal(setupBad.status, 406)
+    const setupBadBody = (await setupBad.json()) as { error?: string; accepted?: string[] }
+    assert.equal(setupBadBody.error, 'not_acceptable')
+    assert.deepEqual(setupBadBody.accepted, ['application/json'])
+    const setupOptions = await fetch(`${base}/.well-known/mcp-setup.json`, { method: 'OPTIONS' })
+    assert.equal(setupOptions.status, 204)
+    assert.equal(setupOptions.headers.get('access-control-allow-origin'), '*')
+
+    assert.equal(setup.version, 1)
+    assert.equal(setup.server?.name, SERVER_CARD_NAME)
+    assert.equal(setup.server?.version, pkg.version)
+    assert.equal(setup.server?.endpoint, `${base}/mcp?profile=gateway`)
+    assert.equal(setup.server?.transport, 'streamable-http')
+    assert.equal(typeof setup.headers, 'object')
+    assert.equal(setup.auth?.type, 'oauth2')
+    assert.equal(setup.auth?.resource_metadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(setup.auth?.protectedResourceMetadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(setup.auth?.authorizationServerMetadata, `${base}/.well-known/oauth-authorization-server`)
+    assert.equal(setup.auth?.scope, 'mcp:call')
+    assert.equal(setup.auth?.defaultScope, 'mcp:call')
+    assert.equal(setup.auth?.adminByDefault, false)
+    assert.deepEqual(setup.auth?.scopes, { call: 'mcp:call', write: 'mcp:write' })
+    assert.ok(!String(setup.auth?.scope).includes('admin'), 'the default scope must not include admin')
+    assert.match(String(setup.auth?.fallback ?? ''), /Bearer <token>/)
+    assert.equal(setup.profile?.recommended, 'gateway')
+    assert.equal(setup.profile?.query, '?profile=gateway')
+    assert.equal(setup.resources?.setup, 'agentenv://setup')
+    assert.equal(setup.resources?.manual, 'agentenv://manual')
+    assert.ok(Array.isArray(setup.next) && setup.next.length >= 3)
+    assert.ok(setup.next.every((step: unknown) => typeof step === 'string' && step.length > 10))
+    for (const hostName of ['claude', 'codex', 'cursor', 'windsurf', 'gemini', 'copilot', 'goose']) {
+      assert.ok(!setupText.toLowerCase().includes(hostName), `setup recipe must not name host ${hostName}`)
+    }
+    for (const toolName of toolNames) {
+      assert.ok(!setupText.includes(toolName), `setup recipe must not contain tool name ${toolName}`)
+    }
+    for (const secret of [token, sessionToken, 'aenv_']) {
+      assert.ok(!setupText.includes(secret), 'setup recipe must not contain credentials')
+    }
+    const unauth = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    })
+    assert.equal(unauth.status, 401)
+    const unauthBody = (await unauth.json()) as {
+      error?: { data?: { authorizationDenial?: { remediation?: { url?: string } } } }
+    }
+    const remediationUrl = unauthBody.error?.data?.authorizationDenial?.remediation?.url
+    assert.equal(remediationUrl, `${base}/.well-known/mcp-setup.json`)
+    const remediationRes = await fetch(String(remediationUrl), { headers: { Accept: 'application/json' } })
+    assert.equal(remediationRes.status, 200)
+    assert.equal(await remediationRes.text(), setupText, 'the 401 remediation URL must return the setup recipe')
+
+    // (3c) R144: agentenv://setup resource carries the same recipe without network.
+    const resourceList = await rpc('resources/list')
+    assert.equal(resourceList.status, 200, `resources/list failed: ${resourceList.text.slice(0, 200)}`)
+    const listedResources = ((resourceList.payload.result?.resources ?? []) as Array<{ uri?: string }>).map((item) => item.uri)
+    assert.ok(listedResources.includes('agentenv://setup'), 'agentenv://setup must be listed in resources/list')
+    const setupResource = await rpc('resources/read', { uri: 'agentenv://setup' })
+    assert.equal(setupResource.status, 200, `resources/read agentenv://setup failed: ${setupResource.text.slice(0, 200)}`)
+    const setupResourceContents = (setupResource.payload.result?.contents ?? []) as Array<{ uri?: string; mimeType?: string; text?: string }>
+    assert.equal(setupResourceContents[0]?.uri, 'agentenv://setup')
+    assert.equal(setupResourceContents[0]?.mimeType, 'application/json')
+    const resourceRecipe = JSON.parse(String(setupResourceContents[0]?.text ?? '{}')) as Record<string, any>
+    const resourceBase = (process.env.APP_URL?.trim() || 'https://mcp.zielu.uk').replace(/\/+$/, '')
+    assert.equal(resourceRecipe.version, 1)
+    assert.equal(resourceRecipe.server?.endpoint, `${resourceBase}/mcp?profile=gateway`)
+    assert.equal(resourceRecipe.auth?.resource_metadata, `${resourceBase}/.well-known/oauth-protected-resource`)
+    assert.equal(resourceRecipe.auth?.scope, 'mcp:call')
+    assert.equal(resourceRecipe.auth?.adminByDefault, false)
+    assert.equal(resourceRecipe.resources?.setup, 'agentenv://setup')
+    assert.equal(resourceRecipe.resources?.manual, 'agentenv://manual')
 
     // (4) No credentials, secrets or tool names leak into public discovery.
     const discoveryText = cardText

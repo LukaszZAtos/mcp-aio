@@ -17,6 +17,9 @@ import {
   AI_CATALOG_SPEC_VERSION,
   MCP_ENDPOINT,
   MCP_PROTOCOL_ERAS,
+  MCP_SETUP_MEDIA_TYPE,
+  MCP_SETUP_PATH,
+  MCP_SETUP_VERSION,
   MCP_TRANSPORT,
   SERVER_CARD_MEDIA_TYPE,
   SERVER_CARD_NAME,
@@ -27,15 +30,24 @@ import {
   SERVER_DESCRIPTION,
   SERVER_README_URL,
   SERVER_RECOMMENDED_PROFILE,
+  SERVER_SETUP_META_KEY,
   SERVER_START_URL,
   SERVER_REPOSITORY,
   SERVER_TITLE,
   SERVER_WEBSITE_URL,
   declaredExtensionsInfo,
 } from '../../agent-env-mcp-server/src/lib/server-identity.js'
+import { buildSetupRecipe } from '../../agent-env-mcp-server/src/lib/setup-recipe.js'
 import type { ServerManifestSignatureFields } from './server-manifest.js'
 
-export { AI_CATALOG_MEDIA_TYPE, AI_CATALOG_PATH, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATH }
+export {
+  AI_CATALOG_MEDIA_TYPE,
+  AI_CATALOG_PATH,
+  MCP_SETUP_MEDIA_TYPE,
+  MCP_SETUP_PATH,
+  SERVER_CARD_MEDIA_TYPE,
+  SERVER_CARD_PATH,
+}
 
 export const DISCOVERY_CACHE_CONTROL = 'public, max-age=3600'
 
@@ -86,6 +98,7 @@ export function buildServerCard({ baseUrl, version, manifestSignature }: ServerC
     repository: { ...SERVER_REPOSITORY },
     _meta: {
       [SERVER_CONNECTION_META_KEY]: connectionSection(base),
+      [SERVER_SETUP_META_KEY]: { url: `${base}${MCP_SETUP_PATH}`, version: MCP_SETUP_VERSION },
     },
     resourceUrl,
     icons: serverIcons(),
@@ -98,6 +111,10 @@ export function buildServerCard({ baseUrl, version, manifestSignature }: ServerC
       },
     ],
   }
+}
+
+export function buildMcpSetup({ baseUrl, version }: { baseUrl: string; version: string }): Record<string, unknown> {
+  return buildSetupRecipe({ baseUrl, version })
 }
 
 export function buildAiCatalog({ baseUrl }: { baseUrl: string }): Record<string, unknown> {

@@ -392,6 +392,7 @@ export interface UntrustedContentMarker {
 export function isTrustedResourceUri(uri: string): boolean {
   const clean = uri.trim()
   if (clean === 'agentenv://manual') return true
+  if (clean === 'agentenv://setup') return true
   if (clean === 'agentenv://playbooks' || clean.startsWith('agentenv://playbooks/')) return true
   if (clean.startsWith('skill://mcp-aio/')) return true
   return false

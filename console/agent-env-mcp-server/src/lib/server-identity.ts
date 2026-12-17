@@ -41,6 +41,11 @@ export const MCP_AUTH = 'bearer'
 
 export const SERVER_CARD_PATH = '/server-card'
 export const AI_CATALOG_PATH = '/.well-known/ai-catalog.json'
+/** R144: public machine-readable connection recipe. */
+export const MCP_SETUP_PATH = '/.well-known/mcp-setup.json'
+export const MCP_SETUP_MEDIA_TYPE = 'application/json'
+export const MCP_SETUP_VERSION = 1
+export const SERVER_SETUP_META_KEY = 'io.github.LukaszZAtos/setup'
 export const SERVER_CARD_MEDIA_TYPE = 'application/mcp-server-card+json'
 export const AI_CATALOG_MEDIA_TYPE = 'application/ai-catalog+json'
 /** Current AI Catalog release candidate (v0.9, the format published by Agent-Card). */
