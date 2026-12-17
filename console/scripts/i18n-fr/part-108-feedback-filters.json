@@ -1,0 +1,20 @@
+{
+  "feedback.filters.title": "Filtres",
+  "feedback.filters.type": "Type de retour",
+  "feedback.filters.tool": "Outil",
+  "feedback.filters.range": "Période",
+  "feedback.filters.allTypes": "Tous les types",
+  "feedback.filters.allTools": "Tous les outils",
+  "feedback.filters.clear": "Effacer les filtres",
+  "feedback.filters.from": "Du",
+  "feedback.filters.to": "Au",
+  "feedback.range.all": "Toute la période",
+  "feedback.range.hour": "Dernière heure",
+  "feedback.range.day": "Dernières 24 heures",
+  "feedback.range.week": "7 derniers jours",
+  "feedback.range.month": "30 derniers jours",
+  "feedback.range.custom": "Période personnalisée",
+  "feedback.filteredEmpty.title": "Aucun retour pour ces filtres",
+  "feedback.filteredEmpty.help": "Modifiez les filtres ou effacez-les pour voir tous les retours.",
+  "feedback.live.count": "Retours visibles : {shown} sur {total}."
+}

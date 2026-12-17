@@ -1,6 +1,8 @@
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { readProductVersion, SERVER_CARD_NAME } from './lib/server-identity.js'
+
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name]?.trim()
   if (!raw) return fallback
@@ -140,6 +142,10 @@ export interface Config {
   commandTimeoutMs: number
   maxTimeoutMs: number
   maxOutputChars: number
+  artifactTtlMs: number
+  artifactMaxBytes: number
+  artifactMaxStoreBytes: number
+  artifactMaxEntries: number
   allowUnsafeCommands: boolean
   traceRetention: number
   /** R12: bounded parsed-trace cache and per-session usage limits. */
@@ -216,6 +222,20 @@ export interface Config {
   uiToken: string
   authMaxFailures: number
   authLockMs: number
+  /** R54: local usage learning counters, report and ranking. */
+  usageLearning: boolean
+  usageRanking: boolean
+  usageLearningFile: string
+  usageLearningTtlMs: number
+  usageLearningMaxBytes: number
+  usageRankingWeight: number
+  usageRankingDecayMs: number
+  usagePinLimit: number
+  /** R63: next-step hints from learned tool-to-tool transitions. */
+  usageHints: boolean
+  usageHintMinObservations: number
+  usageHintLeadRatio: number
+  usageTaskGapMs: number
 }
 
 const workspaceDir = resolve(process.env.AGENT_ENV_WORKSPACE_DIR?.trim() || process.cwd())
@@ -226,8 +246,8 @@ const home = resolve(
 )
 
 export const config: Config = {
-  name: 'mcp-aio',
-  version: '0.6.0',
+  name: SERVER_CARD_NAME,
+  version: readProductVersion('0.1.72'),
   agentLabel: process.env.AGENT_ENV_LABEL?.trim() || 'agent',
   home,
   workspaceDir,
@@ -324,6 +344,10 @@ export const config: Config = {
   commandTimeoutMs: intEnv('AGENT_ENV_COMMAND_TIMEOUT_MS', 30_000),
   maxTimeoutMs: intEnv('AGENT_ENV_MAX_TIMEOUT_MS', 180_000),
   maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),
+  artifactTtlMs: intEnv('AGENT_ENV_ARTIFACT_TTL_MS', 24 * 3600_000),
+  artifactMaxBytes: intEnv('AGENT_ENV_ARTIFACT_MAX_BYTES', 24 * 1024 * 1024),
+  artifactMaxStoreBytes: intEnv('AGENT_ENV_ARTIFACT_MAX_STORE_BYTES', 128 * 1024 * 1024),
+  artifactMaxEntries: intEnv('AGENT_ENV_ARTIFACT_MAX_ENTRIES', 200),
   allowUnsafeCommands: boolEnv('AGENT_ENV_ALLOW_UNSAFE_COMMANDS', false),
   traceRetention: intEnv('AGENT_ENV_TRACE_RETENTION', 4000),
   traceCacheMaxEntries: intEnv('AGENT_ENV_TRACE_CACHE_MAX_EVENTS', 5000),
@@ -392,4 +416,22 @@ export const config: Config = {
   uiToken: process.env.AGENT_ENV_UI_TOKEN?.trim() || '',
   authMaxFailures: intEnv('AGENT_ENV_AUTH_MAX_FAILURES', 10),
   authLockMs: intEnv('AGENT_ENV_AUTH_LOCK_MS', 5 * 60_000),
+  // R54: learning stays local in AGENT_ENV_HOME. AGENT_ENV_USAGE_LEARNING=0
+  // turns the counters, ranking and report off; AGENT_ENV_USAGE_RANKING=0
+  // keeps the counters and report but disables the ranking bonus.
+  usageLearning: boolEnv('AGENT_ENV_USAGE_LEARNING', true),
+  usageRanking: boolEnv('AGENT_ENV_USAGE_RANKING', true),
+  usageLearningFile: resolve(
+    process.env.AGENT_ENV_USAGE_LEARNING_FILE?.trim() || join(home, 'usage-learning.json'),
+  ),
+  usageLearningTtlMs: intEnv('AGENT_ENV_USAGE_LEARNING_TTL_MS', 30 * 24 * 3600_000),
+  usageLearningMaxBytes: intEnv('AGENT_ENV_USAGE_LEARNING_MAX_BYTES', 262_144),
+  usageRankingWeight: Number.parseFloat(process.env.AGENT_ENV_USAGE_RANKING_WEIGHT ?? '') || 4,
+  usageRankingDecayMs: intEnv('AGENT_ENV_USAGE_RANKING_DECAY_MS', 7 * 24 * 3600_000),
+  usagePinLimit: intEnv('AGENT_ENV_USAGE_PIN_LIMIT', 5),
+  // R63: same local mechanism; AGENT_ENV_USAGE_LEARNING=0 turns pairs and hints off.
+  usageHints: boolEnv('AGENT_ENV_USAGE_HINTS', true),
+  usageHintMinObservations: intEnv('AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS', 5),
+  usageHintLeadRatio: Number.parseFloat(process.env.AGENT_ENV_USAGE_HINT_LEAD_RATIO ?? '') || 1.5,
+  usageTaskGapMs: intEnv('AGENT_ENV_USAGE_TASK_GAP_MS', 5 * 60_000),
 }

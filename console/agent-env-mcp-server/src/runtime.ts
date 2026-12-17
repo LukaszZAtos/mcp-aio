@@ -23,7 +23,9 @@ import {
   withHeaderDeclarations,
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
-import { attachStructuredContent, fail, failCode, type ToolTextResult } from './lib/result.js'
+import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
+import { nearestFieldName } from './lib/tool-name-match.js'
+import { usageQueryClass } from './tools/tool-search.js'
 import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { markUntrustedResult } from './lib/untrusted.js'
@@ -46,6 +48,8 @@ import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
+import { attachSkillsExtension } from './lib/skills-extension.js'
+import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
@@ -101,12 +105,16 @@ import { createTasksExtension, createTaskResult, clientSupportsTasks, taskTtlFor
 import { TaskJobStore, type TaskJobToolResult } from './store/task-jobs.js'
 import { SqliteStore } from './store/sqlite.js'
 import { TaskStore } from './store/tasks.js'
+import { EventStore } from './store/events.js'
+import { WebhookService } from './store/webhooks.js'
 import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
+import { UsageLearningStore } from './store/usage-learning.js'
 import { WorkflowStore } from './store/workflows.js'
 import { registerAgentControlTools } from './tools/agents.js'
 import { registerAppTools } from './tools/apps.js'
 import { registerAuditTools } from './tools/audit.js'
+import { registerFeedbackTools } from './tools/feedback.js'
 import { registerArtifactTools } from './tools/artifacts.js'
 import { registerAutomationTools } from './tools/automations.js'
 import { registerBridgeTools } from './tools/bridge.js'
@@ -162,6 +170,7 @@ import { registerDiscoveryTools } from './tools/discovery.js'
 import { registerSymbolTools } from './tools/symbols.js'
 import { registerPlanningNotebookTool } from './tools/notebook.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
+import { FeedbackStore } from './store/feedback.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -172,8 +181,16 @@ export interface UnifiedStores {
   skills: SkillStore
   handovers: HandoverStore
   traces: TraceStore
+  /** R54: local usage counters, learned ranking and token-waste report. */
+  usageLearning: UsageLearningStore
   /** R10: skill promotion registry fed from the trace. */
   skillGate: SkillGateService
+  /** R78: local agent feedback entries from submit_feedback. */
+  feedback: FeedbackStore
+  /** R89: durable lightweight event log for the Events extension. */
+  events: EventStore
+  /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
+  webhooks: WebhookService
   tokens: TokenStore
   appStore: AppStore
   apps: AppsManager
@@ -255,6 +272,8 @@ export interface McpRequestState {
   agent: string
   runId?: string | null
   maxInlineOutputChars?: number | null
+  largeResultsMode?: 'artifact' | 'complete' | null
+  artifactOperator?: boolean
   idempotencyKey?: string | null
   callerId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
@@ -268,6 +287,8 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'agent',
   'runId',
   'maxInlineOutputChars',
+  'largeResultsMode',
+  'artifactOperator',
   'idempotencyKey',
   'callerId',
   'onApprovalRequired',
@@ -860,10 +881,29 @@ export async function createUnifiedStores(
   const skills = new SkillStore(cfg.skillsDir)
   const handovers = new HandoverStore(cfg.handoversDir)
   const resume = new ResumeStore(join(cfg.home, 'resume.json'))
+  const events = new EventStore(join(cfg.home, 'events'))
+  await events.init()
+  const feedback = new FeedbackStore(join(cfg.home, 'feedback.jsonl'))
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
     maxBytes: cfg.traceCacheMaxBytes,
     ttlMs: cfg.traceCacheTtlMs,
+  })
+  const usageLearningFile = process.env.AGENT_ENV_USAGE_LEARNING_FILE?.trim()
+    ? cfg.usageLearningFile
+    : join(cfg.home, 'usage-learning.json')
+  const usageLearning = new UsageLearningStore(usageLearningFile, {
+    enabled: cfg.usageLearning !== false,
+    ranking: cfg.usageRanking !== false,
+    rankingWeight: cfg.usageRankingWeight ?? 4,
+    decayHalfLifeMs: cfg.usageRankingDecayMs ?? 7 * 24 * 3600_000,
+    ttlMs: cfg.usageLearningTtlMs ?? 30 * 24 * 3600_000,
+    maxBytes: cfg.usageLearningMaxBytes ?? 262_144,
+    pinLimit: cfg.usagePinLimit ?? 5,
+    hints: cfg.usageHints !== false,
+    hintMinObservations: cfg.usageHintMinObservations ?? 5,
+    hintLeadRatio: cfg.usageHintLeadRatio ?? 1.5,
+    taskGapMs: cfg.usageTaskGapMs ?? 5 * 60_000,
   })
   const skillGate = new SkillGateService(
     cfg.skillGateFile,
@@ -872,7 +912,11 @@ export async function createUnifiedStores(
     skillGateThresholdsFromConfig(cfg),
     { perCallTokens: cfg.tokenBudgetPerCall },
   )
+  skillGate.setEventHandler(async (input) => {
+    await events.record(input).catch(() => undefined)
+  })
   const tokens = new TokenStore(cfg.tokensFile)
+  const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
   const agentControl = new AgentControlStore(join(cfg.home, 'agents.json'))
@@ -884,6 +928,9 @@ export async function createUnifiedStores(
   const policies = new PolicyStore(cfg.policiesFile, cfg.approvalsFile)
   const consents = new ConsentStore(cfg.consentsFile)
   const taskJobs = new TaskJobStore(join(cfg.home, 'tasks'))
+  taskJobs.setEventHandler(async (input) => {
+    await events.record(input).catch(() => undefined)
+  })
   // A task left working by a dead process is closed here, before any server
   // can answer `working` for a run that will never report again.
   await taskJobs.init()
@@ -913,7 +960,15 @@ export async function createUnifiedStores(
   const interactionLogs = new InteractionLogStore(cfg.interactionLogsFile ?? join(cfg.home, 'interaction-logs.json'))
   const dojoScheduler = new DojoScheduleStore(cfg.dojoSchedulesFile ?? join(cfg.home, 'dojo-schedules.json'))
   const goals = new GoalStore(cfg.goalsFile ?? join(cfg.home, 'goals.json'))
-  const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'))
+  const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'), {
+    ttlMs: cfg.artifactTtlMs,
+    maxArtifactBytes: cfg.artifactMaxBytes,
+    maxTotalBytes: cfg.artifactMaxStoreBytes,
+    maxEntries: cfg.artifactMaxEntries,
+    onEvent: async (input) => {
+      await events.record(input).catch(() => undefined)
+    },
+  })
   const contextGuard = new ContextGuardService(cfg.guardConfigFile ?? join(cfg.home, 'context-guard.json'), artifacts, {
     maxSessions: cfg.contextGuardMaxSessions,
     maxFailuresPerSession: cfg.contextGuardMaxFailures,
@@ -949,7 +1004,9 @@ export async function createUnifiedStores(
     handovers.init(),
     resume.init(),
     traces.init(),
+    usageLearning.init(),
     skillGate.init(),
+    feedback.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -1021,7 +1078,11 @@ export async function createUnifiedStores(
     skills,
     handovers,
     traces,
+    usageLearning,
     skillGate,
+    feedback,
+    events,
+    webhooks,
     tokens,
     appStore,
     apps,
@@ -1287,21 +1348,133 @@ function lenientSchema(
   })
 }
 
-function invalidArguments(name: string, issues: z.ZodIssue[]): ToolTextResult {
+function zodDef(schema: unknown): Record<string, unknown> | null {
+  if (!schema || typeof schema !== 'object') return null
+  const holder = schema as { _zod?: { def?: Record<string, unknown> }; _def?: Record<string, unknown> }
+  return holder._zod?.def ?? holder._def ?? null
+}
+
+function zodShape(schema: unknown): Record<string, z.ZodTypeAny> | null {
+  const def = zodDef(schema)
+  if (!def || def.type !== 'object' || !def.shape) return null
+  const shape = typeof def.shape === 'function' ? (def.shape as () => unknown)() : def.shape
+  if (!shape || typeof shape !== 'object' || Array.isArray(shape)) return null
+  return shape as Record<string, z.ZodTypeAny>
+}
+
+/** Short type name for the `Try: field: type.` sentence. */
+function zodFieldType(schema: unknown): string {
+  let def = zodDef(schema)
+  for (let depth = 0; def && depth < 4; depth += 1) {
+    if (def.type === 'optional' || def.type === 'default' || def.type === 'nullable' || def.type === 'catch') {
+      def = zodDef(def.innerType)
+      continue
+    }
+    break
+  }
+  switch (def?.type) {
+    case 'string':
+      return 'string'
+    case 'number':
+    case 'bigint':
+      return 'number'
+    case 'boolean':
+      return 'boolean'
+    case 'array':
+      return 'array'
+    case 'object':
+    case 'record':
+      return 'object'
+    case 'enum':
+    case 'literal':
+      return 'enum'
+    default:
+      return 'value'
+  }
+}
+
+/**
+ * R69: one short correction sentence for a missing or unknown argument. It
+ * names only schema fields and types, never a value from the caller.
+ */
+function argumentSuggestion(
+  schema: unknown,
+  issues: z.ZodIssue[],
+  rawInput: unknown,
+): string | null {
+  const shape = zodShape(schema)
+  if (!shape) return null
+  const fields = Object.keys(shape)
+  const suggested = (field: string): string => `Try: ${field}: ${zodFieldType(shape[field])}.`
+  if (rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)) {
+    for (const key of Object.keys(rawInput as Record<string, unknown>)) {
+      if (key in shape) continue
+      const near = nearestFieldName(key, fields)
+      if (near) return suggested(near)
+    }
+  }
+  for (const issue of issues) {
+    const field = typeof issue.path[0] === 'string' ? issue.path[0] : null
+    if (!field || !(field in shape)) continue
+    if (isMissingIssue(issue)) return suggested(field)
+  }
+  for (const issue of issues) {
+    const field = typeof issue.path[0] === 'string' ? issue.path[0] : null
+    if (!field || !(field in shape)) continue
+    if (issue.code === 'invalid_type') return suggested(field)
+  }
+  return null
+}
+
+function isMissingIssue(issue: z.ZodIssue): boolean {
+  if (issue.code !== 'invalid_type') return false
+  const received = (issue as { received?: string }).received
+  return received === 'undefined' || /received undefined/i.test(issue.message)
+}
+
+function recordValidationFailure(
+  store: UsageLearningStore | undefined,
+  name: string,
+  issues: z.ZodIssue[],
+  rawInput: unknown,
+  hinted: boolean,
+): void {
+  if (!store) return
+  const hasMissing = issues.some(isMissingIssue)
+  const hasWrongType = issues.some(
+    (issue) => issue.code === 'invalid_type' && !isMissingIssue(issue),
+  )
+  const kind = hasMissing ? 'missing_field' : hasWrongType ? 'wrong_type' : 'invalid_arguments'
+  let queryClass: string | null = null
+  if (name === 'tool_search' && rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)) {
+    const query = (rawInput as Record<string, unknown>).query
+    if (typeof query === 'string' && query.trim()) queryClass = usageQueryClass(query)
+  }
+  store.recordFailure({ kind, tool: name, queryClass, hinted })
+}
+
+function invalidArguments(
+  name: string,
+  issues: z.ZodIssue[],
+  options?: { store?: UsageLearningStore; schema?: unknown; rawInput?: unknown },
+): ToolTextResult {
   const shown = issues.slice(0, 5)
   const fields = [...new Set(shown.map((issue) => issue.path.join('.') || 'args'))]
   const required = [
     ...new Set(
       shown
-        .filter((issue) => issue.code === 'invalid_type' && (issue as { received?: string }).received === 'undefined')
+        .filter(isMissingIssue)
         .map((issue) => issue.path.join('.') || 'args'),
     ),
   ]
   const detail = shown.map((issue) => `${issue.path.join('.') || 'args'}: ${issue.message}`).join('; ')
+  const suggestion = argumentSuggestion(options?.schema, shown, options?.rawInput)
+  const hint = MESSAGES.invalidArgumentsHint(fields, required)
+  recordValidationFailure(options?.store, name, shown, options?.rawInput, Boolean(suggestion))
   return failCode(
     'INVALID_ARGUMENTS',
     MESSAGES.invalidArgumentsTitle(name, detail),
-    MESSAGES.invalidArgumentsHint(fields, required),
+    suggestion ? `${hint} ${MESSAGES.invalidArgumentsTry(suggestion)}` : hint,
   )
 }
 
@@ -1319,6 +1492,8 @@ function installPolicyGuardAndFilter(
     dispatchableGroups?: string[]
     enableHiddenDispatch?: boolean
     maxInlineOutputChars?: number | null
+    largeResultsMode?: 'artifact' | 'complete' | null
+    artifactOperator?: boolean
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     irreversibleGuard?: boolean
     accessMode?: AccessMode
@@ -1497,7 +1672,11 @@ function installPolicyGuardAndFilter(
               if (retried.success) return inner(retried.data, ...callArgs.slice(1))
             }
           }
-          return invalidArguments(name, parsed.error.issues)
+          return invalidArguments(name, parsed.error.issues, {
+            store: stores.usageLearning,
+            schema,
+            rawInput,
+          })
         }
         return inner(parsed.data, ...callArgs.slice(1))
       }
@@ -1779,12 +1958,22 @@ function installPolicyGuardAndFilter(
         if (
           !rawResult ||
           typeof rawResult !== 'object' ||
-          isGatewayMetaTool ||
+          (isGatewayMetaTool && name !== 'code_mode_exec') ||
           (rawResult as { resultType?: string }).resultType === 'input_required'
         ) {
           return rawResult
         }
         const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+        // R86: a tool may declare its own inline byte limit on the result object.
+        const declaredLimit = resultLimitOf(rawResult)
+        const requestLimit =
+          typeof options.maxInlineOutputChars === 'number' && Number.isFinite(options.maxInlineOutputChars)
+            ? options.maxInlineOutputChars
+            : null
+        const effectiveLimit =
+          declaredLimit !== undefined && requestLimit !== null
+            ? Math.min(declaredLimit, requestLimit)
+            : (declaredLimit ?? requestLimit)
         // R5 part 2: third-party content is sanitised and marked as data
         // before it is cached or spilled, and the marker survives both.
         const structuredRaw = attachStructuredContent(rawResult)
@@ -1797,7 +1986,10 @@ function installPolicyGuardAndFilter(
           readOnlyHint,
           result: markedRaw,
           extraSecrets,
-          maxInlineOverrideChars: options.maxInlineOutputChars,
+          maxInlineOverrideChars: effectiveLimit,
+          ownerId: options.callerId ?? null,
+          clientSupportsResources: clientSupportsResources(ctx),
+          largeResultMode: options.largeResultsMode === 'complete' ? 'complete' : 'artifact',
         })
         return markUntrustedResult(name, post.result)
       }
@@ -1881,6 +2073,7 @@ function installPolicyGuardAndFilter(
         tokenBudget,
         traceProfile,
         true,
+        stores.usageLearning,
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
@@ -1888,23 +2081,11 @@ function installPolicyGuardAndFilter(
         if (zodSchema) {
           const parsed = zodSchema.safeParse(inputObj)
           if (!parsed.success) {
-            const issues = parsed.error.issues.slice(0, 5)
-            const fields = [...new Set(issues.map((iss) => iss.path.join('.') || 'args'))]
-            const detail = issues.map((iss) => `${iss.path.join('.') || 'args'}: ${iss.message}`).join('; ')
-            const missing = [
-              ...new Set(
-                issues
-                  .filter(
-                    (iss) => iss.code === 'invalid_type' && (iss as { received?: string }).received === 'undefined',
-                  )
-                  .map((iss) => iss.path.join('.') || 'args'),
-              ),
-            ]
-            return failCode(
-              'INVALID_ARGUMENTS',
-              MESSAGES.invalidArgumentsTitle(name, detail),
-              `${MESSAGES.invalidArgumentsHint(fields, missing)} Check each field type and the allowed values in the message above.`,
-            )
+            return invalidArguments(name, parsed.error.issues, {
+              store: stores.usageLearning,
+              schema: zodSchema,
+              rawInput: inputObj,
+            })
           }
           return tracedGuarded(parsed.data, ctx)
         }
@@ -1924,6 +2105,18 @@ function installPolicyGuardAndFilter(
   }
 }
 
+
+/** R86: the client declared the MCP resources capability on this request. */
+function clientSupportsResources(ctx: ServerContext | undefined): boolean {
+  const envelope = ctx?.mcpReq?.envelope as Record<string, unknown> | undefined
+  const capabilities = envelope?.['io.modelcontextprotocol/clientCapabilities']
+  if (capabilities && typeof capabilities === 'object') {
+    const resources = (capabilities as Record<string, unknown>).resources
+    if (resources !== undefined && resources !== null && typeof resources === 'object') return true
+  }
+  return false
+}
+
 export function buildMcpServerInstance(
   stores: UnifiedStores,
   options?: {
@@ -1936,6 +2129,8 @@ export function buildMcpServerInstance(
     excludedTools?: string[]
     dispatchableGroups?: string[]
     maxInlineOutputChars?: number | null
+    largeResultsMode?: 'artifact' | 'complete' | null
+    artifactOperator?: boolean
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     irreversibleGuard?: boolean
     accessMode?: AccessMode
@@ -2045,6 +2240,14 @@ export function buildMcpServerInstance(
 
   // Roadmap P8: the server identifies itself with the same two marks the
   // console uses, so a client can show the product in its server list.
+  const eventsAccess = {
+    get ownerId() {
+      return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+    },
+    get operator() {
+      return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+    },
+  }
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
     {
@@ -2061,7 +2264,14 @@ export function buildMcpServerInstance(
       },
       // Roadmap P5: the extension advertises itself in `server/discover` and
       // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
-      extensions: [createTasksExtension(stores.taskJobs)],
+      extensions: [
+        createTasksExtension(stores.taskJobs),
+        createEventsExtension(stores.events, {
+          access: () => eventsAccess,
+          roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
+          webhooks: stores.webhooks,
+        }),
+      ],
       // Roadmap P7: the logging capability stays declared so a request that
       // named `io.modelcontextprotocol/logLevel` can receive one
       // `notifications/message` (SEP-2577 keeps it during the deprecation
@@ -2140,6 +2350,7 @@ export function buildMcpServerInstance(
     otelConfigFrom(stores.config),
     tokenBudget,
     traceProfile,
+    stores.usageLearning,
   )
   if (options?.lazyArtifactBuild) {
     ;(server as unknown as { __onlyTool?: string }).__onlyTool = options.onlyTool ?? undefined
@@ -2164,6 +2375,8 @@ export function buildMcpServerInstance(
       dispatchableGroups: options?.dispatchableGroups,
       enableHiddenDispatch,
       maxInlineOutputChars: options?.maxInlineOutputChars ?? null,
+      largeResultsMode: options?.largeResultsMode ?? null,
+      artifactOperator: options?.artifactOperator ?? false,
       onApprovalRequired: options?.onApprovalRequired,
       handlerRegistry,
       exposedCatalogRegistry,
@@ -2189,12 +2402,13 @@ export function buildMcpServerInstance(
     ctx?: ServerContext,
   ): Promise<{
     isError: boolean
-    content: Array<{ type: 'text'; text: string }>
+    content: Array<{ type: string; text?: string; [key: string]: unknown }>
     text: string
     resultType?: string
     inputRequests?: Record<string, unknown>
     requestState?: string
     structuredContent?: Record<string, unknown>
+    _meta?: Record<string, unknown>
   }> => {
     const fn = handlerRegistry.get(toolName)
     if (!fn) {
@@ -2212,19 +2426,22 @@ export function buildMcpServerInstance(
       inputRequests?: Record<string, unknown>
       requestState?: string
       structuredContent?: Record<string, unknown>
+      _meta?: Record<string, unknown>
     }
-    const content = (raw?.content ?? [])
+    const blocks = (raw?.content ?? []) as Array<{ type: string; text?: string; [key: string]: unknown }>
+    const content = blocks
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
-      .map((c) => ({ type: 'text' as const, text: c.text! }))
+      .map((c) => ({ type: 'text' as const, text: c.text as string }))
     const text = content.map((c) => c.text).join('\n')
     return {
       isError: Boolean(raw?.isError),
-      content,
+      content: blocks.length > 0 ? blocks : content,
       text,
       ...(raw?.resultType ? { resultType: raw.resultType } : {}),
       ...(raw?.inputRequests ? { inputRequests: raw.inputRequests } : {}),
       ...(raw?.requestState ? { requestState: raw.requestState } : {}),
       ...(raw?.structuredContent ? { structuredContent: raw.structuredContent } : {}),
+      ...(raw?._meta ? { _meta: raw._meta } : {}),
     }
   }
 
@@ -2276,12 +2493,20 @@ export function buildMcpServerInstance(
     get agent() {
       return mcpRequestStateStorage.getStore()?.agent ?? agent
     },
+    get ownerId() {
+      return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+    },
+    get artifactOperator() {
+      return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+    },
   }
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
     bridge: stores.bridge,
     getToolCatalog: () => dispatchCatalogRegistry,
+    usage: stores.usageLearning,
+    autoPin: traceProfile === 'gateway',
   })
   registerGatewayTools(server, {
     invokeGuardedTool,
@@ -2289,6 +2514,8 @@ export function buildMcpServerInstance(
     listDispatchableCatalog: () => dispatchCatalogRegistry,
     maxOutputChars: stores.config.maxOutputChars,
     secrets: stores.secrets,
+    usage: stores.usageLearning,
+    autoPin: traceProfile === 'gateway',
   })
   registerDiscoveryTools(server)
   registerTaskTools(server, stores.tasks, stores.traces, context, stores.resume)
@@ -2537,9 +2764,27 @@ export function buildMcpServerInstance(
     outcomes: outcomeStore,
     secrets: stores.secrets,
   })
-  registerTraceTools(server, stores.traces, context, stores.handovers, stores.config, stores.skillGate)
+  registerTraceTools(
+    server,
+    stores.traces,
+    context,
+    stores.handovers,
+    stores.config,
+    stores.skillGate,
+    stores.usageLearning,
+    () => dispatchCatalogRegistry.map((entry) => entry.name),
+    stores.feedback,
+  )
   // D5: one signed file that carries the trace, the consents, the results and
   // the costs out of this machine, plus the offline verifier for it.
+  registerFeedbackTools(server, {
+    feedback: stores.feedback,
+    traces: stores.traces,
+    secrets: stores.secrets,
+    context,
+    events: stores.events,
+    ownerId: () => eventsAccess.ownerId,
+  })
   registerAuditTools(server, {
     config: stores.config,
     traces: stores.traces,
@@ -2636,6 +2881,10 @@ export function buildMcpServerInstance(
     template = created
   }
   registerMcpAppsResources(server)
+  // R83: Skills over MCP (SEP-2640): methods skills/list + skills/get and a
+  // skill:// resource template over promoted skills and repo playbooks. No
+  // tools are added to tools/list.
+  attachSkillsExtension(server, { skills: stores.skills, skillGate: stores.skillGate })
   registerResources(server, stores.config, stores.memory, stores.skills, {
     rag: stores.rag,
     workflows: stores.workflows,
@@ -2650,6 +2899,14 @@ export function buildMcpServerInstance(
     evals: stores.evals,
     artifacts: stores.artifacts,
     contextGuard: stores.contextGuard,
+    artifactAccess: {
+      get ownerId() {
+        return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+      },
+      get operator() {
+        return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+      },
+    },
   })
   registerPrompts(
     server,

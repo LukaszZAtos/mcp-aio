@@ -195,7 +195,7 @@ export class GitService {
     }
   }
 
-  async diff(options?: { path?: string; staged?: boolean; maxChars?: number }): Promise<{
+  async diff(options?: { path?: string; staged?: boolean; maxChars?: number; fullDiff?: boolean }): Promise<{
     isRepo: boolean
     staged: boolean
     path: string | null
@@ -225,6 +225,18 @@ export class GitService {
     }
 
     const { stdout } = await this.runGit(args)
+    if (options?.fullDiff) {
+      // R86: tools get the complete diff; the runtime spills it as an artifact
+      // when it exceeds the tool's inline byte limit.
+      return {
+        isRepo: true,
+        staged: Boolean(options?.staged),
+        path: relPath,
+        diff: stdout,
+        truncated: false,
+        originalChars: stdout.length,
+      }
+    }
     const cap = capText(stdout, Math.min(options?.maxChars ?? 16_000, this.config.maxOutputChars))
     return {
       isRepo: true,

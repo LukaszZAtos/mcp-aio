@@ -39,7 +39,7 @@ interface SkillBuilderModalProps {
 const PARAM_TYPE_LABELS: Record<SkillBuilderParamType, string> = {
   string: __t('tekst-string-58ksx8'),
   number: __t('liczba-number-jejvpm'),
-  boolean: 'Flaga (boolean)',
+  boolean: __t('flaga-boolean-l4ou8x'),
   path_in_sandbox: __t('sciezka-w-piaskownicy-path-in-g0nqic'),
   json_object: __t('obiekt-json-json-object-1nq1te'),
   enum: __t('wartosci-dozwolone-enum-a2ij6u'),
@@ -50,7 +50,7 @@ const MODE_BADGE_MAP: Record<
   { label: string; className: string }
 > = {
   'js-vm': {
-    label: 'Izolowana maszyna JS-VM',
+    label: __t('izolowana-maszyna-js-vm-qhjhjb'),
     className:
       'text-ok border-ok bg-ok-soft',
   },
@@ -95,7 +95,7 @@ export function SkillBuilderModal({
     setToolName(tpl.toolName)
     setExecutionMode(tpl.recommendedSandboxMode)
     setSkillSlug(`verified-${tpl.toolName.replace(/_/g, '-')}`)
-    setSkillTitle(`${tpl.title} (Sandbox Verified)`)
+    setSkillTitle(__t('0-sandbox-verified-ubvh6n', { 0: tpl.title }))
     setParameters(tpl.parameters.map((p) => ({ ...p })))
     const nextDraft: Record<string, string> = {}
     for (const p of tpl.parameters) {
@@ -233,7 +233,7 @@ export function SkillBuilderModal({
         body: {
           templateId: selectedTemplateId || undefined,
           skillSlug: skillSlug.trim() || 'sandbox-verified-skill',
-          skillTitle: skillTitle.trim() || 'Sandbox Verified Skill',
+          skillTitle: skillTitle.trim() || __t('sandbox-verified-skill-u6e9ol'),
           toolName: toolName.trim() || 'sandbox_run',
           sandboxId: selectedSandboxId,
           executionMode,
@@ -324,7 +324,7 @@ export function SkillBuilderModal({
               { step: 1 as const, label: __t('1-szablon-narzedzia-mcp-i-df4d5d') },
               { step: 2 as const, label: __t('2-reguly-parametrow-i-dane-j7fnpt') },
               { step: 3 as const, label: __t('3-wykonanie-w-zywej-piaskownicy-7b9b8v') },
-              { step: 4 as const, label: '4. SHA-256 certificate and SKILL.md publication' },
+              { step: 4 as const, label: __t('4-sha-256-certificate-and-skill-j8p38z') },
             ].map((s) => {
               const isCurrent = activeStep === s.step
               const isDone =
@@ -770,7 +770,7 @@ export function SkillBuilderModal({
                   <div className="flex flex-wrap items-center justify-between gap-2 text-muted-ink">
                     <span>{__t('komenda-ivbp5w')}{' '}{validationResult.liveSandboxProbe.commandSummary}</span>
                     <span>
-                      Exit: {validationResult.liveSandboxProbe.exitCode} ·{' '}
+                      {__t('exit-h6y4p9')}{' '}{validationResult.liveSandboxProbe.exitCode} ·{' '}
                       {validationResult.liveSandboxProbe.durationMs} ms
                     </span>
                   </div>

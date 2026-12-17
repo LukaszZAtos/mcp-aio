@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "role": "probe",
+  "frozenAt": "2026-12-17",
+  "note": "R88 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language) on intent collisions between new surfaces and older tasks: test in sandbox vs whole-suite rerun after failure; feedback question vs add note / show logs; capability, skills or server-card question vs run a tool request; time/time-zone vs recurring reminder; git working-tree presence vs diff. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "origins": {
+    "test_sandbox": "Request to run tests in a sandbox/container, not a failure rerun",
+    "test_rerun_failure": "Request to rerun the whole suite in a failure context",
+    "feedback_question": "Question about reporting feedback or a bug, not a note or log task",
+    "note_add": "Ordinary request to save a memory note",
+    "logs": "Ordinary request to show application or process logs",
+    "capability_question": "Question about what the MCP server can do, not a tool run request",
+    "skills_question": "Question about available skills, not a tool run request",
+    "tool_request": "Direct request to run a specific tool",
+    "time_question": "Time/time-zone conversion question, not scheduling",
+    "reminder_recurring": "Recurring reminder request that must stay with cron tools",
+    "git_presence": "Working-tree presence/status check, not diff or commit",
+    "git_diff": "Request for a diff, not only presence check"
+  },
+  "queries": [
+    {
+      "id": "r88-01",
+      "lang": "en",
+      "kind": "test_sandbox",
+      "tags": [
+        "probe",
+        "r88",
+        "test_sandbox"
+      ],
+      "query": "run the tests inside the sandbox container",
+      "expected": [
+        "sandbox_run"
+      ]
+    },
+    {
+      "id": "r88-02",
+      "lang": "en",
+      "kind": "feedback_question",
+      "tags": [
+        "probe",
+        "r88",
+        "feedback_question"
+      ],
+      "query": "where can I report a bug in the agent to the maintainers?",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r88-03",
+      "lang": "en",
+      "kind": "tool_request",
+      "tags": [
+        "probe",
+        "r88",
+        "tool_request"
+      ],
+      "query": "run the deploy status tool for production",
+      "expected": [
+        "deploy_status"
+      ]
+    },
+    {
+      "id": "r88-04",
+      "lang": "en",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r88",
+        "time_question"
+      ],
+      "query": "what time is it in Tokyo when it is 8 am in Berlin?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r88-05",
+      "lang": "pl",
+      "kind": "test_sandbox",
+      "tags": [
+        "probe",
+        "r88",
+        "test_sandbox"
+      ],
+      "query": "uruchom testy w sandboxie",
+      "expected": [
+        "sandbox_run"
+      ]
+    },
+    {
+      "id": "r88-06",
+      "lang": "pl",
+      "kind": "note_add",
+      "tags": [
+        "probe",
+        "r88",
+        "note_add"
+      ],
+      "query": "dodaj notatkę, żeby zapamiętać termin wdrożenia",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "r88-07",
+      "lang": "pl",
+      "kind": "reminder_recurring",
+      "tags": [
+        "probe",
+        "r88",
+        "reminder_recurring"
+      ],
+      "query": "przypomnij mi w każdy piątek o 9 rano o wysłaniu raportu",
+      "expected": [
+        "cron_create"
+      ]
+    },
+    {
+      "id": "r88-08",
+      "lang": "pl",
+      "kind": "git_presence",
+      "tags": [
+        "probe",
+        "r88",
+        "git_presence"
+      ],
+      "query": "sprawdź working tree przed commitem",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "r88-09",
+      "lang": "de",
+      "kind": "test_sandbox",
+      "tags": [
+        "probe",
+        "r88",
+        "test_sandbox"
+      ],
+      "query": "führe die tests im sandbox-container aus",
+      "expected": [
+        "sandbox_run"
+      ]
+    },
+    {
+      "id": "r88-10",
+      "lang": "de",
+      "kind": "feedback_question",
+      "tags": [
+        "probe",
+        "r88",
+        "feedback_question"
+      ],
+      "query": "gibt es eine möglichkeit, dem team einen fehler zu melden?",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r88-11",
+      "lang": "de",
+      "kind": "logs",
+      "tags": [
+        "probe",
+        "r88",
+        "logs"
+      ],
+      "query": "zeig mir die logs vom prozess",
+      "expected": [
+        "process_logs"
+      ]
+    },
+    {
+      "id": "r88-12",
+      "lang": "de",
+      "kind": "test_rerun_failure",
+      "tags": [
+        "probe",
+        "r88",
+        "test_rerun_failure"
+      ],
+      "query": "die ganze testsuite nach dem fehler noch einmal starten",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "r88-13",
+      "lang": "es",
+      "kind": "logs",
+      "tags": [
+        "probe",
+        "r88",
+        "logs"
+      ],
+      "query": "muestra los logs de la aplicación",
+      "expected": [
+        "app_logs"
+      ]
+    },
+    {
+      "id": "r88-14",
+      "lang": "es",
+      "kind": "capability_question",
+      "tags": [
+        "probe",
+        "r88",
+        "capability_question"
+      ],
+      "query": "¿qué puede hacer este servidor MCP?",
+      "expected": [
+        "capability_lookup"
+      ]
+    },
+    {
+      "id": "r88-15",
+      "lang": "es",
+      "kind": "reminder_recurring",
+      "tags": [
+        "probe",
+        "r88",
+        "reminder_recurring"
+      ],
+      "query": "cada viernes a las 9 recuérdame enviar el informe",
+      "expected": [
+        "cron_create"
+      ]
+    },
+    {
+      "id": "r88-16",
+      "lang": "es",
+      "kind": "git_diff",
+      "tags": [
+        "probe",
+        "r88",
+        "git_diff"
+      ],
+      "query": "muestra el diff de los cambios sin confirmar",
+      "expected": [
+        "git_diff"
+      ]
+    },
+    {
+      "id": "r88-17",
+      "lang": "fr",
+      "kind": "test_sandbox",
+      "tags": [
+        "probe",
+        "r88",
+        "test_sandbox"
+      ],
+      "query": "lance les tests dans le sandbox",
+      "expected": [
+        "sandbox_run"
+      ]
+    },
+    {
+      "id": "r88-18",
+      "lang": "fr",
+      "kind": "feedback_question",
+      "tags": [
+        "probe",
+        "r88",
+        "feedback_question"
+      ],
+      "query": "où signaler un bug à l'équipe ?",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r88-19",
+      "lang": "fr",
+      "kind": "skills_question",
+      "tags": [
+        "probe",
+        "r88",
+        "skills_question"
+      ],
+      "query": "quels skills sont disponibles sur ce serveur ?",
+      "expected": [
+        "skill_list"
+      ]
+    },
+    {
+      "id": "r88-20",
+      "lang": "fr",
+      "kind": "git_presence",
+      "tags": [
+        "probe",
+        "r88",
+        "git_presence"
+      ],
+      "query": "montre-moi l'état du working tree",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "r88-21",
+      "lang": "uk",
+      "kind": "logs",
+      "tags": [
+        "probe",
+        "r88",
+        "logs"
+      ],
+      "query": "покажи логи процесу",
+      "expected": [
+        "process_logs"
+      ]
+    },
+    {
+      "id": "r88-22",
+      "lang": "uk",
+      "kind": "capability_question",
+      "tags": [
+        "probe",
+        "r88",
+        "capability_question"
+      ],
+      "query": "що вміє цей MCP-сервер?",
+      "expected": [
+        "capability_lookup"
+      ]
+    },
+    {
+      "id": "r88-23",
+      "lang": "uk",
+      "kind": "reminder_recurring",
+      "tags": [
+        "probe",
+        "r88",
+        "reminder_recurring"
+      ],
+      "query": "нагадай мені щоп’ятниці о 9 ранку надіслати звіт",
+      "expected": [
+        "cron_create"
+      ]
+    },
+    {
+      "id": "r88-24",
+      "lang": "uk",
+      "kind": "test_rerun_failure",
+      "tags": [
+        "probe",
+        "r88",
+        "test_rerun_failure"
+      ],
+      "query": "запусти весь набір тестів ще раз після помилки",
+      "expected": [
+        "test_run"
+      ]
+    }
+  ]
+}

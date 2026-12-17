@@ -72,6 +72,11 @@ const ROUTES: Route[] = [
   { id: 'skill-matrix', file: 'src/views/TeamSkillMatrixView.tsx' },
   { id: 'training', file: 'src/views/TrainingSessionsView.tsx' },
   { id: 'agent-ux-eval', file: 'src/views/AgentEvalView.tsx' },
+  { id: 'quality', file: 'src/views/QualityView.tsx' },
+  { id: 'learning', file: 'src/views/LearningView.tsx' },
+  { id: 'search', file: 'src/views/SearchProbeView.tsx' },
+  { id: 'feedback', file: 'src/views/FeedbackView.tsx' },
+  { id: 'discovery', file: 'src/views/DiscoveryView.tsx' },
   { id: 'call-health', file: 'src/views/CallHealthView.tsx' },
   { id: 'costs', file: 'src/views/CostsView.tsx' },
   { id: 'skills', file: 'src/views/SkillsGateView.tsx' },
@@ -761,7 +766,7 @@ async function main(): Promise<void> {
   } finally {
     await browser?.close().catch(() => {})
     stopServer(server)
-    rmSync(home, { recursive: true, force: true })
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 
   const overflow = rows.filter((row) => row.overflow > 0)

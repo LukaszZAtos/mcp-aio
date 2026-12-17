@@ -384,7 +384,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           status: bbStatus,
           summary: bbSummary.trim(),
           ownerAgentId: bbOwnerId.trim() || 'agent-lead',
-          ownerRole: bbOwnerRole.trim() || 'Specjalista MCP',
+          ownerRole: bbOwnerRole.trim() || __t('specjalista-mcp-nay2ui'),
           confidencePct: Number(bbConfidence) || 85,
           evidenceRefs,
         },
@@ -423,7 +423,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           resourceKey: lockKey.trim(),
           resourceKind: lockKind,
           holderAgentId: lockAgentId.trim(),
-          holderRole: lockRole.trim() || 'Specjalista MCP',
+          holderRole: lockRole.trim() || __t('specjalista-mcp-nay2ui'),
           intentDescription: lockIntent.trim(),
           ttlMinutes: Number(lockTtlMinutes) || 20,
         },
@@ -484,7 +484,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           body: {
             proposalId: selectedProposal.id,
             agentId: voteAgentId.trim(),
-            agentRole: voteAgentRole.trim() || 'Specialist Agent',
+            agentRole: voteAgentRole.trim() || __t('specialist-agent-y0ujj9'),
             selectedOptionId: voteOptionId,
             choice: voteChoice,
             weight: Number(voteWeight) || 1.0,
@@ -815,9 +815,9 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           method: 'POST',
           body: {
             fromAgentId: handoffFromId.trim(),
-            fromAgentRole: handoffFromRole.trim() || 'Source Agent',
+            fromAgentRole: handoffFromRole.trim() || __t('source-agent-ujuekp'),
             toAgentId: handoffToId.trim(),
-            toAgentRole: handoffToRole.trim() || 'Target Agent',
+            toAgentRole: handoffToRole.trim() || __t('target-agent-xlo9ax'),
             taskTitle: handoffTitle.trim(),
             executiveSummary: handoffSummary.trim(),
             nextStepChecklist:
@@ -865,7 +865,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
             name: pbName.trim(),
             category: pbCategory,
             description: pbDesc.trim(),
-            targetRole: pbRoles.trim() || 'Specjalista MCP',
+            targetRole: pbRoles.trim() || __t('specjalista-mcp-nay2ui'),
             requiredToolGroups:
               requiredToolGroups.length > 0 ? requiredToolGroups : ['environment', 'memory'],
             requiredSkillSlugs,
@@ -1158,7 +1158,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           method: 'POST',
           body: {
             requesterAgentId: 'coder-beta',
-            requesterRole: 'Full-Stack & UI Implementation Agent',
+            requesterRole: __t('full-stack-ui-implementation-agent-xll1zy'),
             title: helpTitle.trim(),
             category: helpCategory,
             urgency: helpUrgency,
@@ -1309,8 +1309,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 text-xs font-mono uppercase tracking-wider rounded bg-accent/10 text-ink border border-accent/20">
-                Multi-Agent Coordination &amp; Shared Env Hub
-              </span>
+                {__t('multi-agent-coordination-shared-env-hub-1pap80')}</span>
               <span className="text-xs font-mono text-muted-ink">
                 SHA-256: {manifest.manifestFingerprintSha256.slice(0, 16)}…
               </span>
@@ -2195,7 +2194,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           </strong>{' '}
                           (<code className="font-mono">{lock.holderAgentId}</code>)
                         </span>
-                        <span className="font-mono">Wygasa: {formatTimestamp(lock.expiresAt)}</span>
+                        <span className="font-mono">{__t('wygasa-gq04vl')}{' '}{formatTimestamp(lock.expiresAt)}</span>
                       </div>
 
                       {lock.waitingAgentIds.length > 0 && (
@@ -2412,7 +2411,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={rfcSubmitting}
                   className="w-full py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
-                  {rfcSubmitting ? 'Publikowanie RFC…' : __t('opublikuj-propozycje-rfc-tixtas')}
+                  {rfcSubmitting ? __t('publikowanie-rfc-87r9q0') : __t('opublikuj-propozycje-rfc-tixtas')}
                 </button>
               </form>
             )}
@@ -2594,7 +2593,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </select>
                     </label>
                     <label className="space-y-1">
-                      <span className="font-medium">Decyzja</span>
+                      <span className="font-medium">{__t('decyzja-cujg21')}</span>
                       <select
                         value={voteChoice}
                         onChange={(e) =>
@@ -2821,7 +2820,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       required
                       value={bundleRole}
                       onChange={(e) => setBundleRole(e.target.value)}
-                      placeholder="np. API Contract & Schema Specialist"
+                      placeholder={__t('np-api-contract-schema-specialist-jkxfs9')}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     />
                   </label>
@@ -3099,7 +3098,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           </span>
                         ))}
                       </div>
-                      <span>Heartbeat: {formatRelativeSeconds(node.lastHeartbeatAt)}</span>
+                      <span>{__t('heartbeat-v824fr')}{' '}{formatRelativeSeconds(node.lastHeartbeatAt)}</span>
                     </div>
                   </div>
                 ))}
@@ -3291,7 +3290,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     </h4>
                   </div>
                   <code className="px-2.5 py-1 rounded bg-surface border border-line text-xs font-mono">
-                    Blackboard: {auctionResult.blackboardDelegationKey}
+                    {__t('blackboard-i3x0jm')}{' '}{auctionResult.blackboardDelegationKey}
                   </code>
                 </div>
 
@@ -3671,7 +3670,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       </p>
                       {step.blackboardOutputKey && (
                         <div className="pt-1 border-t border-line/70 text-micro font-mono text-ok">
-                          Out: {step.blackboardOutputKey}
+                          {__t('out-iaerrz')}{' '}{step.blackboardOutputKey}
                         </div>
                       )}
                     </div>
@@ -3696,7 +3695,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     {__t('mcp-universal-registry-centralny-hub-ygoxwd')}</span>
                 </h3>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  {__t('agenty-przegladaja-zweryfikowane-skille-i-rzlddx')}<code className="font-mono">peer_verified</code> / <code className="font-mono">gold_standard</code>{__t('i-jednym-kliknieciem-pobieraja-0ma9fs')}<code className="font-mono">Pull</code>{__t('wraz-z-calym-drzewem-zaleznosci-srcykq')}{' '}</p>
+                  {__t('agenty-przegladaja-zweryfikowane-skille-i-rzlddx')}<code className="font-mono">peer_verified</code> / <code className="font-mono">gold_standard</code>{__t('i-jednym-kliknieciem-pobieraja-0ma9fs')}<code className="font-mono">{__t('pull-t2mpi6')}</code>{__t('wraz-z-calym-drzewem-zaleznosci-srcykq')}{' '}</p>
               </div>
               <button
                 type="button"
@@ -3793,7 +3792,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       }
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
-                      <option value="skill">Skill (SKILL.md + DAG)</option>
+                      <option value="skill">{__t('skill-skill-md-dag-b9609a')}</option>
                       <option value="tool_definition">{__t('wersjonowana-definicja-narzedzia-mcp-746v0m')}</option>
                     </select>
                   </label>
@@ -3892,7 +3891,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   className="px-4 py-2 rounded-md bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer"
                 >
                   {uregSubmitting
-                    ? 'Rejestrowanie w MCP Universal Registry…'
+                    ? __t('rejestrowanie-w-mcp-universal-registry-8qs070')
                     : __t('opublikuj-w-universal-registry-i-ekrg8l')}
                 </button>
               </form>
@@ -3982,8 +3981,8 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                             }`}
                           >
                             {entry.verificationStatus === 'gold_standard'
-                              ? '★ GOLD STANDARD'
-                              : '✓ PEER VERIFIED'}
+                              ? __t('gold-standard-kvjp83')
+                              : __t('peer-verified-44vk3u')}
                           </span>
                         </div>
                         <span className="text-xs font-mono text-muted-ink">
@@ -4016,7 +4015,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       {/* Required Tools & Peer Verification Info */}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-ink">
                         <span>
-                          Zweryfikowali:{' '}
+                          {__t('zweryfikowali-81l27q')}{' '}
                           <code className="font-mono text-ink">
                             {(entry.verifiedByAgents ?? [entry.authorAgentId]).join(', ')}
                           </code>
@@ -4061,7 +4060,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           <span>
                             {pullingSlug === entry.slug
                               ? __t('pobieranie-pull-kye9af')
-                              : `Pull do ${pullTargetAgentId} (+ DAG)`}
+                              : __t('pull-do-0-dag-1xx43l', { 0: pullTargetAgentId })}
                           </span>
                         </button>
                         <button
@@ -4361,7 +4360,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                     <p className="text-ink">{reqItem.problemDescription}</p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-ink">
                       <span>
-                        {__t('zglosil-amly85')}{' '}<code className="font-mono">{reqItem.requesterAgentId}</code> → Dopasowany pomocnik:{' '}
+                        {__t('zglosil-amly85')}{' '}<code className="font-mono">{reqItem.requesterAgentId}</code> {__t('dopasowany-pomocnik-q501wk')}{' '}
                         <code className="font-mono text-accent">
                           {reqItem.matchedHelperName ?? 'auto'} ({reqItem.matchScorePct}%)
                         </code>
@@ -4407,7 +4406,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   disabled={checkpointSubmitting}
                   className="px-3.5 py-1.5 rounded bg-accent hover:bg-accent text-on-accent font-semibold cursor-pointer shrink-0"
                 >
-                  {checkpointSubmitting ? 'Tworzenie…' : __t('utworz-sync-checkpoint-cub7il')}
+                  {checkpointSubmitting ? __t('tworzenie-7m7gqy') : __t('utworz-sync-checkpoint-cub7il')}
                 </button>
               </form>
 

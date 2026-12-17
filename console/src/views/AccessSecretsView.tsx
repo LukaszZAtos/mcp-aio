@@ -271,7 +271,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
               <thead>
                 <tr className="border-b border-line text-muted-ink">
                   <th className="py-2 pr-3 font-medium">{__t('sesja-agent-mcij2j')}</th>
-                  <th className="py-2 pr-3 font-medium">Token</th>
+                  <th className="py-2 pr-3 font-medium">{__t('token-g5fefm')}</th>
                   <th className="py-2 pr-3 font-medium">{__t('profil-mcp-l6zvhn')}</th>
                   <th className="py-2 pr-3 font-medium text-right">{__t('wywolania-w5kfx2')}</th>
                   <th className="py-2 pr-3 font-medium">{__t('ostatnie-narzedzie-oze3ks')}</th>
@@ -588,7 +588,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                 }`}
               >
                 {appsData?.engine.available
-                  ? __t('silnik-aktywny-0-vkw867', { 0: appsData.engine.serverVersion ?? 'Docker' })
+                  ? __t('silnik-aktywny-0-vkw867', { 0: appsData.engine.serverVersion ?? __t('docker-x5p1pp') })
                   : __t('brak-demona-docker-na-hoscie-miwxhd')}
               </span>
             </div>

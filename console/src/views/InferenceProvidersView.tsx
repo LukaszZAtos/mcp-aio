@@ -461,7 +461,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           __t('polaczenie-z-0-1-dziala-yqh92p', { 0: res.result.providerName, 1: res.result.model, 2: res.result.latencyMs, 3: res.result.replyExcerpt ?? 'OK' }),
         )
       } else {
-        setError(__t('test-polaczenia-z-0-nie-t48bw1', { 0: res.result.providerName, 1: res.result.error ?? 'unknown error' }))
+        setError(__t('test-polaczenia-z-0-nie-t48bw1', { 0: res.result.providerName, 1: res.result.error ?? __t('nieznany-blad-iuf1dk') }))
       }
       await loadData()
     } catch (err) {
@@ -618,8 +618,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                   {__t('monitor-latencji-i-przepustowosci-w-fqkp8k')}</h3>
                 {autoMonitorEnabled && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono rounded bg-ok/15 text-ink">
-                    <Radio className="w-3 h-3 animate-pulse" /> LIVE 5s
-                  </span>
+                    <Radio className="w-3 h-3 animate-pulse" /> {__t('na-zywo-5-s-604xas')}{' '}</span>
                 )}
               </div>
               <p className="text-xs text-ink">
@@ -657,8 +656,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       : 'bg-raised text-ink hover:bg-raised'
                   }`}
                 >
-                  TTFT (ms)
-                </button>
+                  {__t('ttft-ms-73b99m')}</button>
               </div>
 
               <button
@@ -681,7 +679,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                {autoMonitorEnabled ? __t('auto-monitor-wl-vjk193') : 'Auto-Monitor (5s)'}
+                {autoMonitorEnabled ? __t('auto-monitor-wl-vjk193') : __t('auto-monitor-5-s-lnt9bk')}
               </button>
             </div>
           </div>
@@ -1258,8 +1256,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                         >
                           <RefreshCw className={`w-3 h-3 ${fetchingModelsId === p.id ? 'animate-spin' : ''}`} />
-                          Modele
-                        </button>
+                          {__t('modele-6lqw5p')}{' '}</button>
                       )}
                       {!p.builtin && (
                         <>

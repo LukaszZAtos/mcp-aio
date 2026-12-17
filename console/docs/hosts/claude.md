@@ -26,10 +26,12 @@ Checked against the Anthropic documentation on 15 December 2026:
 
 ## Current state of MCP-AIO auth
 
-Claude's connector dialog supports **OAuth** (automatic client registration /
-CIMD and dynamic registration). The console runs an OAuth 2.1 authorization
-server with PKCE S256, `POST /oauth/register`, `/authorize`, a console sign-in
-and consent page, and `/token`. The discovery endpoints return the real `/mcp`
+Claude's connector dialog supports **OAuth** (CIMD and dynamic registration).
+The console runs an OAuth 2.1 authorization server with PKCE S256,
+`POST /oauth/register` (RFC 7591 DCR fallback), Client ID Metadata Documents
+(an HTTPS `client_id` whose JSON metadata the server fetches and validates),
+`/authorize`, a console sign-in and consent page, and `/token`.
+`AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD while DCR stays available. The discovery endpoints return the real `/mcp`
 resource, endpoints and scopes; a `401` points to the metadata with
 `resource_metadata`. OAuth tokens are ordinary `aenv_...` token records with
 only the approved scopes (`mcp:call`, optionally `mcp:write`; `admin` needs the
@@ -93,7 +95,7 @@ normal text + `structuredContent` (fallback), so the connector still works.
 ## What stays manual
 
 - Run the connector from a real Claude account, complete either the OAuth
-  consent flow or the fixed token header, and confirm `tools/list` (376 tools
+  consent flow or the fixed token header, and confirm `tools/list` (378 tools
   by default; fewer with a profile query or a token pinned to a profile).
 - Revoke the `oauth:...` token in the console token list if the connector is
   removed or a token leaks.

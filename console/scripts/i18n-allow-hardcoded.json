@@ -1,0 +1,542 @@
+{
+  "entries": [
+    {
+      "text": "Universal Registry: Browse & Pull (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "7. MCP Universal Registry (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Agent Persona Modeler (YAML ·",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Health Guardian (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Auto-Compliance Auditor Dojo (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Monitor kolejek (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Skill Pruning (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Agent Insight Engine (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Agent Pattern Analyzer & Macro-Tools (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "FinOps ROI & Cross-Agent Cache (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Cloudflare Account ID (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Cloudflare API Token — Pages Edit (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Graph Digest (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Memory Digest (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Skills Digest (",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "Bellman TD Q-Learning (α=",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "ms RTT ·",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "min · Live Sync",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "przeanalizowanych workflow ·",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "% · Tool Result",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "vs frontier $",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": " · [LETHAL-TRIFECTA EXFILTRATION]",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "BroadcastChannel State Sync (rev #",
+      "reason": "label or unit fragment that sits next to a live value; translating the fragment alone would break word order"
+    },
+    {
+      "text": "OpenAI GPT-4.1",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Anthropic Claude Sonnet 4",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Nous Hermes 4 70B",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Mistral Large",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Gemini",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "JetBrains Mono, monospace",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Agent Alpha",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Agent Beta",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "SecretStore AES-256-GCM",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "PolicyStore + Resource Notification Service @ 80%",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Authorization: Bearer aenv_...",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Cloudflare API Token (Account → Cloudflare Pages → Edit)",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Cloudflare API Token (Pages Edit)",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Cloudflare API Token — Pages Edit (",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Cloudflare Account ID",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "32-znakowy ID konta Cloudflare…",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "Token z uprawnieniem Account → Cloudflare Pages → Edit…",
+      "reason": "product, model or provider proper name shown verbatim; placeholders keep the provider's own syntax"
+    },
+    {
+      "text": "agent-env-mcp-server/src/runtime.ts:518: export function buildMcpServerInstance(...)",
+      "reason": "prefilled sample payload or query that the operator edits; it must stay valid code"
+    },
+    {
+      "text": "CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+      "reason": "prefilled sample payload or query that the operator edits; it must stay valid code"
+    },
+    {
+      "text": "{\"path\":\"src/config.ts\",\"content\":\"export const ENABLED = true\\n\"}",
+      "reason": "prefilled sample payload or query that the operator edits; it must stay valid code"
+    },
+    {
+      "text": "{\"message\":\"feat: update safety rules\",\"stageAll\":true}",
+      "reason": "prefilled sample payload or query that the operator edits; it must stay valid code"
+    },
+    {
+      "text": "Agent:",
+      "reason": "short technical label identical in every language"
+    },
+    {
+      "text": "MCP prompt",
+      "reason": "technical product term used verbatim"
+    },
+    {
+      "text": "API Token:",
+      "reason": "technical term"
+    },
+    {
+      "text": "Account ID:",
+      "reason": "technical term"
+    },
+    {
+      "text": "Project ID",
+      "reason": "technical term"
+    },
+    {
+      "text": "Collaboration ID:",
+      "reason": "technical term"
+    },
+    {
+      "text": "MCP Memory key:",
+      "reason": "technical term"
+    },
+    {
+      "text": "Plan SHA-256:",
+      "reason": "technical term"
+    },
+    {
+      "text": "Pin SHA-256:",
+      "reason": "technical term"
+    },
+    {
+      "text": "SHA-256 Sealed Audit",
+      "reason": "technical term"
+    },
+    {
+      "text": "Commit SHA-256",
+      "reason": "technical term"
+    },
+    {
+      "text": "RPC ERR",
+      "reason": "protocol abbreviation"
+    },
+    {
+      "text": "TOOL DEF",
+      "reason": "protocol abbreviation"
+    },
+    {
+      "text": "JSON-RPC 2.0 Traces + Server Health & Analytics",
+      "reason": "protocol and feature name"
+    },
+    {
+      "text": "Live JSON-RPC Telemetry",
+      "reason": "protocol feature name"
+    },
+    {
+      "text": "STATIC COMPLIANCE ENGINE",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "LIVE SANDBOX HARNESS",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "LIVE AGENT ROUTING FLOWCHART",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "RAG VECTOR INDEX",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "MCP TOOL DISPATCH",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "DOJO AGENT ROUTER",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "PEER & POLICY GATE",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "FINAL SYNTHESIS",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "INTAKE GATEWAY",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Guarded Shell",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Profiler Dojo",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Work-Stealing Load Balance",
+      "reason": "algorithm proper name"
+    },
+    {
+      "text": "Critical Path First",
+      "reason": "algorithm proper name"
+    },
+    {
+      "text": "TD Update",
+      "reason": "algorithm abbreviation"
+    },
+    {
+      "text": "Bellman TD Q-Learning (α=",
+      "reason": "algorithm proper name and formula fragment"
+    },
+    {
+      "text": "Handoff",
+      "reason": "protocol message name"
+    },
+    {
+      "text": "Dojo Ready",
+      "reason": "feature state name"
+    },
+    {
+      "text": "Dojo Run",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Dojo Deep Security Fuzzer",
+      "reason": "demo agent proper name"
+    },
+    {
+      "text": "Resource Notification Service",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Agent Setup Assistant · Resource Notification Service",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "System Load Balancer & Global Resource Governor",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Agent State Sync Service (Cross-Tab BroadcastChannel API)",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "Live JSON-RPC Telemetry",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "SHA-256 Sealed Audit",
+      "reason": "feature proper name"
+    },
+    {
+      "text": "%PDF-1.4 Binary Stream Verified",
+      "reason": "file-format marker and status label"
+    },
+    {
+      "text": "Agent ID (np. agent-backend)",
+      "reason": "placeholder example; translated form risks breaking the id format"
+    },
+    {
+      "text": "auto-inject)",
+      "reason": "fragment adjacent to a live counter; translating the fragment alone breaks word order"
+    },
+    {
+      "text": "lean efficiency",
+      "reason": "comparison label next to live metrics; kept as a metric name"
+    },
+    {
+      "text": "stdio (StdioServerTransport)",
+      "reason": "transport type label with a code identifier"
+    },
+    {
+      "text": "streamable-http (Express + HTTP)",
+      "reason": "transport type label with a code identifier"
+    },
+    {
+      "text": "README.md, CONTEXT.md",
+      "reason": "example file names and identifiers"
+    },
+    {
+      "text": "web, http, rag, secrets",
+      "reason": "example tag values for a template field"
+    },
+    {
+      "text": "ExecFile (program + argv[])",
+      "reason": "execution mode label with a code snippet"
+    },
+    {
+      "text": "z certyfikatem",
+      "reason": "sentence fragment after an interpolated value; translation would break word order"
+    },
+    {
+      "text": "● Port A2A →",
+      "reason": "list/legend fragment with a symbol and arrow"
+    },
+    {
+      "text": "Port A2A →",
+      "reason": "routing legend fragment with an arrow"
+    },
+    {
+      "text": "violet (fioletowy)",
+      "reason": "palette colour name with its Polish equivalent in brackets"
+    },
+    {
+      "text": "slate (szary)",
+      "reason": "palette colour name with its Polish equivalent in brackets"
+    },
+    {
+      "text": "profile default",
+      "reason": "fragment naming a default profile next to a live value"
+    },
+    {
+      "text": "member(s) ·",
+      "reason": "unit fragment next to a live count"
+    },
+    {
+      "text": "Quality & Regression Specialist",
+      "reason": "built-in example role name (preset data)"
+    },
+    {
+      "text": "Delta (Token & Latency Optimizer)",
+      "reason": "built-in example agent name (preset data)"
+    },
+    {
+      "text": "mcp-tool-verification, repo-context-onboarding",
+      "reason": "example list of tool group identifiers"
+    },
+    {
+      "text": "evals, traces, workspace, processes",
+      "reason": "example list of tool identifiers"
+    },
+    {
+      "text": "multi-agent-orchestration, mcp-tool-verification",
+      "reason": "example list of skill identifiers"
+    },
+    {
+      "text": "enterprise-api-contract-governance, security-approval-gate-auditing",
+      "reason": "example list of workflow identifiers"
+    },
+    {
+      "text": "coder-beta, auditor-gamma",
+      "reason": "example list of agent identifiers"
+    },
+    {
+      "text": "★ Peer-Verify",
+      "reason": "button label for an operation name with a decorative star"
+    },
+    {
+      "text": "auto-scale concurrency OOM memory budget",
+      "reason": "example search phrase passed to a demo scenario"
+    },
+    {
+      "text": "\" → sugerowane:",
+      "reason": "sentence fragment after an interpolated value"
+    },
+    {
+      "text": "Progressive Gateway Coder",
+      "reason": "built-in example persona name (preset data)"
+    },
+    {
+      "text": "•••••••• (AES-256-GCM)",
+      "reason": "masked secret placeholder with a cipher identifier"
+    },
+    {
+      "text": "memory, skills, graph, evolution, sandbox",
+      "reason": "example list of subsystem identifiers"
+    },
+    {
+      "text": "deep_audit (1.6×)",
+      "reason": "example tool name with a numeric multiplier"
+    },
+    {
+      "text": "verified, cross-run, invariant",
+      "reason": "example list of provenance tags"
+    },
+    {
+      "text": "dojo-workflow, multi-step, verification-gate",
+      "reason": "example list of Dojo tags"
+    },
+    {
+      "text": "Δ B vs A:",
+      "reason": "metrics comparison label with symbols and a colon"
+    },
+    {
+      "text": "Zresetowane i ponowione:",
+      "reason": "label followed by a live counter; translating the fragment alone breaks word order"
+    },
+    {
+      "text": "[AUTO-INJECT]",
+      "reason": "protocol marker printed in a template preview"
+    },
+    {
+      "text": "offline (0 UI)",
+      "reason": "status fragment with a live count"
+    },
+    {
+      "text": "staged (--cached)",
+      "reason": "git status label with a command flag"
+    },
+    {
+      "text": "Hermes-4-70B, Hermes-4-405B",
+      "reason": "example list of model identifiers"
+    },
+    {
+      "text": "x ROI",
+      "reason": "unit suffix next to a live multiplier value"
+    },
+    {
+      "text": "ls -la && cat README-SANDBOX.txt",
+      "reason": "example shell command snippet"
+    },
+    {
+      "text": "node, python3, sha256sum, env…",
+      "reason": "example list of runtime binaries"
+    },
+    {
+      "text": "o priorytecie krytycznym",
+      "reason": "sentence fragment after a live counter; translation would break word order"
+    },
+    {
+      "text": "checkpoint(y)",
+      "reason": "unit suffix next to a live counter"
+    },
+    {
+      "text": "Workflows i Pipeline-y (",
+      "reason": "heading fragment followed by a live counter in parentheses"
+    },
+    {
+      "text": "range must be hour, day, week, month, all or custom",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "custom range needs valid from and to dates",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "from must not be after to",
+      "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "Invalid feedback review status (expected new, reviewed or quarantined).",
+      "reason": "API validation error for POST /api/feedback/:id/review; JSON error, not UI copy"
+    },
+    {
+      "text": "Feedback entry not found.",
+      "reason": "API 404 error for POST /api/feedback/:id/review; JSON error, not UI copy"
+    }
+  ],
+  "paths": [
+    {
+      "pattern": "^src/server/trace-prompt-optimizer\\.ts$",
+      "reason": "Polish keywords the optimiser matches inside an operator prompt; analysis data, not product text"
+    }
+  ]
+}

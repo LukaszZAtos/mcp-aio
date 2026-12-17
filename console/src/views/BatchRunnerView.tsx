@@ -241,7 +241,7 @@ function batchStatusMeta(status: BatchStatus): { label: string; textClass: strin
     case 'failed':
       return { label: __t('blad-nm8izw'), textClass: 'text-danger' }
     case 'cancelled':
-      return { label: 'Anulowany', textClass: 'text-muted-ink' }
+      return { label: __t('anulowany-uetnm5'), textClass: 'text-muted-ink' }
     default:
       return { label: __t('w-kolejce-rur5pv'), textClass: 'text-ink' }
   }
@@ -973,7 +973,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                 <span className="font-semibold text-ink">
                   {__t('macierz-przydzialu-slotow-wg-priorytetu-o2ixtp')}</span>
                 <span className="font-mono tabular-nums text-xs text-muted-ink">
-                  Zarezerwowane sloty Critical: ×{governor.loadBalancer.criticalReservedSlots} {__t('prog-skutecznosci-02pff7')}{' '}{governor.loadBalancer.minTargetSuccessRatePct}%
+                  {__t('zarezerwowane-sloty-critical-a348se')}{governor.loadBalancer.criticalReservedSlots} {__t('prog-skutecznosci-02pff7')}{' '}{governor.loadBalancer.minTargetSuccessRatePct}%
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
@@ -1045,8 +1045,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         : 'border-line text-ink'
                     }`}
                   >
-                    Auto
-                  </button>
+                    {__t('auto-540b06')}</button>
                   {[1, 2, 3, 4].map((n) => (
                     <button
                       key={n}
@@ -1335,7 +1334,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                         >
                           <option value="critical">{__t('critical-chroniony-mnxf5y')}</option>
                           <option value="high">{__t('high-wysoki-q6qo5m')}</option>
-                          <option value="normal">NORMAL (Standard)</option>
+                          <option value="normal">{__t('normal-standard-e2aqba')}</option>
                           <option value="low">{__t('low-tlo-vbc2qb')}</option>
                         </select>
                       </div>
@@ -1827,7 +1826,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                           <th className="px-3 py-2.5">{__t('status-03pd73')}</th>
                           <th className="px-3 py-2.5 text-right">{__t('kroki-dsuvll')}</th>
                           <th className="px-3 py-2.5 text-right">{__t('tokeny-ld3rch')}</th>
-                          <th className="px-5 py-2.5 text-right">Dojo</th>
+                          <th className="px-5 py-2.5 text-right">{__t('dojo-9gr4pb')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
@@ -1885,7 +1884,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
                                     }}
                                     className="inline-flex items-center gap-1 font-mono text-xs font-medium text-accent hover:text-accent cursor-pointer"
                                   >
-                                    <span>Dojo</span>
+                                    <span>{__t('dojo-9gr4pb')}</span>
                                     <ArrowUpRight className="h-3 w-3" />
                                   </button>
                                 ) : (
@@ -1948,7 +1947,7 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
 
                     <div className="space-y-3 border-t border-line pt-3">
                       <div>
-                        <div className="mb-1 text-xs font-medium text-muted-ink">Prompt</div>
+                        <div className="mb-1 text-xs font-medium text-muted-ink">{__t('prompt-lmzxp7')}</div>
                         <pre tabIndex={0} className="whitespace-pre-wrap rounded-md border border-line bg-raised p-3 font-mono text-xs text-ink">
                           {selectedTask.prompt}
                         </pre>

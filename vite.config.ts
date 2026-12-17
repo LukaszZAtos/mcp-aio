@@ -1,9 +1,26 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+import { STRUCTURED_DATA } from './src/i18n/structured-data.generated'
+import { injectStructuredDataHtml } from './src/i18n/seo'
+
+/*
+  Writes the four JSON-LD scripts into <head> at build/dev time from the typed
+  generated snapshot. The Worker replaces them with the requested language for
+  `?lang=...` SSR; the browser updates the same scripts on a language switch.
+*/
+function structuredDataPlugin(): Plugin {
+  return {
+    name: 'mcp-aio-structured-data',
+    transformIndexHtml(html) {
+      return injectStructuredDataHtml(html, STRUCTURED_DATA.en)
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: [react(), tailwindcss(), cloudflare(), structuredDataPlugin()],
   server: { port: 5364, strictPort: false },
 })

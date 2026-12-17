@@ -393,7 +393,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       .attr('class', 'fusion-node focus:outline-none')
       .attr('tabindex', 0)
       .attr('role', 'button')
-      .attr('aria-label', (d) => __t('0-1-w-przestrzeni-2-5yz49t', { 0: d.kind === 'skill' ? 'Skill' : __t('wezel-pamieci-ipkwfu'), 1: d.key, 2: d.namespace }))
+      .attr('aria-label', (d) => __t('0-1-w-przestrzeni-2-5yz49t', { 0: d.kind === 'skill' ? __t('skills.table.skill') : __t('wezel-pamieci-ipkwfu'), 1: d.key, 2: d.namespace }))
       .style('cursor', (d) => (d.kind === 'memory' ? 'grab' : 'pointer'))
       .on('click', (_ev, d) => {
         setSelectedNodeId(d.id)

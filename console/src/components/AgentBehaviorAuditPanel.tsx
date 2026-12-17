@@ -42,7 +42,7 @@ const VERDICT_BADGE: Record<
       'bg-warn/15 text-warn border-warn/30',
   },
   non_compliant: {
-    label: 'NIEZGODNY (NON-COMPLIANT)',
+    label: __t('niezgodny-non-compliant-lfznjk'),
     className:
       'bg-danger/15 text-danger border-danger/30',
   },
@@ -382,7 +382,7 @@ export function AgentBehaviorAuditPanel({
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-xs text-muted-ink">Granica Least-Privilege</div>
+            <div className="text-xs text-muted-ink">{__t('granica-least-privilege-e0dlbt')}</div>
             <div className="text-lg font-bold font-mono text-ok mt-0.5">
               {stats?.toolPermissionScorePct ?? 100}%
             </div>
@@ -401,7 +401,7 @@ export function AgentBehaviorAuditPanel({
           </div>
 
           <div className="p-3 rounded-lg bg-raised border border-line">
-            <div className="text-xs text-muted-ink">Ekspozycje Lethal Trifecta</div>
+            <div className="text-xs text-muted-ink">{__t('ekspozycje-lethal-trifecta-kysup6')}</div>
             <div className="text-lg font-bold font-mono text-danger mt-0.5">
               {stats?.lethalTrifectaExposureCount ?? 0}
             </div>
@@ -415,7 +415,7 @@ export function AgentBehaviorAuditPanel({
               {stats?.remediatedFindingsCount ?? 0}
             </div>
             <div className="text-xs text-muted-ink">
-              Wyzwalacz: {stats?.lastScanTrigger ?? 'periodic_daemon'}
+              {__t('wyzwalacz-1z3pp3')}{' '}{stats?.lastScanTrigger ?? 'periodic_daemon'}
             </div>
           </div>
         </div>
@@ -481,7 +481,7 @@ export function AgentBehaviorAuditPanel({
                     </div>
                   </div>
                   <div className="p-2 rounded bg-surface border border-line/80">
-                    <div className="text-micro text-muted-ink">Prompt</div>
+                    <div className="text-micro text-muted-ink">{__t('prompt-lmzxp7')}</div>
                     <div className="text-xs font-bold font-mono text-accent">
                       {card.promptComplianceScorePct}%
                     </div>
@@ -498,7 +498,7 @@ export function AgentBehaviorAuditPanel({
                   <span>{__t('grupy-narzedzi-suq5nd')}{' '}{card.mountedToolGroups.length}</span>
                   <span>
                     {__t('ryzyko-h-c-z0ocmd')}{' '}{card.highRiskToolsMountedCount} •{' '}
-                    {card.lethalTrifectaProtected ? 'Trifecta Gated' : 'Trifecta EXPOSED'}
+                    {card.lethalTrifectaProtected ? __t('trifecta-gated-g8s7ra') : __t('trifecta-exposed-925nwn')}
                   </span>
                 </div>
               </button>
@@ -525,7 +525,7 @@ export function AgentBehaviorAuditPanel({
                   { id: 'all', label: __t('wszystkie-otwarte-zwy47k') },
                   { id: 'active_agent_prompt', label: __t('prompty-agentow-lga0fl') },
                   { id: 'tool_permission_boundary', label: __t('uprawnienia-narzedzi-if33m7') },
-                  { id: 'remediated', label: 'Zremediowane' },
+                  { id: 'remediated', label: __t('zremediowane-cf85in') },
                 ] as const
               ).map((tab) => (
                 <button
@@ -581,8 +581,7 @@ export function AgentBehaviorAuditPanel({
                           {finding.dimension === 'active_agent_prompt' ? (
                             <>
                               <FileCode2 className="w-3 h-3 text-accent" />
-                              Prompt
-                            </>
+                              {__t('prompt-lmzxp7')}{' '}</>
                           ) : (
                             <>
                               <KeyRound className="w-3 h-3 text-warn" />

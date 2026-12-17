@@ -201,8 +201,8 @@ export function D3BatchDag({ tasks, selectedKey, onSelectTask, height = 340 }: D
         <button
           type="button"
           onClick={() => handleZoomBy(0.82)}
-          title="Pomniejsz DAG"
-          aria-label="Pomniejsz DAG"
+          title={__t('pomniejsz-dag-pjirwc')}
+          aria-label={__t('pomniejsz-dag-pjirwc')}
           className="rounded p-1 text-ink hover:bg-raised cursor-pointer"
         >
           <ZoomOut className="h-3.5 w-3.5" />

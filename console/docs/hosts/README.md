@@ -57,12 +57,21 @@ Clients that support OAuth discovery connect without pasting a token:
 1. The client reads `/.well-known/oauth-protected-resource` (`resource` =
    `https://mcp.zielu.uk/mcp`, `authorization_servers` = the console origin) and
    `/.well-known/oauth-authorization-server` (real `authorization_endpoint`,
-   `token_endpoint`, `registration_endpoint`, `scopes_supported`
-   `mcp:call`, `mcp:write`, `admin`, PKCE `S256` only).
-2. The client registers itself at `POST /oauth/register` (RFC 7591 public client,
-   no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and are
-   matched exactly; registration is capped by `AGENT_ENV_OAUTH_MAX_CLIENTS`,
-   default 50, and rate-limited to 10 per 15 minutes per IP).
+   `token_endpoint`, `registration_endpoint`, `client_id_metadata_document_supported`,
+   `scopes_supported` `mcp:call`, `mcp:write`, `admin`, PKCE `S256` only).
+2. The client identifies itself in one of two ways. With **CIMD** it sends an
+   HTTPS URL as `client_id`; the console fetches that JSON metadata document
+   (HTTPS only, no redirects, private/metadata addresses blocked, timeout and
+   5 KiB limit), validates `client_id`, `client_name`, `redirect_uris` (HTTPS
+   or HTTP loopback), `grant_types`/`response_types` and
+   `token_endpoint_auth_method: none`, and caches it (5 min TTL, 100 entries).
+   With **DCR** it registers itself at `POST /oauth/register` (RFC 7591 public
+   client, no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and
+   are matched exactly; registration is capped by `AGENT_ENV_OAUTH_MAX_CLIENTS`,
+   default 50, and rate-limited to 10 per 15 minutes per IP). DCR stays as the
+   fallback when a client does not support CIMD. The kill switch
+   `AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD and sets
+   `client_id_metadata_document_supported: false`; DCR still works.
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
    `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.

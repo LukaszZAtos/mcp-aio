@@ -10,8 +10,9 @@ import { entryFor, importSkillEntry } from '../sources/import.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 import { TOOL_GROUPS } from './env.js'
-import { searchToolCatalog, type SearchableTool } from './tool-search.js'
+import { searchToolCatalog, usageQueryClass, type SearchableTool } from './tool-search.js'
 
 export interface RegisteredToolCatalogEntry {
   name: string
@@ -34,6 +35,9 @@ export function registerSourceTools(
   extra?: {
     bridge?: McpBridgeService
     getToolCatalog?: () => RegisteredToolCatalogEntry[]
+    /** R54: local usage counters, ranking bonus and gateway auto-pinning. */
+    usage?: UsageLearningStore
+    autoPin?: boolean
   },
 ): void {
   server.registerTool(
@@ -322,10 +326,18 @@ export function registerSourceTools(
         }
       }
 
+      const usage = extra?.usage
+      const ranking = usage?.rankingProvider({ pin: extra?.autoPin === true })
       const result = searchToolCatalog(entries, {
         query: args.query,
         group: groupFilter,
         limit: args.limit,
+        usage: ranking,
+      })
+      usage?.recordSearch({
+        query: args.query,
+        classKey: usageQueryClass(args.query),
+        matches: result.matches.map((match) => match.name),
       })
       return okJson(result)
     },

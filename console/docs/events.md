@@ -1,0 +1,383 @@
+# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI)
+
+R89 closes gap L2 from the round 11 research
+(`docs/research/round11-2026-12.md`): the server records lightweight events and
+an agent can resume from a cursor instead of polling a status tool in a loop.
+The contract follows the MCP Events extension (SEP-3415,
+`io.modelcontextprotocol/events`).
+
+## Discovery and methods
+
+`server/discover`, `/server-card` and `initialize` advertise
+`io.modelcontextprotocol/events`. The extension adds three core MCP methods,
+plus three opt-in webhook methods, never tools: the tool catalogue stays at 378 tools in 52 groups, gateway five tools
+and 2,443 measured schema tokens, and the `tools/list` snapshot is unchanged.
+The methods require the 2026-07-28 revision. While webhooks are disabled the
+extension capability carries `delivery: ["poll", "stream"]` and
+`methods: ["events/list", "events/poll", "events/stream"]`; with
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` they add `"webhook"` and
+`"events/subscribe"`, `"events/unsubscribe"`, `"events/subscriptions"`,
+`"events/deliveries"`, `"events/replay"`. The
+capability and `/server-card` are generated from the same function.
+
+`events/list` lists the event **types** (the SEP-3415 contract):
+`{ cursor?, limit? }` returns `resultType: "complete"`, `events[]` and
+`nextCursor` for pagination. Every type has `name`, `title`, `description`,
+`delivery`, `inputSchema` (the subscription arguments) and `payloadSchema`.
+The result also carries `deliveryModes: ["poll", "stream"]`, `bufferTtlMs`
+and `maxEvents` (the buffer entry cap). Every type advertises
+`delivery: ["poll", "stream"]`.
+
+`events/poll` returns the event **occurrences** for one type:
+`{ name, arguments?, cursor?, maxEvents?, since? }` returns:
+
+```json
+{
+  "resultType": "complete",
+  "events": [
+    {
+      "eventId": "evt_…",
+      "name": "feedback.created",
+      "timestamp": "2026-12-17T03:00:00.000Z",
+      "description": "New feedback report fb_… of type bug about fs_read.",
+      "data": { "feedbackId": "fb_…", "feedbackType": "bug", "tool": "fs_read" },
+      "cursor": "eyJ2IjoxLCJzZXEiOjEyfQ"
+    }
+  ],
+  "cursor": "…",
+  "hasMore": false,
+  "truncated": false,
+  "nextPollMs": 5000
+}
+```
+
+- `name` is the type filter: one event type per poll, as in SEP-3415.
+- `cursor: null` (or omitted without `since`) starts from now: no old events
+  are returned and the fresh cursor is safe to save. `cursor` from the last
+  result resumes without a gap; every event repeats its `cursor`.
+- `since` (ISO 8601) replays the retained buffer from that time. With `since`
+  the poll works without a saved cursor; with both, both filters apply.
+- `arguments` applies the type's filters: `type` and `tool` for
+  `feedback.created`; `tool` and `status` for `task.finished`; `tool` for
+  artifacts; `path` and `scope` for `file.changed`.
+- `maxEvents` (default 20, at most 100) paginates. `hasMore: true` means poll
+  again immediately with the returned cursor (`nextPollMs: 0`).
+- `truncated: true` means the saved cursor is older than the retained buffer
+  window: some events were skipped. It is a normal result, not an error.
+- An unknown type or a malformed cursor/since answers `-32602` with a hint.
+- The HTTP request sets `Mcp-Name` to `name`, as SEP-3415 asks for `events/poll`.
+
+## Push stream (`events/stream`, R92)
+
+`events/stream` keeps one subscription open for one event type and pushes
+notifications over the request's Streamable HTTP SSE response (or stdio
+notifications where the transport supports them). It uses the same event
+types, redaction, forbidden keys, token isolation and durable buffer as
+`events/poll`.
+
+Request params: `{ name, arguments?, cursor?, since?, maxAgeMs?, heartbeatMs? }`.
+The HTTP request sets `Mcp-Name` to `name`, `Mcp-Method: events/stream` and
+`Accept: application/json, text/event-stream`. `Last-Event-ID` is accepted as
+a cursor when `cursor` is omitted or `null`.
+
+Frames (JSON-RPC notifications on the SSE `data:` lines):
+
+- `notifications/events/active` — first frame: `{ cursor, truncated,
+  heartbeatMs, _meta: { "io.modelcontextprotocol/subscriptionId": "sub_…" } }`.
+- `notifications/events/event` — one occurrence, same fields as in
+  `events/poll` (`eventId`, `name`, `timestamp`, `description`, `data`,
+  `cursor`) plus the subscription `_meta`.
+- `notifications/events/heartbeat` — `{ cursor, _meta }` every `heartbeatMs`
+  (default 15 s, `AGENT_ENV_EVENTS_HEARTBEAT_MS`; params 50 ms–60 s).
+- `notifications/events/end` — `{ reason: "ttl", cursor, _meta }` when the
+  stream reaches `maxAgeMs` (default 5 min, `AGENT_ENV_EVENTS_STREAM_TTL_MS`;
+  params 100 ms–1 h), then the request returns `resultType: "complete"` and
+  the SSE stream closes.
+
+Resume rules:
+
+- `cursor` (or `Last-Event-ID`) replays the retained backlog after that cursor
+  first, then follows live events. `truncated: true` in `active` means the
+  cursor was older than the retained window.
+- No cursor and no `since` starts from now, like `events/poll` with
+  `cursor: null`. `since` replays from that ISO 8601 time.
+- `arguments` applies the same type filters as `events/poll` (`type`/`tool`
+  for feedback, `tool`/`status` for tasks, `tool` for artifacts, `path`/`scope`
+  for `file.changed`). A `file.changed` stream stores a baseline on start and
+  records live changes while it is open; content never enters the event.
+- Disconnecting the client aborts the request, closes the subscription and
+  releases its slot. Each token may hold 3 concurrent streams
+  (`AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN`), with 50 total
+  (`AGENT_ENV_EVENTS_MAX_STREAMS`); over the limit answers `-32000` with a
+  hint to close a stream or use `events/poll`.
+- A client that does not open a stream keeps using `events/poll` unchanged.
+
+## Webhook delivery (`events/subscribe`, R94)
+
+Webhook delivery is **off by default**. Set `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
+to enable it; without the switch `events/subscribe`, `events/unsubscribe` and
+`events/subscriptions` answer `-32000` with a hint, and neither `events/list`
+nor the capability/card advertises `webhook`.
+
+Methods:
+
+- `events/subscribe { name, url, arguments?, ttlMs?, verify? }` creates a
+  subscription for one event type and returns
+  `{ subscription: { id, name, url, arguments, createdAt, expiresAt, status,
+  lastAttemptAt, lastDeliveredAt, lastStatus, lastError }, secret }`. `secret`
+  (`whsec_…`) is shown **once**; only an opaque digest/key is stored in
+  `webhooks.json` (in the events directory), and later `events/subscriptions` / `unsubscribe`
+  never return it. `ttlMs` is 100 ms–7 days (default 24 h,
+  `AGENT_ENV_EVENTS_WEBHOOK_TTL_MS`); `verify: true` first sends a Standard
+  Webhooks verification challenge (`{ "type": "webhook.verification",
+  "challenge": "…" }`) and requires a 2xx answer. `file.changed` needs
+  `arguments: { path, scope }` like polling.
+- `events/subscriptions {}` lists subscriptions owned by the caller; the
+  operator (admin token) sees all. Expired subscriptions and subscriptions of
+  expired or revoked tokens are removed automatically.
+- `events/unsubscribe { id }` removes one subscription (own, or any for the
+  operator).
+
+Signing follows Standard Webhooks:
+
+- Headers: `webhook-id` (`msg_<subscriptionId>_<seq>`, stable across retries),
+  `webhook-timestamp` (Unix seconds), `webhook-signature` (`v1,<base64>`), plus
+  `webhook-attempt` and `content-type: application/json`.
+- Signature: `v1,` + base64 of `HMAC-SHA256(key, "<webhook-id>.<timestamp>.<body>")`,
+  where `key` is the 32-byte key decoded from the one-time `whsec_…` secret.
+- Body: `{ id, type, timestamp, description, data, cursor, subscriptionId }` —
+  the same light event, redacted, with no message, file/artifact content or
+  secrets. `type` is the event type and `arguments` filters it as in poll.
+
+Delivery, retry and SSRF:
+
+- One queue per subscription, sequential delivery. The cursor advances after a
+  successful 2xx or after the final failed attempt; retries use exponential
+  backoff from `AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS` (default 500 ms, capped at
+  10 s) up to `AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS` (default 5). Timeouts use
+  `AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS` (default 5 s).
+- Body size is capped at `AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES` (16 KiB) and
+  the response body at `AGENT_ENV_EVENTS_WEBHOOK_MAX_RESPONSE_BYTES` (64 KiB).
+- Only `https://` URLs are accepted; plain `http://` is refused unless the
+  test-only switch `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` is set. Credentials
+  in URLs are refused.
+- Before **every** attempt the host is checked and resolved; private, loopback,
+  link-local, multicast, reserved and cloud-metadata addresses (`127.0.0.0/8`,
+  `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `100.64/10`, `::1`,
+  `fc00::/7`, `fe80::/10`, `::ffff:127.0.0.1`, `metadata.google.internal`,
+  `169.254.169.254`, …) are refused and the connection is pinned to the
+  validated address. The test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`
+  switch allows loopback for local tests; never set it in production.
+- Redirects are never followed: a 3xx answer fails the attempt. The test
+  receiver in the suite runs on loopback with both test switches; all other
+  tests run with the webhook disabled or the URL gates active.
+- Limits: `AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN` (default 5) and
+  `AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL` (default 50). The store is
+  `$AGENT_ENV_HOME/events/webhooks.json`, atomic under the events lock and
+  capped at 256 KiB. The background worker is stopped with the app; no timer
+  remains after shutdown.
+
+### Delivery log (`events/deliveries`, R97)
+
+Every webhook delivery attempt is logged as one light record: `id`, `seq`,
+`subscriptionId`, `eventId`, `eventSeq`, `webhookId`, `attempt`, `replay`,
+`timestamp`, `durationMs`, `outcome` (`delivered`, `http_error`,
+`network_error`, `timeout`, `ssrf_blocked`, `redirect_refused`,
+`response_too_large`, `request_too_large`), `httpStatus` and `error`. The log
+never stores the event body or data, the endpoint URL, the secret or request
+headers; `ownerId` is kept only for isolation and is not returned.
+
+- Store: `webhook-deliveries.json` (in the events directory), atomic under the
+  events lock. TTL is the event buffer TTL (`AGENT_ENV_EVENTS_TTL_MS`, 24 h)
+  and the entry cap is the event buffer cap (`AGENT_ENV_EVENTS_MAX_ENTRIES`,
+  500).
+- `events/deliveries { subscriptionId?, cursor?, limit?, outcome? }` returns
+  `{ resultType: "complete", deliveries, summary, cursor, hasMore, truncated }`.
+  `cursor` is opaque (omit it to start from the oldest retained attempt);
+  `limit` is 1–100 (default 50); `outcome` filters by result, with `delivered`
+  and `failed` aliases (`result` is accepted as the older alias). The
+  subscription must belong to the caller; the operator sees all. A removed
+  subscription keeps its log until the log TTL, and only its owner or the
+  operator can read it.
+- `summary` is computed from the same filtered set as the query
+  (`subscriptionId`, `outcome`, and the `cursor` range), before `limit`
+  pagination: `{ attempts, delivered, failed, byResult }`. `byResult` maps
+  every outcome present in the set to its count. Empty matches give
+  `{ attempts: 0, delivered: 0, failed: 0, byResult: {} }`; replay attempts
+  and TTL pruning use the same log, and another token never sees a foreign
+  subscription's summary.
+- The method is disabled with the rest of webhooks and answers `-32000` with
+  a hint.
+
+### Replay (`events/replay`, R97)
+
+`events/replay { subscriptionId, webhookId?, cursor?, limit? }` resends the
+event behind one original `webhook-id` from the delivery log, or a range of
+events after an event cursor (up to 10 per call, same type/filter as the
+subscription). Only the subscription owner or the operator can replay. Each
+replay uses a new `webhook-id` (`msg_replay_…`) and a fresh Standard Webhooks
+signature, the same light body, and the same retry, timeout, SSRF and
+per-subscription queue limits as normal delivery. The subscription event
+cursor is not changed. Each attempt is logged with `replay: true` and the new
+`webhook-id`. The per-token rate limit is
+`AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE` (default 10 events per minute);
+over the limit answers `-32000`. Replay is disabled with the rest of webhooks.
+
+### `notifications/events/list_changed` (R97)
+
+Open `events/stream` subscriptions (SSE or stdio) receive
+`notifications/events/list_changed` for the **same token** when a webhook
+subscription is created (`reason: "created"`), expires by TTL
+(`reason: "expired"`) or is removed (`reason: "deleted"`). The frame has the
+same shape as the other event notifications:
+`{ reason, subscriptionId, name, cursor, _meta: { "io.modelcontextprotocol/subscriptionId": "sub_…" } }`.
+It carries no event body, URL or secret. Another token's stream never receives
+it. The notification needs the webhook switch only for the subscription
+change itself; streams keep working when webhooks are disabled.
+
+### Local CLI (R100)
+
+`agent-env-mcp events deliveries` (console stdio CLI:
+`npx tsx agent-env-mcp-server/src/index.ts events deliveries ...`) reads the
+same log and applies the same filters as `events/deliveries`:
+
+```
+events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>]
+                  [--limit <n>] [--cursor <cursor>]
+```
+
+Flags: `--subscriptionId` (aliases `--subscription-id`, `--subscription`) is
+optional; `--outcome` (alias `--result`) is optional; `--limit` is 1–100;
+`--cursor` continues a page. It prints the same JSON shape as the MCP method
+(`resultType: "complete"`, `deliveries`, `summary`, `cursor`, `hasMore`,
+`truncated`). The CLI reads `AGENT_ENV_HOME` (same as the store) and honours
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`; without the switch it exits non-zero
+with the same hint. No event content, URL, secret or headers are stored or
+printed.
+
+## Event types and real sources
+
+Every type is fed by an existing server mechanism. No source is invented, and
+nothing changes Tasks or the automation scheduler.
+
+| Type | Source in the server | Data (triage only) |
+| --- | --- | --- |
+| `feedback.created` | `submit_feedback` accepted a report | `feedbackId`, `feedbackType`, optional `tool` |
+| `task.finished` | a durable task reaches `completed`, `failed` or `cancelled` (including recovery after restart) | `taskId`, `tool`, `status` |
+| `artifact.created` | a new artifact is stored by R86 large-result handling | `artifactId`, `tool`, `totalBytes` |
+| `artifact.deleted` | `artifact_delete` removes an artifact | `artifactId` |
+| `file.changed` | a watched workspace or sandbox file changes between two polls with the same `path` and `scope`; `created`, `modified` or `deleted` | `path`, `scope`, `change`, `sizeBytes`, `sha256Prefix` |
+| `skill.promoted` | the skill gate promotes a skill | `slug` |
+
+`file.changed` needs no new tool: poll it with `arguments: { path, scope }`.
+The first poll (`cursor: null`) stores a hash baseline per token and returns no
+event; a later poll compares the current file and records one event when the
+file exists, changed or disappeared. The file content never enters the event;
+read it with `fs_read`. A path outside the workspace or sandbox and a symlink
+are refused. The baseline is keyed by token, so two tokens watch independently.
+
+Events are lightweight by design:
+
+- No secret and no free-form text: every string passes the audit redactor and
+  is shortened; forbidden keys (`message`, `intent`, `content`, `text`,
+  `secret`, `token`) are dropped from event data. The feedback message and
+  intent never enter an event; the full report stays in `feedback.jsonl` and
+  the existing feedback view/API. Artifact and file content never enter an
+  event; read the full object with `resources/read`, `artifact_read`, `fs_read`
+  or `tasks/get`.
+- `description` is generated from the type and the safe data fields only.
+- Event payloads are untrusted data, like tool results.
+
+## Buffer, TTL and isolation
+
+- Store: `$AGENT_ENV_HOME/events/events.json` (events and monotonic sequence)
+  and `watches.json` (file baselines), written atomically under a lock.
+- Buffer TTL: 24 h default, `AGENT_ENV_EVENTS_TTL_MS`. Entry cap: 500,
+  `AGENT_ENV_EVENTS_MAX_ENTRIES`. Byte cap: 512 KiB,
+  `AGENT_ENV_EVENTS_MAX_BYTES`. Expired events are pruned on every operation;
+  the oldest are trimmed first. Sequence numbers keep rising, so an old cursor
+  is detected and answers `truncated: true`.
+- Ownership: each event records the caller token id (`ownerId`). A token sees
+  its own events and shared system events (`ownerId: null`, e.g.
+  `skill.promoted`); the operator (admin token) sees all. Another token never
+  receives a private event in `events/poll`, even with a saved cursor or
+  `since`. File baselines are per token too.
+- `feedback.created` and artifact events belong to the token that made them;
+  a task event belongs to the task's token (`tokenId`), or is shared when the
+  task has no token.
+
+## Delivery modes
+
+SEP-3415 defines three delivery modes: poll (`events/poll`), push
+(`events/stream`) and webhook (`events/subscribe`). R89 implemented poll and
+R92 adds push; R94 adds opt-in webhook. Every type advertises
+`delivery: ["poll", "stream"]`, plus `"webhook"` only while the webhook
+switch is on.
+
+- **Poll is complete**: durable buffer, cursor across restarts, `since`,
+  pagination, `hasMore`, `truncated`, `nextPollMs`, filters and token
+  isolation.
+- **Push is live**: SSE/stdio notifications, backlog replay from cursor or
+  `Last-Event-ID`, heartbeat, TTL end, per-token stream limit and cleanup on
+  disconnect.
+- **Webhook is opt-in** (R94): `events/subscribe` signs deliveries with
+  Standard Webhooks, retries with backoff, validates the URL and DNS before
+  every attempt and refuses private/loopback/link-local/metadata targets and
+  redirects. It is off by default: without
+  `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` the webhook methods answer `-32000`
+  with a hint and no `delivery` list includes `webhook`.
+- There is no double delivery to a client that waits on `tasks/get`: an event
+  is triage only; the full task result still comes from `tasks/get`.
+
+## Tests
+
+`console/tests/events-extension.test.ts` checks:
+
+- `server/discover` and `/server-card` advertise the extension; gateway five
+  tools, full 378 tools, no `events/*` in `tools/list`;
+- `events/list` returns the six types with schemas, `delivery: ["poll", "stream"]`
+  and paginated pages; the extension capability and `/server-card` advertise
+  both delivery modes and `events/stream`;
+- `feedback.created` from a real `submit_feedback` call: event fields, type
+  filter, `since`, cursor and pagination; the message and secret never appear;
+- `artifact.created` and `artifact.deleted` from real R86 store operations;
+- `task.finished` from a real task completion;
+- `file.changed` from a modified watched file: baseline, change, no duplicate,
+  no file content, path escape refused;
+- `skill.promoted` from a real skill-gate promotion;
+- isolation between two tokens for feedback, artifact and file watches, and
+  shared system events in the store;
+- `events/stream`: live event after a real source call, `arguments` type
+  filter, no message/secret/content in frames, token isolation, resume from
+  `cursor` and from `Last-Event-ID` (backlog then live), heartbeat, TTL
+  `notifications/events/end` and stream close, per-token limit and cleanup
+  after disconnect, `file.changed` live change, and `events/poll` still works;
+- `events/subscribe`: disabled by default with a clear error and no `webhook`
+  delivery; one-time secret not stored in plaintext; verified Standard
+  Webhooks signature at a local receiver; `arguments` type filter; no message
+  or secret in the body; retry after a 500 with attempt 2 and a valid
+  signature; verification challenge; redirect refused and target host not
+  contacted; `http`, localhost, private, link-local, metadata and IPv6 loopback
+  URLs refused; per-token limit, TTL expiry, token isolation, subscription
+  removal on token revoke, owner-scoped unsubscribe, and operator visibility;
+  `isPrivateAddress` unit checks; no new tools (378/52);
+- R97: delivery log without body/URL/secret/headers, cursor, limit, result
+  filter, foreign-token isolation, TTL expiry and entry cap; replay by
+  `webhook-id` and by cursor with a new `webhook-id` and a receiver-verified
+  signature, replay log entries, rate limit and isolation; disabled-method
+  errors; `notifications/events/list_changed` for created, expired and deleted
+  on the owning token's stream only, without URL or secret;
+- R100: delivery `summary` from the same filtered set (no filters, filtered
+  outcome, after replay, empty filters, token isolation, operator, TTL) and
+  the `events deliveries` CLI with `--outcome`/`--subscriptionId`/`--limit`
+  matching the MCP result and summary;
+- store unit checks: TTL, entry cap, truncation cursor, redaction and dropped
+  forbidden fields. The test removes its temporary home and unit directory.
+
+No browser or long-running server is left behind by the test.
+
+## What stays for later
+
+- `notifications/events/list_changed` for the event type catalogue if it
+  changes (R97 covers webhook subscription changes).
+- More sources only when their store exists and can emit a safe triage record.

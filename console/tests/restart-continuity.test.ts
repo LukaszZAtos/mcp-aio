@@ -260,7 +260,12 @@ async function main(): Promise<void> {
   const second = await openServer(home, sessionB, agentB)
   try {
     const snapshotAfter = await second.readResume()
-    assert.deepEqual(snapshotAfter, snapshotBefore, 'resume snapshot is identical after the restart')
+    const { _untrustedContent: beforeMarker, ...beforeData } = snapshotBefore
+    const { _untrustedContent: afterMarker, ...afterData } = snapshotAfter
+    assert.deepEqual(afterData, beforeData, 'resume snapshot is identical after the restart')
+    assert.equal(afterMarker?.dataOnly, true, 'resume resource crosses the untrusted boundary')
+    assert.equal(afterMarker?.source, 'resource:resume')
+    assert.equal(afterMarker?.hash, beforeMarker?.hash, 'resume content hash is stable across restart')
 
     const taskListAfter = await second.call('task_list', { detail: 'full' })
     assert.equal(taskListAfter.count, 1, 'restart keeps one task, no duplicate')

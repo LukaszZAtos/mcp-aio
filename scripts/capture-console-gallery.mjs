@@ -5,7 +5,22 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG). That is 144 captures and 288 WebP files at 640 and 1280 pixels.
+  PNG).   It also captures the five new views (quality, learning, search,
+  feedback and discovery) in the default phosphor theme and all six languages.
+  That is 174 captures and 348 WebP files at 640 and 1280 pixels. The discovery
+  captures open the real ?view=discovery route from GET /api/discovery and check
+  the card name, card version 0.1.72, catalog specVersion 0.9, remotes, Skills/Tasks/Events
+  extensions, feedback media type, ETag/304/406 probes and the raw JSON copy
+  control. WebP quality is 32 so the 29-shot lazy set stays under 1.8 MB per
+  language after adding the discovery pair. The temporary AGENT_ENV_HOME holds
+  a usage-learning.json seed with transitions, hint statistics and failure
+  counters so the learning route shows the next-tool hint and failed-calls
+  sections from the real server API; those captures scroll to the live section
+  so both sections are visible in the 1440x900 viewport. The search captures
+  fill the query field with a localized example and wait for real scored hits
+  from the live tool catalog. The feedback captures seed feedback.jsonl in the
+  temporary home, open the real ?view=feedback route from GET /api/feedback and
+  apply the type=bug and range=week filters through the UI.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -45,10 +60,20 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const VIEWPORT = { width: 1440, height: 900 }
 const DEVICE_SCALE = 2
 const WIDTHS = [640, 1280]
-const WEBP_QUALITY = 45
+const WEBP_QUALITY = 32
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
+const NEW_VIEW_THEME = 'phosphor'
+const NEW_VIEW_QUERIES = {
+  pl: 'zapisz notatkę w pamięci',
+  en: 'save a note in memory',
+  de: 'eine Notiz im Gedächtnis speichern',
+  es: 'guarda una nota en la memoria',
+  fr: 'enregistrer une note en mémoire',
+  uk: 'зберегти нотатку в памʼяті',
+}
 
 const THEME_NAMES = {
   pl: {
@@ -118,31 +143,61 @@ const ROUTE_ALT = {
     overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
     costs: 'widok Kosztów z budżetami tokenów, tabelą najdroższych narzędzi i podziałem kosztów według profilu',
     audit: 'widok Dziennika z filtrami wywołań i tabelą wywołań narzędzi z czasem, sesją i wynikiem',
+    quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą',
+    learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
+    search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
+    feedback: 'widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback',
+    discovery: 'widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
     costs: 'the Costs view with token budgets, the most expensive tools table and cost by profile',
     audit: 'the Audit log view with call filters and a table of tool calls with time, session and result',
+    quality: 'the Tool search quality view with the first-run chart through control12, the blind baseline vs after-fix panel, the measurement sets table, the tuning sets group and the combined row',
+    learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
+    search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
+    feedback: 'the Agent feedback view with type, tool and time-range filters, an active type filter and counters from GET /api/feedback',
+    discovery: 'the Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
     costs: 'die Kostenansicht mit Token-Budgets, der Tabelle der teuersten Werkzeuge und der Kostenverteilung nach Profil',
     audit: 'die Protokollansicht mit Aufruf-Filtern und einer Tabelle der Werkzeugaufrufe mit Zeit, Sitzung und Ergebnis',
+    quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe bis control12, der Ansicht Baseline vs. nach Korrekturen, der Tabelle der Messsätze, der Tuning-Gruppe und der Summenzeile',
+    learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
+    search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
+    feedback: 'die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback',
+    discovery: 'die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
     costs: 'la vista Costes con presupuestos de tokens, la tabla de herramientas más caras y el coste por perfil',
     audit: 'la vista Registro con filtros de llamadas y una tabla de llamadas a herramientas con hora, sesión y resultado',
+    quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada',
+    learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
+    search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
+    feedback: 'la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback',
+    discovery: 'la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
     costs: 'la vue Coûts avec les budgets de tokens, le tableau des outils les plus coûteux et le coût par profil',
     audit: 'la vue Journal avec les filtres d’appels et un tableau des appels d’outils avec heure, session et résultat',
+    quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions jusqu’à control12, le panneau base à l’aveugle vs après corrections, le tableau des jeux de mesure, le groupe de réglage et la ligne combinée',
+    learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
+    search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
+    feedback: 'la vue Retours des agents avec filtres de type, d’outil et de période, un filtre de type actif et les compteurs de GET /api/feedback',
+    discovery: 'la vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
     costs: 'вигляд «Витрати» з бюджетами токенів, таблицею найдорожчих інструментів і розподілом витрат за профілем',
     audit: 'вигляд «Журнал» з фільтрами викликів і таблицею викликів інструментів із часом, сесією та результатом',
+    quality: 'вигляд «Якість пошуку інструментів» з графіком перших прогонів до control12, панеллю сліпої бази проти результату після виправлень, таблицею наборів вимірювання, групою налаштування й підсумковим рядком',
+    learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
+    search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
+    feedback: 'вигляд «Відгуки агентів» із фільтрами типу, інструмента й діапазону часу, активним фільтром типу та лічильниками з GET /api/feedback',
+    discovery: 'вигляд «Картка сервера й каталог» із реального GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, версія картки 0.1.72, specVersion каталогу 0.9, remotes, розширення Навички, Завдання й Події, тип медіа точки відгуків application/json, перевірки ETag/304/406 і сирий JSON із копіюванням',
   },
 }
 
@@ -159,7 +214,16 @@ const altText = (lang, theme, route, version) => {
   throw new Error(`No alt template for language ${lang}`)
 }
 
-const NAV_KEYS = ['navShort.overview', 'navShort.costs', 'navShort.audit']
+const NAV_KEYS = [
+  'navShort.overview',
+  'navShort.costs',
+  'navShort.audit',
+  'navShort.quality',
+  'navShort.learning',
+  'navShort.search',
+  'navShort.feedback',
+  'navShort.discovery',
+]
 const ROUTE_UI = {
   overview: {
     heading: 'tools.groups.title',
@@ -185,13 +249,93 @@ const ROUTE_UI = {
       'audit.table.result',
     ],
   },
+  quality: {
+    heading: 'quality.title',
+    columns: [
+      'quality.table.set',
+      'quality.table.queries',
+      'quality.table.firstTop1',
+      'quality.table.afterFix',
+    ],
+  },
+  learning: {
+    heading: 'learning.title',
+    columns: [
+      'learning.table.set',
+      'learning.table.role',
+      'learning.table.before',
+      'learning.table.after',
+      'learning.table.delta',
+    ],
+    liveTool: 'memory_get',
+    sections: ['learning.transitions.title', 'learning.failures.title'],
+  },
+  search: {
+    heading: 'search.title',
+    columns: [],
+    field: 'search.form.queryLabel',
+    query: NEW_VIEW_QUERIES,
+    expectTool: 'memory_set',
+  },
+  feedback: {
+    heading: 'feedback.title',
+    columns: [],
+    labels: [
+      'feedback.filters.title',
+      'feedback.filters.type',
+      'feedback.filters.allTypes',
+      'feedback.filters.range',
+      'feedback.filters.clear',
+      'feedback.type.bug',
+      'feedback.list.title',
+      'feedback.summary.shown',
+    ],
+    filter: { type: 'bug', range: 'week' },
+    expectFiltered: 3,
+  },
+  discovery: {
+    heading: 'discovery.title',
+    columns: [],
+    labels: [
+      'discovery.overview.title',
+      'discovery.remotes.title',
+      'discovery.extensions.title',
+      'discovery.probes.title',
+      'discovery.raw.title',
+      'discovery.raw.copy',
+    ],
+    expect: {
+      serverInfo: 'io.github.LukaszZAtos/agent-env',
+      catalogSpecVersion: '0.9',
+      feedbackMediaType: 'application/json',
+      remoteType: 'streamable-http',
+      extensionIds: [
+        'io.modelcontextprotocol/skills',
+        'io.modelcontextprotocol/tasks',
+        'io.modelcontextprotocol/events',
+      ],
+      probePaths: ['/server-card', '/.well-known/ai-catalog.json', '/.well-known/agent-feedback'],
+    },
+  },
 }
+const DISCOVERY_EXTENSION_KEYS = [
+  'discovery.extension.skills',
+  'discovery.extension.tasks',
+  'discovery.extension.events',
+]
 const UI_CATALOG_KEYS = [
   ...NAV_KEYS,
-  ...Object.values(ROUTE_UI).flatMap((route) => [route.heading, ...route.columns]),
+  ...Object.values(ROUTE_UI).flatMap((route) => [
+    route.heading,
+    ...route.columns,
+    ...(route.sections ? route.sections : []),
+    ...(route.labels ? route.labels : []),
+    ...(route.field ? [route.field] : []),
+  ]),
+  'learning.live.loading',
 ]
 const THEME_NAME_KEYS = THEMES.map((id) => `theme.${id}.name`)
-const REQUIRED_CATALOG_KEYS = [...UI_CATALOG_KEYS, ...THEME_NAME_KEYS]
+const REQUIRED_CATALOG_KEYS = [...UI_CATALOG_KEYS, ...DISCOVERY_EXTENSION_KEYS, ...THEME_NAME_KEYS]
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -291,9 +435,13 @@ async function main() {
      catalogue, or with a missing navigation/heading/table key, is a hard error. */
   const catalogs = {}
   for (const lang of LANGS) catalogs[lang] = await readConsoleCatalog(lang)
+  /* A few valid translations have the same spelling as Polish (German "Typ");
+     only those exact key/language pairs may match the Polish catalogue. */
+  const SAME_AS_POLISH_OK = new Set(['de:feedback.filters.type'])
   for (const lang of LANGS) {
     if (lang === 'pl') continue
     for (const key of UI_CATALOG_KEYS) {
+      if (SAME_AS_POLISH_OK.has(`${lang}:${key}`)) continue
       if (catalogs[lang][key] === catalogs.pl[key]) {
         throw new Error(`console locale ${lang} still uses the Polish text for ${key}: ${catalogs[lang][key]}`)
       }
@@ -319,6 +467,81 @@ async function main() {
   const token = `gallery-${Math.random().toString(36).slice(2, 10)}`
   const home = join(tmpdir(), `console-gallery-${Date.now()}`)
   await mkdir(home, { recursive: true })
+  /* Seed local usage-learning state in the temporary home so the learning view
+     shows the R70 next-tool hint and R74 failed-calls sections from the real
+     server API in the captures. The file is removed with the temporary home
+     after the run. */
+  const seedAt = new Date()
+  const seedIso = seedAt.toISOString()
+  const seedOlder = new Date(seedAt.getTime() - 4 * 60_000).toISOString()
+  const seedLater = new Date(seedAt.getTime() - 2 * 60_000).toISOString()
+  const usageSeed = {
+    version: 1,
+    updatedAt: seedIso,
+    config: { rankingWeight: 0.15, decayHalfLifeMs: 7 * 24 * 3600_000, ttlMs: 30 * 24 * 3600_000, pinLimit: 5 },
+    tools: {
+      tool_search: { tool: 'tool_search', calls: 12, errors: 0, resultTokens: 5736, lastUsed: seedIso, usageWeight: 12, selectedWeight: 0, rejectedWeight: 0, weightUpdatedAt: seedIso },
+      memory_get: { tool: 'memory_get', calls: 8, errors: 1, resultTokens: 1200, lastUsed: seedLater, usageWeight: 8, selectedWeight: 6, rejectedWeight: 0, weightUpdatedAt: seedLater },
+      task_list: { tool: 'task_list', calls: 5, errors: 0, resultTokens: 650, lastUsed: seedOlder, usageWeight: 5, selectedWeight: 4, rejectedWeight: 0, weightUpdatedAt: seedOlder },
+    },
+    queries: {
+      'none:search+tools': { classKey: 'none:search+tools', queries: 12, zeroResults: 2, top1: 7, top3: 9, later: 1, none: 4, lastSeen: seedIso, toolWeights: {} },
+    },
+    pending: [],
+    zeroQueries: [
+      { query: 'find something unknown', classKey: 'none:search+tools', ts: seedIso },
+      { query: 'schedule a meeting on mars', classKey: 'none:search+tools', ts: seedLater },
+    ],
+    recentQueries: [],
+    transitions: {
+      'orchestrator_status->orchestrator_sync': { from: 'orchestrator_status', to: 'orchestrator_sync', count: 22, weight: 22, updatedAt: seedIso },
+      'orchestrator_sync->task_list': { from: 'orchestrator_sync', to: 'task_list', count: 18, weight: 18, updatedAt: seedIso },
+      'task_list->memory_get': { from: 'task_list', to: 'memory_get', count: 15, weight: 15, updatedAt: seedLater },
+    },
+    hintStats: { shown: 565, followed: 508, missed: 0, expired: 57, updatedAt: seedIso },
+    lastSuccess: null,
+    pendingHint: null,
+    callsTotal: 25,
+    queriesTotal: 12,
+    failureTotal: 120,
+    failureHintedTotal: 94,
+    failureByKind: {
+      unknown_tool: { count: 44, hinted: 36, lastSeen: seedIso },
+      invalid_arguments: { count: 36, hinted: 28, lastSeen: seedLater },
+      missing_field: { count: 22, hinted: 18, lastSeen: seedOlder },
+      wrong_type: { count: 18, hinted: 12, lastSeen: seedLater },
+    },
+    failureByTool: {
+      tool_dispatch: { count: 42, hinted: 36, lastSeen: seedIso },
+      tool_search: { count: 22, hinted: 20, lastSeen: seedLater },
+      task_create: { count: 12, hinted: 10, lastSeen: seedOlder },
+    },
+    failurePairs: {
+      'unknown_tool|tool_dispatch|': { kind: 'unknown_tool', tool: 'tool_dispatch', queryClass: null, count: 28, hinted: 26, lastSeen: seedIso },
+      'invalid_arguments|tool_search|task:list': { kind: 'invalid_arguments', tool: 'tool_search', queryClass: 'task:list', count: 22, hinted: 20, lastSeen: seedLater },
+      'missing_field|tool_dispatch|': { kind: 'missing_field', tool: 'tool_dispatch', queryClass: null, count: 14, hinted: 14, lastSeen: seedOlder },
+      'wrong_type|task_create|': { kind: 'wrong_type', tool: 'task_create', queryClass: null, count: 12, hinted: 10, lastSeen: seedLater },
+    },
+  }
+  await writeFile(join(home, 'usage-learning.json'), `${JSON.stringify(usageSeed, null, 2)}\n`)
+  /* Seed feedback.jsonl in the temporary home so ?view=feedback shows real
+     GET /api/feedback data. The type=bug + range=week filter in the capture
+     matches exactly three bug reports from the last seven days; one older bug
+     and four other report types stay outside that filter. */
+  const ago = (ms) => new Date(seedAt.getTime() - ms).toISOString()
+  const feedbackSeed = [
+    { id: 'fb_gallery_01', ts: ago(20 * 60_000), type: 'bug', message: 'tool_search ranked an unrelated calendar tool first for a memory question. The memory tool matched only after scrolling.', tool: 'tool_search', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
+    { id: 'fb_gallery_02', ts: ago(3 * 3600_000), type: 'bug', message: 'fs_read returned a cut file without a warning; the complete text should be kept or linked.', tool: 'fs_read', agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
+    { id: 'fb_gallery_03', ts: ago(2 * 24 * 3600_000), type: 'bug', message: 'code_mode_exec lost the last lines of stdout when the output was long.', tool: 'code_mode_exec', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
+    { id: 'fb_gallery_04', ts: ago(12 * 24 * 3600_000), type: 'bug', message: 'An older report outside the last seven days.', tool: 'http_request', agent: 'gallery-agent-b', sessionId: 'gallery-session-4' },
+    { id: 'fb_gallery_05', ts: ago(5 * 3600_000), type: 'missing_capability', message: 'Looking for a prompt-template library; no matching tool exists in the catalog.', tool: 'memory_get', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
+    { id: 'fb_gallery_06', ts: ago(1 * 24 * 3600_000), type: 'unclear_documentation', message: 'The digest mismatch error does not explain how to refresh the manifest.', tool: 'skills/get', agent: 'gallery-agent-c', sessionId: 'gallery-session-5' },
+    { id: 'fb_gallery_07', ts: ago(4 * 3600_000), type: 'unexpected_response', message: 'web_fetch returned HTML where the page title was expected.', tool: 'web_fetch', agent: 'gallery-agent-c', sessionId: 'gallery-session-6' },
+    { id: 'fb_gallery_08', ts: ago(6 * 3600_000), type: 'unhelpful_error', message: 'git_diff error message did not name the missing path argument.', tool: 'git_diff', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
+    { id: 'fb_gallery_09', ts: ago(8 * 3600_000), type: 'performance', message: 'browser_open took several seconds on a small static page.', tool: 'browser_open', agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
+    { id: 'fb_gallery_10', ts: ago(30 * 60_000), type: 'other', message: 'General note about the console layout on a narrow screen.', agent: 'gallery-agent-c', sessionId: 'gallery-session-6' },
+  ]
+  await writeFile(join(home, 'feedback.jsonl'), `${feedbackSeed.map((entry) => JSON.stringify(entry)).join('\n')}\n`)
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
 
@@ -357,7 +580,447 @@ async function main() {
 
     const capturedAt = new Date().toISOString()
     const shots = []
+    const newViews = []
     const pngOutputs = new Map()
+
+    async function selectTheme(catalog, theme) {
+      const themeLabel = catalog[`theme.${theme}.name`]
+      await page.locator('aside button[aria-haspopup="dialog"]').first().click()
+      const dialog = page.locator('[role="dialog"]')
+      await dialog.waitFor({ state: 'visible', timeout: 5000 })
+      const themeRadios = dialog.locator('[role="radiogroup"] button[role="radio"]:not([lang])')
+      const radioCount = await themeRadios.count()
+      let selectedTheme = false
+      for (let i = 0; i < radioCount; i++) {
+        const label = (await themeRadios.nth(i).locator('span').first().textContent())?.trim()
+        if (label === themeLabel) {
+          await themeRadios.nth(i).click()
+          selectedTheme = true
+          break
+        }
+      }
+      if (!selectedTheme) throw new Error(`theme option "${themeLabel}" is not in the console settings`)
+      await page.keyboard.press('Escape')
+      await page.waitForFunction((id) => document.documentElement.dataset.theme === id, theme, { timeout: 5000 })
+      const themeButtonText = await page.locator('aside button[aria-haspopup="dialog"]').first().textContent()
+      if (!themeButtonText?.includes(themeLabel)) {
+        throw new Error(`sidebar shows the wrong theme label: ${themeButtonText}`)
+      }
+    }
+
+    async function captureRoute(lang, catalog, theme, route, sink) {
+      const themeLabel = catalog[`theme.${theme}.name`]
+      const ui = ROUTE_UI[route]
+      const expectedHeading = catalog[ui.heading]
+      const expectedColumns = ui.columns.map((key) => catalog[key])
+      const expectedSections = (ui.sections ?? []).map((key) => catalog[key])
+      await page.locator(`[data-nav-id="${route}"]`).first().click()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForFunction(
+        ({ id, language, heading, columns }) => {
+          if (document.documentElement.lang !== language) return false
+          if (!document.querySelector(`[data-nav-id="${id}"][aria-current="page"]`)) return false
+          const main = document.querySelector('main')
+          if (!main) return false
+          const text = main.textContent || ''
+          if (!text.includes(heading)) return false
+          if (columns.length === 0) return true
+          const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
+          if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
+          return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
+        },
+        { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
+        { timeout: 30_000 },
+      )
+      if (route === 'quality') {
+        await page.waitForFunction(
+          () => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            return text.includes('control12') && /0[.,]583/.test(text) && /1[.,]000/.test(text)
+          },
+          { timeout: 30_000 },
+        )
+      }
+      if (route === 'feedback') {
+        const filter = ui.filter
+        const labels = Object.fromEntries(
+          ['feedback.filters.title', 'feedback.filters.clear', 'feedback.type.bug', 'feedback.list.title', 'feedback.summary.shown'].map(
+            (key) => [key, catalog[key]],
+          ),
+        )
+        const expectedShown = labels['feedback.summary.shown']
+          .replace('{shown}', String(ui.expectFiltered))
+          .replace('{total}', String(ui.expectFiltered))
+        await page.waitForFunction(
+          ({ filtersTitle, listTitle }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            const select = document.querySelector('#feedback-filter-type')
+            return Boolean(
+              select &&
+                text.includes(filtersTitle) &&
+                text.includes(listTitle) &&
+                document.querySelectorAll('main ol li').length > 0,
+            )
+          },
+          { filtersTitle: labels['feedback.filters.title'], listTitle: labels['feedback.list.title'] },
+          { timeout: 30_000 },
+        )
+        await page.locator('#feedback-filter-type').selectOption(filter.type)
+        await page.waitForFunction(
+          (type) => new URL(location.href).searchParams.get('type') === type,
+          filter.type,
+          { timeout: 10_000 },
+        )
+        await page.locator('#feedback-filter-range').selectOption(filter.range)
+        await page.waitForFunction(
+          ({ type, range, bugLabel, clearLabel, expectedShown, count }) => {
+            const url = new URL(location.href)
+            if (url.searchParams.get('view') !== 'feedback') return false
+            if (url.searchParams.get('type') !== type || url.searchParams.get('range') !== range) return false
+            const typeSelect = document.querySelector('#feedback-filter-type')
+            const rangeSelect = document.querySelector('#feedback-filter-range')
+            if (typeSelect?.value !== type || rangeSelect?.value !== range) return false
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            if (!text.includes(bugLabel) || !text.includes(clearLabel) || !text.includes(expectedShown)) return false
+            const rows = [...document.querySelectorAll('main ol li')]
+            return rows.length === count && rows.every((row) => (row.textContent ?? '').includes(bugLabel))
+          },
+          {
+            ...filter,
+            bugLabel: labels['feedback.type.bug'],
+            clearLabel: labels['feedback.filters.clear'],
+            expectedShown,
+            count: ui.expectFiltered,
+          },
+          { timeout: 30_000 },
+        )
+        const counters = await page.evaluate(() => {
+          const readItems = (items) =>
+            Object.fromEntries(
+              [...items].map((li) => {
+                const spans = [...li.querySelectorAll('span')]
+                const label = spans[0]?.textContent?.trim() ?? ''
+                const value = spans[spans.length - 1]?.textContent?.trim() ?? ''
+                return [label, value]
+              }),
+            )
+          const typeSection = document.querySelector('#feedback-counts-heading')?.closest('section')
+          const typeList = typeSection ? [...typeSection.children].find((el) => el.tagName === 'UL') : null
+          const toolGroup = document.querySelector('#feedback-tools-heading')?.closest('[role="group"]')
+          return {
+            byType: readItems(typeList?.querySelectorAll('li') ?? []),
+            byTool: readItems(toolGroup?.querySelectorAll('li') ?? []),
+          }
+        })
+        if (
+          counters.byType[labels['feedback.type.bug']] !== String(ui.expectFiltered) ||
+          Object.entries(counters.byType).some(([label, count]) => label !== labels['feedback.type.bug'] && count !== '0') ||
+          JSON.stringify(Object.entries(counters.byTool).sort(([a], [b]) => a.localeCompare(b))) !==
+            JSON.stringify([['code_mode_exec', '1'], ['fs_read', '1'], ['tool_search', '1']])
+        ) {
+          throw new Error(`${lang}/${route}: filtered counters do not match the seeded GET /api/feedback data: ${JSON.stringify(counters)}`)
+        }
+      }
+      if (route === 'discovery') {
+        const expect = ui.expect
+        const extensionLabels = DISCOVERY_EXTENSION_KEYS.map((key) => catalog[key])
+        await page.waitForFunction(
+          ({
+            language,
+            labels,
+            serverInfo,
+            cardVersion,
+            catalogSpecVersion,
+            feedbackMediaType,
+            remoteType,
+            extensionLabels: expectedExtensions,
+            extensionIds,
+            probePaths,
+            rawCopyLabel,
+          }) => {
+            if (document.documentElement.lang !== language) return false
+            if (!document.querySelector('[data-nav-id="discovery"][aria-current="page"]')) return false
+            const main = document.querySelector('main')
+            if (!main) return false
+            const text = main.textContent || ''
+            if (!labels.every((label) => text.includes(label))) return false
+            if (
+              !text.includes(serverInfo) ||
+              !text.includes(cardVersion) ||
+              !text.includes(catalogSpecVersion) ||
+              !text.includes(feedbackMediaType) ||
+              !text.includes(remoteType)
+            ) {
+              return false
+            }
+            if (!expectedExtensions.every((label) => text.includes(label))) return false
+            if (!extensionIds.every((id) => text.includes(id))) return false
+            const probes = document.querySelector('#discovery-probes-heading')?.closest('section')
+            const probeText = probes?.textContent || ''
+            if (!probePaths.every((path) => probeText.includes(path))) return false
+            if (!probeText.includes('200') || !probeText.includes('304') || !probeText.includes('406')) {
+              return false
+            }
+            const raw = document.querySelector('#discovery-raw')
+            if (!raw || raw.hasAttribute('open')) return false
+            const rawText = raw.querySelector('pre')?.textContent || ''
+            if (!rawText.includes('"serverInfo"') || !rawText.includes('"probes"') || !rawText.includes(serverInfo)) {
+              return false
+            }
+            return [...raw.querySelectorAll('button')].some((button) =>
+              (button.textContent || '').includes(rawCopyLabel),
+            )
+          },
+          {
+            language: lang,
+            labels: ui.labels.map((key) => catalog[key]),
+            serverInfo: expect.serverInfo,
+            cardVersion: version,
+            catalogSpecVersion: expect.catalogSpecVersion,
+            feedbackMediaType: expect.feedbackMediaType,
+            remoteType: expect.remoteType,
+            extensionLabels,
+            extensionIds: expect.extensionIds,
+            probePaths: expect.probePaths,
+            rawCopyLabel: catalog['discovery.raw.copy'],
+          },
+          { timeout: 30_000 },
+        )
+      }
+      if (ui.query) {
+        const query = ui.query[lang]
+        if (!query) throw new Error(`${lang}/${route}: no localized search query configured`)
+        await page.locator('#search-probe-query').waitFor({ state: 'visible', timeout: 30_000 })
+        await page.locator('#search-probe-query').fill(query)
+        await page.locator('#search-probe-lang').selectOption(lang)
+        await page.locator('main form button[type="submit"]').click()
+        await page.waitForFunction(
+          ({ tool, expectedQuery, expectedLabel, expectedLang }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            const input = document.querySelector('#search-probe-query')
+            const label = document.querySelector('label[for="search-probe-query"]')
+            const select = document.querySelector('#search-probe-lang')
+            return (
+              input?.value === expectedQuery &&
+              label?.textContent?.trim() === expectedLabel &&
+              select?.value === expectedLang &&
+              text.includes(tool) &&
+              [...document.querySelectorAll('main ol li')].length > 0
+            )
+          },
+          {
+            tool: ui.expectTool,
+            expectedQuery: query,
+            expectedLabel: catalog[ui.field],
+            expectedLang: lang,
+          },
+          { timeout: 30_000 },
+        )
+      }
+      if (ui.liveTool) {
+        await page.waitForFunction(
+          ({ tool, loading }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            return text.includes(tool) && !text.includes(loading)
+          },
+          { tool: ui.liveTool, loading: catalog['learning.live.loading'] },
+          { timeout: 30_000 },
+        )
+      }
+      if (ui.sections) {
+        await page.waitForFunction(
+          ({ titles }) => {
+            const transitions = document.querySelector('#learning-transitions-heading')
+            const failures = document.querySelector('#learning-failures-heading')
+            if (!transitions || !failures) return false
+            const text = document.querySelector('main')?.textContent ?? ''
+            if (!titles.every((title) => text.includes(title))) return false
+            return (
+              transitions.textContent?.trim() === titles[0] &&
+              failures.textContent?.trim() === titles[1]
+            )
+          },
+          { titles: expectedSections },
+          { timeout: 30_000 },
+        )
+      }
+      await page.waitForTimeout(350)
+      await page.evaluate(() => document.fonts.ready)
+      if (ui.sections) {
+        const sectionTop = await page.evaluate(() => {
+          const section = document.querySelector('#learning-transitions-heading')?.closest('section')
+          if (!section) return null
+          return section.getBoundingClientRect().top + window.scrollY
+        })
+        if (sectionTop === null) throw new Error(`${lang}/${route}: live sections are missing`)
+        await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 12)), sectionTop)
+        await page.waitForTimeout(150)
+        const headingsVisible = await page.evaluate(() =>
+          ['#learning-transitions-heading', '#learning-failures-heading'].every((selector) => {
+            const rect = document.querySelector(selector)?.getBoundingClientRect()
+            return Boolean(rect && rect.top >= 0 && rect.bottom <= window.innerHeight)
+          }),
+        )
+        if (!headingsVisible) {
+          throw new Error(`${lang}/${route}: next-tool hint and failed-calls sections are not both visible`)
+        }
+      }
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      })
+      await page.mouse.move(VIEWPORT.width - 20, 20)
+
+      const info = await page.evaluate(() => {
+        const main = document.querySelector('main')
+        const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())
+        return {
+          lang: document.documentElement.lang,
+          theme: document.documentElement.dataset.theme,
+          themeButton: document.querySelector('aside button[aria-haspopup="dialog"]')?.textContent?.trim() ?? '',
+          authVisible: Boolean(document.querySelector('#auth-credential')),
+          view: new URL(location.href).searchParams.get('view'),
+          text: main?.textContent ?? '',
+          visibleText: main?.innerText ?? '',
+          headers,
+          inputValue: document.querySelector('#search-probe-query')?.value ?? '',
+          queryLang: document.querySelector('#search-probe-lang')?.value ?? '',
+          queryLabel:
+            document.querySelector('label[for="search-probe-query"]')?.textContent?.trim() ?? '',
+          resultRows: document.querySelectorAll('main ol li').length,
+          sections: {
+            transitions:
+              document.querySelector('#learning-transitions-heading')?.textContent?.trim() ?? '',
+            failures: document.querySelector('#learning-failures-heading')?.textContent?.trim() ?? '',
+          },
+          feedbackType: document.querySelector('#feedback-filter-type')?.value ?? '',
+          feedbackRange: document.querySelector('#feedback-filter-range')?.value ?? '',
+          feedbackRows: document.querySelectorAll('main ol li').length,
+          scrollY: Math.round(window.scrollY),
+        }
+      })
+      if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
+      if (info.theme !== theme) throw new Error(`${lang}/${theme}/${route}: console theme is ${info.theme}`)
+      if (!info.themeButton.includes(themeLabel)) {
+        throw new Error(`${lang}/${theme}/${route}: sidebar theme label is "${info.themeButton}", expected "${themeLabel}"`)
+      }
+      if (info.authVisible) throw new Error(`${lang}/${theme}/${route}: capture landed on the login screen`)
+      if (route !== 'overview' && info.view !== route) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
+      if (!info.text.includes(expectedHeading)) {
+        throw new Error(`${lang}/${theme}/${route}: rendered page lacks "${expectedHeading}"`)
+      }
+      for (const column of expectedColumns) {
+        if (!info.headers.some((header) => header.includes(column))) {
+          throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
+        }
+      }
+      if (ui.sections) {
+        if (
+          info.sections.transitions !== expectedSections[0] ||
+          info.sections.failures !== expectedSections[1]
+        ) {
+          throw new Error(`${lang}/${theme}/${route}: live section headings are missing or not localized`)
+        }
+        if (info.scrollY <= 0) {
+          throw new Error(`${lang}/${theme}/${route}: live sections are not scrolled into view`)
+        }
+      }
+      if (route === 'feedback') {
+        if (info.feedbackType !== ui.filter.type || info.feedbackRange !== ui.filter.range) {
+          throw new Error(`${lang}/${theme}/${route}: active filter is ${info.feedbackType}/${info.feedbackRange}`)
+        }
+        if (info.feedbackRows !== ui.expectFiltered) {
+          throw new Error(`${lang}/${theme}/${route}: filtered list has ${info.feedbackRows} rows, expected ${ui.expectFiltered}`)
+        }
+      }
+      if (route === 'discovery') {
+        for (const marker of [
+          ui.expect.serverInfo,
+          version,
+          ui.expect.catalogSpecVersion,
+          ui.expect.feedbackMediaType,
+          ui.expect.remoteType,
+          ...ui.expect.extensionIds,
+        ]) {
+          if (!info.text.includes(marker)) {
+            throw new Error(`${lang}/${theme}/${route}: rendered discovery view lacks ${marker}`)
+          }
+        }
+        if (info.view !== 'discovery') {
+          throw new Error(`${lang}/${theme}/${route}: discovery URL view is ${info.view}`)
+        }
+      }
+      if (ui.query) {
+        const expectedQuery = ui.query[lang]
+        if (info.inputValue !== expectedQuery) {
+          throw new Error(`${lang}/${theme}/${route}: query field shows "${info.inputValue}"`)
+        }
+        if (info.queryLabel !== catalog[ui.field]) {
+          throw new Error(`${lang}/${theme}/${route}: query label is "${info.queryLabel}"`)
+        }
+        if (info.queryLang !== lang) {
+          throw new Error(`${lang}/${theme}/${route}: query language is "${info.queryLang}"`)
+        }
+        if (info.resultRows === 0) throw new Error(`${lang}/${theme}/${route}: no search results`)
+        if (!info.text.includes(ui.expectTool)) {
+          throw new Error(`${lang}/${theme}/${route}: results lack ${ui.expectTool}`)
+        }
+      }
+      if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {
+        throw new Error(`${lang}/${theme}/${route}: rendered page contains Polish text`)
+      }
+
+      const png = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
+      const meta = await sharp(png).metadata()
+      if (meta.width !== 2880 || meta.height !== 1800) {
+        throw new Error(`${lang}/${theme}/${route}: screenshot is ${meta.width}x${meta.height}, expected 2880x1800`)
+      }
+      const hash = sha256(png)
+      const folder = hash.slice(0, 12)
+      const files = {}
+      const outputs = {}
+      for (const width of WIDTHS) {
+        const converted = await sharp(png)
+          .resize({ width, withoutEnlargement: true })
+          .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
+          .toBuffer({ resolveWithObject: true })
+        const file = `${lang}-${theme}-${route}-${width}.webp`
+        files[width] = `/images/gallery/${folder}/${file}`
+        outputs[width] = {
+          file,
+          bytes: converted.data.length,
+          sha256: sha256(converted.data),
+          width: converted.info.width,
+          height: converted.info.height,
+        }
+        pngOutputs.set(files[width].slice(1), converted.data)
+      }
+
+      sink.push({
+        id: `${lang}-${theme}-${route}`,
+        lang,
+        theme,
+        route,
+        version,
+        width: 2880,
+        height: 1800,
+        widths: WIDTHS,
+        folder,
+        files,
+        outputs,
+        sha256: hash,
+        capturedAt,
+        heading: expectedHeading,
+        alt: altText(lang, theme, route, version),
+      })
+      console.log(
+        `capture-console-gallery: ${lang}/${theme}/${route} — ${WIDTHS.map((w) => `${w}w ${Math.round(outputs[w].bytes / 1024)} kB`).join(', ')}`,
+      )
+    }
 
     for (const lang of LANGS) {
       const catalog = catalogs[lang]
@@ -398,152 +1061,40 @@ async function main() {
 
       const langStart = shots.length
       for (const theme of THEMES) {
-        const themeLabel = catalog[`theme.${theme}.name`]
-        await page.locator('aside button[aria-haspopup="dialog"]').first().click()
-        const dialog = page.locator('[role="dialog"]')
-        await dialog.waitFor({ state: 'visible', timeout: 5000 })
-        const themeRadios = dialog.locator('[role="radiogroup"] button[role="radio"]:not([lang])')
-        const radioCount = await themeRadios.count()
-        let selectedTheme = false
-        for (let i = 0; i < radioCount; i++) {
-          const label = (await themeRadios.nth(i).locator('span').first().textContent())?.trim()
-          if (label === themeLabel) {
-            await themeRadios.nth(i).click()
-            selectedTheme = true
-            break
-          }
-        }
-        if (!selectedTheme) throw new Error(`${lang}/${theme}: theme option "${themeLabel}" is not in the console settings`)
-        await page.keyboard.press('Escape')
-        await page.waitForFunction((id) => document.documentElement.dataset.theme === id, theme, { timeout: 5000 })
-        const themeButtonText = await page.locator('aside button[aria-haspopup="dialog"]').first().textContent()
-        if (!themeButtonText?.includes(themeLabel)) {
-          throw new Error(`${lang}/${theme}: sidebar shows the wrong theme label: ${themeButtonText}`)
-        }
-
-        for (const route of ROUTES) {
-          const ui = ROUTE_UI[route]
-          const expectedHeading = catalog[ui.heading]
-          const expectedColumns = ui.columns.map((key) => catalog[key])
-          await page.locator(`[data-nav-id="${route}"]`).first().click()
-          await page.waitForFunction(
-            ({ id, language, heading, columns }) => {
-              if (document.documentElement.lang !== language) return false
-              if (!document.querySelector(`[data-nav-id="${id}"][aria-current="page"]`)) return false
-              const main = document.querySelector('main')
-              if (!main) return false
-              const text = main.textContent || ''
-              if (!text.includes(heading)) return false
-              const headers = [...document.querySelectorAll('main table thead th')].map((el) => el.textContent || '')
-              if (!columns.every((column) => headers.some((header) => header.includes(column)))) return false
-              return [...document.querySelectorAll('main table tbody tr')].some((row) => row.querySelectorAll('td').length > 0)
-            },
-            { id: route, language: lang, heading: expectedHeading, columns: expectedColumns },
-            { timeout: 30_000 },
-          )
-          await page.waitForTimeout(350)
-          await page.evaluate(() => document.fonts.ready)
-          await page.evaluate(() => {
-            if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-          })
-          await page.mouse.move(VIEWPORT.width - 20, 20)
-
-          const info = await page.evaluate(() => {
-            const main = document.querySelector('main')
-            const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())
-            return {
-              lang: document.documentElement.lang,
-              theme: document.documentElement.dataset.theme,
-              themeButton: document.querySelector('aside button[aria-haspopup="dialog"]')?.textContent?.trim() ?? '',
-              authVisible: Boolean(document.querySelector('#auth-credential')),
-              view: new URL(location.href).searchParams.get('view'),
-              text: main?.textContent ?? '',
-              visibleText: main?.innerText ?? '',
-              headers,
-            }
-          })
-          if (info.lang !== lang) throw new Error(`${lang}/${theme}/${route}: console language is ${info.lang}`)
-          if (info.theme !== theme) throw new Error(`${lang}/${theme}/${route}: console theme is ${info.theme}`)
-          if (!info.themeButton.includes(themeLabel)) {
-            throw new Error(`${lang}/${theme}/${route}: sidebar theme label is "${info.themeButton}", expected "${themeLabel}"`)
-          }
-          if (info.authVisible) throw new Error(`${lang}/${theme}/${route}: capture landed on the login screen`)
-          if (route !== 'overview' && info.view !== route) throw new Error(`${lang}/${theme}/${route}: url view is ${info.view}`)
-          if (!info.text.includes(expectedHeading)) {
-            throw new Error(`${lang}/${theme}/${route}: rendered page lacks "${expectedHeading}"`)
-          }
-          for (const column of expectedColumns) {
-            if (!info.headers.some((header) => header.includes(column))) {
-              throw new Error(`${lang}/${theme}/${route}: rendered table lacks "${column}"`)
-            }
-          }
-          if (lang !== 'pl' && /[ąćęłńśźż]/i.test(info.visibleText)) {
-            throw new Error(`${lang}/${theme}/${route}: rendered page contains Polish text`)
-          }
-
-          const png = await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' })
-          const meta = await sharp(png).metadata()
-          if (meta.width !== 2880 || meta.height !== 1800) {
-            throw new Error(`${lang}/${theme}/${route}: screenshot is ${meta.width}x${meta.height}, expected 2880x1800`)
-          }
-          const hash = sha256(png)
-          const folder = hash.slice(0, 12)
-          const files = {}
-          const outputs = {}
-          for (const width of WIDTHS) {
-            const converted = await sharp(png)
-              .resize({ width, withoutEnlargement: true })
-              .webp({ quality: WEBP_QUALITY, effort: 6, smartSubsample: true })
-              .toBuffer({ resolveWithObject: true })
-            const file = `${lang}-${theme}-${route}-${width}.webp`
-            files[width] = `/images/gallery/${folder}/${file}`
-            outputs[width] = {
-              file,
-              bytes: converted.data.length,
-              sha256: sha256(converted.data),
-              width: converted.info.width,
-              height: converted.info.height,
-            }
-            pngOutputs.set(files[width].slice(1), converted.data)
-          }
-
-          shots.push({
-            id: `${lang}-${theme}-${route}`,
-            lang,
-            theme,
-            route,
-            version,
-            width: 2880,
-            height: 1800,
-            widths: WIDTHS,
-            folder,
-            files,
-            outputs,
-            sha256: hash,
-            capturedAt,
-            heading: expectedHeading,
-            alt: altText(lang, theme, route, version),
-          })
-          console.log(
-            `capture-console-gallery: ${lang}/${theme}/${route} — ${WIDTHS.map((w) => `${w}w ${Math.round(outputs[w].bytes / 1024)} kB`).join(', ')}`,
-          )
-        }
+        await selectTheme(catalog, theme)
+        for (const route of ROUTES) await captureRoute(lang, catalog, theme, route, shots)
       }
       const langCount = shots.length - langStart
       if (langCount !== THEMES.length * ROUTES.length) {
         throw new Error(`${lang}: captured ${langCount} shots, expected ${THEMES.length * ROUTES.length}`)
       }
-      console.log(`capture-console-gallery: ${lang.toUpperCase()} done (${langCount} shots)`)
+
+      await selectTheme(catalog, NEW_VIEW_THEME)
+      const newViewStart = newViews.length
+      for (const route of NEW_VIEW_ROUTES) await captureRoute(lang, catalog, NEW_VIEW_THEME, route, newViews)
+      const newViewCount = newViews.length - newViewStart
+      if (newViewCount !== NEW_VIEW_ROUTES.length) {
+        throw new Error(`${lang}: captured ${newViewCount} new views, expected ${NEW_VIEW_ROUTES.length}`)
+      }
+      console.log(
+        `capture-console-gallery: ${lang.toUpperCase()} done (${langCount} theme shots + ${newViewCount} new views)`,
+      )
     }
 
     if (errors.length) throw new Error(`console page errors during capture:\n${errors.join('\n')}`)
     const expectedTotal = LANGS.length * THEMES.length * ROUTES.length
     if (shots.length !== expectedTotal) throw new Error(`captured ${shots.length} shots, expected ${expectedTotal}`)
-    const unique = new Set(shots.map((shot) => shot.sha256))
-    if (unique.size !== shots.length) throw new Error('two gallery shots produced identical pixels')
+    const expectedNewViews = LANGS.length * NEW_VIEW_ROUTES.length
+    if (newViews.length !== expectedNewViews) {
+      throw new Error(`captured ${newViews.length} new views, expected ${expectedNewViews}`)
+    }
+    const unique = new Set([...shots, ...newViews].map((shot) => shot.sha256))
+    if (unique.size !== shots.length + newViews.length) throw new Error('two gallery shots produced identical pixels')
     for (const lang of LANGS) {
       const forLang = shots.filter((shot) => shot.lang === lang)
       if (forLang.length !== THEMES.length * ROUTES.length) throw new Error(`${lang}: missing shots before write`)
+      const newForLang = newViews.filter((shot) => shot.lang === lang)
+      if (newForLang.length !== NEW_VIEW_ROUTES.length) throw new Error(`${lang}: missing new views before write`)
     }
 
     await rm(PUBLIC_GALLERY, { recursive: true, force: true })
@@ -561,7 +1112,10 @@ async function main() {
       viewport: { ...VIEWPORT, deviceScaleFactor: DEVICE_SCALE },
       themes: THEMES,
       routes: ROUTES,
+      newViewTheme: NEW_VIEW_THEME,
+      newViewRoutes: NEW_VIEW_ROUTES,
       shots,
+      newViews,
     }
     await writeFile(MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`)
 
@@ -576,7 +1130,10 @@ async function main() {
         viewport: manifest.viewport,
         themes: THEMES,
         routes: ROUTES,
+        newViewTheme: NEW_VIEW_THEME,
+        newViewRoutes: NEW_VIEW_ROUTES,
         shots: shots.filter((shot) => shot.lang === lang),
+        newViews: newViews.filter((shot) => shot.lang === lang),
       }
       await writeFile(join(LANGUAGE_DATA_DIR, `gallery-${lang}.json`), `${JSON.stringify(slice, null, 2)}\n`)
     }
@@ -585,7 +1142,7 @@ async function main() {
     const langBytes = {}
     for (const lang of LANGS) {
       let bytes = 0
-      for (const shot of shots.filter((item) => item.lang === lang)) {
+      for (const shot of [...shots, ...newViews].filter((item) => item.lang === lang)) {
         for (const width of WIDTHS) bytes += shot.outputs[String(width)].bytes
       }
       langBytes[lang] = bytes
@@ -600,7 +1157,7 @@ async function main() {
     }
     if (writtenBytes !== totalBytes) throw new Error(`wrote ${writtenBytes} bytes, expected ${totalBytes}`)
     console.log(
-      `capture-console-gallery: wrote ${shots.length} shots, ${WIDTHS.length * shots.length} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
+      `capture-console-gallery: wrote ${shots.length} theme shots + ${newViews.length} new views, ${WIDTHS.length * (shots.length + newViews.length)} WebP files (${Math.round(totalBytes / 1024)} kB) and ${MANIFEST_FILE.replace(`${ROOT}/`, '')}`,
     )
     console.log(
       `capture-console-gallery: per language kB — ${LANGS.map((lang) => `${lang.toUpperCase()} ${Math.round(langBytes[lang] / 1024)}`).join(', ')}`,

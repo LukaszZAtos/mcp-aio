@@ -1,0 +1,723 @@
+{
+  "generatedAt": "2026-12-16T20:55:41.995Z",
+  "definition": {
+    "taskBoundary": "same process, consecutive successful calls no more than 5 minutes apart",
+    "onlySuccessful": true,
+    "metaToolsSkipped": true,
+    "minObservations": 5,
+    "leadRatio": 1.5,
+    "decayHalfLifeMs": 604800000,
+    "maxHintTools": 2
+  },
+  "stream": {
+    "warmupTasks": 72,
+    "warmupRepeats": 6,
+    "evaluationTasks": 200,
+    "queries": 200,
+    "successfulSteps": 800,
+    "chunks": 10,
+    "tasksPerChunk": 20,
+    "seenWorkflows": 12,
+    "unseenWorkflows": 4
+  },
+  "tokenModel": {
+    "queryResultTokensAverage": 365,
+    "successStepTokens": 120,
+    "wrongStepTokens": 478,
+    "wrongStepTokensSource": "R54 measured average tool_search result tokens",
+    "guessCorrectRate": 0.5,
+    "hintTokensObserved": 9209
+  },
+  "comparison": {
+    "baseline": {
+      "wrongSteps": 278,
+      "tokens": 301884,
+      "queryTokens": 73000,
+      "stepTokens": 96000,
+      "wrongTokens": 132884,
+      "hintTokens": 0
+    },
+    "hints": {
+      "wrongSteps": 39,
+      "tokens": 196851,
+      "queryTokens": 73000,
+      "stepTokens": 96000,
+      "wrongTokens": 18642,
+      "hintTokens": 9209,
+      "hintsShown": 565,
+      "hintsFollowed": 508
+    },
+    "wrongStepsRemoved": 239,
+    "wrongStepReductionPct": 85.97,
+    "wrongTokensAvoided": 114242,
+    "hintOverheadTokens": 9209,
+    "tokensSaved": 105033,
+    "tokensSavedPct": 34.79,
+    "hintPrecision": 1
+  },
+  "chunks": [
+    {
+      "chunk": 1,
+      "tasks": 20,
+      "baselineWrong": 22,
+      "hintedWrong": 6,
+      "removed": 16,
+      "hintShown": 54,
+      "hintFollowed": 48,
+      "hintTokens": 880,
+      "tokensSaved": 6768
+    },
+    {
+      "chunk": 2,
+      "tasks": 20,
+      "baselineWrong": 31,
+      "hintedWrong": 4,
+      "removed": 27,
+      "hintShown": 53,
+      "hintFollowed": 48,
+      "hintTokens": 864,
+      "tokensSaved": 12042
+    },
+    {
+      "chunk": 3,
+      "tasks": 20,
+      "baselineWrong": 30,
+      "hintedWrong": 6,
+      "removed": 24,
+      "hintShown": 53,
+      "hintFollowed": 48,
+      "hintTokens": 864,
+      "tokensSaved": 10608
+    },
+    {
+      "chunk": 4,
+      "tasks": 20,
+      "baselineWrong": 26,
+      "hintedWrong": 5,
+      "removed": 21,
+      "hintShown": 43,
+      "hintFollowed": 39,
+      "hintTokens": 701,
+      "tokensSaved": 9337
+    },
+    {
+      "chunk": 5,
+      "tasks": 20,
+      "baselineWrong": 24,
+      "hintedWrong": 4,
+      "removed": 20,
+      "hintShown": 56,
+      "hintFollowed": 50,
+      "hintTokens": 913,
+      "tokensSaved": 8647
+    },
+    {
+      "chunk": 6,
+      "tasks": 20,
+      "baselineWrong": 31,
+      "hintedWrong": 4,
+      "removed": 27,
+      "hintShown": 58,
+      "hintFollowed": 52,
+      "hintTokens": 945,
+      "tokensSaved": 11961
+    },
+    {
+      "chunk": 7,
+      "tasks": 20,
+      "baselineWrong": 30,
+      "hintedWrong": 2,
+      "removed": 28,
+      "hintShown": 61,
+      "hintFollowed": 55,
+      "hintTokens": 994,
+      "tokensSaved": 12390
+    },
+    {
+      "chunk": 8,
+      "tasks": 20,
+      "baselineWrong": 32,
+      "hintedWrong": 5,
+      "removed": 27,
+      "hintShown": 60,
+      "hintFollowed": 54,
+      "hintTokens": 978,
+      "tokensSaved": 11928
+    },
+    {
+      "chunk": 9,
+      "tasks": 20,
+      "baselineWrong": 26,
+      "hintedWrong": 2,
+      "removed": 24,
+      "hintShown": 64,
+      "hintFollowed": 57,
+      "hintTokens": 1043,
+      "tokensSaved": 10429
+    },
+    {
+      "chunk": 10,
+      "tasks": 20,
+      "baselineWrong": 26,
+      "hintedWrong": 1,
+      "removed": 25,
+      "hintShown": 63,
+      "hintFollowed": 57,
+      "hintTokens": 1027,
+      "tokensSaved": 10923
+    }
+  ],
+  "workflows": [
+    {
+      "id": "memory",
+      "label": "save a note and read it back",
+      "seenInWarmup": true,
+      "tools": [
+        "memory_set",
+        "memory_get",
+        "memory_list",
+        "memory_search"
+      ]
+    },
+    {
+      "id": "tasks",
+      "label": "add a task and update it",
+      "seenInWarmup": true,
+      "tools": [
+        "task_add",
+        "task_update",
+        "task_list",
+        "task_update"
+      ]
+    },
+    {
+      "id": "handover",
+      "label": "write a handover and read it",
+      "seenInWarmup": true,
+      "tools": [
+        "handover_save",
+        "handover_list",
+        "handover_read",
+        "handover_list"
+      ]
+    },
+    {
+      "id": "goals",
+      "label": "create and update a goal",
+      "seenInWarmup": true,
+      "tools": [
+        "goal_create",
+        "goal_list",
+        "goal_get",
+        "goal_update"
+      ]
+    },
+    {
+      "id": "skills",
+      "label": "create and search a skill",
+      "seenInWarmup": true,
+      "tools": [
+        "skill_create",
+        "skill_list",
+        "skill_read",
+        "skill_semantic_search"
+      ]
+    },
+    {
+      "id": "sources",
+      "label": "add and remove a source",
+      "seenInWarmup": true,
+      "tools": [
+        "source_add",
+        "source_list",
+        "source_remove",
+        "source_list"
+      ]
+    },
+    {
+      "id": "sandbox",
+      "label": "create a sandbox and run a command",
+      "seenInWarmup": true,
+      "tools": [
+        "sandbox_create",
+        "sandbox_list",
+        "sandbox_info",
+        "sandbox_exec"
+      ]
+    },
+    {
+      "id": "workflows",
+      "label": "save a workflow and run it",
+      "seenInWarmup": true,
+      "tools": [
+        "workflow_save",
+        "workflow_list",
+        "workflow_run",
+        "workflow_runs"
+      ]
+    },
+    {
+      "id": "prompts",
+      "label": "save a prompt and render it",
+      "seenInWarmup": true,
+      "tools": [
+        "prompt_save",
+        "prompt_list",
+        "prompt_get",
+        "prompt_render"
+      ]
+    },
+    {
+      "id": "secrets",
+      "label": "set and remove a secret",
+      "seenInWarmup": true,
+      "tools": [
+        "secret_set",
+        "secret_list",
+        "secret_remove",
+        "secret_list"
+      ]
+    },
+    {
+      "id": "agents",
+      "label": "create an agent and update it",
+      "seenInWarmup": true,
+      "tools": [
+        "agent_create",
+        "agent_list",
+        "agent_get",
+        "agent_update"
+      ]
+    },
+    {
+      "id": "traces",
+      "label": "record and analyze a trace",
+      "seenInWarmup": true,
+      "tools": [
+        "trace_record",
+        "trace_query",
+        "trace_analyze",
+        "usage_report"
+      ]
+    },
+    {
+      "id": "files",
+      "label": "write, read and grep a file",
+      "seenInWarmup": false,
+      "tools": [
+        "fs_write",
+        "fs_read",
+        "fs_grep",
+        "fs_list"
+      ]
+    },
+    {
+      "id": "inbox",
+      "label": "read an agent inbox and ack a command",
+      "seenInWarmup": false,
+      "tools": [
+        "agent_inbox",
+        "agent_command_ack",
+        "agent_command_result",
+        "agent_inbox"
+      ]
+    },
+    {
+      "id": "swarm",
+      "label": "create a swarm and check its status",
+      "seenInWarmup": false,
+      "tools": [
+        "swarm_create",
+        "swarm_list",
+        "swarm_run",
+        "swarm_status"
+      ]
+    },
+    {
+      "id": "orchestrator",
+      "label": "sync the orchestrator and check status",
+      "seenInWarmup": false,
+      "tools": [
+        "orchestrator_status",
+        "orchestrator_sync",
+        "orchestrator_status",
+        "orchestrator_sync"
+      ]
+    }
+  ],
+  "controlSets": [
+    {
+      "id": "control1",
+      "role": "tuning",
+      "before": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "after": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control2",
+      "role": "tuning",
+      "before": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "after": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control3",
+      "role": "tuning",
+      "before": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "after": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control4",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control5",
+      "role": "measurement",
+      "before": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control6",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control7",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control8",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control9",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    },
+    {
+      "id": "control10",
+      "role": "measurement",
+      "before": {
+        "total": 70,
+        "top1": 0.5714,
+        "top3": 0.7286,
+        "mrr": 0.6632
+      },
+      "after": {
+        "total": 70,
+        "top1": 0.5714,
+        "top3": 0.7286,
+        "mrr": 0.6632
+      },
+      "deltaTop1": 0,
+      "deltaTop3": 0,
+      "deltaMrr": 0,
+      "dropped": false
+    }
+  ],
+  "hard": {
+    "before": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621
+    },
+    "after": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621
+    },
+    "dropped": false
+  },
+  "scale": {
+    "rows": [
+      {
+        "multiplier": 1,
+        "tools": 377,
+        "before": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.9167,
+          "mrr": 0.8931
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.9167,
+          "mrr": 0.8931
+        },
+        "dropped": false
+      },
+      {
+        "multiplier": 3,
+        "tools": 1131,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9,
+          "mrr": 0.9033
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9,
+          "mrr": 0.9033
+        },
+        "dropped": false
+      },
+      {
+        "multiplier": 5,
+        "tools": 1885,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9167,
+          "mrr": 0.9059
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9167,
+          "mrr": 0.9059
+        },
+        "dropped": false
+      }
+    ],
+    "dropped": false
+  },
+  "noDropOnExisting": true,
+  "report": {
+    "transitions": {
+      "totalPairs": 47,
+      "pairs": [
+        {
+          "from": "orchestrator_status",
+          "to": "orchestrator_sync",
+          "count": 22,
+          "weight": 21.031,
+          "share": 1,
+          "lastSeen": "2026-12-17T11:35:00.000Z"
+        },
+        {
+          "from": "workflow_run",
+          "to": "workflow_runs",
+          "count": 19,
+          "weight": 17.747,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:33:40.000Z"
+        },
+        {
+          "from": "workflow_list",
+          "to": "workflow_run",
+          "count": 19,
+          "weight": 17.747,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:33:20.000Z"
+        },
+        {
+          "from": "workflow_save",
+          "to": "workflow_list",
+          "count": 19,
+          "weight": 17.746,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:33:00.000Z"
+        },
+        {
+          "from": "sandbox_info",
+          "to": "sandbox_exec",
+          "count": 19,
+          "weight": 17.738,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:26:20.000Z"
+        },
+        {
+          "from": "sandbox_list",
+          "to": "sandbox_info",
+          "count": 19,
+          "weight": 17.738,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:26:00.000Z"
+        },
+        {
+          "from": "sandbox_create",
+          "to": "sandbox_list",
+          "count": 19,
+          "weight": 17.737,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:25:40.000Z"
+        },
+        {
+          "from": "source_remove",
+          "to": "source_list",
+          "count": 19,
+          "weight": 17.729,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:19:00.000Z"
+        },
+        {
+          "from": "source_list",
+          "to": "source_remove",
+          "count": 19,
+          "weight": 17.729,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:18:40.000Z"
+        },
+        {
+          "from": "source_add",
+          "to": "source_list",
+          "count": 19,
+          "weight": 17.728,
+          "share": 1,
+          "lastSeen": "2026-12-17T12:18:20.000Z"
+        }
+      ],
+      "hint": {
+        "enabled": true,
+        "minObservations": 5,
+        "leadRatio": 1.5,
+        "maxGapMs": 300000,
+        "shown": 565,
+        "followed": 508,
+        "missed": 0,
+        "expired": 57,
+        "followedRate": 1,
+        "estimatedStepsSaved": 508
+      }
+    },
+    "storeBytes": 7344,
+    "maxBytes": 262144
+  }
+}

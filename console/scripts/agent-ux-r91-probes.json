@@ -1,0 +1,352 @@
+{
+  "version": 1,
+  "role": "probe",
+  "frozenAt": "2026-12-17",
+  "note": "R91 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language) on intent collisions around large results/artifacts (R86) and agent feedback (R78/R85): artifact read/grep/list vs ordinary fs_read/http_request/web_fetch/git_diff; full result without truncation vs artifact tools; feedback submit vs feedback report reading (console/API only, no feedback-list tool on main); feedback submit vs ordinary note. R89 events and R90 feedback changes are not on main and are not probed. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "origins": {
+    "artifact_read": "Read a spilled output artifact slice, not an ordinary workspace file",
+    "artifact_grep": "Search inside a spilled output artifact, not load the whole file",
+    "artifact_list": "List spilled output artifacts, not ordinary files",
+    "full_result_file": "Read the complete file through the ordinary file tool",
+    "full_result_http": "Return the complete HTTP response through the request tool",
+    "full_result_web": "Fetch the complete web page text through the fetch tool",
+    "full_result_diff": "Show the complete git diff through the diff tool",
+    "feedback_submit": "Submit feedback or report a server/tool bug",
+    "feedback_read_no_tool": "Show feedback reports in the console; on main this is console/API only and has no catalog tool",
+    "note_add": "Save an ordinary note, including one that mentions customer opinion or feedback"
+  },
+  "queries": [
+    {
+      "id": "r91-01",
+      "lang": "en",
+      "kind": "artifact_read",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_read"
+      ],
+      "query": "open the spilled output artifact and read lines 200 to 300",
+      "expected": [
+        "artifact_read"
+      ]
+    },
+    {
+      "id": "r91-02",
+      "lang": "en",
+      "kind": "full_result_file",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_file"
+      ],
+      "query": "read the whole file without cutting it off",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "r91-03",
+      "lang": "en",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "report a bug in the server tool as agent feedback",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-04",
+      "lang": "en",
+      "kind": "feedback_read_no_tool",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_read_no_tool"
+      ],
+      "query": "show recent agent feedback reports in the console",
+      "expected": []
+    },
+    {
+      "id": "r91-05",
+      "lang": "pl",
+      "kind": "artifact_grep",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_grep"
+      ],
+      "query": "przeszukaj artefakt dużego wyniku pod kątem słowa timeout",
+      "expected": [
+        "artifact_grep"
+      ]
+    },
+    {
+      "id": "r91-06",
+      "lang": "pl",
+      "kind": "full_result_diff",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_diff"
+      ],
+      "query": "pokaż pełny diff moich zmian bez obcinania",
+      "expected": [
+        "git_diff"
+      ]
+    },
+    {
+      "id": "r91-07",
+      "lang": "pl",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "zgłoś błąd narzędzia w opinii dla agenta",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-08",
+      "lang": "pl",
+      "kind": "note_add",
+      "tags": [
+        "probe",
+        "r91",
+        "note_add"
+      ],
+      "query": "dodaj notatkę z opinią klienta do pamięci",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "r91-09",
+      "lang": "de",
+      "kind": "artifact_list",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_list"
+      ],
+      "query": "liste alle artefakte großer werkzeugausgaben auf",
+      "expected": [
+        "artifact_list"
+      ]
+    },
+    {
+      "id": "r91-10",
+      "lang": "de",
+      "kind": "full_result_http",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_http"
+      ],
+      "query": "hol die komplette antwort der http-anfrage ohne kürzung",
+      "expected": [
+        "http_request"
+      ]
+    },
+    {
+      "id": "r91-11",
+      "lang": "de",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "melde einen fehler des servers als feedback an das team",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-12",
+      "lang": "de",
+      "kind": "note_add",
+      "tags": [
+        "probe",
+        "r91",
+        "note_add"
+      ],
+      "query": "speichere eine notiz mit dem kundenfeedback",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "r91-13",
+      "lang": "es",
+      "kind": "artifact_read",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_read"
+      ],
+      "query": "lee el artefacto de salida y dame las líneas 100 a 200",
+      "expected": [
+        "artifact_read"
+      ]
+    },
+    {
+      "id": "r91-14",
+      "lang": "es",
+      "kind": "full_result_web",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_web"
+      ],
+      "query": "descarga el texto completo de esta página web",
+      "expected": [
+        "web_fetch"
+      ]
+    },
+    {
+      "id": "r91-15",
+      "lang": "es",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "envía una opinión sobre el resultado del agente",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-16",
+      "lang": "es",
+      "kind": "feedback_read_no_tool",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_read_no_tool"
+      ],
+      "query": "muestra los informes de feedback de los agentes en la consola",
+      "expected": []
+    },
+    {
+      "id": "r91-17",
+      "lang": "fr",
+      "kind": "artifact_grep",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_grep"
+      ],
+      "query": "cherche le mot erreur dans l'artefact de sortie",
+      "expected": [
+        "artifact_grep"
+      ]
+    },
+    {
+      "id": "r91-18",
+      "lang": "fr",
+      "kind": "full_result_file",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_file"
+      ],
+      "query": "lis le fichier entier sans troncature",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "r91-19",
+      "lang": "fr",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "envoie un retour sur ce résultat à l'équipe",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-20",
+      "lang": "fr",
+      "kind": "note_add",
+      "tags": [
+        "probe",
+        "r91",
+        "note_add"
+      ],
+      "query": "enregistre une note avec l'avis du client",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "r91-21",
+      "lang": "uk",
+      "kind": "artifact_list",
+      "tags": [
+        "probe",
+        "r91",
+        "artifact_list"
+      ],
+      "query": "покажи список артефактів великого виводу",
+      "expected": [
+        "artifact_list"
+      ]
+    },
+    {
+      "id": "r91-22",
+      "lang": "uk",
+      "kind": "full_result_http",
+      "tags": [
+        "probe",
+        "r91",
+        "full_result_http"
+      ],
+      "query": "покажи повну відповідь http-запиту без скорочення",
+      "expected": [
+        "http_request"
+      ]
+    },
+    {
+      "id": "r91-23",
+      "lang": "uk",
+      "kind": "feedback_submit",
+      "tags": [
+        "probe",
+        "r91",
+        "feedback_submit"
+      ],
+      "query": "надішли відгук про помилку інструменту команді",
+      "expected": [
+        "submit_feedback"
+      ]
+    },
+    {
+      "id": "r91-24",
+      "lang": "uk",
+      "kind": "note_add",
+      "tags": [
+        "probe",
+        "r91",
+        "note_add"
+      ],
+      "query": "додай нотатку з відгуком клієнта до памʼяті",
+      "expected": [
+        "memory_set"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,482 @@
+{
+  "version": 1,
+  "role": "probe",
+  "source": "scripts/agent-ux-r91-probes.json",
+  "sha256": "a521d8424cdedfff43fa869d302575d7f643cb4d453c7dfa1aa18a4e8f3ed89c",
+  "note": "R91 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language) on intent collisions around large results/artifacts (R86) and agent feedback (R78/R85): artifact read/grep/list vs ordinary fs_read/http_request/web_fetch/git_diff; full result without truncation vs artifact tools; feedback submit vs feedback report reading (console/API only, no feedback-list tool on main); feedback submit vs ordinary note. R89 events and R90 feedback changes are not on main and are not probed. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "firstRun": {
+    "total": 24,
+    "top1": 0.6667,
+    "top3": 0.6667,
+    "mrr": 0.6667,
+    "noToolTotal": 2,
+    "noToolCorrect": 0,
+    "avgSearchTokens": 221,
+    "maxSearchTokens": 322,
+    "misses": [
+      {
+        "id": "r91-04",
+        "lang": "en",
+        "kind": "feedback_read_no_tool",
+        "query": "show recent agent feedback reports in the console",
+        "rank": null,
+        "predicted": [
+          "submit_feedback",
+          "agent_efficiency_audit_report",
+          "agent_list"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r91-10",
+        "lang": "de",
+        "kind": "full_result_http",
+        "query": "hol die komplette antwort der http-anfrage ohne kürzung",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "http_request"
+        ]
+      },
+      {
+        "id": "r91-13",
+        "lang": "es",
+        "kind": "artifact_read",
+        "query": "lee el artefacto de salida y dame las líneas 100 a 200",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "artifact_read"
+        ]
+      },
+      {
+        "id": "r91-15",
+        "lang": "es",
+        "kind": "feedback_submit",
+        "query": "envía una opinión sobre el resultado del agente",
+        "rank": null,
+        "predicted": [
+          "agent_create",
+          "agent_command_send",
+          "agent_inbox"
+        ],
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "r91-16",
+        "lang": "es",
+        "kind": "feedback_read_no_tool",
+        "query": "muestra los informes de feedback de los agentes en la consola",
+        "rank": null,
+        "predicted": [
+          "submit_feedback",
+          "agent_efficiency_audit_report",
+          "dojo_task_prioritizer_record_rl_feedback"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r91-17",
+        "lang": "fr",
+        "kind": "artifact_grep",
+        "query": "cherche le mot erreur dans l'artefact de sortie",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "artifact_grep"
+        ]
+      },
+      {
+        "id": "r91-19",
+        "lang": "fr",
+        "kind": "feedback_submit",
+        "query": "envoie un retour sur ce résultat à l'équipe",
+        "rank": null,
+        "predicted": [
+          "agent_create",
+          "agent_command_send",
+          "agent_inbox"
+        ],
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "r91-21",
+        "lang": "uk",
+        "kind": "artifact_list",
+        "query": "покажи список артефактів великого виводу",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "artifact_list"
+        ]
+      }
+    ],
+    "byKind": {
+      "artifact_read": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_file": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_submit": {
+        "total": 6,
+        "top1": 0.6667,
+        "top3": 0.6667,
+        "mrr": 0.6667
+      },
+      "feedback_read_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "artifact_grep": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_list": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_http": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_web": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 0.75,
+        "mrr": 0.75
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 0.75,
+        "mrr": 0.75
+      },
+      "es": {
+        "total": 4,
+        "top1": 0.25,
+        "top3": 0.25,
+        "mrr": 0.25
+      },
+      "fr": {
+        "total": 4,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "uk": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 0.75,
+        "mrr": 0.75
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 0.6667,
+        "top3": 0.6667,
+        "mrr": 0.6667
+      },
+      "r91": {
+        "total": 24,
+        "top1": 0.6667,
+        "top3": 0.6667,
+        "mrr": 0.6667
+      },
+      "artifact_read": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_file": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_submit": {
+        "total": 6,
+        "top1": 0.6667,
+        "top3": 0.6667,
+        "mrr": 0.6667
+      },
+      "feedback_read_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "artifact_grep": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_list": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_http": {
+        "total": 2,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "full_result_web": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  },
+  "metrics": {
+    "total": 24,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 2,
+    "noToolCorrect": 2,
+    "avgSearchTokens": 237,
+    "maxSearchTokens": 322,
+    "misses": [],
+    "byKind": {
+      "artifact_read": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_file": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_submit": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_read_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_grep": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_list": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_http": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_web": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "r91": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_read": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_file": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_submit": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_read_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_grep": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_diff": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "note_add": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "artifact_list": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_http": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "full_result_web": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  }
+}

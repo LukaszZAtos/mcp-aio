@@ -25,11 +25,11 @@ export function Install() {
           <div className="min-w-0 lg:col-span-5">
             <h3 className="t-body font-semibold text-fg">{inst.distributionTitle}</h3>
             <p className="mt-1 t-body-sm text-muted">{inst.distributionIntro}</p>
-            <ul className="mt-4 grid">
+            <ul className="mt-4 grid min-w-0">
               {inst.tracks.map((track) => {
                 const command = DISTRIBUTION_COMMANDS[track.id as keyof typeof DISTRIBUTION_COMMANDS]
                 return (
-                  <li key={track.id} className="border-t border-line py-3.5">
+                  <li key={track.id} className="min-w-0 border-t border-line py-3.5">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="t-body-sm font-semibold text-fg">{track.name}</p>
                       <span className="t-mono text-faint">CI</span>
@@ -60,11 +60,11 @@ export function Install() {
 
           <div className="min-w-0 lg:col-span-7">
             <h3 className="t-body font-semibold text-fg">{inst.stepsHeading}</h3>
-            <ol className="mt-4 grid">
+            <ol className="mt-4 grid min-w-0">
               {inst.steps.map((step, i) => {
                 const code = INSTALL_STEPS_CODE[i] ?? []
                 return (
-                  <li key={step.title} className="grid gap-x-6 gap-y-2 border-t border-line py-4 md:grid-cols-2">
+                  <li key={step.title} className="grid min-w-0 gap-x-6 gap-y-2 border-t border-line py-4 md:grid-cols-2">
                     <div>
                       <p className="font-mono text-[13px] leading-[1.4] tracking-[0.14em] uppercase text-faint">{inst.stepLabel(i + 1)}</p>
                       <p className="mt-1.5 t-body font-semibold text-fg">{step.title}</p>

@@ -448,8 +448,7 @@ export function DojoSchedulerView({
 
             <div className="md:col-span-2">
               <label htmlFor="dsched-skill" className="block text-xs font-medium mb-1">
-                Skill Dojo
-              </label>
+                {__t('skill-dojo-6lww7c')}</label>
               <select
                 id="dsched-skill"
                 value={skillSlug}
@@ -565,7 +564,7 @@ export function DojoSchedulerView({
                   <th className="py-2.5 px-3 font-medium">{__t('orkiestrator-workstream-eoeyhk')}</th>
                   <th className="py-2.5 px-3 font-medium">{__t('ostatni-stan-ssepnb')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{__t('wykonania-hn6shq')}</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Akcje</th>
+                  <th className="py-2.5 px-3 font-medium text-right">{__t('akcje-g30rfb')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T13:27:00.031Z",
+  "generatedAt": "2026-12-17T03:16:27.808Z",
   "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact tool_search payload with limit 5.",
   "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 with the missing explanation and nearest category. It counts as a rank-1 hit; a confident tool hit is a miss.",
   "queries": 66,
@@ -760,12 +760,12 @@
   ],
   "base": {
     "total": 66,
-    "top1": 0.9697,
+    "top1": 0.9394,
     "top3": 1,
-    "mrr": 0.9823,
+    "mrr": 0.9646,
     "noToolTotal": 6,
     "noToolCorrect": 6,
-    "avgSearchTokens": 232,
+    "avgSearchTokens": 227,
     "maxSearchTokens": 331,
     "misses": [
       {
@@ -775,12 +775,27 @@
         "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
         "rank": 2,
         "predicted": [
-          "fs_edit",
+          "fs_list",
           "fs_grep",
-          "fs_read"
+          "fs_edit"
         ],
         "expected": [
           "fs_grep"
+        ]
+      },
+      {
+        "id": "paraphrase-pl-signed-copy",
+        "lang": "pl",
+        "kind": "paraphrase",
+        "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+        "rank": 3,
+        "predicted": [
+          "snapshot_verify",
+          "snapshot_list",
+          "snapshot_create"
+        ],
+        "expected": [
+          "snapshot_create"
         ]
       },
       {
@@ -788,23 +803,38 @@
         "lang": "pl",
         "kind": "paraphrase",
         "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-        "rank": 3,
+        "rank": 2,
         "predicted": [
           "db_list",
-          "db_query",
-          "db_schema"
+          "db_schema",
+          "db_query"
         ],
         "expected": [
           "db_schema"
+        ]
+      },
+      {
+        "id": "goal-pl-protect-state",
+        "lang": "pl",
+        "kind": "goal",
+        "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+        "rank": 3,
+        "predicted": [
+          "snapshot_verify",
+          "snapshot_list",
+          "snapshot_create"
+        ],
+        "expected": [
+          "snapshot_create"
         ]
       }
     ],
     "byKind": {
       "paraphrase": {
         "total": 12,
-        "top1": 0.8333,
+        "top1": 0.75,
         "top3": 1,
-        "mrr": 0.9028
+        "mrr": 0.8611
       },
       "sibling": {
         "total": 8,
@@ -820,9 +850,9 @@
       },
       "goal": {
         "total": 14,
-        "top1": 1,
+        "top1": 0.9286,
         "top3": 1,
-        "mrr": 1
+        "mrr": 0.9524
       },
       "no_tool": {
         "total": 6,
@@ -840,9 +870,9 @@
       },
       "pl": {
         "total": 26,
-        "top1": 0.9231,
+        "top1": 0.8462,
         "top3": 1,
-        "mrr": 0.9551
+        "mrr": 0.9103
       },
       "de": {
         "total": 3,
@@ -911,15 +941,15 @@
   "levels": [
     {
       "multiplier": 1,
-      "tools": 376,
+      "tools": 378,
       "metrics": {
         "total": 66,
-        "top1": 0.9697,
+        "top1": 0.9394,
         "top3": 1,
-        "mrr": 0.9823,
+        "mrr": 0.9646,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 232,
+        "avgSearchTokens": 227,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -929,12 +959,27 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
-              "fs_read"
+              "fs_edit"
             ],
             "expected": [
               "fs_grep"
+            ]
+          },
+          {
+            "id": "paraphrase-pl-signed-copy",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+            "rank": 3,
+            "predicted": [
+              "snapshot_verify",
+              "snapshot_list",
+              "snapshot_create"
+            ],
+            "expected": [
+              "snapshot_create"
             ]
           },
           {
@@ -942,23 +987,38 @@
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
+            ]
+          },
+          {
+            "id": "goal-pl-protect-state",
+            "lang": "pl",
+            "kind": "goal",
+            "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+            "rank": 3,
+            "predicted": [
+              "snapshot_verify",
+              "snapshot_list",
+              "snapshot_create"
+            ],
+            "expected": [
+              "snapshot_create"
             ]
           }
         ],
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.8333,
+            "top1": 0.75,
             "top3": 1,
-            "mrr": 0.9028
+            "mrr": 0.8611
           },
           "sibling": {
             "total": 8,
@@ -974,9 +1034,9 @@
           },
           "goal": {
             "total": 14,
-            "top1": 1,
+            "top1": 0.9286,
             "top3": 1,
-            "mrr": 1
+            "mrr": 0.9524
           },
           "no_tool": {
             "total": 6,
@@ -994,9 +1054,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9231,
+            "top1": 0.8462,
             "top3": 1,
-            "mrr": 0.9551
+            "mrr": 0.9103
           },
           "de": {
             "total": 3,
@@ -1065,15 +1125,15 @@
     },
     {
       "multiplier": 3,
-      "tools": 1128,
+      "tools": 1134,
       "metrics": {
         "total": 66,
-        "top1": 0.9697,
-        "top3": 1,
-        "mrr": 0.9823,
+        "top1": 0.9394,
+        "top3": 0.9697,
+        "mrr": 0.9583,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 221,
+        "avgSearchTokens": 217,
         "maxSearchTokens": 331,
         "misses": [
           {
@@ -1083,7 +1143,7 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
               "fs_read"
             ],
@@ -1092,27 +1152,57 @@
             ]
           },
           {
+            "id": "paraphrase-pl-signed-copy",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+            "rank": 4,
+            "predicted": [
+              "snapshot_set_v3",
+              "snapshot_verify",
+              "snapshot_list"
+            ],
+            "expected": [
+              "snapshot_create"
+            ]
+          },
+          {
             "id": "paraphrase-pl-db-tables",
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
+            ]
+          },
+          {
+            "id": "goal-pl-protect-state",
+            "lang": "pl",
+            "kind": "goal",
+            "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+            "rank": null,
+            "predicted": [
+              "snapshot_verify",
+              "snapshot_list",
+              "snapshot_set_v3"
+            ],
+            "expected": [
+              "snapshot_create"
             ]
           }
         ],
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 1,
-            "mrr": 0.9028
+            "top1": 0.75,
+            "top3": 0.9167,
+            "mrr": 0.8542
           },
           "sibling": {
             "total": 8,
@@ -1128,9 +1218,9 @@
           },
           "goal": {
             "total": 14,
-            "top1": 1,
-            "top3": 1,
-            "mrr": 1
+            "top1": 0.9286,
+            "top3": 0.9286,
+            "mrr": 0.9286
           },
           "no_tool": {
             "total": 6,
@@ -1148,9 +1238,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9231,
-            "top3": 1,
-            "mrr": 0.9551
+            "top1": 0.8462,
+            "top3": 0.9231,
+            "mrr": 0.8942
           },
           "de": {
             "total": 3,
@@ -1219,15 +1309,15 @@
     },
     {
       "multiplier": 5,
-      "tools": 1880,
+      "tools": 1890,
       "metrics": {
         "total": 66,
-        "top1": 0.9697,
-        "top3": 1,
-        "mrr": 0.9823,
+        "top1": 0.9394,
+        "top3": 0.9697,
+        "mrr": 0.9606,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 219,
+        "avgSearchTokens": 214,
         "maxSearchTokens": 308,
         "misses": [
           {
@@ -1237,7 +1327,7 @@
             "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
             "rank": 2,
             "predicted": [
-              "fs_edit",
+              "fs_list",
               "fs_grep",
               "fs_read"
             ],
@@ -1246,27 +1336,57 @@
             ]
           },
           {
+            "id": "paraphrase-pl-signed-copy",
+            "lang": "pl",
+            "kind": "paraphrase",
+            "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+            "rank": 5,
+            "predicted": [
+              "snapshot_set_v3",
+              "snapshot_verify_set_v4",
+              "snapshot_verify"
+            ],
+            "expected": [
+              "snapshot_create"
+            ]
+          },
+          {
             "id": "paraphrase-pl-db-tables",
             "lang": "pl",
             "kind": "paraphrase",
             "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-            "rank": 3,
+            "rank": 2,
             "predicted": [
               "db_list",
-              "db_query",
-              "db_schema"
+              "db_schema",
+              "db_query"
             ],
             "expected": [
               "db_schema"
+            ]
+          },
+          {
+            "id": "goal-pl-protect-state",
+            "lang": "pl",
+            "kind": "goal",
+            "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+            "rank": 5,
+            "predicted": [
+              "snapshot_verify",
+              "snapshot_list",
+              "snapshot_set_v3"
+            ],
+            "expected": [
+              "snapshot_create"
             ]
           }
         ],
         "byKind": {
           "paraphrase": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 1,
-            "mrr": 0.9028
+            "top1": 0.75,
+            "top3": 0.9167,
+            "mrr": 0.85
           },
           "sibling": {
             "total": 8,
@@ -1282,9 +1402,9 @@
           },
           "goal": {
             "total": 14,
-            "top1": 1,
-            "top3": 1,
-            "mrr": 1
+            "top1": 0.9286,
+            "top3": 0.9286,
+            "mrr": 0.9429
           },
           "no_tool": {
             "total": 6,
@@ -1302,9 +1422,9 @@
           },
           "pl": {
             "total": 26,
-            "top1": 0.9231,
-            "top3": 1,
-            "mrr": 0.9551
+            "top1": 0.8462,
+            "top3": 0.9231,
+            "mrr": 0.9
           },
           "de": {
             "total": 3,

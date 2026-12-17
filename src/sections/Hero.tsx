@@ -29,7 +29,7 @@ export function Hero() {
           <span className="rounded-full border border-line-strong px-2 py-0.5 text-fg">v{FACTS.version}</span>
         </p>
 
-        <h1 id="hero-title" className="t-display col-span-12 mt-8 max-w-[15ch] text-fg">
+        <h1 id="hero-title" className="t-display col-span-12 mt-8 max-w-[15ch] break-words text-fg">
           <span className="block">{t.hero.titleOne}</span>
           <span className="block text-brand-text">{t.hero.titleTwo}</span>
         </h1>

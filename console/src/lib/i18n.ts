@@ -110,13 +110,16 @@ function interpolate(template: string, params?: TParams): string {
 }
 
 /**
- * The words for `key`. A missing key falls back to English, then to the Polish
- * source, and returns the key itself when both are gone, so a gap is visible and
- * the suite catches it; nothing ever renders `undefined`.
+ * The words for `key`. A missing key is an error: it throws in the selected
+ * language instead of falling back to English or Polish, so a gap can never
+ * hide behind another language.
  */
 export function t(key: CatalogKey, params?: TParams): string {
   const catalog = CATALOGS[currentLang] as Record<string, string>
-  const text = catalog[key] ?? (en as Record<string, string>)[key] ?? (pl as Record<string, string>)[key] ?? key
+  const text = catalog[key]
+  // No silent fallback: a gap in any catalog is a bug, and an English or Polish
+  // word under another language would hide it.
+  if (text === undefined) throw new Error(`Missing translation for ${key} in ${currentLang}`)
   return interpolate(text, params)
 }
 
@@ -143,11 +146,8 @@ export function plural(base: string, count: number, params?: TParams): string {
   // for the other languages, so this lookup is safe in every catalog.
   const catalog = CATALOGS[currentLang] as Record<string, string>
   const key = `${base}.${category}`
-  const text =
-    catalog[key] ??
-    catalog[`${base}.other`] ??
-    (pl as Record<string, string>)[key] ??
-    key
+  const text = catalog[key] ?? catalog[`${base}.other`]
+  if (text === undefined) throw new Error(`Missing plural translation for ${key} in ${currentLang}`)
   return interpolate(text, { ...params, count })
 }
 

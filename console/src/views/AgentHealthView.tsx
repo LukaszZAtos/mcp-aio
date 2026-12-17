@@ -27,7 +27,7 @@ function statusMeta(status: AgentHealthProfile['status']): {
   switch (status) {
     case 'healthy':
       return {
-        label: 'Nominalny',
+        label: __t('nominalny-38rone'),
         dotClass: 'bg-ok',
         textClass: 'text-ok',
       }
@@ -45,7 +45,7 @@ function statusMeta(status: AgentHealthProfile['status']): {
       }
     default:
       return {
-        label: 'Bezczynny',
+        label: __t('bezczynny-iatqh9'),
         dotClass: 'bg-raised',
         textClass: 'text-muted-ink',
       }
@@ -498,11 +498,11 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-xs font-medium text-muted-ink">
-                        <th className="px-5 py-2.5">Skill</th>
+                        <th className="px-5 py-2.5">{__t('skills.table.skill')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('uzycia-daw6ii')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('ok-blad-ttts87')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('skutecznosc-4xhu35')}</th>
-                        <th className="px-5 py-2.5 text-right">Ostatnio</th>
+                        <th className="px-5 py-2.5 text-right">{__t('ostatnio-vbuwny')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -574,7 +574,7 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
                       <tr className="border-b border-line text-xs font-medium text-muted-ink">
                         <th className="px-5 py-2.5">{__t('narzedzie-i-komunikat-ddsulj')}</th>
                         <th className="px-3 py-2.5 text-right">{__t('liczba-apl0j6')}</th>
-                        <th className="px-5 py-2.5 text-right">Ostatnio</th>
+                        <th className="px-5 py-2.5 text-right">{__t('ostatnio-vbuwny')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">

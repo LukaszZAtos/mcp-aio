@@ -78,7 +78,7 @@ export function TaskQueuePanel({ refreshSignal }: { refreshSignal: number }) {
     const load = async () => {
       const request = new AbortController()
       controller = request
-      const deadline = setTimeout(() => request.abort(new DOMException('Request timed out', 'TimeoutError')), REQUEST_TIMEOUT_MS)
+      const deadline = setTimeout(() => request.abort(new DOMException(__t('tasks.requestTimedOut'), 'TimeoutError')), REQUEST_TIMEOUT_MS)
       try {
         const response = await apiRequest<TaskListResponse>(path, { signal: request.signal })
         if (stopped) return

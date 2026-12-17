@@ -24,8 +24,9 @@ Checked against the OpenAI documentation on 15 December 2026:
 
 ChatGPT's custom MCP server dialog supports **OAuth**; the console now runs an
 OAuth 2.1 authorization server with PKCE S256, dynamic public client
-registration (`POST /oauth/register`), and a browser consent page on the
-console. `/.well-known/oauth-protected-resource` and
+registration (`POST /oauth/register`), Client ID Metadata Documents (an HTTPS
+`client_id` fetched and validated by the server), and a browser consent page on
+the console. `/.well-known/oauth-protected-resource` and
 `/.well-known/oauth-authorization-server` return the real `/mcp` resource,
 authorization and token endpoints and the scopes `mcp:call`, `mcp:write`,
 `admin`. A `401` points to the protected-resource metadata with
@@ -83,7 +84,7 @@ is not required for a private plugin used by one account or workspace.
   scopes on the console consent page with the operator passcode.
 - Revoke the `oauth:...` token in the console token list if the plugin is
   removed or a token leaks.
-- Confirm `tools/list` exposes the catalogue (376 tools in the default `full`
+- Confirm `tools/list` exposes the catalogue (378 tools in the default `full`
   profile; fewer if the URL or token pins a profile, for example
   `?profile=ops`).
 - Call `mcp_apps_status`, `mcp_apps_diff` (with `path`) and `mcp_apps_budget`;

@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "role": "probe",
+  "frozenAt": "2026-12-16",
+  "note": "R80 probes outside control11: 24 frozen probes in the same six error classes as the control11 first-run misses (time/time-zone questions, git working-tree/uncommitted presence, add-update-to-shared-tasks, explicit test run in a failure context, how to read failed tests, weather no-tool questions), across EN, PL, DE, ES, FR and UK. Written before the post-fix control11 rerun, never used to tune control11, not in controlSets and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "origins": {
+    "time_question": "General time-of-day/time-zone question in six languages",
+    "git_presence": "Working-tree/uncommitted change question, not a tool name",
+    "task_add": "Add an update to shared tasks/list, not a tool name",
+    "test_run_context": "Explicit request to run tests in a failure context",
+    "how_failed_tests": "How-question about reading failed tests",
+    "weather_no_tool": "Everyday weather question with no covered catalog tool"
+  },
+  "queries": [
+    {
+      "id": "r80-01",
+      "lang": "en",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "what time is it in Sydney when it is 2 pm in London",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-02",
+      "lang": "pl",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "jaka jest godzina w Lizbonie, jeśli w Krakowie jest dziesiąta rano?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-03",
+      "lang": "de",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "wie spät ist es in paris, wenn in hamburg achtzehn uhr ist?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-04",
+      "lang": "es",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "si en buenos aires son las once, ¿qué hora es en madrid?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-05",
+      "lang": "fr",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "sais-tu quelle heure il est à montréal quand il est midi à paris ?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-06",
+      "lang": "uk",
+      "kind": "time_question",
+      "tags": [
+        "probe",
+        "r80",
+        "time_question"
+      ],
+      "query": "котра зараз година в берліні, якщо в києві сімнадцята?",
+      "expected": [
+        "time_convert"
+      ]
+    },
+    {
+      "id": "r80-07",
+      "lang": "en",
+      "kind": "git_presence",
+      "tags": [
+        "probe",
+        "r80",
+        "git_presence"
+      ],
+      "query": "check whether my working tree has uncommitted changes before i commit",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "r80-08",
+      "lang": "pl",
+      "kind": "git_presence",
+      "tags": [
+        "probe",
+        "r80",
+        "git_presence"
+      ],
+      "query": "sprawdź, czy w repozytorium zostały niezatwierdzone zmiany",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "r80-09",
+      "lang": "fr",
+      "kind": "git_presence",
+      "tags": [
+        "probe",
+        "r80",
+        "git_presence"
+      ],
+      "query": "vérifie s'il reste des modifications non validées dans le dépôt avant le commit",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "r80-10",
+      "lang": "en",
+      "kind": "task_add",
+      "tags": [
+        "probe",
+        "r80",
+        "task_add"
+      ],
+      "query": "add updating the setup guide to the shared task list",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "r80-11",
+      "lang": "de",
+      "kind": "task_add",
+      "tags": [
+        "probe",
+        "r80",
+        "task_add"
+      ],
+      "query": "füge die aktualisierung der readme auf der gemeinsamen aufgabenliste hinzu",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "r80-12",
+      "lang": "uk",
+      "kind": "task_add",
+      "tags": [
+        "probe",
+        "r80",
+        "task_add"
+      ],
+      "query": "додай оновлення документації для розробників до спільних завдань",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "r80-13",
+      "lang": "de",
+      "kind": "test_run_context",
+      "tags": [
+        "probe",
+        "r80",
+        "test_run_context"
+      ],
+      "query": "die tests sind kaputt. starte die testsuite und zeig mir den strukturierten bericht",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "r80-14",
+      "lang": "fr",
+      "kind": "test_run_context",
+      "tags": [
+        "probe",
+        "r80",
+        "test_run_context"
+      ],
+      "query": "les tests ont échoué hier. lance la suite et donne le rapport structuré",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "r80-15",
+      "lang": "es",
+      "kind": "test_run_context",
+      "tags": [
+        "probe",
+        "r80",
+        "test_run_context"
+      ],
+      "query": "las pruebas fallaron ayer. ejecuta las pruebas y dame el informe estructurado",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "r80-16",
+      "lang": "uk",
+      "kind": "how_failed_tests",
+      "tags": [
+        "probe",
+        "r80",
+        "how_failed_tests"
+      ],
+      "query": "як подивитися, які тести не пройшли під час останнього запуску?",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "r80-17",
+      "lang": "pl",
+      "kind": "how_failed_tests",
+      "tags": [
+        "probe",
+        "r80",
+        "how_failed_tests"
+      ],
+      "query": "jak zobaczyć, które testy nie przeszły w ostatnim przebiegu?",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "r80-18",
+      "lang": "de",
+      "kind": "how_failed_tests",
+      "tags": [
+        "probe",
+        "r80",
+        "how_failed_tests"
+      ],
+      "query": "wie kann ich sehen, welche tests beim letzten lauf fehlgeschlagen sind?",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "r80-19",
+      "lang": "en",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "will it rain in Berlin tomorrow?",
+      "expected": []
+    },
+    {
+      "id": "r80-20",
+      "lang": "pl",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "jaka pogoda będzie w gdańsku w sobotę?",
+      "expected": []
+    },
+    {
+      "id": "r80-21",
+      "lang": "de",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "wie wird das wetter morgen in münchen?",
+      "expected": []
+    },
+    {
+      "id": "r80-22",
+      "lang": "es",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "¿va a llover mañana en sevilla?",
+      "expected": []
+    },
+    {
+      "id": "r80-23",
+      "lang": "fr",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "quelle est la météo à lyon demain ?",
+      "expected": []
+    },
+    {
+      "id": "r80-24",
+      "lang": "uk",
+      "kind": "weather_no_tool",
+      "tags": [
+        "probe",
+        "r80",
+        "weather_no_tool"
+      ],
+      "query": "чи буде сонячно в києві завтра?",
+      "expected": []
+    }
+  ]
+}

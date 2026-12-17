@@ -114,8 +114,37 @@ export class TaskJobStore {
   }
   private fallbackRunner: ((tool: string, args: Record<string, unknown>, answers: Record<string, unknown> | null) => Promise<TaskJobToolResult>) | null =
     null
+  /** R89: called after a task reaches a final status (completed, failed, cancelled). */
+  private onFinished: ((input: {
+    name: 'task.finished'
+    ownerId: string | null
+    data: { taskId: string; tool: string; status: TaskJobStatus }
+  }) => Promise<void> | void) | null = null
 
   constructor(readonly dir: string) {}
+
+  setEventHandler(handler: (input: {
+    name: 'task.finished'
+    ownerId: string | null
+    data: { taskId: string; tool: string; status: TaskJobStatus }
+  }) => Promise<void> | void): void {
+    this.onFinished = handler
+  }
+
+  // Call only after releasing the task lock. Listeners can enter another transition.
+  private async emitFinished(record: TaskJobRecord): Promise<void> {
+    if (!this.onFinished) return
+    if (record.status !== 'completed' && record.status !== 'failed' && record.status !== 'cancelled') return
+    try {
+      await this.onFinished({
+        name: 'task.finished',
+        ownerId: record.tokenId ?? null,
+        data: { taskId: record.taskId, tool: record.tool, status: record.status },
+      })
+    } catch {
+      // An event log failure must never change the task result.
+    }
+  }
 
   private transition<T>(taskId: string, fn: (record: TaskJobRecord | null) => Promise<T>): Promise<T> {
     return withLock(join(this.dir, '.locks'), taskId, async () => fn(await this.read(taskId)))
@@ -127,9 +156,9 @@ export class TaskJobStore {
     const now = new Date().toISOString()
     for await (const candidate of this.records()) {
       if (candidate.status !== 'working' || ownerAlive(candidate.owner) || this.isExpired(candidate)) continue
-      await this.transition(candidate.taskId, async record => {
+      const recovered = await this.transition(candidate.taskId, async record => {
         if (!record || record.status !== 'working' || ownerAlive(record.owner) || this.isExpired(record)) return
-        await this.write({
+        return this.write({
           ...record,
           status: 'failed',
           statusMessage: 'Server restarted before the task finished.',
@@ -138,6 +167,7 @@ export class TaskJobStore {
           finishedAt: now,
         })
       })
+      if (recovered) await this.emitFinished(recovered)
     }
   }
 
@@ -225,17 +255,19 @@ export class TaskJobStore {
    * this and stops; a finished task is left as it is.
    */
   async cancel(taskId: string, reason = 'Cancelled by the operator.'): Promise<TaskJobView | null> {
-    return this.transition(taskId, async record => {
+    const result = await this.transition(taskId, async record => {
       if (!record) return null
       this.release(taskId)
       const expired = this.isExpired(record)
-      if (expired || TERMINAL.has(record.status)) return { ...record, expired }
+      if (expired || TERMINAL.has(record.status)) return { view: { ...record, expired }, changed: false }
       const now = new Date().toISOString()
       const updated = await this.write({
         ...record, status: 'cancelled', statusMessage: reason, lastUpdatedAt: now, finishedAt: now,
       })
-      return { ...updated, expired: false }
+      return { view: { ...updated, expired: false }, changed: true }
     })
+    if (result?.changed) await this.emitFinished(result.view)
+    return result?.view ?? null
   }
 
   /** Updates to a working task are acknowledgements. Only a paused task may resume. */
@@ -332,11 +364,12 @@ export class TaskJobStore {
       const message = error instanceof Error ? error.message : String(error)
       outcome = { status: 'failed', statusMessage: message, error: { code: -32603, message } }
     }
-    await this.transition(taskId, async record => {
+    const finished = await this.transition(taskId, async record => {
       if (!record || this.disposed || record.status !== 'working' || record.owner !== this.owner || this.isExpired(record)) return
       const now = new Date().toISOString()
-      await this.write({ ...record, ...outcome, lastUpdatedAt: now, finishedAt: now })
+      return this.write({ ...record, ...outcome, lastUpdatedAt: now, finishedAt: now })
     })
+    if (finished) await this.emitFinished(finished)
   }
 
   /** Wiring for `tasks/update` after a restart: run the stored call again. */

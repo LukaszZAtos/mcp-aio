@@ -1,0 +1,587 @@
+{
+  "generatedAt": "2026-12-16T21:49:02.006Z",
+  "definition": {
+    "tasks": 200,
+    "tasksPerKind": 50,
+    "mistakeTypes": [
+      "unknown_tool (typo)",
+      "missing_field",
+      "wrong_field_name (becomes missing_field)",
+      "wrong_type"
+    ],
+    "hints": "R69: up to 2 close catalog names (edit distance) or one Try: field: type. sentence",
+    "guessCorrectRateWhenNoHelpfulHint": 0.5,
+    "tokenModel": {
+      "errorStepTokens": 84,
+      "hintTokens": "measured per hint with the same token estimator",
+      "successStepTokens": 120,
+      "searchStepTokens": 478
+    },
+    "timeModelMs": {
+      "failedStep": 420,
+      "successStep": 180,
+      "searchStep": 560
+    },
+    "misleadingRule": "if misleading hints are more than 10% of shown hints, tighten the name matching threshold",
+    "noToolRequests": [
+      "what is the weather in Paris tomorrow",
+      "book a table for two at an Italian restaurant",
+      "order a pepperoni pizza with extra cheese",
+      "play my favorite jazz playlist",
+      "set an alarm for seven in the morning",
+      "translate this sentence into Spanish",
+      "give me driving directions to the airport",
+      "open my calendar for next Monday",
+      "send a text message to my mother",
+      "find a quick recipe for dinner tonight",
+      "what time does the pharmacy close today",
+      "buy two tickets for the cinema on Friday",
+      "call the plumber about the kitchen sink",
+      "remind me to water the plants",
+      "how many calories are in an avocado",
+      "recommend a good movie for the weekend",
+      "check the traffic on my commute home",
+      "reschedule my dentist appointment",
+      "convert fifty euros into Japanese yen",
+      "find lyrics for that song on the radio",
+      "what is the capital of Australia",
+      "make a grocery list for breakfast",
+      "turn down the living room lights",
+      "how tall is the Eiffel Tower",
+      "reply to the message from my sister",
+      "book a hotel room near the beach",
+      "add milk and eggs to my shopping cart",
+      "what is the score of the football match",
+      "tell me a joke about programmers",
+      "set the thermostat to twenty one degrees",
+      "find a babysitter for Saturday evening",
+      "cancel my gym membership",
+      "order a taxi to the train station",
+      "what is the exchange rate for dollars",
+      "plan a weekend trip to the mountains",
+      "check if the bakery is open now",
+      "wash the car and vacuum the seats",
+      "how do I cook brown rice",
+      "play the latest news podcast",
+      "where can I park near the stadium"
+    ]
+  },
+  "comparison": {
+    "failedCalls": {
+      "before": 297,
+      "after": 200,
+      "removed": 97
+    },
+    "tokens": {
+      "before": 95314,
+      "after": 43809,
+      "saved": 51505,
+      "savedPct": 0.5404,
+      "breakdownBefore": {
+        "failed": 24948,
+        "hints": 0,
+        "success": 24000,
+        "search": 46366
+      },
+      "breakdownAfter": {
+        "failed": 16800,
+        "hints": 3009,
+        "success": 24000,
+        "search": 0
+      }
+    },
+    "timeMs": {
+      "before": 215060,
+      "after": 120000,
+      "saved": 95060,
+      "savedPct": 0.442,
+      "avgTaskBefore": 1075,
+      "avgTaskAfter": 600
+    },
+    "hints": {
+      "total": 200,
+      "shown": 200,
+      "helpful": 200,
+      "misleading": 0,
+      "missed": 0,
+      "helpfulRate": 1,
+      "misleadingRate": 0,
+      "noToolChecked": 40,
+      "noToolFalseHints": 0,
+      "allMisleadingRate": 0,
+      "thresholdOk": true
+    },
+    "byKind": [
+      {
+        "mistake": "tool_typo",
+        "kind": "unknown_tool",
+        "tasks": 50,
+        "helpful": 50,
+        "misleading": 0,
+        "missed": 0
+      },
+      {
+        "mistake": "missing_field",
+        "kind": "missing_field",
+        "tasks": 50,
+        "helpful": 50,
+        "misleading": 0,
+        "missed": 0
+      },
+      {
+        "mistake": "wrong_field_name",
+        "kind": "missing_field",
+        "tasks": 50,
+        "helpful": 50,
+        "misleading": 0,
+        "missed": 0
+      },
+      {
+        "mistake": "wrong_type",
+        "kind": "wrong_type",
+        "tasks": 50,
+        "helpful": 50,
+        "misleading": 0,
+        "missed": 0
+      }
+    ],
+    "failuresByKindBefore": {
+      "unknown_tool": 75,
+      "invalid_arguments": 0,
+      "missing_field": 147,
+      "wrong_type": 75
+    },
+    "failuresByKindAfter": {
+      "unknown_tool": 50,
+      "invalid_arguments": 0,
+      "missing_field": 100,
+      "wrong_type": 50
+    },
+    "initialTasks": 200
+  },
+  "report": {
+    "failures": {
+      "total": 200,
+      "inTtl": 200,
+      "withHint": 200,
+      "withHintTotal": 200,
+      "byKind": {
+        "unknown_tool": 50,
+        "invalid_arguments": 0,
+        "missing_field": 100,
+        "wrong_type": 50
+      },
+      "byTool": [
+        {
+          "tool": "agent_semantic_lock_acquire",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:06:35.000Z"
+        },
+        {
+          "tool": "mcp_universal_registry_register",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:06:17.000Z"
+        },
+        {
+          "tool": "goal_update",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:06:09.000Z"
+        },
+        {
+          "tool": "dojo_schedule_run_now",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:05:33.000Z"
+        },
+        {
+          "tool": "capability_lookup",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:04:03.000Z"
+        },
+        {
+          "tool": "snapshot_create",
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:03:09.000Z"
+        },
+        {
+          "tool": "resource_notification_pause_task",
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:37.000Z"
+        },
+        {
+          "tool": "pages_deploy",
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:31.000Z"
+        },
+        {
+          "tool": "tool_search",
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:29.000Z"
+        },
+        {
+          "tool": "mcp_bridge_remove",
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:25.000Z"
+        }
+      ],
+      "pairs": [
+        {
+          "kind": "wrong_type",
+          "tool": "agent_semantic_lock_acquire",
+          "queryClass": null,
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:06:35.000Z"
+        },
+        {
+          "kind": "missing_field",
+          "tool": "capability_lookup",
+          "queryClass": null,
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:04:03.000Z"
+        },
+        {
+          "kind": "missing_field",
+          "tool": "snapshot_create",
+          "queryClass": null,
+          "count": 3,
+          "hinted": 3,
+          "lastSeen": "2026-12-16T12:03:09.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "resource_notification_pause_task",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:37.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "pages_deploy",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:31.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "mcp_bridge_remove",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:25.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "goal_update",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:06:09.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "budget_set",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:05:49.000Z"
+        },
+        {
+          "kind": "wrong_type",
+          "tool": "outcome_record",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:05:47.000Z"
+        },
+        {
+          "kind": "missing_field",
+          "tool": "secret_set",
+          "queryClass": null,
+          "count": 2,
+          "hinted": 2,
+          "lastSeen": "2026-12-16T12:04:57.000Z"
+        }
+      ],
+      "example": {
+        "kind": "wrong_type",
+        "tool": "agent_semantic_lock_acquire",
+        "queryClass": null,
+        "count": 3,
+        "description": "The agent sent a value of the wrong type; the error names the field and the expected type."
+      }
+    },
+    "fileBytes": 40997,
+    "maxBytes": 262144
+  },
+  "controlSets": [
+    {
+      "id": "control1",
+      "role": "tuning",
+      "before": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "after": {
+        "total": 80,
+        "top1": 0.95,
+        "top3": 0.9875,
+        "mrr": 0.9671
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control2",
+      "role": "tuning",
+      "before": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "after": {
+        "total": 60,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9528
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control3",
+      "role": "tuning",
+      "before": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "after": {
+        "total": 40,
+        "top1": 0.975,
+        "top3": 1,
+        "mrr": 0.9833
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control4",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control5",
+      "role": "measurement",
+      "before": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 63,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control6",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control7",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control8",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control9",
+      "role": "measurement",
+      "before": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "after": {
+        "total": 60,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "dropped": false,
+      "matchesR63": true
+    },
+    {
+      "id": "control10",
+      "role": "measurement",
+      "before": {
+        "total": 70,
+        "top1": 0.5714,
+        "top3": 0.7286,
+        "mrr": 0.6632
+      },
+      "after": {
+        "total": 70,
+        "top1": 0.5714,
+        "top3": 0.7286,
+        "mrr": 0.6632
+      },
+      "dropped": false,
+      "matchesR63": true
+    }
+  ],
+  "hard": {
+    "before": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621
+    },
+    "after": {
+      "total": 66,
+      "top1": 0.9394,
+      "top3": 1,
+      "mrr": 0.9621
+    },
+    "dropped": false,
+    "matchesR63": true
+  },
+  "scale": {
+    "rows": [
+      {
+        "multiplier": 1,
+        "tools": 377,
+        "before": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.9167,
+          "mrr": 0.8931
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.85,
+          "top3": 0.9167,
+          "mrr": 0.8931
+        },
+        "dropped": false,
+        "matchesR63": true
+      },
+      {
+        "multiplier": 3,
+        "tools": 1131,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9,
+          "mrr": 0.9033
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9,
+          "mrr": 0.9033
+        },
+        "dropped": false,
+        "matchesR63": true
+      },
+      {
+        "multiplier": 5,
+        "tools": 1885,
+        "before": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9167,
+          "mrr": 0.9059
+        },
+        "after": {
+          "total": 60,
+          "top1": 0.8667,
+          "top3": 0.9167,
+          "mrr": 0.9059
+        },
+        "dropped": false,
+        "matchesR63": true
+      }
+    ],
+    "dropped": false
+  },
+  "noDropOnExisting": true
+}

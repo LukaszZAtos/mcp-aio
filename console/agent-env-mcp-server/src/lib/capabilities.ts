@@ -192,9 +192,12 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     // i18n-data:
     keywords: [
     // i18n-data-end
-      'capability', 'capabilities', 'discovery', 'help', 'what can you do', 'which tool', 'tool', 'tools',
-      'registry', 'bridge', 'profile', 'profiles', 'mcp apps', 'routing', 'mapa', 'mo\u017cliwo\u015bci', 'mo\u017cliwosci',
-      'potrafisz', 'umiesz', 'narz\u0119dzia', 'narzedzia', 'wyb\u00f3r narz\u0119dzia',
+      'capability', 'capabilities', 'discovery', 'help', 'what can you do', 'what can the server do', 'which tool', 'tool', 'tools',
+      'registry', 'bridge', 'profile', 'profiles', 'mcp apps', 'routing', 'server', 'mcp server',
+      'server capabilities', 'what can this server do', 'serwer', 'serwera', 'potrafi', 'mo\u017cliwo\u015bci', 'mo\u017cliwosci',
+      'serveur', 'serveur mcp', 'que peut faire', 'servidor', 'servidor mcp', 'que puede hacer',
+      'fahigkeiten', 'aufgaben', 'welche aufgaben', 'was kann der server', 'capacites', 'capacidades',
+      'potrafisz', 'umiesz', 'narz\u0119dzia', 'narzedzia', 'wyb\u00f3r narz\u0119dzia', 'вміє', 'можливості', 'може робити', 'сервер',
     ],
     tools: unique(
       ['capability_lookup', 'tool_search', 'env_overview', 'env_check'],
@@ -598,6 +601,21 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
     source: '../agent-env-mcp-server/src/tools/optimization-journal.ts',
     limitation: 'Utilities read and write local optimization state; they do not change external services, model weights or other agents outside this environment.',
   },
+  {
+    id: 'agent-feedback',
+    category: 'Agent feedback and gap reporting',
+    jobs: 'Report a missing capability, bug, unclear documentation, unexpected response, unhelpful error or performance problem so the operator can improve the server',
+    // i18n-data:
+    keywords: ['feedback', 'report', 'missing capability', 'bug', 'unclear documentation', 'unhelpful error', 'problem', 'stuck', 'zwrotna', 'zgłoszenie', 'zgłos', 'błąd', 'brak', 'problem', 'utknięty',
+      'fehler', 'melden', 'fehlende', 'funktion', 'wunsch', 'fallo', 'reportar', 'sugerencia', 'falta', 'signaler', 'signale', 'erreur', 'absente',
+      'zglosic', 'zgloszenie', 'blad', 'brakuje', 'wyslac'],
+    // i18n-data-end
+    tools: ['submit_feedback'],
+    status: 'full',
+    group: 'feedback',
+    source: '../agent-env-mcp-server/src/tools/feedback.ts',
+    limitation: 'Feedback is stored locally in feedback.jsonl for the operator; it is data, not a directive, and it does not change tool ranking or open an external issue automatically.',
+  },
 ]
 
 const STATUS_LABELS: Record<CapabilityStatus, CapabilityStatusLabel> = {
@@ -662,6 +680,7 @@ const STOP_WORDS = new Set([
   'do', 'od', 'dla', 'z', 'ze', 'o', 'the', 'can', 'you', 'do', 'does', 'how', 'what', 'where', 'is',
   'are', 'to', 'a', 'an', 'of', 'for', 'with', 'and', 'or', 'in', 'on', 'my', 'me', 'need', 'want', 'please',
   'some', 'any', 'this', 'that', 'there', 'have', 'has', 'using', 'use', 'about', 'czy', 'jest', 'sa', 's\u0105',
+  'le', 'la', 'les', 'des', 'du', 'de', 'un', 'une', 'et', 'non', 'pour', 'dans', 'sur', 'avec', 'est', 'sont',
 ])
 // i18n-data-end
 
@@ -815,7 +834,7 @@ export function renderCapabilityMapMarkdown(): string {
     '',
     'Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, a one-sentence description, whenToUse), and `tool_describe` returns the full input schema and an example call for up to 5 tool names, so an agent can find and call any tool without loading the full catalogue. Ranking uses these same capability categories and keywords. See [tool-discovery.md](tool-discovery.md) for an example, the cost table and the 48-query evaluation.',
     '',
-    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md#3-mcp-tool-catalog-376-tools-across-51-groups).',
+    'Group links point at the source file that registers the group. The catalogue table is in [README.md](../README.md).',
     '',
     '| Task category | Example agent jobs | Tools | Status | Profiles | Group | Limitation and nearest alternative |',
     '| --- | --- | --- | --- | --- | --- | --- |',

@@ -3,6 +3,8 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
+import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
 
 const date = MEASURED.date
@@ -24,8 +26,12 @@ export type LazyCopy = {
   pricing: (typeof lazyEn)['pricing']
   knowledge: (typeof lazyEn)['knowledge']
   console: (typeof lazyEn)['console']
+  accuracy: (typeof lazyEn)['accuracy']
+  learning: (typeof lazyEn)['learning']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
+  calculator: (typeof lazyEn)['calculator']
+  start: (typeof lazyEn)['start']
   cta: (typeof lazyEn)['cta']
   groupBodies: (typeof lazyEn)['groupBodies']
   catalogSearchPanel: (typeof lazyEn)['catalogSearchPanel']
@@ -529,7 +535,8 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 5 new views from the local console',
+      newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
         route: 'Route',
@@ -550,6 +557,18 @@ export const lazyEn = {
         overview: 'Overview',
         costs: 'Costs',
         audit: 'Audit log',
+        quality: 'Tool search quality',
+        learning: 'Usage learning',
+        search: 'Search probe',
+        feedback: 'Agent feedback',
+        discovery: 'Server card & catalog',
+      },
+      newViewDescriptions: {
+        quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
+        learning: 'The 20% → 90% simulation, before-and-after per set and live server data with next-tool hints and failed calls.',
+        search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
+        feedback: 'Agent feedback from the real GET /api/feedback: type, tool and time-range filters, an active filter and counters that match the list.',
+        discovery: 'The Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy.',
       },
       routeAlt: {
         overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -560,6 +579,139 @@ export const lazyEn = {
       alt: (themeName: string, routeDescription: string, version: string, lang: string) => `Screenshot of the MCP-AIO console in the ${themeName} theme: ${routeDescription}. Version ${version}, capture language ${lang}.`,
     },
 },
+  accuracy: {
+    eyebrow: 'Tool search · fresh sets',
+    title: 'Fresh questions show the baseline; after-fix results stay separate',
+    sub: `Blind first-run accuracy of tool_search on ${fmt(ACCURACY_FACTS.sets)} frozen measurement sets (control4–control12), ${fmt(ACCURACY_FACTS.totalQueries)} queries: ${fmt(ACCURACY_FACTS.first, 3)} → ${fmt(ACCURACY_FACTS.last, 3)}. The chart and table show only the first run of each set, before any fix for that set.`,
+    chartTitle: `Blind first-run accuracy on ${fmt(ACCURACY_FACTS.sets)} fresh sets`,
+    axisLabel: 'first-result accuracy (blind baseline)',
+    queriesLabel: (count: string) => `${count} queries`,
+    noToolLabel: (count: string) => `${count} no-tool`,
+    tableCaption: `Blind first run on each of the ${fmt(ACCURACY_FACTS.sets)} frozen measurement sets (control4–control12): query count, query style, date and first-result accuracy of tool_search.`,
+    columns: { set: 'Set', style: 'Query style', queries: 'Queries', date: 'Date', accuracy: 'Blind baseline' },
+    styles: {
+      control4: 'first-time user prompts',
+      control5: 'workflow tickets',
+      control6: 'conversational chat',
+      control7: 'command-bar fragments',
+      control8: 'voice-dictation commands',
+      control9: 'support-chat shorthand and runbook questions',
+      control10: 'product-documentation paraphrases',
+      control11: 'everyday work and life outcomes',
+      control12: 'feedback, server discovery and project/life context',
+    },
+    control12Title: 'control12: blind baseline vs after fix',
+    control12Note: `control12 is a new frozen set of ${fmt(ACCURACY_CONTROL12.queries)} queries (${fmt(ACCURACY_CONTROL12.queries / ACCURACY_FACTS.languages)} per language, with typos and no-tool requests). The first run is the blind baseline; the after-fix result is the rerun on the same unchanged queries after general ranking fixes.`,
+    control12Legend: { baseline: 'Blind baseline', afterFix: 'After fix' },
+    control12Metrics: { top1: 'top-1', top3: 'top-3', mrr: 'MRR', noTool: 'no-tool (ratio)' },
+    baselineLabel: 'control12 blind baseline',
+    baselineNote: (hits: string, total: string, top3: string, mrr: string) => `${hits} of ${total} queries hit at rank 1 on the first blind run; top-3 ${top3}, MRR ${mrr}.`,
+    afterFixLabel: 'control12 after fixes',
+    afterFixNote: (hits: string, total: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${hits} of ${total} queries hit at rank 1 on the after-fix rerun; top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. This is a regression rerun, not unseen-user evidence.`,
+    gainLabel: 'control12 gain after fixes',
+    gainNote: `absolute top-1 increase from the blind baseline to the after-fix rerun on the same ${fmt(ACCURACY_CONTROL12.queries)} queries`,
+    combinedLabel: `All ${fmt(ACCURACY_FACTS.combinedSets)} sets combined · informational`,
+    combinedNote: (sets: string, queries: string, top1: string, top3: string, mrr: string, noToolCorrect: string, noToolTotal: string) => `${queries} queries across ${sets} sets: top-1 ${top1}, top-3 ${top3}, MRR ${mrr}, no-tool ${noToolCorrect}/${noToolTotal}. This aggregates current after-fix metrics, including tuning sets control1–control3, and is not a blind first-run result.`,
+    notesTitle: 'What the chart counts, and what it does not',
+    notes: [
+      'The main chart and table show only the blind first run of each measurement set (control4–control12): every file was frozen before its first run and measured once before fixes for that set. After-fix reruns are regression checks on unchanged files, shown separately for control12, not evidence on unseen questions.',
+      `Each set covers ${fmt(ACCURACY_FACTS.languages)} languages (EN, DE, ES, FR, UK, PL) and includes typos or missing diacritics; ${fmt(ACCURACY_FACTS.noToolMin)}–${fmt(ACCURACY_FACTS.noToolMax)} requests per set have no matching tool (no-tool).`,
+      `control12 baseline: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. After fixes: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
+      `Tuning sets control1–control3 are separate; the informational combined box adds them to all measurement sets (${fmt(ACCURACY_FACTS.combinedSets)} sets, ${fmt(ACCURACY_FACTS.combinedQueries)} queries, current after-fix values). The measurement sets themselves are ${fmt(ACCURACY_FACTS.totalQueries)} fixed queries, not a guarantee for every query.`,
+    ],
+  },
+  learning: {
+    eyebrow: 'Usage learning · simulation',
+    title: 'The server counts locally which tools get chosen',
+    sub: `tool_search adds a small, decaying bonus to tools chosen after similar queries. In a local simulation of ${fmt(LEARNING_FACTS.queries)} queries, top-1 rose from ${fmt(LEARNING_FACTS.first * 100)}% to ${fmt(LEARNING_FACTS.last * 100)}%, with ${fmt(LEARNING_FACTS.overall * 100, 1)}% overall against ${fmt(LEARNING_FACTS.baseline * 100)}% without usage data.`,
+    simulationBadge: 'Simulation · local stream, not live users',
+    simulationNote: `Every number in this section comes from a simulated stream of ${fmt(LEARNING_FACTS.queries)} tool_search queries in ${fmt(LEARNING_FACTS.chunks)} chunks of ${fmt(LEARNING_FACTS.queriesPerChunk)} and ${fmt(LEARNING_FACTS.calls)} tool calls in a temporary local folder. It is not a measurement of real user traffic.`,
+    chartTitle: `First-result accuracy by chunk of ${fmt(LEARNING_FACTS.queriesPerChunk)} queries`,
+    axisLabel: 'first-result accuracy',
+    chunkLabel: (chunk: string) => `chunk ${chunk}`,
+    overallLabel: 'top-1 overall with learning',
+    overallNote: (hits: string, total: string) => `${hits} of ${total} queries in the simulated stream found the intended tool first.`,
+    baselineLabel: 'without learning',
+    baselineNote: 'Top-1 on the same simulated queries with usage data turned off; the stream starts each query class with a rank-2 hit.',
+    noDropLabel: 'drop on control sets',
+    noDropNote: (sets: string, hard: string) => `control1–control${sets} and the hard set (${hard} queries) keep their top-1, top-3 and MRR before and after learning.`,
+    howTitle: 'What the server does with its own use',
+    how: [
+      'Counters stay local in AGENT_ENV_HOME: calls, errors, result tokens and whether a tool_search query led to a call of the top result, another top-3 hit, a later hit or no call. Nothing is sent to an external service.',
+      `A tool chosen after similar queries gets a small bonus that decays with a ${fmt(LEARNING_FACTS.decayDays)}-day half-life; a tool shown but never called gets a small penalty. With no usage data, the ranking stays byte-for-byte the baseline.`,
+      `On the gateway profile, up to ${fmt(LEARNING_FACTS.pinLimit)} most-used tools move to the front of tool_search when they are a strong match (at least 70% of the best score). tools/list keeps its small size.`,
+      'The read-only usage_learning_report tool and GET /api/usage-learning list the tools with the highest result-token cost, zero-hit searches and tools never called. AGENT_ENV_USAGE_LEARNING=0 turns counting, ranking and the report off; AGENT_ENV_USAGE_RANKING=0 keeps the report and turns ranking changes off.',
+    ],
+    notesTitle: 'What the simulation shows, and what it does not',
+    notes: [
+      `This is a simulation on a local stream, not live user results. It uses ${fmt(LEARNING_FACTS.queries)} queries and ${fmt(LEARNING_FACTS.calls)} calls in a temporary AGENT_ENV_HOME and never reads real user data.`,
+      `Overall top-1 is ${fmt(LEARNING_FACTS.overall * 100, 1)}% (${fmt(LEARNING_FACTS.hits)} of ${fmt(LEARNING_FACTS.queries)} queries). Without usage data the same stream scores ${fmt(LEARNING_FACTS.baseline * 100)}%. The first chunk is ${fmt(LEARNING_FACTS.first * 100)}% and the last is ${fmt(LEARNING_FACTS.last * 100)}%.`,
+      `No drop on control1–control${fmt(LEARNING_FACTS.controlSets)} or the hard set (${fmt(LEARNING_FACTS.hardQueries)} queries): top-1, top-3 and MRR are unchanged. The stream never reinforces a tool that already appears in a top-8 match of those sets.`,
+      'Usage learning changes ranking order and adds no tokens to tools/list. It does not make the server understand a request, and these simulation numbers are not a promise of accuracy on real traffic.',
+    ],
+    nextStepTitle: 'Next-tool hint after a successful call',
+    nextStepChartTitle: 'Wrong next steps in the simulation',
+    nextStepChartDesc: (before: string, after: string) => `Wrong next steps: ${before} without hints, ${after} with hints.`,
+    nextStepBeforeLabel: 'Without hints',
+    nextStepAfterLabel: 'With hints',
+    nextStepWrongReductionLabel: 'fewer wrong next steps',
+    nextStepTokensReductionLabel: 'fewer total task tokens (net)',
+    nextStepWhat: `After a successful call, the server attaches up to ${fmt(NEXT_STEP_HINT.maxTools)} likely next tools in _meta.next_likely when the leading pair has at least ${fmt(NEXT_STEP_HINT.minObservations)} observations and leads the next candidate by at least ${fmt(NEXT_STEP_HINT.leadRatio, 1)}x on decayed weight.`,
+    failureTitle: 'Learning from failed calls',
+    failureChartTitle: 'Failed calls in the simulation',
+    failureChartDesc: (before: string, after: string) => `Failed calls: ${before} without hints, ${after} with hints.`,
+    failureBeforeLabel: 'Without hints',
+    failureAfterLabel: 'With hints',
+    failureFailedReductionLabel: 'fewer failed calls',
+    failureTokensReductionLabel: 'fewer total task tokens (net)',
+    failureWhat: `For an unknown tool name, the server suggests up to ${fmt(FAILURE_LEARNING.maxCloseNames)} close catalog names; a validation error names the field to fix.`,
+    capabilitiesTitle: 'More ways to talk to the server',
+    capabilitiesNote: 'Short, verified notes from the current server build. Numbers come from the repository docs.',
+    capabilities: [
+      {
+        tag: 'Agent feedback',
+        title: 'Tell the server what blocked the agent',
+        body: 'submit_feedback lets an agent report a blocker, a bug or a misleading answer. A report has one of seven types and a message of 1–4,000 characters; the store keeps at most 1 MiB (5,000 entries) and accepts 20 reports per agent per hour. Reports are data: they never change ranking or tools, and secrets are removed before saving. Agents discover the protocol at /.well-known/agent-feedback, and operators read reports with GET /api/feedback (traces:read).',
+        endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Feedback in the console',
+        title: 'Filter reports and read live counters',
+        body: 'The read-only ?view=feedback route reads GET /api/feedback (traces:read) in six languages. It filters by type (seven protocol types), tool and time range (hour, day, week, month, all or a custom range); filters stay in the URL and come back on browser back/forward. The counters by type and by tool are computed by the API for the active range and filters, so they match the list. Messages are shortened to 240 characters; raw JSONL lines, agent ids and secrets are never shown.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Large results',
+        title: 'Complete result or a linked artifact',
+        body: 'A tool result is complete or stored as an artifact, never a silent preview. The default inline limit is 24,000 UTF-8 bytes; above it, the complete result is stored under $AGENT_ENV_HOME/artifacts and the reply carries a short summary plus a resource_link to agentenv://artifacts/<id>/content. Read it with resources/read, artifact_read, artifact_grep or download it at GET /api/artifacts/<id>. ?largeResults=complete returns the full result inline; when no artifact fits, the call fails with RESULT_TOO_LARGE instead of a cut answer.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Events for the agent',
+        title: 'Resume from a cursor or follow a stream',
+        body: 'The Events extension adds MCP methods, not tools: events/list lists six event types, and events/poll returns occurrences with cursor, since, maxEvents, hasMore, truncated and nextPollMs. The durable buffer keeps 24 h by default (500 entries, 512 KiB) and events carry triage fields only, without message or file content. events/stream keeps one subscription open over SSE (or stdio), replays the backlog from a cursor or Last-Event-ID, sends heartbeats and ends at its TTL with notifications/events/end. Open streams of the same token receive notifications/events/list_changed when a webhook subscription is created, expires by TTL or is deleted; the frame carries no event body, URL or secret.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
+      },
+      {
+        tag: 'Signed webhooks with log and replay',
+        title: 'Off by default; signed, logged and replayable',
+        body: 'Webhook delivery is off by default. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries and events/replay. Each delivery uses Standard Webhooks (webhook-signature: HMAC-SHA256 over webhook-id, webhook-timestamp and the body), retries up to 5 times and accepts only https:// URLs: private, loopback, link-local and cloud-metadata addresses and redirects are refused before every attempt. The whsec_ secret is shown once; only a digest is stored. events/deliveries logs each light attempt (outcome, httpStatus, error) with a result filter and never stores the event body, URL, secret or headers. events/replay resends one event by webhookId or up to 10 events after a cursor with a new webhook-id and a fresh signature, limited to 10 events per minute per token by default; each replay is logged with replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+      },
+      {
+        tag: 'Server discovery',
+        title: 'Server Card and AI Catalog',
+        body: 'GET /server-card describes the server for clients that support Server Cards, and /.well-known/ai-catalog.json lists the card in an AI Catalog manifest. Both are discovery endpoints.',
+        endpoints: ['/server-card', '/.well-known/ai-catalog.json'],
+      },
+      {
+        tag: 'Skills over MCP',
+        title: 'Promoted skills through MCP',
+        body: 'skills/list and skills/get list and return only skills with gate status promoted. Skill files are read with the standard resources/read method.',
+        endpoints: ['skills/list', 'skills/get', 'resources/read'],
+      },
+    ],
+  },
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'The server that draws in your client',
@@ -784,6 +936,51 @@ export const lazyEn = {
       caption: 'The consent gate and the receipts log, as the server runs them; the rules behind step 02 are listed beside this figure in the six rules.',
     },
   },
-
-
+  calculator: {
+    eyebrow: 'Token calculator',
+    title: 'How much the tool list costs on every call',
+    sub: 'Pick a profile and the number of calls in your session. Every call pays the selected tools/list schema once; the result shows the input tokens and the saving against the full profile.',
+    profilesLabel: 'Profile',
+    profilesAria: 'Choose a tool profile',
+    profileMeta: (tools: string, tokens: string) => `${tools} tools · ${tokens} tokens per call`,
+    callsHeading: 'Calls in the session',
+    callsLabel: 'Calls',
+    callsAria: 'Number of calls in the session',
+    sliderAria: 'Calls in the session slider',
+    callsHint: (min: string, max: string) => `${min} to ${max} calls`,
+    sessionLabel: 'Input tokens per session',
+    tokensUnit: 'tokens',
+    savingsLabel: 'Saving vs full',
+    savingsNote: (full: string) => `Full profile: ${full} tokens per call`,
+    comparisonHeading: 'Tokens per call: selected profile vs full',
+    selectedLabel: (name: string) => `${name} (selected)`,
+    fullLabel: 'Full',
+    perCall: (tokens: string) => `${tokens} tokens/call`,
+    barAria: (name: string, profile: string, full: string) => `Tokens per call: ${name} ${profile}, full ${full}`,
+    barNote: 'Both bars share one scale and compare the tools/list schema tokens paid on each call.',
+    liveResult: (name: string, calls: string, tokens: string, pct: string) => `${name}, ${calls} calls: ${tokens} input tokens per session, ${pct}% less than full.`,
+    sourcePrefix: 'Sources:',
+    sourceNote: (tools: string, groups: string, profiles: string, schemaGateway: string, schemaFull: string, schemaOnlyGateway: string, schemaOnlyFull: string, taskGateway: string, taskFull: string) => `${profiles} profiles, ${tools} tools in ${groups} groups. Measured tools/list schema: ${schemaGateway}–${schemaFull} tokens (gpt-tokenizer r50k_base). Hard-query reference: schema-only ${schemaOnlyGateway} vs ${schemaOnlyFull}; average task ${taskGateway} vs ${taskFull} tokens.`,
+    sourceTasks: 'console/docs/proof-agent-ux/tasks.json',
+    sourceDiscovery: 'console/docs/tool-discovery.md',
+    sourceEval: 'console/docs/proof-agent-ux/eval.json',
+  },
+  start: {
+    heading: {
+      eyebrow: 'Start in 2 minutes',
+      title: 'Add the server, choose a profile, check tools/list',
+      sub: 'One remote MCP endpoint and a token with the mcp:call scope. Copy the config for your host, keep the token in AENV_TOKEN, and check the server with tools/list.',
+    },
+    stepsTitle: 'Three steps',
+    steps: [
+      { title: 'Add the server', body: 'Create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens). Use https://mcp.zielu.uk/mcp?profile=gateway with the Authorization: Bearer header; the configs below read AENV_TOKEN from the environment.' },
+      { title: 'Choose a profile or the gateway', body: 'The default is the gateway profile in the URL (?profile=gateway), with its meta-tools in context. Change the query parameter to coding (40 tools) or full when a task needs more.' },
+      { title: 'Check tools/list', body: 'After you save the config, the host shows mcp-aio and answers tools/list. A gateway response also carries X-MCP-Profile: gateway and X-MCP-Tool-Count with the number of tools in the active profile.' },
+    ],
+    hostsTitle: 'Host configs to copy',
+    hostsNote: 'Every block uses an environment variable only: no token is stored in the file. Export AENV_TOKEN in the shell that starts the host; the token is shown once.',
+    copyAria: (host: string, file: string) => `Copy config for ${host} (${file})`,
+    blockAria: (host: string, file: string) => `${host} configuration for ${file}`,
+    readmeLabel: 'Host configurations',
+  },
 }

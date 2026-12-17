@@ -321,6 +321,7 @@ export class SkillGateService {
   private thresholds: SkillGateThresholds
   private perCallTokens: number
   private now: () => Date
+  private promotionHandler: ((input: { name: 'skill.promoted'; ownerId: null; data: { slug: string } }) => Promise<void> | void) | null = null
 
   constructor(
     filePath: string,
@@ -337,6 +338,11 @@ export class SkillGateService {
 
   async init(): Promise<void> {
     await this.store.init()
+  }
+
+  /** R89: called when the gate promotes a skill, for the Events extension. */
+  setEventHandler(handler: (input: { name: 'skill.promoted'; ownerId: null; data: { slug: string } }) => Promise<void> | void): void {
+    this.promotionHandler = handler
   }
 
   get filePath(): string {
@@ -457,6 +463,13 @@ export class SkillGateService {
     if (status === 'rejected') entry.rejectedAt = nowIso
     await this.store.append(entry)
     await this.recordTransition(entry, action, reasons, sessionId)
+    if (status === 'promoted' && this.promotionHandler) {
+      try {
+        await this.promotionHandler({ name: 'skill.promoted', ownerId: null, data: { slug: entry.slug } })
+      } catch {
+        // Event logging never changes the gate transition.
+      }
+    }
   }
 
   /** Apply one trace event that names a skill. Returns null when it is not a skill run or is a duplicate. */

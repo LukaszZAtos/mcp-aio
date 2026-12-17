@@ -104,7 +104,7 @@ function getKindBadgeLabel(kind: FlowchartRoutingNodeKind): string {
     case 'dojo_agent_router':
       return 'DOJO AGENT ROUTER'
     case 'sub_agent_step':
-      return 'DOJO STEP HOP'
+      return __t('dojo-step-hop-yvtjgo')
     case 'verification_gate':
       return 'PEER & POLICY GATE'
     case 'synthesis_output':
@@ -393,7 +393,7 @@ export function WorkflowRoutingFlowchartPanel({
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <span className="px-2.5 py-1 text-xs font-mono tabular-nums border-x border-line">
-              Hop {report.activeHopIndex}/{report.totalHopsCount}
+              {__t('hop-pw046g')}{' '}{report.activeHopIndex}/{report.totalHopsCount}
             </span>
             <button
               type="button"
@@ -419,8 +419,7 @@ export function WorkflowRoutingFlowchartPanel({
             title={__t('resetuj-kursor-sciezki-do-kroku-4wef5q')}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-line hover:bg-raised cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
+            <RotateCcw className="w-3.5 h-3.5" /> {__t('reset-2zps2o')}{' '}</button>
         </div>
       </div>
 
@@ -928,7 +927,7 @@ export function WorkflowRoutingFlowchartPanel({
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-semibold text-ink">
                     {__t('wynik-decyzji-zwrot-wezla-output-kgop9d')}</span>
-                  <span className="text-micro font-mono text-ok">Verified Hop</span>
+                  <span className="text-micro font-mono text-ok">{__t('verified-hop-lxj77e')}</span>
                 </div>
                 <pre tabIndex={0} className="text-xs font-mono text-ink whitespace-pre-wrap break-words max-h-28 overflow-y-auto">
                   {activeNode.outputPayloadExcerpt}

@@ -475,8 +475,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <span className="text-sm font-mono tabular-nums font-semibold text-accent">
                 {summary.totalPreventedAgentFailures} {__t('awarii-8agg7g')}{' '}</span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
-                Dry-Run + Auto-Repair JSON + Grounding
-              </span>
+                {__t('dry-run-auto-repair-json-grounding-y8w4ee')}</span>
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
@@ -498,7 +497,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-xs text-muted-ink block">Deduplikacja Idempotentna</span>
+              <span className="text-xs text-muted-ink block">{__t('deduplikacja-idempotentna-ompqlm')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.idempotencyDeduplicatedReplays} {__t('powtorzen-6yazjp')}{' '}</span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
@@ -925,7 +924,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
                     onChange={(e) => setHypStatus(e.target.value as HypothesisStatus)}
                     className="w-full px-3 py-1.5 text-xs rounded border border-line bg-surface"
                   >
-                    <option value="untested">untested (Niesprawdzona)</option>
+                    <option value="untested">{__t('untested-niesprawdzona-fb11ed')}</option>
                     <option value="testing">{__t('testing-w-trakcie-badania-x0u8zq')}</option>
                     <option value="confirmed">{__t('confirmed-potwierdzona-dowodem-dl8sf2')}</option>
                     <option value="refuted">{__t('refuted-obalona-zablokuj-powtarzanie-52kgp7')}</option>
@@ -1030,7 +1029,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
-                    Zapakowane fragmenty: <strong>{packResult.includedChunksCount}</strong> {__t('pominieto-ponad-budzet-c2o0h7')}{' '}{packResult.omittedChunksCount})
+                    {__t('zapakowane-fragmenty-618fub')}{' '}<strong>{packResult.includedChunksCount}</strong> {__t('pominieto-ponad-budzet-c2o0h7')}{' '}{packResult.omittedChunksCount})
                   </span>
                   <span className="text-ok font-semibold">
                     {__t('wykorzystanie-budzetu-8kl3n3')}{' '}{packResult.totalTokensUsed} / {packResult.maxTokenBudget} tok ({packResult.budgetUtilizationPct}%)
@@ -1070,7 +1069,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                   <span>
-                    Grounding Score: <strong>{groundResult.groundingScorePct}%</strong> ({groundResult.verifiedCount} prawdziwych · {groundResult.hallucinatedCount} {__t('halucynacji-74xhrb')}{' '}</span>
+                    {__t('grounding-score-8b20gq')}{' '}<strong>{groundResult.groundingScorePct}%</strong> ({groundResult.verifiedCount} prawdziwych · {groundResult.hallucinatedCount} {__t('halucynacji-74xhrb')}{' '}</span>
                   <span
                     className={
                       groundResult.isSafeToPublish
@@ -1155,7 +1154,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
               <div className="p-4 rounded-md bg-raised border border-line space-y-2 text-xs font-mono tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    Klasyfikacja: <strong>{routeResult.complexityClassification}</strong> → Tier:{' '}
+                    {__t('klasyfikacja-9j1xli')}{' '}<strong>{routeResult.complexityClassification}</strong> → Tier:{' '}
                     <strong className="text-accent">{routeResult.recommendedTier}</strong>
                   </span>
                   <span className="text-ok font-semibold">

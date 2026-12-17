@@ -30,7 +30,7 @@ const sizes: Record<ButtonSize, string> = {
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className?: string) {
   return cx(
-    'relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium uppercase tracking-[0.06em] transition-[background-color,box-shadow,color,transform] active:scale-[0.98] data-[force=pressed]:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45',
+    'relative inline-flex max-w-full shrink-0 select-none items-center justify-center text-center whitespace-normal font-medium uppercase tracking-[0.06em] transition-[background-color,box-shadow,color,transform] active:scale-[0.98] data-[force=pressed]:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45',
     variants[variant],
     sizes[size],
     className,

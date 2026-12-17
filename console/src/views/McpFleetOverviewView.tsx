@@ -408,7 +408,7 @@ export function McpFleetOverviewView({
               />
               {livePollingEnabled
                 ? __t('real-time-heartbeat-monitor-on-2by3v8', { 0: Math.round(pollIntervalMs / 1000) })
-                : 'Real-Time Heartbeat Monitor: PAUSED'}
+                : __t('real-time-heartbeat-monitor-paused-xw4b7r')}
             </span>
           </div>
           <p className="text-xs text-ink leading-relaxed">
@@ -533,7 +533,7 @@ export function McpFleetOverviewView({
                           : 'bg-warn text-ink'
                       }`}
                     >
-                      {alert.alertKind === 'server_disconnected' ? 'DISCONNECTED' : 'HIGH LATENCY'}
+                      {alert.alertKind === 'server_disconnected' ? 'DISCONNECTED' : __t('high-latency-pjsnyv')}
                     </span>
                     <span className="font-semibold text-danger">
                       {alert.serverName}
@@ -675,7 +675,7 @@ export function McpFleetOverviewView({
                 {overview.fleetSummary.fleetAvgLatencyMs} ms
               </p>
               <p className="text-xs font-mono tabular-nums text-muted-ink">
-                Mediana p50: {overview.fleetSummary.fleetP50LatencyMs} ms · p95: {overview.fleetSummary.fleetP95LatencyMs} ms
+                {__t('mediana-p50-z5ug3j')}{' '}{overview.fleetSummary.fleetP50LatencyMs} ms · p95: {overview.fleetSummary.fleetP95LatencyMs} ms
               </p>
             </div>
           </div>
@@ -768,7 +768,7 @@ export function McpFleetOverviewView({
 
                 <div className="space-y-0.5">
                   <span className="text-xs text-muted-ink">{__t('najwyzsza-czestotliwosc-wywolan-v21cbo')}</span>
-                  <div className="font-semibold text-ink truncate">
+                  <div className="font-semibold text-ink truncate" title={overview.serverAnalytics.fleetTotals.highestFrequencyServerName}>
                     {overview.serverAnalytics.fleetTotals.highestFrequencyServerName}
                   </div>
                   <div className="text-xs font-mono text-muted-ink">
@@ -778,7 +778,7 @@ export function McpFleetOverviewView({
 
                 <div className="space-y-0.5">
                   <span className="text-xs text-muted-ink">{__t('najwyzszy-wskaznik-bledow-513qsb')}</span>
-                  <div className="font-semibold text-ink truncate">
+                  <div className="font-semibold text-ink truncate" title={overview.serverAnalytics.fleetTotals.highestErrorRateServerName}>
                     {overview.serverAnalytics.fleetTotals.highestErrorRateServerName}
                   </div>
                   <div className="text-xs font-mono text-muted-ink">
@@ -863,7 +863,7 @@ export function McpFleetOverviewView({
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line">
-                          <div className="text-micro text-muted-ink">Error Rate (%)</div>
+                          <div className="text-micro text-muted-ink">{__t('error-rate-75lz47')}</div>
                           <div
                             className={`font-bold ${
                               srv.errorRatePct > 10
@@ -892,16 +892,16 @@ export function McpFleetOverviewView({
                             {__t('rozklad-bledow-serwera-error-breakdown-au6ryq')}</span>
                           <div className="flex flex-wrap items-center gap-1.5 font-mono text-micro">
                             <span className="px-1.5 py-0.5 rounded bg-danger/15 text-ink">
-                              JSON-RPC Protocol: {srv.errorBreakdown.rpcProtocolErrorsCount}
+                              {__t('json-rpc-protocol-mkbihz')}{' '}{srv.errorBreakdown.rpcProtocolErrorsCount}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-warn/15 text-ink">
-                              Timeouts: {srv.errorBreakdown.timeoutErrorsCount}
+                              {__t('timeouts-2t8gwx')}{' '}{srv.errorBreakdown.timeoutErrorsCount}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-accent/15 text-ink">
-                              Policy Blocks: {srv.errorBreakdown.policyBlockErrorsCount}
+                              {__t('policy-blocks-gp3eoj')}{' '}{srv.errorBreakdown.policyBlockErrorsCount}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-raised text-ink">
-                              Validation: {srv.errorBreakdown.validationErrorsCount}
+                              {__t('validation-ikw44g')}{' '}{srv.errorBreakdown.validationErrorsCount}
                             </span>
                           </div>
                         </div>
@@ -1104,14 +1104,14 @@ export function McpFleetOverviewView({
                                     : 'bg-ok'
                               }`}
                             />
-                            <span className="text-xs font-semibold text-ink truncate">
+                            <span className="text-xs font-semibold text-ink truncate" title={series.serverName}>
                               {series.serverName}
                             </span>
                             <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-raised/80 text-ink">
                               {series.transport}
                             </span>
                           </div>
-                          <p className="text-xs font-mono text-muted-ink truncate">
+                          <p className="text-xs font-mono text-muted-ink truncate" title={`${series.serverId} · ${series.endpointOrCommand}`}>
                             {series.serverId} · {series.endpointOrCommand}
                           </p>
                         </div>
@@ -1128,7 +1128,7 @@ export function McpFleetOverviewView({
                           {isDisconnected
                             ? 'DISCONNECTED'
                             : isHighLatency
-                              ? 'HIGH LATENCY'
+                              ? __t('high-latency-pjsnyv')
                               : 'CONNECTED'}
                         </span>
                       </div>
@@ -1158,7 +1158,7 @@ export function McpFleetOverviewView({
                         </div>
 
                         <div className="p-2 rounded bg-surface border border-line/80">
-                          <span className="text-micro text-muted-ink block">Jitter RTT</span>
+                          <span className="text-micro text-muted-ink block">{__t('jitter-rtt-qz05up')}</span>
                           <strong className="text-ink">
                             ±{series.jitterMs} ms
                           </strong>
@@ -1276,11 +1276,11 @@ export function McpFleetOverviewView({
                             >
                               {hist.status}
                             </span>
-                            <span className="font-semibold text-ink truncate">
+                            <span className="font-semibold text-ink truncate" title={hist.serverName}>
                               {hist.serverName}
                             </span>
                           </div>
-                          <p className="text-micro font-mono text-muted-ink truncate">
+                          <p className="text-micro font-mono text-muted-ink truncate" title={hist.reason}>
                             {hist.reason}
                           </p>
                         </div>
@@ -1345,11 +1345,11 @@ export function McpFleetOverviewView({
                                     : 'bg-danger'
                               }`}
                             />
-                            <span className="text-xs font-semibold text-ink truncate">
+                            <span className="text-xs font-semibold text-ink truncate" title={srv.serverName}>
                               {srv.serverName}
                             </span>
                           </div>
-                          <p className="text-xs font-mono text-muted-ink truncate">
+                          <p className="text-xs font-mono text-muted-ink truncate" title={srv.endpointOrCommand}>
                             {srv.endpointOrCommand}
                           </p>
                         </div>
@@ -1457,7 +1457,7 @@ export function McpFleetOverviewView({
                             </div>
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="text-ink truncate max-w-[190px]">
+                            <div className="text-ink truncate max-w-[190px]" title={conn.serverName}>
                               {conn.serverName}
                             </div>
                             <span className="text-micro font-mono text-muted-ink">
@@ -1565,7 +1565,7 @@ export function McpFleetOverviewView({
                       <th className="py-2.5 px-3">{__t('serwer-we-flocie-89q663')}</th>
                       <th className="py-2.5 px-3 font-mono">{__t('grupa-bruhsw')}</th>
                       <th className="py-2.5 px-3 font-mono text-right">{__t('wywolania-ok-err-gisqm9')}</th>
-                      <th className="py-2.5 px-3 font-mono text-right">Success Rate (%)</th>
+                      <th className="py-2.5 px-3 font-mono text-right">{__t('success-rate-5qqmng')}</th>
                       <th className="py-2.5 px-3 font-mono text-right">{__t('sr-latencja-q4pytx')}</th>
                       <th className="py-2.5 px-3 font-mono text-right">p50 / p95 / Max</th>
                       <th className="py-2.5 px-3 font-mono text-right">{__t('sr-tokeny-1yueyb')}</th>
@@ -1593,7 +1593,7 @@ export function McpFleetOverviewView({
                           </button>
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="text-ink truncate max-w-[210px]">
+                          <div className="text-ink truncate max-w-[210px]" title={tool.serverName}>
                             {tool.serverName}
                           </div>
                           <span className="text-micro font-mono text-muted-ink">
@@ -1674,7 +1674,7 @@ export function McpFleetOverviewView({
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded border border-line hover:bg-raised text-ink cursor-pointer whitespace-nowrap"
                           >
                             <Terminal className="w-3 h-3 text-accent" />
-                            <span>Trace RPC</span>
+                            <span>{__t('trace-rpc-kvbjld')}</span>
                           </button>
                         </td>
                       </tr>

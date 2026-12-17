@@ -325,7 +325,7 @@ export function AgentInteractionLogView({
                 </div>
               </div>
               <div className="text-xs text-ink">
-                Alpha: <span className="font-medium text-ink">{selectedCollabMeta.agentAlphaName}</span> ({selectedCollabMeta.agentAlphaRole}) ⇄ Beta:{' '}
+                {__t('alpha-7apqeb')}{' '}<span className="font-medium text-ink">{selectedCollabMeta.agentAlphaName}</span> ({selectedCollabMeta.agentAlphaRole}) ⇄ Beta:{' '}
                 <span className="font-medium text-ink">{selectedCollabMeta.agentBetaName}</span> ({selectedCollabMeta.agentBetaRole})
               </div>
             </div>
@@ -561,8 +561,7 @@ export function AgentInteractionLogView({
                         className="inline-flex items-center gap-1 text-accent hover:underline font-sans cursor-pointer"
                       >
                         <History className="w-3 h-3" />
-                        Timeline
-                      </button>
+                        {__t('navShort.timeline')}{' '}</button>
                     </div>
                   </div>
                 )}

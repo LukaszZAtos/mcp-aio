@@ -62,6 +62,7 @@ export const pl: Copy = {
   },
   nav: {
     items: [
+      { id: 'start', label: 'Start w 2 min' },
       { id: 'savings', label: 'Dlaczego się opłaca' },
       { id: 'tools', label: 'Katalog' },
       { id: 'security', label: 'Bezpieczeństwo' },

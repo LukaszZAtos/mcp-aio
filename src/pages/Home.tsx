@@ -51,6 +51,12 @@ const LazyFaq = deferred('faq', 'scroll-mt-24 band-page rhythm-mid', () =>
 const LazyCta = deferred('cta', 'band-panel rhythm-short', () =>
   import('../sections/Cta').then((m) => ({ default: m.Cta })),
 )
+const LazyStart = deferred('start', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Start').then((m) => ({ default: m.Start })),
+)
+const LazyCalculator = deferred('kalkulator', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Calculator').then((m) => ({ default: m.Calculator })),
+)
 const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', () =>
   import('../sections/Install').then((m) => ({ default: m.Install })),
 )
@@ -66,6 +72,15 @@ const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid'
 const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Console').then((m) => ({ default: m.Console })),
 )
+const LazyAccuracy = deferred(
+  'quality',
+  'scroll-mt-24 band-page rhythm-mid',
+  () => import('../sections/Accuracy').then((m) => ({ default: m.Accuracy })),
+  'accuracy',
+)
+const LazyLearning = deferred('learning', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Learning').then((m) => ({ default: m.Learning })),
+)
 
 const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
@@ -77,15 +92,19 @@ const RENDER: Record<string, () => ReactElement> = {
   hosting: LazyHosting,
   security: LazyControl,
   console: LazyConsole,
+  quality: LazyAccuracy,
+  learning: LazyLearning,
   inside: Inside,
   proof: LazyProof,
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
   'whats-new': Releases,
+  start: LazyStart,
   install: LazyInstall,
   connect: LazyConnect,
   profiles: LazyProfileGuide,
   pricing: LazyPricing,
+  kalkulator: LazyCalculator,
   faq: LazyFaq,
   cta: LazyCta,
 }

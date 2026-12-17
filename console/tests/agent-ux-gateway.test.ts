@@ -213,12 +213,12 @@ async function main(): Promise<void> {
       return { isError: Boolean(result.isError), text, json }
     }
 
-    // 1. The gateway exposes exactly four meta-tools.
+    // 1. The gateway exposes exactly four meta-tools and submit_feedback.
     const list = await rpc('tools/list')
     const toolNames = (((list.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? [])
       .map((tool) => tool.name)
       .sort()
-    assert.deepEqual(toolNames, ['code_mode_exec', 'tool_describe', 'tool_dispatch', 'tool_search'])
+    assert.deepEqual(toolNames, ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'])
 
     // 2. Search accuracy on the shared query file.
     const queryFile = JSON.parse(

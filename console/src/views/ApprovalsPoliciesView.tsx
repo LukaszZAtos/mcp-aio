@@ -840,7 +840,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                         <th className="py-3 px-5 font-medium">{__t('scenariusz-i-narzedzie-ffa3dn')}</th>
                         <th className="py-3 px-4 font-medium">{__t('cel-i-skrot-parametrow-pcu3zd')}</th>
                         <th className="py-3 px-4 font-medium">{__t('aktualnie-live-o6s0am')}</th>
-                        <th className="py-3 px-4 font-medium">Po zmianie (What-If)</th>
+                        <th className="py-3 px-4 font-medium">{__t('po-zmianie-what-if-m749fk')}</th>
                         <th className="py-3 px-5 font-medium text-right">{__t('status-zmiany-ecb05v')}</th>
                       </tr>
                     </thead>
@@ -1121,7 +1121,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                           </span>
                           <span className="text-muted-ink">·</span>
                           <span className="text-xs font-mono text-muted-ink">
-                            {finding.category === 'security_misconfiguration' ? 'Security Misconfig' : 'Outdated API Pattern'}
+                            {finding.category === 'security_misconfiguration' ? __t('security-misconfig-iz9gje') : __t('outdated-api-pattern-vc5z3r')}
                           </span>
                         </div>
                         {finding.relatedPolicyRuleId && (
@@ -1422,7 +1422,7 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                     </div>
                   ) : (
                     <div className="pt-2 border-t border-line text-xs text-muted-ink">
-                      Decyzja: <strong>{selectedApproval.status}</strong>
+                      {__t('decyzja-6rwe2x')}{' '}<strong>{selectedApproval.status}</strong>
                       {selectedApproval.decidedBy ? __t('przez-0-3hls3g', { 0: selectedApproval.decidedBy }) : ''}
                       {selectedApproval.decidedAt ? ` (${formatTimestamp(selectedApproval.decidedAt)})` : ''}
                       {selectedApproval.consumedAt ? ` · Skonsumowano: ${formatTimestamp(selectedApproval.consumedAt)}` : ''}

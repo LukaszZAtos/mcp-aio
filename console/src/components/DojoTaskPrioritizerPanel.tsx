@@ -210,8 +210,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
 
         <div className="rounded border border-line-strong bg-raised/70 p-3">
           <div className="text-xs uppercase tracking-wider text-muted-ink">
-            Przeprocesowane Epizody RL
-          </div>
+            {__t('przeprocesowane-epizody-rl-zpax90')}</div>
           <div className="mt-1 font-mono text-lg font-semibold text-accent">
             {overview.summaryStats.totalRlEpisodesProcessed}
           </div>
@@ -261,7 +260,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
                   <tr className="border-b border-line-strong bg-raised text-xs uppercase tracking-wider text-muted-ink">
                     <th className="px-2.5 py-2">#</th>
                     <th className="px-2.5 py-2">{__t('zadanie-strumien-pracy-cquym0')}</th>
-                    <th className="px-2.5 py-2">Odblokowania</th>
+                    <th className="px-2.5 py-2">{__t('odblokowania-lpwph5')}</th>
                     <th className="px-2.5 py-2 text-right">{__t('wynik-rl-6ujyzh')}</th>
                     <th className="px-2.5 py-2">{__t('priorytet-tagi-rl-2m89aq')}</th>
                   </tr>

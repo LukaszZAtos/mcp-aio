@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T13:27:10.291Z",
+  "generatedAt": "2026-12-17T03:16:36.779Z",
   "scenarios": {
     "formulas": "Tokens = ceil(JSON characters / 4). top-1, top-3 and MRR use the same expected/alternatives rules as the evaluation scenarios.",
     "synthetic": "Each extra catalog copy is a near-duplicate sibling in the same group with the same title and description and a rotated action verb in the name. Search uses detail=\"compact\" and limit=5.",
@@ -12,38 +12,38 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
-        "catalogTokens": 121768,
+        "tools": 378,
+        "catalogTokens": 122373,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 199,
-        "maxSearchTokens": 274,
-        "totalSearchTokens": 3983,
+        "avgSearchTokens": 197,
+        "maxSearchTokens": 272,
+        "totalSearchTokens": 3946,
         "misses": []
       },
       {
         "multiplier": 3,
-        "tools": 1128,
-        "catalogTokens": 366470,
+        "tools": 1134,
+        "catalogTokens": 368293,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 198,
-        "maxSearchTokens": 267,
-        "totalSearchTokens": 3963,
+        "avgSearchTokens": 195,
+        "maxSearchTokens": 258,
+        "totalSearchTokens": 3908,
         "misses": []
       },
       {
         "multiplier": 5,
-        "tools": 1880,
-        "catalogTokens": 611356,
+        "tools": 1890,
+        "catalogTokens": 614399,
         "top1": 1,
         "top3": 1,
         "mrr": 1,
-        "avgSearchTokens": 196,
-        "maxSearchTokens": 266,
-        "totalSearchTokens": 3913,
+        "avgSearchTokens": 191,
+        "maxSearchTokens": 256,
+        "totalSearchTokens": 3823,
         "misses": []
       }
     ]
@@ -60,22 +60,26 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
-        "catalogTokens": 121768,
-        "top1": 0.8333,
-        "top3": 0.9,
-        "mrr": 0.8722,
-        "avgSearchTokens": 224,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13457,
+        "tools": 378,
+        "catalogTokens": 122373,
+        "top1": 0.85,
+        "top3": 0.95,
+        "mrr": 0.8917,
+        "avgSearchTokens": 227,
+        "maxSearchTokens": 376,
+        "totalSearchTokens": 13621,
         "misses": [
           {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
             "rank": null,
-            "predicted": [],
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
             "expected": [
-              "deploy_status"
+              "fs_edit"
             ]
           },
           {
@@ -94,11 +98,11 @@
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -123,20 +127,11 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -155,11 +150,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -195,32 +190,36 @@
       },
       {
         "multiplier": 3,
-        "tools": 1128,
-        "catalogTokens": 366470,
-        "top1": 0.85,
-        "top3": 0.9,
-        "mrr": 0.8839,
-        "avgSearchTokens": 223,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13358,
+        "tools": 1134,
+        "catalogTokens": 368293,
+        "top1": 0.8667,
+        "top3": 0.9333,
+        "mrr": 0.9019,
+        "avgSearchTokens": 225,
+        "maxSearchTokens": 376,
+        "totalSearchTokens": 13498,
         "misses": [
           {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
             "rank": null,
-            "predicted": [],
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
             "expected": [
-              "deploy_status"
+              "fs_edit"
             ]
           },
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -245,20 +244,11 @@
             "rank": null,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -277,11 +267,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -303,11 +293,11 @@
           {
             "id": "en-29",
             "query": "open page in browser",
-            "rank": 3,
+            "rank": 4,
             "predicted": [
               "browser_open",
               "browser_inspect",
-              "browser_navigate"
+              "browser_open_get_v3"
             ],
             "expected": [
               "browser_navigate"
@@ -317,32 +307,36 @@
       },
       {
         "multiplier": 5,
-        "tools": 1880,
-        "catalogTokens": 611356,
-        "top1": 0.85,
-        "top3": 0.9,
-        "mrr": 0.8806,
-        "avgSearchTokens": 221,
-        "maxSearchTokens": 395,
-        "totalSearchTokens": 13261,
+        "tools": 1890,
+        "catalogTokens": 614399,
+        "top1": 0.8667,
+        "top3": 0.9333,
+        "mrr": 0.9028,
+        "avgSearchTokens": 224,
+        "maxSearchTokens": 351,
+        "totalSearchTokens": 13441,
         "misses": [
           {
-            "id": "pl-19",
-            "query": "sprawdź status deploymentu",
+            "id": "pl-08",
+            "query": "edytuj plik server.ts i popraw błąd",
             "rank": null,
-            "predicted": [],
+            "predicted": [
+              "mcp_fleet_server_analytics",
+              "test_failures",
+              "fs_grep"
+            ],
             "expected": [
-              "deploy_status"
+              "fs_edit"
             ]
           },
           {
             "id": "pl-21",
             "query": "ile tokenów zużył dzisiejszy run",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -364,23 +358,14 @@
           {
             "id": "en-07",
             "query": "edit server.ts to fix the handler",
-            "rank": null,
+            "rank": 4,
             "predicted": [
               "mcp_fleet_server_analytics",
-              "mcp_fleet_health_probe",
-              "mcp_fleet_heartbeat_poll"
+              "usage_learning_report",
+              "mcp_fleet_overview_report"
             ],
             "expected": [
               "fs_edit"
-            ]
-          },
-          {
-            "id": "en-17",
-            "query": "check deployment status",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "deploy_status"
             ]
           },
           {
@@ -399,11 +384,11 @@
           {
             "id": "en-19",
             "query": "how many tokens did today's run use",
-            "rank": 4,
+            "rank": 3,
             "predicted": [
               "token_list",
-              "token_create",
-              "token_revoke"
+              "token_revoke",
+              "usage_report"
             ],
             "expected": [
               "usage_report"
@@ -425,11 +410,11 @@
           {
             "id": "en-29",
             "query": "open page in browser",
-            "rank": 3,
+            "rank": 4,
             "predicted": [
               "browser_open",
               "browser_inspect",
-              "browser_navigate"
+              "browser_open_get_v3"
             ],
             "expected": [
               "browser_navigate"
@@ -1200,12 +1185,12 @@
     ],
     "base": {
       "total": 66,
-      "top1": 0.9697,
+      "top1": 0.9394,
       "top3": 1,
-      "mrr": 0.9823,
+      "mrr": 0.9646,
       "noToolTotal": 6,
       "noToolCorrect": 6,
-      "avgSearchTokens": 232,
+      "avgSearchTokens": 227,
       "maxSearchTokens": 331,
       "misses": [
         {
@@ -1215,12 +1200,27 @@
           "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
           "rank": 2,
           "predicted": [
-            "fs_edit",
+            "fs_list",
             "fs_grep",
-            "fs_read"
+            "fs_edit"
           ],
           "expected": [
             "fs_grep"
+          ]
+        },
+        {
+          "id": "paraphrase-pl-signed-copy",
+          "lang": "pl",
+          "kind": "paraphrase",
+          "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+          "rank": 3,
+          "predicted": [
+            "snapshot_verify",
+            "snapshot_list",
+            "snapshot_create"
+          ],
+          "expected": [
+            "snapshot_create"
           ]
         },
         {
@@ -1228,23 +1228,38 @@
           "lang": "pl",
           "kind": "paraphrase",
           "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-          "rank": 3,
+          "rank": 2,
           "predicted": [
             "db_list",
-            "db_query",
-            "db_schema"
+            "db_schema",
+            "db_query"
           ],
           "expected": [
             "db_schema"
+          ]
+        },
+        {
+          "id": "goal-pl-protect-state",
+          "lang": "pl",
+          "kind": "goal",
+          "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+          "rank": 3,
+          "predicted": [
+            "snapshot_verify",
+            "snapshot_list",
+            "snapshot_create"
+          ],
+          "expected": [
+            "snapshot_create"
           ]
         }
       ],
       "byKind": {
         "paraphrase": {
           "total": 12,
-          "top1": 0.8333,
+          "top1": 0.75,
           "top3": 1,
-          "mrr": 0.9028
+          "mrr": 0.8611
         },
         "sibling": {
           "total": 8,
@@ -1260,9 +1275,9 @@
         },
         "goal": {
           "total": 14,
-          "top1": 1,
+          "top1": 0.9286,
           "top3": 1,
-          "mrr": 1
+          "mrr": 0.9524
         },
         "no_tool": {
           "total": 6,
@@ -1280,9 +1295,9 @@
         },
         "pl": {
           "total": 26,
-          "top1": 0.9231,
+          "top1": 0.8462,
           "top3": 1,
-          "mrr": 0.9551
+          "mrr": 0.9103
         },
         "de": {
           "total": 3,
@@ -1351,15 +1366,15 @@
     "levels": [
       {
         "multiplier": 1,
-        "tools": 376,
+        "tools": 378,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
+          "top1": 0.9394,
           "top3": 1,
-          "mrr": 0.9823,
+          "mrr": 0.9646,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 232,
+          "avgSearchTokens": 227,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1369,12 +1384,27 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
-                "fs_read"
+                "fs_edit"
               ],
               "expected": [
                 "fs_grep"
+              ]
+            },
+            {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 3,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_create"
+              ],
+              "expected": [
+                "snapshot_create"
               ]
             },
             {
@@ -1382,23 +1412,38 @@
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
+              ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": 3,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_create"
+              ],
+              "expected": [
+                "snapshot_create"
               ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
+              "top1": 0.75,
               "top3": 1,
-              "mrr": 0.9028
+              "mrr": 0.8611
             },
             "sibling": {
               "total": 8,
@@ -1414,9 +1459,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
+              "top1": 0.9286,
               "top3": 1,
-              "mrr": 1
+              "mrr": 0.9524
             },
             "no_tool": {
               "total": 6,
@@ -1434,9 +1479,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
+              "top1": 0.8462,
               "top3": 1,
-              "mrr": 0.9551
+              "mrr": 0.9103
             },
             "de": {
               "total": 3,
@@ -1505,15 +1550,15 @@
       },
       {
         "multiplier": 3,
-        "tools": 1128,
+        "tools": 1134,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
-          "top3": 1,
-          "mrr": 0.9823,
+          "top1": 0.9394,
+          "top3": 0.9697,
+          "mrr": 0.9583,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 221,
+          "avgSearchTokens": 217,
           "maxSearchTokens": 331,
           "misses": [
             {
@@ -1523,7 +1568,7 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
                 "fs_read"
               ],
@@ -1532,27 +1577,57 @@
               ]
             },
             {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 4,
+              "predicted": [
+                "snapshot_set_v3",
+                "snapshot_verify",
+                "snapshot_list"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
+            },
+            {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
+              ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": null,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_set_v3"
+              ],
+              "expected": [
+                "snapshot_create"
               ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 1,
-              "mrr": 0.9028
+              "top1": 0.75,
+              "top3": 0.9167,
+              "mrr": 0.8542
             },
             "sibling": {
               "total": 8,
@@ -1568,9 +1643,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.9286,
+              "top3": 0.9286,
+              "mrr": 0.9286
             },
             "no_tool": {
               "total": 6,
@@ -1588,9 +1663,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
-              "top3": 1,
-              "mrr": 0.9551
+              "top1": 0.8462,
+              "top3": 0.9231,
+              "mrr": 0.8942
             },
             "de": {
               "total": 3,
@@ -1659,15 +1734,15 @@
       },
       {
         "multiplier": 5,
-        "tools": 1880,
+        "tools": 1890,
         "metrics": {
           "total": 66,
-          "top1": 0.9697,
-          "top3": 1,
-          "mrr": 0.9823,
+          "top1": 0.9394,
+          "top3": 0.9697,
+          "mrr": 0.9606,
           "noToolTotal": 6,
           "noToolCorrect": 6,
-          "avgSearchTokens": 219,
+          "avgSearchTokens": 214,
           "maxSearchTokens": 308,
           "misses": [
             {
@@ -1677,7 +1752,7 @@
               "query": "Gdzie w plikach projektu występuje fraza buildWidget?",
               "rank": 2,
               "predicted": [
-                "fs_edit",
+                "fs_list",
                 "fs_grep",
                 "fs_read"
               ],
@@ -1686,27 +1761,57 @@
               ]
             },
             {
+              "id": "paraphrase-pl-signed-copy",
+              "lang": "pl",
+              "kind": "paraphrase",
+              "query": "Zrób podpisaną kopię całego stanu na wypadek awarii.",
+              "rank": 5,
+              "predicted": [
+                "snapshot_set_v3",
+                "snapshot_verify_set_v4",
+                "snapshot_verify"
+              ],
+              "expected": [
+                "snapshot_create"
+              ]
+            },
+            {
               "id": "paraphrase-pl-db-tables",
               "lang": "pl",
               "kind": "paraphrase",
               "query": "Jakie tabele i kolumny ma lokalna baza danych?",
-              "rank": 3,
+              "rank": 2,
               "predicted": [
                 "db_list",
-                "db_query",
-                "db_schema"
+                "db_schema",
+                "db_query"
               ],
               "expected": [
                 "db_schema"
+              ]
+            },
+            {
+              "id": "goal-pl-protect-state",
+              "lang": "pl",
+              "kind": "goal",
+              "query": "Chcę zabezpieczyć cały stan projektu na wypadek awarii, żeby nic nie zginęło.",
+              "rank": 5,
+              "predicted": [
+                "snapshot_verify",
+                "snapshot_list",
+                "snapshot_set_v3"
+              ],
+              "expected": [
+                "snapshot_create"
               ]
             }
           ],
           "byKind": {
             "paraphrase": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 1,
-              "mrr": 0.9028
+              "top1": 0.75,
+              "top3": 0.9167,
+              "mrr": 0.85
             },
             "sibling": {
               "total": 8,
@@ -1722,9 +1827,9 @@
             },
             "goal": {
               "total": 14,
-              "top1": 1,
-              "top3": 1,
-              "mrr": 1
+              "top1": 0.9286,
+              "top3": 0.9286,
+              "mrr": 0.9429
             },
             "no_tool": {
               "total": 6,
@@ -1742,9 +1847,9 @@
             },
             "pl": {
               "total": 26,
-              "top1": 0.9231,
-              "top3": 1,
-              "mrr": 0.9551
+              "top1": 0.8462,
+              "top3": 0.9231,
+              "mrr": 0.9
             },
             "de": {
               "total": 3,

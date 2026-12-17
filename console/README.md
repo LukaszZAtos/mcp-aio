@@ -1,6 +1,20 @@
 # MCP-AIO — All-in-One Workspace, Tooling & Agent Evolution Platform
 
-> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 60x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
+> **Start with the gateway profile.** New host configurations use `--profile gateway`: 4 meta-tools plus `submit_feedback` instead of the full catalogue, the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Start with `gateway`; widen to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work, and to `--profile full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves. See [docs/tool-discovery.md](docs/tool-discovery.md).
+
+Skills over MCP (R83, SEP-2640): `server/discover` advertises `io.modelcontextprotocol/skills`; `skills/list` and `skills/get` publish the six repository playbooks and promoted skills only, with `sha256:` manifests and `skill://mcp-aio/...` files read by `resources/read`. Candidate, demoted, rejected and secret-bearing skills are excluded. No new tool is added to `tools/list` (378 tools in 52 groups; gateway five tools). See [docs/skills-over-mcp.md](docs/skills-over-mcp.md).
+
+Large results (R86): results over the inline byte limit are never cut silently. The runtime stores the complete, redacted result under `$AGENT_ENV_HOME/artifacts` and returns a summary with `omittedBytes`, `complete: false` and a `resource_link` readable by `resources/read` on `agentenv://artifacts/<id>/content`; `?largeResults=complete` returns the full result inline. Artifacts have TTL, size/store caps, secret redaction and owner-only access. No tool is added or changed in `tools/list` (378 tools in 52 groups; gateway five entries, 2,443 measured tokens). See [docs/large-results.md](docs/large-results.md).
+
+Untrusted content boundary (R110): one helper in `agent-env-mcp-server/src/lib/untrusted.ts` sanitises and marks external data for tool results, `resources/read` (memory, RAG, artifacts and other non-repository resources) and unreviewed feedback, with the same `[UNTRUSTED_CONTENT source=...]` / `_untrustedContent` marker and SHA-256 hash; repository manual, playbooks and promoted `skill://mcp-aio/...` skills stay unchanged. Artifacts are marked on tools and resources; feedback adds `reviewStatus` (`new`/`reviewed`/`quarantined`) and `suspicious` fields plus `POST /api/feedback/:id/review`. Version stays 0.1.72; no tool added (378 tools in 52 groups). See [docs/untrusted-content.md](docs/untrusted-content.md).
+
+Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI): the `io.modelcontextprotocol/events` extension exposes `events/list` (event types and schemas), `events/poll` (lightweight occurrences with cursor, `since`, filters and pagination), `events/stream` (SSE/stdio push with `notifications/events/active`, `event`, `heartbeat`, `list_changed` and `end`, resume from cursor or `Last-Event-ID`, heartbeat, TTL, per-token stream limit and cleanup on disconnect) and opt-in `events/subscribe`/`events/unsubscribe`/`events/subscriptions`/`events/deliveries`/`events/replay` (webhook delivery with a one-time secret, Standard Webhooks HMAC-SHA256 signature, retries with backoff, TTL, per-token limits, HTTPS-only, DNS/SSRF checks before every attempt, no redirects, endpoint verification, a light delivery log with per-filter `summary` and rate-limited replay with a new webhook-id, plus the local `events deliveries` CLI with `--outcome`/`--subscriptionId` filters) from real sources: feedback, finished tasks, R86 artifacts, watched workspace files and promoted skills. The durable buffer has a 24 h TTL, 500 entries and per-token isolation; webhook is off by default behind `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`. No tool is added (378 tools in 52 groups; gateway five entries, 2,443 measured tokens). See [docs/events.md](docs/events.md).
+
+Host smoke (R93, R96, R103): `tests/host-smoke.test.ts` starts the server on a loopback port with an isolated `AGENT_ENV_HOME` and temporary tokens, then drives the official SDK client (`@modelcontextprotocol/client`, Streamable HTTP) through `initialize`, `server/discover`, the Skills methods, `events/list` with pagination and type filters, `events/poll`, the R92 `events/stream` push stream (active frame, live event, heartbeat, TTL end, resume from cursor and `Last-Event-ID`, stream-limit release after disconnect), token isolation for artifacts and events, all real event sources (`file.changed`, `artifact.deleted`, `task.finished`, `skill.promoted`), the R94/R97 webhook path with a local HTTP receiver (one-time `whsec_` secret, Standard Webhooks signature, `events/deliveries`, `events/replay`, owner-only `list_changed`, `events/unsubscribe`, and the disabled `-32000` state), an R86 large result with `resource_link` and `resources/read`, a small inline result, the public discovery documents (status, media type, ETag/304, 406 on a bad `Accept`) and a no-token 401 without a leak. It runs in about 5–6 seconds as part of `npm test`; in CI it is in the `Operator console` job. See [docs/host-smoke.md](docs/host-smoke.md).
+
+OAuth 2.1 with CIMD (R108): the console authorization server accepts Client ID Metadata Documents alongside RFC 7591 DCR. A `client_id` that is an HTTPS URL with a document path is fetched as a JSON metadata document (HTTPS only, no redirects, DNS pinned after private/loopback/link-local/metadata checks, timeout, 5 KiB limit), validated (`client_id` must match the URL, `client_name`, safe `redirect_uris`, only `authorization_code`/`code` and `token_endpoint_auth_method: none`, no `client_secret`), cached in memory (5 min TTL, 100 entries LRU) and shown on the same operator consent page; errors are generic `invalid_client`/`invalid_request` OAuth JSON without fetch details. Discovery advertises `client_id_metadata_document_supported: true` next to `registration_endpoint`. `AGENT_ENV_OAUTH_CIMD_ENABLED=0` is the kill switch (CIMD off, DCR stays). The full flow, bad metadata, SSRF/redirect/size/timeout guards, cache/TTL, kill switch and DCR fallback are covered in `console/tests/oauth-discovery.test.ts`. See [docs/operator-runbook.md](docs/operator-runbook.md) section 38. Version stays 0.1.72.
+
+Local usage learning (R54, R63, R69, R72) counts calls and `tool_search` outcomes in `AGENT_ENV_HOME`, adds a small decaying ranking bonus and pins up to 5 most-used tools in the gateway profile, learns `previous tool -> next tool` pairs and attaches a short `next_likely` hint to successful JSON results, keeps pairs, boundary state and hint counters across process restarts, counts failed calls (unknown tool, validation, missing field, wrong type) by tool and kind, and adds up to 2 close tool names or one `Try: field: type.` correction sentence to errors. It reports where tokens are wasted, the top transitions with process vs persisted source counts, estimated saved steps and failure counters through the read-only `usage_learning_report` tool and `GET /api/usage-learning`; see [docs/usage-learning.md](docs/usage-learning.md).
 
 **MCP-AIO** is a unified execution environment, **Model Context Protocol (MCP)** server, and Operator Console for running, profiling, debugging, orchestrating, and evolving AI agents.
 
@@ -15,7 +29,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 1. [System Architecture](#1-system-architecture)
 2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
-3. [MCP Tool Catalog (376 Tools Across 51 Groups)](#3-mcp-tool-catalog-376-tools-across-51-groups)
+3. [MCP Tool Catalog (378 Tools Across 52 Groups)](#3-mcp-tool-catalog-378-tools-across-52-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
 6. [Quick Start & Installation](#6-quick-start--installation)
@@ -104,13 +118,13 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 3. MCP Tool Catalog (376 Tools Across 51 Groups)
+## 3. MCP Tool Catalog (378 Tools Across 52 Groups)
 
 | Group | Example Tools | Purpose |
 | :--- | :--- | :--- |
 | `orchestrator` | `orchestrator_sync`, `orchestrator_claim_paths`, `orchestrator_publish_contract`, `orchestrator_handoff`, `orchestrator_checkpoint_workstream`, `orchestrator_status`, `orchestrator_resource_status` | Multi-agent project coordination, exclusive write-path leases, contracts, handoffs, and dependency/resource monitoring |
 | `dojo_scheduler` | `dojo_schedule_list`, `dojo_schedule_create`, `dojo_schedule_toggle`, `dojo_schedule_run_now`, `dojo_schedule_delete` | Persistent cron/interval Dojo background tasks triggered by Project Orchestrator even offline |
-| `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, and multi-agent Collaboration ID dialogue audit |
+| `traces` | `trace_record`, `trace_query`, `trace_analyze`, `usage_report`, `usage_learning_report`, `token_savings_report`, `interaction_log_query` | Tool telemetry, p50/p95 latency, token usage, usage learning and token-waste report, and multi-agent Collaboration ID dialogue audit |
 | `agent_self` | `agent_inbox`, `agent_command_ack`, `agent_command_result` | The only agent tools an agent token may reach: read its own inbox and close a command; the registry tools stay behind the `agents:write` scope |
 | `environment` | `env_overview`, `env_check`, `time_convert` | Directory roots, resource counts, open tasks, host toolchain diagnostics, and IANA timezone conversion (`time_convert`: current time, ISO or local date/time, weekday, offset, DST flag) |
 | `discovery` | `capability_lookup` | Answers whether the server can do a task: matches a natural-language question or category name against `src/lib/capabilities.ts`, returning status (pełne, częściowe, brak), tools, profiles, one-sentence limitation, missing parts and nearest alternative for partial/none categories |
@@ -118,6 +132,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 | `governance` | `policy_status`, `policy_simulate` | Active policy rules inspection and What-If rule simulation |
 | `product` | `product_metrics` | The five product metrics from one source: TTFS, autonomy rate, cost per task, approval time and learning quality, for the last 7 and 30 days, with the SLO table and one alert per breached target (`SLO_<METRIC>_<WARNING|CRITICAL>`). Counted from the trace, the C1 ledger, the C6 receipts, the approval gate and the learning stores; a metric without data says `no_data`, never a made-up number. The same module feeds the `Metryki produktu` view in the console |
 | `audit` | `audit_bundle`, `audit_verify` | Signed audit bundle: one JSON file with the trace, the outcome ledger, the consents, the cost receipts (C6) and the SHA-256 of every state file, sealed with the Ed25519 key the checkpoints use and written under `$AGENT_ENV_HOME/audit/bundles/`. `audit_verify` checks it with nothing but the file: it recomputes every record digest, the content digest and the event root, verifies the signature with the embedded public key and compares the bytes to the canonical form, so a changed byte comes back as `AUDIT_CONTENT_CHANGED` with the section, index and id of the record that moved. Stable codes: `AUDIT_BUNDLE_NOT_FOUND`, `AUDIT_BUNDLE_UNREADABLE`, `AUDIT_BUNDLE_FORMAT_UNSUPPORTED`, `AUDIT_SIGNATURE_INVALID`, `AUDIT_BYTES_CHANGED`, `AUDIT_BUNDLE_TOO_LARGE` (a bundle over 5 MB is refused, not trimmed) |
+| `feedback` | `submit_feedback` | Agent Feedback Protocol v0.1: one tool to report missing capabilities, bugs, unclear documentation, unexpected responses, unhelpful errors, performance problems or other friction. Reports are redacted, stored atomically in `$AGENT_ENV_HOME/feedback.jsonl` with a 1 MiB / 5,000-entry cap and 20 reports per agent per hour, and read through `GET /api/feedback` (`traces:read`). Exposed on `gateway` (fifth tool), `orchestrator`, `research`, `ops` and `full`; hidden in `minimal` and omitted from `coding` to keep its 40-tool limit. See [docs/feedback.md](docs/feedback.md) |
 | `memory` | `memory_set`, `memory_get`, `memory_search`, `memory_list`, `memory_delete` | Durable key-value memory with tags, authorship, and search |
 | `graph` | `graph_link`, `graph_neighbors`, `knowledge_context` | Relational graph linking memories, skills, traces, tasks, and evals |
 | `skills` | `skill_create`, `skill_list`, `skill_read`, `skill_delete`, `skill_semantic_search` | Versioned `SKILL.md` procedures and semantic vector search |
@@ -148,7 +163,7 @@ The server also exposes native **MCP resources (`resources/list`)** under `agent
 
 ---
 
-Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1361 tokens against 127629 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
+Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1,744 schema tokens against 133,135 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
 
 ---
 
@@ -260,6 +275,8 @@ npx tsx agent-env-mcp-server/src/index.ts --config
 
 `doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven hosts, and an unknown host lists them all. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
 
+OpenTelemetry is optional and opt-in: with `AGENT_ENV_OTEL=1` every tool call exports one MCP-convention span (`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, RPC status, `error.type`) and the `mcp.server.operation.duration` histogram over OTLP/HTTP JSON, linked to the caller through `traceparent`/`tracestate` in `_meta`. Tool arguments, results, error messages and secrets are never exported. Configuration, the attribute mapping and bucket boundaries are in [docs/operator-runbook.md](docs/operator-runbook.md) section 34 (OpenTelemetry: MCP conventions, attributes and metrics).
+
 `doctor` also shows every state file's schema version and the last migration result; `npx agent-env-mcp-server doctor --json` prints the same checks and `state` object as JSON. State files are versioned and migrated at startup, and `npx agent-env-mcp-server state export <file>`, `state verify <file>` and `state import <file>` (with `--force` and a `state-backup-<time>/` copy on a non-empty home) move the whole home as one archive with checksum; exports keep only token hashes unless `--with-secrets` is passed with a warning. See [docs/state.md](docs/state.md) for the file/version table and migration rules. `npx agent-env-mcp-server upgrade --check` shows the latest version, its date and marked CHANGELOG entries; `upgrade --dry-run` prints the steps without writes; `upgrade` exports the state to `state-backup-<time>/state.json` first, installs the latest version, runs `doctor`, and on `doctor` failure reinstalls the previous version and restores the state byte for byte (exit `2`). Steps print to stderr with timestamps and the result is one sentence. See [docs/upgrade.md](docs/upgrade.md). When something is wrong, run `doctor` first, then `support`. `npx agent-env-mcp-server support [--out <file>] [--yes]` builds one local `tar.gz` with `README.txt`, system and tool/profile details, `doctor.json`, state file names with sizes and schema versions, the last 200 log lines and configuration; keys, tokens and private addresses are replaced by `sha256:` digests, the entry list with sizes prints to stderr before writing, stdout carries the archive without `--out`, and nothing leaves the machine. See [docs/support.md](docs/support.md).
 
 ### Option B: Remote `Streamable HTTP` MCP (`/mcp`)
@@ -311,6 +328,17 @@ All variables are optional for local startup (see `.env.example` for defaults):
 | `GEMINI_API_KEY` | API key for Gemini inference & embeddings | *(optional)* |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY` / `NOUS_API_KEY` / `MISTRAL_API_KEY` | Optional provider API keys (or store encrypted in UI Secret Vault) | *(optional)* |
 | `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Credentials for Cloudflare Pages Direct Upload | *(optional)* |
+| `AGENT_ENV_OAUTH_CIMD_ENABLED` | OAuth CIMD kill switch (`0`/`false`/`off` disables it; DCR stays) | `1` |
+| `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` | Test only: allow fetching a CIMD document over plain HTTP | `0` |
+| `AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE` | Test only: allow CIMD fetches to private/loopback addresses | `0` |
+| `AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS` | CIMD metadata fetch timeout in ms | `3000` |
+| `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | Maximum CIMD metadata document size in bytes | `5120` |
+| `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | CIMD in-memory cache TTL in ms | `300000` |
+| `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | Maximum CIMD clients kept in the cache (LRU) | `100` |
+| `AGENT_ENV_OTEL` | Optional OTLP/HTTP JSON export of MCP spans and metrics (`1` enables; off means zero `fetch`) | `0` |
+| `AGENT_ENV_OTEL_ENDPOINT` | OTLP/HTTP collector endpoint; a base gets `/v1/traces` and `/v1/metrics` | `http://127.0.0.1:4318/v1/traces` |
+| `AGENT_ENV_OTEL_SERVICE_NAME` | `service.name` resource attribute for exported telemetry | `mcp-aio` |
+| `AGENT_ENV_OTEL_TIMEOUT_MS` | Timeout of one OTLP export request in ms | `1000` |
 
 ---
 
@@ -398,7 +426,7 @@ npm run lint
 npm run build
 ```
 
-All 87 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 88 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards. The end-to-end run also includes `tests/host-smoke.test.ts`, the real SDK client smoke over Streamable HTTP (see [docs/host-smoke.md](docs/host-smoke.md)).
 
 What the suite therefore does not prove, and what stays a manual check:
 

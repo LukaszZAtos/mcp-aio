@@ -194,7 +194,7 @@ async function main(): Promise<void> {
   ) as { profiles: { full: { tools: Array<{ name: string; description?: string }> } } }
   const snapshotTools = new Set(snapshot.profiles.full.tools.map((tool) => tool.name))
   const mapTools = new Set(allCapabilityTools())
-  assert.equal(snapshotTools.size, 376, 'the full snapshot must list 376 tools')
+  assert.equal(snapshotTools.size, 378, 'the full snapshot must list 378 tools')
   for (const tool of mapTools) {
     assert.ok(snapshotTools.has(tool), `capability map lists "${tool}", which is missing from the snapshot`)
   }
@@ -440,7 +440,7 @@ async function main(): Promise<void> {
     })
     try {
       const gatewayTools = (await gateway.listTools()).map((tool) => tool.name)
-      assert.equal(gatewayTools.length, 4, 'gateway profile must expose 4 tools')
+      assert.equal(gatewayTools.length, 5, 'gateway profile must expose 4 meta-tools and submit_feedback')
       assert.ok(gatewayTools.includes('tool_describe'), 'gateway profile must include tool_describe')
       for (const name of ['capability_lookup', 'planning_notebook', 'symbol_search']) {
         assert.equal(gatewayTools.includes(name), false, `gateway profile must exclude ${name}`)

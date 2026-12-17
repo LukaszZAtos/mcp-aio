@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { GitService } from '../git/service.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 
 export function registerGitTools(
   server: McpServer,
@@ -52,12 +52,16 @@ export function registerGitTools(
     },
     async (args) => {
       try {
-        return okJson(
-          await git.diff({
-            path: args.path,
-            staged: args.staged,
-            maxChars: args.maxChars,
-          }),
+        return withResultLimit(
+          okJson(
+            await git.diff({
+              path: args.path,
+              staged: args.staged,
+              maxChars: args.maxChars,
+              fullDiff: true,
+            }),
+          ),
+          args.maxChars,
         )
       } catch (error) {
         return fail(describeError(error))

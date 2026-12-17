@@ -1,0 +1,8 @@
+{
+ "tasks.skipped": "Wegen Lese- oder Formatfehlern übersprungene Aufgabeneinträge",
+ "tasks.noMatches": "Keine passenden Aufgaben.",
+ "tasks.cancelUnconfirmed": "Abbruch nicht bestätigt. Prüfe vor einem erneuten Versuch den Aufgabenstatus.",
+ "tasks.cancelFailed": "Die Aufgabe konnte nicht abgebrochen werden.",
+ "tasks.requestTimedOut": "Zeitüberschreitung der Anfrage",
+ "tasks.expiredError": "Aufgabe ist abgelaufen."
+}

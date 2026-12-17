@@ -183,9 +183,22 @@ jobs:
           # exiting 0 without reading the file. The verdict comes from the
           # registry API, so an unreachable registry fails this job too: the
           # entry is never called valid on a run that did not reach the schema.
+          # Retry only transport errors (TLS timeout, reset, DNS failure); a
+          # schema or semantic verdict fails at once and still fails after the
+          # last attempt.
           set -o pipefail
-          mcp-publisher validate server.json 2>&1 | tee "$RUNNER_TEMP/validate.log"
-          grep -F 'server.json is valid' "$RUNNER_TEMP/validate.log"
+          attempt=1
+          while true; do
+            if mcp-publisher validate server.json 2>&1 | tee "$RUNNER_TEMP/validate.log" && grep -F 'server.json is valid' "$RUNNER_TEMP/validate.log"; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ] || ! grep -Eq 'error sending request|TLS handshake timeout|i/o timeout|connection reset|temporary failure' "$RUNNER_TEMP/validate.log"; then
+              exit 1
+            fi
+            echo "Transient registry transport error (attempt $attempt of 3); retrying validation."
+            attempt=$((attempt + 1))
+            sleep 5
+          done
 
   hosting:
     name: Real Docker
@@ -632,9 +645,11 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run lint
+      - name: Hardcoded text gate
+        run: npm run i18n:gate
       - name: Build the client bundle
         run: npm run build
-      # The 87 suites boot the server against a temporary AGENT_ENV_HOME and
+      # The 88 suites boot the server against a temporary AGENT_ENV_HOME and
       # answer provider and Cloudflare calls with local stand-ins, so they need
       # no key, no Docker and no browser.
       - name: Run the end-to-end suite
@@ -670,7 +685,7 @@ jobs:
     name: Console container image
     # Builds console/Dockerfile, starts the container with a test token on a
     # read-only root filesystem and proves the remote /mcp endpoint: the
-    # gateway profile lists 3 tools and one tool_search call returns matches.
+    # gateway profile lists 5 tools and one tool_search call returns matches.
     runs-on: ubuntu-latest
     # The workflow default points at agent-env-mcp-server; the image and its
     # context live under console/ at the repository root.
@@ -782,8 +797,8 @@ jobs:
             const tools = j.result?.tools ?? [];
             const names = tools.map((t) => t.name).sort();
             console.log("gateway tools:", names.join(", "));
-            if (tools.length !== 4) { console.error("expected 4 tools in the gateway profile, got", tools.length); process.exit(1); }
-            for (const name of ["code_mode_exec", "tool_describe", "tool_dispatch", "tool_search"]) {
+            if (tools.length !== 5) { console.error("expected 5 tools in the gateway profile, got", tools.length); process.exit(1); }
+            for (const name of ["code_mode_exec", "submit_feedback", "tool_describe", "tool_dispatch", "tool_search"]) {
               if (!names.includes(name)) { console.error("missing gateway tool:", name); process.exit(1); }
             }
           '

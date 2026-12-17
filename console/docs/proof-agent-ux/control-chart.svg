@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="450" viewBox="0 0 1080 450" role="img" aria-labelledby="title desc">
 <title id="title">Blind control sets against their frozen thresholds</title>
-<desc id="desc">Left: top-1, top-3 and MRR for 6 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 376 tools.</desc>
+<desc id="desc">Left: top-1, top-3 and MRR for 12 control sets, with a line at each threshold. Right: table of set sizes, values and status; WARN means a passing set with margin below 0.03 (na granicy). Base catalog: 378 tools.</desc>
 <rect width="1080" height="450" fill="#ffffff"/>
 <style>
   .t { font: 600 17px Arial, sans-serif; fill: #14213d; }
@@ -12,7 +12,7 @@
   .actual { fill: #0f766e; }
   .mark { stroke: #b45309; stroke-width: 2; stroke-dasharray: 4 2; }
 </style>
-<text class="t" x="24" y="30">Control sets (363 frozen queries, 376 tools)</text>
+<text class="t" x="24" y="30">Control sets (755 frozen queries, 378 tools)</text>
 <text class="s" x="24" y="50">Dashed line = threshold (0.85 / 0.92 / 0.85); PASS = margin >= 0.03; WARN = na granicy (margin < 0.03); MEAS = measurement-only</text>
 <line class="axis" x1="40" y1="345" x2="530" y2="345"/>
 <line class="axis" x1="40" y1="100" x2="530" y2="100"/>
@@ -20,17 +20,17 @@
 <text class="s" x="8" y="349">0.0</text>
 <text class="s" x="8" y="226">0.5</text>
 <text class="s" x="8" y="104">1.0</text>
-<rect class="actual" x="46" y="118.4" width="26" height="226.6" rx="3"/>
+<rect class="actual" x="46" y="112.3" width="26" height="232.8" rx="3"/>
 <line class="mark" x1="43" y1="136.8" x2="75" y2="136.8"/>
-<text class="v" x="44" y="111.4">0.925</text>
+<text class="v" x="44" y="105.3">0.950</text>
 <text class="l" x="59" y="363" text-anchor="middle">Top-1</text>
-<rect class="actual" x="80" y="109.2" width="26" height="235.8" rx="3"/>
+<rect class="actual" x="80" y="103.1" width="26" height="241.9" rx="3"/>
 <line class="mark" x1="77" y1="119.6" x2="109" y2="119.6"/>
-<text class="v" x="78" y="102.2">0.963</text>
+<text class="v" x="78" y="96.1">0.988</text>
 <text class="l" x="93" y="363" text-anchor="middle">Top-3</text>
-<rect class="actual" x="114" y="114.2" width="26" height="230.8" rx="3"/>
+<rect class="actual" x="114" y="108.1" width="26" height="236.9" rx="3"/>
 <line class="mark" x1="111" y1="136.8" x2="143" y2="136.8"/>
-<text class="v" x="112" y="107.2">0.942</text>
+<text class="v" x="112" y="101.1">0.967</text>
 <text class="l" x="127" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="101" y="381" text-anchor="middle">control1 (80)</text>
 <rect class="actual" x="168" y="120.4" width="26" height="224.6" rx="3"/>
@@ -46,17 +46,17 @@
 <text class="v" x="234" y="104.6">0.953</text>
 <text class="l" x="249" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="223" y="381" text-anchor="middle">control2 (60)</text>
-<rect class="actual" x="290" y="112.3" width="26" height="232.8" rx="3"/>
+<rect class="actual" x="290" y="106.1" width="26" height="238.9" rx="3"/>
 <line class="mark" x1="287" y1="136.8" x2="319" y2="136.8"/>
-<text class="v" x="288" y="105.3">0.950</text>
+<text class="v" x="288" y="99.1">0.975</text>
 <text class="l" x="303" y="363" text-anchor="middle">Top-1</text>
 <rect class="actual" x="324" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="321" y1="119.6" x2="353" y2="119.6"/>
 <text class="v" x="322" y="93.0">1.000</text>
 <text class="l" x="337" y="363" text-anchor="middle">Top-3</text>
-<rect class="actual" x="358" y="107.2" width="26" height="237.8" rx="3"/>
+<rect class="actual" x="358" y="104.1" width="26" height="240.9" rx="3"/>
 <line class="mark" x1="355" y1="136.8" x2="387" y2="136.8"/>
-<text class="v" x="356" y="100.2">0.971</text>
+<text class="v" x="356" y="97.1">0.983</text>
 <text class="l" x="371" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="345" y="381" text-anchor="middle">control3 (40)</text>
 <rect class="actual" x="412" y="100.0" width="26" height="245.0" rx="3"/>
@@ -85,26 +85,104 @@
 <text class="v" x="600" y="93.0">1.000</text>
 <text class="l" x="615" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="589" y="381" text-anchor="middle">control5 (63)</text>
-<rect class="actual" x="656" y="165.3" width="26" height="179.7" rx="3"/>
+<rect class="actual" x="656" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="653" y1="136.8" x2="685" y2="136.8"/>
-<text class="v" x="654" y="158.3">0.733</text>
+<text class="v" x="654" y="93.0">1.000</text>
 <text class="l" x="669" y="363" text-anchor="middle">Top-1</text>
-<rect class="actual" x="690" y="157.2" width="26" height="187.8" rx="3"/>
+<rect class="actual" x="690" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="687" y1="119.6" x2="719" y2="119.6"/>
-<text class="v" x="688" y="150.2">0.767</text>
+<text class="v" x="688" y="93.0">1.000</text>
 <text class="l" x="703" y="363" text-anchor="middle">Top-3</text>
-<rect class="actual" x="724" y="161.9" width="26" height="183.1" rx="3"/>
+<rect class="actual" x="724" y="100.0" width="26" height="245.0" rx="3"/>
 <line class="mark" x1="721" y1="136.8" x2="753" y2="136.8"/>
-<text class="v" x="722" y="154.9">0.747</text>
+<text class="v" x="722" y="93.0">1.000</text>
 <text class="l" x="737" y="363" text-anchor="middle">MRR</text>
 <text class="l" x="711" y="381" text-anchor="middle">control6 (60)</text>
+<rect class="actual" x="778" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="775" y1="136.8" x2="807" y2="136.8"/>
+<text class="v" x="776" y="93.0">1.000</text>
+<text class="l" x="791" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="812" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="809" y1="119.6" x2="841" y2="119.6"/>
+<text class="v" x="810" y="93.0">1.000</text>
+<text class="l" x="825" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="846" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="843" y1="136.8" x2="875" y2="136.8"/>
+<text class="v" x="844" y="93.0">1.000</text>
+<text class="l" x="859" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="833" y="381" text-anchor="middle">control7 (60)</text>
+<rect class="actual" x="900" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="897" y1="136.8" x2="929" y2="136.8"/>
+<text class="v" x="898" y="93.0">1.000</text>
+<text class="l" x="913" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="934" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="931" y1="119.6" x2="963" y2="119.6"/>
+<text class="v" x="932" y="93.0">1.000</text>
+<text class="l" x="947" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="968" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="965" y1="136.8" x2="997" y2="136.8"/>
+<text class="v" x="966" y="93.0">1.000</text>
+<text class="l" x="981" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="955" y="381" text-anchor="middle">control8 (60)</text>
+<rect class="actual" x="1022" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1019" y1="136.8" x2="1051" y2="136.8"/>
+<text class="v" x="1020" y="93.0">1.000</text>
+<text class="l" x="1035" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="1056" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1053" y1="119.6" x2="1085" y2="119.6"/>
+<text class="v" x="1054" y="93.0">1.000</text>
+<text class="l" x="1069" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="1090" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1087" y1="136.8" x2="1119" y2="136.8"/>
+<text class="v" x="1088" y="93.0">1.000</text>
+<text class="l" x="1103" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="1077" y="381" text-anchor="middle">control9 (60)</text>
+<rect class="actual" x="1144" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1141" y1="136.8" x2="1173" y2="136.8"/>
+<text class="v" x="1142" y="93.0">1.000</text>
+<text class="l" x="1157" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="1178" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1175" y1="119.6" x2="1207" y2="119.6"/>
+<text class="v" x="1176" y="93.0">1.000</text>
+<text class="l" x="1191" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="1212" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1209" y1="136.8" x2="1241" y2="136.8"/>
+<text class="v" x="1210" y="93.0">1.000</text>
+<text class="l" x="1225" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="1199" y="381" text-anchor="middle">control10 (70)</text>
+<rect class="actual" x="1266" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1263" y1="136.8" x2="1295" y2="136.8"/>
+<text class="v" x="1264" y="93.0">1.000</text>
+<text class="l" x="1279" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="1300" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1297" y1="119.6" x2="1329" y2="119.6"/>
+<text class="v" x="1298" y="93.0">1.000</text>
+<text class="l" x="1313" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="1334" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1331" y1="136.8" x2="1363" y2="136.8"/>
+<text class="v" x="1332" y="93.0">1.000</text>
+<text class="l" x="1347" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="1321" y="381" text-anchor="middle">control11 (70)</text>
+<rect class="actual" x="1388" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1385" y1="136.8" x2="1417" y2="136.8"/>
+<text class="v" x="1386" y="93.0">1.000</text>
+<text class="l" x="1401" y="363" text-anchor="middle">Top-1</text>
+<rect class="actual" x="1422" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1419" y1="119.6" x2="1451" y2="119.6"/>
+<text class="v" x="1420" y="93.0">1.000</text>
+<text class="l" x="1435" y="363" text-anchor="middle">Top-3</text>
+<rect class="actual" x="1456" y="100.0" width="26" height="245.0" rx="3"/>
+<line class="mark" x1="1453" y1="136.8" x2="1485" y2="136.8"/>
+<text class="v" x="1454" y="93.0">1.000</text>
+<text class="l" x="1469" y="363" text-anchor="middle">MRR</text>
+<text class="l" x="1443" y="381" text-anchor="middle">control12 (72)</text>
 <line class="axis" x1="546" y1="24" x2="546" y2="415"/>
 <text class="t" x="565" y="30">Per set</text>
 <text class="s" x="565" y="50">Role, size, top-1 / top-3 / MRR and status</text>
 <text class="v" x="575" y="84">Set</text><text class="v" x="650" y="84">N</text><text class="v" x="700" y="84">Top-1 / Top-3 / MRR</text><text class="v" x="955" y="84">Status</text>
 <text class="l" x="575" y="108">control1</text>
 <text class="l" x="650" y="108">80</text>
-<text class="l" x="700" y="108">0.925 / 0.963 / 0.942</text>
+<text class="l" x="700" y="108">0.950 / 0.988 / 0.967</text>
 <text class="v" x="955" y="108" fill="#0f766e">PASS</text>
 <text class="l" x="575" y="138">control2</text>
 <text class="l" x="650" y="138">60</text>
@@ -112,7 +190,7 @@
 <text class="v" x="955" y="138" fill="#0f766e">PASS</text>
 <text class="l" x="575" y="168">control3</text>
 <text class="l" x="650" y="168">40</text>
-<text class="l" x="700" y="168">0.950 / 1.000 / 0.971</text>
+<text class="l" x="700" y="168">0.975 / 1.000 / 0.983</text>
 <text class="v" x="955" y="168" fill="#0f766e">PASS</text>
 <text class="l" x="575" y="198">control4</text>
 <text class="l" x="650" y="198">60</text>
@@ -124,8 +202,32 @@
 <text class="v" x="955" y="228" fill="#0f766e">MEAS</text>
 <text class="l" x="575" y="258">control6</text>
 <text class="l" x="650" y="258">60</text>
-<text class="l" x="700" y="258">0.733 / 0.767 / 0.747</text>
-<text class="v" x="955" y="258" fill="#b91c1c">MEAS BELOW</text>
-<text class="l" x="575" y="298">all</text><text class="l" x="650" y="298">363</text><text class="l" x="700" y="298">0.920 / 0.953 / 0.934</text>
-<text class="s" x="24" y="425">No-tool: 46/47. Measurement-only sets are reported but never block CI. Source: console/docs/proof-agent-ux/control.json.</text>
+<text class="l" x="700" y="258">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="258" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="288">control7</text>
+<text class="l" x="650" y="288">60</text>
+<text class="l" x="700" y="288">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="288" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="318">control8</text>
+<text class="l" x="650" y="318">60</text>
+<text class="l" x="700" y="318">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="318" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="348">control9</text>
+<text class="l" x="650" y="348">60</text>
+<text class="l" x="700" y="348">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="348" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="378">control10</text>
+<text class="l" x="650" y="378">70</text>
+<text class="l" x="700" y="378">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="378" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="408">control11</text>
+<text class="l" x="650" y="408">70</text>
+<text class="l" x="700" y="408">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="408" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="438">control12</text>
+<text class="l" x="650" y="438">72</text>
+<text class="l" x="700" y="438">1.000 / 1.000 / 1.000</text>
+<text class="v" x="955" y="438" fill="#0f766e">MEAS</text>
+<text class="l" x="575" y="478">all</text><text class="l" x="650" y="478">755</text><text class="l" x="700" y="478">0.987 / 0.999 / 0.992</text>
+<text class="s" x="24" y="425">No-tool: 97/97. Measurement-only sets are reported but never block CI. Source: console/docs/proof-agent-ux/control.json.</text>
 </svg>

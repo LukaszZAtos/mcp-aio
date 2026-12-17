@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
-import { capText, describeError, fail, failCode, okJson } from '../lib/result.js'
+import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
 
 export function registerWebTools(server: McpServer, config: Config): void {
@@ -34,19 +34,21 @@ export function registerWebTools(server: McpServer, config: Config): void {
         const limited = body.subarray(0, config.webMaxBytes).toString('utf8')
         const isHtml = contentType.includes('html') || /<html[\s>]/i.test(limited)
         const textSource = isHtml ? htmlToText(limited) : limited
-        const capped = capText(textSource, args.maxChars)
 
-        return okJson({
-          ok: response.ok,
-          status: response.status,
-          url,
-          finalUrl,
-          contentType,
-          title: isHtml ? extractTitle(limited) : null,
-          text: capped.text,
-          truncated: capped.truncated,
-          links: isHtml && args.includeLinks ? extractLinks(limited, finalUrl, 40) : [],
-        })
+        return withResultLimit(
+          okJson({
+            ok: response.ok,
+            status: response.status,
+            url,
+            finalUrl,
+            contentType,
+            title: isHtml ? extractTitle(limited) : null,
+            text: textSource,
+            truncated: false,
+            links: isHtml && args.includeLinks ? extractLinks(limited, finalUrl, 40) : [],
+          }),
+          args.maxChars,
+        )
       } catch (error) {
         if (error instanceof SsrfBlockedError) {
           return failCode(

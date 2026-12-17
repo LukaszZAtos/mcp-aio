@@ -1,0 +1,800 @@
+{
+  "version": 1,
+  "role": "measurement",
+  "frozenAt": "2026-12-16",
+  "note": "Support-chat shorthand and runbook FAQ measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations (repo, cfg, cron, pr, session), including typos and missing diacritics; a different authoring method from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation. Includes 19 typo or missing-diacritic snippets and 6 no-tool everyday consumer requests. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+  "origins": {
+    "support_shorthand": "Clipped internal support-chat snippet or runbook FAQ question in team shorthand with jargon and abbreviations.",
+    "support_shorthand_typo": "The same support-chat or runbook shorthand with a realistic typo or missing diacritic.",
+    "support_shorthand_no_tool": "Out-of-scope everyday consumer request pasted into support chat; no covered tool should match."
+  },
+  "queries": [
+    {
+      "id": "c9-01",
+      "lang": "en",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support chat: customer wants repo commit history from last week",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c9-02",
+      "lang": "en",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "runbook faq: how do i see uncommited changes in the working tree",
+      "expected": [
+        "git_diff"
+      ]
+    },
+    {
+      "id": "c9-03",
+      "lang": "en",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support snippet: ci pipeline needs a full test suite run now",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-04",
+      "lang": "en",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "runbook faq: whcih tests failed in the last suite run",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c9-05",
+      "lang": "en",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support snippet: read cfg file config dot json in workspace",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c9-06",
+      "lang": "en",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "runbook faq: serch a string across repo files",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c9-07",
+      "lang": "en",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "support chat: note this for team memory, friday deply freeze",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c9-08",
+      "lang": "en",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "runbook faq: find old release notes in memory",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c9-09",
+      "lang": "en",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support snippet: pause the nightly cron job until monday",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c9-10",
+      "lang": "en",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "book me a taxi to the airport at six",
+      "expected": []
+    },
+    {
+      "id": "c9-11",
+      "lang": "de",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "support chat: brauche die letzen commits aus dem repo",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c9-12",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "runbook faq: wie starte ich die test suite im projekt",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-13",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support snippet: zeig mir die dateien im ordner",
+      "expected": [
+        "fs_list"
+      ]
+    },
+    {
+      "id": "c9-14",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "runbook faq: lies die notiz mit dem schlüssel release plan",
+      "expected": [
+        "memory_get"
+      ]
+    },
+    {
+      "id": "c9-15",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support snippet: entferne die alte notiz aus dem gedächtnis",
+      "expected": [
+        "memory_delete"
+      ]
+    },
+    {
+      "id": "c9-16",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "runbook faq: plane einen täglichen bericht um acht uhr",
+      "expected": [
+        "cron_create"
+      ]
+    },
+    {
+      "id": "c9-17",
+      "lang": "de",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "support chat: status des letzten deployments bitte",
+      "expected": [
+        "deploy_status"
+      ]
+    },
+    {
+      "id": "c9-18",
+      "lang": "de",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "runbook faq: markiere die aufgabe im plan als erledgit",
+      "expected": [
+        "task_update"
+      ]
+    },
+    {
+      "id": "c9-19",
+      "lang": "de",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "support snippet: liste alle cron jbos auf",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c9-20",
+      "lang": "de",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "reservier mir bitte einen tisch im kino",
+      "expected": []
+    },
+    {
+      "id": "c9-21",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat soporte: revisa el estado del repositorio git",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c9-22",
+      "lang": "es",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: ejecuta la suite de pruebas del proycto",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-23",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat soporte: busca una cadena de texto en los archivos del repo",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c9-24",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: muestra la lista de notas de memoria",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c9-25",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat soporte: agrega una tarea al plan compartido",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c9-26",
+      "lang": "es",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: actualiza la tarea de revision como completada",
+      "expected": [
+        "task_update"
+      ]
+    },
+    {
+      "id": "c9-27",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat soporte: pausa el cron nocturno hasta el lunes",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c9-28",
+      "lang": "es",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: muestra el estado del presupuesto actual",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c9-29",
+      "lang": "es",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "chat soporte: toma una captura de la pagina de facturación",
+      "expected": [
+        "browser_screenshot"
+      ]
+    },
+    {
+      "id": "c9-30",
+      "lang": "es",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "pide una pizza margarita para cenar",
+      "expected": []
+    },
+    {
+      "id": "c9-31",
+      "lang": "fr",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "chat support: montre le diff des changemnts non valides",
+      "expected": [
+        "git_diff"
+      ]
+    },
+    {
+      "id": "c9-32",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: lance la suite de tests du projet",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-33",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat support: ouvre le fichier config point json dans le dossier",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c9-34",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: cherche dans les notes de mémoire le plan de vacances",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c9-35",
+      "lang": "fr",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "chat support: supprime la vieile note de memoire",
+      "expected": [
+        "memory_delete"
+      ]
+    },
+    {
+      "id": "c9-36",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: mets en pause le cron de nuit",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c9-37",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat support: affiche la liste des cron jobs planifiés",
+      "expected": [
+        "cron_list"
+      ]
+    },
+    {
+      "id": "c9-38",
+      "lang": "fr",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: verifie l etat du deploiement en prod",
+      "expected": [
+        "deploy_status"
+      ]
+    },
+    {
+      "id": "c9-39",
+      "lang": "fr",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat support: liste les tâches du plan partagé",
+      "expected": [
+        "task_list"
+      ]
+    },
+    {
+      "id": "c9-40",
+      "lang": "fr",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "commande un taxi pour l aéroport demain",
+      "expected": []
+    },
+    {
+      "id": "c9-41",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "чат підтримки: покажи останні коміти гілки в репозиторії",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c9-42",
+      "lang": "uk",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: запусни тести проєкту та покажи звіт",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-43",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "чат підтримки: покажи список файлів у теці проєкту",
+      "expected": [
+        "fs_list"
+      ]
+    },
+    {
+      "id": "c9-44",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: прочитай файл config у робочій області",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c9-45",
+      "lang": "uk",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "чат підтримки: знайди в нотатках памяти план релізу",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c9-46",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: прочитай нотатку пам'яті за ключем release",
+      "expected": [
+        "memory_get"
+      ]
+    },
+    {
+      "id": "c9-47",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "чат підтримки: додай завдання до спільного плану",
+      "expected": [
+        "task_add"
+      ]
+    },
+    {
+      "id": "c9-48",
+      "lang": "uk",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: зупни щоденне cron завдання",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c9-49",
+      "lang": "uk",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "чат підтримки: перевір статус розгортання на продакшені",
+      "expected": [
+        "deploy_status"
+      ]
+    },
+    {
+      "id": "c9-50",
+      "lang": "uk",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "виклич мені таксі до аеропорту на шосту",
+      "expected": []
+    },
+    {
+      "id": "c9-51",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat wsparcia: sprawdź stan repo gita",
+      "expected": [
+        "git_status"
+      ]
+    },
+    {
+      "id": "c9-52",
+      "lang": "pl",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "faq runbook: uruchom testy projektu i pokasz raport",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c9-53",
+      "lang": "pl",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "chat wsparcia: przeczytaj plik config json w workspce",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c9-54",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: przeszukaj pliki projektu pod kątem frazy buildWidget",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c9-55",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat wsparcia: zapisz w pamięci notatkę o oknie wdrożenia",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c9-56",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: wypisz wszystkie notatki z pamięci",
+      "expected": [
+        "memory_list"
+      ]
+    },
+    {
+      "id": "c9-57",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "chat wsparcia: zaplanuj codzienny raport o ósmej rano",
+      "expected": [
+        "cron_create"
+      ]
+    },
+    {
+      "id": "c9-58",
+      "lang": "pl",
+      "kind": "support_shorthand",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "faq runbook: oznacz zadanie w planie jako zrobione",
+      "expected": [
+        "task_update"
+      ]
+    },
+    {
+      "id": "c9-59",
+      "lang": "pl",
+      "kind": "support_shorthand_typo",
+      "tags": [
+        "measurement",
+        "support_shorthand",
+        "typo"
+      ],
+      "query": "chat wsparcia: pokaż status budzetu projektu",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c9-60",
+      "lang": "pl",
+      "kind": "support_shorthand_no_tool",
+      "tags": [
+        "measurement",
+        "support_shorthand"
+      ],
+      "query": "zarezerwuj mi taksówkę na lotnisko na szóstą",
+      "expected": []
+    }
+  ]
+}

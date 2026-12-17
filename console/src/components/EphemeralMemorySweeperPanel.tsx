@@ -350,8 +350,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                 />
               </label>
               <label className="text-xs text-muted-ink">
-                Idle(s):
-                <input
+                {__t('czas-bezczynnosci-s-alpuvt')}{' '}<input
                   type="number"
                   min={5}
                   max={3600}
@@ -452,7 +451,7 @@ export const EphemeralMemorySweeperPanel: React.FC<EphemeralMemorySweeperPanelPr
                       <th className="px-3 py-2.5 text-right">{__t('stopien-grafu-ozciz0')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('ref-wykonan-fh8hc1')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('tokeny-ld3rch')}</th>
-                      <th className="px-3 py-2.5">Klasyfikacja</th>
+                      <th className="px-3 py-2.5">{__t('klasyfikacja-jnxqug')}</th>
                       <th className="px-3 py-2.5 text-right">{__t('ochrona-zmzlij')}</th>
                     </tr>
                   </thead>

@@ -12,12 +12,12 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | High findings | 0 |
 | Medium findings | 71 |
 | Direct dependencies | 18 |
-| Dev dependencies | 12 |
-| Lockfile packages | 387 |
-| Packages with integrity hash | 381 |
-| Source files scanned | 244 |
-| Source lines scanned | 130940 |
-| `server.registerTool(` registrations | 245 |
+| Dev dependencies | 13 |
+| Lockfile packages | 391 |
+| Packages with integrity hash | 385 |
+| Source files scanned | 268 |
+| Source lines scanned | 141993 |
+| `server.registerTool(` registrations | 247 |
 | `fetch(` call sites | 76 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 28 |
@@ -65,9 +65,9 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:211` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:347` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:371` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:385` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:41,49` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3224,5335,8009,14405` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -89,7 +89,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-fr-audit.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-render.mts:25,82` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-widths.mts:621` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-widths.mts:626` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:110,246` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -101,13 +101,13 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
 | vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:413,770` | node:vm context is used for the JavaScript sandbox. |
-| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:387` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:400` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes
 
 - Registry-only resolution: every resolved URL in the lockfile points to `https://registry.npmjs.org/`.
 - Install lifecycle scripts are declared by: `node_modules/@google/genai`, `node_modules/esbuild`, `node_modules/fsevents`, `node_modules/protobufjs`. They are listed as medium findings above; CI installs with the committed lockfile.
-- Lockfile version: 3; integrity hash present on 381 of 387 installed package entries.
+- Lockfile version: 3; integrity hash present on 385 of 391 installed package entries.
 
 ## How to read this report
 

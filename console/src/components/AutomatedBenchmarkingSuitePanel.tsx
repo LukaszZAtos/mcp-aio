@@ -326,8 +326,8 @@ export function AutomatedBenchmarkingSuitePanel({
                     <tr className="border-b border-line text-xs text-muted-ink bg-raised/40">
                       <th className="py-2 px-3">{__t('zarejestrowany-agent-ix379w')}</th>
                       <th className="py-2 px-3 font-mono text-right">{__t('ui.cases')}</th>
-                      <th className="py-2 px-3 font-mono text-right">Accuracy (%)</th>
-                      <th className="py-2 px-3 font-mono text-right">Token Efficiency</th>
+                      <th className="py-2 px-3 font-mono text-right">{__t('accuracy-bile9y')}</th>
+                      <th className="py-2 px-3 font-mono text-right">{__t('token-efficiency-2vfws3')}</th>
                       <th className="py-2 px-3 font-mono text-right">{__t('zuzyte-tokeny-ogipzs')}</th>
                       <th className="py-2 px-3 font-mono text-right">{__t('wynik-zlozony-b0xz4g')}</th>
                     </tr>
@@ -440,7 +440,7 @@ export function AutomatedBenchmarkingSuitePanel({
                           <span>{ce.caseTitle}</span>
                         </div>
                         <span className="font-mono tabular-nums text-xs text-ok shrink-0">
-                          Acc: {ce.accuracyScorePct}% · -{ce.tokenSavingsPct}% tok
+                          {__t('acc-y7klq8')}{' '}{ce.accuracyScorePct}% · -{ce.tokenSavingsPct}% tok
                         </span>
                       </div>
                       <p className="text-xs text-ink">

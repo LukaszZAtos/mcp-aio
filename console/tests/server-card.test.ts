@@ -1,0 +1,386 @@
+/**
+ * R82: Server Card (SEP-2127) and AI Catalog consistency test.
+ *
+ * Proves that the public discovery documents:
+ * - match the live `server/discover` identity (name, version) and the product
+ *   package version in `console/package.json`; manual drift in either place
+ *   fails here;
+ * - mirror the remote transport, protocol versions and `extensionsInfo`;
+ * - validate against the official Server Card JSON Schema copied locally in
+ *   `tests/fixtures/server-card.schema.json` (no network needed);
+ * - expose no tokens, secrets or tool names;
+ * - answer with the right media type, cache headers, ETag/304 and a clear 406
+ *   for an incompatible Accept header.
+ *
+ * Run from console/:
+ *   npx tsx tests/server-card.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import {
+  AI_CATALOG_MEDIA_TYPE,
+  DISCOVERY_CACHE_CONTROL,
+  SERVER_CARD_MEDIA_TYPE,
+} from '../src/server/server-card.js'
+
+const MODERN = '2026-07-28'
+const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
+const SERVER_CARD_SCHEMA = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json'
+
+function testConfig(home: string, workspaceDir: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'tasks.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    readOnly: false,
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    oauthMaxClients: 3,
+  }
+}
+
+interface SchemaNode {
+  $ref?: string
+  type?: string | string[]
+  properties?: Record<string, SchemaNode>
+  required?: string[]
+  additionalProperties?: boolean | SchemaNode
+  items?: SchemaNode
+  anyOf?: SchemaNode[]
+  enum?: unknown[]
+  pattern?: string
+  minLength?: number
+  maxLength?: number
+}
+
+/** Small draft-2020-12 subset validator for the keywords the official card schema uses. */
+function validateSchema(root: SchemaNode, value: unknown, path = '$'): string[] {
+  const resolve = (node: SchemaNode): SchemaNode => {
+    if (!node.$ref) return node
+    const match = /^#\/\$defs\/(.+)$/.exec(node.$ref)
+    const target = match ? (root as unknown as { $defs?: Record<string, SchemaNode> }).$defs?.[match[1]!] : undefined
+    assert.ok(target, `schema ref must resolve: ${node.$ref}`)
+    return resolve(target)
+  }
+  const check = (raw: SchemaNode, current: unknown, where: string): string[] => {
+    const node = resolve(raw)
+    if (node.anyOf) {
+      const ok = node.anyOf.some((candidate) => check(candidate, current, where).length === 0)
+      return ok ? [] : [`${where}: does not match anyOf`]
+    }
+    if (node.enum && !node.enum.includes(current)) return [`${where}: not in enum`]
+    const types = node.type === undefined ? undefined : Array.isArray(node.type) ? node.type : [node.type]
+    if (types) {
+      const matches = types.some((type) => {
+        if (type === 'object') return current !== null && typeof current === 'object' && !Array.isArray(current)
+        if (type === 'array') return Array.isArray(current)
+        if (type === 'integer') return typeof current === 'number' && Number.isInteger(current)
+        if (type === 'number') return typeof current === 'number' && Number.isFinite(current)
+        return typeof current === type
+      })
+      if (!matches) return [`${where}: expected type ${types.join('|')}, got ${Array.isArray(current) ? 'array' : current === null ? 'null' : typeof current}`]
+    }
+    const errors: string[] = []
+    if (typeof current === 'string') {
+      if (node.minLength !== undefined && current.length < node.minLength) errors.push(`${where}: shorter than ${node.minLength}`)
+      if (node.maxLength !== undefined && current.length > node.maxLength) errors.push(`${where}: longer than ${node.maxLength}`)
+      if (node.pattern && !new RegExp(node.pattern).test(current)) errors.push(`${where}: does not match ${node.pattern}`)
+    }
+    if (Array.isArray(current) && node.items) {
+      current.forEach((item, index) => errors.push(...check(node.items!, item, `${where}[${index}]`)))
+    }
+    if (current !== null && typeof current === 'object' && !Array.isArray(current)) {
+      const record = current as Record<string, unknown>
+      for (const key of node.required ?? []) {
+        if (!(key in record)) errors.push(`${where}: missing required ${key}`)
+      }
+      for (const [key, child] of Object.entries(record)) {
+        const property = node.properties?.[key]
+        if (property) {
+          errors.push(...check(property, child, `${where}.${key}`))
+        } else if (node.additionalProperties === false) {
+          errors.push(`${where}: unexpected property ${key}`)
+        } else if (node.additionalProperties && typeof node.additionalProperties === 'object') {
+          errors.push(...check(node.additionalProperties, child, `${where}.${key}`))
+        }
+      }
+    }
+    return errors
+  }
+  return check(root, value, path)
+}
+
+function rpcPayload(contentType: string, text: string): Record<string, any> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, any>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, any>
+}
+
+async function main(): Promise<void> {
+  const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
+  const schema = JSON.parse(
+    await readFile(join(process.cwd(), 'tests', 'fixtures', 'server-card.schema.json'), 'utf8'),
+  ) as SchemaNode & { $defs: Record<string, SchemaNode> }
+  const home = join('/tmp', `server-card-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), {
+    disableScheduler: true,
+    allowLocalBridge: false,
+    allowLocalInference: false,
+  })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'server-card-test-password' }),
+    })
+    assert.equal(claim.status, 201, 'auth claim must succeed')
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const minted = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'server-card-test',
+        role: 'admin',
+        scopes: ['mcp:call', 'mcp:write', 'admin', 'traces:read'],
+      }),
+    })
+    const mintBody = (await minted.json()) as { token?: string; error?: string }
+    assert.ok(mintBody.token, `token mint failed: ${mintBody.error ?? minted.status}`)
+    const token = mintBody.token!
+
+    const modernHeaders = (method: string, name?: string): Record<string, string> => ({
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'MCP-Protocol-Version': MODERN,
+      'Mcp-Method': method,
+      ...(name ? { 'Mcp-Name': name } : {}),
+    })
+    const modernBody = (method: string, params: Record<string, unknown> = {}) => ({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': MODERN,
+          'io.modelcontextprotocol/clientInfo': { name: 'server-card-test', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    })
+    const rpc = async (method: string, params: Record<string, unknown> = {}) => {
+      const res = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: modernHeaders(method, method === 'tools/call' ? String(params.name ?? '') : undefined),
+        body: JSON.stringify(modernBody(method, params)),
+      })
+      const text = await res.text()
+      return { status: res.status, contentType: res.headers.get('content-type') ?? '', payload: rpcPayload(res.headers.get('content-type') ?? '', text), text }
+    }
+
+    const discover = await rpc('server/discover')
+    assert.equal(discover.status, 200, `server/discover failed: ${discover.text.slice(0, 200)}`)
+    const discoverResult = discover.payload.result as Record<string, any>
+    const discoverInfo = discoverResult._meta['io.modelcontextprotocol/serverInfo'] as { name: string; version: string }
+
+    const tools = await rpc('tools/list')
+    assert.equal(tools.status, 200, 'tools/list must answer 200')
+    const toolNames = ((tools.payload.result?.tools ?? []) as Array<{ name: string }>).map((tool) => tool.name)
+    assert.ok(toolNames.length > 100, 'the full profile must expose the tool catalogue for the leak check')
+
+    // (1) Server Card: media type, CORS, cache, ETag and stable bytes.
+    const cardRes = await fetch(`${base}/server-card`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+    assert.equal(cardRes.status, 200)
+    assert.match(cardRes.headers.get('content-type') ?? '', /^application\/mcp-server-card\+json; charset=utf-8$/)
+    assert.equal(cardRes.headers.get('cache-control'), DISCOVERY_CACHE_CONTROL)
+    assert.equal(cardRes.headers.get('access-control-allow-origin'), '*')
+    assert.equal(cardRes.headers.get('access-control-allow-methods'), 'GET')
+    assert.equal(cardRes.headers.get('access-control-allow-headers'), 'Content-Type, If-None-Match')
+    assert.equal(cardRes.headers.get('access-control-expose-headers'), 'ETag')
+    assert.match(cardRes.headers.get('vary') ?? '', /Accept/)
+    const etag = cardRes.headers.get('etag')
+    assert.ok(etag, 'the card must carry an ETag')
+    const cardText = await cardRes.text()
+    const card = JSON.parse(cardText) as Record<string, any>
+
+    const cardAgain = await fetch(`${base}/server-card`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+    assert.equal(await cardAgain.text(), cardText, 'repeated card responses must be byte-identical')
+
+    const notModified = await fetch(`${base}/server-card`, {
+      headers: { Accept: SERVER_CARD_MEDIA_TYPE, 'If-None-Match': etag! },
+    })
+    assert.equal(notModified.status, 304, 'matching If-None-Match must return 304')
+    assert.equal(await notModified.text(), '')
+    assert.equal(notModified.headers.get('etag'), etag)
+    assert.equal(notModified.headers.get('cache-control'), DISCOVERY_CACHE_CONTROL)
+    const weakMatch = await fetch(`${base}/server-card`, {
+      headers: { Accept: SERVER_CARD_MEDIA_TYPE, 'If-None-Match': `W/${etag}` },
+    })
+    assert.equal(weakMatch.status, 304, 'weak ETag comparison must also match')
+    const changed = await fetch(`${base}/server-card`, {
+      headers: { Accept: SERVER_CARD_MEDIA_TYPE, 'If-None-Match': '"another-etag"' },
+    })
+    assert.equal(changed.status, 200, 'a different ETag must return the full card')
+
+    // (2) Official shape validation against the local schema copy.
+    assert.equal(card.$schema, SERVER_CARD_SCHEMA)
+    const schemaErrors = validateSchema({ ...schema, $ref: '#/$defs/ServerCard' } as SchemaNode, card)
+    assert.deepEqual(schemaErrors, [], `Server Card must match the official schema: ${schemaErrors.join('; ')}`)
+
+    // (3) One identity: card === server/discover === package.json.
+    assert.equal(card.name, SERVER_CARD_NAME)
+    assert.equal(discoverInfo.name, SERVER_CARD_NAME)
+    assert.equal(card.name, discoverInfo.name, 'card name must equal server/discover serverInfo.name')
+    assert.equal(card.version, pkg.version, 'card version must equal console/package.json')
+    assert.equal(discoverInfo.version, pkg.version, 'server/discover version must equal console/package.json')
+    assert.equal(card.version, discoverInfo.version, 'card version must equal server/discover serverInfo.version')
+
+    const resourceUrl = `${base}/mcp`
+    assert.equal(card.resourceUrl, resourceUrl)
+    assert.equal(card.remotes[0].url, card.resourceUrl, 'remotes[0].url must equal resourceUrl')
+    assert.equal(card.remotes[0].type, 'streamable-http')
+    assert.deepEqual(card.remotes[0].supportedProtocolVersions, discoverResult.supportedVersions)
+    assert.deepEqual(card.remotes[0].extensionsInfo, discoverResult.capabilities.extensions)
+    assert.ok('io.modelcontextprotocol/tasks' in card.remotes[0].extensionsInfo, 'Tasks must be listed in extensionsInfo')
+
+    // (4) No credentials, secrets or tool names leak into public discovery.
+    const discoveryText = cardText
+    for (const secret of [token, sessionToken, 'aenv_', 'Bearer ']) {
+      assert.ok(!discoveryText.includes(secret), `card must not contain a credential marker or value: ${secret.slice(0, 8)}`)
+    }
+    assert.equal('tools' in card, false, 'card must not enumerate tools')
+    for (const toolName of toolNames) {
+      assert.ok(!cardText.includes(toolName), `card must not contain tool name ${toolName}`)
+    }
+
+    // (5) AI Catalog points at the card with its media type.
+    const catalogRes = await fetch(`${base}/.well-known/ai-catalog.json`, {
+      headers: { Accept: AI_CATALOG_MEDIA_TYPE },
+    })
+    assert.equal(catalogRes.status, 200)
+    assert.match(catalogRes.headers.get('content-type') ?? '', /^application\/ai-catalog\+json; charset=utf-8$/)
+    assert.equal(catalogRes.headers.get('cache-control'), DISCOVERY_CACHE_CONTROL)
+    assert.ok(catalogRes.headers.get('etag'))
+    assert.equal(catalogRes.headers.get('access-control-allow-origin'), '*')
+    const catalogText = await catalogRes.text()
+    const catalog = JSON.parse(catalogText) as Record<string, any>
+    assert.equal(catalog.specVersion, '0.9')
+    assert.equal(Array.isArray(catalog.entries), true)
+    const entry = catalog.entries.find((item: any) => item.type === SERVER_CARD_MEDIA_TYPE)
+    assert.ok(entry, 'catalog must have an entry with the Server Card media type')
+    assert.equal(entry.url, `${base}/server-card`)
+    assert.equal(entry.identifier, 'urn:air:github.com:LukaszZAtos/agent-env:mcp')
+    assert.ok(!catalogText.includes(token), 'catalog must not contain any token')
+    assert.ok(!catalogText.includes(sessionToken), 'catalog must not contain the session token')
+    for (const toolName of toolNames) {
+      assert.ok(!catalogText.includes(toolName), `catalog must not contain tool name ${toolName}`)
+    }
+
+    // (6) Accept handling: wildcard and JSON are served as the right type; a
+    // clearly wrong Accept gets 406 with a readable hint.
+    for (const accept of ['*/*', 'application/json', 'application/*']) {
+      const ok = await fetch(`${base}/server-card`, { headers: { Accept: accept } })
+      assert.equal(ok.status, 200, `Accept: ${accept} must still return the card`)
+      assert.match(ok.headers.get('content-type') ?? '', /^application\/mcp-server-card\+json; charset=utf-8$/)
+    }
+    const bad = await fetch(`${base}/server-card`, { headers: { Accept: 'text/html' } })
+    assert.equal(bad.status, 406, 'an incompatible Accept must return 406')
+    assert.match(bad.headers.get('content-type') ?? '', /^application\/json; charset=utf-8$/)
+    assert.equal(bad.headers.get('accept'), SERVER_CARD_MEDIA_TYPE)
+    const badBody = (await bad.json()) as { error?: string; accepted?: string[]; message?: string }
+    assert.equal(badBody.error, 'not_acceptable')
+    assert.deepEqual(badBody.accepted, [SERVER_CARD_MEDIA_TYPE])
+    assert.match(badBody.message ?? '', /application\/mcp-server-card\+json/)
+
+    const badCatalog = await fetch(`${base}/.well-known/ai-catalog.json`, { headers: { Accept: 'text/html' } })
+    assert.equal(badCatalog.status, 406, 'incompatible Accept on the catalog must return 406')
+    const badCatalogBody = (await badCatalog.json()) as { error?: string; accepted?: string[] }
+    assert.equal(badCatalogBody.error, 'not_acceptable')
+    assert.deepEqual(badCatalogBody.accepted, [AI_CATALOG_MEDIA_TYPE])
+
+    console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
+  } finally {
+    server.close()
+    stopBackground?.()
+  }
+}
+
+await main()

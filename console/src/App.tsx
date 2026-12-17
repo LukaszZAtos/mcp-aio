@@ -192,6 +192,21 @@ const AgentCoordinationHubView = lazy(() =>
 const AgentEvalView = lazy(() =>
   import('./views/AgentEvalView').then((m) => ({ default: m.AgentEvalView })),
 )
+const QualityView = lazy(() =>
+  import('./views/QualityView').then((m) => ({ default: m.QualityView })),
+)
+const LearningView = lazy(() =>
+  import('./views/LearningView').then((m) => ({ default: m.LearningView })),
+)
+const SearchProbeView = lazy(() =>
+  import('./views/SearchProbeView').then((m) => ({ default: m.SearchProbeView })),
+)
+const FeedbackView = lazy(() =>
+  import('./views/FeedbackView').then((m) => ({ default: m.FeedbackView })),
+)
+const DiscoveryView = lazy(() =>
+  import('./views/DiscoveryView').then((m) => ({ default: m.DiscoveryView })),
+)
 const CallHealthView = lazy(() =>
   import('./views/CallHealthView').then((m) => ({ default: m.CallHealthView })),
 )
@@ -267,6 +282,11 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'skill-matrix', labelKey: 'nav.skill-matrix', icon: Grid, actionKey: 'nav.training', primaryActionTarget: 'training' },
   { id: 'training', labelKey: 'nav.training', icon: GraduationCap, actionKey: 'nav.dojo', primaryActionTarget: 'dojo' },
   { id: 'agent-ux-eval', labelKey: 'nav.agent-ux-eval', icon: ShieldCheck, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'quality', labelKey: 'nav.quality', icon: Search, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'learning', labelKey: 'nav.learning', icon: GraduationCap, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'search', labelKey: 'nav.search', icon: Search, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'feedback', labelKey: 'nav.feedback', icon: MessageSquareText, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'discovery', labelKey: 'nav.discovery', icon: BookMarked, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
   { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
@@ -1077,6 +1097,11 @@ export default function App() {
             <TrainingSessionsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />
           )}
           {section === 'agent-ux-eval' && <AgentEvalView refreshSignal={refreshSignal} />}
+          {section === 'quality' && <QualityView />}
+          {section === 'learning' && <LearningView refreshSignal={refreshSignal} />}
+          {section === 'search' && <SearchProbeView />}
+          {section === 'feedback' && <FeedbackView refreshSignal={refreshSignal} />}
+          {section === 'discovery' && <DiscoveryView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}

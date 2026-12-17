@@ -1,0 +1,1281 @@
+/**
+ * R89 Events extension (SEP-3415, io.modelcontextprotocol/events) suite.
+ *
+ * Run from console/:
+ *   npx tsx tests/events-extension.test.ts
+ */
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createServer } from 'node:http'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { EventStore, decodeEventCursor, encodeEventCursor } from '../agent-env-mcp-server/src/store/events.js'
+import { isPrivateAddress } from '../agent-env-mcp-server/src/store/webhooks.js'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MODERN = '2026-07-28'
+const RAW_SECRET = 'sk-proj-EVENTSSECRETABCDEFGHIJKLMNOPQRSTUV'
+const PRIVATE_BODY = 'PRIVATE-FEEDBACK-BODY-never-in-events'
+const PRIVATE_FILE = 'SECRET-FILE-CONTENT-never-in-events'
+
+function homeConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: consoleRoot,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    skillGateFile: join(home, 'skills', '.gate', 'skill-gate.jsonl'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+  }
+}
+
+async function main(): Promise<void> {
+  const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  const home = join('/tmp', `events-extension-test-${stamp}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(join(home, 'skills', '.gate'), { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await writeFile(join(workspace, 'watch.txt'), 'version one\n', 'utf8')
+  await writeFile(join(workspace, 'big.txt'), `BIG_START\n${'q'.repeat(6000)}\nBIG_END\n`, 'utf8')
+
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stores, stopBackground } = await createMcpAioApp({
+    ...homeConfig(home),
+    workspaceDir: workspace,
+    sandboxDir: join(home, 'sandbox'),
+  } as Config, { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'events-extension-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const mint = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> => {
+      const res = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label, role, scopes }),
+      })
+      const body = (await res.json()) as { token?: string; error?: string }
+      assert.ok(body.token, `token mint failed: ${body.error ?? res.status}`)
+      return body.token!
+    }
+    const adminToken = await mint('r89-admin', 'admin', ['mcp:call', 'mcp:write', 'traces:read', 'admin'])
+    const agentA = await mint('r89-agent-a', 'agent', ['mcp:call', 'mcp:write'])
+    const agentB = await mint('r89-agent-b', 'agent', ['mcp:call'])
+
+    interface RpcReply { status: number; result: Record<string, any>; error: Record<string, any> | undefined }
+    const rpc = async (
+      token: string,
+      query: string,
+      method: string,
+      params: Record<string, unknown>,
+      options: { name?: string } = {},
+    ): Promise<RpcReply> => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': method,
+      }
+      const headerName = options.name ?? (method === 'events/poll' ? String(params.name ?? '') : method === 'tools/call' ? String(params.name ?? '') : undefined)
+      if (headerName) headers['Mcp-Name'] = headerName
+      const response = await fetch(`${base}/mcp?${query}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const text = await response.text()
+      let payload: Record<string, any> = {}
+      try {
+        payload = JSON.parse(text) as Record<string, any>
+      } catch {
+        const data = text.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).filter(Boolean)
+        payload = JSON.parse(data[data.length - 1] ?? '{}') as Record<string, any>
+      }
+      return { status: response.status, result: (payload.result ?? {}) as Record<string, any>, error: payload.error as Record<string, any> | undefined }
+    }
+    const poll = async (
+      token: string,
+      name: string,
+      extra: Record<string, unknown> = {},
+    ): Promise<Record<string, any>> => {
+      const reply = await rpc(token, 'profile=full', 'events/poll', { name, ...extra })
+      assert.equal(reply.status, 200, JSON.stringify(reply.error))
+      assert.equal(reply.error, undefined, `events/poll ${name} failed: ${JSON.stringify(reply.error)}`)
+      assert.equal(reply.result.resultType, 'complete')
+      return reply.result
+    }
+    const start = async (token: string, name: string, args?: Record<string, unknown>): Promise<string> => {
+      const result = await poll(token, name, { cursor: null, ...(args ? { arguments: args } : {}) })
+      assert.deepEqual(result.events, [], 'cursor null starts from now')
+      assert.equal(typeof result.cursor, 'string')
+      return result.cursor as string
+    }
+    const callTool = async (token: string, query: string, name: string, args: Record<string, unknown>): Promise<Record<string, any>> => {
+      const reply = await rpc(token, query, 'tools/call', { name, arguments: args }, { name })
+      assert.equal(reply.status, 200, JSON.stringify(reply.error))
+      assert.equal(reply.error, undefined, `${name} failed: ${JSON.stringify(reply.error)}`)
+      return reply.result
+    }
+
+    // 1. Discovery and card advertise Events; no tool is added.
+    const discover = await rpc(adminToken, 'profile=full', 'server/discover', {})
+    const caps = discover.result.capabilities as Record<string, any>
+    const eventsCap = caps.extensions?.['io.modelcontextprotocol/events'] as Record<string, any> | undefined
+    assert.ok(eventsCap, 'server/discover must advertise io.modelcontextprotocol/events')
+    assert.deepEqual(eventsCap.delivery, ['poll', 'stream'])
+    assert.ok(Array.isArray(eventsCap.methods) && eventsCap.methods.includes('events/stream'))
+    const cardRes = await fetch(`${base}/server-card`)
+    assert.equal(cardRes.status, 200)
+    const card = (await cardRes.json()) as Record<string, any>
+    assert.deepEqual(card.remotes[0].extensionsInfo, caps.extensions, 'server card extensions must equal server/discover')
+    assert.ok('io.modelcontextprotocol/events' in card.remotes[0].extensionsInfo)
+    const toolsOf = async (profile: string): Promise<Array<{ name: string }>> => {
+      const reply = await rpc(adminToken, `profile=${profile}`, 'tools/list', {}, { name: '' })
+      return (reply.result.tools as Array<{ name: string }>) ?? []
+    }
+    assert.equal((await toolsOf('gateway')).length, 5)
+    assert.equal((await toolsOf('full')).length, 378)
+    assert.equal((await toolsOf('full')).some((tool) => tool.name.startsWith('events/')), false, 'events methods are not tools')
+
+    // 2. events/list returns the event types with schemas, delivery and paging.
+    const listed = await rpc(adminToken, 'profile=full', 'events/list', {})
+    assert.equal(listed.status, 200)
+    assert.equal(listed.error, undefined, JSON.stringify(listed.error))
+    assert.equal(listed.result.resultType, 'complete')
+    const types = listed.result.events as Array<Record<string, any>>
+    assert.deepEqual(types.map((type) => type.name).sort(), [
+      'artifact.created', 'artifact.deleted', 'feedback.created', 'file.changed', 'skill.promoted', 'task.finished',
+    ])
+    for (const type of types) {
+      assert.equal(typeof type.description, 'string')
+      assert.deepEqual(type.delivery, ['poll', 'stream'])
+      assert.equal(type.inputSchema.type, 'object')
+      assert.equal(type.payloadSchema.type, 'object')
+    }
+    assert.equal(types.find((type) => type.name === 'file.changed')!.inputSchema.required.includes('path'), true)
+    assert.ok((listed.result.bufferTtlMs as number) > 0)
+    const page1 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2 })
+    assert.equal((page1.result.events as unknown[]).length, 2)
+    assert.equal(typeof page1.result.nextCursor, 'string')
+    const page2 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2, cursor: page1.result.nextCursor })
+    const page3 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2, cursor: page2.result.nextCursor })
+    const pagedNames = [...page1.result.events, ...page2.result.events, ...page3.result.events].map((type: any) => type.name)
+    assert.equal(new Set(pagedNames).size, 6, 'events/list pages cover every type once')
+    assert.equal(page3.result.nextCursor, undefined)
+
+    // 3. Feedback: real source, no message and no secret in the event.
+    let cursorFeedbackA = await start(agentA, 'feedback.created')
+    const cursorFeedbackB = await start(agentB, 'feedback.created')
+    const feedbackReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+      type: 'bug',
+      message: `${PRIVATE_BODY} ${RAW_SECRET}`,
+      tool: 'fs_read',
+    })
+    assert.notEqual(feedbackReply.isError, true, JSON.stringify(feedbackReply))
+    const feedbackId = JSON.parse((feedbackReply.content?.[0]?.text ?? '{}') as string).id as string
+    assert.ok(feedbackId)
+    const feedbackPoll = await poll(agentA, 'feedback.created', { cursor: cursorFeedbackA })
+    const feedbackEvent = (feedbackPoll.events as Array<Record<string, any>>).find((event) => event.data.feedbackId === feedbackId)
+    assert.ok(feedbackEvent, 'the accepted feedback must create an event')
+    assert.equal(feedbackEvent.name, 'feedback.created')
+    assert.equal(feedbackEvent.data.feedbackType, 'bug')
+    assert.equal(feedbackEvent.data.tool, 'fs_read')
+    assert.equal(typeof feedbackEvent.eventId, 'string')
+    assert.ok(Number.isFinite(Date.parse(feedbackEvent.timestamp)))
+    assert.equal(typeof feedbackEvent.description, 'string')
+    assert.equal(typeof feedbackEvent.cursor, 'string')
+    const feedbackJson = JSON.stringify(feedbackPoll)
+    assert.equal(feedbackJson.includes(PRIVATE_BODY), false, 'feedback message must never enter an event')
+    assert.equal(feedbackJson.includes(RAW_SECRET), false, 'a secret must never enter an event')
+    assert.equal(feedbackJson.includes('message'), false)
+    cursorFeedbackA = feedbackPoll.cursor as string
+    assert.deepEqual(feedbackPoll.events.filter((event: any) => event.eventId === feedbackEvent.eventId).length, 1)
+    // Type filter: task.finished is empty, and a future `since` shows nothing.
+    const otherType = await poll(agentA, 'task.finished', { cursor: cursorFeedbackA })
+    assert.equal((otherType.events as unknown[]).length, 0, 'type filter must exclude other event types')
+    const future = await poll(agentA, 'feedback.created', { since: new Date(Date.now() + 60_000).toISOString() })
+    assert.equal((future.events as unknown[]).length, 0, 'since must exclude earlier events')
+    const afterSince = await poll(agentA, 'feedback.created', { since: new Date(Date.now() - 60_000).toISOString() })
+    assert.ok((afterSince.events as Array<any>).some((event) => event.eventId === feedbackEvent.eventId), 'since must include events after the time')
+    // Pagination: maxEvents=1, hasMore, then the next cursor returns the next event.
+    const paginated1 = await poll(adminToken, 'feedback.created', { maxEvents: 1, since: new Date(Date.now() - 60_000).toISOString() })
+    if ((paginated1.events as unknown[]).length === 1 && paginated1.hasMore) {
+      assert.equal(paginated1.nextPollMs, 0)
+      const paginated2 = await poll(adminToken, 'feedback.created', { maxEvents: 1, cursor: paginated1.cursor })
+      assert.ok((paginated2.events as any[]).every((event) => event.eventId !== (paginated1.events as any[])[0].eventId))
+    }
+    // Token isolation: token B does not see token A's feedback event.
+    const feedbackB = await poll(agentB, 'feedback.created', { cursor: cursorFeedbackB })
+    assert.equal(JSON.stringify(feedbackB).includes(feedbackId), false, 'another token must not see the feedback event')
+
+    // 4. Artifact created and deleted (R86 source).
+    const cursorArtifactA = await start(agentA, 'artifact.created')
+    const cursorArtifactB = await start(agentB, 'artifact.created')
+    const readBig = await callTool(agentA, 'profile=full&maxOutputChars=1000', 'fs_read', { path: 'big.txt' })
+    assert.notEqual(readBig.isError, true)
+    const envelope = JSON.parse((readBig.content?.[0]?.text ?? '{}') as string) as Record<string, any>
+    assert.equal(envelope.spilledToArtifact, true)
+    const artifactId = envelope.artifactId as string
+    const createdPoll = await poll(agentA, 'artifact.created', { cursor: cursorArtifactA })
+    const createdEvent = (createdPoll.events as Array<Record<string, any>>).find((event) => event.data.artifactId === artifactId)
+    assert.ok(createdEvent, 'storing an artifact must create an event')
+    assert.equal(createdEvent.data.tool, 'fs_read')
+    assert.equal(JSON.stringify(createdPoll).includes('BIG_START'), false, 'artifact content must never enter an event')
+    const artifactB = await poll(agentB, 'artifact.created', { cursor: cursorArtifactB })
+    assert.equal(JSON.stringify(artifactB).includes(artifactId), false, 'another token must not see the artifact event')
+    await start(agentA, 'artifact.deleted')
+    const removed = await stores.artifacts.remove(artifactId, { operator: true })
+    assert.equal(removed, true)
+    const deletedSince = await poll(agentA, 'artifact.deleted', { since: new Date(Date.now() - 60_000).toISOString() })
+    const deletedEvent = (deletedSince.events as Array<Record<string, any>>).find((event) => event.data.artifactId === artifactId)
+    assert.ok(deletedEvent, 'deleting an artifact must create an event')
+
+    // 5. Task finished: real TaskJobStore completion hook.
+    const cursorTask = await start(adminToken, 'task.finished')
+    const task = await stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'echo ok' },
+      ttlMs: 60_000,
+      pollIntervalMs: 50,
+      profile: 'full',
+      tokenId: null,
+    })
+    stores.taskJobs.run(task.taskId, async () => ({ content: [{ type: 'text', text: 'ok' }] }), 0)
+    // The durable state precedes delivery. Wait for the event itself so a
+    // read between the two writes cannot fail the test.
+    let taskEvent: Record<string, any> | undefined
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const taskPoll = await poll(adminToken, 'task.finished', { cursor: cursorTask })
+      assert.equal(JSON.stringify(taskPoll).includes('"result"'), false, 'task result must not enter the event')
+      taskEvent = (taskPoll.events as Array<Record<string, any>>).find(event => event.data.taskId === task.taskId)
+      if (taskEvent) break
+      await new Promise(done => setTimeout(done, 20))
+    }
+    assert.equal((await stores.taskJobs.get(task.taskId))?.status, 'completed')
+    assert.ok(taskEvent, 'finishing a task must create an event')
+    assert.equal(taskEvent.data.tool, 'sandbox_exec')
+    assert.equal(taskEvent.data.status, 'completed')
+
+    // 6. Watched file: baseline on cursor null, change on the next poll, metadata only.
+    const watchArgs = { path: 'watch.txt', scope: 'workspace' }
+    const cursorWatchA = await start(agentA, 'file.changed', watchArgs)
+    await writeFile(join(workspace, 'watch.txt'), `${PRIVATE_FILE}\n`, 'utf8')
+    const filePoll = await poll(agentA, 'file.changed', { cursor: cursorWatchA, arguments: watchArgs })
+    const fileEvent = (filePoll.events as Array<Record<string, any>>)[0]
+    assert.ok(fileEvent, 'a changed watched file must create an event')
+    assert.equal(fileEvent.name, 'file.changed')
+    assert.equal(fileEvent.data.path, 'watch.txt')
+    assert.equal(fileEvent.data.scope, 'workspace')
+    assert.equal(fileEvent.data.change, 'modified')
+    assert.equal(JSON.stringify(filePoll).includes(PRIVATE_FILE), false, 'file content must never enter an event')
+    const fileB = await poll(agentB, 'file.changed', { cursor: null, arguments: watchArgs })
+    assert.deepEqual(fileB.events, [], 'token B starts its own watch baseline and sees no A event')
+    const fileA2 = await poll(agentA, 'file.changed', { cursor: filePoll.cursor, arguments: watchArgs })
+    assert.deepEqual(fileA2.events, [], 'an unchanged file creates no duplicate event')
+    const escape = await rpc(agentA, 'profile=full', 'events/poll', {
+      name: 'file.changed', cursor: cursorWatchA, arguments: { path: '../outside.txt', scope: 'workspace' },
+    })
+    assert.ok(escape.error, 'a path outside the workspace must be refused')
+
+    // 7. Promoted skill: real SkillGateService transition hook.
+    const cursorSkill = await start(adminToken, 'skill.promoted')
+    await stores.skillGate.registerCandidate('Events skill', 'events-skill', { baselineAverageTokens: 100 })
+    for (let index = 0; index < 5; index += 1) {
+      const outcome = await stores.skillGate.observeTraceEvent({
+        id: `evt-skill-run-${index}`,
+        ts: new Date().toISOString(),
+        status: 'ok',
+        resultTokens: 50,
+        durationMs: 100,
+        meta: { skillSlug: 'events-skill', skillName: 'Events skill', skillRunId: `run-${index}`, calls: 1 },
+      })
+      assert.ok(outcome)
+      if (index < 4) assert.equal(outcome!.transition, null)
+      else assert.equal(outcome!.transition, 'promoted')
+    }
+    const skillPoll = await poll(adminToken, 'skill.promoted', { cursor: cursorSkill })
+    const skillEvent = (skillPoll.events as Array<Record<string, any>>).find((event) => event.data.slug === 'events-skill')
+    assert.ok(skillEvent, 'promoting a skill must create an event')
+    assert.deepEqual(Object.keys(skillEvent.data), ['slug'])
+    assert.match(skillEvent.description, /events-skill/)
+
+    // 8. Push stream (R92): live event, filters, resume, heartbeat, TTL, limit, isolation.
+    interface StreamHandle {
+      response: Response
+      messages: Array<Record<string, any>>
+      waitFor: (predicate: (message: Record<string, any>) => boolean, timeoutMs?: number) => Promise<Record<string, any>>
+      close: () => void
+      isDone: () => boolean
+    }
+    const openStream = async (
+      token: string,
+      params: Record<string, unknown>,
+      options: { headers?: Record<string, string>; name?: string } = {},
+    ): Promise<StreamHandle> => {
+      const controller = new AbortController()
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': 'events/stream',
+        'Mcp-Name': options.name ?? String(params.name ?? ''),
+        ...(options.headers ?? {}),
+      }
+      const response = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'events/stream',
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      assert.equal(response.status, 200, `events/stream HTTP ${response.status}`)
+      assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/, 'events/stream must answer with SSE')
+      const messages: Array<Record<string, any>> = []
+      let buffer = ''
+      let done = false
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      void (async () => {
+        try {
+          for (;;) {
+            const chunk = await reader.read()
+            if (chunk.done) break
+            buffer += decoder.decode(chunk.value, { stream: true })
+            let boundary = buffer.indexOf('\n\n')
+            while (boundary >= 0) {
+              const frame = buffer.slice(0, boundary)
+              buffer = buffer.slice(boundary + 2)
+              const data = frame.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')
+              if (data) {
+                try {
+                  messages.push(JSON.parse(data) as Record<string, any>)
+                } catch {
+                  // Ignore non-JSON keepalive frames.
+                }
+              }
+              boundary = buffer.indexOf('\n\n')
+            }
+          }
+        } catch {
+          // Aborted by the test.
+        } finally {
+          done = true
+        }
+      })()
+      const waitFor = async (predicate: (message: Record<string, any>) => boolean, timeoutMs = 4_000): Promise<Record<string, any>> => {
+        const started = Date.now()
+        for (;;) {
+          const found = messages.find(predicate)
+          if (found) return found
+          if (done) throw new Error(`stream ended before the expected frame: ${JSON.stringify(messages)}`)
+          if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for a stream frame: ${JSON.stringify(messages)}`)
+          await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+        }
+      }
+      return { response, messages, waitFor, close: () => controller.abort(), isDone: () => done }
+    }
+    const waitUntil = async (predicate: () => boolean | Promise<boolean>, timeoutMs = 3_000): Promise<void> => {
+      const started = Date.now()
+      while (!(await predicate())) {
+        if (Date.now() - started > timeoutMs) throw new Error('condition was not met in time')
+        await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+      }
+    }
+    const isNotification = (method: string) => (message: Record<string, any>): boolean => message.method === method
+
+    // 8a. Live stream + type filter + no content/secrets + isolation.
+    const liveA = await openStream(agentA, { name: 'feedback.created', cursor: null, arguments: { type: 'bug' } })
+    const liveB = await openStream(agentB, { name: 'feedback.created', cursor: null })
+    try {
+      const activeA = await liveA.waitFor(isNotification('notifications/events/active'))
+      assert.equal(typeof activeA.params.cursor, 'string')
+      assert.equal(activeA.params.truncated, false)
+      assert.equal(typeof activeA.params.heartbeatMs, 'number')
+      const subscriptionId = activeA.params._meta?.['io.modelcontextprotocol/subscriptionId']
+      assert.equal(typeof subscriptionId, 'string')
+      await liveB.waitFor(isNotification('notifications/events/active'))
+      const liveReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: `${PRIVATE_BODY} ${RAW_SECRET}`,
+        tool: 'fs_read',
+      })
+      const liveFeedbackId = JSON.parse((liveReply.content?.[0]?.text ?? '{}') as string).id as string
+      const liveEvent = await liveA.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveFeedbackId,
+      )
+      assert.equal(liveEvent.params.name, 'feedback.created')
+      assert.equal(liveEvent.params.data.feedbackType, 'bug')
+      assert.equal(liveEvent.params.data.tool, 'fs_read')
+      assert.equal(liveEvent.params._meta?.['io.modelcontextprotocol/subscriptionId'], subscriptionId)
+      assert.equal(typeof liveEvent.params.cursor, 'string')
+      const liveJson = JSON.stringify(liveA.messages)
+      assert.equal(liveJson.includes(PRIVATE_BODY), false, 'stream must not carry feedback message')
+      assert.equal(liveJson.includes(RAW_SECRET), false, 'stream must not carry secrets')
+      assert.equal(liveJson.includes('message'), false)
+      // A different type is filtered out by arguments.
+      const otherReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'performance',
+        message: 'slow stream filter check',
+        tool: 'fs_read',
+      })
+      const otherFeedbackId = JSON.parse((otherReply.content?.[0]?.text ?? '{}') as string).id as string
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+      assert.equal(
+        liveA.messages.some((message) => message.method === 'notifications/events/event' && message.params?.data?.feedbackId === otherFeedbackId),
+        false,
+        'arguments.type must filter stream events',
+      )
+      // Token B must not see token A's feedback event.
+      assert.equal(
+        liveB.messages.some((message) => message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveFeedbackId),
+        false,
+        'another token must not see the streamed event',
+      )
+    } finally {
+      liveA.close()
+      liveB.close()
+    }
+
+    // 8b. Resume from cursor and from Last-Event-ID: backlog first, then live.
+    const resumeCursor = await start(agentA, 'feedback.created')
+    const resumeReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+      type: 'bug',
+      message: 'resume backlog check',
+      tool: 'fs_read',
+    })
+    const resumeFeedbackId = JSON.parse((resumeReply.content?.[0]?.text ?? '{}') as string).id as string
+    const resumed = await openStream(agentA, { name: 'feedback.created', cursor: resumeCursor })
+    try {
+      const active = await resumed.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.cursor, resumeCursor)
+      const backlog = await resumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === resumeFeedbackId,
+      )
+      assert.equal(backlog.params.name, 'feedback.created')
+      const liveAfterResume = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'live after resume',
+        tool: 'fs_read',
+      })
+      const liveAfterId = JSON.parse((liveAfterResume.content?.[0]?.text ?? '{}') as string).id as string
+      const liveFrame = await resumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveAfterId,
+      )
+      assert.ok(liveFrame.params.cursor)
+    } finally {
+      resumed.close()
+    }
+    const headerResumeCursor = await start(agentA, 'feedback.created')
+    const headerReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+      type: 'bug',
+      message: 'last-event-id resume check',
+      tool: 'fs_read',
+    })
+    const headerFeedbackId = JSON.parse((headerReply.content?.[0]?.text ?? '{}') as string).id as string
+    const headerResumed = await openStream(agentA, { name: 'feedback.created' }, { headers: { 'Last-Event-ID': headerResumeCursor } })
+    try {
+      const active = await headerResumed.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.cursor, headerResumeCursor)
+      await headerResumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === headerFeedbackId,
+      )
+    } finally {
+      headerResumed.close()
+    }
+
+    // 8c. Heartbeat frames.
+    const heartbeat = await openStream(adminToken, { name: 'feedback.created', cursor: null, heartbeatMs: 100, maxAgeMs: 5_000 })
+    try {
+      const active = await heartbeat.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.heartbeatMs, 100)
+      const beat = await heartbeat.waitFor(isNotification('notifications/events/heartbeat'), 2_000)
+      assert.equal(typeof beat.params.cursor, 'string')
+      assert.equal(beat.params._meta?.['io.modelcontextprotocol/subscriptionId'], active.params._meta?.['io.modelcontextprotocol/subscriptionId'])
+    } finally {
+      heartbeat.close()
+    }
+
+    // 8d. TTL ends the stream with notifications/events/end and closes it.
+    const ttlStream = await openStream(adminToken, { name: 'feedback.created', cursor: null, maxAgeMs: 250, heartbeatMs: 1_000 })
+    try {
+      await ttlStream.waitFor(isNotification('notifications/events/active'))
+      const end = await ttlStream.waitFor(isNotification('notifications/events/end'), 3_000)
+      assert.equal(end.params.reason, 'ttl')
+      assert.equal(typeof end.params.cursor, 'string')
+      await waitUntil(() => ttlStream.isDone(), 2_000)
+    } finally {
+      ttlStream.close()
+    }
+
+    // 8e. Per-token stream limit and cleanup after disconnect.
+    const limited: StreamHandle[] = []
+    try {
+      for (let index = 0; index < 3; index += 1) {
+        const handle = await openStream(agentB, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 })
+        await handle.waitFor(isNotification('notifications/events/active'))
+        limited.push(handle)
+      }
+      const overLimit = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${agentB}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': 'events/stream',
+          'Mcp-Name': 'feedback.created',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'events/stream',
+          params: {
+            name: 'feedback.created',
+            cursor: null,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const overText = await overLimit.text()
+      const overPayload = JSON.parse(overText) as Record<string, any>
+      assert.ok(overPayload.error, `the fourth stream must be refused: ${overText}`)
+      assert.equal(overPayload.error.code, -32000)
+      assert.match(String(overPayload.error.message), /limit 3/i)
+    } finally {
+      for (const handle of limited) handle.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+    const afterRelease = await openStream(agentB, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 })
+    try {
+      await afterRelease.waitFor(isNotification('notifications/events/active'))
+    } finally {
+      afterRelease.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+
+    // 8f. file.changed stream: baseline, live change, metadata only.
+    const fileStream = await openStream(agentA, { name: 'file.changed', cursor: null, arguments: watchArgs })
+    try {
+      await fileStream.waitFor(isNotification('notifications/events/active'))
+      await writeFile(join(workspace, 'watch.txt'), `${PRIVATE_FILE}-stream\n`, 'utf8')
+      const fileFrame = await fileStream.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.name === 'file.changed',
+      )
+      assert.equal(fileFrame.params.data.path, 'watch.txt')
+      assert.equal(fileFrame.params.data.scope, 'workspace')
+      assert.equal(fileFrame.params.data.change, 'modified')
+      assert.equal(JSON.stringify(fileStream.messages).includes(PRIVATE_FILE), false, 'stream must not carry file content')
+    } finally {
+      fileStream.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+
+    // 8g. A client without streams keeps using events/poll.
+    const pollStillWorks = await poll(agentA, 'feedback.created', { cursor: null })
+    assert.equal(pollStillWorks.resultType, 'complete')
+    assert.deepEqual(pollStillWorks.events, [])
+
+    // 9. Webhook delivery (R94): disabled by default, then opt-in with signing, retry, SSRF and cleanup.
+    const webhookEnvKeys = [
+      'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
+      'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS',
+      'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', 'AGENT_ENV_EVENTS_WEBHOOK_TTL_MS',
+      'AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE',
+    ]
+    for (const key of webhookEnvKeys) delete process.env[key]
+    const disabledSubscribe = await rpc(agentA, 'profile=full', 'events/subscribe', {
+      name: 'feedback.created', url: 'https://example.com/hook',
+    }, { name: 'feedback.created' })
+    assert.ok(disabledSubscribe.error, 'events/subscribe must be refused when disabled')
+    assert.match(JSON.stringify(disabledSubscribe.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
+    const disabledList = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+    assert.ok(disabledList.error, 'events/subscriptions must be refused when disabled')
+    const disabledDeliveries = await rpc(adminToken, 'profile=full', 'events/deliveries', {})
+    assert.ok(disabledDeliveries.error, 'events/deliveries must be refused when disabled')
+    assert.match(JSON.stringify(disabledDeliveries.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
+    const disabledReplay = await rpc(adminToken, 'profile=full', 'events/replay', { subscriptionId: 'wsub_x', cursor: 'x' })
+    assert.ok(disabledReplay.error, 'events/replay must be refused when disabled')
+    assert.match(JSON.stringify(disabledReplay.error), /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/)
+    const disabledTypes = await rpc(adminToken, 'profile=full', 'events/list', {})
+    for (const type of disabledTypes.result.events as Array<Record<string, any>>) {
+      assert.deepEqual(type.delivery, ['poll', 'stream'], 'webhook is not advertised while disabled')
+    }
+    assert.deepEqual((disabledTypes.result.deliveryModes as string[]), ['poll', 'stream'])
+
+    // SSRF address checks and URL rules (unit-level, no network).
+    for (const address of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', 'fd00:ec2::254', '::ffff:127.0.0.1', '::ffff:7f00:1', '::127.0.0.1']) {
+      assert.equal(isPrivateAddress(address), true, `${address} must be blocked`)
+    }
+    assert.equal(isPrivateAddress('8.8.8.8'), false)
+    assert.equal(isPrivateAddress('1.1.1.1'), false)
+
+    // Local test receivers. Only the explicit test switches allow http and loopback.
+    interface Received { path: string; headers: Record<string, string>; body: string }
+    const received: Received[] = []
+    const challenges: string[] = []
+    let failOnceRemaining = 0
+    const receiver = createServer((req, res) => {
+      let body = ''
+      req.on('data', (chunk) => { body += chunk })
+      req.on('end', () => {
+        const path = req.url ?? '/'
+        const headers: Record<string, string> = {}
+        for (const [key, value] of Object.entries(req.headers)) {
+          headers[key.toLowerCase()] = Array.isArray(value) ? value.join(',') : String(value ?? '')
+        }
+        if (path === '/redirect') {
+          res.writeHead(302, { Location: `http://127.0.0.1:${targetPort}/target` })
+          res.end()
+          return
+        }
+        received.push({ path, headers, body })
+        if (path === '/verify') {
+          const parsed = JSON.parse(body) as Record<string, unknown>
+          if (parsed.type === 'webhook.verification' && typeof parsed.challenge === 'string') challenges.push(parsed.challenge)
+        }
+        if (path === '/fail-once' && failOnceRemaining > 0) {
+          failOnceRemaining -= 1
+          res.writeHead(500)
+          res.end('fail')
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end('{"ok":true}')
+      })
+    })
+    let targetHits = 0
+    const redirectTarget = createServer((_req, res) => {
+      targetHits += 1
+      res.writeHead(200)
+      res.end('target')
+    })
+    await new Promise<void>((done) => receiver.listen(0, '127.0.0.1', () => done()))
+    await new Promise<void>((done) => redirectTarget.listen(0, '127.0.0.1', () => done()))
+    const receiverAddress = receiver.address()
+    const targetAddress = redirectTarget.address()
+    if (!receiverAddress || typeof receiverAddress !== 'object' || !targetAddress || typeof targetAddress !== 'object') {
+      throw new Error('webhook test receiver did not bind a port')
+    }
+    const receiverBase = `http://127.0.0.1:${receiverAddress.port}`
+    const targetPort = targetAddress.port
+    const verifySignature = (secret: string, headers: Record<string, string>, body: string): boolean => {
+      const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
+      const expected = `v1,${createHmac('sha256', key).update(`${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`).digest('base64')}`
+      const actual = Buffer.from(headers['webhook-signature'] ?? '', 'utf8')
+      const want = Buffer.from(expected, 'utf8')
+      return actual.length === want.length && timingSafeEqual(actual, want)
+    }
+    const waitForReceived = async (predicate: (entry: Received) => boolean, timeoutMs = 4_000): Promise<Received> => {
+      const started = Date.now()
+      for (;;) {
+        const found = received.find(predicate)
+        if (found) return found
+        if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for webhook: ${JSON.stringify(received.map((entry) => ({ path: entry.path, body: entry.body })))}`)
+        await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+      }
+    }
+    const subscribeWebhook = async (token: string, params: Record<string, unknown>): Promise<Record<string, any>> => {
+      return rpc(token, 'profile=full', 'events/subscribe', params, { name: String(params.name) })
+    }
+    try {
+      // URL gates while only the enable switch is on: http and private targets must be refused.
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_POLL_MS = '30'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS = '30'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '3'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS = '500'
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN = '2'
+      const httpRefused = await subscribeWebhook(agentA, { name: 'feedback.created', url: 'http://example.com/hook' })
+      assert.ok(httpRefused.error, 'http must be refused without the test switch')
+      assert.match(String(httpRefused.error.message), /https/i)
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
+      for (const blockedUrl of [
+        `${receiverBase}/hook`,
+        'http://localhost:65535/hook',
+        'http://169.254.169.254/latest/meta-data',
+        'http://10.0.0.1/hook',
+        'http://192.168.1.1/hook',
+        'http://[::1]:65535/hook',
+        'http://metadata.google.internal/computeMetadata/v1/',
+      ]) {
+        const refused = await subscribeWebhook(agentA, { name: 'feedback.created', url: blockedUrl })
+        assert.ok(refused.error, `${blockedUrl} must be refused`)
+        assert.match(JSON.stringify(refused.error), /private|loopback|link-local|metadata|refused/i)
+      }
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'
+
+      // Capability and card advertise webhook only while enabled.
+      const discoverEnabled = await rpc(adminToken, 'profile=full', 'server/discover', {})
+      const capsEnabled = discoverEnabled.result.capabilities as Record<string, any>
+      assert.deepEqual(capsEnabled.extensions['io.modelcontextprotocol/events'].delivery, ['poll', 'stream', 'webhook'])
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/subscribe'))
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/deliveries'))
+      assert.ok(capsEnabled.extensions['io.modelcontextprotocol/events'].methods.includes('events/replay'))
+      const cardEnabled = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
+      assert.deepEqual(cardEnabled.remotes[0].extensionsInfo, capsEnabled.extensions)
+      const listEnabled = await rpc(adminToken, 'profile=full', 'events/list', {})
+      assert.deepEqual(listEnabled.result.deliveryModes, ['poll', 'stream', 'webhook'])
+      for (const type of listEnabled.result.events as Array<Record<string, any>>) {
+        assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'])
+      }
+      assert.equal((await toolsOf('full')).length, 378, 'webhook methods add no tools')
+
+      // Subscribe: secret shown once, stored only as a digest, URL and TTL set.
+      const mainSub = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/main`,
+        arguments: { type: 'bug' },
+        ttlMs: 30_000,
+      })
+      assert.equal(mainSub.result.resultType, 'complete')
+      const mainSecret = mainSub.result.secret as string
+      assert.match(mainSecret, /^whsec_/)
+      const mainId = mainSub.result.subscription.id as string
+      assert.equal(mainSub.result.subscription.secret, undefined)
+      assert.equal(mainSub.result.subscription.secretDigest, undefined)
+      const webhooksFile = await readFile(stores.webhooks.filePath, 'utf8')
+      assert.equal(webhooksFile.includes(mainSecret), false, 'the full secret must not be stored')
+      assert.equal(webhooksFile.includes(mainSecret.replace(/^whsec_/, '')), false)
+      const listedSubs = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal(listedSubs.result.subscriptions.length, 1)
+      assert.equal(JSON.stringify(listedSubs.result).includes(mainSecret), false)
+      assert.equal(listedSubs.result.subscriptions[0].id, mainId)
+      const operatorSubs = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+      assert.ok((operatorSubs.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === mainId), 'operator sees every subscription')
+      const otherTokenSubs = await rpc(agentB, 'profile=full', 'events/subscriptions', {})
+      assert.deepEqual(otherTokenSubs.result.subscriptions, [], 'another token cannot see the subscription')
+
+      // Delivery: signed Standard Webhooks POST, type filter, no message/secret.
+      const webhookFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: `${PRIVATE_BODY} ${RAW_SECRET}`,
+        tool: 'fs_read',
+      })
+      const webhookFeedbackId = JSON.parse((webhookFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      const firstDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.body.includes(webhookFeedbackId))
+      assert.equal(verifySignature(mainSecret, firstDelivery.headers, firstDelivery.body), true, 'receiver must verify the Standard Webhooks signature')
+      assert.ok(firstDelivery.headers['webhook-id'].startsWith(`msg_${mainId}_`))
+      assert.ok(Number.isFinite(Number(firstDelivery.headers['webhook-timestamp'])))
+      const delivered = JSON.parse(firstDelivery.body) as Record<string, any>
+      assert.equal(delivered.type, 'feedback.created')
+      assert.equal(delivered.data.feedbackId, webhookFeedbackId)
+      assert.equal(delivered.data.feedbackType, 'bug')
+      assert.equal(delivered.subscriptionId, mainId)
+      assert.equal(firstDelivery.body.includes(PRIVATE_BODY), false, 'webhook must not carry the feedback message')
+      assert.equal(firstDelivery.body.includes(RAW_SECRET), false, 'webhook must not carry secrets')
+      const filteredOut = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'performance',
+        message: 'webhook filter check',
+        tool: 'fs_read',
+      })
+      const filteredId = JSON.parse((filteredOut.content?.[0]?.text ?? '{}') as string).id as string
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+      assert.equal(received.some((entry) => entry.path === '/main' && entry.body.includes(filteredId)), false, 'arguments.type must filter webhook events')
+
+      // Retry: first attempt gets 500, the next attempt succeeds and is signed too.
+      const retrySub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/fail-once`,
+        ttlMs: 30_000,
+      })
+      assert.ok(retrySub.result.subscription.id)
+      failOnceRemaining = 1
+      const retryFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook retry check',
+        tool: 'fs_read',
+      })
+      const retryId = JSON.parse((retryFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      const retryDelivery = await waitForReceived((entry) => entry.path === '/fail-once' && entry.body.includes(retryId) && entry.headers['webhook-attempt'] === '2')
+      assert.equal(received.filter((entry) => entry.path === '/fail-once' && entry.body.includes(retryId)).length, 2, 'the failed attempt and the retry both arrive')
+      assert.equal(retryDelivery.headers['webhook-attempt'], '2', 'the second attempt succeeds after one 500')
+      assert.equal(verifySignature(retrySub.result.secret as string, retryDelivery.headers, retryDelivery.body), true)
+      await waitUntil(async () => {
+        const reply = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+        const sub = (reply.result.subscriptions as Array<Record<string, any>>).find((item) => item.id === retrySub.result.subscription.id)
+        return sub?.lastStatus === 'delivered'
+      }, 3_000)
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: retrySub.result.subscription.id })
+
+      // Endpoint verification challenge.
+      const verifySub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/verify`,
+        ttlMs: 30_000,
+        verify: true,
+      })
+      assert.ok(verifySub.result.subscription.id)
+      assert.ok(challenges.length > 0, 'verify: true must send a Standard Webhooks verification challenge')
+      assert.equal(received.filter((entry) => entry.path === '/verify').every((entry) => verifySignature(verifySub.result.secret as string, entry.headers, entry.body)), true)
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: verifySub.result.subscription.id })
+
+      // Redirect is refused; the target host is never called.
+      const redirectSub = await subscribeWebhook(adminToken, {
+        name: 'feedback.created',
+        url: `${receiverBase}/redirect`,
+        ttlMs: 30_000,
+      })
+      const redirectFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook redirect check',
+        tool: 'fs_read',
+      })
+      await waitUntil(async () => {
+        const reply = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+        const sub = (reply.result.subscriptions as Array<Record<string, any>>).find((item) => item.id === redirectSub.result.subscription.id)
+        return sub?.lastStatus === 'failed' && /redirect/i.test(String(sub?.lastError ?? ''))
+      }, 4_000)
+      assert.equal(targetHits, 0, 'a redirect must never be followed')
+      assert.equal(received.some((entry) => entry.path === '/redirect'), false, 'a 3xx answer is not a delivery')
+      await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: redirectSub.result.subscription.id })
+
+      // 9a. Delivery log (R97): light entries, cursor, limit, result filter, isolation, TTL/cap.
+      process.env.AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE = '2'
+      const mainDeliveries = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId })
+      assert.equal(mainDeliveries.error, undefined, JSON.stringify(mainDeliveries.error))
+      const deliveryEntries = mainDeliveries.result.deliveries as Array<Record<string, any>>
+      assert.ok(deliveryEntries.length >= 1, 'delivery attempts must be logged')
+      // Summary from the same filtered set: attempts, delivered, failed and byResult.
+      const mainSummary = mainDeliveries.result.summary as Record<string, any>
+      assert.equal(mainSummary.attempts, deliveryEntries.length)
+      assert.equal(mainSummary.delivered + mainSummary.failed, mainSummary.attempts)
+      assert.equal(Object.values(mainSummary.byResult as Record<string, number>).reduce((sum, count) => sum + count, 0), mainSummary.attempts)
+      const emptyFilter = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'timeout' })
+      assert.deepEqual(emptyFilter.result.deliveries, [])
+      assert.deepEqual(emptyFilter.result.summary, { attempts: 0, delivered: 0, failed: 0, byResult: {} }, 'empty filters give empty counters')
+      const deliveredSummaryBefore = (await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 100 })).result.summary as Record<string, any>
+      const pagedDelivered = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 1 })
+      assert.equal((pagedDelivered.result.deliveries as unknown[]).length, 1)
+      assert.deepEqual(pagedDelivered.result.summary, deliveredSummaryBefore, 'summary counts the whole filtered set, not just the page')
+      const logEntry = deliveryEntries.find((entry) => entry.webhookId === firstDelivery.headers['webhook-id'])
+      assert.ok(logEntry, 'the first delivery must be in the log')
+      assert.equal(logEntry.attempt, 1)
+      assert.equal(logEntry.outcome, 'delivered')
+      assert.equal(logEntry.httpStatus, 200)
+      assert.equal(typeof logEntry.durationMs, 'number')
+      assert.equal(typeof logEntry.timestamp, 'string')
+      assert.equal(logEntry.replay, false)
+      assert.equal(logEntry.ownerId, undefined, 'the log response must not expose token ids')
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(PRIVATE_BODY), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(RAW_SECRET), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(mainSecret), false)
+      assert.equal(JSON.stringify(mainDeliveries.result).includes(receiverBase), false, 'log must not contain the URL')
+      const rawDeliveries = await readFile(stores.webhooks.deliveriesPath, 'utf8')
+      assert.equal(rawDeliveries.includes(PRIVATE_BODY), false)
+      assert.equal(rawDeliveries.includes(RAW_SECRET), false)
+      assert.equal(rawDeliveries.includes(mainSecret), false)
+      assert.equal(rawDeliveries.includes(receiverBase), false)
+      assert.equal(rawDeliveries.includes('"headers"'), false)
+      assert.equal(rawDeliveries.includes('"body"'), false)
+      assert.equal(rawDeliveries.includes('"data"'), false)
+      // Cursor and limit.
+      const pageOne = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, limit: 1 })
+      assert.equal((pageOne.result.deliveries as unknown[]).length, 1)
+      assert.equal(pageOne.result.hasMore, true)
+      const pageTwo = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, limit: 1, cursor: pageOne.result.cursor })
+      assert.equal((pageTwo.result.deliveries as unknown[]).length, 1)
+      assert.notEqual((pageTwo.result.deliveries as Array<Record<string, any>>)[0]!.seq, (pageOne.result.deliveries as Array<Record<string, any>>)[0]!.seq)
+      // Result filter: the refused redirect is logged as failed.
+      const failedLog = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, outcome: 'failed' })
+      const failedEntries = failedLog.result.deliveries as Array<Record<string, any>>
+      assert.ok(failedEntries.length >= 1)
+      assert.ok(failedEntries.every((entry) => entry.outcome !== 'delivered'))
+      assert.ok(failedEntries.some((entry) => entry.outcome === 'redirect_refused' && entry.httpStatus === 302))
+      assert.equal(failedLog.result.summary.attempts, failedEntries.length)
+      assert.equal(failedLog.result.summary.failed, failedLog.result.summary.attempts)
+      assert.equal(failedLog.result.summary.delivered, 0)
+      assert.equal(failedLog.result.summary.byResult.redirect_refused, failedEntries.filter((entry) => entry.outcome === 'redirect_refused').length)
+      const failedAlias = await rpc(adminToken, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id, result: 'failed' })
+      assert.deepEqual(failedAlias.result.summary, failedLog.result.summary, 'result is an alias of outcome')
+      const deliveredLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered' })
+      assert.ok((deliveredLog.result.deliveries as Array<Record<string, any>>).every((entry) => entry.outcome === 'delivered'))
+      assert.equal(deliveredLog.result.summary.failed, 0)
+      // Isolation: another token cannot read a foreign subscription's log.
+      const foreignLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: redirectSub.result.subscription.id })
+      assert.ok(foreignLog.error, 'another token must not read a foreign subscription log')
+      const bExternalLog = await rpc(agentB, 'profile=full', 'events/deliveries', { subscriptionId: mainId })
+      assert.ok(bExternalLog.error)
+      const bAllLog = await rpc(agentB, 'profile=full', 'events/deliveries', {})
+      assert.deepEqual(bAllLog.result.deliveries, [], 'another token sees no foreign deliveries')
+      assert.deepEqual(bAllLog.result.summary, { attempts: 0, delivered: 0, failed: 0, byResult: {} }, 'another token sees no foreign summary')
+      const operatorAll = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
+      assert.ok(operatorAll.result.summary.attempts >= failedLog.result.summary.attempts + mainSummary.attempts, 'operator summary covers all tokens')
+      const badCursor = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, cursor: 'not-a-cursor' })
+      assert.ok(badCursor.error)
+      // TTL and entry cap: an old injected attempt disappears; the prune keeps at most the event cap.
+      const adminTokenId = (await stores.tokens.list()).find((token) => token.label === 'r94-admin')?.id
+        ?? (await stores.tokens.list()).find((token) => token.role === 'admin')!.id
+      await (stores.webhooks as unknown as { recordDelivery: (input: Record<string, unknown>) => Promise<unknown> }).recordDelivery({
+        subscriptionId: mainId,
+        ownerId: adminTokenId,
+        eventId: 'evt_old',
+        eventSeq: 1,
+        webhookId: 'msg_old_expired',
+        attempt: 1,
+        replay: false,
+        timestamp: new Date(Date.now() - 25 * 3600_000).toISOString(),
+        durationMs: 1,
+        outcome: 'delivered',
+        httpStatus: 200,
+        error: null,
+      })
+      const beforeOld = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
+      const afterOld = await rpc(adminToken, 'profile=full', 'events/deliveries', { limit: 100 })
+      assert.equal((afterOld.result.deliveries as Array<Record<string, any>>).some((entry) => entry.webhookId === 'msg_old_expired'), false, 'old delivery attempts expire like events')
+      assert.deepEqual(afterOld.result.summary, beforeOld.result.summary, 'expired attempts do not count in the summary')
+      const pruneHelper = stores.webhooks as unknown as {
+        pruneDeliveries: (file: { version: 1; nextSeq: number; entries: Array<Record<string, unknown>> }, now: number) => { entries: unknown[] }
+      }
+      const many = Array.from({ length: 600 }, (_, index) => ({
+        id: `wdel_${index}`, seq: index + 1, subscriptionId: mainId, ownerId: adminTokenId,
+        eventId: `evt_${index}`, eventSeq: index + 1, webhookId: `msg_${index}`, attempt: 1, replay: false,
+        timestamp: new Date().toISOString(), durationMs: 1, outcome: 'delivered', httpStatus: 200, error: null,
+      }))
+      assert.equal(pruneHelper.pruneDeliveries({ version: 1, nextSeq: 601, entries: many }, Date.now()).entries.length, stores.events.maxEntries, 'delivery log keeps the event entry cap')
+
+      // 9b. Replay by webhook-id and by cursor: new webhook-id, valid signature, replay log entries, rate limit.
+      const replayByWebhookId = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, webhookId: firstDelivery.headers['webhook-id'],
+      })
+      assert.equal(replayByWebhookId.error, undefined, JSON.stringify(replayByWebhookId.error))
+      assert.equal(replayByWebhookId.result.replayed, 1)
+      assert.equal(replayByWebhookId.result.delivered, 1)
+      const replayRecord = (replayByWebhookId.result.deliveries as Array<Record<string, any>>)[0]!
+      assert.equal(replayRecord.replay, true)
+      assert.ok(String(replayRecord.webhookId).startsWith('msg_replay_'))
+      assert.notEqual(replayRecord.webhookId, firstDelivery.headers['webhook-id'])
+      const replayDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.headers['webhook-id'] === replayRecord.webhookId)
+      assert.equal(verifySignature(mainSecret, replayDelivery.headers, replayDelivery.body), true, 'replayed delivery must carry a valid signature with the new webhook-id')
+      assert.equal((JSON.parse(replayDelivery.body) as Record<string, any>).data.feedbackId, webhookFeedbackId, 'replay sends the same light event body')
+      assert.equal(replayDelivery.body.includes(PRIVATE_BODY), false)
+      // Replay by cursor range.
+      const replayCursorBase = await start(agentA, 'feedback.created')
+      const replaySource = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug', message: 'replay range source', tool: 'fs_read',
+      })
+      const replaySourceId = JSON.parse((replaySource.content?.[0]?.text ?? '{}') as string).id as string
+      const replayByCursor = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, cursor: replayCursorBase, limit: 1,
+      })
+      assert.equal(replayByCursor.error, undefined, JSON.stringify(replayByCursor.error))
+      assert.equal(replayByCursor.result.replayed, 1)
+      assert.equal(replayByCursor.result.delivered, 1)
+      const cursorReplayRecord = (replayByCursor.result.deliveries as Array<Record<string, any>>)[0]!
+      const cursorReplayDelivery = await waitForReceived((entry) => entry.path === '/main' && entry.headers['webhook-id'] === cursorReplayRecord.webhookId)
+      assert.equal((JSON.parse(cursorReplayDelivery.body) as Record<string, any>).data.feedbackId, replaySourceId)
+      assert.equal(verifySignature(mainSecret, cursorReplayDelivery.headers, cursorReplayDelivery.body), true)
+      // Rate limit: third replay in the same window is refused.
+      const replayLimited = await rpc(agentA, 'profile=full', 'events/replay', {
+        subscriptionId: mainId, webhookId: firstDelivery.headers['webhook-id'],
+      })
+      assert.ok(replayLimited.error, 'replay rate limit must refuse the extra replay')
+      assert.match(JSON.stringify(replayLimited.error), /rate limit/i)
+      assert.equal(replayLimited.error.code, -32000)
+      // Isolation: another token cannot replay a foreign subscription.
+      const foreignReplay = await rpc(agentB, 'profile=full', 'events/replay', { subscriptionId: mainId, cursor: replayCursorBase })
+      assert.ok(foreignReplay.error)
+      assert.match(JSON.stringify(foreignReplay.error), /Unknown webhook subscription/)
+
+      // Summary after replay includes replay attempts (byResult.delivered).
+      const afterReplayLog = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 100 })
+      assert.ok((afterReplayLog.result.summary as Record<string, any>).delivered >= deliveredSummaryBefore.delivered + 2, 'replay attempts are counted in the summary')
+      assert.ok((afterReplayLog.result.deliveries as Array<Record<string, any>>).some((entry) => entry.replay === true))
+      // CLI: events deliveries uses the same outcome/subscriptionId filters and summary as MCP.
+      const runEventsCli = (cliArgs: string[]): Promise<{ status: number | null; stdout: string; stderr: string }> => {
+        return new Promise((resolveCli, rejectCli) => {
+          const child = spawn(join(consoleRoot, 'node_modules', '.bin', 'tsx'), [join(consoleRoot, 'agent-env-mcp-server', 'src', 'index.ts'), ...cliArgs], {
+            cwd: consoleRoot,
+            env: { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '1' },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+          let stdout = ''
+          let stderr = ''
+          child.stdout.on('data', (chunk) => { stdout += String(chunk) })
+          child.stderr.on('data', (chunk) => { stderr += String(chunk) })
+          child.on('error', rejectCli)
+          child.on('close', (status) => resolveCli({ status, stdout, stderr }))
+        })
+      }
+      const cliDelivered = await runEventsCli(['events', 'deliveries', '--subscriptionId', mainId, '--outcome', 'delivered', '--limit', '1'])
+      assert.equal(cliDelivered.status, 0, cliDelivered.stderr)
+      const cliDeliveredPayload = JSON.parse(cliDelivered.stdout) as Record<string, any>
+      const mcpDeliveredFiltered = await rpc(agentA, 'profile=full', 'events/deliveries', { subscriptionId: mainId, outcome: 'delivered', limit: 1 })
+      assert.deepEqual(cliDeliveredPayload.summary, mcpDeliveredFiltered.result.summary, 'CLI summary matches MCP for the same outcome/subscriptionId filter')
+      assert.equal(cliDeliveredPayload.deliveries.length, 1)
+      assert.equal(cliDeliveredPayload.deliveries[0].webhookId, (mcpDeliveredFiltered.result.deliveries as Array<Record<string, any>>)[0]!.webhookId)
+      assert.equal(JSON.stringify(cliDeliveredPayload).includes(RAW_SECRET), false)
+      const cliFailed = await runEventsCli(['events', 'deliveries', '--subscriptionId', redirectSub.result.subscription.id, '--outcome', 'failed'])
+      assert.equal(cliFailed.status, 0, cliFailed.stderr)
+      const cliFailedPayload = JSON.parse(cliFailed.stdout) as Record<string, any>
+      assert.deepEqual(cliFailedPayload.summary, failedLog.result.summary, 'CLI failed summary matches MCP')
+      assert.ok(cliFailedPayload.deliveries.every((entry: Record<string, any>) => entry.outcome !== 'delivered'))
+      const cliAll = await runEventsCli(['events', 'deliveries', '--outcome', 'delivered', '--limit', '1'])
+      assert.equal(cliAll.status, 0, cliAll.stderr)
+      const cliAllPayload = JSON.parse(cliAll.stdout) as Record<string, any>
+      const mcpAllDelivered = await rpc(adminToken, 'profile=full', 'events/deliveries', { outcome: 'delivered', limit: 1 })
+      assert.deepEqual(cliAllPayload.summary, mcpAllDelivered.result.summary, 'CLI without subscriptionId matches operator MCP summary')
+
+      // 9c. notifications/events/list_changed: only the owning token's open stream sees it.
+      const adminStream = await openStream(adminToken, { name: 'feedback.created', cursor: null })
+      const bStream = await openStream(agentB, { name: 'feedback.created', cursor: null })
+      try {
+        await adminStream.waitFor(isNotification('notifications/events/active'))
+        await bStream.waitFor(isNotification('notifications/events/active'))
+        const listChangedSub = await subscribeWebhook(adminToken, {
+          name: 'feedback.created', url: `${receiverBase}/list-changed`, ttlMs: 450,
+        })
+        const listChangedId = listChangedSub.result.subscription.id as string
+        const createdNotice = await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId && message.params?.reason === 'created',
+        )
+        assert.equal(createdNotice.params.name, 'feedback.created')
+        assert.equal(typeof createdNotice.params.cursor, 'string')
+        assert.equal(typeof createdNotice.params._meta?.['io.modelcontextprotocol/subscriptionId'], 'string')
+        const noticesJson = JSON.stringify(adminStream.messages.filter((message) => message.method === 'notifications/events/list_changed'))
+        assert.equal(noticesJson.includes(receiverBase), false, 'list_changed must not carry the URL')
+        assert.equal(noticesJson.includes(listChangedSub.result.secret), false, 'list_changed must not carry the secret')
+        await new Promise((resolveWait) => setTimeout(resolveWait, 200))
+        assert.equal(
+          bStream.messages.some((message) => message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId),
+          false,
+          'another token must not receive list_changed',
+        )
+        // TTL expiry sends list_changed with reason expired.
+        const expiredNotice = await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === listChangedId && message.params?.reason === 'expired',
+          3_000,
+        )
+        assert.equal(expiredNotice.params.name, 'feedback.created')
+        // Unsubscribe sends list_changed with reason deleted.
+        const deletedSub = await subscribeWebhook(adminToken, {
+          name: 'feedback.created', url: `${receiverBase}/list-changed-delete`, ttlMs: 30_000,
+        })
+        const deletedId = deletedSub.result.subscription.id as string
+        await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId && message.params?.reason === 'created',
+        )
+        await rpc(adminToken, 'profile=full', 'events/unsubscribe', { id: deletedId })
+        await adminStream.waitFor((message) =>
+          message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId && message.params?.reason === 'deleted',
+        )
+        assert.equal(
+          bStream.messages.some((message) => message.method === 'notifications/events/list_changed' && message.params?.subscriptionId === deletedId),
+          false,
+          'another token must not receive delete notices',
+        )
+      } finally {
+        adminStream.close()
+        bStream.close()
+      }
+
+      // Limit per token, TTL expiry, token isolation and token revocation cleanup.
+      const expirySub = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/expiry`,
+        ttlMs: 250,
+      })
+      const expiryId = expirySub.result.subscription.id as string
+      const overLimit = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/over-limit`,
+        ttlMs: 30_000,
+      })
+      assert.ok(overLimit.error, 'a third subscription for the same token must be refused')
+      assert.match(String(overLimit.error.message), /limit 2/i)
+      const bSub = await subscribeWebhook(agentB, {
+        name: 'feedback.created',
+        url: `${receiverBase}/b-iso`,
+        ttlMs: 30_000,
+      })
+      const bFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'webhook isolation check',
+        tool: 'fs_read',
+      })
+      const bFeedbackId = JSON.parse((bFeedback.content?.[0]?.text ?? '{}') as string).id as string
+      await waitForReceived((entry) => entry.path === '/main' && entry.body.includes(bFeedbackId))
+      await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+      assert.equal(received.some((entry) => entry.path === '/b-iso' && entry.body.includes(bFeedbackId)), false, 'token B must not receive token A events')
+      await new Promise((resolveWait) => setTimeout(resolveWait, 350))
+      const afterExpiry = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal((afterExpiry.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === expiryId), false, 'an expired subscription is removed')
+      const fileAfterExpiry = await readFile(stores.webhooks.filePath, 'utf8')
+      assert.equal(fileAfterExpiry.includes(expiryId), false)
+      const bTokenRecord = (await stores.tokens.list()).find((token) => token.label === 'r89-agent-b')
+      assert.ok(bTokenRecord)
+      await stores.tokens.revoke(bTokenRecord!.id)
+      await waitUntil(async () => {
+        const file = await readFile(stores.webhooks.filePath, 'utf8').catch(() => '')
+        return !file.includes(bSub.result.subscription.id as string)
+      }, 3_000)
+      // Unsubscribe is owner-scoped; operator can remove any subscription.
+      const otherUnsubscribe = await rpc(agentB, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
+      const removedMain = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: mainId })
+      assert.equal(removedMain.result.removed, true)
+    } finally {
+      await new Promise<void>((done) => receiver.close(() => done()))
+      await new Promise<void>((done) => redirectTarget.close(() => done()))
+      for (const key of webhookEnvKeys) delete process.env[key]
+    }
+
+    // 10. Durable buffer: TTL, entry cap, truncation cursor and redaction.
+    let clock = 1_000_000
+    const unitDir = join('/tmp', `events-store-test-${stamp}`)
+    try {
+      const ttlStore = new EventStore(unitDir, { ttlMs: 1_000, maxEntries: 2, now: () => clock })
+      const first = await ttlStore.record({ name: 'feedback.created', ownerId: 'tok_a', data: { feedbackId: 'fb_1', feedbackType: 'bug' } })
+      clock += 10
+      const second = await ttlStore.record({ name: 'feedback.created', ownerId: 'tok_a', data: { feedbackId: 'fb_2', feedbackType: 'bug' } })
+      const third = await ttlStore.record({ name: 'feedback.created', ownerId: 'tok_a', data: { feedbackId: 'fb_3', feedbackType: 'bug' } })
+      assert.equal(first.seq + 2, third.seq)
+      const page = await ttlStore.list({ access: { operator: true }, name: 'feedback.created', cursor: null, since: new Date(0).toISOString() })
+      assert.deepEqual(page.events.map((event) => event.seq), [second.seq, third.seq], 'the entry cap trims the oldest event')
+      const pageSize1 = await ttlStore.list({ access: { operator: true }, cursor: encodeEventCursor(first.seq - 1), limit: 1 })
+      assert.equal(pageSize1.events.length, 1)
+      assert.equal(pageSize1.hasMore, true)
+      const page2 = await ttlStore.list({ access: { operator: true }, cursor: pageSize1.cursor, limit: 1 })
+      assert.equal(page2.events[0]!.seq, third.seq)
+      assert.equal(page2.hasMore, false)
+      const truncated = await ttlStore.list({ access: { operator: true }, cursor: encodeEventCursor(0) })
+      assert.equal(truncated.truncated, true, 'a cursor older than the retained window is reported as truncated')
+      assert.equal(decodeEventCursor(pageSize1.cursor), second.seq)
+      const redacted = await ttlStore.record({
+        name: 'feedback.created',
+        ownerId: 'tok_a',
+        data: { feedbackId: 'fb_secret', feedbackType: 'bug', note: `key ${RAW_SECRET}`, message: PRIVATE_BODY, content: PRIVATE_BODY },
+      })
+      assert.equal(JSON.stringify(redacted).includes(RAW_SECRET), false)
+      assert.equal(JSON.stringify(redacted).includes(PRIVATE_BODY), false)
+      assert.equal('message' in redacted.data, false)
+      assert.equal('content' in redacted.data, false)
+      // TTL: two seconds later the old events are gone.
+      clock += 2_000
+      const expired = await ttlStore.list({ access: { operator: true }, cursor: null, since: new Date(0).toISOString() })
+      assert.equal(expired.events.length, 0, 'expired events are pruned')
+      const hidden = await ttlStore.record({ name: 'task.finished', ownerId: 'tok_a', data: { taskId: 't', tool: 'x', status: 'completed' } })
+      const otherToken = await ttlStore.list({ access: { ownerId: 'tok_b' }, since: new Date(0).toISOString() })
+      assert.equal(otherToken.events.some((event) => event.id === hidden.id), false, 'tokens are isolated in the store')
+      const systemEvent = await ttlStore.record({ name: 'skill.promoted', ownerId: null, data: { slug: 's' } })
+      const seen = await ttlStore.list({ access: { ownerId: 'tok_b' }, since: new Date(0).toISOString() })
+      assert.ok(seen.events.some((event) => event.id === systemEvent.id), 'shared system events are visible to every token')
+    } finally {
+      await rm(unitDir, { recursive: true, force: true })
+    }
+
+    console.log('events-extension.test.ts: ok')
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()))
+    await stopBackground()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+main().catch((error) => {
+  console.error('events-extension.test.ts: failed', error)
+  process.exitCode = 1
+})

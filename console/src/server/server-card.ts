@@ -1,0 +1,129 @@
+/**
+ * R82: Server Card (SEP-2127) and AI Catalog documents, plus the small HTTP
+ * helpers shared by both discovery routes in `server.ts`.
+ *
+ * The documents are pure functions of the base URL and the shared identity
+ * from `agent-env-mcp-server/src/lib/server-identity.ts`. They carry no
+ * credentials, no tool list and no timestamps, so repeated GETs are byte-for-
+ * byte stable and can be cached with an ETag.
+ */
+import { createHash } from 'node:crypto'
+
+import { serverIcons } from '../../agent-env-mcp-server/src/lib/tool-metadata.js'
+import {
+  AI_CATALOG_ENTRY_IDENTIFIER,
+  AI_CATALOG_MEDIA_TYPE,
+  AI_CATALOG_PATH,
+  AI_CATALOG_SPEC_VERSION,
+  MCP_ENDPOINT,
+  MCP_PROTOCOL_ERAS,
+  MCP_TRANSPORT,
+  SERVER_CARD_MEDIA_TYPE,
+  SERVER_CARD_NAME,
+  SERVER_CARD_PATH,
+  SERVER_CARD_SCHEMA_URL,
+  SERVER_DESCRIPTION,
+  SERVER_REPOSITORY,
+  SERVER_TITLE,
+  SERVER_WEBSITE_URL,
+  declaredExtensionsInfo,
+} from '../../agent-env-mcp-server/src/lib/server-identity.js'
+
+export { AI_CATALOG_MEDIA_TYPE, AI_CATALOG_PATH, SERVER_CARD_MEDIA_TYPE, SERVER_CARD_PATH }
+
+export const DISCOVERY_CACHE_CONTROL = 'public, max-age=3600'
+
+export interface ServerCardOptions {
+  baseUrl: string
+  version: string
+}
+
+function cleanBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, '')
+}
+
+export function buildServerCard({ baseUrl, version }: ServerCardOptions): Record<string, unknown> {
+  const base = cleanBaseUrl(baseUrl)
+  const resourceUrl = `${base}${MCP_ENDPOINT}`
+  return {
+    $schema: SERVER_CARD_SCHEMA_URL,
+    name: SERVER_CARD_NAME,
+    title: SERVER_TITLE,
+    description: SERVER_DESCRIPTION,
+    version,
+    websiteUrl: SERVER_WEBSITE_URL,
+    repository: { ...SERVER_REPOSITORY },
+    resourceUrl,
+    icons: serverIcons(),
+    remotes: [
+      {
+        type: MCP_TRANSPORT,
+        url: resourceUrl,
+        supportedProtocolVersions: [MCP_PROTOCOL_ERAS.modern],
+        extensionsInfo: declaredExtensionsInfo(),
+      },
+    ],
+  }
+}
+
+export function buildAiCatalog({ baseUrl }: { baseUrl: string }): Record<string, unknown> {
+  const base = cleanBaseUrl(baseUrl)
+  return {
+    specVersion: AI_CATALOG_SPEC_VERSION,
+    entries: [
+      {
+        identifier: AI_CATALOG_ENTRY_IDENTIFIER,
+        type: SERVER_CARD_MEDIA_TYPE,
+        url: `${base}${SERVER_CARD_PATH}`,
+      },
+    ],
+  }
+}
+
+/**
+ * True when an Accept header allows `expected`.
+ *
+ * Missing Accept means any type. Wildcard ranges, the exact card
+ * type and plain `application/json` are accepted: the response always carries
+ * the card's own media type, and a browser or a simple JSON client can still
+ * read it. Anything else (for example `Accept: text/html`) gets a clear 406.
+ */
+export function acceptsMediaType(header: string | undefined, expected: string): boolean {
+  if (!header || !header.trim()) return true
+  const expectedType = expected.split('/')[0]?.toLowerCase() ?? ''
+  for (const part of header.split(',')) {
+    const [rawRange, ...rawParams] = part.trim().split(';')
+    const range = rawRange?.trim().toLowerCase()
+    if (!range) continue
+    let quality = 1
+    for (const param of rawParams) {
+      const match = /^\s*q\s*=\s*([0-9.]+)\s*$/i.exec(param)
+      if (match) {
+        const parsed = Number.parseFloat(match[1] ?? '')
+        if (Number.isFinite(parsed)) quality = parsed
+      }
+    }
+    if (quality <= 0) continue
+    if (range === '*/*' || range === `${expectedType}/*` || range === expected.toLowerCase()) return true
+    if (range === 'application/json') return true
+  }
+  return false
+}
+
+/** Strong entity tag over the exact serialized body. */
+export function etagFor(serialized: string): string {
+  return `"${createHash('sha256').update(serialized).digest('base64url')}"`
+}
+
+/** RFC 9110 weak comparison used for If-None-Match on GET/HEAD. */
+export function ifNoneMatchMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false
+  const strip = (value: string): string => value.trim().replace(/^W\//i, '')
+  const wanted = strip(etag)
+  for (const candidate of header.split(',')) {
+    const value = strip(candidate)
+    if (value === '*') return true
+    if (value === wanted) return true
+  }
+  return false
+}

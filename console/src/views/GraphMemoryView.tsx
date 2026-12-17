@@ -1214,8 +1214,7 @@ export function GraphMemoryView({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            Timeline Mode
-          </button>
+            {__t('timeline-mode-yyi9t5')}{' '}</button>
           <button
             type="button"
             onClick={() => setShowNewEdge((v) => !v)}
@@ -1554,22 +1553,19 @@ export function GraphMemoryView({
                         onClick={() => applyGlobalQuickWindow(1)}
                         className="px-2 py-0.5 rounded border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                       >
-                        Sprzed 1h
-                      </button>
+                        {__t('sprzed-1h-hilm8w')}</button>
                       <button
                         type="button"
                         onClick={() => applyGlobalQuickWindow(24)}
                         className="px-2 py-0.5 rounded border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                       >
-                        Sprzed 24h
-                      </button>
+                        {__t('sprzed-24h-zb6d8l')}</button>
                       <button
                         type="button"
                         onClick={() => applyGlobalQuickWindow(24 * 7)}
                         className="px-2 py-0.5 rounded border border-line hover:bg-raised whitespace-nowrap cursor-pointer"
                       >
-                        Sprzed 7d
-                      </button>
+                        {__t('sprzed-7d-uuno56')}</button>
                       <button
                         type="button"
                         onClick={() => applyGlobalQuickWindow(null)}
@@ -1868,8 +1864,7 @@ export function GraphMemoryView({
                     : __t('mapa-proweniencji-0-z-1-0qpwsi', { 0: visibleNodes.length, 1: allNodes.length, 2: visibleEdges.length })}
                 {timelineMode && (
                   <span className="ml-2 text-xs font-mono font-normal text-warn">
-                    · Timeline Mode
-                  </span>
+                    {__t('timeline-mode-0dlcs4')}</span>
                 )}
                 {selectedTagFilters.length > 0 && (
                   <span className="ml-2 text-xs font-mono font-normal text-accent">
@@ -2191,7 +2186,7 @@ export function GraphMemoryView({
                 {timelineMode && timelineScope === 'session' && selectedTimelineMemoryEntry && (
                   <div className="mt-2.5 p-2.5 rounded-md bg-warn-soft/60 border border-warn-soft text-xs space-y-1">
                     <p className="text-micro font-mono text-warn">
-                      {__t('stan-w-kroku-6c2z1r')}{safeTimelineFrameIdx + 1} (Timeline Mode ·{' '}
+                      {__t('stan-w-kroku-6c2z1r')}{safeTimelineFrameIdx + 1} {__t('timeline-mode-9vrdcm')}{' '}
                       {selectedTimelineMemoryEntry.source === 'trace_mutation' ? __t('mutacja-w-sesji-imhkw5') : __t('magazyn-trwaly-5plkmf')})
                     </p>
                     <p className="text-ink whitespace-pre-wrap break-words font-mono text-xs">

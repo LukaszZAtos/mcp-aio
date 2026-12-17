@@ -7,8 +7,46 @@ import { withLock } from '../lib/lock.js'
 import { corruptionSummary, quarantineDirFor, quarantineFile, type CorruptSummary } from './quarantine.js'
 
 const ARTIFACT_ID_RE = /^art_[a-f0-9]{16}$/
-const MAX_ARTIFACTS_RETENTION = 200
-const MAX_ARTIFACT_BYTES = 8 * 1024 * 1024 // 8 MB hard cap per spilled artifact
+
+/** R86: default artifact housekeeping limits; configured through AGENT_ENV_*. */
+export const DEFAULT_ARTIFACT_TTL_MS = 24 * 3600_000
+export const DEFAULT_MAX_ARTIFACT_BYTES = 24 * 1024 * 1024 // one complete result may be at most 24 MB
+export const DEFAULT_MAX_ARTIFACT_STORE_BYTES = 128 * 1024 * 1024
+export const DEFAULT_MAX_ARTIFACT_ENTRIES = 200
+
+export interface ArtifactStoreOptions {
+  ttlMs?: number
+  maxArtifactBytes?: number
+  maxTotalBytes?: number
+  maxEntries?: number
+  /** R89: lightweight change notifications for the Events extension. */
+  onEvent?: (input: {
+    name: 'artifact.created' | 'artifact.deleted'
+    ownerId: string | null
+    data: Record<string, unknown>
+  }) => Promise<void> | void
+}
+
+/** Who asks for an artifact. An operator (console / local studio) sees all. */
+export interface ArtifactAccess {
+  ownerId?: string | null
+  operator?: boolean
+}
+
+/** The result was larger than the artifact store can keep complete. */
+export class ArtifactTooLargeError extends Error {
+  readonly code = 'RESULT_TOO_LARGE'
+  readonly totalBytes: number
+  readonly limitBytes: number
+  constructor(totalBytes: number, limitBytes: number, reason: string) {
+    super(
+      `The complete result is ${totalBytes} bytes, above the artifact limit of ${limitBytes} bytes (${reason}). Narrow the request (smaller limit or range, a filter, or a smaller page) and retry.`,
+    )
+    this.name = 'ArtifactTooLargeError'
+    this.totalBytes = totalBytes
+    this.limitBytes = limitBytes
+  }
+}
 
 export interface ArtifactRecord {
   id: string
@@ -16,6 +54,8 @@ export interface ArtifactRecord {
   tool: string
   sessionId: string
   agent: string
+  /** R86: token/caller that created the artifact; other callers cannot read it. */
+  ownerId?: string | null
   argsPreview: string
   totalChars: number
   totalBytes: number
@@ -27,6 +67,8 @@ export interface ArtifactRecord {
   previewTail: string
   createdAt: string
   lastAccessedAt: string
+  /** R86: expired artifacts are removed by the next store operation. */
+  expiresAt?: string | null
 }
 
 interface ArtifactIndexFile {
@@ -84,17 +126,54 @@ function isUnsafeRegexPattern(pattern: string): boolean {
   return false
 }
 
+function positiveInt(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
+}
+
+/**
+ * An artifact belongs to the caller that caused it. A caller with an ownerId
+ * sees only its own artifacts; the operator (console, tests, local server
+ * without a token) sees all. A legacy record without ownerId is operator-only.
+ */
+export function canAccessArtifact(record: ArtifactRecord, access?: ArtifactAccess): boolean {
+  if (!access || access.operator) return true
+  const owner = access.ownerId ?? null
+  if (!owner) return true
+  return typeof record.ownerId === 'string' && record.ownerId === owner
+}
+
 export class ArtifactSpillStore {
   private readonly dir: string
   private readonly indexFile: string
+  private readonly ttlMs: number
+  private readonly maxArtifactBytes: number
+  private readonly maxTotalBytes: number
+  private readonly maxEntries: number
+  private readonly now: () => number
+  private readonly onEvent: ArtifactStoreOptions['onEvent']
 
-  constructor(dir: string) {
+  constructor(dir: string, options: ArtifactStoreOptions = {}) {
     this.dir = resolve(dir)
     this.indexFile = join(this.dir, 'index.json')
+    this.ttlMs = positiveInt(options.ttlMs, DEFAULT_ARTIFACT_TTL_MS)
+    this.maxArtifactBytes = positiveInt(options.maxArtifactBytes, DEFAULT_MAX_ARTIFACT_BYTES)
+    this.maxTotalBytes = positiveInt(options.maxTotalBytes, DEFAULT_MAX_ARTIFACT_STORE_BYTES)
+    this.maxEntries = positiveInt(options.maxEntries, DEFAULT_MAX_ARTIFACT_ENTRIES)
+    this.onEvent = options.onEvent
+    this.now = () => Date.now()
   }
 
   private get lockDir(): string {
     return join(this.dir, '.locks')
+  }
+
+  private async notify(name: 'artifact.created' | 'artifact.deleted', ownerId: string | null, data: Record<string, unknown>): Promise<void> {
+    if (!this.onEvent) return
+    try {
+      await this.onEvent({ name, ownerId, data })
+    } catch {
+      // Event logging never fails an artifact operation.
+    }
   }
 
   private payloadPath(id: string): string {
@@ -109,6 +188,7 @@ export class ArtifactSpillStore {
   async init(): Promise<void> {
     await ensureDir(this.dir)
     await ensureDir(this.lockDir)
+    await this.pruneExpired()
   }
 
   /** Unreadable artifact index of this store, already moved out of the way. */
@@ -165,52 +245,130 @@ export class ArtifactSpillStore {
     await writeFileAtomic(this.indexFile, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
+  private expired(record: ArtifactRecord, nowMs: number): boolean {
+    if (typeof record.expiresAt !== 'string' || !record.expiresAt) return false
+    const expires = Date.parse(record.expiresAt)
+    return Number.isFinite(expires) && expires <= nowMs
+  }
+
+  /** Removes expired artifacts and their files. Safe to call at any time. */
+  async pruneExpired(): Promise<number> {
+    return withLock(this.lockDir, 'artifacts', async () => {
+      const list = await this.loadIndex()
+      const nowMs = this.now()
+      const kept: ArtifactRecord[] = []
+      let removed = 0
+      for (const record of list) {
+        if (this.expired(record, nowMs)) {
+          await rm(this.payloadPath(record.id), { force: true }).catch(() => undefined)
+          removed += 1
+        } else {
+          kept.push(record)
+        }
+      }
+      if (removed > 0) await this.saveIndex(kept)
+      return removed
+    })
+  }
+
+  private async pruneUnauthorized(records: ArtifactRecord[], access?: ArtifactAccess): Promise<ArtifactRecord[]> {
+    if (!access || access.operator) return records
+    return records.filter((record) => canAccessArtifact(record, access))
+  }
+
   async spill(input: {
     tool: string
     sessionId: string
     agent: string
+    ownerId?: string | null
     argsPreview: string
     content: string
     inlineCharsReturned: number
     previewHeadChars?: number
     previewTailChars?: number
   }): Promise<{ artifact: ArtifactRecord; deduplicated: boolean }> {
-    const cappedContent =
-      Buffer.byteLength(input.content, 'utf8') > MAX_ARTIFACT_BYTES
-        ? `${input.content.slice(0, MAX_ARTIFACT_BYTES)}\n...[TRUNCATED_AT_8MB_ARTIFACT_CAP]`
-        : input.content
-
-    const sha256 = createHash('sha256').update(cappedContent, 'utf8').digest('hex')
-    const id = `art_${sha256.slice(0, 16)}`
-    const now = new Date().toISOString()
-    const totalChars = cappedContent.length
-    const totalBytes = Buffer.byteLength(cappedContent, 'utf8')
-    const totalLines = cappedContent.length === 0 ? 0 : cappedContent.split('\n').length
+    const bytes = Buffer.byteLength(input.content, 'utf8')
+    if (bytes > this.maxArtifactBytes) {
+      throw new ArtifactTooLargeError(bytes, this.maxArtifactBytes, 'one artifact')
+    }
+    if (bytes > this.maxTotalBytes) {
+      throw new ArtifactTooLargeError(bytes, this.maxTotalBytes, 'artifact store capacity')
+    }
+    const content = input.content
+    const sha256 = createHash('sha256').update(content, 'utf8').digest('hex')
+    const ownerId = input.ownerId ?? null
+    // Include the owner in the id: two callers with identical content never
+    // share (or overwrite) each other's artifact.
+    const id = `art_${createHash('sha256').update(`${ownerId ?? 'operator'}|${sha256}`, 'utf8').digest('hex').slice(0, 16)}`
+    const nowMs = this.now()
+    const now = new Date(nowMs).toISOString()
+    const expiresAt = new Date(nowMs + this.ttlMs).toISOString()
+    const totalChars = content.length
+    const totalBytes = bytes
+    const totalLines = content.length === 0 ? 0 : content.split('\n').length
     const savedChars = Math.max(0, totalChars - Math.max(0, input.inlineCharsReturned))
     const savedEstimatedTokens = Math.ceil(savedChars / 4)
     const headLen = Math.min(Math.max(input.previewHeadChars ?? 1_200, 200), 4_000)
     const tailLen = Math.min(Math.max(input.previewTailChars ?? 600, 100), 2_000)
-    const previewHead = cappedContent.slice(0, headLen)
-    const previewTail = totalChars > headLen + tailLen ? cappedContent.slice(-tailLen) : ''
+    const previewHead = content.slice(0, headLen)
+    const previewTail = totalChars > headLen + tailLen ? content.slice(-tailLen) : ''
 
     return withLock(this.lockDir, 'artifacts', async () => {
       await ensureDir(this.dir)
-      const list = await this.loadIndex()
-      const existing = list.find((a) => a.id === id)
+      const rawList = await this.loadIndex()
+      const live = rawList.filter((record) => !this.expired(record, nowMs))
+      for (const expired of rawList) {
+        if (this.expired(expired, nowMs)) {
+          await rm(this.payloadPath(expired.id), { force: true }).catch(() => undefined)
+        }
+      }
+      const existing = live.find((a) => a.id === id)
       const filePath = this.payloadPath(id)
 
       if (existing) {
         existing.lastAccessedAt = now
-        // Ensure payload file still exists on disk
+        existing.expiresAt = expiresAt
         const existingContent = await readTextFile(filePath)
         if (existingContent === null) {
-          await writeFileAtomic(filePath, cappedContent)
+          await writeFileAtomic(filePath, content)
         }
-        await this.saveIndex(list)
+        await this.saveIndex(live)
         return { artifact: existing, deduplicated: true }
       }
 
-      await writeFileAtomic(filePath, cappedContent)
+      // Enforce both the entry count and the total bytes budget by evicting
+      // the least recently used artifacts; never cut the new artifact.
+      const nextList = [null, ...live] as Array<ArtifactRecord | null>
+      let totalBytesStored = live.reduce((sum, item) => sum + item.totalBytes, 0)
+      while (
+        nextList.length - 1 >= this.maxEntries ||
+        totalBytesStored + totalBytes > this.maxTotalBytes
+      ) {
+        const victimIndex = (() => {
+          let index = -1
+          let oldest = Infinity
+          for (let i = 1; i < nextList.length; i += 1) {
+            const record = nextList[i]!
+            const stamp = Date.parse(record.lastAccessedAt || record.createdAt)
+            if (Number.isFinite(stamp) && stamp < oldest) {
+              oldest = stamp
+              index = i
+            }
+          }
+          return index >= 1 ? index : nextList.length - 1
+        })()
+        if (victimIndex < 1) break
+        const [victim] = nextList.splice(victimIndex, 1)
+        if (victim) {
+          totalBytesStored = Math.max(0, totalBytesStored - victim.totalBytes)
+          await rm(this.payloadPath(victim.id), { force: true }).catch(() => undefined)
+        }
+      }
+      if (totalBytesStored + totalBytes > this.maxTotalBytes) {
+        throw new ArtifactTooLargeError(totalBytes, this.maxTotalBytes, 'artifact store capacity')
+      }
+
+      await writeFileAtomic(filePath, content)
 
       const record: ArtifactRecord = {
         id,
@@ -218,6 +376,7 @@ export class ArtifactSpillStore {
         tool: input.tool,
         sessionId: input.sessionId,
         agent: input.agent,
+        ownerId,
         argsPreview: input.argsPreview.slice(0, 300),
         totalChars,
         totalBytes,
@@ -229,23 +388,26 @@ export class ArtifactSpillStore {
         previewTail,
         createdAt: now,
         lastAccessedAt: now,
+        expiresAt,
       }
-
-      const nextList = [record, ...list]
-      if (nextList.length > MAX_ARTIFACTS_RETENTION) {
-        const evicted = nextList.splice(MAX_ARTIFACTS_RETENTION)
-        for (const old of evicted) {
-          await rm(this.payloadPath(old.id), { force: true }).catch(() => undefined)
-        }
-      }
-      await this.saveIndex(nextList)
+      nextList[0] = record
+      await this.saveIndex(nextList.filter((item): item is ArtifactRecord => item !== null))
+      await this.notify('artifact.created', record.ownerId ?? null, {
+        artifactId: record.id,
+        tool: record.tool,
+        totalBytes: record.totalBytes,
+      })
       return { artifact: record, deduplicated: false }
     })
   }
 
-  async list(filter?: { sessionId?: string; tool?: string; limit?: number }): Promise<ArtifactRecord[]> {
+  async list(
+    filter?: { sessionId?: string; tool?: string; limit?: number; access?: ArtifactAccess },
+  ): Promise<ArtifactRecord[]> {
+    await this.pruneExpired()
     const all = await this.loadIndex()
-    const filtered = all.filter((a) => {
+    const visible = await this.pruneUnauthorized(all, filter?.access)
+    const filtered = visible.filter((a) => {
       if (filter?.sessionId && a.sessionId !== filter.sessionId) return false
       if (filter?.tool && a.tool !== filter.tool) return false
       return true
@@ -254,18 +416,31 @@ export class ArtifactSpillStore {
     return filtered.slice(0, limit)
   }
 
-  async get(id: string): Promise<ArtifactRecord | null> {
+  async get(id: string, access?: ArtifactAccess): Promise<ArtifactRecord | null> {
     const safeId = assertValidArtifactId(id)
+    await this.pruneExpired()
     const all = await this.loadIndex()
-    return all.find((a) => a.id === safeId) ?? null
+    const found = all.find((a) => a.id === safeId) ?? null
+    if (!found || !canAccessArtifact(found, access)) return null
+    return found
+  }
+
+  /** R86: the complete immutable artifact payload for resources/read. */
+  async readFull(id: string, access?: ArtifactAccess): Promise<{ artifact: ArtifactRecord; content: string } | null> {
+    const safeId = assertValidArtifactId(id)
+    const artifact = await this.get(safeId, access)
+    if (!artifact) return null
+    const content = await readTextFile(this.payloadPath(safeId))
+    if (content === null) return null
+    return { artifact, content }
   }
 
   async readLines(
     id: string,
-    opts?: { offsetLine?: number; limitLines?: number; maxChars?: number },
+    opts?: { offsetLine?: number; limitLines?: number; maxChars?: number; access?: ArtifactAccess },
   ): Promise<ArtifactReadResult | null> {
     const safeId = assertValidArtifactId(id)
-    const artifact = await this.get(safeId)
+    const artifact = await this.get(safeId, opts?.access)
     if (!artifact) return null
     const raw = await readTextFile(this.payloadPath(safeId))
     if (raw === null) return null
@@ -310,10 +485,11 @@ export class ArtifactSpillStore {
       ignoreCase?: boolean
       contextLines?: number
       maxMatches?: number
+      access?: ArtifactAccess
     },
   ): Promise<ArtifactGrepResult | null> {
     const safeId = assertValidArtifactId(id)
-    const artifact = await this.get(safeId)
+    const artifact = await this.get(safeId, opts.access)
     if (!artifact) return null
     const raw = await readTextFile(this.payloadPath(safeId))
     if (raw === null) return null
@@ -386,20 +562,24 @@ export class ArtifactSpillStore {
     }
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, access?: ArtifactAccess): Promise<boolean> {
     const safeId = assertValidArtifactId(id)
     return withLock(this.lockDir, 'artifacts', async () => {
       const list = await this.loadIndex()
       const idx = list.findIndex((a) => a.id === safeId)
       if (idx === -1) return false
+      const record = list[idx]!
+      if (!canAccessArtifact(record, access)) return false
       list.splice(idx, 1)
       await this.saveIndex(list)
       await rm(this.payloadPath(safeId), { force: true }).catch(() => undefined)
+      await this.notify('artifact.deleted', record.ownerId ?? null, { artifactId: safeId })
       return true
     })
   }
 
   async stats(): Promise<ArtifactStoreStats> {
+    await this.pruneExpired()
     const all = await this.loadIndex()
     let totalBytesStored = 0
     let totalSavedChars = 0

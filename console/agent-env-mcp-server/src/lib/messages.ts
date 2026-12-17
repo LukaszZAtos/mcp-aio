@@ -13,6 +13,7 @@
 export const MESSAGES = {
   // --- validation (runtime.ts) ---
   invalidArgumentsTitle: (tool: string, detail: string) => `Invalid arguments for tool "${tool}": ${detail}`,
+  invalidArgumentsTry: (suggestion: string) => suggestion,
   invalidArgumentsHint: (fields: string[], required: string[]) => {
     const parts = [`Fix these fields: ${fields.join(', ')}.`]
     if (required.length > 0) {

@@ -1,0 +1,8 @@
+{
+ "tasks.skipped": "Tareas omitidas por errores de lectura o formato",
+ "tasks.noMatches": "Ninguna tarea coincide con los criterios.",
+ "tasks.cancelUnconfirmed": "Cancelación sin confirmar. Comprueba el estado de la tarea antes de volver a intentarlo.",
+ "tasks.cancelFailed": "No se pudo cancelar la tarea.",
+ "tasks.requestTimedOut": "Se agotó el tiempo de espera de la solicitud",
+ "tasks.expiredError": "La tarea ha caducado."
+}

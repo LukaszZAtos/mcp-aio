@@ -13,11 +13,14 @@ import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import http from 'node:http'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { hasScope, MCP_SCOPES, SCOPES } from '../agent-env-mcp-server/src/store/tokens.js'
+import { OAuthService } from '../src/server/oauth.js'
+import { fetchCimdClient } from '../src/server/oauth-cimd.js'
 
 const MODERN = '2026-07-28'
 
@@ -244,6 +247,7 @@ async function main(): Promise<void> {
     assert.equal(as.authorization_endpoint, `${base}/authorize`)
     assert.equal(as.token_endpoint, `${base}/token`)
     assert.equal(as.registration_endpoint, `${base}/oauth/register`)
+    assert.equal(as.client_id_metadata_document_supported, true)
     assert.deepEqual(as.scopes_supported, [...MCP_SCOPES])
     assert.deepEqual(as.code_challenge_methods_supported, ['S256'])
     assert.deepEqual(as.grant_types_supported, ['authorization_code'])
@@ -544,6 +548,146 @@ async function main(): Promise<void> {
       afterRevoke.headers.get('www-authenticate'),
       `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`,
     )
+    // (7b) Client ID Metadata Document (CIMD) alongside DCR.
+    const cimdServer = await startMetadataServer()
+    const cimdEnvKeys = [
+      'AGENT_ENV_OAUTH_CIMD_ENABLED',
+      'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+      'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+      'AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS',
+    ]
+    const savedCimdEnv = new Map(cimdEnvKeys.map((key) => [key, process.env[key]]))
+    const jsonRoute = (body: unknown, contentType = 'application/json') => (_req: http.IncomingMessage, res: http.ServerResponse) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', contentType)
+      res.end(typeof body === 'string' ? body : JSON.stringify(body))
+    }
+    try {
+      process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+      process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+      const cimdRedirect = 'https://cimd.example/callback'
+      const cimdUrl = `${cimdServer.base}/client.json`
+      cimdServer.routes.set('/client.json', jsonRoute(cimdDocument(cimdUrl)))
+      cimdServer.routes.set('/mismatch.json', jsonRoute(cimdDocument(`${cimdServer.base}/other.json`)))
+      cimdServer.routes.set('/missing.json', jsonRoute({ client_id: `${cimdServer.base}/missing.json`, redirect_uris: [cimdRedirect] }))
+      cimdServer.routes.set('/unsafe-redirect.json', jsonRoute(cimdDocument(`${cimdServer.base}/unsafe-redirect.json`, { redirect_uris: ['http://evil.example/cb'] })))
+      cimdServer.routes.set('/large.json', jsonRoute({ ...cimdDocument(`${cimdServer.base}/large.json`), padding: 'x'.repeat(6_000) }))
+      cimdServer.routes.set('/html.json', jsonRoute(cimdDocument(`${cimdServer.base}/html.json`), 'text/html'))
+      cimdServer.routes.set('/redirect.json', (_req, res) => {
+        res.statusCode = 302
+        res.setHeader('Location', `${cimdServer.base}/client.json`)
+        res.end()
+      })
+      cimdServer.routes.set('/slow.json', (_req, res) => {
+        const timer = setTimeout(() => {
+          if (!res.destroyed && !res.writableEnded) {
+            res.statusCode = 200
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify(cimdDocument(`${cimdServer.base}/slow.json`)))
+          }
+        }, 250)
+        timer.unref?.()
+      })
+      const cimdAuthorize = (clientIdValue: string, overrides: AuthorizeParams = {}, pkce: { challenge: string } = makePkce()) =>
+        authorize({
+          response_type: 'code',
+          client_id: clientIdValue,
+          redirect_uri: cimdRedirect,
+          scope: 'mcp:call',
+          state: `state-cimd-${randomBytes(4).toString('hex')}`,
+          code_challenge: pkce.challenge,
+          code_challenge_method: 'S256',
+          ...overrides,
+        })
+      const expectCimdError = async (clientIdValue: string, expected: 'invalid_client' | 'invalid_request', overrides: AuthorizeParams = {}) => {
+        const res = await cimdAuthorize(clientIdValue, overrides)
+        assert.equal(res.status, 400, `CIMD rejection must be 400 for ${clientIdValue}`)
+        assert.equal(res.headers.get('location'), null, 'CIMD rejection must never redirect')
+        const body = (await res.json()) as { error?: string; error_description?: string }
+        assert.equal(body.error, expected)
+        assert.ok(!String(body.error_description).includes(cimdServer.base), 'error must not leak fetch details')
+        assert.ok(!String(body.error_description).includes('127.0.0.1'), 'error must not leak addresses')
+      }
+      await expectCimdError(`${cimdServer.base}/mismatch.json`, 'invalid_client')
+      await expectCimdError(`${cimdServer.base}/missing.json`, 'invalid_client')
+      await expectCimdError(`${cimdServer.base}/unsafe-redirect.json`, 'invalid_client')
+      await expectCimdError(`${cimdServer.base}/large.json`, 'invalid_client')
+      await expectCimdError(`${cimdServer.base}/html.json`, 'invalid_client')
+      await expectCimdError(`${cimdServer.base}/redirect.json`, 'invalid_client')
+      const clientHitsBeforeRedirect = cimdServer.hits.get('/client.json') ?? 0
+      assert.equal(clientHitsBeforeRedirect, 0, 'a redirect must not be followed')
+      process.env.AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS = '80'
+      await expectCimdError(`${cimdServer.base}/slow.json`, 'invalid_client')
+      delete process.env.AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS
+      await expectCimdError(cimdUrl, 'invalid_request', { redirect_uri: 'https://cimd.example/other' })
+
+      // Full CIMD flow: /authorize -> operator login -> consent -> code -> token.
+      const pkce = makePkce()
+      const authPage = await cimdAuthorize(cimdUrl, { state: 'state-cimd-flow-1' }, pkce)
+      assert.equal(authPage.status, 200, `CIMD authorize failed: ${await authPage.clone().text()}`)
+      const authHtml = await authPage.text()
+      assert.match(authHtml, /Operator sign-in for MCP-AIO/)
+      assert.match(authHtml, /CIMD Test Client/)
+      const login = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(authHtml), passcode }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303)
+      const cimdCookie = cookieFrom(login)
+      const cimdConsent = await fetch(`${base}${login.headers.get('location') ?? ''}`, { headers: { Cookie: cimdCookie } })
+      assert.equal(cimdConsent.status, 200)
+      const cimdConsentHtml = await cimdConsent.text()
+      assert.match(cimdConsentHtml, /CIMD Test Client/)
+      const approve = await fetch(`${base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cimdCookie },
+        body: new URLSearchParams({ request_id: extractRequestId(cimdConsentHtml), decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const callback = oauthRedirectUrl(approve)
+      assert.equal(`${callback.origin}${callback.pathname}`, cimdRedirect)
+      assert.equal(callback.searchParams.get('state'), 'state-cimd-flow-1')
+      const cimdCode = callback.searchParams.get('code')
+      assert.ok(cimdCode, 'CIMD approval must redirect with an authorization code')
+      const cimdTokenRes = await exchange(base, {
+        grant_type: 'authorization_code',
+        code: cimdCode!,
+        redirect_uri: cimdRedirect,
+        client_id: cimdUrl,
+        code_verifier: pkce.verifier,
+      })
+      assert.equal(cimdTokenRes.status, 200, `CIMD token exchange failed: ${await cimdTokenRes.clone().text()}`)
+      const cimdToken = (await cimdTokenRes.json()) as Record<string, any>
+      assert.match(String(cimdToken.access_token), /^aenv_/)
+      assert.equal(cimdToken.token_type, 'Bearer')
+      assert.equal(cimdToken.scope, 'mcp:call')
+      const cimdList = await rpcToolsList(base, String(cimdToken.access_token))
+      assert.equal(cimdList.status, 200, 'the CIMD-issued token must grant the MCP endpoint')
+      const access = (await (await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })).json()) as {
+        tokens: Array<{ label: string; scopes: string[] }>
+      }
+      assert.ok(access.tokens.some((record) => record.label === 'oauth:CIMD Test Client'), 'CIMD token must appear in the console token list')
+
+      // Kill switch turns CIMD off in discovery and in /authorize while DCR stays.
+      process.env.AGENT_ENV_OAUTH_CIMD_ENABLED = '0'
+      const disabledAs = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, unknown>
+      assert.equal(disabledAs.client_id_metadata_document_supported, false)
+      assert.equal(disabledAs.registration_endpoint, `${base}/oauth/register`)
+      await expectCimdError(cimdUrl, 'invalid_client')
+      const dcrWhileDisabled = await authorize(baseParams(pkce, { state: 'state-dcr-disabled-check' }))
+      assert.equal(dcrWhileDisabled.status, 200, 'DCR must stay available while CIMD is disabled')
+      console.log('PASS OAuth CIMD: metadata validation, SSRF/redirect/size/timeout guards, full flow, DCR compatibility, kill switch')
+    } finally {
+      for (const key of cimdEnvKeys) {
+        const value = savedCimdEnv.get(key)
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+      await cimdServer.close()
+    }
+
     // (8) Rate limits on /authorize and /token answer 429 with Retry-After.
     let authorizeLimited = false
     for (let i = 0; i < 80; i += 1) {
@@ -986,7 +1130,211 @@ async function runStateLimitsSuite(): Promise<void> {
 }
 
 
+type MetadataRoute = (req: http.IncomingMessage, res: http.ServerResponse) => void
+
+async function startMetadataServer(): Promise<{
+  base: string
+  routes: Map<string, MetadataRoute>
+  hits: Map<string, number>
+  close: () => Promise<void>
+}> {
+  const routes = new Map<string, MetadataRoute>()
+  const hits = new Map<string, number>()
+  const server = http.createServer((req, res) => {
+    const path = new URL(req.url ?? '/', 'http://metadata.test').pathname
+    hits.set(path, (hits.get(path) ?? 0) + 1)
+    const handler = routes.get(path)
+    if (handler) handler(req, res)
+    else {
+      res.statusCode = 404
+      res.end('not found')
+    }
+  })
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('metadata server did not bind a port')
+  return {
+    base: `http://127.0.0.1:${address.port}`,
+    routes,
+    hits,
+    close: async () => {
+      server.closeAllConnections?.()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
+}
+
+function cimdDocument(clientId: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    client_id: clientId,
+    client_name: 'CIMD Test Client',
+    redirect_uris: ['https://cimd.example/callback'],
+    grant_types: ['authorization_code'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+    ...overrides,
+  }
+}
+
+async function runCimdSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-cimd-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS',
+    'AGENT_ENV_OAUTH_CIMD_MAX_BYTES',
+    'AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS',
+    'AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const jsonRoute = (body: unknown, contentType = 'application/json'): MetadataRoute => (_req, res) => {
+    res.statusCode = 200
+    res.setHeader('Content-Type', contentType)
+    res.end(typeof body === 'string' ? body : JSON.stringify(body))
+  }
+  try {
+    for (const key of envKeys) delete process.env[key]
+    const redirect = 'https://cimd.example/callback'
+    const validUrl = `${metadata.base}/valid.json`
+    metadata.routes.set('/valid.json', jsonRoute(cimdDocument(validUrl)))
+    metadata.routes.set('/mismatch.json', jsonRoute(cimdDocument(`${metadata.base}/different.json`)))
+    metadata.routes.set('/missing.json', jsonRoute({ client_id: `${metadata.base}/missing.json`, redirect_uris: [redirect] }))
+    metadata.routes.set('/unsafe-redirect.json', jsonRoute(cimdDocument(`${metadata.base}/unsafe-redirect.json`, { redirect_uris: ['http://evil.example/cb'] })))
+    metadata.routes.set('/bad-grant.json', jsonRoute(cimdDocument(`${metadata.base}/bad-grant.json`, { grant_types: ['client_credentials'] })))
+    metadata.routes.set('/bad-response.json', jsonRoute(cimdDocument(`${metadata.base}/bad-response.json`, { response_types: ['token'] })))
+    metadata.routes.set('/bad-auth.json', jsonRoute(cimdDocument(`${metadata.base}/bad-auth.json`, { token_endpoint_auth_method: 'client_secret_basic' })))
+    metadata.routes.set('/secret.json', jsonRoute(cimdDocument(`${metadata.base}/secret.json`, { client_secret: 's3cret' })))
+    metadata.routes.set('/large.json', jsonRoute({ ...cimdDocument(`${metadata.base}/large.json`), padding: 'x'.repeat(6_000) }))
+    metadata.routes.set('/html.json', jsonRoute(cimdDocument(`${metadata.base}/html.json`), 'text/html'))
+    metadata.routes.set('/redirect.json', (_req, res) => {
+      res.statusCode = 302
+      res.setHeader('Location', validUrl)
+      res.end()
+    })
+    metadata.routes.set('/slow.json', (_req, res) => {
+      const timer = setTimeout(() => {
+        if (!res.destroyed && !res.writableEnded) {
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify(cimdDocument(`${metadata.base}/slow.json`)))
+        }
+      }, 300)
+      timer.unref?.()
+    })
+    metadata.routes.set('/a.json', jsonRoute(cimdDocument(`${metadata.base}/a.json`)))
+    metadata.routes.set('/b.json', jsonRoute(cimdDocument(`${metadata.base}/b.json`)))
+
+    // HTTPS-only by default; plain http needs the test switch.
+    await assert.rejects(fetchCimdClient(validUrl), (error: any) => error?.code === 'invalid_client')
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    // Loopback/private is refused without the private test switch.
+    await assert.rejects(fetchCimdClient(validUrl), (error: any) => error?.code === 'invalid_client')
+    await assert.rejects(
+      fetchCimdClient('https://169.254.169.254/latest/meta-data'),
+      (error: any) => error?.code === 'invalid_client',
+    )
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    const valid = await fetchCimdClient(validUrl)
+    assert.equal(valid.client_id, validUrl)
+    assert.equal(valid.client_name, 'CIMD Test Client')
+    assert.deepEqual(valid.redirect_uris, [redirect])
+    assert.equal(valid.token_endpoint_auth_method, 'none')
+
+    for (const bad of ['/mismatch.json', '/missing.json', '/unsafe-redirect.json', '/bad-grant.json', '/bad-response.json', '/bad-auth.json', '/secret.json', '/large.json', '/html.json', '/redirect.json']) {
+      await assert.rejects(fetchCimdClient(`${metadata.base}${bad}`), (error: any) => error?.code === 'invalid_client', `CIMD must reject ${bad}`)
+    }
+    await assert.rejects(
+      fetchCimdClient(`${metadata.base}/slow.json`, { timeoutMs: 80 }),
+      (error: any) => error?.code === 'invalid_client',
+      'CIMD must time out',
+    )
+    await assert.rejects(
+      fetchCimdClient(`${metadata.base}/missing.json`, { allowHttp: true, allowPrivate: false }),
+      (error: any) => error?.code === 'invalid_client',
+    )
+
+    // Cache with TTL, LRU entry cap, disabled switch and DCR compatibility.
+    let clock = 1_700_000_000_000
+    const service = new OAuthService({
+      home,
+      maxClients: 5,
+      now: () => clock,
+      verifyOperatorCredential: async () => ({ label: 'operator', role: 'admin' }),
+      issueToken: async () => ({ token: 'aenv_cimd_test', record: { expiresAt: null } }),
+    })
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS = '1000'
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES = '10'
+    const authorizeService = (clientIdValue: string, state: string, redirectUri = redirect) => {
+      const pkce = makePkce()
+      return service.beginAuthorization({
+        query: {
+          response_type: 'code',
+          client_id: clientIdValue,
+          redirect_uri: redirectUri,
+          scope: 'mcp:call',
+          state,
+          code_challenge: pkce.challenge,
+          code_challenge_method: 'S256',
+        },
+        baseUrl: 'https://mcp.example',
+        clientKey: '127.0.0.1',
+        session: null,
+      })
+    }
+    const validHits = metadata.hits.get('/valid.json') ?? 0
+    assert.equal((await authorizeService(validUrl, 'cache-1')).status, 200)
+    assert.equal(metadata.hits.get('/valid.json'), validHits + 1, 'first CIMD request fetches the document')
+    assert.equal((await authorizeService(validUrl, 'cache-2')).status, 200)
+    assert.equal(metadata.hits.get('/valid.json'), validHits + 1, 'a cache hit must not fetch again')
+    clock += 1001
+    assert.equal((await authorizeService(validUrl, 'cache-3')).status, 200)
+    assert.equal(metadata.hits.get('/valid.json'), validHits + 2, 'an expired cache entry must be refreshed')
+
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES = '1'
+    clock += 1_000
+    assert.equal((await authorizeService(`${metadata.base}/a.json`, 'cap-1')).status, 200)
+    assert.equal((await authorizeService(`${metadata.base}/b.json`, 'cap-2')).status, 200)
+    assert.equal((await authorizeService(`${metadata.base}/a.json`, 'cap-3')).status, 200)
+    assert.equal(metadata.hits.get('/a.json'), 2, 'the entry cap must evict the oldest CIMD client')
+
+    process.env.AGENT_ENV_OAUTH_CIMD_ENABLED = '0'
+    const disabled = await authorizeService(validUrl, 'disabled-1')
+    assert.equal(disabled.status, 400)
+    assert.equal((disabled.json as { error?: string }).error, 'invalid_client')
+    assert.equal(service.authorizationServerMetadata('https://mcp.example').client_id_metadata_document_supported, false)
+    const registered = await service.registerClient({ client_name: 'DCR Still Works', redirect_uris: [redirect] }, '10.0.0.99')
+    assert.equal(registered.status, 201)
+    const dcrId = String((registered.json as { client_id?: string }).client_id)
+    const dcrBegin = await authorizeService(dcrId, 'dcr-1')
+    assert.equal(dcrBegin.status, 200, 'DCR must still authorize while CIMD is disabled')
+    assert.match(dcrBegin.html ?? '', /DCR Still Works/)
+    delete process.env.AGENT_ENV_OAUTH_CIMD_ENABLED
+    assert.equal(service.authorizationServerMetadata('https://mcp.example').client_id_metadata_document_supported, true)
+    const rejected = await authorizeService(`${metadata.base}/mismatch.json`, 'error-shape')
+    assert.equal(rejected.status, 400)
+    const rejectedBody = rejected.json as { error?: string; error_description?: string }
+    assert.equal(rejectedBody.error, 'invalid_client')
+    assert.ok(!String(rejectedBody.error_description).includes('127.0.0.1'))
+    assert.ok(!String(rejectedBody.error_description).includes('mismatch'))
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runPersistenceSuite()
 await runStateLimitsSuite()
+await runCimdSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

@@ -1,0 +1,171 @@
+# Discovery console view (R101)
+
+The read-only route `?view=discovery` (**Server card & catalog**, nav keys
+`nav.discovery` / `navShort.discovery`) shows the local server's discovery
+documents without leaving the console. It appears in the sidebar and in the
+Ctrl/Cmd+K command palette, uses the same visual shell as `?view=feedback`, and
+has no write actions.
+
+## API: `GET /api/discovery`
+
+The console route requires the `traces:read` scope (same as `GET /api/feedback`).
+It probes the **local loopback server** on its own port:
+
+| Document | Path | Accept |
+| --- | --- | --- |
+| Server Card | `/server-card` | `application/mcp-server-card+json` |
+| AI Catalog | `/.well-known/ai-catalog.json` | `application/ai-catalog+json` |
+| Agent Feedback | `/.well-known/agent-feedback` | `application/json` |
+
+For each document it performs:
+
+1. a normal `GET` with the proper `Accept` and records status, response
+   `Content-Type` and `ETag`;
+2. a second `GET` with `If-None-Match: <ETag>` and proves it answers `304`;
+3. a `GET` with `Accept: text/html` and proves it answers `406`.
+
+The response has this shape (fields are whitelisted and length-capped):
+
+```json
+{
+  "ok": true,
+  "generatedAt": "2026-12-17T12:00:00.000Z",
+  "endpoints": {
+    "serverCard": {
+      "path": "/server-card",
+      "accept": "application/mcp-server-card+json",
+      "status": 200,
+      "contentType": "application/mcp-server-card+json; charset=utf-8",
+      "etag": "\"…\"",
+      "notModifiedStatus": 304,
+      "badAcceptStatus": 406,
+      "notModified": true,
+      "badAccept": true,
+      "parsed": {
+        "name": "io.github.LukaszZAtos/agent-env",
+        "title": "MCP-AIO agent-env",
+        "version": "0.1.72",
+        "resourceUrl": "http://127.0.0.1:PORT/mcp",
+        "websiteUrl": "https://github.com/LukaszZAtos/mcp-aio",
+        "remotes": [
+          {
+            "type": "streamable-http",
+            "url": "http://127.0.0.1:PORT/mcp",
+            "supportedProtocolVersions": ["2026-07-28"],
+            "extensionsInfo": {
+              "io.modelcontextprotocol/tasks": { "delivery": [], "methods": [] },
+              "io.modelcontextprotocol/skills": { "delivery": [], "methods": [] },
+              "io.modelcontextprotocol/events": {
+                "delivery": ["poll", "stream"],
+                "methods": ["events/list", "events/poll", "events/stream"]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "aiCatalog": {
+      "path": "/.well-known/ai-catalog.json",
+      "accept": "application/ai-catalog+json",
+      "status": 200,
+      "contentType": "application/ai-catalog+json; charset=utf-8",
+      "etag": "\"…\"",
+      "notModifiedStatus": 304,
+      "badAcceptStatus": 406,
+      "notModified": true,
+      "badAccept": true,
+      "parsed": {
+        "specVersion": "0.9",
+        "entries": []
+      }
+    },
+    "agentFeedback": {
+      "path": "/.well-known/agent-feedback",
+      "accept": "application/json",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "etag": "\"…\"",
+      "notModifiedStatus": 304,
+      "badAcceptStatus": 406,
+      "notModified": true,
+      "badAccept": true,
+      "parsed": {
+        "specVersion": "0.1",
+        "service": "agent-env",
+        "endpoint": "http://127.0.0.1:PORT/mcp",
+        "transport": "streamable-http",
+        "auth": "optional",
+        "types": ["missing_capability", "bug", "unclear_documentation", "unexpected_response", "unhelpful_error", "performance", "other"],
+        "maxBytes": 16384,
+        "maxMessageChars": 4000,
+        "rateLimitPerHour": 20
+      }
+    }
+  }
+}
+```
+
+### No secrets and no tool list
+
+`console/src/server/discovery.ts` never echoes request headers, cookies or
+credentials. Only whitelisted fields are returned: endpoint card identity,
+version, URL, remote transports and `extensionsInfo`; catalog `specVersion` and
+entries; feedback protocol fields. The Agent Feedback `tool` field is omitted
+and no `tools` array is ever copied. Errors return the generic redacted JSON
+shape from the console API. The test flattens the full tool registry and checks
+that no tool name, token, `aenv_`, `Bearer`, `Authorization` or `Cookie` marker
+appears in the response.
+
+## View `?view=discovery`
+
+The view requests `GET /api/discovery` through `apiRequest` and renders:
+
+- overview cards: server info (`io.github.LukaszZAtos/agent-env`), card version,
+  catalog `specVersion`, Agent Feedback media type, and resource URL;
+- remotes (`remotes`): type, URL and supported protocol versions;
+- extensions from `extensionsInfo` (localized labels for Skills, Tasks and
+  Events plus the extension id, delivery modes and methods);
+- catalog entries: identifier, media type and URL;
+- endpoint probe cards for `/server-card`, `/.well-known/ai-catalog.json` and
+  `/.well-known/agent-feedback`: path, status, content type, ETag, "304 after
+  If-None-Match" and "406 on bad Accept" with the observed statuses;
+- Agent Feedback protocol fields: spec version, service, endpoint, transport,
+  types, auth, max bytes, max message characters and hourly rate limit;
+- a collapsed **Raw JSON** `<details>` block with a **Copy JSON** button that
+  writes the sanitized view JSON through `copyTextSafe`;
+- localized loading, empty, forbidden (401/403), missing (404/405), invalid and
+  failed states, each with a **Try again** retry action, and one `aria-live`
+  status region.
+
+No UI text is hardcoded: all labels and sentences use catalog keys
+`discovery.*`, translated in PL, EN, DE, ES, FR and UK. Technical values from
+the API (paths, identifiers, URLs, ETags) are rendered as data.
+
+The defensive parser lives in `console/src/lib/discovery.ts`
+(`parseDiscovery`, `isDiscoveryEmpty`, `classifyDiscoveryError`,
+`discoveryRawJson`). It applies the same whitelist again on the client: unknown
+fields, secrets, tool lists and tool names are dropped; wrong field types make
+the response invalid; missing endpoint sections show the invalid state; a
+structurally valid response with no discovery fields shows the empty state.
+Malformed values never reach the rendered DOM.
+
+The route is registered in `NAV_ITEMS` (`src/App.tsx`, `src/types.ts`), the
+command palette (it receives `NAV_ITEMS`), `scripts/i18n-widths.mts` and
+`scripts/axe-scan.mts`.
+
+## Tests and proof
+
+- `console/tests/discovery.test.ts` boots the real console app, signs in, and
+  proves `GET /api/discovery` answers 200 with the card/catalog/feedback probes,
+  exact content types, ETag/304 and 406/`not_acceptable`, scope enforcement
+  (401/403), and no secrets or tool names/tool list in the response.
+- `console/tests/discovery-view.test.ts` covers the parser (full response, false
+  304/406 flags, bad shapes, empty fields, dropped secrets/tools), route and
+  catalog registration, palette routing, and the real view in jsdom: full view,
+  304/406 text, raw JSON copy, missing 404 with retry, forbidden 403, invalid
+  data and empty state.
+- `console/docs/proof/discovery-a11y.md` records the browser proof: axe-core 0
+  violations across 8 themes × 6 languages, 0 px overflow at 375/768/1024/1440
+  px in 6 languages, 0 console/page/API errors, and refreshed screenshots
+  `discovery-pl-1440.png`, `discovery-en-1440.png`, `discovery-pl-375.png`.
+- Version stays 0.1.72; no tool, ranking or gate thresholds changed.

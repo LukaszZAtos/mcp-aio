@@ -11,11 +11,11 @@
 
   Every capture named in src/content.ts must have a 640 and a 1280 WebP step in
   dist/client/images/resp. Every gallery capture must exist under its checksum
-  folder in dist/client/images/gallery, with the recorded SHA-256 and size, and
-  the manifest must name all 6 languages x 8 themes x 3 routes, each with its
-  own language, theme, route, checksum, sizes and localized alt text. A
-  language without a manifest slice or a gallery shot therefore fails the
-  build here, not in front of a reader with a quiet fallback to Polish.
+  folder in dist/client/images/gallery, with the recorded SHA-256 and size,   and the manifest must name all 6 languages x 8 themes x 3 routes plus the five new
+  views (quality, learning, search, feedback and discovery) in the default phosphor theme, each with
+  its own language, theme, route, checksum, sizes and localized alt text. A
+  language without a manifest slice, gallery shot or new view therefore fails
+  the build here, not in front of a reader with a quiet fallback to Polish.
 */
 import { createHash } from 'node:crypto'
 import { readFile, readdir, stat } from 'node:fs/promises'
@@ -28,6 +28,8 @@ const GALLERY_DATA_DIR = 'src/console-gallery-data'
 const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
+const NEW_VIEW_THEME = 'phosphor'
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
 const ALT_MARKERS = {
   pl: 'Zrzut konsoli MCP-AIO w motywie ',
   en: 'Screenshot of the MCP-AIO console in the ',
@@ -100,45 +102,57 @@ if (!manifestText) {
   if (!Array.isArray(manifest.routes) || JSON.stringify(manifest.routes) !== JSON.stringify(ROUTES)) {
     problems.push(`gallery routes are ${JSON.stringify(manifest.routes)}, expected ${JSON.stringify(ROUTES)}`)
   }
+  if (manifest.newViewTheme !== NEW_VIEW_THEME) {
+    problems.push(`gallery new view theme is ${manifest.newViewTheme}, expected ${NEW_VIEW_THEME}`)
+  }
+  if (!Array.isArray(manifest.newViewRoutes) || JSON.stringify(manifest.newViewRoutes) !== JSON.stringify(NEW_VIEW_ROUTES)) {
+    problems.push(`gallery new view routes are ${JSON.stringify(manifest.newViewRoutes)}, expected ${JSON.stringify(NEW_VIEW_ROUTES)}`)
+  }
   const expectedShots = LANGS.length * THEMES.length * ROUTES.length
   if (!Array.isArray(manifest.shots) || manifest.shots.length !== expectedShots) {
     problems.push(`gallery has ${manifest.shots?.length ?? 0} shots, expected ${expectedShots} (${LANGS.length} languages x ${THEMES.length} themes x ${ROUTES.length} routes)`)
   }
+  const expectedNewViews = LANGS.length * NEW_VIEW_ROUTES.length
+  if (!Array.isArray(manifest.newViews) || manifest.newViews.length !== expectedNewViews) {
+    problems.push(`gallery has ${manifest.newViews?.length ?? 0} new views, expected ${expectedNewViews} (${LANGS.length} languages x ${NEW_VIEW_ROUTES.length} new routes)`)
+  }
   const seen = new Set()
+  const newSeen = new Set()
   const alts = new Set()
-  for (const shot of manifest.shots ?? []) {
+  const validateShot = async (shot, kind) => {
     const combo = `${shot.lang}/${shot.theme}/${shot.route}`
-    if (!LANGS.includes(shot.lang)) problems.push(`${combo}: unexpected language`)
-    if (!THEMES.includes(shot.theme)) problems.push(`${combo}: unexpected theme`)
-    if (!ROUTES.includes(shot.route)) problems.push(`${combo}: unexpected route`)
-    if (seen.has(combo)) problems.push(`duplicate gallery shot ${combo}`)
-    seen.add(combo)
-    if (shot.version !== manifest.version) problems.push(`${combo}: version ${shot.version} disagrees with manifest`)
-    if (shot.id !== `${shot.lang}-${shot.theme}-${shot.route}`) problems.push(`${combo}: id is ${shot.id}`)
-    if (shot.lang !== combo.split('/')[0] || shot.lang !== shot.id.split('-')[0]) problems.push(`${combo}: language metadata disagrees`)
+    const label = `${kind} ${combo}`
+    if (!LANGS.includes(shot.lang)) problems.push(`${label}: unexpected language`)
+    if (kind === 'gallery' && !THEMES.includes(shot.theme)) problems.push(`${label}: unexpected theme`)
+    if (kind === 'new view' && shot.theme !== NEW_VIEW_THEME) problems.push(`${label}: expected theme ${NEW_VIEW_THEME}`)
+    if (kind === 'gallery' && !ROUTES.includes(shot.route)) problems.push(`${label}: unexpected route`)
+    if (kind === 'new view' && !NEW_VIEW_ROUTES.includes(shot.route)) problems.push(`${label}: unexpected route`)
+    if (shot.version !== manifest.version) problems.push(`${label}: version ${shot.version} disagrees with manifest`)
+    if (shot.id !== `${shot.lang}-${shot.theme}-${shot.route}`) problems.push(`${label}: id is ${shot.id}`)
+    if (shot.lang !== combo.split('/')[0] || shot.lang !== shot.id.split('-')[0]) problems.push(`${label}: language metadata disagrees`)
     if (typeof shot.alt !== 'string' || !shot.alt.trim()) {
-      problems.push(`${combo}: missing ${shot.lang} alt text`)
+      problems.push(`${label}: missing ${shot.lang} alt text`)
     } else {
       if (!shot.alt.startsWith(ALT_MARKERS[shot.lang] ?? '\u0000')) {
-        problems.push(`${combo}: alt text is not in ${shot.lang}: ${shot.alt.slice(0, 60)}`)
+        problems.push(`${label}: alt text is not in ${shot.lang}: ${shot.alt.slice(0, 60)}`)
       }
       if (!shot.alt.includes(shot.version) || !shot.alt.includes(shot.lang.toUpperCase())) {
-        problems.push(`${combo}: alt text lacks version or capture language`)
+        problems.push(`${label}: alt text lacks version or capture language`)
       }
-      if (alts.has(shot.alt)) problems.push(`${combo}: duplicate alt text`)
+      if (alts.has(shot.alt)) problems.push(`${label}: duplicate alt text`)
       alts.add(shot.alt)
     }
     const prefix = `/images/gallery/${shot.sha256?.slice(0, 12)}/`
-    if (!shot.sha256 || shot.sha256.length !== 64) problems.push(`${combo}: missing source SHA-256`)
+    if (!shot.sha256 || shot.sha256.length !== 64) problems.push(`${label}: missing source SHA-256`)
     for (const width of [640, 1280]) {
       const file = shot.files?.[String(width)]
       const output = shot.outputs?.[String(width)]
       if (!file || !file.startsWith(prefix)) {
-        problems.push(`${combo}: ${width}w path is not under its checksum folder ${prefix}`)
+        problems.push(`${label}: ${width}w path is not under its checksum folder ${prefix}`)
         continue
       }
       if (!file.endsWith(`/${shot.lang}-${shot.theme}-${shot.route}-${width}.webp`)) {
-        problems.push(`${combo}: ${width}w file name is not language-specific: ${file}`)
+        problems.push(`${label}: ${width}w file name is not language-specific: ${file}`)
       }
       refs.add(file.replace(/^\/images\//, ''))
       const builtPath = join(DIST, file.replace(/^\//, ''))
@@ -148,13 +162,25 @@ if (!manifestText) {
         continue
       }
       const digest = createHash('sha256').update(bytes).digest('hex')
-      if (!output) problems.push(`${combo}: ${width}w output is not recorded in the manifest`)
-      if (output && digest !== output.sha256) problems.push(`${combo}: ${width}w SHA-256 does not match the manifest`)
-      if (output && bytes.length !== output.bytes) problems.push(`${combo}: ${width}w size does not match the manifest`)
+      if (!output) problems.push(`${label}: ${width}w output is not recorded in the manifest`)
+      if (output && digest !== output.sha256) problems.push(`${label}: ${width}w SHA-256 does not match the manifest`)
+      if (output && bytes.length !== output.bytes) problems.push(`${label}: ${width}w size does not match the manifest`)
       if (output && (output.width !== width || output.height !== Math.round((width * 10) / 16))) {
-        problems.push(`${combo}: ${width}w dimensions are ${output.width}x${output.height}`)
+        problems.push(`${label}: ${width}w dimensions are ${output.width}x${output.height}`)
       }
     }
+  }
+  for (const shot of manifest.shots ?? []) {
+    const combo = `${shot.lang}/${shot.theme}/${shot.route}`
+    if (seen.has(combo)) problems.push(`duplicate gallery shot ${combo}`)
+    seen.add(combo)
+    await validateShot(shot, 'gallery')
+  }
+  for (const shot of manifest.newViews ?? []) {
+    const combo = `${shot.lang}/${shot.theme}/${shot.route}`
+    if (newSeen.has(combo)) problems.push(`duplicate new view shot ${combo}`)
+    newSeen.add(combo)
+    await validateShot(shot, 'new view')
   }
   for (const lang of LANGS) {
     for (const theme of THEMES) {
@@ -162,11 +188,16 @@ if (!manifestText) {
         if (!seen.has(`${lang}/${theme}/${route}`)) problems.push(`gallery is missing ${lang}/${theme}/${route}`)
       }
     }
+    for (const route of NEW_VIEW_ROUTES) {
+      if (!newSeen.has(`${lang}/${NEW_VIEW_THEME}/${route}`)) {
+        problems.push(`gallery is missing new view ${lang}/${NEW_VIEW_THEME}/${route}`)
+      }
+    }
   }
-  manifestShotCount = manifest.shots?.length ?? 0
+  manifestShotCount = (manifest.shots?.length ?? 0) + (manifest.newViews?.length ?? 0)
 
   /* The page imports one lazy slice per language. Each slice must exist, match
-     the canonical manifest and contain all 24 shots for that language. */
+     the canonical manifest and contain all 24 theme shots plus 5 new views. */
   for (const lang of LANGS) {
     const slicePath = join(GALLERY_DATA_DIR, `gallery-${lang}.json`)
     const sliceText = await readFile(slicePath, 'utf8').catch(() => '')
@@ -191,6 +222,17 @@ if (!manifestText) {
     }
     if (!Array.isArray(slice.shots) || slice.shots.length !== THEMES.length * ROUTES.length) {
       problems.push(`${slicePath}: has ${slice.shots?.length ?? 0} shots, expected ${THEMES.length * ROUTES.length}`)
+    }
+    if (slice.newViewTheme !== manifest.newViewTheme) problems.push(`${slicePath}: new view theme disagrees`)
+    if (JSON.stringify(slice.newViewRoutes) !== JSON.stringify(manifest.newViewRoutes)) {
+      problems.push(`${slicePath}: new view routes disagree`)
+    }
+    const expectedNewViews = manifest.newViews.filter((shot) => shot.lang === lang)
+    if (JSON.stringify(slice.newViews) !== JSON.stringify(expectedNewViews)) {
+      problems.push(`${slicePath}: new views disagree with the canonical manifest`)
+    }
+    if (!Array.isArray(slice.newViews) || slice.newViews.length !== NEW_VIEW_ROUTES.length) {
+      problems.push(`${slicePath}: has ${slice.newViews?.length ?? 0} new views, expected ${NEW_VIEW_ROUTES.length}`)
     }
   }
 }
@@ -217,5 +259,5 @@ if (missing.length || problems.length) {
 }
 
 console.log(
-  `check-images: ${shots.length} page capture(s), ${manifestShotCount} gallery shots across ${LANGS.length} languages (${LANGS.length * THEMES.length * ROUTES.length} expected), ${refs.size} references, all present and checksummed in ${DIST}`,
+  `check-images: ${shots.length} page capture(s), ${manifestShotCount} gallery shots across ${LANGS.length} languages (${(LANGS.length * THEMES.length * ROUTES.length) + (LANGS.length * NEW_VIEW_ROUTES.length)} expected), ${refs.size} references, all present and checksummed in ${DIST}`,
 )

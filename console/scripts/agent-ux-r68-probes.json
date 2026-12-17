@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "role": "probe",
+  "frozenAt": "2026-12-16",
+  "note": "R68 new probes outside control10 (28 queries) in the same classes as the 30 control10 misses: question/list requests, participles as state, git status presence, shared task plans, multilingual schedule/workflow/usage/prompt vocabulary and separable German verbs. Not part of control10 and not listed in controlSets. Frozen with a SHA-256 checksum before the first run.",
+  "origins": {
+    "r68_probe": "New query in one of the R68 miss classes; independent of control10 and the control sets."
+  },
+  "queries": [
+    {
+      "id": "r68-01",
+      "lang": "en",
+      "kind": "r68_probe",
+      "tags": ["probe", "typo", "cron_list"],
+      "query": "wich scheduled jobs will run automatically next week",
+      "expected": ["cron_list"]
+    },
+    {
+      "id": "r68-02",
+      "lang": "pl",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_list"],
+      "query": "jakie zadania mamy na wspólnej liście zadań",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r68-03",
+      "lang": "de",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_list"],
+      "query": "welche aufgaben stehen auf unserer gemeinsamen liste",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r68-04",
+      "lang": "es",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_list"],
+      "query": "cuáles tareas hay en el plan compartido",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r68-05",
+      "lang": "fr",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_list"],
+      "query": "quelles tâches sont dans notre plan partagé",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r68-06",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_list"],
+      "query": "які завдання є у спільному плані",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r68-07",
+      "lang": "pl",
+      "kind": "r68_probe",
+      "tags": ["probe", "cron_list"],
+      "query": "które zaplanowane zadania uruchamiają się automatycznie",
+      "expected": ["cron_list"]
+    },
+    {
+      "id": "r68-08",
+      "lang": "de",
+      "kind": "r68_probe",
+      "tags": ["probe", "cron_list"],
+      "query": "welche geplanten aufträge laufen diese woche automatisch",
+      "expected": ["cron_list"]
+    },
+    {
+      "id": "r68-09",
+      "lang": "fr",
+      "kind": "r68_probe",
+      "tags": ["probe", "cron_list"],
+      "query": "quelles tâches planifiées s'exécutent automatiquement",
+      "expected": ["cron_list"]
+    },
+    {
+      "id": "r68-10",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "cron_list"],
+      "query": "які заплановані завдання виконуються автоматично",
+      "expected": ["cron_list"]
+    },
+    {
+      "id": "r68-11",
+      "lang": "en",
+      "kind": "r68_probe",
+      "tags": ["probe", "workflow_list"],
+      "query": "which saved automations have several steps",
+      "expected": ["workflow_list"]
+    },
+    {
+      "id": "r68-12",
+      "lang": "es",
+      "kind": "r68_probe",
+      "tags": ["probe", "workflow_list"],
+      "query": "qué automatizaciones guardadas tienen varios pasos",
+      "expected": ["workflow_list"]
+    },
+    {
+      "id": "r68-13",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "workflow_list"],
+      "query": "які збережені багатокрокові автоматизації існують",
+      "expected": ["workflow_list"]
+    },
+    {
+      "id": "r68-14",
+      "lang": "en",
+      "kind": "r68_probe",
+      "tags": ["probe", "memory_list", "participle"],
+      "query": "show me the notes i stored in memory",
+      "expected": ["memory_list"]
+    },
+    {
+      "id": "r68-15",
+      "lang": "fr",
+      "kind": "r68_probe",
+      "tags": ["probe", "memory_list", "participle"],
+      "query": "affiche les notes enregistrées dans la mémoire",
+      "expected": ["memory_list"]
+    },
+    {
+      "id": "r68-16",
+      "lang": "pl",
+      "kind": "r68_probe",
+      "tags": ["probe", "memory_list", "participle"],
+      "query": "pokaż zapisane notatki w pamięci",
+      "expected": ["memory_list"]
+    },
+    {
+      "id": "r68-17",
+      "lang": "en",
+      "kind": "r68_probe",
+      "tags": ["probe", "workflow_list", "participle"],
+      "query": "list the multi-step workflows that are saved",
+      "expected": ["workflow_list"]
+    },
+    {
+      "id": "r68-18",
+      "lang": "de",
+      "kind": "r68_probe",
+      "tags": ["probe", "git_status"],
+      "query": "prüfe, ob im repository nicht bestätigte änderungen sind",
+      "expected": ["git_status"]
+    },
+    {
+      "id": "r68-19",
+      "lang": "es",
+      "kind": "r68_probe",
+      "tags": ["probe", "git_status"],
+      "query": "comprueba si el repositorio tiene cambios sin confirmar",
+      "expected": ["git_status"]
+    },
+    {
+      "id": "r68-20",
+      "lang": "pl",
+      "kind": "r68_probe",
+      "tags": ["probe", "git_status"],
+      "query": "sprawdź, czy w repozytorium są niezatwierdzone zmiany",
+      "expected": ["git_status"]
+    },
+    {
+      "id": "r68-21",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "git_status"],
+      "query": "перевір, чи є в репозиторії незакомічені зміни",
+      "expected": ["git_status"]
+    },
+    {
+      "id": "r68-22",
+      "lang": "fr",
+      "kind": "r68_probe",
+      "tags": ["probe", "git_status"],
+      "query": "vérifie si le dépôt contient des modifications non validées",
+      "expected": ["git_status"]
+    },
+    {
+      "id": "r68-23",
+      "lang": "de",
+      "kind": "r68_probe",
+      "tags": ["probe", "usage_report", "separable"],
+      "query": "fasse die werkzeugaufrufe und token diese woche zusammen",
+      "expected": ["usage_report"]
+    },
+    {
+      "id": "r68-24",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "usage_report"],
+      "query": "підсумуй скільки токенів та викликів інструментів ми використали",
+      "expected": ["usage_report"]
+    },
+    {
+      "id": "r68-25",
+      "lang": "pl",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_add", "shared_plan"],
+      "query": "dodaj zadanie do wspólnej listy zadań na piątek",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r68-26",
+      "lang": "es",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_add", "shared_plan"],
+      "query": "añade una tarea al plan compartido para el viernes",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r68-27",
+      "lang": "uk",
+      "kind": "r68_probe",
+      "tags": ["probe", "task_add", "shared_plan"],
+      "query": "додай завдання до спільного плану на завтра",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r68-28",
+      "lang": "fr",
+      "kind": "r68_probe",
+      "tags": ["probe", "usage_report", "summarize"],
+      "query": "résume le nombre de tokens et d'appels d'outils utilisés",
+      "expected": ["usage_report"]
+    }
+  ]
+}

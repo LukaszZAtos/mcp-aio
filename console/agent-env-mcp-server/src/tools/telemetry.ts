@@ -6,9 +6,11 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type TokenBudgetSnapshot } from '../lib/token-budget.js'
+import type { FeedbackStore } from '../store/feedback.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { TraceStore } from '../store/traces.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 
 export type TraceContext = AgentContext
 
@@ -116,6 +118,9 @@ export function registerTraceTools(
   handovers?: HandoverStore,
   config?: Config,
   skillGate?: SkillGateService,
+  usageLearning?: UsageLearningStore,
+  catalogTools?: () => string[],
+  feedback?: FeedbackStore,
 ): void {
   server.registerTool(
     'trace_record',
@@ -248,6 +253,36 @@ export function registerTraceTools(
           topTools: analysis.tools.slice(0, 10),
           insights: analysis.insights,
           tokenBudget,
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+
+  server.registerTool(
+    'usage_learning_report',
+    {
+      title: 'Show where tokens are wasted and what the server learned',
+      description:
+        'Read-only report from local usage learning in AGENT_ENV_HOME: the most expensive tools by result tokens, tool_search queries with zero hits, tools never called, per-tool calls/errors/average result tokens/last use, search outcomes, top tool transitions with hint follow stats, estimated steps saved, failed calls (unknown tool, validation, missing field, wrong type) by tool and kind with top pairs and one English example, ranking weight and pinned tools. No data leaves this machine; AGENT_ENV_USAGE_LEARNING=0 turns learning off.',
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(50).optional().default(10),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (!usageLearning) {
+          return fail('Usage learning is not available in this server instance.')
+        }
+        const report = usageLearning.report({
+          limit: args.limit,
+          catalogTools: catalogTools ? catalogTools() : undefined,
+        })
+        return okJson({
+          ...report,
+          feedback: feedback ? await feedback.summary() : null,
         })
       } catch (error) {
         return fail(describeError(error))

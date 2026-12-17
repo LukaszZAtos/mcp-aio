@@ -55,9 +55,9 @@ function proficiencyTextColor(level: SkillProficiencyLevel): string {
 function proficiencyLabel(level: SkillProficiencyLevel): string {
   switch (level) {
     case 'expert':
-      return 'Ekspert'
+      return __t('ekspert-sacnlf')
     case 'competent':
-      return 'Kompetentny'
+      return __t('kompetentny-elfuwp')
     case 'training':
       return __t('w-trakcie-qw0onb')
     default:
@@ -341,7 +341,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
           </span>
         </div>
         <div className="pt-2 sm:pt-0 sm:px-3">
-          <span className="text-xs text-muted-ink block">Zrealizowane Auto-Szkolenia</span>
+          <span className="text-xs text-muted-ink block">{__t('zrealizowane-auto-szkolenia-kxaw9s')}</span>
           <span className="text-lg font-bold font-mono tabular-nums text-ok">
             {report?.summary.completedTrainingsCount ?? 0} {__t('sesji-5mecpv')}{' '}</span>
           <span className="text-xs text-muted-ink block">
@@ -582,7 +582,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-accent hover:bg-accent text-on-accent cursor-pointer disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                         >
                           <GraduationCap className="w-3.5 h-3.5" />
-                          <span>{isBusy ? __t('trenowanie-v55j73') : 'Auto-Assign Training'}</span>
+                          <span>{isBusy ? __t('trenowanie-v55j73') : __t('auto-assign-training-fgtp5i')}</span>
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-ok whitespace-nowrap">
@@ -762,7 +762,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                     {trainingBusyKey === `${inspectedAgent.agentId}:${inspectedSkill.slug}`
                       ? __t('uruchamianie-sesji-treningowej-jv06pa')
                       : (inspectedProficiency?.proficiencyScore ?? 0) < 85
-                        ? `Auto-Assign Training (${inspectedProficiency?.proficiencyScore ?? 0}% → 92%)`
+                        ? __t('auto-assign-training-0-92-ixhwe2', { 0: inspectedProficiency?.proficiencyScore ?? 0 })
                         : __t('doszkol-agenta-re-train-skill-ibwi8b')}
                   </span>
                 </button>
@@ -810,8 +810,8 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
               <thead className="bg-raised text-muted-ink font-semibold border-b border-line">
                 <tr>
                   <th className="px-3 py-2">{__t('czas-xlq0t4')}</th>
-                  <th className="px-3 py-2">Agent</th>
-                  <th className="px-3 py-2">Przeszkolony Skill</th>
+                  <th className="px-3 py-2">{__t('agent-w5o8jq')}</th>
+                  <th className="px-3 py-2">{__t('przeszkolony-skill-h9hy14')}</th>
                   <th className="px-3 py-2">{__t('rozszerzone-grupy-mcp-3bjnx3')}</th>
                   <th className="px-3 py-2 text-right">{__t('przyrost-bieglosci-gduygx')}</th>
                 </tr>

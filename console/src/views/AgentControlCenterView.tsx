@@ -389,11 +389,11 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
     await runGuarded(`toggle-${agent.id}`, async () => {
       const res = await apiRequest<{ agent: AgentRecord }>(`/api/agents/${agent.id}/${action}`, {
         method: 'POST',
-        body: action === 'disable' ? { reason: 'Disabled from the Agent Control Center.' } : {},
+        body: action === 'disable' ? { reason: __t('disabled-from-the-agent-control-center-ckulp5') } : {},
       })
       setSelectedId(res.agent.id)
       await load()
-      setNotice(`${res.agent.name} is now ${res.agent.status}.`)
+      setNotice(__t('0-is-now-1-ewznl2', { 0: res.agent.name, 1: res.agent.status }))
     }, () => void toggleAgent(agent))
   }
 
@@ -412,7 +412,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
     await runGuarded(`revoke-${agent.id}`, async () => {
       await apiRequest(`/api/agents/${agent.id}/token/revoke`, { method: 'POST', body: {} })
       await load()
-      setNotice(`Token of ${agent.name} is revoked.`)
+      setNotice(__t('token-of-0-is-revoked-3rlkqh', { 0: agent.name }))
     }, () => void revokeToken(agent))
   }
 
@@ -487,7 +487,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
             </div>
             <p className="max-w-3xl text-body text-ph-dim">{AGENT_TEXT.subtitle}</p>
             <p className="font-mono text-micro tabular-nums text-ph-dim">
-              {data ? `${data.totals.agents} agent(s) · ${data.totals.openCommands} open command(s)` : '—'}
+              {data ? __t('0-agent-s-1-open-command-l6sagp', { 0: data.totals.agents, 1: data.totals.openCommands }) : '—'}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -756,7 +756,7 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
         </section>
       ) : (
         <>
-          <section aria-label="Fleet totals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <section aria-label={__t('fleet-totals-fq7dfm')} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <FleetTile
               label={AGENT_TEXT.tiles.agents}
               value={String(data?.totals.enabled ?? 0)}
@@ -773,12 +773,12 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
             <FleetTile
               label={AGENT_TEXT.tiles.openCommands}
               value={String(data?.totals.openCommands ?? 0)}
-              detail="queued, sent or acknowledged"
+              detail={__t('queued-sent-or-acknowledged-evq8a5')}
               tone={(data?.totals.openCommands ?? 0) > 0 ? 'warning' : 'default'}
             />
           </section>
 
-          <section aria-label="Fleet charts" className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
+          <section aria-label={__t('fleet-charts-6xl51s')} className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-4">
             <div className="border-2 border-ph-faint bg-glass p-4">
               <h3 className="text-lead uppercase tracking-wide text-ink">{AGENT_TEXT.charts.calls}</h3>
               <div className="mt-3 space-y-3">
@@ -1079,24 +1079,24 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                     <p className="font-mono text-lead tabular-nums">{selected.stats.errors}</p>
                   </div>
                   <div>
-                    <p className="text-ph-dim">Tokens</p>
+                    <p className="text-ph-dim">{__t('costs.table.tokens')}</p>
                     <p className="font-mono text-lead tabular-nums">{selected.stats.tokens}</p>
                   </div>
                   <div>
-                    <p className="text-ph-dim">Median latency</p>
+                    <p className="text-ph-dim">{__t('median-latency-tgmort')}</p>
                     <p className="font-mono text-lead tabular-nums">
                       {selected.stats.medianLatencyMs === null ? '—' : `${selected.stats.medianLatencyMs} ms`}
                     </p>
                   </div>
                 </div>
                 <div className="mt-3">
-                  <p className="text-micro text-ph-dim">Last task</p>
+                  <p className="text-micro text-ph-dim">{__t('last-task-r87b62')}</p>
                   <p className="truncate text-body" title={selected.stats.lastTask ?? undefined}>
                     {selected.stats.lastTask ?? '—'}
                   </p>
                 </div>
                 <div className="mt-3">
-                  <p className="text-micro text-ph-dim">Top tools</p>
+                  <p className="text-micro text-ph-dim">{__t('top-tools-qwrz47')}</p>
                   {selected.stats.topTools.length === 0 ? (
                     <p className="text-micro text-ph-dim">—</p>
                   ) : (
@@ -1210,8 +1210,8 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                             <span className="ml-auto font-mono text-ph-dim">{formatTimestamp(command.createdAt)}</span>
                           </div>
                           <p className="mt-1 break-words">{command.text}</p>
-                          {command.resultSummary && <p className="mt-1 text-ph-dim">Result: {command.resultSummary}</p>}
-                          {command.error && <p className="mt-1 text-danger">Error: {command.error}</p>}
+                          {command.resultSummary && <p className="mt-1 text-ph-dim">{__t('rezultat-yewrga')}{' '}{command.resultSummary}</p>}
+                          {command.error && <p className="mt-1 text-danger">{__t('error-e4prip')}{' '}{command.error}</p>}
                         </li>
                       ))}
                     </ul>
@@ -1351,10 +1351,10 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                         <caption className="sr-only">{AGENT_TEXT.swarms.board}</caption>
                         <thead>
                           <tr className="border-b border-ph-faint text-ph-dim">
-                            <th scope="col" className="py-1 pr-2 font-normal">Agent</th>
+                            <th scope="col" className="py-1 pr-2 font-normal">{__t('agent-w5o8jq')}</th>
                             <th scope="col" className="py-1 pr-2 font-normal">{__t('status-03pd73')}</th>
-                            <th scope="col" className="py-1 pr-2 font-normal">Result</th>
-                            <th scope="col" className="py-1 font-normal">Finished</th>
+                            <th scope="col" className="py-1 pr-2 font-normal">{__t('audit.table.result')}</th>
+                            <th scope="col" className="py-1 font-normal">{__t('ukonczone-moajq9')}</th>
                           </tr>
                         </thead>
                         <tbody>

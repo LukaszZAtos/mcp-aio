@@ -711,7 +711,7 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
                       className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-danger hover:bg-danger text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                     >
                       <Square className="w-3.5 h-3.5" />
-                      {activeSession.status === 'cancelling' ? 'Zatrzymywanie (cancelling)…' : __t('anuluj-wspolprace-k6gaew')}
+                      {activeSession.status === 'cancelling' ? __t('zatrzymywanie-cancelling-xbo4t6') : __t('anuluj-wspolprace-k6gaew')}
                     </button>
                   )}
                 </div>

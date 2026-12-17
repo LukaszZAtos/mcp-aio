@@ -525,7 +525,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="maxSteps po"
+                  aria-label={__t('maxsteps-po-geb4fx')}
                   type="number"
                   value={formAfterMaxSteps}
                   onChange={(e) => setFormAfterMaxSteps(Number(e.target.value))}
@@ -569,7 +569,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 />
                 <span>→</span>
                 <input
-                  aria-label="Timeout ms po"
+                  aria-label={__t('timeout-ms-po-gphvch')}
                   type="number"
                   value={formAfterDuration}
                   onChange={(e) => setFormAfterDuration(Number(e.target.value))}
@@ -984,7 +984,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                       onClick={() => onNavigate('workspace', selectedCheckpoint.snapshotId!)}
                       className="px-2.5 py-1 text-xs font-mono rounded border border-line hover:bg-raised cursor-pointer"
                     >
-                      Snapshot: {selectedCheckpoint.snapshotId}
+                      {__t('snapshot-fg5fp1')}{' '}{selectedCheckpoint.snapshotId}
                     </button>
                   )}
                 </div>

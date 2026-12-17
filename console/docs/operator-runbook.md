@@ -2438,35 +2438,88 @@ a wyczyszczenie pola przywraca pełną listę. API:
 `GET /api/traces?traceId=<32 hex>` zwraca tylko wpisy tego śladu (scope
 `traces:read`). Copy jest w PL/EN/DE.
 
-### OpenTelemetry (R8d)
+### OpenTelemetry: konwencje MCP, atrybuty i metryki (R8d, R112)
 
 Eksport OTLP/HTTP JSON jest opcjonalny i wbudowany w
 `console/agent-env-mcp-server/src/lib/otel.ts`. Nie wymaga SDK ani nowej
-zależności: span jest budowany z tego samego zdarzenia, które trafia do
-`TraceStore`, i wysyłany przez `fetch`.
+zależności: span i metryka są budowane z tego samego zdarzenia, które trafia do
+`TraceStore`, i wysyłane przez `fetch` na dwa adresy wyliczone z jednego
+ustawienia endpointu.
 
-Włącznik i konfiguracja:
+Włącznik i konfiguracja (bez nowych zmiennych w R112):
 
 - `AGENT_ENV_OTEL=1` — włącza eksport (domyślnie wyłączony: brak `fetch`, brak
   timera i zero narzutu na wywołanie),
 - `AGENT_ENV_OTEL_ENDPOINT` — endpoint kolektora OTLP/HTTP, domyślnie
-  `http://127.0.0.1:4318/v1/traces`; można podać pełny adres `/v1/traces` albo
-  bazę, wtedy serwer dopisze `/v1/traces`,
+  `http://127.0.0.1:4318/v1/traces`; baza dostaje `/v1/traces` i `/v1/metrics`,
+  a pełny adres `/v1/traces` jest zamieniany na `/v1/metrics` (i odwrotnie),
 - `AGENT_ENV_OTEL_SERVICE_NAME` — nazwa usługi w `service.name`, domyślnie
   `mcp-aio`,
 - `AGENT_ENV_OTEL_TIMEOUT_MS` — limit czasu pojedynczego eksportu, domyślnie
   1000 ms.
 
-Każde wywołanie narzędzia, po zapisie zdarzenia w `TraceStore`, wysyła jeden
-span OTLP: nazwa `tools/call <nazwa narzędzia>`, czas startu i końca, status
-(`ok`/`error` -> OTLP code `1`/`2`), liczba bajtów wyniku
-(`mcp.tool.output_bytes`) oraz atrybuty `tool.name`, `mcp.tool.name`,
-`mcp.tool.status`, `mcp.tool.duration_ms`, `mcp.session_id`, `mcp.agent` (przy
-błędzie także `mcp.tool.error`). `traceId` spana jest tym samym identyfikatorem
-32 hex, który ma zdarzenie w `TraceStore` (`trace_query` / `trace_analyze`), więc
-span i ślad w konsoli można połączyć po `traceId`. Błąd eksportu (np. brak
-kolektora) trafia jako jedno ostrzeżenie na stderr i nie psuje wywołania
-narzędzia. Przy wyłączonym eksporcie `TraceStore` i logi działają bez zmian.
+#### Propagacja kontekstu W3C z `_meta`
+
+Klient może przysłać w `_meta` nagłówki `traceparent` i `tracestate` (SEP-414).
+Serwer waliduje je jak w sekcji 34: wersja `00`, długość 55, 32-hex `trace-id`
+i 16-hex `span-id` (lowercase, niezerowe), `tracestate` do 512 znaków
+drukowalnych ASCII. Poprawny `traceparent` daje span z:
+
+- `traceId` rodzica (ten sam co w logach, `TraceStore` i konsoli),
+- `parentSpanId` z nagłówka (span serwera jest dzieckiem wywołania klienta),
+- własnym, losowym `spanId` 16 hex,
+- `traceState` z nagłówka `tracestate` (gdy poprawny).
+
+Brak nagłówka oznacza nowy `traceId` 32 hex i brak `parentSpanId`. Błędny
+`traceparent` (zła długość, niehex, zera, wersja inna niż `00`, w tym `ff`) lub
+błędny `tracestate` jest ignorowany z ostrzeżeniem na stderr: wywołanie działa,
+a serwer generuje własny kontekst. `baggage` nie jest eksportowane do OTel.
+
+#### Span: standardowe atrybuty i mapowanie R8d
+
+Każde wywołanie narzędzia wysyła po zapisie w `TraceStore` jeden span OTLP na
+`/v1/traces`: nazwa `tools/call <nazwa narzędzia>`, kind `SERVER` (2), start i
+koniec, status OTLP `1` (`ok`) lub `2` (`error`), bez `status.message`.
+
+| Atrybut semconv MCP (R112) | Wartość | Odpowiednik R8d |
+| --- | --- | --- |
+| `mcp.method.name` | `tools/call` | — (nowy) |
+| `gen_ai.operation.name` | `execute_tool` | — (nowy) |
+| `gen_ai.tool.name` | nazwa narzędzia | `tool.name`, `mcp.tool.name` |
+| `mcp.session.id` | id sesji | `mcp.session_id` |
+| `rpc.status_code` | `OK` albo `-32603` | `mcp.tool.status` (`ok`/`error`) |
+| `rpc.response.status_code` | jak wyżej | jak wyżej |
+| `error.type` | `tool_error` tylko przy błędzie | `mcp.tool.error` = `tool_error` |
+
+Dotychczasowe atrybuty R8d zostają obok dla istniejących dashboardów:
+`tool.name`, `mcp.tool.name`, `mcp.tool.status`, `mcp.tool.duration_ms`,
+`mcp.tool.output_bytes`, `mcp.tool.output_chars` (gdy znane), `mcp.session_id`,
+`mcp.agent`, a przy błędzie `mcp.tool.error` z wartością `tool_error`. Lokalny
+`TraceStore` zapisuje tylko `ok`/`error`, więc mapowanie statusu RPC to `OK`
+dla `ok` i `-32603` dla `error`; `error.type` niesie klasę błędu narzędzia
+(`tool_error`), bez kodu JSON-RPC klienta.
+
+#### Metryki: `mcp.server.operation.duration`
+
+Po tym samym wywołaniu serwer wysyła drugi POST na `/v1/metrics` z histogramem
+`mcp.server.operation.duration` (jednostka `s`,
+`aggregationTemporality: 2` = CUMULATIVE, granice kubełków
+`[0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300]`).
+Wymiary punktu danych to te same wymiary co u spana, bez identyfikatora sesji:
+`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`,
+`rpc.status_code`, `rpc.response.status_code` oraz `error.type` tylko dla
+błędów. `count` to liczba wywołań, `sum` i kubełki to czas trwania, a punkty z
+`error.type` to błędy. Nie ma osobnych counterów ani nowej konfiguracji
+eksportu.
+
+#### Bezpieczeństwo i awarie
+
+Atrybuty zawierają wyłącznie nazwy, rozmiar wyniku, status i czasy. Argumenty
+narzędzia, treść wyniku, komunikaty błędów, URL-e, nagłówki i sekrety nigdy nie
+trafiają do spana ani metryki; `mcp.tool.error` to tylko `tool_error`. Błąd
+eksportu (np. brak kolektora) trafia jako jedno ostrzeżenie na stderr i nie psuje
+wywołania narzędzia. Przy wyłączonym eksporcie `TraceStore` i logi działają bez
+zmian, a żaden `fetch` nie jest wykonywany.
 
 Przykład z lokalnym kolektorem OTLP/HTTP:
 
@@ -2700,7 +2753,7 @@ Trasy siedzą w `console/server.ts` przed `app.all('/mcp', ...)`:
 | Ścieżka | Kod | Treść |
 | --- | --- | --- |
 | `/.well-known/oauth-protected-resource` | 200 | `resource` (`<base>/mcp`), `resource_name`, `authorization_servers` (`[<base>]`), `bearer_methods_supported` (`["header"]`), `scopes_supported` (`mcp:call`, `mcp:write`, `admin`), `oauth_supported` (`true`), `authentication`, `token_source` |
-| `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `registration_endpoint` (`<base>/oauth/register`), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
+| `/.well-known/oauth-authorization-server` | 200 | `issuer`, `authorization_endpoint` (`<base>/authorize`), `token_endpoint` (`<base>/token`), `registration_endpoint` (`<base>/oauth/register`), `client_id_metadata_document_supported` (`true` domyślnie, `false` po wyłączeniu CIMD), `scopes_supported`, `response_types_supported` (`["code"]`), `grant_types_supported` (`["authorization_code"]`), `code_challenge_methods_supported` (`["S256"]`), `token_endpoint_auth_methods_supported` (`["none"]`), `oauth_supported` (`true`) |
 | `/.well-known/mcp-server` | 200 | `name`, `version`, `transport`, `endpoint`, `auth` |
 | `/.well-known/mcp-registry-auth` | 200 | `serverName`, `version` |
 | inne `/.well-known/*` | 404 | `{"error":"not_found"}` |
@@ -2719,12 +2772,24 @@ Serwer OAuth 2.1 działa w konsoli (`console/src/server/oauth.ts`, trasy w `cons
 
 1. Klient czyta `/.well-known/oauth-protected-resource` (`resource`: `<base>/mcp`, `authorization_servers`: `[<base>]`) i `/.well-known/oauth-authorization-server` (prawdziwe `authorization_endpoint`, `token_endpoint`, `registration_endpoint`, `scopes_supported`, `S256`, `authorization_code`, `code`).
 2. `POST /oauth/register` (RFC 7591): klient publiczny bez `client_secret`, 1–5 adresów `redirect_uris` z dokładnym dopasowaniem; dozwolone są tylko `https://` albo `http://` na loopback (`localhost`, `127.0.0.1`, `[::1]`), bez fragmentów i wieloznaczników. Rejestracja ma limit `AGENT_ENV_OAUTH_MAX_CLIENTS` (domyślnie 50) i limit 10 rejestracji na 15 minut z jednego IP; klienci są w pliku `oauth-clients.json` w katalogu `AGENT_ENV_HOME` (zapis atomowy z blokadą). Po osiągnięciu limitu odpowiedź to 429 `too_many_clients`.
-3. `GET /authorize` wymaga `response_type=code`, znanego `client_id`, `redirect_uri` dokładnie z listy klienta, `state` (1–512 bezpiecznych znaków), `code_challenge` oraz `code_challenge_method=S256`. `resource`, jeśli podany, musi być równe `<base>/mcp`; inne wartości dają `invalid_target`. Błędny `client_id` albo `redirect_uri` kończy się stroną 400 i nigdy nie przekierowuje (brak otwartego przekierowania).
+3. `GET /authorize` wymaga `response_type=code`, znanego `client_id`, `redirect_uri` dokładnie z listy klienta, `state` (1–512 bezpiecznych znaków), `code_challenge` oraz `code_challenge_method=S256`. `resource`, jeśli podany, musi być równe `<base>/mcp`; inne wartości dają `invalid_target`. Błędny `client_id` albo `redirect_uri` kończy się odpowiedzią 400 i nigdy nie przekierowuje (brak otwartego przekierowania); dla klienta z `client_id` będącym adresem URL to JSON `{"error":"invalid_client"}` albo `{"error":"invalid_request"}` bez szczegółów.
 4. Konsola pokazuje stronę logowania operatora (hasło konsoli albo token z `admin`), a po zalogowaniu stronę zgody: kto jest zalogowany, nazwa i `client_id` klienta, `redirect_uri`, `resource` oraz lista żądanych zakresów z opisem. Operator klika **Approve** albo **Deny**. Zakres `admin` wymaga osobnego checkboxa „I understand…” i bez niego zgoda jest odrzucana — `admin` nigdy nie jest dodawany po cichu. Odmowa wraca do klienta z `error=access_denied` i oryginalnym `state`. Sesja zgody to ciasteczko `HttpOnly`, `SameSite=Lax`, `Secure` pod HTTPS, związane z konkretnym żądaniem autoryzacji.
 5. Zgoda tworzy kod `code_...` ważny 60 sekund i jednorazowy, przekierowuje na zarejestrowany `redirect_uri` z `code` i `state`.
 6. `POST /token` (form-urlencoded) przyjmuje `grant_type=authorization_code`, `code`, `redirect_uri` (musi być ten sam co w kodzie), `client_id` i `code_verifier`. Serwer sprawdza S256, zużywa kod przy pierwszej próbie (także przy błędnym `code_verifier`) i zwraca `access_token` (`aenv_...`), `token_type: "Bearer"`, `scope` i ewentualne `expires_in`; nagłówki mają `Cache-Control: no-store`. Brak `client_secret` w kliencie publicznym. Token to zwykły rekord `TokenStore` z etykietą `oauth:<nazwa klienta>` i tylko zatwierdzonymi zakresami, więc widnieje w konsoli, podlega tym samym limitom i można go unieważnić przez `DELETE /api/tokens/:id`.
 
 **Limity prób i trwały stan:** `/authorize`, `/oauth/login`, `/oauth/consent` i `/token` mają własne limity (60 żądań na 5 minut dla `/authorize`, `/oauth/consent`, `/token`; 20 na 5 minut dla `/oauth/login`; 10 rejestracji na 15 minut dla `/oauth/register`); po przekroczeniu odpowiedź to 429 z `Retry-After`. Oczekujące zgody, kody autoryzacji, sesje logowania operatora i liczniki limitów są w pliku `oauth-state.json` w katalogu `AGENT_ENV_HOME`, obok `oauth-clients.json`. Każda zmiana idzie przez jedną blokadę plikową (`withLock`), zapis jest atomowy (`writeFileAtomic`, tryb `0600`), a kody i tokeny sesji są przechowywane wyłącznie jako skróty SHA-256. TTL: zgoda 10 minut, kod 60 sekund, sesja operatora 15 minut (ciastko ma `Max-Age=900`), okna limitów 5 albo 15 minut. Wygasłe wpisy są czyszczone przy każdym odczycie i zapisie; kategorie mają limity 200 zgód, 500 kodów, 200 sesji i 2000 liczników, a cały plik jest przycinany poniżej 1 MB przez usuwanie najstarszych wpisów. Restart procesu nie przerywa logowania: nowy proces na tym samym katalogu kończy zgodę i wymianę kodu. Druga replika na tym samym katalogu widzi ten sam pending, tę samą sesję i ten sam kod; kod jest usuwany w blokadzie przed weryfikacją PKCE, więc gdy dwie repliki odbiorą go w tej samej chwili, tylko jedna dostanie 200, a druga 400 `invalid_grant`. Test `console/tests/oauth-discovery.test.ts` zabija proces po logowaniu i po zgodzie (trzy procesy na jednym katalogu), uruchamia dwie repliki i ściga się o jeden kod, a osobno sprawdza TTL, czyszczenie, tryb pliku i limit 1 MB na podstawionym zegarze. Ograniczenie: blokada jest lokalną blokadą systemu plików (`open` z `O_EXCL`); repliki muszą współdzielić katalog `AGENT_ENV_HOME` na jednym hoście albo na systemie plików, który poprawnie obsługuje taką blokadę. Osobne hosty bez współdzielonego katalogu wymagają zewnętrznego magazynu stanu. Tokeny w logach są maskowane przez istniejące funkcje redakcji; endpoint `/token` zwraca świeży token tylko w odpowiedzi.
+
+**CIMD obok DCR (R108):** `client_id` może być adresem HTTPS z niepustą ścieżką (bez danych logowania, query, fragmentu i segmentów `.`/`..`); wtedy serwer pobiera dokument JSON z tego adresu (bez DCR, bez zapisu w `oauth-clients.json`). Dokument musi mieć `Content-Type` JSON, co najwyżej 5 KiB i status 200; `client_id` w dokumencie musi być identyczny z adresem, `client_name` jest wymagane, `redirect_uris` ma 1–10 bezpiecznych adresów (HTTPS albo HTTP loopback), `grant_types` może zawierać tylko `authorization_code`, `response_types` tylko `code`, a `token_endpoint_auth_method` i `token_endpoint_auth_methods_supported` tylko `none`; `client_secret` jest odrzucany. Pobranie idzie wyłącznie po HTTPS, bez podążania za przekierowaniami (3xx to błąd), z przypiętym adresem DNS po sprawdzeniu, że żaden wynik nie jest prywatny, loopback, link-local ani metadata (blokada m.in. `localhost`, `*.local`, `169.254.169.254`, `fd00:ec2::254`), z timeoutem i limitem rozmiaru. Dokumenty są cache'owane w pamięci procesu według adresu `client_id` (TTL 5 minut, maks. 100 wpisów, LRU). Błędy pobrania lub walidacji zwracają 400 `invalid_client` (albo `invalid_request` dla niezgodnego `redirect_uri`) bez adresów i powodów w treści; zgoda, strona logowania i wymiana tokenu działają tak samo jak dla DCR. DCR (`POST /oauth/register`) zostaje jako fallback. Metadane `/.well-known/oauth-authorization-server` ogłaszają `client_id_metadata_document_supported` (`true` domyślnie; `AGENT_ENV_OAUTH_CIMD_ENABLED=0` wyłącza CIMD i daje `false`, a DCR nadal działa).
+
+| Zmienna CIMD | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `AGENT_ENV_OAUTH_CIMD_ENABLED` | `1` | Wyłącznik CIMD: `0`/`false`/`off` wyłącza pobieranie dokumentów i ustawia `client_id_metadata_document_supported: false`; DCR zostaje. |
+| `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` | `0` | Tylko do testów: pozwala pobierać dokument po `http://` (produkcja wymaga HTTPS). |
+| `AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE` | `0` | Tylko do testów: pozwala łączyć się z loopback i siecią prywatną; blokada metadanych chmury i przekierowań zostaje. |
+| `AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS` | `3000` | Limit czasu jednego pobrania dokumentu w ms. |
+| `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | `5120` | Maksymalny rozmiar dokumentu w bajtach. |
+| `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | Jak długo wpis w pamięci jest ważny (ms). |
+| `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | `100` | Maksymalna liczba klientów CIMD w cache (LRU). |
 
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 

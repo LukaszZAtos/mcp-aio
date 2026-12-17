@@ -264,7 +264,7 @@ async function main(): Promise<void> {
     roleRule:
       'Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked "na granicy" and appears as a warning, not a failure.',
     disclosure:
-      'Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.',
+      'Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table). control12 was frozen before its first run in R84; its 30 first-run error classes were fixed with general changes in a separate after-fix round and control12 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control12.* and the quality table).',
     combined: {
       queries: combined.total,
       top1: combined.top1,

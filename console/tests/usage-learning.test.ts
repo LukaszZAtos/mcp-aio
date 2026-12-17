@@ -1,0 +1,779 @@
+/**
+ * R54 usage learning suite: local counters, search outcome tracking, decay,
+ * TTL, byte cap, off switch, ranking bonus, gateway auto-pinning, the
+ * read-only usage_learning_report tool and GET /api/usage-learning.
+ *
+ * Run from console/:
+ *   npx tsx tests/usage-learning.test.ts
+ */
+import assert from 'node:assert/strict'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { UsageLearningStore, type UsageLearningSettings } from '../agent-env-mcp-server/src/store/usage-learning.js'
+import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
+import { searchToolCatalog, usageQueryClass, type SearchableTool } from '../agent-env-mcp-server/src/tools/tool-search.js'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MODERN = '2026-07-28'
+
+function homeConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: consoleRoot,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    usageLearning: true,
+    usageRanking: true,
+    usageLearningFile: join(home, 'usage-learning.json'),
+  }
+}
+
+function baseSettings(overrides: Partial<UsageLearningSettings> = {}): UsageLearningSettings {
+  return {
+    enabled: true,
+    ranking: true,
+    rankingWeight: 4,
+    decayHalfLifeMs: 7 * 24 * 3600_000,
+    ttlMs: 30 * 24 * 3600_000,
+    maxBytes: 262_144,
+    pinLimit: 5,
+    ...overrides,
+  }
+}
+
+function payloadOf(contentType: string, text: string): Record<string, unknown> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+async function testStore(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-store-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const store = new UsageLearningStore(join(dir, 'usage-learning.json'), baseSettings(), { now: () => now })
+  await store.init()
+  const cls = usageQueryClass('save a memory note')
+
+  // Outcomes: top-1, top-3, later, none.
+  store.recordSearch({ query: 'save a memory note', classKey: cls, matches: ['memory_set', 'memory_get', 'memory_search'] })
+  store.recordToolCall({ tool: 'memory_set', resultTokens: 120 })
+  assert.equal(store.report().totals.top1, 1, 'chosen top-1 result must be recorded as top1')
+  store.recordSearch({ query: 'save a memory note', classKey: cls, matches: ['memory_set', 'memory_get', 'memory_search'] })
+  store.recordToolCall({ tool: 'memory_get', resultTokens: 30 })
+  assert.equal(store.report().totals.top3, 1, 'chosen second result must be recorded as top3')
+  store.recordSearch({ query: 'save a memory note', classKey: cls, matches: ['memory_set', 'memory_get', 'memory_search'] })
+  store.recordToolCall({ tool: 'memory_delete', resultTokens: 10 })
+  assert.equal(store.report().totals.none, 1, 'unrelated call must close the search as none')
+  // A new search supersedes an unresolved earlier one.
+  store.recordSearch({ query: 'remember a note', classKey: cls, matches: ['memory_set', 'memory_get', 'memory_search'] })
+  store.recordSearch({ query: 'remember a note', classKey: cls, matches: ['memory_set', 'memory_get'] })
+  store.recordToolCall({ tool: 'memory_get', resultTokens: 20 })
+  assert.equal(store.report().totals.none, 2, 'superseded search must close as none')
+  // Tool stats.
+  const usage = store.report().usage.find((item) => item.tool === 'memory_set')
+  assert.ok(usage && usage.calls === 1 && usage.resultTokens === 120 && usage.lastUsed, 'per-tool counters must be stored')
+  assert.equal(usage?.avgResultTokens, 120)
+
+  // Ranking: picked tool gets a bonus, rejected rival gets a penalty.
+  const provider = store.rankingProvider({ pin: true })
+  assert.ok(provider, 'ranking provider must exist when enabled')
+  const boostGet = provider!.boost('memory_get', cls)
+  const boostSet = provider!.boost('memory_set', cls)
+  assert.ok(boostGet > 0, `picked tool must have a positive boost, got ${boostGet}`)
+  assert.ok(boostSet < 0, `rejected tool must have a negative boost, got ${boostSet}`)
+  assert.ok(provider!.pinned.includes('memory_get'), 'most used tool must be pinned')
+
+  // Decay: weight halves after one half-life.
+  const weightNow = store.report().usage.find((item) => item.tool === 'memory_set')!.weight
+  now += 7 * 24 * 3600_000
+  const weightLater = store.report().usage.find((item) => item.tool === 'memory_set')!.weight
+  assert.ok(Math.abs(weightLater - weightNow / 2) < 0.05, `weight should halve after one half-life: ${weightNow} -> ${weightLater}`)
+
+  // TTL: after 31 days everything expires.
+  now += 31 * 24 * 3600_000
+  assert.equal(store.report().totals.calls, 0, 'entries past TTL must disappear from the report')
+  assert.equal(store.report().totals.queries, 0)
+
+  // Atomic write and reload.
+  now = Date.parse('2026-12-16T12:00:00.000Z')
+  store.recordSearch({ query: 'list memory notes', classKey: usageQueryClass('list memory notes'), matches: ['memory_list'] })
+  store.recordToolCall({ tool: 'memory_list', resultTokens: 40 })
+  store.recordSearch({ query: 'cos nieznanego w katalogu', classKey: usageQueryClass('cos nieznanego w katalogu'), matches: [] })
+  await store.flush()
+  const file = join(dir, 'usage-learning.json')
+  const raw = await readFile(file, 'utf8')
+  assert.equal(JSON.parse(raw).version, 1, 'file must be valid JSON')
+  const leftovers = (await readdir(dir)).filter((name) => name.startsWith('.tmp-'))
+  assert.deepEqual(leftovers, [], 'atomic write must not leave temp files')
+  const reloaded = new UsageLearningStore(file, baseSettings(), { now: () => now })
+  await reloaded.init()
+  const report = reloaded.report({ catalogTools: ['memory_list', 'memory_get', 'memory_set', 'tool_search'] })
+  assert.ok(report.totals.calls >= 1 && report.totals.queries >= 1, 'reloaded store must keep counters')
+  assert.equal(report.zeroHitQueries.length, 1, 'zero-hit query must be reported')
+  assert.deepEqual(report.neverUsedTools, ['memory_get', 'memory_set'], 'never-used tools exclude used ones and meta tools')
+
+  // Size cap.
+  const capStore = new UsageLearningStore(join(dir, 'capped.json'), baseSettings({ maxBytes: 4096 }), { now: () => now })
+  await capStore.init()
+  for (let i = 0; i < 500; i += 1) {
+    capStore.recordToolCall({ tool: `tool_${i}`, resultTokens: i, isError: i % 7 === 0 })
+  }
+  await capStore.flush()
+  const cappedSize = Buffer.byteLength(await readFile(join(dir, 'capped.json'), 'utf8'), 'utf8')
+  assert.ok(cappedSize <= 4096, `file must stay under the byte cap, got ${cappedSize}`)
+
+  // Off switch.
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  disabled.recordSearch({ query: 'save a memory note', classKey: cls, matches: ['memory_set'] })
+  disabled.recordToolCall({ tool: 'memory_set', resultTokens: 100 })
+  assert.equal(disabled.report().totals.calls, 0, 'disabled store must not count calls')
+  assert.equal(disabled.rankingProvider(), null, 'disabled store must not rank')
+  await disabled.flush()
+  const disabledFiles = (await readdir(dir)).filter((name) => name === 'disabled.json')
+  assert.deepEqual(disabledFiles, [], 'disabled store must not write a file')
+
+  // Ranking off keeps counters but returns no provider.
+  const rankingOff = new UsageLearningStore(join(dir, 'ranking-off.json'), baseSettings({ ranking: false }), { now: () => now })
+  await rankingOff.init()
+  rankingOff.recordToolCall({ tool: 'memory_set', resultTokens: 5 })
+  assert.equal(rankingOff.report().totals.calls, 1, 'ranking off must still count calls')
+  assert.equal(rankingOff.rankingProvider(), null, 'ranking off must not rank')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
+}
+
+async function testFailureLearning(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-failures-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const store = new UsageLearningStore(join(dir, 'failures.json'), baseSettings(), { now: () => now })
+  await store.init()
+  store.recordFailure({ kind: 'unknown_tool', tool: 'memory_st', hinted: true })
+  store.recordFailure({ kind: 'missing_field', tool: 'memory_get', hinted: true })
+  store.recordFailure({ kind: 'wrong_type', tool: 'memory_get', hinted: true })
+  store.recordFailure({ kind: 'missing_field', tool: 'tool_search', queryClass: 'memory', hinted: true })
+  store.recordFailure({ kind: 'unknown_tool', tool: 'weather_report_xyz', hinted: false })
+  const report = store.report()
+  assert.equal(report.failures.total, 5, 'all failures must be counted')
+  assert.equal(report.failures.inTtl, 5, 'fresh failures must be in the TTL window')
+  assert.equal(report.failures.withHint, 4, 'withHint counts only failures that got a correction hint')
+  assert.equal(report.failures.byKind.unknown_tool, 2, 'unknown tool failures must be counted by kind')
+  assert.equal(report.failures.byKind.missing_field, 2, 'missing field failures must be counted by kind')
+  assert.equal(report.failures.byKind.wrong_type, 1, 'wrong type failures must be counted by kind')
+  assert.equal(report.failures.byKind.invalid_arguments, 0, 'generic validation errors must be counted by kind')
+  assert.ok(report.failures.byTool.some((row) => row.tool === 'memory_get' && row.count === 2), 'per-tool counters must be reported')
+  assert.ok(
+    report.failures.pairs.some(
+      (row) => row.kind === 'missing_field' && row.tool === 'tool_search' && row.queryClass === 'memory' && row.count === 1,
+    ),
+    'tool_search failures must carry the keyword class, never the raw query',
+  )
+  assert.ok(report.failures.example && report.failures.example.kind && report.failures.example.description.length > 20, 'top failure needs an English description')
+  const raw = JSON.stringify(store.snapshot())
+  assert.equal(raw.includes('weather report'), false, 'raw user text must not be stored')
+
+  // TTL: pair counters expire, the total stays as an all-time counter.
+  now += 31 * 24 * 3600_000
+  const expired = store.report()
+  assert.equal(expired.failures.total, 5, 'all-time total must stay after the TTL')
+  assert.equal(expired.failures.inTtl, 0, 'in-TTL failures must expire')
+  assert.equal(expired.failures.withHint, 0, 'in-TTL hint count must expire')
+  assert.equal(expired.failures.example, null, 'no example after all rows expire')
+
+  // Off switch and persistence.
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  disabled.recordFailure({ kind: 'unknown_tool', tool: 'memory_st', hinted: true })
+  assert.equal(disabled.report().failures.total, 0, 'disabled store must not count failures')
+
+  now = Date.parse('2026-12-16T12:00:00.000Z')
+  const reloaded = new UsageLearningStore(join(dir, 'failures.json'), baseSettings(), { now: () => now })
+  store.recordFailure({ kind: 'wrong_type', tool: 'memory_set', hinted: true })
+  await store.flush()
+  await reloaded.init()
+  const fromFile = reloaded.report()
+  assert.equal(fromFile.failures.total, 6, 'reloaded store must keep failure totals')
+  assert.equal(fromFile.failures.pairs.some((row) => row.tool === 'memory_set' && row.kind === 'wrong_type'), true, 'reloaded store must keep failure pairs')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS failure counter store: kinds, pairs, tool_search query class, TTL, off switch and reload')
+}
+
+async function testNextStepHints(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-hints-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const store = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
+  await store.init()
+  const step = (tool: string, showHint = true, isError = false, gapMs = 10_000) => {
+    now += gapMs
+    return store.nextStep({ tool, isError, showHint })
+  }
+  const newTask = () => {
+    now += 6 * 60_000
+  }
+
+  // Four observations are not enough for a hint.
+  for (let i = 0; i < 4; i += 1) {
+    newTask()
+    step('alpha')
+    step('beta')
+  }
+  newTask()
+  assert.equal(step('alpha'), null, 'four observations must not produce a hint')
+  step('beta')
+  newTask()
+  const hint = step('alpha')
+  assert.ok(hint, 'five observations with a clear lead must produce a hint')
+  assert.deepEqual(hint!.next_likely, [{ tool: 'beta', p: 1, n: 5 }], 'hint must carry the next tool with share and observations')
+  step('beta')
+  let report = store.report()
+  assert.deepEqual(report.transitions.hint, {
+    enabled: true,
+    minObservations: 5,
+    leadRatio: 1.5,
+    maxGapMs: 300_000,
+    shown: 1,
+    followed: 1,
+    missed: 0,
+    expired: 0,
+    followedRate: 1,
+    estimatedStepsSaved: 1,
+  })
+  const pair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.ok(pair && pair.count >= 6 && pair.share === 1, 'transition pair must be reported')
+
+  // Errors break the pair; a gap over 5 minutes starts a new task.
+  newTask()
+  step('alpha')
+  step('beta', true, true)
+  step('gamma')
+  report = store.report()
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'), false, 'an error breaks the pair')
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'beta' && item.to === 'gamma'), false, 'an error clears the previous tool')
+  step('alpha')
+  now += 6 * 60_000
+  step('gamma')
+  report = store.report()
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'), false, 'a gap over the task limit breaks the pair')
+  assert.equal(store.nextStep({ tool: 'tool_search', isError: false, showHint: true }), null, 'gateway meta tools are skipped')
+  assert.equal(store.report().transitions.pairs.some((item) => item.from === 'tool_search'), false)
+
+  // Clear lead over the second candidate.
+  const leadStore = new UsageLearningStore(join(dir, 'lead.json'), settings, { now: () => now })
+  await leadStore.init()
+  const leadStep = (tool: string) => {
+    now += 10_000
+    return leadStore.nextStep({ tool, isError: false, showHint: true })
+  }
+  const leadTask = () => {
+    now += 6 * 60_000
+  }
+  for (let i = 0; i < 5; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('one')
+  }
+  for (let i = 0; i < 4; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('two')
+  }
+  leadTask()
+  assert.equal(leadStep('start'), null, 'a 5 vs 4 split has no clear lead (needs 1.5x)')
+  leadStep('one')
+  // Two more observations give 7 vs 4, which clears the 1.5x lead even with decay.
+  for (let i = 0; i < 2; i += 1) {
+    leadTask()
+    leadStep('start')
+    leadStep('one')
+  }
+  leadTask()
+  const clearLead = leadStep('start')
+  assert.equal(clearLead?.next_likely[0]?.tool, 'one', 'a 7 vs 4 split meets the 1.5x lead rule')
+
+  // Hints off keeps transition counters but stops attaching hints.
+  const offStore = new UsageLearningStore(join(dir, 'off.json'), baseSettings({ hints: false }), { now: () => now })
+  await offStore.init()
+  let offNow = now
+  for (let i = 0; i < 5; i += 1) {
+    offNow += 6 * 60_000
+    offStore.nextStep({ tool: 'alpha', isError: false, showHint: true, now: offNow })
+    offNow += 10_000
+    offStore.nextStep({ tool: 'beta', isError: false, showHint: true, now: offNow })
+  }
+  offNow += 6 * 60_000
+  assert.equal(offStore.nextStep({ tool: 'alpha', isError: false, showHint: true, now: offNow }), null)
+  const offReport = offStore.report({ now: offNow })
+  assert.equal(offReport.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')?.count, 5)
+  assert.equal(offReport.transitions.hint.enabled, false)
+  assert.equal(offReport.transitions.hint.shown, 0)
+
+  // A restart after the task gap does not glue two distant calls into a pair.
+  await store.flush()
+  const reloaded = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
+  await reloaded.init()
+  reloaded.nextStep({ tool: 'delta', isError: false, showHint: false })
+  assert.equal(
+    reloaded.report().transitions.pairs.some((item) => item.from === 'gamma' && item.to === 'delta'),
+    false,
+    'a new process must not pair across a restart after the task gap',
+  )
+
+  // Off switch.
+  const disabled = new UsageLearningStore(join(dir, 'disabled.json'), baseSettings({ enabled: false }), { now: () => now })
+  await disabled.init()
+  assert.equal(disabled.nextStep({ tool: 'alpha', isError: false, showHint: true }), null)
+  assert.equal(disabled.report().transitions.totalPairs, 0)
+
+  // TTL: transitions and hint stats expire.
+  now += 31 * 24 * 3600_000
+  report = store.report()
+  assert.equal(report.transitions.totalPairs, 0, 'transitions must expire after the TTL')
+  assert.equal(report.transitions.hint.shown, 0, 'hint stats must expire after the TTL')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS next-step hints: task boundary, thresholds, off switch, process boundary and TTL')
+}
+
+async function testPersistentNextStep(): Promise<void> {
+  const dir = join('/tmp', `usage-learning-persist-${Date.now()}`)
+  await mkdir(dir, { recursive: true })
+  const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
+  let now = Date.parse('2026-12-16T12:00:00.000Z')
+  const file = join(dir, 'persist.json')
+
+  // Process A learns alpha -> beta, shows a hint on alpha, then closes.
+  const processA = new UsageLearningStore(file, settings, { now: () => now })
+  await processA.init()
+  for (let i = 0; i < 5; i += 1) {
+    now += 6 * 60_000
+    processA.nextStep({ tool: 'alpha', isError: false, showHint: true })
+    now += 10_000
+    processA.nextStep({ tool: 'beta', isError: false, showHint: true })
+  }
+  now += 6 * 60_000
+  const shown = processA.nextStep({ tool: 'alpha', isError: false, showHint: true })
+  assert.equal(shown?.next_likely[0]?.tool, 'beta', 'process A must show the learned hint')
+  await processA.close()
+
+  // Process B loads pairs, hint stats and the pending hint from the file.
+  const processB = new UsageLearningStore(file, settings, { now: () => now })
+  await processB.init()
+  let report = processB.report()
+  const persistedPair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.ok(persistedPair && persistedPair.count === 5, 'pairs must survive a process restart')
+  assert.equal(persistedPair?.source, 'persisted', 'loaded pairs must be marked as persisted')
+  assert.equal(persistedPair?.persistedCount, 5, 'loaded observations must be counted as persisted')
+  assert.equal(persistedPair?.processCount, 0, 'a fresh process has no process observations yet')
+  assert.equal(report.transitions.sources.persisted >= 1, true, 'report must count persisted pairs')
+  assert.equal(report.transitions.sources.persistedObservations >= 5, true, 'report must count persisted observations')
+  assert.equal(report.transitions.hint.shown, 1, 'shown hint counter must survive a restart')
+  assert.equal(report.transitions.hint.followed, 0, 'pending hint is not resolved yet')
+  now += 10_000
+  processB.nextStep({ tool: 'beta', isError: false, showHint: true })
+  report = processB.report()
+  assert.equal(report.transitions.hint.followed, 1, 'a hint shown before restart must be followed after restart')
+  assert.equal(report.transitions.hint.estimatedStepsSaved, 1, 'estimated saved steps must survive a restart')
+  const mixedPair = report.transitions.pairs.find((item) => item.from === 'alpha' && item.to === 'beta')
+  assert.equal(mixedPair?.count, 6, 'a call after restart must add a new observation')
+  assert.equal(mixedPair?.source, 'mixed', 'a pair with old and new observations must be mixed')
+  assert.equal(mixedPair?.processCount, 1, 'new observations must be counted as process')
+  assert.equal(mixedPair?.persistedCount, 5, 'old observations must stay persisted')
+  assert.equal(report.transitions.sources.mixed >= 1, true, 'report must count mixed pairs')
+  // Show another hint before closing B so C can count it as missed after restart.
+  now += 10_000
+  assert.ok(processB.nextStep({ tool: 'alpha', isError: false, showHint: true }), 'B must show a hint on alpha')
+  await processB.close()
+
+  // Process C pairs alpha -> gamma within the 5-minute window across restart.
+  now += 10_000
+  const processC = new UsageLearningStore(file, settings, { now: () => now })
+  await processC.init()
+  processC.nextStep({ tool: 'gamma', isError: false, showHint: false })
+  report = processC.report()
+  assert.equal(
+    report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'gamma'),
+    true,
+    'a restart inside the task gap must connect the previous call to the next one',
+  )
+  assert.equal(report.transitions.sources.process >= 1, true, 'report must count process-only pairs')
+  assert.equal(report.transitions.hint.missed, 1, 'a pending hint from before restart must resolve as missed after restart')
+  assert.equal(report.transitions.hint.shown, 2, 'shown counter must stay after restart')
+  // Show a hint at the end of C so D can count it as expired after the gap.
+  now += 10_000
+  assert.ok(processC.nextStep({ tool: 'alpha', isError: false, showHint: true }), 'C must show a hint on alpha')
+  await processC.close()
+
+  // Process D starts after the task gap: pending hint expires, no gamma -> delta pair.
+  now += 6 * 60_000
+  const processD = new UsageLearningStore(file, settings, { now: () => now })
+  await processD.init()
+  report = processD.report()
+  assert.equal(report.transitions.hint.expired, 1, 'a pending hint older than the task gap must expire after restart')
+  assert.equal(report.transitions.hint.shown, 3, 'shown counter must stay across the next restart')
+  processD.nextStep({ tool: 'delta', isError: false, showHint: false })
+  report = processD.report()
+  assert.equal(
+    report.transitions.pairs.some((item) => item.from === 'gamma' && item.to === 'delta'),
+    false,
+    'a restart after the task gap must not glue distant calls',
+  )
+  assert.equal(report.transitions.pairs.some((item) => item.from === 'alpha' && item.to === 'beta'), true, 'old pairs stay after restart')
+  await processD.close()
+
+  // TTL: persisted pairs and hint counters expire after 30 days.
+  now += 31 * 24 * 3600_000
+  const expired = new UsageLearningStore(file, settings, { now: () => now })
+  await expired.init()
+  const expiredReport = expired.report()
+  assert.equal(expiredReport.transitions.totalPairs, 0, 'persisted pairs must expire after the TTL')
+  assert.equal(expiredReport.transitions.hint.shown, 0, 'persisted hint counters must expire after the TTL')
+  assert.equal(expiredReport.transitions.sources.persisted, 0, 'expired pairs must not be counted as persisted')
+
+  // A damaged file is ignored and the server keeps working.
+  const brokenFile = join(dir, 'broken.json')
+  await writeFile(brokenFile, '{not valid json', 'utf8')
+  const broken = new UsageLearningStore(brokenFile, settings, { now: () => now })
+  await broken.init()
+  assert.equal(broken.report().transitions.totalPairs, 0, 'a damaged file must start empty')
+  broken.nextStep({ tool: 'alpha', isError: false, showHint: false })
+  await broken.flush()
+  assert.equal(JSON.parse(await readFile(brokenFile, 'utf8')).version, 1, 'a damaged file must be replaced by valid JSON')
+
+  // 256 KB cap trims the oldest pairs first and keeps the newest.
+  const capFile = join(dir, 'cap.json')
+  const capStore = new UsageLearningStore(capFile, baseSettings({ maxBytes: 4096 }), { now: () => now })
+  await capStore.init()
+  for (let i = 0; i < 100; i += 1) {
+    now += 6 * 60_000
+    capStore.nextStep({ tool: `from_${i}`, isError: false, showHint: false })
+    now += 10_000
+    capStore.nextStep({ tool: `to_${i}`, isError: false, showHint: false })
+  }
+  await capStore.flush()
+  const capSize = Buffer.byteLength(await readFile(capFile, 'utf8'), 'utf8')
+  assert.ok(capSize <= 4096, `pair file must stay under the byte cap, got ${capSize}`)
+  const capReport = capStore.report({ limit: 100 })
+  assert.equal(capReport.transitions.pairs.some((item) => item.from === 'from_99' && item.to === 'to_99'), true, 'the newest pair must stay')
+  assert.equal(capReport.transitions.pairs.some((item) => item.from === 'from_0' && item.to === 'to_0'), false, 'the oldest pair must be trimmed')
+
+  // Off switch: no pairs, no hint counters and no file.
+  const offFile = join(dir, 'off-persist.json')
+  const offStore = new UsageLearningStore(offFile, baseSettings({ enabled: false }), { now: () => now })
+  await offStore.init()
+  assert.equal(offStore.nextStep({ tool: 'alpha', isError: false, showHint: true }), null)
+  assert.equal(offStore.report().transitions.totalPairs, 0)
+  await offStore.flush()
+  assert.equal((await readdir(dir)).includes('off-persist.json'), false, 'disabled store must not write a file')
+  await rm(dir, { recursive: true, force: true })
+  console.log('PASS persistent next-step: restart pairs, hint counters, source, TTL, damaged file, 256 KB cap and off switch')
+}
+
+async function testPinnedRanking(): Promise<void> {
+  const entries: SearchableTool[] = [
+    { name: 'alpha_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'beta_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+    { name: 'gamma_read', title: 'Read alpha report', description: 'Read the alpha report file', group: 'test', source: 'builtin' },
+  ]
+  const baseline = searchToolCatalog(entries, { query: 'read report', limit: 8 }).matches.map((m) => m.name)
+  assert.equal(baseline[0], 'beta_read', 'baseline tie-break is stable')
+  const pinned = searchToolCatalog(entries, {
+    query: 'read report',
+    limit: 8,
+    usage: { boost: () => 0, pinned: ['gamma_read'] },
+  }).matches.map((m) => m.name)
+  assert.equal(pinned[0], 'gamma_read', 'a pinned strong match goes to the front')
+  const withBoost = searchToolCatalog(entries, {
+    query: 'read report',
+    limit: 8,
+    usage: { boost: (name) => (name === 'beta_read' ? 10 : 0), pinned: [] },
+  }).matches.map((m) => m.name)
+  assert.equal(withBoost[0], 'beta_read', 'a small learned bonus can lift a matching tool')
+  console.log('PASS pinned ordering and usage boost in searchToolCatalog')
+}
+
+async function testServerWiring(): Promise<void> {
+  // Off switch through createUnifiedStores.
+  const disabledHome = join('/tmp', `usage-learning-disabled-${Date.now()}`)
+  await mkdir(disabledHome, { recursive: true })
+  const disabledStores = await createUnifiedStores({ ...homeConfig(disabledHome), usageLearning: false })
+  disabledStores.usageLearning.recordToolCall({ tool: 'memory_list', resultTokens: 50 })
+  assert.equal(disabledStores.usageLearning.report().totals.calls, 0, 'config usageLearning=false must disable counting')
+  await disabledStores.usageLearning.flush()
+  await rm(disabledHome, { recursive: true, force: true })
+
+  const home = join('/tmp', `usage-learning-http-${Date.now()}`)
+  await mkdir(home, { recursive: true })
+  // R72: a damaged usage file must not stop the server from starting.
+  await writeFile(join(home, 'usage-learning.json'), '{broken json', 'utf8')
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'usage-learning-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const minted = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'usage-learning-test',
+        role: 'admin',
+        scopes: ['mcp:call', 'memory:read', 'memory:write', 'traces:read'],
+      }),
+    })
+    const { token } = (await minted.json()) as { token?: string }
+    assert.ok(token, 'token mint failed')
+
+    const rpc = async (profile: string, method: string, params: Record<string, unknown> = {}, toolName?: string, headers: Record<string, string> = {}) => {
+      const response = await fetch(`${base}/mcp?profile=${profile}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': method,
+          ...(toolName ? { 'Mcp-Name': toolName } : {}),
+          ...headers,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'usage-learning-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const text = await response.text()
+      return { status: response.status, payload: payloadOf(response.headers.get('content-type') ?? '', text) }
+    }
+    const call = async (profile: string, name: string, args: Record<string, unknown>) => {
+      const headers: Record<string, string> = {}
+      if (typeof args.tool === 'string') headers['Mcp-Param-Tool'] = args.tool
+      const response = await rpc(profile, 'tools/call', { name, arguments: args }, name, headers)
+      assert.equal(response.status, 200, `${name} must answer HTTP 200`)
+      const result = (response.payload.result ?? {}) as { isError?: boolean; content?: Array<{ type?: string; text?: string }> }
+      const text = (result.content ?? []).map((item) => (item?.type === 'text' ? item.text ?? '' : '')).join('\n')
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        json = {}
+      }
+      return { isError: Boolean(result.isError), text, json, raw: result as { _meta?: Record<string, any> } }
+    }
+
+    const gatewayList = await rpc('gateway', 'tools/list')
+    const gatewayNames = ((gatewayList.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools ?? []
+    assert.deepEqual(gatewayNames.map((tool) => tool.name).sort(), ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'], 'gateway list must expose 4 meta-tools and submit_feedback')
+
+    const fullList = await rpc('full', 'tools/list')
+    const fullTools = ((fullList.payload.result ?? {}) as { tools?: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }> }).tools ?? []
+    const reportTool = fullTools.find((tool) => tool.name === 'usage_learning_report')
+    assert.ok(reportTool, 'usage_learning_report must be in the full catalogue')
+    assert.equal(reportTool?.annotations?.readOnlyHint, true, 'usage_learning_report must be read-only')
+
+    const search = await call('gateway', 'tool_search', { query: 'save a memory note', limit: 8 })
+    assert.equal(search.isError, false)
+    assert.ok(search.json.matches?.length > 0, 'tool_search must return matches')
+    const dispatch = await call('gateway', 'tool_dispatch', { tool: 'memory_set', args: { key: 'r54/test', value: 'learned' } })
+    assert.equal(dispatch.isError, false, `memory_set through tool_dispatch failed: ${dispatch.text}`)
+
+    const report = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(report.isError, false, `usage_learning_report failed: ${report.text}`)
+    assert.ok(report.json.totals.queries >= 1, 'search query must be counted')
+    assert.ok(report.json.totals.top1 + report.json.totals.top3 + report.json.totals.later >= 1, 'search must be resolved by the dispatched call')
+    const memorySet = report.json.usage.find((item: { tool: string }) => item.tool === 'memory_set')
+    assert.ok(memorySet && memorySet.calls >= 1 && memorySet.lastUsed, 'memory_set usage must be recorded')
+    assert.ok(memorySet.resultTokens > 0, 'result tokens must be recorded')
+    assert.ok(Array.isArray(report.json.neverUsedTools) && report.json.neverUsedTools.includes('memory_get'), 'never-used tools must list memory_get')
+    assert.ok(!report.json.neverUsedTools.includes('tool_search'), 'gateway meta tools are not listed as never-used')
+    assert.ok(report.json.topTokenTools.length > 0, 'report must rank tools by result tokens')
+    assert.ok(report.json.transitions && Array.isArray(report.json.transitions.pairs), 'report must expose transitions')
+    assert.equal(typeof report.json.transitions.hint.estimatedStepsSaved, 'number', 'report must expose estimated saved steps')
+
+    // R69: errors with hints and failure counters. Run after the never-used
+    // check so failed memory_get calls do not make memory_get look used.
+    const unknownClose = await call('gateway', 'tool_dispatch', { tool: 'memory_st', args: {} })
+    assert.equal(unknownClose.isError, true)
+    assert.match(String(unknownClose.json.hint), /closest allowed tools are: memory_(get|set)/)
+    const closeNames = String(unknownClose.json.hint).match(/memory_[a-z_]+/g) ?? []
+    assert.ok(closeNames.length >= 1 && closeNames.length <= 2, `at most 2 close names, got ${closeNames.join(', ')}`)
+    const unknownFar = await call('gateway', 'tool_dispatch', { tool: 'weather_report_xyz', args: {} })
+    assert.equal(unknownFar.isError, true)
+    assert.doesNotMatch(String(unknownFar.json.hint), /closest allowed tools are:/)
+    const missingField = await call('full', 'memory_get', {})
+    assert.equal(missingField.isError, true)
+    assert.match(String(missingField.json.hint), /Try: key: string\./)
+    const wrongType = await call('full', 'memory_get', { key: 42 })
+    assert.equal(wrongType.isError, true)
+    assert.match(String(wrongType.json.hint), /Try: key: string\./)
+    const wrongField = await call('full', 'memory_set', { ky: 'x', value: 'y' })
+    assert.equal(wrongField.isError, true)
+    assert.match(String(wrongField.json.hint), /Try: key: string\./)
+    const searchWrongType = await call('gateway', 'tool_search', { query: 'memory note', limit: 'many' })
+    assert.equal(searchWrongType.isError, true)
+    assert.match(String(searchWrongType.json.hint), /Try: limit: number\./)
+
+    // R63: five successful memory_list -> task_list pairs make a hint on the next result.
+    for (let i = 0; i < 5; i += 1) {
+      const first = await call('full', 'memory_list', {})
+      assert.equal(first.isError, false, `memory_list failed: ${first.text}`)
+      const second = await call('full', 'task_list', {})
+      assert.equal(second.isError, false, `task_list failed: ${second.text}`)
+    }
+    const hintedResult = await call('full', 'memory_list', {})
+    assert.ok(Array.isArray(hintedResult.raw._meta?.next_likely), 'a learned transition must add next_likely to the result metadata')
+    assert.equal(hintedResult.raw._meta?.next_likely[0]?.tool, 'task_list', 'next_likely must name the learned next tool')
+    assert.ok(hintedResult.raw._meta?.next_likely[0]?.n >= 5 && hintedResult.raw._meta?.next_likely[0]?.p > 0, 'hint must carry share and observations')
+    assert.equal(hintedResult.json.next_likely, undefined, 'the JSON body must stay unchanged')
+    await call('full', 'task_list', {})
+
+    const withHints = await call('full', 'usage_learning_report', { limit: 10 })
+    assert.equal(withHints.isError, false)
+    const learnedPair = withHints.json.transitions.pairs.find(
+      (item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list',
+    )
+    assert.ok(learnedPair && learnedPair.count >= 5, 'report must list the learned transition pair')
+    assert.ok(withHints.json.transitions.hint.shown >= 1, 'report must count shown hints')
+    assert.ok(withHints.json.transitions.hint.followed >= 1, 'report must count followed hints')
+    assert.ok(withHints.json.transitions.hint.estimatedStepsSaved >= 1, 'report must estimate saved steps')
+    assert.ok(withHints.json.transitions.sources && typeof withHints.json.transitions.sources.process === 'number', 'report must show process vs persisted pair sources')
+    assert.ok(withHints.json.transitions.pairs.every((item: { source?: string }) => item.source === 'process' || item.source === 'persisted' || item.source === 'mixed'), 'each pair must carry its source')
+    assert.equal(withHints.json.failures.total, 6, 'report must count all failed calls')
+    assert.equal(withHints.json.failures.withHint, 5, 'report must count failures that got a hint')
+    assert.equal(withHints.json.failures.byKind.unknown_tool, 2, 'report must count unknown tool failures')
+    assert.equal(withHints.json.failures.byKind.missing_field, 2, 'report must count missing field failures')
+    assert.equal(withHints.json.failures.byKind.wrong_type, 2, 'report must count wrong type failures')
+    assert.ok(
+      withHints.json.failures.pairs.some(
+        (row: { tool: string; kind: string }) => row.tool === 'tool_search' && row.kind === 'wrong_type',
+      ),
+      'report must list the tool_search validation pair',
+    )
+    assert.ok(withHints.json.failures.example?.description, 'report must include one English failure example')
+
+    const api = await fetch(`${base}/api/usage-learning?limit=5`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(api.status, 200, 'GET /api/usage-learning must answer 200')
+    const apiBody = (await api.json()) as Record<string, any>
+    assert.equal(apiBody.ok, true)
+    assert.ok(apiBody.totals.queries >= 1, 'API report must expose the same counters')
+    assert.ok(apiBody.topTokenTools.length > 0, 'API report must expose expensive tools')
+    assert.ok(apiBody.transitions.pairs.some((item: { from: string; to: string }) => item.from === 'memory_list' && item.to === 'task_list'), 'API must expose transitions')
+    assert.ok(apiBody.transitions.hint.estimatedStepsSaved >= 1, 'API must expose estimated saved steps')
+    assert.ok(apiBody.transitions.sources && typeof apiBody.transitions.sources.persisted === 'number', 'API must expose pair sources')
+
+    // The atomic write lands shortly after the calls (debounced).
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const saved = JSON.parse(await readFile(join(home, 'usage-learning.json'), 'utf8')) as { version: number; tools: Record<string, unknown> }
+    assert.equal(saved.version, 1)
+    assert.ok(saved.tools.memory_set, 'usage file must persist in AGENT_ENV_HOME')
+    console.log('PASS HTTP report tool, API endpoint, gateway list and file persistence')
+  } finally {
+    server.close()
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+    await stopBackground()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+async function main(): Promise<void> {
+  await testStore()
+  await testFailureLearning()
+  await testNextStepHints()
+  await testPersistentNextStep()
+  await testPinnedRanking()
+  await testServerWiring()
+  console.log('ALL USAGE LEARNING TESTS PASSED')
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

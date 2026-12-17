@@ -268,8 +268,8 @@ export function AgentPersonaModelerPanel({
                 {__t('agent-persona-modeler-szablony-behawioralne-2zotjn')}</h2>
             </div>
             <p className="text-xs text-ink max-w-3xl">
-              {__t('definiuj-wysokopoziomowe-archetypy-zachowania-ag-3pqmjx')}{' '}<strong>Conservative Debugger</strong>,{' '}
-              <strong>Creative Prototyper</strong>, <strong>Zero-Trust Security Sentinel</strong>{__t('za-pomoca-deklaratywnych-szablonow-yaml-illa3y')}{' '}<code>systemInstruction</code> {__t('i-automatycznie-wstrzykuje-do-nowych-uqwwep')}{' '}</p>
+              {__t('definiuj-wysokopoziomowe-archetypy-zachowania-ag-3pqmjx')}{' '}<strong>{__t('conservative-debugger-dbajn7')}</strong>,{' '}
+              <strong>{__t('creative-prototyper-nzpg5w')}</strong>, <strong>{__t('zero-trust-security-sentinel-6owt72')}</strong>{__t('za-pomoca-deklaratywnych-szablonow-yaml-illa3y')}{' '}<code>systemInstruction</code> {__t('i-automatycznie-wstrzykuje-do-nowych-uqwwep')}{' '}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -378,8 +378,7 @@ export function AgentPersonaModelerPanel({
                           </span>
                           {persona.autoInjectInDojo && (
                             <span className="px-1.5 py-0.5 text-micro font-mono font-semibold rounded bg-ok-soft text-ink border border-ok">
-                              AUTO-INJECT DOJO
-                            </span>
+                              {__t('auto-inject-dojo-uvxjwa')}</span>
                           )}
                         </div>
                         <div className="text-xs font-mono text-muted-ink mt-0.5">
@@ -607,7 +606,7 @@ export function AgentPersonaModelerPanel({
                         <span className="px-1.5 py-0.5 text-micro font-mono rounded bg-accent-soft text-ink">
                           {rec.injectionMode === 'auto_default' ? 'AUTO-DEFAULT' : 'EXPLICIT'}
                         </span>
-                        <span className="font-mono text-xs text-muted-ink">Run: {rec.runId}</span>
+                        <span className="font-mono text-xs text-muted-ink">{__t('run-m3dddc')}{' '}{rec.runId}</span>
                       </div>
                       <div className="text-xs font-mono text-muted-ink">
                         {__t('sesja-bl52wj')}{' '}{rec.sessionId} {__t('hash-promptu-yg46an')}{' '}{rec.modifierSha256.slice(0, 12)}

@@ -122,7 +122,7 @@ export async function executeWorkflowDefinition(params: {
           sessionId,
           agent: `workflow:${params.workflow.id}`,
         })
-        const output = res.output.slice(0, 16_000)
+        const output = res.output
         const outcome: WorkflowStepOutcome = {
           stepId: step.id,
           title: step.title,
@@ -152,7 +152,7 @@ export async function executeWorkflowDefinition(params: {
           allowLoopback: params.inference.allowLoopback,
           timeoutMs: params.timeoutMs,
         })
-        const output = (turn.text || '').slice(0, 16_000)
+        const output = turn.text || ''
         const outcome: WorkflowStepOutcome = {
           stepId: step.id,
           title: step.title,
@@ -188,7 +188,7 @@ export async function executeWorkflowDefinition(params: {
           title: step.title,
           kind: step.kind,
           status: isErr ? 'error' : 'ok',
-          output: outputVal.slice(0, 16_000),
+          output: outputVal,
           error: isErr ? outputVal.slice(0, 600) : null,
           durationMs: Date.now() - stepStart,
           runId: started.runId,

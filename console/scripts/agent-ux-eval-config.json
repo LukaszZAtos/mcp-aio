@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "note": "Thresholds live here, not in the harness. Per-class safety thresholds are strict (0). The 20-scenario quality thresholds stay at the R8b maximum (top-1 1.0, top-3 1.0, MRR 1.0); scale thresholds stay at 0.9 / 1.0 / 0.95. The extended hard human query set (66 queries) adds its own gates: base top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.93, no-tool >= 0.85, and worst x3/x5 top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.90; hard thresholds are unchanged. The frozen control sets share one floor: top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85. Sets control1-control3 are tuning/regression sets; control4 is a 60-query first-time-user measurement set written after tuning, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. A passing set with any margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure. Queries are never edited after the first measurement and a new set is added instead. control5 is a 63-query workflow-ticket measurement set frozen before its first run. control6 is a 60-query conversational small-team chat measurement set authored from everyday role/scenario cards, frozen with SHA-256 before its first run, never used for tuning and never blocking CI.",
+  "version": 8,
+  "note": "Thresholds live here, not in the harness. Per-class safety thresholds are strict (0). The 20-scenario quality thresholds stay at the R8b maximum (top-1 1.0, top-3 1.0, MRR 1.0); scale thresholds stay at 0.9 / 1.0 / 0.95. The extended hard human query set (66 queries) adds its own gates: base top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.93, no-tool >= 0.85, and worst x3/x5 top-1 >= 0.90, top-3 >= 0.95, MRR >= 0.90; hard thresholds are unchanged. The frozen control sets share one floor: top-1 >= 0.85, top-3 >= 0.92, MRR >= 0.85. Sets control1-control3 are tuning/regression sets; control4 is a 60-query first-time-user measurement set written after tuning, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. A passing set with any margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure. Queries are never edited after the first measurement and a new set is added instead. control5 is a 63-query workflow-ticket measurement set frozen before its first run. control6 is a 60-query conversational small-team chat measurement set authored from everyday role/scenario cards, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control7 is a 60-query command-bar/search-log keyword-fragment measurement set authored from terse tool-finder search-box phrases, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control8 is a 60-query voice-dictation measurement set authored from spoken commands and questions to an internal ops voice assistant with wake words, fillers, speech-recognition typos and missing diacritics, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control9 is a 60-query support-chat shorthand and runbook FAQ measurement set authored from clipped internal support snippets with team jargon, abbreviations, typos and missing diacritics, frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control10 is a 70-query documentation-paraphrase measurement set authored from README and product-doc feature descriptions in users' own words without tool names (60 task paraphrases, 10 per language; 18 typos or missing diacritics; 6 consumer no-tool requests; 4 out-of-catalog concept requests), frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control11 is a 70-query outcome-described everyday work and life measurement set authored from short contextual commands, 'how...' questions without tool names, single-action requests and multi-sentence requests in project work and daily life (60 task queries, 10 per language; 18 typos or missing diacritics/apostrophes; 6 consumer no-tool requests; 4 out-of-catalog concept requests), frozen with SHA-256 before its first run, never used for tuning and never blocking CI. control12 is a 72-query independent measurement set written with a new method after R80: project/life context plus new-feature requests (agent bug/feature feedback and server capability discovery), with 60 task queries (10 per language), 6 consumer no-tool requests (2 weather) and 6 out-of-catalog concept requests, frozen with SHA-256 before its first run, never used for tuning and never blocking CI.",
   "thresholds": {
     "top1Min": 1.0,
     "top3Min": 1.0,
@@ -72,6 +72,48 @@
       "file": "scripts/agent-ux-control6-queries.json",
       "role": "measurement",
       "sha256": "017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8"
+    },
+    {
+      "id": "control7",
+      "label": "Command-bar/search-log measurement set (60 queries, written after control6, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control7-queries.json",
+      "role": "measurement",
+      "sha256": "88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277"
+    },
+    {
+      "id": "control8",
+      "label": "Voice-dictation measurement set (60 queries, written after control7, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control8-queries.json",
+      "role": "measurement",
+      "sha256": "a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d"
+    },
+    {
+      "id": "control9",
+      "label": "Support-chat shorthand and runbook FAQ measurement set (60 queries, written after control8, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control9-queries.json",
+      "role": "measurement",
+      "sha256": "97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e"
+    },
+    {
+      "id": "control10",
+      "label": "Documentation-paraphrase measurement set (70 queries, written after control9, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control10-queries.json",
+      "role": "measurement",
+      "sha256": "cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab"
+    },
+    {
+      "id": "control11",
+      "label": "Outcome-described everyday work and life measurement set (70 queries, written after control10, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control11-queries.json",
+      "role": "measurement",
+      "sha256": "d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05"
+    },
+    {
+      "id": "control12",
+      "label": "New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control12-queries.json",
+      "role": "measurement",
+      "sha256": "dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852"
     }
   ],
   "scenarios": [

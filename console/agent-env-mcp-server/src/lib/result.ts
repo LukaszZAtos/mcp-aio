@@ -198,3 +198,27 @@ export function capText(
     originalChars,
   }
 }
+
+/**
+ * R86: a tool can declare the byte limit its result must fit in inline. When
+ * the result is larger, the runtime stores the complete result as an artifact
+ * and returns a summary with a resource_link instead of a silent preview.
+ * The symbol lives on the result object only and never reaches the wire.
+ */
+export const RESULT_LIMIT_BYTES = Symbol('mcpResultLimitBytes')
+
+export function withResultLimit<T extends object>(result: T, maxBytes: number): T {
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return result
+  Object.defineProperty(result, RESULT_LIMIT_BYTES, {
+    value: Math.floor(maxBytes),
+    enumerable: false,
+    configurable: true,
+  })
+  return result
+}
+
+export function resultLimitOf(result: unknown): number | undefined {
+  if (!result || typeof result !== 'object') return undefined
+  const value = (result as Record<PropertyKey, unknown>)[RESULT_LIMIT_BYTES]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
+}

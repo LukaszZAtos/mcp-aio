@@ -3273,5 +3273,1805 @@
     "key": "palette.resultsCount",
     "pl": "Wyniki: {count}",
     "en": "Results: {count}"
+  },
+  {
+    "key": "tasks.skipped",
+    "pl": "Pominięte wpisy zadań z błędem odczytu lub formatu",
+    "en": "Task records skipped due to read or format errors"
+  },
+  {
+    "key": "tasks.noMatches",
+    "pl": "Brak zadań spełniających kryteria.",
+    "en": "No tasks match these criteria."
+  },
+  {
+    "key": "tasks.cancelUnconfirmed",
+    "pl": "Brak potwierdzenia anulowania. Sprawdź stan zadania przed ponowną próbą.",
+    "en": "Cancellation was not confirmed. Check the task status before retrying."
+  },
+  {
+    "key": "tasks.cancelFailed",
+    "pl": "Nie udało się anulować zadania.",
+    "en": "Could not cancel the task."
+  },
+  {
+    "key": "tasks.requestTimedOut",
+    "pl": "Upłynął limit czasu żądania",
+    "en": "Request timed out"
+  },
+  {
+    "key": "tasks.expiredError",
+    "pl": "Zadanie wygasło.",
+    "en": "Task has expired."
+  },
+  {
+    "key": "nav.quality",
+    "pl": "Jakość wyszukiwania",
+    "en": "Search quality"
+  },
+  {
+    "key": "quality.title",
+    "pl": "Jakość wyszukiwania narzędzi",
+    "en": "Tool search quality"
+  },
+  {
+    "key": "quality.subtitle",
+    "pl": "Ile razy tool_search wskazał właściwe narzędzie na zamrożonych zestawach zapytań. Liczby pochodzą z raportów repozytorium.",
+    "en": "How often tool_search returned the right tool on frozen query sets. The numbers come from the repository reports."
+  },
+  {
+    "key": "quality.generated",
+    "pl": "Raport wygenerowany: {when}",
+    "en": "Report generated: {when}"
+  },
+  {
+    "key": "quality.sourceLabel",
+    "pl": "Źródło danych: {source}",
+    "en": "Data source: {source}"
+  },
+  {
+    "key": "quality.role.tuning",
+    "pl": "tuning",
+    "en": "tuning"
+  },
+  {
+    "key": "quality.role.measurement",
+    "pl": "pomiar",
+    "en": "measurement"
+  },
+  {
+    "key": "quality.group.tuning.title",
+    "pl": "Zestawy tuningowe",
+    "en": "Tuning sets"
+  },
+  {
+    "key": "quality.group.tuning.help",
+    "pl": "Te zestawy służą do dostrajania i łapania regresji. Nie są dowodem jakości dla nowych użytkowników, bo poprawki powstawały z ich wynikami przed oczami.",
+    "en": "These sets support tuning and catch regressions. They are not evidence of quality for new users, because fixes were made with their results in view."
+  },
+  {
+    "key": "quality.group.measurement.title",
+    "pl": "Zestawy pomiarowe",
+    "en": "Measurement sets"
+  },
+  {
+    "key": "quality.group.measurement.help",
+    "pl": "Każdy zestaw powstał inną metodą i został zamrożony przed pierwszym przebiegiem. Pierwszy przebieg to wynik bez dostrajania; późniejsze „po poprawkach” to pomiar regresyjny, nie dowód na nowych użytkownikach.",
+    "en": "Each set used a different method and was frozen before its first run. The first run is the untuned result; a later after-fix value is a regression measurement, not evidence for new users."
+  },
+  {
+    "key": "quality.chart.title",
+    "pl": "Pierwszy przebieg na kolejnych zestawach pomiarowych",
+    "en": "First run across consecutive measurement sets"
+  },
+  {
+    "key": "quality.chart.help",
+    "pl": "Słupki pokazują top-1 z pierwszego przebiegu każdego zestawu. Skala 0–100%.",
+    "en": "Bars show top-1 from the first run of each set. Scale 0–100%."
+  },
+  {
+    "key": "quality.why.title",
+    "pl": "Dlaczego liczy się pierwszy przebieg",
+    "en": "Why the first run counts"
+  },
+  {
+    "key": "quality.why.firstRun",
+    "pl": "Zestaw jest zamrożony z sumą kontrolną przed pierwszym uruchomieniem. Nikt nie zmienia zapytań po zobaczeniu wyniku, więc pierwszy przebieg pokazuje jakość bez dostrajania pod ten zestaw.",
+    "en": "The set is frozen with a checksum before its first run. Nobody edits queries after seeing the result, so the first run shows quality without tuning for that set."
+  },
+  {
+    "key": "quality.why.afterFix",
+    "pl": "Wynik „po poprawkach” jest mierzony po naprawieniu błędów, które ujawnił pierwszy przebieg. To przydatny pomiar regresyjny, ale nie jest dowodem na nowych użytkownikach.",
+    "en": "An after-fix value is measured after fixing errors found by the first run. It is a useful regression measurement, but not evidence for new users."
+  },
+  {
+    "key": "quality.why.tuning",
+    "pl": "Zestawy tuningowe rosną razem z poprawkami, więc ich wysokie wyniki nie mówią, jak poradzi sobie nowa osoba.",
+    "en": "Tuning sets grow together with the fixes, so their high scores do not show how a new user will do."
+  },
+  {
+    "key": "quality.table.set",
+    "pl": "Zestaw",
+    "en": "Set"
+  },
+  {
+    "key": "quality.table.queries",
+    "pl": "Zapytania",
+    "en": "Queries"
+  },
+  {
+    "key": "quality.table.firstTop1",
+    "pl": "Pierwszy top-1",
+    "en": "First-run top-1"
+  },
+  {
+    "key": "quality.table.firstTop3",
+    "pl": "Pierwszy top-3",
+    "en": "First-run top-3"
+  },
+  {
+    "key": "quality.table.firstMrr",
+    "pl": "Pierwszy MRR",
+    "en": "First-run MRR"
+  },
+  {
+    "key": "quality.table.firstNoTool",
+    "pl": "Pierwszy no-tool",
+    "en": "First-run no-tool"
+  },
+  {
+    "key": "quality.table.current",
+    "pl": "Bieżący wynik",
+    "en": "Current score"
+  },
+  {
+    "key": "quality.table.afterFix",
+    "pl": "Po poprawkach",
+    "en": "After fix"
+  },
+  {
+    "key": "quality.table.noTool",
+    "pl": "No-tool",
+    "en": "No-tool"
+  },
+  {
+    "key": "quality.set.control1",
+    "pl": "Zestaw tuningowy 1 (pierwsze zapytania)",
+    "en": "Tuning set 1 (first queries)"
+  },
+  {
+    "key": "quality.set.control2",
+    "pl": "Zestaw tuningowy 2 (przed poprawkami do zestawu 1)",
+    "en": "Tuning set 2 (before fixes for set 1)"
+  },
+  {
+    "key": "quality.set.control3",
+    "pl": "Zestaw tuningowy 3 (przed poprawkami do zestawu 2)",
+    "en": "Tuning set 3 (before fixes for set 2)"
+  },
+  {
+    "key": "quality.set.control4",
+    "pl": "Pierwszy kontakt nowego użytkownika",
+    "en": "First-time user contact"
+  },
+  {
+    "key": "quality.set.control5",
+    "pl": "Zgłoszenia z workflow",
+    "en": "Workflow tickets"
+  },
+  {
+    "key": "quality.set.control6",
+    "pl": "Rozmowy małego zespołu",
+    "en": "Small-team chat"
+  },
+  {
+    "key": "quality.set.control7",
+    "pl": "Frazy z paska wyszukiwania",
+    "en": "Command-bar phrases"
+  },
+  {
+    "key": "quality.set.control8",
+    "pl": "Dyktowanie głosowe (asystent operacyjny)",
+    "en": "Voice dictation (ops assistant)"
+  },
+  {
+    "key": "quality.table.role",
+    "pl": "Rola",
+    "en": "Role"
+  },
+  {
+    "key": "navShort.quality",
+    "pl": "Jakość wyszukiwania narzędzi",
+    "en": "Tool search quality"
+  },
+  {
+    "key": "nav.learning",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "navShort.learning",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.title",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.subtitle",
+    "pl": "Jak serwer uczy się z lokalnego użycia i gdzie idą tokeny. Liczby z raportu to symulacja; sekcja niżej pokazuje dane z tego serwera.",
+    "en": "How the server learns from local usage and where tokens go. Report numbers are a simulation; the section below shows this server's data."
+  },
+  {
+    "key": "learning.generated",
+    "pl": "Raport symulacji: {when}",
+    "en": "Simulation report: {when}"
+  },
+  {
+    "key": "learning.sim.title",
+    "pl": "Wyniki symulacji z raportu",
+    "en": "Report simulation results"
+  },
+  {
+    "key": "learning.sim.badge",
+    "pl": "Symulacja z raportu",
+    "en": "Report simulation"
+  },
+  {
+    "key": "learning.sim.note",
+    "pl": "To nie są dane na żywo z serwera. Wartości pochodzą z raportu R54 w repozytorium i opisują strumień 200 zapytań oraz 300 wywołań.",
+    "en": "These are not live server data. Values come from the repository R54 report and describe a stream of 200 queries and 300 calls."
+  },
+  {
+    "key": "learning.sim.overallLabel",
+    "pl": "Top-1 ogółem",
+    "en": "Overall top-1"
+  },
+  {
+    "key": "learning.sim.overallHelp",
+    "pl": "Z nauką na strumieniu 200 zapytań",
+    "en": "With learning on the 200-query stream"
+  },
+  {
+    "key": "learning.sim.baselineLabel",
+    "pl": "Bez nauki",
+    "en": "Without learning"
+  },
+  {
+    "key": "learning.sim.baselineHelp",
+    "pl": "Ten sam strumień bez danych użycia",
+    "en": "The same stream with no usage data"
+  },
+  {
+    "key": "learning.sim.dropLabel",
+    "pl": "Spadki na zestawach",
+    "en": "Drops on sets"
+  },
+  {
+    "key": "learning.sim.dropHelp",
+    "pl": "control1–control8 oraz hard; zero oznacza brak spadku",
+    "en": "control1–control8 and hard; zero means no drop"
+  },
+  {
+    "key": "learning.sim.dropValue",
+    "pl": "{dropped} / {total}",
+    "en": "{dropped} / {total}"
+  },
+  {
+    "key": "learning.sim.noDrop",
+    "pl": "Brak spadku na wszystkich zestawach kontrolnych.",
+    "en": "No drop on any control set."
+  },
+  {
+    "key": "learning.sim.hasDrop",
+    "pl": "Wykryto spadek na zestawach kontrolnych.",
+    "en": "A drop was found on control sets."
+  },
+  {
+    "key": "learning.sim.chartTitle",
+    "pl": "Wzrost top-1 w kolejnych porcjach",
+    "en": "Top-1 growth across successive chunks"
+  },
+  {
+    "key": "learning.sim.chartHelp",
+    "pl": "Każda porcja ma 20 zapytań. Skala 0–100%. Pierwsza porcja: {first}; ostatnia: {last}.",
+    "en": "Each chunk has 20 queries. Scale 0–100%. First chunk: {first}; last: {last}."
+  },
+  {
+    "key": "learning.sim.chunk",
+    "pl": "Porcja {chunk} · {queries} zapytań",
+    "en": "Chunk {chunk} · {queries} queries"
+  },
+  {
+    "key": "learning.sim.chunkHits",
+    "pl": "{hits}/{queries} trafień top-1",
+    "en": "{hits}/{queries} top-1 hits"
+  },
+  {
+    "key": "learning.sim.setsTitle",
+    "pl": "Zestawy kontrolne bez spadku",
+    "en": "Control sets with no drop"
+  },
+  {
+    "key": "learning.sim.setsHelp",
+    "pl": "Top-1 przed i po nauce dla każdego zestawu; różnica 0 oznacza brak spadku.",
+    "en": "Top-1 before and after learning for each set; a difference of 0 means no drop."
+  },
+  {
+    "key": "learning.table.set",
+    "pl": "Zestaw",
+    "en": "Set"
+  },
+  {
+    "key": "learning.table.role",
+    "pl": "Rola",
+    "en": "Role"
+  },
+  {
+    "key": "learning.table.before",
+    "pl": "Przed",
+    "en": "Before"
+  },
+  {
+    "key": "learning.table.after",
+    "pl": "Po",
+    "en": "After"
+  },
+  {
+    "key": "learning.table.delta",
+    "pl": "Różnica",
+    "en": "Delta"
+  },
+  {
+    "key": "learning.role.tuning",
+    "pl": "tuning",
+    "en": "tuning"
+  },
+  {
+    "key": "learning.role.measurement",
+    "pl": "pomiar",
+    "en": "measurement"
+  },
+  {
+    "key": "learning.role.other",
+    "pl": "inna",
+    "en": "other"
+  },
+  {
+    "key": "learning.role.hard",
+    "pl": "hard",
+    "en": "hard"
+  },
+  {
+    "key": "learning.set.hard",
+    "pl": "hard",
+    "en": "hard"
+  },
+  {
+    "key": "learning.live.title",
+    "pl": "Dane na żywo z tego serwera",
+    "en": "Live data from this server"
+  },
+  {
+    "key": "learning.live.help",
+    "pl": "Odczyt z GET /api/usage-learning. Dane zostają lokalnie w AGENT_ENV_HOME.",
+    "en": "Read from GET /api/usage-learning. Data stays local in AGENT_ENV_HOME."
+  },
+  {
+    "key": "learning.live.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "learning.live.loading",
+    "pl": "Ładowanie danych nauki…",
+    "en": "Loading usage learning data…"
+  },
+  {
+    "key": "learning.live.error",
+    "pl": "Nie udało się odczytać danych nauki z serwera.",
+    "en": "Could not read usage learning data from the server."
+  },
+  {
+    "key": "learning.live.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
+  },
+  {
+    "key": "learning.live.switchLabel",
+    "pl": "Nauka z użycia",
+    "en": "Usage learning"
+  },
+  {
+    "key": "learning.live.switchOn",
+    "pl": "Nauka włączona",
+    "en": "Learning on"
+  },
+  {
+    "key": "learning.live.switchOff",
+    "pl": "Nauka wyłączona",
+    "en": "Learning off"
+  },
+  {
+    "key": "learning.live.switchReadOnly",
+    "pl": "Tylko odczyt. Aby zmienić stan, ustaw AGENT_ENV_USAGE_LEARNING=0 na serwerze.",
+    "en": "Read-only. To change it, set AGENT_ENV_USAGE_LEARNING=0 on the server."
+  },
+  {
+    "key": "learning.live.rankingOn",
+    "pl": "Premia rankingowa i auto-przypinanie: włączone",
+    "en": "Ranking boost and auto-pinning: on"
+  },
+  {
+    "key": "learning.live.rankingOff",
+    "pl": "Premia rankingowa i auto-przypinanie: wyłączone",
+    "en": "Ranking boost and auto-pinning: off"
+  },
+  {
+    "key": "learning.live.updated",
+    "pl": "Stan z: {when}",
+    "en": "State from: {when}"
+  },
+  {
+    "key": "learning.server.badge",
+    "pl": "Dane z serwera",
+    "en": "Server data"
+  },
+  {
+    "key": "learning.transitions.title",
+    "pl": "Podpowiedź następnego narzędzia",
+    "en": "Next-tool hint"
+  },
+  {
+    "key": "learning.transitions.help",
+    "pl": "Pary poprzednie → następne i statystyki podpowiedzi z GET /api/usage-learning. To dane z tego serwera, nie symulacja.",
+    "en": "Previous → next pairs and hint statistics from GET /api/usage-learning. These are this server's data, not a simulation."
+  },
+  {
+    "key": "learning.transitions.pairsTitle",
+    "pl": "Najczęstsze pary przejść",
+    "en": "Most frequent transition pairs"
+  },
+  {
+    "key": "learning.transitions.pairsHelp",
+    "pl": "Poprzednie narzędzie → następne narzędzie w jednym zadaniu; liczba obserwacji.",
+    "en": "Previous tool → next tool in one task; number of observations."
+  },
+  {
+    "key": "learning.transitions.observations",
+    "pl": "{count} obserwacji",
+    "en": "{count} observations"
+  },
+  {
+    "key": "learning.transitions.pairsShown",
+    "pl": "Pokazano {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "learning.transitions.hintTitle",
+    "pl": "Skuteczność podpowiedzi",
+    "en": "Hint effectiveness"
+  },
+  {
+    "key": "learning.transitions.hintHelp",
+    "pl": "Podpowiedź _meta.next_likely pokazuje następne narzędzie po udanym wywołaniu. Liczby pochodzą z tego serwera.",
+    "en": "The _meta.next_likely hint suggests the next tool after a successful call. Numbers come from this server."
+  },
+  {
+    "key": "learning.transitions.shown",
+    "pl": "Pokazane",
+    "en": "Shown"
+  },
+  {
+    "key": "learning.transitions.followed",
+    "pl": "Wykonane",
+    "en": "Followed"
+  },
+  {
+    "key": "learning.transitions.missed",
+    "pl": "Pominięte",
+    "en": "Missed"
+  },
+  {
+    "key": "learning.transitions.expired",
+    "pl": "Wygasłe",
+    "en": "Expired"
+  },
+  {
+    "key": "learning.transitions.followedRate",
+    "pl": "Skuteczność",
+    "en": "Effectiveness"
+  },
+  {
+    "key": "learning.transitions.stepsSaved",
+    "pl": "Oszczędzone kroki",
+    "en": "Steps saved"
+  },
+  {
+    "key": "learning.transitions.stepsSavedHelp",
+    "pl": "Górna granica: każda wykonana podpowiedź zastępuje jeden błędny krok.",
+    "en": "Upper bound: each followed hint replaces one wrong step."
+  },
+  {
+    "key": "learning.transitions.emptyTitle",
+    "pl": "Brak danych o przejściach",
+    "en": "No transition data yet"
+  },
+  {
+    "key": "learning.transitions.emptyHelp",
+    "pl": "Serwer nie ma jeszcze par poprzednie → następne albo używa starszego API bez sekcji transitions. Wywołaj kilka narzędzi po kolei w jednym zadaniu, aby zapisać pierwsze przejścia.",
+    "en": "The server has no previous → next pairs yet, or uses an older API without a transitions section. Call a few tools in sequence in one task to save the first transitions."
+  },
+  {
+    "key": "learning.transitions.disabled",
+    "pl": "Nauka jest wyłączona (AGENT_ENV_USAGE_LEARNING=0), więc serwer nie zapisuje par przejść ani podpowiedzi.",
+    "en": "Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save transition pairs or hints."
+  },
+  {
+    "key": "learning.transitions.hintsOff",
+    "pl": "Podpowiedzi są wyłączone (AGENT_ENV_USAGE_HINTS=0); pary przejść są nadal liczone.",
+    "en": "Hints are off (AGENT_ENV_USAGE_HINTS=0); transition pairs are still counted."
+  },
+  {
+    "key": "learning.failures.title",
+    "pl": "Nieudane wywołania",
+    "en": "Failed calls"
+  },
+  {
+    "key": "learning.failures.help",
+    "pl": "Prawdziwe nieudane wywołania z R69: nieznane narzędzie, błędne argumenty, brakujące pole lub zły typ. Liczby pochodzą z tego serwera.",
+    "en": "Real failed calls from R69: unknown tool, invalid arguments, missing field or wrong type. Numbers come from this server."
+  },
+  {
+    "key": "learning.failures.total",
+    "pl": "Wszystkie nieudane wywołania",
+    "en": "All failed calls"
+  },
+  {
+    "key": "learning.failures.inTtl",
+    "pl": "W okresie TTL",
+    "en": "Within TTL"
+  },
+  {
+    "key": "learning.failures.withHint",
+    "pl": "Z podpowiedzią (TTL)",
+    "en": "With a hint (TTL)"
+  },
+  {
+    "key": "learning.failures.withHintTotal",
+    "pl": "Z podpowiedzią (łącznie)",
+    "en": "With a hint (all time)"
+  },
+  {
+    "key": "learning.failures.hintShare",
+    "pl": "Udział z podpowiedzią",
+    "en": "Share with a hint"
+  },
+  {
+    "key": "learning.failures.hintShareHelp",
+    "pl": "Udział nieudanych wywołań w TTL, które dostały podpowiedź.",
+    "en": "Share of failed calls within the TTL that got a hint."
+  },
+  {
+    "key": "learning.failures.byKindTitle",
+    "pl": "Według rodzaju błędu",
+    "en": "By error kind"
+  },
+  {
+    "key": "learning.failures.byToolTitle",
+    "pl": "Według narzędzia",
+    "en": "By tool"
+  },
+  {
+    "key": "learning.failures.byToolEmpty",
+    "pl": "Brak danych o narzędziach.",
+    "en": "No tool data yet."
+  },
+  {
+    "key": "learning.failures.kind.unknown_tool",
+    "pl": "Nieznane narzędzie",
+    "en": "Unknown tool"
+  },
+  {
+    "key": "learning.failures.kind.invalid_arguments",
+    "pl": "Błędne argumenty",
+    "en": "Invalid arguments"
+  },
+  {
+    "key": "learning.failures.kind.missing_field",
+    "pl": "Brakujące pole",
+    "en": "Missing field"
+  },
+  {
+    "key": "learning.failures.kind.wrong_type",
+    "pl": "Zły typ wartości",
+    "en": "Wrong value type"
+  },
+  {
+    "key": "learning.failures.pairsTitle",
+    "pl": "Najczęstsze pary nieudanych wywołań",
+    "en": "Most frequent failed-call pairs"
+  },
+  {
+    "key": "learning.failures.pairsHelp",
+    "pl": "Rodzaj błędu, narzędzie, klasa zapytania, liczba wywołań i liczba z podpowiedzią.",
+    "en": "Error kind, tool, query class, call count and hinted count."
+  },
+  {
+    "key": "learning.failures.pairsEmpty",
+    "pl": "Brak par w okresie TTL.",
+    "en": "No pairs within the TTL."
+  },
+  {
+    "key": "learning.failures.queryClass",
+    "pl": "Klasa zapytania",
+    "en": "Query class"
+  },
+  {
+    "key": "learning.failures.calls",
+    "pl": "Liczba",
+    "en": "Count"
+  },
+  {
+    "key": "learning.failures.pairHinted",
+    "pl": "{hinted} z {count} z podpowiedzią",
+    "en": "{hinted} of {count} hinted"
+  },
+  {
+    "key": "learning.failures.exampleTitle",
+    "pl": "Przykład opisu błędu",
+    "en": "Example error description"
+  },
+  {
+    "key": "learning.failures.exampleHelp",
+    "pl": "Opis po angielsku z serwera dla najczęstszej pary; nie zawiera argumentów ani zapytań użytkownika.",
+    "en": "English description from the server for the top pair; it contains no arguments or user queries."
+  },
+  {
+    "key": "learning.failures.emptyTitle",
+    "pl": "Brak nieudanych wywołań",
+    "en": "No failed calls yet"
+  },
+  {
+    "key": "learning.failures.emptyHelp",
+    "pl": "Serwer nie ma jeszcze danych o nieudanych wywołaniach albo używa starszego API bez sekcji failures. Dane pojawią się po pierwszym błędzie narzędzia.",
+    "en": "The server has no failed-call data yet, or uses an older API without a failures section. Data appears after the first tool error."
+  },
+  {
+    "key": "learning.failures.disabled",
+    "pl": "Nauka jest wyłączona (AGENT_ENV_USAGE_LEARNING=0), więc serwer nie zapisuje nieudanych wywołań ani podpowiedzi.",
+    "en": "Learning is off (AGENT_ENV_USAGE_LEARNING=0), so the server does not save failed calls or hints."
+  },
+  {
+    "key": "learning.failures.hintsOff",
+    "pl": "Podpowiedzi są wyłączone (AGENT_ENV_USAGE_HINTS=0); nieudane wywołania są nadal liczone, ale bez podpowiedzi.",
+    "en": "Hints are off (AGENT_ENV_USAGE_HINTS=0); failed calls are still counted, but without hints."
+  },
+  {
+    "key": "learning.empty.title",
+    "pl": "Brak zapisanych danych nauki",
+    "en": "No saved usage learning data yet"
+  },
+  {
+    "key": "learning.empty.help",
+    "pl": "Serwer nie ma jeszcze zapisów w pliku usage-learning.json. Uruchom narzędzia przez serwer MCP: użyj tool_search i wywołaj wybrane narzędzie, aby zapisać pierwsze użycie.",
+    "en": "The server has no records in usage-learning.json yet. Use tools through the MCP server: run tool_search and call a chosen tool to save the first usage."
+  },
+  {
+    "key": "learning.empty.command",
+    "pl": "Możesz też uruchomić symulację: npx tsx scripts/usage-learning-sim.mts",
+    "en": "You can also run the simulation: npx tsx scripts/usage-learning-sim.mts"
+  },
+  {
+    "key": "learning.empty.disabled",
+    "pl": "Nauka jest teraz wyłączona. Włącz ją, usuwając AGENT_ENV_USAGE_LEARNING=0 z konfiguracji serwera.",
+    "en": "Learning is off now. Turn it on by removing AGENT_ENV_USAGE_LEARNING=0 from the server configuration."
+  },
+  {
+    "key": "learning.live.calls",
+    "pl": "Wywołania narzędzi",
+    "en": "Tool calls"
+  },
+  {
+    "key": "learning.live.queries",
+    "pl": "Zapytania tool_search",
+    "en": "tool_search queries"
+  },
+  {
+    "key": "learning.live.toolsUsed",
+    "pl": "Użyte narzędzia",
+    "en": "Tools used"
+  },
+  {
+    "key": "learning.live.wastedTitle",
+    "pl": "Szacunek zmarnowanych tokenów",
+    "en": "Estimated wasted tokens"
+  },
+  {
+    "key": "learning.live.wastedHelp",
+    "pl": "Pominięte top-1: {missed} zapytań × średnio {avg} tokenów wyniku tool_search.",
+    "en": "Missed top-1: {missed} queries × average {avg} result tokens per tool_search."
+  },
+  {
+    "key": "learning.live.wastedNoData",
+    "pl": "Brak danych o średniej liczbie tokenów tool_search.",
+    "en": "No average token data for tool_search."
+  },
+  {
+    "key": "learning.live.topToolsTitle",
+    "pl": "Najczęściej używane narzędzia",
+    "en": "Most used tools"
+  },
+  {
+    "key": "learning.live.topToolsHelp",
+    "pl": "Posortowane po liczbie wywołań. Pokazano maksymalnie 10.",
+    "en": "Sorted by calls. Up to 10 shown."
+  },
+  {
+    "key": "learning.live.topToolsEmpty",
+    "pl": "Brak wywołań narzędzi w zapisanym stanie.",
+    "en": "No tool calls in the saved state."
+  },
+  {
+    "key": "learning.tools.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "learning.tools.calls",
+    "pl": "Wywołania",
+    "en": "Calls"
+  },
+  {
+    "key": "learning.tools.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "learning.tools.tokens",
+    "pl": "Tokeny wyniku",
+    "en": "Result tokens"
+  },
+  {
+    "key": "learning.tools.avg",
+    "pl": "Średnio tokenów",
+    "en": "Avg tokens"
+  },
+  {
+    "key": "learning.tools.lastUsed",
+    "pl": "Ostatnie użycie",
+    "en": "Last used"
+  },
+  {
+    "key": "learning.live.neverUsedTitle",
+    "pl": "Narzędzia nigdy nie używane",
+    "en": "Tools never used"
+  },
+  {
+    "key": "learning.live.neverUsedHelp",
+    "pl": "Katalogowe narzędzia bez wywołania; narzędzia gateway są pomijane.",
+    "en": "Catalog tools with no calls; gateway meta-tools are excluded."
+  },
+  {
+    "key": "learning.live.neverUsedCount",
+    "pl": "Łącznie: {count}",
+    "en": "Total: {count}"
+  },
+  {
+    "key": "learning.live.neverUsedShown",
+    "pl": "Pokazano {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "learning.live.neverUsedNone",
+    "pl": "Wszystkie narzędzia z katalogu były już używane.",
+    "en": "Every catalog tool has been used."
+  },
+  {
+    "key": "learning.live.zeroHitsTitle",
+    "pl": "Zapytania bez trafień",
+    "en": "Queries without hits"
+  },
+  {
+    "key": "learning.live.zeroHitsHelp",
+    "pl": "Zapytania tool_search, które nie zwróciły żadnego wyniku.",
+    "en": "tool_search queries that returned no result."
+  },
+  {
+    "key": "learning.live.zeroHitsNone",
+    "pl": "Brak zapytań bez trafień.",
+    "en": "No queries without hits."
+  },
+  {
+    "key": "learning.live.zeroHitsCount",
+    "pl": "Łącznie: {count}",
+    "en": "Total: {count}"
+  },
+  {
+    "key": "nav.search",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "navShort.search",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "search.title",
+    "pl": "Próbnik wyszukiwania",
+    "en": "Search probe"
+  },
+  {
+    "key": "search.subtitle",
+    "pl": "Sprawdź, co zrobiłby tool_search z Twoim zapytaniem: pierwsze wyniki, punktację, powód wyniku i decyzję o odrzuceniu zapytania poza domeną narzędzi.",
+    "en": "See what tool_search would do with your query: the top results, their scores, why each result won and whether the query is rejected as outside the tool domain."
+  },
+  {
+    "key": "search.badge",
+    "pl": "Bez zapisu do nauki",
+    "en": "No learning write"
+  },
+  {
+    "key": "search.form.title",
+    "pl": "Zapytanie",
+    "en": "Query"
+  },
+  {
+    "key": "search.form.queryLabel",
+    "pl": "Zapytanie po ludzku",
+    "en": "Plain-language query"
+  },
+  {
+    "key": "search.form.placeholder",
+    "pl": "np. zapisz notatkę w pamięci",
+    "en": "e.g. save a memory note"
+  },
+  {
+    "key": "search.form.langLabel",
+    "pl": "Język zapytania",
+    "en": "Query language"
+  },
+  {
+    "key": "search.form.langHelp",
+    "pl": "Ranking sam rozpoznaje zapytania po polsku, angielsku, niemiecku, hiszpańsku, francusku i ukraińsku. Wybór języka opisuje zapytanie i nie zmienia rankingu.",
+    "en": "The ranking recognizes Polish, English, German, Spanish, French and Ukrainian queries on its own. The language choice describes the query and does not change the ranking."
+  },
+  {
+    "key": "search.form.submit",
+    "pl": "Szukaj",
+    "en": "Search"
+  },
+  {
+    "key": "search.form.submitting",
+    "pl": "Sprawdzam...",
+    "en": "Checking..."
+  },
+  {
+    "key": "search.form.note",
+    "pl": "Próbnik woła tę samą funkcję rankingującą co tool_search, bez bonusu z nauki. Nie zmienia rankingu i niczego nie zapisuje do usage-learning.json.",
+    "en": "The probe calls the same ranking function as tool_search, with no learning boost. It does not change the ranking and writes nothing to usage-learning.json."
+  },
+  {
+    "key": "search.initial.title",
+    "pl": "Wpisz zapytanie i wybierz język",
+    "en": "Enter a query and choose a language"
+  },
+  {
+    "key": "search.initial.help",
+    "pl": "Wyniki pokażą do 8 narzędzi z grupy, punktacją i krótkim powodem. Zapytanie spoza domeny narzędzi dostanie osobny, wyraźny stan zamiast pustej listy.",
+    "en": "Results show up to 8 tools with group, score and a short reason. A query outside the tool domain gets a clear, separate state instead of an empty list."
+  },
+  {
+    "key": "search.error.invalid",
+    "pl": "Wpisz zapytanie, żeby sprawdzić wynik.",
+    "en": "Enter a query to check the result."
+  },
+  {
+    "key": "search.error.failed",
+    "pl": "Nie udało się sprawdzić zapytania. Spróbuj ponownie.",
+    "en": "Could not check the query. Try again."
+  },
+  {
+    "key": "search.results.title",
+    "pl": "Wyniki dla „{query}”",
+    "en": "Results for “{query}”"
+  },
+  {
+    "key": "search.results.count",
+    "pl": "Pokazano: {count}",
+    "en": "Shown: {count}"
+  },
+  {
+    "key": "search.results.lang",
+    "pl": "język: {lang}",
+    "en": "language: {lang}"
+  },
+  {
+    "key": "search.results.score",
+    "pl": "{score} pkt",
+    "en": "{score} pts"
+  },
+  {
+    "key": "search.action.matched",
+    "pl": "Akcja pasuje do intencji „{intent}”",
+    "en": "Action matches the “{intent}” intent"
+  },
+  {
+    "key": "search.action.mismatch",
+    "pl": "Akcja nie pasuje do intencji „{intent}”",
+    "en": "Action does not match the “{intent}” intent"
+  },
+  {
+    "key": "search.action.none",
+    "pl": "Nie rozpoznano akcji w zapytaniu",
+    "en": "No action detected in the query"
+  },
+  {
+    "key": "search.term",
+    "pl": "Słowo „{term}”: {field} (+{points})",
+    "en": "Word “{term}”: {field} (+{points})"
+  },
+  {
+    "key": "search.field.name",
+    "pl": "nazwa narzędzia",
+    "en": "tool name"
+  },
+  {
+    "key": "search.field.title",
+    "pl": "tytuł",
+    "en": "title"
+  },
+  {
+    "key": "search.field.description",
+    "pl": "opis",
+    "en": "description"
+  },
+  {
+    "key": "search.field.group",
+    "pl": "grupa",
+    "en": "group"
+  },
+  {
+    "key": "search.field.params",
+    "pl": "parametry",
+    "en": "parameters"
+  },
+  {
+    "key": "search.offdomain.title",
+    "pl": "Poza domeną narzędzi",
+    "en": "Outside the tool domain"
+  },
+  {
+    "key": "search.offdomain.body",
+    "pl": "To zapytanie zostałoby odrzucone. Żadne narzędzie nie pasuje do jego treści, więc tool_search zwróciłby pustą listę.",
+    "en": "This query would be rejected. No tool matches its content, so tool_search would return an empty list."
+  },
+  {
+    "key": "search.offdomain.nearest",
+    "pl": "Najbliższe narzędzia z katalogu (to nie są wyniki tego zapytania):",
+    "en": "Nearest tools in the catalog (not results for this query):"
+  },
+  {
+    "key": "search.offdomain.tip",
+    "pl": "Spróbuj opisać czynność i przedmiot, na przykład „zapisz notatkę w pamięci”.",
+    "en": "Try describing an action and an object, for example “save a memory note”."
+  },
+  {
+    "key": "search.event.action_match",
+    "pl": "bonus za zgodność akcji (×{value})",
+    "en": "action match bonus (×{value})"
+  },
+  {
+    "key": "search.event.family_read",
+    "pl": "kara: odczyt mimo intencji zmiany (×{value})",
+    "en": "penalty: read-only tool for a change intent (×{value})"
+  },
+  {
+    "key": "search.event.family_fallback",
+    "pl": "kara: rodzina narzędzi nie pasuje do akcji (×{value})",
+    "en": "penalty: tool family does not match the action (×{value})"
+  },
+  {
+    "key": "search.event.read_fallback",
+    "pl": "kara: odczyt bez zgodnej akcji (×{value})",
+    "en": "penalty: read-only tool without a matching action (×{value})"
+  },
+  {
+    "key": "search.event.negated_action",
+    "pl": "kara: akcja zaprzeczona w zapytaniu (×{value})",
+    "en": "penalty: action negated in the query (×{value})"
+  },
+  {
+    "key": "search.event.schedule_boost",
+    "pl": "bonus za planowanie (×{value})",
+    "en": "scheduling bonus (×{value})"
+  },
+  {
+    "key": "search.event.multi_content",
+    "pl": "bonus za wiele dopasowanych słów (×{value})",
+    "en": "multi-word match bonus (×{value})"
+  },
+  {
+    "key": "search.event.name_binding",
+    "pl": "bonus za powiązanie akcji z nazwą (×{value})",
+    "en": "action-name binding bonus (×{value})"
+  },
+  {
+    "key": "search.event.first_token",
+    "pl": "bonus za pierwsze słowo w nazwie (×{value})",
+    "en": "first-word name bonus (×{value})"
+  },
+  {
+    "key": "search.event.unmatched_name",
+    "pl": "kara za niedopasowane części nazwy (×{value})",
+    "en": "penalty for unmatched name parts (×{value})"
+  },
+  {
+    "key": "search.event.versioned_copy",
+    "pl": "kara za kopię z wersją (×{value})",
+    "en": "penalty for a versioned copy (×{value})"
+  },
+  {
+    "key": "search.event.exact_name",
+    "pl": "bonus za dokładną nazwę narzędzia (+{points})",
+    "en": "exact tool name bonus (+{points})"
+  },
+  {
+    "key": "search.event.capability",
+    "pl": "bonus kategorii możliwości (+{points})",
+    "en": "capability category bonus (+{points})"
+  },
+  {
+    "key": "search.event.word_bonus",
+    "pl": "bonus za dopasowane słowa (+{points})",
+    "en": "matched-word bonus (+{points})"
+  },
+  {
+    "key": "search.event.failure_read_only",
+    "pl": "bonus: raport błędu woli narzędzie tylko do czytania (×{value})",
+    "en": "bonus: a failure report favors a read-only tool (×{value})"
+  },
+  {
+    "key": "search.event.failure_penalty",
+    "pl": "kara: narzędzie zmienia stan przy pytaniu o błąd (×{value})",
+    "en": "penalty: a state-changing tool for a failure question (×{value})"
+  },
+  {
+    "key": "search.intent.none",
+    "pl": "brak",
+    "en": "none"
+  },
+  {
+    "key": "search.intent.read",
+    "pl": "odczyt",
+    "en": "read"
+  },
+  {
+    "key": "search.intent.status",
+    "pl": "status",
+    "en": "status check"
+  },
+  {
+    "key": "search.intent.check",
+    "pl": "sprawdzenie",
+    "en": "check"
+  },
+  {
+    "key": "search.intent.list",
+    "pl": "lista",
+    "en": "list"
+  },
+  {
+    "key": "search.intent.get",
+    "pl": "pobranie",
+    "en": "get"
+  },
+  {
+    "key": "search.intent.search",
+    "pl": "wyszukiwanie",
+    "en": "search"
+  },
+  {
+    "key": "search.intent.set",
+    "pl": "zapis",
+    "en": "save"
+  },
+  {
+    "key": "search.intent.update",
+    "pl": "aktualizacja",
+    "en": "update"
+  },
+  {
+    "key": "search.intent.delete",
+    "pl": "usuwanie",
+    "en": "delete"
+  },
+  {
+    "key": "search.intent.remember",
+    "pl": "zapamiętanie",
+    "en": "remember"
+  },
+  {
+    "key": "search.intent.run",
+    "pl": "uruchomienie",
+    "en": "run"
+  },
+  {
+    "key": "search.intent.deploy",
+    "pl": "wdrożenie",
+    "en": "deploy"
+  },
+  {
+    "key": "search.intent.test",
+    "pl": "test",
+    "en": "testing"
+  },
+  {
+    "key": "search.intent.send",
+    "pl": "wysłanie",
+    "en": "send"
+  },
+  {
+    "key": "search.intent.schedule",
+    "pl": "harmonogram",
+    "en": "schedule"
+  },
+  {
+    "key": "nav.feedback",
+    "pl": "Zgłoszenia agenta",
+    "en": "Agent feedback"
+  },
+  {
+    "key": "navShort.feedback",
+    "pl": "Zgłoszenia",
+    "en": "Feedback"
+  },
+  {
+    "key": "feedback.title",
+    "pl": "Zgłoszenia agenta",
+    "en": "Agent feedback"
+  },
+  {
+    "key": "feedback.badge",
+    "pl": "tylko odczyt · traces:read",
+    "en": "read-only · traces:read"
+  },
+  {
+    "key": "feedback.subtitle",
+    "pl": "Zgłoszenia zapisane przez submit_feedback w feedback.jsonl: typ, narzędzie, skrócony komunikat, czas i liczniki. Sekrety usuwa serwer przed zapisem.",
+    "en": "Reports written by submit_feedback to feedback.jsonl: type, tool, shortened message, time and counts. The server removes secrets before saving."
+  },
+  {
+    "key": "feedback.loading",
+    "pl": "Wczytywanie zgłoszeń…",
+    "en": "Loading feedback…"
+  },
+  {
+    "key": "feedback.refresh",
+    "pl": "Odśwież zgłoszenia",
+    "en": "Refresh feedback"
+  },
+  {
+    "key": "feedback.note",
+    "pl": "Komunikaty na liście są skrócone. Pełnych wartości feedback.jsonl i sekretów widok nie pokazuje.",
+    "en": "Messages in the list are shortened. The view never shows raw feedback.jsonl values or secrets."
+  },
+  {
+    "key": "feedback.summary.title",
+    "pl": "Podsumowanie zgłoszeń",
+    "en": "Feedback summary"
+  },
+  {
+    "key": "feedback.summary.totalLabel",
+    "pl": "Łącznie zgłoszeń",
+    "en": "Total reports"
+  },
+  {
+    "key": "feedback.summary.shownLabel",
+    "pl": "Na liście",
+    "en": "Shown"
+  },
+  {
+    "key": "feedback.summary.generatedLabel",
+    "pl": "Wygenerowano",
+    "en": "Generated"
+  },
+  {
+    "key": "feedback.summary.unknown",
+    "pl": "nieznany czas",
+    "en": "unknown time"
+  },
+  {
+    "key": "feedback.summary.shown",
+    "pl": "Na liście: {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "feedback.counts.byType",
+    "pl": "Liczby według typu",
+    "en": "Counts by type"
+  },
+  {
+    "key": "feedback.counts.byTool",
+    "pl": "Liczby według narzędzia",
+    "en": "Counts by tool"
+  },
+  {
+    "key": "feedback.counts.toolsNone",
+    "pl": "Brak narzędzi w tych zgłoszeniach.",
+    "en": "No tools in these reports."
+  },
+  {
+    "key": "feedback.counts.unspecified",
+    "pl": "bez narzędzia",
+    "en": "unspecified"
+  },
+  {
+    "key": "feedback.list.title",
+    "pl": "Lista zgłoszeń",
+    "en": "Feedback list"
+  },
+  {
+    "key": "feedback.type.missing_capability",
+    "pl": "Brakująca możliwość",
+    "en": "Missing capability"
+  },
+  {
+    "key": "feedback.type.bug",
+    "pl": "Błąd",
+    "en": "Bug"
+  },
+  {
+    "key": "feedback.type.unclear_documentation",
+    "pl": "Niejasna dokumentacja",
+    "en": "Unclear documentation"
+  },
+  {
+    "key": "feedback.type.unexpected_response",
+    "pl": "Nieoczekiwana odpowiedź",
+    "en": "Unexpected response"
+  },
+  {
+    "key": "feedback.type.unhelpful_error",
+    "pl": "Niepomocny błąd",
+    "en": "Unhelpful error"
+  },
+  {
+    "key": "feedback.type.performance",
+    "pl": "Wydajność",
+    "en": "Performance"
+  },
+  {
+    "key": "feedback.type.other",
+    "pl": "Inne",
+    "en": "Other"
+  },
+  {
+    "key": "feedback.item.tool",
+    "pl": "Narzędzie: {tool}",
+    "en": "Tool: {tool}"
+  },
+  {
+    "key": "feedback.item.noTool",
+    "pl": "Bez narzędzia",
+    "en": "No tool"
+  },
+  {
+    "key": "feedback.more",
+    "pl": "Pokaż więcej",
+    "en": "Show more"
+  },
+  {
+    "key": "feedback.more.loading",
+    "pl": "Wczytywanie kolejnej strony…",
+    "en": "Loading the next page…"
+  },
+  {
+    "key": "feedback.more.failed",
+    "pl": "Nie udało się wczytać kolejnej strony zgłoszeń.",
+    "en": "Could not load the next feedback page."
+  },
+  {
+    "key": "feedback.empty.title",
+    "pl": "Brak zgłoszeń",
+    "en": "No feedback yet"
+  },
+  {
+    "key": "feedback.empty.help",
+    "pl": "Agenci nie wysłali jeszcze zgłoszeń przez submit_feedback.",
+    "en": "Agents have not sent any feedback with submit_feedback yet."
+  },
+  {
+    "key": "feedback.error.forbidden.title",
+    "pl": "Brak dostępu do zgłoszeń",
+    "en": "Feedback access is not available"
+  },
+  {
+    "key": "feedback.error.forbidden.help",
+    "pl": "Feedback jest wyłączony dla tego tokenu albo brakuje zakresu traces:read.",
+    "en": "Feedback is disabled for this token or the traces:read scope is missing."
+  },
+  {
+    "key": "feedback.error.missing.title",
+    "pl": "Brak endpointu zgłoszeń",
+    "en": "Feedback endpoint is missing"
+  },
+  {
+    "key": "feedback.error.missing.help",
+    "pl": "Ten serwer nie udostępnia GET /api/feedback.",
+    "en": "This server does not provide GET /api/feedback."
+  },
+  {
+    "key": "feedback.error.invalid.title",
+    "pl": "Nieczytelne dane zgłoszeń",
+    "en": "Feedback data cannot be read"
+  },
+  {
+    "key": "feedback.error.invalid.help",
+    "pl": "Serwer zwrócił odpowiedź, której nie da się bezpiecznie odczytać.",
+    "en": "The server returned a response that cannot be read safely."
+  },
+  {
+    "key": "feedback.error.failed.title",
+    "pl": "Nie udało się wczytać zgłoszeń",
+    "en": "Could not load feedback"
+  },
+  {
+    "key": "feedback.error.failed.help",
+    "pl": "Sprawdź połączenie z serwerem i spróbuj ponownie.",
+    "en": "Check the server connection and try again."
+  },
+  {
+    "key": "feedback.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
+  },
+  {
+    "key": "feedback.filters.title",
+    "pl": "Filtry",
+    "en": "Filters"
+  },
+  {
+    "key": "feedback.filters.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "feedback.filters.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "feedback.filters.range",
+    "pl": "Zakres czasu",
+    "en": "Time range"
+  },
+  {
+    "key": "feedback.filters.allTypes",
+    "pl": "Wszystkie typy",
+    "en": "All types"
+  },
+  {
+    "key": "feedback.filters.allTools",
+    "pl": "Wszystkie narzędzia",
+    "en": "All tools"
+  },
+  {
+    "key": "feedback.filters.clear",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "feedback.filters.from",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "feedback.filters.to",
+    "pl": "Do",
+    "en": "To"
+  },
+  {
+    "key": "feedback.range.all",
+    "pl": "Cały okres",
+    "en": "All time"
+  },
+  {
+    "key": "feedback.range.hour",
+    "pl": "Ostatnia godzina",
+    "en": "Last hour"
+  },
+  {
+    "key": "feedback.range.day",
+    "pl": "Ostatnie 24 godziny",
+    "en": "Last 24 hours"
+  },
+  {
+    "key": "feedback.range.week",
+    "pl": "Ostatnie 7 dni",
+    "en": "Last 7 days"
+  },
+  {
+    "key": "feedback.range.month",
+    "pl": "Ostatnie 30 dni",
+    "en": "Last 30 days"
+  },
+  {
+    "key": "feedback.range.custom",
+    "pl": "Zakres niestandardowy",
+    "en": "Custom range"
+  },
+  {
+    "key": "feedback.filteredEmpty.title",
+    "pl": "Brak zgłoszeń dla tych filtrów",
+    "en": "No feedback matches these filters"
+  },
+  {
+    "key": "feedback.filteredEmpty.help",
+    "pl": "Zmień filtry albo wyczyść je, aby zobaczyć wszystkie zgłoszenia.",
+    "en": "Change the filters or clear them to see all feedback."
+  },
+  {
+    "key": "feedback.live.count",
+    "pl": "Widocznych zgłoszeń: {shown} z {total}.",
+    "en": "Showing {shown} of {total} feedback reports."
+  },
+  {
+    "key": "feedback.summary.filteredScope",
+    "pl": "Liczby i liczba zgłoszeń dotyczą aktywnego filtra typu/narzędzia i wybranego zakresu czasu.",
+    "en": "Counts and report totals reflect the active type/tool filter and selected time range."
+  },
+  {
+    "key": "feedback.summary.rangeScope",
+    "pl": "Liczby i liczba zgłoszeń dotyczą wszystkich zgłoszeń w wybranym zakresie czasu.",
+    "en": "Counts and report totals cover all feedback in the selected time range."
+  },
+  {
+    "key": "nav.discovery",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "navShort.discovery",
+    "pl": "Karta serwera",
+    "en": "Server card"
+  },
+  {
+    "key": "discovery.title",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "discovery.badge",
+    "pl": "tylko odczyt · lokalne odkrycie",
+    "en": "read-only · local discovery"
+  },
+  {
+    "key": "discovery.subtitle",
+    "pl": "Konsola odpytuje lokalny serwer o /server-card, /.well-known/ai-catalog.json i /.well-known/agent-feedback. Widok pokazuje status, typ treści, ETag, 304, 406 i sparsowane pola bez sekretów.",
+    "en": "The console asks the local server for /server-card, /.well-known/ai-catalog.json and /.well-known/agent-feedback. The view shows status, content type, ETag, 304, 406 and parsed fields without secrets."
+  },
+  {
+    "key": "discovery.loading",
+    "pl": "Ładowanie karty serwera…",
+    "en": "Loading the server card…"
+  },
+  {
+    "key": "discovery.refresh",
+    "pl": "Odśwież odkrycie",
+    "en": "Refresh discovery"
+  },
+  {
+    "key": "discovery.overview.title",
+    "pl": "Karta serwera i katalog",
+    "en": "Server card & catalog"
+  },
+  {
+    "key": "discovery.overview.serverInfo",
+    "pl": "Informacje o serwerze",
+    "en": "Server info"
+  },
+  {
+    "key": "discovery.overview.version",
+    "pl": "Wersja z karty",
+    "en": "Card version"
+  },
+  {
+    "key": "discovery.overview.catalogSpecVersion",
+    "pl": "specVersion katalogu",
+    "en": "Catalog specVersion"
+  },
+  {
+    "key": "discovery.overview.feedbackMediaType",
+    "pl": "Typ mediów punktu zgłoszeń",
+    "en": "Feedback endpoint media type"
+  },
+  {
+    "key": "discovery.overview.resourceUrl",
+    "pl": "Adres zasobu",
+    "en": "Resource URL"
+  },
+  {
+    "key": "discovery.remotes.title",
+    "pl": "Transporty (remotes)",
+    "en": "Transports (remotes)"
+  },
+  {
+    "key": "discovery.remotes.empty",
+    "pl": "Karta nie deklaruje transportów.",
+    "en": "The card declares no transports."
+  },
+  {
+    "key": "discovery.remotes.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "discovery.remotes.url",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "discovery.remotes.protocols",
+    "pl": "Wersje protokołu",
+    "en": "Protocol versions"
+  },
+  {
+    "key": "discovery.extensions.title",
+    "pl": "Rozszerzenia (extensionsInfo)",
+    "en": "Extensions (extensionsInfo)"
+  },
+  {
+    "key": "discovery.extensions.empty",
+    "pl": "Karta nie deklaruje rozszerzeń.",
+    "en": "The card declares no extensions."
+  },
+  {
+    "key": "discovery.extensions.delivery",
+    "pl": "Dostarczanie",
+    "en": "Delivery"
+  },
+  {
+    "key": "discovery.extensions.methods",
+    "pl": "Metody",
+    "en": "Methods"
+  },
+  {
+    "key": "discovery.extensions.none",
+    "pl": "brak",
+    "en": "none"
+  },
+  {
+    "key": "discovery.extension.tasks",
+    "pl": "Tasks",
+    "en": "Tasks"
+  },
+  {
+    "key": "discovery.extension.skills",
+    "pl": "Skills",
+    "en": "Skills"
+  },
+  {
+    "key": "discovery.extension.events",
+    "pl": "Events",
+    "en": "Events"
+  },
+  {
+    "key": "discovery.catalog.title",
+    "pl": "Wpisy katalogu",
+    "en": "Catalog entries"
+  },
+  {
+    "key": "discovery.catalog.empty",
+    "pl": "Katalog nie zawiera wpisów.",
+    "en": "The catalog has no entries."
+  },
+  {
+    "key": "discovery.catalog.identifier",
+    "pl": "Identyfikator",
+    "en": "Identifier"
+  },
+  {
+    "key": "discovery.catalog.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "discovery.catalog.url",
+    "pl": "URL",
+    "en": "URL"
+  },
+  {
+    "key": "discovery.probes.title",
+    "pl": "Odpowiedzi punktów odkrycia",
+    "en": "Discovery endpoint responses"
+  },
+  {
+    "key": "discovery.probe.serverCard",
+    "pl": "Server Card",
+    "en": "Server Card"
+  },
+  {
+    "key": "discovery.probe.aiCatalog",
+    "pl": "AI Catalog",
+    "en": "AI Catalog"
+  },
+  {
+    "key": "discovery.probe.agentFeedback",
+    "pl": "Agent Feedback",
+    "en": "Agent Feedback"
+  },
+  {
+    "key": "discovery.probe.path",
+    "pl": "Ścieżka",
+    "en": "Path"
+  },
+  {
+    "key": "discovery.probe.status",
+    "pl": "Status",
+    "en": "Status"
+  },
+  {
+    "key": "discovery.probe.contentType",
+    "pl": "Typ treści",
+    "en": "Content type"
+  },
+  {
+    "key": "discovery.probe.etag",
+    "pl": "ETag",
+    "en": "ETag"
+  },
+  {
+    "key": "discovery.probe.notModified",
+    "pl": "304 po If-None-Match",
+    "en": "304 after If-None-Match"
+  },
+  {
+    "key": "discovery.probe.badAccept",
+    "pl": "406 przy złym Accept",
+    "en": "406 on bad Accept"
+  },
+  {
+    "key": "discovery.probe.yes",
+    "pl": "tak",
+    "en": "yes"
+  },
+  {
+    "key": "discovery.probe.no",
+    "pl": "nie",
+    "en": "no"
+  },
+  {
+    "key": "discovery.probe.unknown",
+    "pl": "brak",
+    "en": "unknown"
+  },
+  {
+    "key": "discovery.feedback.title",
+    "pl": "Punkt zgłoszeń",
+    "en": "Feedback endpoint"
+  },
+  {
+    "key": "discovery.feedback.specVersion",
+    "pl": "Wersja specyfikacji",
+    "en": "Spec version"
+  },
+  {
+    "key": "discovery.feedback.service",
+    "pl": "Usługa",
+    "en": "Service"
+  },
+  {
+    "key": "discovery.feedback.endpoint",
+    "pl": "Punkt końcowy",
+    "en": "Endpoint"
+  },
+  {
+    "key": "discovery.feedback.transport",
+    "pl": "Transport",
+    "en": "Transport"
+  },
+  {
+    "key": "discovery.feedback.types",
+    "pl": "Typy zgłoszeń",
+    "en": "Feedback types"
+  },
+  {
+    "key": "discovery.feedback.rateLimit",
+    "pl": "Limit na godzinę",
+    "en": "Rate limit per hour"
+  },
+  {
+    "key": "discovery.feedback.maxBytes",
+    "pl": "Maks. bajtów",
+    "en": "Max bytes"
+  },
+  {
+    "key": "discovery.feedback.maxMessageChars",
+    "pl": "Maks. znaków wiadomości",
+    "en": "Max message characters"
+  },
+  {
+    "key": "discovery.feedback.auth",
+    "pl": "Uwierzytelnianie",
+    "en": "Authentication"
+  },
+  {
+    "key": "discovery.raw.title",
+    "pl": "Surowy JSON",
+    "en": "Raw JSON"
+  },
+  {
+    "key": "discovery.raw.copy",
+    "pl": "Kopiuj JSON",
+    "en": "Copy JSON"
+  },
+  {
+    "key": "discovery.raw.copied",
+    "pl": "Skopiowano",
+    "en": "Copied"
+  },
+  {
+    "key": "discovery.live.loaded",
+    "pl": "Karta serwera i katalog załadowane.",
+    "en": "Server card and catalog loaded."
+  },
+  {
+    "key": "discovery.empty.title",
+    "pl": "Brak danych odkrycia",
+    "en": "No discovery data"
+  },
+  {
+    "key": "discovery.empty.help",
+    "pl": "Lokalny serwer nie zwrócił pól karty ani katalogu. Spróbuj ponownie.",
+    "en": "The local server returned no card or catalog fields. Try again."
+  },
+  {
+    "key": "discovery.error.forbidden.title",
+    "pl": "Dostęp do odkrycia jest niedostępny",
+    "en": "Discovery access is not available"
+  },
+  {
+    "key": "discovery.error.forbidden.help",
+    "pl": "Ten token nie ma uprawnienia traces:read albo odkrycie jest wyłączone.",
+    "en": "This token lacks the traces:read scope or discovery is disabled."
+  },
+  {
+    "key": "discovery.error.missing.title",
+    "pl": "Brakuje punktu /api/discovery",
+    "en": "The /api/discovery endpoint is missing"
+  },
+  {
+    "key": "discovery.error.missing.help",
+    "pl": "Ta konsola nie udostępnia GET /api/discovery.",
+    "en": "This console does not provide GET /api/discovery."
+  },
+  {
+    "key": "discovery.error.invalid.title",
+    "pl": "Nie można odczytać danych odkrycia",
+    "en": "Discovery data cannot be read"
+  },
+  {
+    "key": "discovery.error.invalid.help",
+    "pl": "Odpowiedź /api/discovery ma nieprawidłowy kształt i została odrzucona.",
+    "en": "The /api/discovery response has an invalid shape and was rejected."
+  },
+  {
+    "key": "discovery.error.failed.title",
+    "pl": "Nie udało się odpytać lokalnego serwera",
+    "en": "Could not probe the local server"
+  },
+  {
+    "key": "discovery.error.failed.help",
+    "pl": "Sprawdź serwer konsoli i spróbuj ponownie.",
+    "en": "Check the console server and try again."
+  },
+  {
+    "key": "discovery.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
   }
 ]

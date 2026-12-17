@@ -1,11 +1,19 @@
 import { randomBytes } from 'node:crypto'
 
 /**
- * R8d: optional OpenTelemetry export over OTLP/HTTP JSON.
+ * R8d/R112: optional OpenTelemetry export over OTLP/HTTP JSON.
  *
- * No SDK is needed: one span per tool call is built from the same TraceStore
- * event that the server already records and sent with fetch. When OTel is off
- * the caller passes no config, so no fetch, timer or allocation happens.
+ * No SDK is needed: one SERVER span per tool call is built from the same
+ * TraceStore event that the server already records and sent with fetch. The
+ * span follows the OpenTelemetry MCP conventions (mcp.method.name,
+ * gen_ai.operation.name, gen_ai.tool.name, rpc.status_code/error.type, the
+ * caller's W3C trace/span parent and tracestate) next to the legacy attributes
+ * from R8d. A cumulative `mcp.server.operation.duration` histogram goes to the
+ * OTLP metrics endpoint derived from the same endpoint setting. When OTel is
+ * off the caller passes no config, so no fetch, timer or allocation happens.
+ *
+ * Attributes carry only names, sizes, status and timing. Tool arguments,
+ * results, error messages, URLs, headers and secrets are never exported.
  */
 export interface OtelConfig {
   enabled: boolean
@@ -17,6 +25,8 @@ export interface OtelConfig {
 export interface OtelSpanInput {
   traceId?: string
   spanId?: string
+  parentSpanId?: string | null
+  tracestate?: string | null
   tool: string
   startedAtMs: number
   endedAtMs: number
@@ -26,8 +36,14 @@ export interface OtelSpanInput {
   outputChars?: number
   sessionId: string
   agent: string
+  /** Kept for callers; the message is never exported (no result content). */
   error?: string
 }
+
+/** Bucket boundaries from the OpenTelemetry MCP semantic conventions (seconds). */
+export const OTEL_DURATION_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300] as const
+const MCP_METHOD = 'tools/call'
+const GEN_AI_OPERATION = 'execute_tool'
 
 export function otelConfigFrom(config: {
   otelEnabled?: boolean
@@ -47,12 +63,33 @@ export function otelConfigFrom(config: {
 export function otelTracesUrl(endpoint: string): string {
   const clean = endpoint.trim().replace(/\/+$/, '')
   if (!clean) return 'http://127.0.0.1:4318/v1/traces'
+  if (/\/v1\/metrics$/i.test(clean)) return clean.replace(/\/v1\/metrics$/i, '/v1/traces')
   return /\/v1\/traces$/i.test(clean) ? clean : `${clean}/v1/traces`
 }
 
+export function otelMetricsUrl(endpoint: string): string {
+  const clean = endpoint.trim().replace(/\/+$/, '')
+  if (!clean) return 'http://127.0.0.1:4318/v1/metrics'
+  if (/\/v1\/traces$/i.test(clean)) return clean.replace(/\/v1\/traces$/i, '/v1/metrics')
+  return /\/v1\/metrics$/i.test(clean) ? clean : `${clean}/v1/metrics`
+}
+
+function validTraceId(value: string | undefined): string | undefined {
+  return value && /^[0-9a-f]{32}$/.test(value) && !/^0+$/.test(value) ? value : undefined
+}
+
+function validSpanId(value: string | undefined | null): string | undefined {
+  return value && /^[0-9a-f]{16}$/.test(value) && !/^0+$/.test(value) ? value : undefined
+}
+
+function validTraceState(value: string | null | undefined): string | undefined {
+  if (typeof value !== 'string' || !value || value.length > 512) return undefined
+  return /^[\x20-\x7e]+$/.test(value) ? value : undefined
+}
+
 function hexId(bytes: number, fallback?: string): string {
-  if (fallback && /^[0-9a-f]{32}$/i.test(fallback) && bytes === 16) return fallback.toLowerCase()
-  return randomBytes(bytes).toString('hex')
+  const valid = bytes === 16 ? validTraceId(fallback) : validSpanId(fallback)
+  return valid ?? randomBytes(bytes).toString('hex')
 }
 
 function attr(key: string, value: string | number | boolean): Record<string, unknown> {
@@ -61,12 +98,45 @@ function attr(key: string, value: string | number | boolean): Record<string, unk
   return { key, value: { intValue: String(value) } }
 }
 
-export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Record<string, unknown> {
+function resourceAttributes(config: OtelConfig): Array<Record<string, unknown>> {
+  return [
+    attr('service.name', config.serviceName),
+    attr('telemetry.sdk.name', 'mcp-aio-fetch'),
+    attr('telemetry.sdk.language', 'nodejs'),
+  ]
+}
+
+function rpcStatus(status: 'ok' | 'error'): string {
+  // The local TraceStore records ok/error only. Map ok to OK and an error to
+  // the JSON-RPC internal-error code; error.type carries the low-cardinality
+  // tool error class for isError results.
+  return status === 'error' ? '-32603' : 'OK'
+}
+
+function standardAttributes(input: OtelSpanInput): Array<[string, string]> {
+  const code = rpcStatus(input.status)
+  const attributes: Array<[string, string]> = [
+    ['mcp.method.name', MCP_METHOD],
+    ['gen_ai.operation.name', GEN_AI_OPERATION],
+    ['gen_ai.tool.name', input.tool],
+    ['mcp.session.id', input.sessionId],
+    ['rpc.status_code', code],
+    ['rpc.response.status_code', code],
+  ]
+  if (input.status === 'error') attributes.push(['error.type', 'tool_error'])
+  return attributes
+}
+
+export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Record<string, any> {
   const traceId = hexId(16, input.traceId)
   const spanId = hexId(8, input.spanId)
+  const parentSpanId = validSpanId(input.parentSpanId)
+  const traceState = validTraceState(input.tracestate)
   const startMs = Math.max(0, Math.floor(input.startedAtMs))
   const endMs = Math.max(startMs, Math.floor(input.endedAtMs))
   const attributes = [
+    ...standardAttributes(input).map(([key, value]) => attr(key, value)),
+    // Legacy R8d attributes stay for existing dashboards.
     attr('tool.name', input.tool),
     attr('mcp.tool.name', input.tool),
     attr('mcp.tool.status', input.status),
@@ -76,17 +146,11 @@ export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Reco
     attr('mcp.agent', input.agent),
   ]
   if (input.outputChars !== undefined) attributes.push(attr('mcp.tool.output_chars', Math.round(input.outputChars)))
-  if (input.error) attributes.push(attr('mcp.tool.error', input.error.slice(0, 500)))
+  if (input.status === 'error') attributes.push(attr('mcp.tool.error', 'tool_error'))
   return {
     resourceSpans: [
       {
-        resource: {
-          attributes: [
-            attr('service.name', config.serviceName),
-            attr('telemetry.sdk.name', 'mcp-aio-fetch'),
-            attr('telemetry.sdk.language', 'nodejs'),
-          ],
-        },
+        resource: { attributes: resourceAttributes(config) },
         scopeSpans: [
           {
             scope: { name: 'mcp-aio', version: '0.1' },
@@ -94,14 +158,115 @@ export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Reco
               {
                 traceId,
                 spanId,
-                name: `tools/call ${input.tool}`,
+                ...(parentSpanId ? { parentSpanId } : {}),
+                ...(traceState ? { traceState } : {}),
+                name: `${MCP_METHOD} ${input.tool}`,
                 kind: 2,
                 startTimeUnixNano: `${BigInt(startMs) * 1_000_000n}`,
                 endTimeUnixNano: `${BigInt(endMs) * 1_000_000n}`,
                 attributes,
-                status: {
-                  code: input.status === 'error' ? 2 : 1,
-                  ...(input.error ? { message: input.error.slice(0, 500) } : {}),
+                status: { code: input.status === 'error' ? 2 : 1 },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+interface MetricPoint {
+  attributes: Array<[string, string]>
+  count: number
+  sumSeconds: number
+  minSeconds: number
+  maxSeconds: number
+  bucketCounts: number[]
+  startMs: number
+}
+
+const metricStates = new Map<string, Map<string, MetricPoint>>()
+
+/** Test helper: clear the cumulative histogram state. */
+export function resetOtelMetrics(): void {
+  metricStates.clear()
+}
+
+function metricStateFor(config: OtelConfig): Map<string, MetricPoint> {
+  const key = `${otelMetricsUrl(config.endpoint)}|${config.serviceName}`
+  let state = metricStates.get(key)
+  if (!state) {
+    state = new Map()
+    metricStates.set(key, state)
+  }
+  return state
+}
+
+/**
+ * Record this call in the cumulative `mcp.server.operation.duration` histogram
+ * and return an OTLP metrics payload. Count gives call volume; points with
+ * `error.type` give errors; sum/buckets give duration, all with the same
+ * method/tool/status dimensions as the span (without session ids).
+ */
+export function buildOtelMetricsPayload(input: OtelSpanInput, config: OtelConfig): Record<string, any> {
+  const state = metricStateFor(config)
+  // Metrics carry method, operation, tool and status dimensions only; session
+  // ids stay on the span, as in the OpenTelemetry MCP instrumentation.
+  const attributes = standardAttributes(input).filter(([key]) => key !== 'mcp.session.id')
+  const pointKey = JSON.stringify(attributes)
+  const durationSeconds = Math.max(0, input.durationMs) / 1000
+  const startMs = Math.max(0, Math.floor(input.startedAtMs))
+  const endMs = Math.max(startMs, Math.floor(input.endedAtMs))
+  let point = state.get(pointKey)
+  if (!point) {
+    point = {
+      attributes,
+      count: 0,
+      sumSeconds: 0,
+      minSeconds: Number.POSITIVE_INFINITY,
+      maxSeconds: 0,
+      bucketCounts: new Array(OTEL_DURATION_BUCKETS.length + 1).fill(0),
+      startMs,
+    }
+    state.set(pointKey, point)
+  }
+  point.count += 1
+  point.sumSeconds += durationSeconds
+  point.minSeconds = Math.min(point.minSeconds, durationSeconds)
+  point.maxSeconds = Math.max(point.maxSeconds, durationSeconds)
+  let bucket = OTEL_DURATION_BUCKETS.findIndex((bound) => durationSeconds <= bound)
+  if (bucket < 0) bucket = OTEL_DURATION_BUCKETS.length
+  point.bucketCounts[bucket]! += 1
+  const nowNano = `${BigInt(endMs) * 1_000_000n}`
+  const dataPoints = [...state.values()]
+    .sort((a, b) => JSON.stringify(a.attributes).localeCompare(JSON.stringify(b.attributes)))
+    .map((item) => ({
+      attributes: item.attributes.map(([key, value]) => attr(key, value)),
+      startTimeUnixNano: `${BigInt(item.startMs) * 1_000_000n}`,
+      timeUnixNano: nowNano,
+      count: String(item.count),
+      sum: item.sumSeconds,
+      min: item.minSeconds,
+      max: item.maxSeconds,
+      bucketCounts: item.bucketCounts.map((count) => String(count)),
+      explicitBounds: [...OTEL_DURATION_BUCKETS],
+    }))
+  return {
+    resourceMetrics: [
+      {
+        resource: { attributes: resourceAttributes(config) },
+        scopeMetrics: [
+          {
+            scope: { name: 'mcp-aio', version: '0.1' },
+            metrics: [
+              {
+                name: 'mcp.server.operation.duration',
+                description:
+                  'MCP request or notification duration as observed on the receiver from the time it was received until the result or ack is sent.',
+                unit: 's',
+                histogram: {
+                  aggregationTemporality: 2,
+                  dataPoints,
                 },
               },
             ],
@@ -112,27 +277,34 @@ export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Reco
   }
 }
 
-export async function emitOtelSpan(input: OtelSpanInput, config: OtelConfig): Promise<void> {
-  if (!config.enabled) return
+async function postOtlp(url: string, payload: Record<string, unknown>, config: OtelConfig): Promise<void> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), config.timeoutMs)
   timer.unref?.()
   try {
-    await fetch(otelTracesUrl(config.endpoint), {
+    await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildOtelPayload(input, config)),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     })
   } catch (error) {
     // OTel is an observability side channel: a failed export must never break a
     // tool call. Keep one concise warning on stderr.
     process.stderr.write(
-      `[agent-env-mcp] OTLP export failed (${otelTracesUrl(config.endpoint)}): ${
-        error instanceof Error ? error.message : String(error)
-      }\n`,
+      `[agent-env-mcp] OTLP export failed (${url}): ${error instanceof Error ? error.message : String(error)}\n`,
     )
   } finally {
     clearTimeout(timer)
   }
+}
+
+export async function emitOtelSpan(input: OtelSpanInput, config: OtelConfig): Promise<void> {
+  if (!config.enabled) return
+  const tracePayload = buildOtelPayload(input, config)
+  const metricsPayload = buildOtelMetricsPayload(input, config)
+  await Promise.all([
+    postOtlp(otelTracesUrl(config.endpoint), tracePayload, config),
+    postOtlp(otelMetricsUrl(config.endpoint), metricsPayload, config),
+  ])
 }

@@ -228,3 +228,19 @@ test('late results and errors cannot rewrite expired jobs', async t => {
     assert.deepEqual(await a.get(job.taskId), { ...job, expired: true })
   }
 })
+
+test('finished callbacks may re-enter the task without blocking or emitting twice', { timeout: 5000 }, async t => {
+  const { a, b } = await setup(t)
+  const { taskId } = await a.create(input)
+  const events: string[] = []
+  let observed: TaskJobStatus | undefined
+  a.setEventHandler(async event => {
+    events.push(event.data.status)
+    observed = (await b.cancel(event.data.taskId))?.status
+  })
+  const watchdog = setTimeout(() => {}, 6000)
+  t.after(() => clearTimeout(watchdog))
+  assert.equal((await a.cancel(taskId))?.status, 'cancelled')
+  assert.equal(observed, 'cancelled')
+  assert.deepEqual(events, ['cancelled'])
+})

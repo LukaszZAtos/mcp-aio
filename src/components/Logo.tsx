@@ -22,7 +22,7 @@ export function Logo({ className }: { className?: string }) {
       aria-label={t.ui.homeLabel}
     >
       <LogoMark />
-      <span>{t.brand.name}</span>
+      <span className="hidden min-[360px]:inline">{t.brand.name}</span>
     </Link>
   )
 }

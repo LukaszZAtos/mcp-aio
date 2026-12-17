@@ -13,19 +13,37 @@ import { z } from 'zod'
 
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from './agent-env-mcp-server/src/ai/router.js'
 import { browserInfo } from './agent-env-mcp-server/src/browser/engine.js'
-import { type Config } from './agent-env-mcp-server/src/config.js'
+import { config as defaultConfig, type Config } from './agent-env-mcp-server/src/config.js'
 import { checkToolchain } from './agent-env-mcp-server/src/env/toolchain.js'
 import { runDueGoldenEvaluations } from './agent-env-mcp-server/src/eval/nightly.js'
 import { renderHostConfig } from './agent-env-mcp-server/src/hostconfig.js'
 import {
   MCP_AUTH,
   MCP_ENDPOINT,
+  MCP_PROTOCOL_ERAS,
   MCP_REGISTRY_NAME,
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
+  AGENT_FEEDBACK_LINK,
+  AGENT_FEEDBACK_MEDIA_TYPE,
+  agentFeedbackDiscovery,
+  SERVER_CARD_NAME,
   protectedResourceMetadataUrl,
   readProductVersion,
 } from './src/server/well-known.js'
+import {
+  AI_CATALOG_MEDIA_TYPE,
+  AI_CATALOG_PATH,
+  DISCOVERY_CACHE_CONTROL,
+  SERVER_CARD_MEDIA_TYPE,
+  SERVER_CARD_PATH,
+  acceptsMediaType,
+  buildAiCatalog,
+  buildServerCard,
+  etagFor,
+  ifNoneMatchMatches,
+} from './src/server/server-card.js'
+import { localDiscoveryBaseUrl, probeDiscovery } from './src/server/discovery.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
@@ -38,11 +56,24 @@ import { ensureDir, PathError, readTextFile, resolveInside, walk, writeFileAtomi
 import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
+import { parseFeedbackQuery } from './src/server/feedback-query.js'
+import {
+  FEEDBACK_MAX_MESSAGE_CHARS,
+  FEEDBACK_MAX_PER_HOUR,
+  FEEDBACK_REVIEW_STATUSES,
+  FEEDBACK_TYPES,
+  type FeedbackEntry,
+  type FeedbackReviewStatus,
+} from './agent-env-mcp-server/src/store/feedback.js'
+import { markUntrustedObject } from './agent-env-mcp-server/src/lib/untrusted.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
+import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
+import { isProbeLang } from './src/lib/tool-search-probe.js'
+import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
@@ -150,10 +181,7 @@ interface SseStreamTicket {
  * lists only the modern revision by design (2025-era revisions are negotiated
  * in `initialize`), so this table is also what `/api/mcp/profiles` reports.
  */
-export const MCP_PROTOCOL_ERAS = {
-  modern: '2026-07-28',
-  legacy: ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'],
-} as const
+export { MCP_PROTOCOL_ERAS }
 
 interface AuthenticatedCaller {
   role: 'admin' | 'agent'
@@ -286,6 +314,17 @@ async function createMcpClient(options: ConstructorParameters<typeof import('@mo
   return new Client(options)
 }
 
+/** R110: every untrusted feedback read view goes through the shared content boundary. */
+function markFeedbackEntryForRead(entry: FeedbackEntry): FeedbackEntry & { _untrustedContent?: Record<string, unknown> } {
+  return markUntrustedObject(entry as unknown as Record<string, unknown>, {
+    surface: 'feedback',
+    identifier: `feedback:${entry.id}`,
+    reviewed: entry.reviewStatus === 'reviewed',
+    suspicious: entry.suspicious,
+    hashSource: entry.message,
+  }) as unknown as FeedbackEntry & { _untrustedContent?: Record<string, unknown> }
+}
+
 export async function createMcpAioApp(
   customConfig?: Config,
   options?: {
@@ -296,10 +335,18 @@ export async function createMcpAioApp(
   },
 ) {
   startupDiag('app-enter')
-  const stores: UnifiedStores = await createUnifiedStores(customConfig, {
+  const baseConfig = customConfig ?? defaultConfig
+  // R82: the live server identity and the Server Card share one source.
+  const identityConfig: Config = {
+    ...baseConfig,
+    name: SERVER_CARD_NAME,
+    version: readProductVersion(baseConfig.version),
+  }
+  const stores: UnifiedStores = await createUnifiedStores(identityConfig, {
     allowLocalBridge: options?.allowLocalBridge,
     allowLocalInference: options?.allowLocalInference,
   })
+  stores.webhooks.start()
   startupDiag('stores-ready')
   await seedInitialWorkspaceIfEmpty(stores)
   startupDiag('seed-done')
@@ -640,17 +687,21 @@ export async function createMcpAioApp(
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
         const caller = await extractCaller(req)
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
-          res.status(401).json({ error: 'Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.' })
+          res.setHeader('Link', AGENT_FEEDBACK_LINK)
+          res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
           return
         }
         if (!hasScope(caller, scope)) {
-          res.status(403).json({ error: `Brak wymaganego uprawnienia (${scope}) dla tego zasobu.` })
+          res.setHeader('Link', AGENT_FEEDBACK_LINK)
+          res.status(403).json({ error: localizeServerText(`Brak wymaganego uprawnienia (${scope}) dla tego zasobu.`, lang) })
           return
         }
         ;(req as Request & { caller?: AuthenticatedCaller }).caller = caller
         next()
       } catch (error) {
+        res.setHeader('Link', AGENT_FEEDBACK_LINK)
         res.status(500).json({ error: describeError(error) })
       }
     }
@@ -660,7 +711,7 @@ export async function createMcpAioApp(
     // Every route answers here, so the seeded demo rows are translated once, in
     // one place: an English console never shows a Polish record from any store.
     const lang = resolveServerLang(res.req?.query.lang, res.req?.header('accept-language'))
-    const safePayload = localizeSeed(redactMessage(payload), lang)
+    const safePayload = localizeSeed(localizeServerErrorPayload(redactMessage(payload), lang), lang)
     const serialized = JSON.stringify(safePayload)
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
@@ -960,6 +1011,46 @@ export async function createMcpAioApp(
     res.setHeader('Cache-Control', 'public, max-age=300')
     res.status(status).json(body)
   }
+  // R82: SEP-2127 Server Card and AI Catalog. Public, advisory documents read
+  // before a client connects; they never include credentials or tool names.
+  // Both are stable functions of the base URL and the shared identity, so an
+  // ETag can validate them and a repeated GET returns identical bytes.
+  const setDiscoveryCors = (res: Response): void => {
+    res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Access-Control-Allow-Methods', 'GET')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match')
+    res.setHeader('Access-Control-Expose-Headers', 'ETag')
+  }
+  const sendDiscoveryDocument = (
+    req: Request,
+    res: Response,
+    options: { mediaType: string; body: unknown; acceptHint: string },
+  ): void => {
+    res.setHeader('Vary', 'Accept')
+    setDiscoveryCors(res)
+    if (!acceptsMediaType(req.get('accept'), options.mediaType)) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Accept', options.mediaType)
+      res.status(406).json({
+        error: 'not_acceptable',
+        message: `Accept must allow ${options.mediaType} (or */*, application/*, application/json).`,
+        accepted: [options.mediaType],
+        hint: options.acceptHint,
+      })
+      return
+    }
+    const serialized = JSON.stringify(options.body)
+    const etag = etagFor(serialized)
+    res.setHeader('Content-Type', `${options.mediaType}; charset=utf-8`)
+    res.setHeader('Cache-Control', DISCOVERY_CACHE_CONTROL)
+    res.setHeader('ETag', etag)
+    if (ifNoneMatchMatches(req.get('if-none-match'), etag)) {
+      res.status(304).end()
+      return
+    }
+    res.status(200).send(serialized)
+  }
   // Spec: Streamable HTTP servers MUST validate the Origin header and answer
   // 403 when a present Origin is not allowed. Missing Origin stays allowed so
   // non-browser clients keep working. Allowed browser origins come from the
@@ -1068,6 +1159,24 @@ export async function createMcpAioApp(
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
+  app.get(SERVER_CARD_PATH, (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: SERVER_CARD_MEDIA_TYPE,
+      body: buildServerCard({ baseUrl: requestBaseUrl(req), version: wellKnownVersion }),
+      acceptHint: `Send Accept: ${SERVER_CARD_MEDIA_TYPE} to get the Server Card.`,
+    }),
+  )
+  app.get(AI_CATALOG_PATH, (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: AI_CATALOG_MEDIA_TYPE,
+      body: buildAiCatalog({ baseUrl: requestBaseUrl(req) }),
+      acceptHint: `Send Accept: ${AI_CATALOG_MEDIA_TYPE} to get the AI Catalog.`,
+    }),
+  )
+  app.options([SERVER_CARD_PATH, AI_CATALOG_PATH], (_req, res) => {
+    setDiscoveryCors(res)
+    res.status(204).end()
+  })
   app.get('/.well-known/mcp-server', (_req, res) =>
     sendWellKnown(res, 200, {
       name: MCP_SERVER_NAME,
@@ -1079,6 +1188,21 @@ export async function createMcpAioApp(
   )
   app.get('/.well-known/mcp-registry-auth', (_req, res) =>
     sendWellKnown(res, 200, { serverName: MCP_REGISTRY_NAME, version: wellKnownVersion }),
+  )
+  // R78/R93: Agent Feedback Protocol discovery. Public on purpose: an agent
+  // reads it before it needs help, and the document carries no secrets or tool
+  // list. It uses the same discovery-document contract as the card and catalog:
+  // media type negotiation (406), ETag and If-None-Match (304).
+  app.get('/.well-known/agent-feedback', (req, res) =>
+    sendDiscoveryDocument(req, res, {
+      mediaType: AGENT_FEEDBACK_MEDIA_TYPE,
+      body: agentFeedbackDiscovery(requestBaseUrl(req), {
+        types: FEEDBACK_TYPES,
+        maxMessageChars: FEEDBACK_MAX_MESSAGE_CHARS,
+        maxPerHour: FEEDBACK_MAX_PER_HOUR,
+      }),
+      acceptHint: `Send Accept: ${AGENT_FEEDBACK_MEDIA_TYPE} to get the Agent Feedback discovery document.`,
+    }),
   )
   app.get('/.well-known/*', (_req, res) => sendWellKnown(res, 404, { error: 'not_found' }))
 
@@ -1220,6 +1344,9 @@ export async function createMcpAioApp(
   })
 
   app.all('/mcp', async (req, res) => {
+    // R78: every /mcp response carries the feedback link, so a tool error that
+    // arrives inside SSE or JSON-RPC already has it before headers are sent.
+    res.setHeader('Link', AGENT_FEEDBACK_LINK)
     let cleanupLegacyInFlight = (): void => undefined
     try {
       const rawOrigin = req.headers.origin
@@ -1361,6 +1488,16 @@ export async function createMcpAioApp(
       const rawMaxOutput = typeof req.query.maxOutputChars === 'string' ? Number.parseInt(req.query.maxOutputChars, 10) : NaN
       const maxInlineOutputChars =
         Number.isFinite(rawMaxOutput) && rawMaxOutput >= 1_000 && rawMaxOutput <= 200_000 ? rawMaxOutput : null
+      const rawLargeResults = typeof req.query.largeResults === 'string' ? req.query.largeResults.trim().toLowerCase() : ''
+      const largeResultsMode: 'artifact' | 'complete' =
+        rawLargeResults === 'complete'
+          ? 'complete'
+          : rawLargeResults === 'artifact'
+            ? 'artifact'
+            : process.env.AGENT_ENV_LARGE_RESULTS_MODE?.trim().toLowerCase() === 'complete'
+              ? 'complete'
+              : 'artifact'
+      const artifactOperator = caller.role === 'admin'
 
       const requestLogLevel =
         rawRequestMeta && typeof rawRequestMeta === 'object' && typeof rawRequestMeta['io.modelcontextprotocol/logLevel'] === 'string'
@@ -1414,6 +1551,8 @@ export async function createMcpAioApp(
         agent: agentLabel,
         runId: null as string | null,
         maxInlineOutputChars,
+        largeResultsMode,
+        artifactOperator,
         idempotencyKey,
         callerId: resilienceCallerId,
         ...(cancelSignal ? { cancelSignal } : {}),
@@ -1428,6 +1567,8 @@ export async function createMcpAioApp(
           excludedTools: enforcedProfile.excludedTools,
           dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
           maxInlineOutputChars,
+          largeResultsMode,
+          artifactOperator,
           enforcePolicyGates: true,
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.
@@ -1895,11 +2036,11 @@ export async function createMcpAioApp(
     try {
       const record = await stores.taskJobs.cancel(req.params.taskId)
       if (!record) {
-        res.status(404).json({ error: 'Task not found.' })
+        res.status(404).json({ error: localizeServerText('Task not found.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
         return
       }
       if (record.expired) {
-        res.status(410).json({ error: 'Task has expired.' })
+        res.status(410).json({ error: localizeServerText('Task has expired.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
         return
       }
       sendRedactedJson(res, 200, {
@@ -4239,6 +4380,120 @@ export async function createMcpAioApp(
         session,
         lastCall,
         report,
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R54: local usage learning report, same data as usage_learning_report.
+  // Read-only; the store lives in AGENT_ENV_HOME and nothing leaves the machine.
+  app.get('/api/usage-learning', requireScope('traces:read'), async (req, res) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 10
+      const catalogTools = [...new Set(TOOL_GROUPS.flatMap((group) => group.tools))]
+      const report = stores.usageLearning.report({ limit, catalogTools })
+      sendRedactedJson(res, 200, { ok: true, ...report })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R65 search probe: ranks the same catalog with the same `searchToolCatalog`
+  // scorer as `tool_search`, read-only. No usage provider is passed and the
+  // usage-learning store is never touched, so the probe cannot change learning.
+  app.post('/api/tool-search-probe', requireScope('traces:read'), async (req, res) => {
+    try {
+      const schema = z.object({
+        query: z.string().trim().min(1).max(400),
+        lang: z.string().optional(),
+      })
+      const parsed = schema.safeParse(req.body)
+      if (!parsed.success || (parsed.data.lang !== undefined && !isProbeLang(parsed.data.lang))) {
+        sendRedactedJson(res, 400, { ok: false, error: 'invalid_request' })
+        return
+      }
+      const lang = parsed.data.lang === undefined ? 'en' : parsed.data.lang
+      const toolGroupByName = new Map<string, string>()
+      for (const entry of TOOL_GROUPS) {
+        for (const toolName of entry.tools) {
+          if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
+        }
+      }
+      const result = await withInMemoryMcpClient(async (client) => {
+        const { tools } = await client.listTools()
+        return probeToolSearch(buildProbeCatalog(tools, toolGroupByName), parsed.data.query, lang)
+      })
+      sendRedactedJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R78: local agent feedback entries from feedback.jsonl with type/tool/range
+  // filters, counters per type and per tool, and keyset cursor paging.
+  app.get('/api/feedback', requireScope('traces:read'), async (req, res) => {
+    try {
+      const parsed = parseFeedbackQuery(req.query as Record<string, unknown>)
+      if (!parsed.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: parsed.error })
+        return
+      }
+      const page = await stores.feedback.query({ ...parsed.query, cursor: parsed.cursor })
+      const items = page.items.map((entry) =>
+        markFeedbackEntryForRead(entry),
+      )
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        ...page,
+        items,
+        range: { preset: parsed.query.range ?? 'all', ...page.range },
+        limit: parsed.query.limit ?? 50,
+        filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R110: operator review/quarantine transition for one feedback entry.
+  app.post('/api/feedback/:id/review', requireScope('traces:write'), async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>
+      const requested = body.status ?? body.reviewStatus
+      if (typeof requested !== 'string' || !(FEEDBACK_REVIEW_STATUSES as readonly string[]).includes(requested)) {
+        sendRedactedJson(res, 400, { ok: false, error: 'Invalid feedback review status (expected new, reviewed or quarantined).' })
+        return
+      }
+      const caller = (req as Request & { caller?: { tokenId?: string; label?: string; name?: string } }).caller
+      const reviewedBy =
+        typeof body.reviewedBy === 'string' && body.reviewedBy.trim()
+          ? body.reviewedBy.trim()
+          : caller?.tokenId ?? caller?.label ?? caller?.name ?? 'operator'
+      const updated = await stores.feedback.setReviewStatus(req.params.id, requested as FeedbackReviewStatus, { reviewedBy })
+      if (!updated) {
+        sendRedactedJson(res, 404, { ok: false, error: 'Feedback entry not found.' })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, item: markFeedbackEntryForRead(updated) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R101: read-only local discovery probe. Asks the loopback server for the
+  // Server Card, AI Catalog and Agent Feedback documents with their proper
+  // Accept headers, then proves ETag/304 and bad-Accept/406 behaviour. The
+  // response keeps only whitelisted fields: no secrets and no tool list.
+  app.get('/api/discovery', requireScope('traces:read'), async (req, res) => {
+    try {
+      const result = await probeDiscovery(localDiscoveryBaseUrl(req))
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        endpoints: result,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -12951,13 +13206,15 @@ export async function createMcpAioApp(
     }
   })
 
-  app.all('/api/*', (_req, res) => {
-    res.status(404).json({ error: 'Nieznany endpoint API.' })
+  app.all('/api/*', (req, res) => {
+    res.setHeader('Link', AGENT_FEEDBACK_LINK)
+    res.status(404).json({ error: localizeServerText('Nieznany endpoint API.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
   })
 
   const stopBackground = async () => {
     // A closing app must not write a task another instance now owns.
     stores.taskJobs.dispose()
+    await stores.webhooks.stop()
     if (schedulerTimer) clearInterval(schedulerTimer)
     if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)
@@ -12972,6 +13229,7 @@ export async function createMcpAioApp(
       batchRunner.stopAll(),
       stores.browserSessions.closeAll(),
       stores.processes.stopAll(),
+      stores.usageLearning.close(),
     ])
     await stores.traces.waitForPending()
   }

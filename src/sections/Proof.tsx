@@ -33,7 +33,7 @@ export function Proof() {
           ))}
         </ul>
 
-        <div className="col-span-12 mt-10 grid gap-x-10 gap-y-6 border-t border-line pt-6 lg:grid-cols-12">
+        <div className="col-span-12 mt-10 grid min-w-0 gap-x-10 gap-y-6 border-t border-line pt-6 lg:grid-cols-12">
           <figure className="min-w-0 lg:col-span-7">
             <SuiteMatrix
               count={FACTS.suites}
@@ -44,6 +44,7 @@ export function Proof() {
             <figcaption className="mt-2 t-mono text-faint">{p.matrixCaption}</figcaption>
           </figure>
           <div className="min-w-0 lg:col-span-5">
+            <div className="min-w-0 w-full overflow-x-auto" tabIndex={0} role="region" aria-label={p.tableCaption}>
             <table className="w-full border-collapse text-left">
               <caption className="sr-only">{p.tableCaption}</caption>
               <thead>
@@ -71,6 +72,7 @@ export function Proof() {
                 ))}
               </tbody>
             </table>
+            </div>
             <p className="mt-2 t-mono leading-[1.4] text-faint">{p.sourceNote}</p>
           </div>
         </div>

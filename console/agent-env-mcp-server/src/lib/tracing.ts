@@ -2,8 +2,10 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
 import { measurementFields, measureTokens } from './token-count.js'
+import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
 import { failCode } from './result.js'
 import { redactText } from './redact.js'
 import {
@@ -121,6 +123,7 @@ export function wrapToolHandlerWithTracing(
   budget?: TokenBudgetSettings,
   profile = 'stdio',
   nested = false,
+  usage?: UsageLearningStore,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
@@ -201,6 +204,9 @@ export function wrapToolHandlerWithTracing(
             void emitOtelSpan(
               {
                 traceId: trace.traceId,
+                spanId: trace.spanId,
+                parentSpanId: trace.parentSpanId,
+                tracestate: trace.tracestate,
                 tool: name,
                 startedAtMs: started,
                 endedAtMs: ended,
@@ -304,6 +310,10 @@ export function wrapToolHandlerWithTracing(
 
         const errorText = isError ? redactText(finalText.slice(0, 500), extraSecrets) : undefined
 
+        // R54: count every real call locally; nested dispatch calls resolve the
+        // pending tool_search outcome with the inner tool name.
+        usage?.recordToolCall({ tool: name, isError, resultTokens })
+
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
@@ -330,6 +340,9 @@ export function wrapToolHandlerWithTracing(
           void emitOtelSpan(
             {
               traceId: trace.traceId,
+              spanId: trace.spanId,
+              parentSpanId: trace.parentSpanId,
+              tracestate: trace.tracestate,
               tool: name,
               startedAtMs: started,
               endedAtMs: ended,
@@ -360,6 +373,12 @@ export function wrapToolHandlerWithTracing(
           requestLevel,
           requestIsModern,
         )
+        // R63: count the transition and add a small next-step hint to the JSON
+        // body after measurement, so trace tokens keep the tool's own size.
+        const nextHint = usage?.nextStep({ tool: name, isError, showHint: canAttachNextLikely(finalResult) })
+        if (nextHint && finalResult) {
+          finalResult = attachNextLikelyHint(finalResult, nextHint) as Record<string, unknown>
+        }
         return finalResult
       } catch (error) {
         const durationMs = Date.now() - started
@@ -390,6 +409,8 @@ export function wrapToolHandlerWithTracing(
             meta.tokenBudgetWarning = true
           }
         }
+        usage?.recordToolCall({ tool: name, isError: true, resultTokens })
+        usage?.nextStep({ tool: name, isError: true, showHint: false })
         const event = traces.record({
           sessionId: currentSessionId,
           agent: currentAgent,
@@ -416,6 +437,9 @@ export function wrapToolHandlerWithTracing(
           void emitOtelSpan(
             {
               traceId: trace.traceId,
+              spanId: trace.spanId,
+              parentSpanId: trace.parentSpanId,
+              tracestate: trace.tracestate,
               tool: name,
               startedAtMs: started,
               endedAtMs: ended,
@@ -517,6 +541,7 @@ export function installToolTracing(
   otel?: OtelConfig,
   budget?: TokenBudgetSettings,
   profile = 'stdio',
+  usage?: UsageLearningStore,
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -534,6 +559,8 @@ export function installToolTracing(
       otel,
       budget,
       profile,
+      false,
+      usage,
     )
     return original(name, toolConfig, wrapped)
   }

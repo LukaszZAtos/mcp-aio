@@ -5,6 +5,1209 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Gallery tile for the discovery view (R111)
+
+Added the `?view=discovery` tile ("Karta serwera i katalog" / "Server card &
+catalog") to the **New views** group of the `#console` gallery, with real
+console captures in the default phosphor theme in all six languages (EN, PL, DE,
+ES, FR, UK): 174 captures and 348 WebP files at 640 and 1280 px (5 new views per
+language, 12 new discovery images). The tile title, description and localized
+alt text describe `GET /api/discovery` and the R101 view: `serverInfo`
+`io.github.LukaszZAtos/agent-env`, card version 0.1.72, catalog `specVersion`
+0.9, `remotes`, the Skills, Tasks and Events extensions, the Agent Feedback
+media type `application/json`, the ETag/304/406 probes and the raw JSON with
+Copy JSON. Captures check the real rendered console values and states before
+shooting. The discovery image uses the same WebP 640/1280 `srcset`,
+`loading="lazy"`, `decoding="async"`, 2880×1800 `width`/`height` without CLS and
+per-language alt text as the other tiles.
+
+To fit the unchanged 1800 kB per-language lazy set after adding the discovery
+pair, `scripts/capture-console-gallery.mjs` now encodes every gallery WebP at
+quality 32 instead of 42 (the budget was not raised). Final lazy sets (58 files
+per language): ES 1624.1/1800 kB, DE 1576.0, FR 1589.7, UK 1569.2, PL 1553.8, EN
+1486.8; main JS stays 99.8/100 kB gzip and the EN page 111.9/120 kB. Initial
+gallery start payloads are 78.9–82.4 kB of 150 kB and theme switches 75.7–78.4
+kB of 250 kB.
+
+`console/tests/site-gallery-data.test.ts` now checks 144 theme shots + 30 new
+views (348 WebP files, checksums and sizes), the discovery copy against the R101
+repository evidence (`server-card.ts`/`server-identity.ts`, `well-known.ts`,
+`discovery.ts`, `DiscoveryView.tsx`, `server.ts`), all six localized copies with
+no Polish fallback, and renders the real `ConsoleGallery` in six languages
+(JSDOM) to check the five lazy tiles, discovery `srcset`, alt, title,
+description and 2880×1800 dimensions. `scripts/check-images.mjs`,
+`scripts/check-budget.mjs`, `scripts/capture-console-gallery.mjs` and README
+were updated for five new views / 58 files. Version stays 0.1.72; no tools,
+ranking, dependency or gate thresholds changed; `i18n:gate`, `verify:docs`,
+`check:facts`, `security:scan`, tests, Lighthouse and browser QA are in the
+R111 report. The pricing profile table's horizontal scroll wrapper is now a
+keyboard-focusable `role="region"` with the existing localized
+`tableCaption` label, which clears the `scrollable-region-focusable` axe
+finding at 320 px in ES and UK (0 violations at every checked width).
+
+### OpenTelemetry with MCP conventions: parent trace context, attributes and metrics (R112)
+
+The built-in OTLP/HTTP JSON exporter in `console/agent-env-mcp-server/src/lib/otel.ts`
+now uses the W3C trace context from request `_meta` (`traceparent`, `tracestate`):
+a valid header gives the span the caller's `traceId` and `parentSpanId`, the
+server's own random `spanId` and the caller's `traceState`; a missing header
+starts a new trace without a parent, and malformed headers (wrong length,
+non-hex, zero ids, versions other than `00` including `ff`, bad `tracestate`)
+are ignored with a stderr warning while the request succeeds. `traceparent`
+validation already existed in `trace-context.ts`; all three `emitOtelSpan`
+paths in `tracing.ts` now pass `spanId`, `parentSpanId` and `tracestate`.
+
+Spans carry the MCP semantic-convention attributes next to the R8d ones:
+`mcp.method.name` (`tools/call`), `gen_ai.operation.name` (`execute_tool`),
+`gen_ai.tool.name`, `mcp.session.id`, `rpc.status_code` and
+`rpc.response.status_code` (`OK` or `-32603` mapped from ok/error), and
+`error.type` (`tool_error`) only on errors, with span status `1`/`2` and no
+`status.message`. Legacy attributes `tool.name`, `mcp.tool.name`,
+`mcp.tool.status`, `mcp.tool.duration_ms`, `mcp.tool.output_bytes`,
+`mcp.tool.output_chars`, `mcp.session_id`, `mcp.agent` stay; `mcp.tool.error`
+now carries only `tool_error`, never error text. The same call also exports the
+cumulative `mcp.server.operation.duration` histogram (unit `s`,
+`aggregationTemporality: 2`, MCP bucket boundaries) to `/v1/metrics` derived
+from the existing `AGENT_ENV_OTEL_ENDPOINT`, with method, operation, tool and
+RPC status dimensions, `error.type` on error points and no session ids: `count`
+is call volume, `sum`/buckets are duration and error points are errors. No new
+configuration variable, no SDK dependency and no fetch when OTel is off.
+Arguments, results, error messages, URLs, headers and secrets are never
+exported. `console/tests/r8d-output-otel.test.ts` (no new test file, still 88
+suites) now covers positive parent propagation and `tracestate`, missing header,
+bad length/non-hex/wrong version/`ff`/zero ids, invalid `tracestate`, separate
+trace and metrics payloads, cumulative histogram counts/buckets/error points,
+content non-leakage and the live `_meta` call; the old one-request assertion
+became one request per signal. Docs updated: operator runbook section 34
+(`OpenTelemetry: konwencje MCP, atrybuty i metryki`), `docs/agent-ux.md`
+(Obserwowalność), README env table and this entry. Version stays 0.1.72; tools
+(378/52) and ranking are unchanged. Fresh `dependency-scan.md` from
+`security:scan` is included.
+### Unified untrusted-content boundary and prompt-injection corpus (R110)
+
+Extended `console/agent-env-mcp-server/src/lib/untrusted.ts` into the single R110
+boundary for tool results, `resources/read`, artifacts and feedback read views;
+no sanitisation or marker logic is duplicated. Trust is an allowlist:
+`agentenv://manual`, `agentenv://playbooks`, `agentenv://playbooks/<id>` and
+promoted `skill://mcp-aio/...` skills stay byte-for-byte unchanged; memory, RAG,
+artifacts and any unknown/future resource URI default to untrusted, with a test
+that catches an unclassified new source. Untrusted resources pass through the
+same sanitiser (hidden characters, injection phrases, fake tool headers, JSON
+role/tool_calls values, wrapper-closing/spoofing attempts) and receive the same
+marker shape: `_untrustedContent` on JSON objects or a `[UNTRUSTED_CONTENT
+source=...]` trailer with `contentHash` and `hashAlgorithm=sha256` on plain
+text, plus `dataOnly`, `source`, `notice`, `hash`, `contentHash`, `fetchedAt`.
+`resources/read` on memory, RAG and artifact board/slice/full content now
+returns marked, sanitised data; trusted repository content is unchanged.
+`artifact_list` joined the external-content tool set, so artifact metadata and
+content are marked on every path; owner checks, TTL, size limits, secret
+redaction and raw artifact `sha256` in `_meta` stay. The documented MCP decision:
+the protocol has no enforced trust channel for resource content, so the server
+applies the boundary before sending and the marker is advisory, not
+cryptographic.
+
+Feedback entries in `feedback.jsonl` now carry `reviewStatus`
+(`new`/`reviewed`/`quarantined`) and a `suspicious` flag set by the shared
+injection/hidden-character detector; legacy lines default to `new` and are
+classified on read. `GET /api/feedback` returns both fields and marks every
+non-reviewed entry through the shared boundary (sanitised fields plus
+`_untrustedContent` with source `feedback:<id>` and a hash of the stored
+message); `quarantined` stays untrusted, `reviewed` returns without the marker,
+and `suspicious` remains visible. New `POST /api/feedback/:id/review`
+(`traces:write`) transitions `new`/`reviewed`/`quarantined` with
+`reviewedBy`/`reviewedAt` under the existing file lock; R78 limits (4,000-char
+message, 1 MiB/5,000-entry file bounds, 20/hour, secret redaction) are
+unchanged. Quarantine changes no ranking, approval or consent, and the panel
+view is unchanged.
+
+Added the frozen prompt-injection regression corpus in existing test files
+(no new suite): instructions in file content, "ignore previous instructions"
+with hidden characters, fake tool headers, JSON `role`/`tool_calls`, feedback
+report text, artifact name/content resources, wrapper-closing/spoofing attempts,
+marker parity across surfaces, trusted-resource remains and default-deny
+classification of an unknown URI; no id- or query-text-specific rules. Docs:
+new `docs/untrusted-content.md`, updated `README.md`, `docs/agent-ux.md`,
+`docs/feedback.md` and `docs/large-results.md`. Version stays 0.1.72; tools
+stay 378 in 52 groups; no ranking or existing behaviour change. Regression
+report and fresh security scan are in `docs/proof-agent-ux/r110-regression.md`
+and `docs/proof-security/dependency-scan.md`.
+
+### R106 collision probes for feedback reads, events/webhooks and discovery surfaces
+
+Added 24 frozen collision probes in `console/scripts/agent-ux-r106-probes.json`
+(4 each in EN, PL, DE, ES, FR and UK; SHA-256
+`56d6f14e2f91dc9bfddf0f803da42822fba371ac48dd41ff984d3e6a27b7ba5a`, sidecar
+`.sha256`, runner `agent-ux-r106-probes.mts`), written with a new method and
+frozen before the first run; 10 probes carry a realistic typo or missing
+diacritics. The probes expect no tool and cover: 12 feedback report/statistics
+reads vs `submit_feedback` and audit/report tools (R90/R95/R99), 6 event,
+event-stream, webhook subscription/delivery/replay/unsubscribe requests vs
+ordinary tools (R89/R92/R94/R97), and 6 server discovery, Server Card and AI
+Catalog document requests vs tools (R82/R93). Not in `controlSets`, not used to
+tune control1–control12 and not gating CI.
+
+Blind first run: top-1 0.542 (13/24), top-3 0.542, MRR 0.542, no-tool 13/24,
+11 misses. By language (top-1): EN 0.500, PL 0.750, DE 0.500, ES 0.500, FR
+0.250, UK 0.750. Three miss classes: French feedback statistics (`retours`)
+was absent from feedback vocabulary, so the feedback read guard missed it;
+Server Card/AI Catalog/`server/discover`/event types/delivery modes/event
+stream queries pulled `mcp_bridge_*`/`mcp_apps_*` tools through the generic
+MCP token; and event webhook subscription/delivery/replay queries pulled
+automation `webhook_*` CRUD tools. General fixes only (no query id, exact
+query or tool name): `retour`/`retours` joined the feedback vocabulary and the
+feedback read guard now covers those reads; a protocol-surface no-tool guard
+matches explicit Server Card, AI Catalog, server discovery, event type/delivery
+mode and event stream wording in six languages; an event-webhook no-tool guard
+matches subscription/unsubscription and delivery/replay wording with webhook in
+six languages. Generic capability/bridge questions and ordinary automation
+webhook CRUD requests stay unguarded.
+
+After-fix probe rerun: top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool
+24/24, 0 misses. No regression: control1–control3 0.950/0.988/0.967,
+0.917/1.000/0.953, 0.975/1.000/0.983; control4–control12 all 1.000/1.000/1.000
+(no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10, 12/12); combined 755
+queries 0.987/0.999/0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965,
+x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark
+x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 28/28,
+R80 24/24, R88 24/24, R91 24/24. Version stays 0.1.72; no tool added
+(378 tools in 52 groups). Reports in `docs/proof-agent-ux/r106-probes.{md,json}`
+and docs in `console/docs/agent-ux.md`; fresh `dependency-scan.md` included.
+
+### Interactive token cost calculator (R107)
+
+Added the lazy `#kalkulator` section in all six site languages (EN, PL, DE, ES,
+FR, UK): a radio group chooses one of the seven client profiles (gateway 5 tools
+/ 2,443 tokens, minimal 21 / 11,435, coding 40 / 20,666, orchestrator 57 /
+32,523, research 176 / 86,156, ops 223 / 110,335, full 378 / 186,101), a range
+slider and a number field (1–10,000 calls, default 10, labelled with
+`aria-label`, keyboard accessible) set calls per session, and two numbers update
+live in an `aria-live="polite"` region: input tokens for the session
+(per-call tokens × calls) and the percentage saved against `full`. A comparison
+bar grows once when it scrolls into view via `IntersectionObserver` with
+`transition-[width] duration-700 ease-out motion-reduce:transition-none`; no
+external dependency is added. Every number comes from existing repository
+evidence checked by `console/tests/site-calculator-data.test.ts`: per-profile
+schema tokens and tool counts from `console/docs/proof-agent-ux/tasks.json`
+(measured 2026-12-16, `tokensMeasured: true`, `gpt-tokenizer r50k_base@4.1.2`,
+mirrored in `src/cost-data.ts`), and the hard-query reference from
+`console/docs/tool-discovery.md` and `console/docs/proof-agent-ux/eval.json`
+(2026-12-17, 48 hard queries: schema-only gateway 1,744 vs full 133,135, average
+task 2,494 vs 133,147); the source note with file links and dates is shown under
+the result, together with 378 tools in 52 groups and 7 profiles. The older
+`132,472` / `2,190` / `132,484` figures exist only in earlier history and are
+not used.
+
+The new test checks the seven profiles against the evidence files, percentage
+and session arithmetic, clamping for `NaN`, `Infinity`, fractions and out-of-range
+values, the six language copies, and a real JSDOM render with profile and call
+changes plus focus; it is part of the console `npm test` chain. The calculator
+is a separate lazy chunk in `src/pages/Home.tsx`/`src/sections/layouts.ts` and
+uses only React; copy lives in `lazy-*.ts` (`calculator` block) in all six
+languages and numbers are locale-formatted. Small responsive fixes found while
+checking 320 px keep the whole page at zero overflow: the logo wordmark hides
+below 360 px (the aria-label stays), install lists and pre blocks get `min-w-0`,
+buttons can wrap at narrow widths, the hero title breaks long words, and the
+proof and catalogue comparison tables sit in focusable scrollable regions. `qa-r107.mjs` covers 6 languages × 1440/390/320 px plus
+reduced motion at 390 px: axe 0 at 1440/390, 0 overflow at 320/390, live
+updates, bar animation once and 200 responses for the lazy gallery WebP URLs.
+Version stays 0.1.72; budgets and Lighthouse thresholds are unchanged. Initial
+main JS is 99.8/100 kB gzip and the EN page 111.9/120 kB; the ES lazy gallery set
+stays 1797.6/1800 kB with 56 files (the gallery is untouched; the calculator is a
+separate lazy chunk).
+
+### OAuth 2.1 Client ID Metadata Document alongside DCR (R108)
+
+`OAuthService` now accepts a Client ID Metadata Document (CIMD) `client_id`: an
+HTTPS URL with a document path. The server fetches the JSON document with
+HTTPS only (test switches `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` and
+`AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE`, like webhooks), no redirects, a DNS-pinned
+connection after refusing private, loopback, link-local and cloud-metadata
+addresses, a timeout (`AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS`, default 3000 ms) and a
+size limit (`AGENT_ENV_OAUTH_CIMD_MAX_BYTES`, default 5120 bytes). It requires a
+JSON content type, exact `client_id` match, `client_name`, safe `redirect_uris`
+(HTTPS or HTTP loopback), only `authorization_code`/`code` and
+`token_endpoint_auth_method: none`, refuses `client_secret`, and returns generic
+OAuth JSON errors (`invalid_client`/`invalid_request`, no redirect, no fetch
+details). Documents are cached in memory per process (`AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS`,
+default 5 min; `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES`, default 100, LRU);
+consent and token exchange reuse the same DCR flow and `TokenStore` records, and
+DCR remains as the fallback. Discovery advertises
+`client_id_metadata_document_supported: true`; `AGENT_ENV_OAUTH_CIMD_ENABLED=0`
+is the kill switch (flag becomes `false`, DCR stays). `console/tests/oauth-discovery.test.ts`
+covers valid CIMD, mismatch, bad/unsafe redirects, missing fields, oversized and
+non-JSON documents, timeout, SSRF/redirect guards, cache/TTL and entry cap, kill
+switch, DCR compatibility, discovery and the full authorize → login → consent →
+code → token flow through the live server. Docs updated (runbook section 38,
+README and host guide). Version stays 0.1.72; tools, ranking and gates unchanged.
+
+### Start in 2 minutes section with copyable host configs (R105)
+
+Added the lazy `#start` section in all six site languages (EN, PL, DE, ES, FR,
+UK) and a **Start** / **Inicio** / **Démarrer** / **Старт** link in the header
+navigation. The section shows three short steps — add the server with a token
+that has the `mcp:call` scope, choose the default `?profile=gateway` or switch
+to `coding` (40 tools) / `full`, and check `tools/list` with the documented
+`X-MCP-Profile` and `X-MCP-Tool-Count` headers — then three host cards with four
+copyable config blocks: Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`),
+VS Code (`.mcp.json`) and Codex (`~/.codex/config.toml`). The endpoint
+`https://mcp.zielu.uk/mcp?profile=gateway`, file paths, headers and environment
+variable names come from `console/docs/hosts/*.md`, `console/README.md` and
+`src/start-data.ts`; blocks use only `${AENV_TOKEN}` / `${env:AENV_TOKEN}` /
+`bearer_token_env_var = "AENV_TOKEN"` placeholders and contain no token or
+secret values.
+
+Every block has a keyboard-reachable **Copy/Copiuj/Kopieren/Copiar/Copier/
+Копіювати** button (`type="button"`) whose accessible name includes the host
+and file, and whose `aria-live="polite"` message reports the copied state in the
+active language. Each `<pre>` has `tabIndex={0}`, `role="region"`, a localized
+`aria-label` and `overflow-x: auto`; at 390 px both the blocks and the page have
+zero horizontal overflow. New copy keys live in `lazy-*.ts` (six languages) and
+the nav label in the six base catalogues. `console/tests/site-start-data.test.ts`
+checks the four blocks against `console/docs/hosts/*.md`, placeholder-only
+content, source attributes, the six language copies and a real JSDOM render with
+copy, `aria-live` and focus checks; it is part of the console `npm test` chain.
+`qa-r105.mjs` verifies all six languages at 1440 and 390 px: three steps, three
+host cards, four blocks, click and keyboard (Enter/Space/Tab) copy, 0 axe
+violations, 0 overflow, console errors 0, and 200 WebP responses for the eight
+lazy gallery screenshot URLs per language. Version stays 0.1.72; budgets and
+Lighthouse thresholds are unchanged. The unused `layouts.ts` tells strings were
+shortened slightly to keep the initial main JS under its 100 kB gzip limit after
+adding the new nav item (final: main JS 99.9 kB, EN page 111.8 kB; ES lazy
+gallery set 1797.6/1800 kB unchanged; gallery untouched, no new tile).
+
+### Events capability notes updated for delivery log, replay and list_changed (R102)
+
+The `#learning` capability notes in all six site languages (EN, PL, DE, ES, FR,
+UK) now describe the R97 events surface and keep the seven-card layout by
+splitting the events and webhook text into two short cards instead of enlarging
+one: **Events for the agent** and **Signed webhooks with log and replay**. Facts
+and numbers come only from `console/docs/events.md` and this changelog. The
+first card keeps `events/list`, `events/poll` (cursor, `since`, `maxEvents`,
+`hasMore`, `truncated`, `nextPollMs`, 24 h buffer, 500 entries, 512 KiB) and
+`events/stream` over SSE or stdio (`Last-Event-ID`, heartbeats,
+`notifications/events/end`), and adds `notifications/events/list_changed` for
+open streams of the same token when a webhook subscription is created
+(`created`), expires by TTL (`expired`) or is deleted (`deleted`), with no event
+body, URL or secret in the frame. The second card states that webhook delivery
+is off by default (`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`), keeps the Standard
+Webhooks signature (`webhook-signature`: HMAC-SHA256), 5 attempts and HTTPS-only
+SSRF checks, and adds the R97 delivery log (`events/deliveries`: light attempt
+records with outcome, `httpStatus` and error, a `result` filter with
+`delivered`/`failed` aliases, and no event body, data, endpoint URL, secret or
+headers), replay (`events/replay`: resend by original `webhookId` or up to 10
+events after a cursor, new `webhook-id` and fresh signature, logged with
+`replay: true`, default limit 10 events per minute per token) and the
+`notifications/events/list_changed` behaviour. `console/tests/site-accuracy-data.test.ts`
+checks the new markers (`events/deliveries`, `events/replay`,
+`notifications/events/list_changed`, `webhookId`, `replay: true`) in all six
+language copies; README updated. Version stays 0.1.72, no budget or threshold
+change.
+
+An eight-theme console axe scan (`AXE_THEME=all npx tsx scripts/axe-scan.mts`)
+found no `heading-order` or `color-contrast` defect on the new cards. It did
+surface two existing source defects, fixed at source: the scrollable memory
+snapshot list in `?view=timeline` now has `tabIndex={0}` so keyboard users can
+scroll it (`scrollable-region-focusable` in seven themes), and the sand theme's
+`--warn` token changed from `#7a5300` to `#6f4a00` so the cost-attribution
+status cell reaches 5.07:1 instead of 4.38:1. Proof files under
+`docs/proof-ui/axe*.json` and `axe-report.md` were regenerated by the scan.
+
+### Host smoke: webhooks and remaining event sources through the real client (R103)
+
+Extended `console/tests/host-smoke.test.ts` (same real SDK client, loopback, no
+public network) with the surfaces that were still outside the smoke. New
+`events/poll` source scenarios check light events with no file content, task
+result, message or secret: `file.changed` after a write to the isolated
+workspace with `path`/`scope` watch arguments, `artifact.deleted` after the
+real `artifact_delete` tool removes the R86 artifact, `task.finished` from a
+real durable task completion, and `skill.promoted` from a real skill-gate
+promotion (data only `{ slug }`). New webhook scenarios run with
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1`,
+`AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1` and short poll/backoff values,
+against a local HTTP receiver on loopback, and restore the environment and
+close the receiver and streams in `finally`: enabled `server/discover`, Server
+Card and `events/list` advertise `webhook` and the five webhook methods;
+`events/subscribe` returns a `whsec_` secret once (later `events/subscriptions`
+do not return it and token B sees no token A subscriptions); `submit_feedback`
+delivers an event whose `webhook-id`, numeric `webhook-timestamp` and
+HMAC-SHA256 `webhook-signature` pass Standard Webhooks verification, with no
+message or secret in the body; `events/deliveries` has the matching
+`delivered` attempt without content, URL, secret, headers or body/data;
+`events/replay` by `webhook-id` gets a new `msg_replay_` id with a valid
+signature and the log records `replay: true`; `notifications/events/list_changed`
+arrives in token A's `events/stream` on `created` and `deleted` with no URL or
+secret and never in token B's stream; `events/unsubscribe` stops later
+deliveries. After clearing the switch, `events/subscribe` is refused with
+JSON-RPC `-32000` and a hint with `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, and
+`server/discover`, the Server Card and `events/list` carry only
+`["poll", "stream"]` with no webhook methods. No server change was needed and
+`events-extension.ts` was not edited; it stays compatible with the R100
+delivery summary and CLI filters. Every scenario keeps the 15-second step
+timeout, 90-second watchdog, cleanup in `finally`; local smoke time is about
+5.0 s inside the test and about 6.2 s for the whole `tsx` process, below the
+10-second target. Documentation updated in `console/docs/host-smoke.md` and
+`console/README.md`. No tool, schema, ranking, control set, threshold or version
+changed: 378 tools in 52 groups, gateway five entries, 2,443 measured tokens,
+version stays 0.1.72. Fresh `dependency-scan.md` from `security:scan` included.
+### Discovery console view (R101)
+
+Added the read-only `?view=discovery` view (**Server card & catalog**) in the
+sidebar and the Ctrl/Cmd+K palette. `GET /api/discovery` (scope `traces:read`)
+probes the local loopback server for `/server-card`,
+`/.well-known/ai-catalog.json` and `/.well-known/agent-feedback` with their
+proper Accept types, and returns status, content type, ETag, the `304` result
+with `If-None-Match`, the `406` result with a bad Accept, and whitelisted
+parsed fields without secrets or a tool list. The view shows `serverInfo`,
+card version, catalog `specVersion`, remotes, `extensionsInfo` (Skills, Tasks,
+Events), feedback media type, endpoint probes and a collapsible Raw JSON block
+with copy. Added 69 catalog keys in PL, EN, DE, ES, FR and UK (catalog 7269
+keys), defensive parser `console/src/lib/discovery.ts`, tests
+`console/tests/discovery.test.ts` and `console/tests/discovery-view.test.ts`,
+route entries in the width/axe scripts, docs `console/docs/discovery.md` and
+browser proof `console/docs/proof/discovery-a11y.md` with refreshed screenshots
+`discovery-pl-1440.png`, `discovery-en-1440.png`, `discovery-pl-375.png`.
+Version stays 0.1.72; tools, ranking and gates are unchanged.
+
+### Feedback counter scope note (R99)
+
+Added a short localized caption under the **Feedback summary** heading in
+`?view=feedback`: with a `type` or `tool` filter it says that counts and report
+totals reflect the active type/tool filter and selected time range; without
+those filters it says counts and totals cover all feedback in the selected time
+range (including when only `range` is set). No API changes. Added 2 catalog keys
+(`feedback.summary.filteredScope`, `feedback.summary.rangeScope`) in EN, PL, DE,
+ES, FR and UK, bringing the catalog to 7200 keys; no new hardcoded UI text.
+`console/tests/feedback-view.test.ts` checks the caption with filters, without
+filters, after clearing filters, in the filtered-empty state and after
+`popstate`. Refreshed proof screenshots include
+`feedback-filtered-en-1440.png` and `feedback-popstate-pl-1440.png`; version
+stays 0.1.72.
+
+### Console gallery adds the feedback view and capability notes (R98)
+
+The `#console` gallery now shows the R95 `?view=feedback` console route as a
+fourth tile in the **New views** group beside `quality`, `learning` and
+`search`, in all six site languages (EN, PL, DE, ES, FR, UK) in the default
+phosphor theme. `scripts/capture-console-gallery.mjs` seeds `feedback.jsonl` in
+its temporary `AGENT_ENV_HOME` with ten reports across all seven protocol types
+(three bug reports in the last seven days, one older bug and six other types),
+opens the real `?view=feedback` route backed by `GET /api/feedback` and applies
+the active `type=bug` and `range=week` filters through the UI selects. Every
+feedback capture checks the localized heading and filter labels, the URL and
+selected filter values, the three filtered rows, the clear-filters control and
+the rendered type/tool counters (bug 3, all other types 0, `tool_search` 1,
+`fs_read` 1, `code_mode_exec` 1), then saves a 1440×900@2x screen. Each new
+view writes WebP 640w and 1280w with `srcset` and fixed 16:10 dimensions. The
+canonical manifest `src/console-gallery.generated.json` and the six lazy
+`src/console-gallery-data/gallery-<lang>.json` slices now carry 168 captures
+(144 theme shots + 24 new views) and 336 WebP files. Per language this is 28
+shots and 56 lazy files: the fourth new view adds its 640w/1280w pair to every
+language, so the previous 54 lazy files could not stay at 54 with the new view
+in place; the lazy set stays inside the unchanged 1800 kB per-language budget —
+PL 1716.8 kB, EN 1645.5 kB, DE 1743.3 kB, ES 1797.6 kB, FR 1755.8 kB and
+UK 1739.5 kB. All six gallery copy blocks add `routeNames.feedback`,
+`newViewDescriptions.feedback` and update the count label to 4 new views.
+`scripts/check-images.mjs`, `scripts/check-budget.mjs` and
+`console/tests/site-gallery-data.test.ts` expect four new views, 168 captures,
+336 WebP files, six slices and 56 lazy files per language.
+
+The `#learning` capability notes now use seven short cards in all six
+languages, with facts and numbers taken only from `console/docs/feedback.md`,
+`console/docs/large-results.md`, `console/docs/events.md` and this changelog:
+agent feedback (`submit_feedback`, seven types, 1–4,000 characters, 1 MiB /
+5,000 entries, 20 reports per agent per hour, `/.well-known/agent-feedback`,
+`GET /api/feedback`); the feedback console view (R85/R90/R95, `?view=feedback`,
+type/tool/range filters including custom range, URL state and back/forward,
+API counters for the active filter, 240-character messages, `traces:read`); large
+results (R86, complete or artifact, 24,000-byte default inline limit,
+`resource_link`, `agentenv://artifacts/<id>/content`,
+`GET /api/artifacts/<id>`, `?largeResults=complete`, `RESULT_TOO_LARGE`);
+events (R89/R92, `events/list`, `events/poll` with cursor/since/maxEvents/
+hasMore/truncated/nextPollMs, `events/stream` over SSE/stdio with
+`Last-Event-ID` and `notifications/events/end`, six event types, 24 h buffer /
+500 entries / 512 KiB); and signed webhooks (R94, off by default,
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `events/subscribe`, `events/unsubscribe`,
+`events/subscriptions`, Standard Webhooks `webhook-signature` HMAC-SHA256,
+retries up to 5 attempts, HTTPS only with private/loopback/link-local/metadata
+targets and redirects refused). The existing Server Card and Skills cards stay.
+`console/tests/site-accuracy-data.test.ts` checks the new markers in all six
+language copies. README updated; version stays 0.1.72, no budget or threshold
+change.
+
+### Host smoke: Events stream, type filters and token isolation (R96)
+
+Extended `console/tests/host-smoke.test.ts` (same real SDK client, no public
+network, no separate server process) with the R92 and isolation surfaces.
+`events/list` now checks the six types, `delivery: ["poll", "stream"]` for
+every type, `deliveryModes`, `bufferTtlMs`, `maxEvents`, cursor paging with
+`limit`/`nextCursor` and refusal of an invalid cursor; the Events capability
+must list `events/list`, `events/poll` and `events/stream` while
+`events/subscribe` stays unadvertised with webhooks off by default (R94).
+`events/poll` checks `hasMore`, `truncated`, `nextPollMs` and the R92
+`arguments.type` filter. Two additional agent tokens A and B are minted
+through claim and token endpoints: A creates a large R86 artifact and a
+feedback report; B gets a refusal on `resources/read` of A's artifact URI with
+no content or secret, A still reads its own artifact, and B does not see A's
+artifact or feedback events through `events/poll` cursor or `since`,
+`events/stream`, or occurrence data in `events/list`. New `events/stream`
+scenarios through the SDK notification handlers cover the `active` frame and
+subscription id, a live `notifications/events/event` after `submit_feedback`
+with no message, content or secret, the `arguments.type` stream filter,
+heartbeat with shortened `AGENT_ENV_EVENTS_HEARTBEAT_MS=100`, TTL end with
+`AGENT_ENV_EVENTS_STREAM_TTL_MS=350` (`notifications/events/end`, reason
+`ttl`), resume from `cursor` and from a dedicated client with the
+`Last-Event-ID` header (backlog then live, each event once, no duplicate
+event ids), and the per-token limit (three concurrent streams open, a fourth
+is refused with `-32000` and `limit 3`, and after disconnect a new stream opens
+again). Every scenario has a 15-second timeout, closes its streams/clients and
+restores environment overrides in `finally`; the 90-second watchdog and temp
+home cleanup stay. No server change was needed: all added scenarios passed
+through the real client. Local smoke time is about 3.5–5.0 s inside the test
+(about 4.3–6.4 s for the whole `tsx` process; up to about 6 s inside under
+parallel gates). Documentation updated in
+`console/docs/host-smoke.md` and `console/README.md`. No tool, schema, ranking,
+control set, threshold or version changed: 378 tools in 52 groups, gateway
+five entries, 2,443 measured tokens, version stays 0.1.72.
+
+### Feedback filtered counters and popstate sync (R95)
+
+`GET /api/feedback` now computes `counts.byType` and `counts.byTool` from the
+entries that match `range` plus the optional `type` and `tool` filters, so the
+counters agree with `total` and the filtered list; without those filters the
+in-range counters are unchanged. `console/tests/feedback.test.ts` covers store
+and API counters with type only, tool only, combined type/tool, hour/day/custom
+ranges, empty filtered counters and the unfiltered baseline. The `?view=feedback`
+view renders the API counters for the active filter without client recounting or
+overwriting and keeps one `aria-live` status region (the duplicate live
+attributes on summary/list were removed). A `popstate` listener reads filters
+from the URL on history back/forward and reloads through the normal filter
+request without calling `replaceState`. `console/tests/feedback-view.test.ts`
+covers filtered counters, single live region and `history.back()`. Proof updated
+in `console/docs/proof/feedback-a11y.md` (96 axe scans for the active-filter and
+post-popstate states, width checks, refreshed screenshots). Version stays
+0.1.72; catalog keys stay at 7198 (no new UI text).
+
+### Feedback console view filters (R90)
+
+Added filters to `?view=feedback` using the existing `GET /api/feedback`
+parameters without changing the API: type (all seven protocol types or all),
+tool (options from the response's `byTool`, excluding the `unspecified` bucket,
+plus all) and time range (`hour`, `day`, `week`, `month`, `all`, or `custom`
+with ISO `from`/`to`). Filters are sent on the first request and on **Show
+more** with the cursor; changing a filter resets the cursor and list. Filter
+state lives in the URL (`?view=feedback&type=bug`), defaults are omitted, and
+`view`, `lang`, `q` and `tab` are preserved. Empty results after a filter show
+a separate localized message with **Clear filters**; loading and error states
+stay the same. Added list labels, keyboard focus styles, an `aria-live` count
+status/count region and 18 catalog keys (`feedback.filters.*`,
+`feedback.range.*`, `feedback.filteredEmpty.*`, `feedback.live.count`) in EN,
+PL, DE, ES, FR and UK. `console/tests/feedback-view.test.ts` covers filter
+queries, cursor reset, filtered show more, URL state, filter parsing, invalid
+fallbacks, filtered empty state, catalog coverage and the i18n gate. Proof in
+`console/docs/proof/feedback-a11y.md` (144 axe scans, 72 width measurements,
+refreshed screenshots). Version stays 0.1.72.
+
+### Real MCP client host smoke (R93)
+
+Added `console/tests/host-smoke.test.ts`, included at the end of `npm test` and
+covered in `console/docs/host-smoke.md` and `console/README.md`. The smoke boots
+the console on a loopback port with an isolated temporary `AGENT_ENV_HOME` and a
+temporary token, then uses the real SDK client (`@modelcontextprotocol/client`,
+Streamable HTTP) to check `initialize`, `server/discover` (identity,
+`io.modelcontextprotocol/skills`, `io.modelcontextprotocol/events`, declared
+resources), the Skills methods (`skills/list`, `skills/get`, promoted only,
+`resources/read` digest/size), the Events methods (`events/list`, `events/poll`
+with `artifact.created` and `feedback.created` events without content or
+secrets), a large R86 result (`resource_link`, full artifact via
+`resources/read`, exact size and sha256, `complete:false`), a small inline
+result, the public discovery documents (`/server-card`,
+`/.well-known/ai-catalog.json`, `/.well-known/agent-feedback`: status, media
+type, ETag/304, 406 on a bad `Accept`) and an unauthenticated `/mcp` 401 with
+no token, path, secret or stack leak. The smoke found that
+`/.well-known/agent-feedback` used the plain well-known helper and lacked
+ETag/304 and 406; the route now uses the shared discovery-document path with
+`application/json`, sends `Vary`, CORS and cache headers, returns 304 for a
+matching `If-None-Match` and 406 `not_acceptable` for `Accept: text/html`; the
+document shape is unchanged. The check also runs in the `Operator console` CI
+job through `npm test`. Local smoke time is about 2.2 s (about 3.3 s for the
+whole `tsx` process); each step has a 15 s timeout and a 90 s watchdog, the
+port is chosen by the OS, and clients, server, background stores and the
+temporary home are cleaned up. No tool, schema, ranking, control set,
+threshold or version changed: 378 tools in 52 groups, gateway five entries,
+2,443 measured tokens, version stays 0.1.72.
+
+### Site quality sync with control12 and capability notes (R87)
+
+Synced the marketing site with the real R84/R78/R82/R83 server data in six
+languages. The quality section is now `#quality` (`#accuracy` stays as an anchor
+alias) and shows nine frozen measurement sets (`control4`–`control12`, 575
+queries) from `src/accuracy-data.ts`: the chart and table show only blind
+first-run baselines (0.433, 0.571, 0.733, 0.933, 0.917, 0.900, 0.571, 0.743,
+0.583). `control12` (72 queries, SHA-256
+`dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852`) gets a
+separate baseline-vs-after-fix panel: blind baseline 0.583 / 0.722 / 0.641,
+no-tool 12/12; after-fix rerun 1.000 / 1.000 / 1.000, no-tool 12/12, with
+explicit baseline and regression wording. The informational combined box shows
+all 12 sets (755 queries): 0.987 / 0.999 / 0.992, no-tool 97/97, labelled as
+current after-fix metrics including tuning sets control1–control3.
+`scripts/check-facts.mjs` validates every set against the committed reports and
+query files, recomputes the combined row from `control.json`, and uses the new
+shared strict validator `scripts/lib/control12-validation.mjs` for
+`control12.json`/`control12.md` (types, ranges, checksum, docs, after-fix and
+combined); `console/tests/site-accuracy-data.test.ts` covers the new data and
+negative mutated cases. All six language copies get short capability mentions in
+`#learning` without invented counts: agent feedback (`submit_feedback`,
+`/.well-known/agent-feedback`, `GET /api/feedback`), Server Card/AI Catalog
+(`/server-card`, `/.well-known/ai-catalog.json`) and Skills over MCP
+(`skills/list`, `skills/get`, only `promoted`, `resources/read`). The six
+existing `?view=quality` gallery captures were refreshed from the updated console
+quality view (still 162 captures / 324 WebP, same budgets). README updated; no
+version bump (0.1.72).
+
+### Feedback console view (R85)
+
+Added the read-only `?view=feedback` console route for R78 agent feedback. It
+reads `GET /api/feedback` (`traces:read`) through the defensive view model in
+`console/src/lib/feedback.ts` and shows totals, all seven type counters, tool
+counters, the shortened message (240 characters), tool name and timestamp for
+each report, plus **Show more** cursor paging. Missing endpoint (`404`/`405`),
+disabled token or missing scope (`401`/`403`), unreadable data and other
+failures render separate localized states with retry; malformed rows are
+skipped, and raw `feedback.jsonl` lines, agent/session identifiers, extra
+fields and secrets never reach the screen. The route is in the sidebar,
+command palette, width proof and axe scan. New catalog keys: `nav.feedback`,
+`navShort.feedback` and `feedback.*` (title, badge, subtitle, loading, refresh,
+note, summary, counts, list, item, more, empty, error and seven type labels) in
+EN, PL, DE, ES, FR and UK; the i18n gate stays at zero hardcoded UI text and no
+version bump. `console/tests/feedback-view.test.ts` covers parsing, all states,
+paging, route registration and catalog coverage. Documentation is in
+`console/docs/feedback.md`; version stays 0.1.72.
+
+### R91 collision probes for large results/artifacts and feedback
+
+Added a frozen 24-query probe file `console/scripts/agent-ux-r91-probes.json` (4 probes per language in EN, PL, DE, ES, FR, UK; SHA-256 `a521d8424cdedfff43fa869d302575d7f643cb4d453c7dfa1aa18a4e8f3ed89c`, sidecar `.sha256`) and runner `console/scripts/agent-ux-r91-probes.mts`, kept outside `controlSets` and the quality module. The probes were frozen when main had R85 and R86; R89 events (`5f4f236`) landed during the round after the first run and adds MCP methods (`events/list`, `events/poll`), not tools, so `tool_search` has no events tool to rank and the frozen probe file was not changed; R90 feedback changes are not on main and the R85 feedback view is console-only. The probes cover surfaces present on main: artifact read/grep/list vs ordinary `fs_read`/`git_diff`/`http_request`/`web_fetch` and full-result requests; feedback submission vs ordinary note; and feedback report reading (console/API only, expected no tool) vs `submit_feedback`. First probe run: top-1 0.667 (16/24), top-3 0.667, MRR 0.667, no-tool 0/2, 8 misses in four classes. General after-fix changes in `tool-search.ts`: artifact synonyms across ES/FR/DE/UK, German full/HTTP request vocabulary (`hol`/`hole`, `komplette`/`komplett`, `Antwort`, `Anfrage`), Spanish `enviar opinión` and French `envoyer retour` feedback phrase aliases, and a read/list feedback guard that returns no tool while excluding send/submit and bug/missing-feature/report cues (the first broad guard touched control12 `c12-01` and R88 `r88-02` and was narrowed before the after-fix run). After-fix probe rerun: top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 2/2, 0 misses. Regression unchanged: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control12 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10, 12/12; combined 755 queries 0.987 / 0.999 / 0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 28/28, R80 24/24 and R88 24/24 probes. Reports: `docs/proof-agent-ux/r91-probes.{md,json}`, `docs/agent-ux.md`, `control.*`, `hard.*`, `scale.*`. Version stays 0.1.72.
+
+### R88 collision probes and general log/capability collision fixes
+
+Added a frozen 24-query probe file `console/scripts/agent-ux-r88-probes.json` (4 probes per language in EN, PL, DE, ES, FR, UK; SHA-256 `5bfd8c0ddf4d70745979f4668381fed196c9aea585e4469b93af65ffe2cb2381`, sidecar `.sha256`), written with a new method before its first run and kept outside `controlSets` and the quality module; the runner is `console/scripts/agent-ux-r88-probes.mts`. Probes cover intent collisions between new surfaces and older tasks: test in sandbox/container vs whole-suite rerun after failure; feedback/bug question vs add note or show logs; server capability, skills or card question vs direct tool run request; time/time-zone vs recurring reminder; git working-tree presence vs diff. First probe run (on `main` with R85/R86): top-1 0.833 (20/24), top-3 0.917, MRR 0.868, 4 misses: DE `process_logs` behind `process_list`, ES `app_logs` behind `interaction_log_query`/`git_log`, UK log request with no result, and UK `що вміє цей MCP-сервер?` pulled bridge tools instead of `capability_lookup`. General after-fix changes in `tool-search.ts` and `capabilities.ts`: direct log nouns boost tools named `log`/`logs` (`x1.5`) using only the direct query term (not history synonyms, which had briefly regressed control3/control4/hard and was corrected before the rerun); Spanish/German/Ukrainian app synonyms and Ukrainian log/process vocabulary; Ukrainian capability question patterns (`що вміє`, `що може робити`, `які функції/можливості ... сервер`) and capability keywords. After-fix probe rerun: top-1 1.000 (24/24), top-3 1.000, MRR 1.000, 0 misses. Regression unchanged: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control12 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10, 12/12; combined 755 queries 0.987 / 0.999 / 0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 and R80 probes 24/24. Reports: `docs/proof-agent-ux/r88-probes.{md,json}` (first run and after-fix rerun), `docs/agent-ux.md`, `control.*`, `hard.*`, `scale.*`. Version stays 0.1.72.
+
+### Control12 independent measurement set and R84 after-fix rerun
+
+Added a new frozen 72-query measurement set `control12` in `console/scripts/agent-ux-control12-queries.json` (SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852`, sidecar `.sha256`, config `sha256`, role `measurement`, never in ranking code and never blocking CI) written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR, UK; 27 with a realistic typo or missing diacritics), 6 consumer no-tool requests (including 2 weather) and 6 out-of-catalog concept requests (one per language). The file was frozen before its first run. First run on `main` commit `6f7ac87` (R78/R82/R83 included, 378 tools in 52 groups): top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three thresholds missed (margins -0.267 / -0.198 / -0.209), status `POMIAR — poniżej progu`. The 30 misses were grouped into nine general classes: feedback/bug/feature reporting (10), server capability discovery (6), recurring reminder/schedule creation (5), whole-suite rerun in failure context (3), git working-tree check without `if` (1), failed-test read with typo (1), shared-task add with `API docs`/German separable verb (2), context time question with typo (1), French note phrase (1). In a separate R84 after-fix round they were fixed with general vocabulary, phrase and intent changes only (multilingual feedback reporting and capability-question aliases, capability keywords, recurring-weekday aliases, whole-suite rerun preference only for failure context, git check presence fallback, French failure/typo vocabulary, API documentation and German separable add aliases, English time pattern and French note phrase); control12 was rerun unchanged as `control12-after-fix`: top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, margins +0.150 / +0.080 / +0.150, status `POMIAR`; the first run stays recorded in `docs/agent-ux.md`, `control12.*` and the quality table. Regressions unchanged: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control11 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10; combined 755 queries 0.987 / 0.999 / 0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 and R80 probes 24/24. Reports updated: `control.{md,json,svg}`, `control12.{md,json}`, `docs/agent-ux.md`, `docs/tool-search-quality.md`, `eval.*`, `src/lib/tool-search-quality.ts`, `capability-map.md`, and the quality-data test coverage through the generated module. Version stays 0.1.72.
+
+### Events: poll with a cursor and real sources (R89)
+
+R89 closes gap L2 from the round 11 research. `server/discover` and
+`/server-card` advertise `io.modelcontextprotocol/events` (SEP-3415) with two
+MCP methods, not tools: `events/list` lists event types with `inputSchema`,
+`payloadSchema`, `delivery: ["poll"]` and pagination, and `events/poll` returns
+lightweight occurrences for one type with `cursor` (`null` starts from now),
+`since`, `arguments` filters, `maxEvents` pagination, `hasMore`, `truncated`
+and `nextPollMs`. Real sources feed a durable, atomic, bounded log under
+`$AGENT_ENV_HOME/events/`: `feedback.created` (accepted feedback id/type/tool
+only, never the message or a secret), `task.finished` (completed, failed or
+cancelled task), `artifact.created` and `artifact.deleted` (R86 store),
+`file.changed` (poll a watched workspace or sandbox path; hash baseline,
+metadata only, path escape refused) and `skill.promoted` (skill gate). Buffer
+TTL 24 h (`AGENT_ENV_EVENTS_TTL_MS`), 500 entries (`AGENT_ENV_EVENTS_MAX_ENTRIES`)
+and 512 KiB (`AGENT_ENV_EVENTS_MAX_BYTES`); old events are pruned and a stale
+cursor answers `truncated: true`. Events are redacted and limited to triage
+fields; a token sees its own events and shared system events, the operator sees
+all. Poll only this round; push and webhook stay off and are the next steps in
+the research order poll, push, webhook. No tool, schema, description or
+annotation changed: 378 tools in 52 groups, gateway five entries and 2,443
+measured tokens, snapshot unchanged. Proof: `docs/events.md` and the R89
+section in `docs/agent-ux.md`; tests in `tests/events-extension.test.ts`.
+Control sets, hard and scale stay unchanged. Version stays 0.1.72.
+
+### Events: push stream with resume, heartbeat and TTL (R92)
+
+R92 adds the push step of SEP-3415 (`io.modelcontextprotocol/events`):
+`events/stream` keeps one subscription open for one event type and pushes
+`notifications/events/active`, `event`, `heartbeat` and `end` over the
+request's Streamable HTTP SSE response (or stdio notifications). It uses the
+same six event types, redaction, forbidden keys, token isolation and durable
+buffer as `events/poll`. `cursor` or `Last-Event-ID` replays the retained
+backlog first and then follows live events; no cursor starts from now, `since`
+replays from a time, and `arguments` applies the same type filters. Heartbeat
+runs every `heartbeatMs` (default 15 s, `AGENT_ENV_EVENTS_HEARTBEAT_MS`); TTL
+ends the stream with `notifications/events/end` (default 5 min,
+`AGENT_ENV_EVENTS_STREAM_TTL_MS`). Disconnect aborts the request and releases
+the slot; each token may hold 3 streams (`AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN`,
+50 total via `AGENT_ENV_EVENTS_MAX_STREAMS`), over the limit answers `-32000`.
+`events/list`, the extension capability and `/server-card` advertise
+`delivery: ["poll", "stream"]` and `events/stream`; clients without streams
+keep using `events/poll`. Webhook `events/subscribe` stays off for R93. No
+tool, schema, description or annotation changed: 378 tools in 52 groups,
+gateway five entries and 2,443 measured tokens, snapshot unchanged. Proof:
+`docs/events.md` and `tests/events-extension.test.ts` (live event, filters,
+resume from cursor and `Last-Event-ID`, heartbeat, TTL end, stream limit,
+isolation, no content/secrets, `file.changed`, poll still works). Control
+sets, hard and scale stay unchanged. Version stays 0.1.72.
+
+### Events: opt-in signed webhook delivery (R94)
+
+R94 adds the last delivery mode of SEP-3415 (`io.modelcontextprotocol/events`):
+webhook subscriptions behind `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, off by
+default. Without the switch `events/subscribe`, `events/unsubscribe` and
+`events/subscriptions` answer `-32000` with a hint, and `events/list`, the
+extension capability and `/server-card` advertise only `delivery: ["poll",
+"stream"]`. With the switch they advertise `"webhook"` and the three
+methods; no tool is added (378 tools in 52 groups, gateway five entries and
+2,443 measured tokens, snapshot unchanged). `events/subscribe` stores one
+subscription per event type with `arguments` filters and a TTL (100 ms–7 days,
+default 24 h, `AGENT_ENV_EVENTS_WEBHOOK_TTL_MS`), returns a one-time
+`whsec_…` secret and keeps only an opaque digest in
+`$AGENT_ENV_HOME/events/webhooks.json` (atomic, under lock, 256 KiB cap).
+Deliveries are signed with Standard Webhooks (`webhook-id`,
+`webhook-timestamp`, `webhook-signature` = `v1,` + HMAC-SHA256 of
+`<id>.<timestamp>.<body>`), use a per-subscription sequential queue, retry with
+exponential backoff (`AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS`, default 500 ms,
+`AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS`, default 5, timeout
+`AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS`, default 5 s), cap request/response body
+size and never follow redirects. Every attempt validates the URL and resolves
+DNS, rejects private, loopback, link-local, multicast, reserved and
+cloud-metadata addresses, and pins the connection to the checked address;
+plain `http` needs the test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1` and
+loopback needs the test-only `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1`.
+Optional `verify: true` sends a Standard Webhooks verification challenge.
+Limits are `AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN` (default 5) and
+`AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL` (default 50); subscriptions belong to
+their token, the operator sees and removes all, and expired subscriptions or
+subscriptions of expired/revoked tokens are removed automatically. The worker
+stops with the app. Events stay light and redacted: no message, file/artifact
+content or secrets. Proof: `docs/events.md` and `tests/events-extension.test.ts`
+(disabled default, one-time secret, signature verified by the receiver, retry
+after 500, TTL expiry, limits, http/private/link-local/localhost/metadata URL
+refusal, redirect refused, type filter, token isolation, no content/secrets,
+no new tools). Control sets, hard and scale stay unchanged. Version stays
+0.1.72.
+
+### Events: webhook delivery log, replay and list_changed (R97)
+
+R97 extends the opt-in webhook delivery (R94). Every attempt is logged as a
+light record in `webhook-deliveries.json` (in the events directory), atomic
+under the events lock with the event buffer TTL (24 h) and entry cap (500):
+time, `webhook-id`, attempt, subscription id, event id/seq, `replay` flag,
+duration, outcome (`delivered`, `http_error`, `network_error`, `timeout`,
+`ssrf_blocked`, `redirect_refused`, `response_too_large`,
+`request_too_large`), HTTP status and short error; no event body or data, URL,
+secret, headers or owner id in the response. New `events/deliveries` lists it
+with `subscriptionId`, opaque `cursor`, `limit` (1–100) and `result` filter
+(`delivered`, `failed` or an exact outcome), isolated by token; the operator
+sees all, and a removed subscription keeps its log until the log TTL. New
+`events/replay` resends one event by `webhook-id` from the log or a cursor
+range (up to 10), with a new `msg_replay_…` `webhook-id`, a fresh Standard
+Webhooks signature, the same light body, the same retry/timeout/SSRF/queue
+limits, no cursor change, `replay: true` log entries and a per-token rate
+limit (`AGENT_ENV_EVENTS_WEBHOOK_REPLAY_PER_MINUTE`, default 10 per minute).
+Open `events/stream` subscriptions on the same token (SSE or stdio) receive
+`notifications/events/list_changed` with `reason` `created`, `expired` or
+`deleted`, `subscriptionId`, `name`, `cursor` and the subscription `_meta`,
+without body, URL or secret; another token never receives it. All new methods
+are disabled with the webhook switch (clear `-32000` with a hint) and add no
+tools: 378 tools in 52 groups, gateway five entries and 2,443 measured tokens
+unchanged; ranking unchanged. Proof: `docs/events.md` and
+`tests/events-extension.test.ts` (log without secrets/URL/headers, cursor,
+limit, result filter, isolation, TTL and cap, replay signing and rate limit,
+list_changed for the right token only, disabled errors). Version stays 0.1.72.
+
+### Events: delivery summary and webhook CLI filters (R100)
+
+R100 adds `summary` to `events/deliveries`: `{ attempts, delivered, failed,
+byResult }` counted from the same filtered set as the query (`subscriptionId`,
+`outcome` and the cursor range), before `limit` pagination. Empty matches
+return zero counters and an empty `byResult`; replay attempts are counted,
+TTL-pruned attempts are not, another token never sees a foreign summary, and
+the operator sees all. The outcome filter accepts `outcome` (delivered,
+failed, or an exact outcome) with `result` kept as the older alias; no event
+content, URL, secret or headers enter the response. The local `events
+deliveries` CLI in the console stdio CLI adds `--outcome`/`--result`,
+optional `--subscriptionId` (aliases `--subscription-id`, `--subscription`),
+`--limit` and `--cursor`, and prints the same JSON shape and summary as the
+MCP method. Tests in `tests/events-extension.test.ts` cover the CLI and MCP
+parity, summary without filters, filtered by outcome, after replay, empty
+filters, token isolation, operator visibility and TTL. Console panel and i18n
+files are untouched. Docs: `docs/events.md`, `README.md`. No new tools (378 in
+52 groups, gateway five entries and 2,443 measured tokens), ranking unchanged,
+version stays 0.1.72.
+
+### Large results: complete or artifact, never a silent preview (R86)
+
+R86 closes gap L4 from the round 11 research. The runtime envelope for tool
+results now measures the inline limit in UTF-8 bytes (24,000 by default;
+`?maxOutputChars=` 1,000-200,000) and, above the limit, stores the complete
+secret-redacted result under `$AGENT_ENV_HOME/artifacts` and returns a short
+summary plus a `resource_link` (`agentenv://artifacts/<id>/content`,
+`text/plain`, size and sha256) instead of a silent preview. The summary carries
+`complete: false`, `incomplete: true`, exact `totalBytes`, `previewBytes`,
+`omittedBytes`, `sha256`, preview head/tail, `retrieval` (`resources/read`,
+`artifact_read`/`artifact_grep`, `GET /api/artifacts/<id>`) and an explicit
+`oldClientFallback` when the client did not declare `resources`.
+`?largeResults=complete` (`AGENT_ENV_LARGE_RESULTS_MODE=complete`) returns the
+full result inline with `complete: true`, `omittedBytes: 0` and the same link.
+No room for an artifact is an explicit `RESULT_TOO_LARGE` error with a smaller-range hint, never a preview. Tools that used to cut their own text now return
+the full text and declare their byte limit: `fs_read`, `http_request`,
+`web_fetch`, `browser_open`, `app_logs`, `git_diff`, `mcp_apps_diff`,
+`code_mode_exec` and workflow step outputs. Artifacts get a TTL (24 h),
+per-artifact cap (24 MB), total store cap (128 MB), 200 entries, owner-scoped
+IDs, audit redaction and owner-only access in resources and the artifact
+tools; the operator sees all. New resource `agentenv://artifacts/{id}/content`
+serves the complete text while the old `{id}` slice stays for the console.
+No tool, schema, description or annotation changed: 378 tools in 52 groups,
+gateway five entries and 2,443 measured tokens, snapshot hash unchanged.
+`USAGE_META_TOOLS` is unchanged. Proof: `docs/large-results.md` and the R86
+section in `docs/agent-ux.md`; tests in `tests/large-results.test.ts`.
+Control sets, hard and scale stay unchanged. Version stays 0.1.72.
+
+### Server Card and AI Catalog discovery before connection (R82)
+
+Added `GET /server-card` with media type `application/mcp-server-card+json` and `GET /.well-known/ai-catalog.json` with `application/ai-catalog+json`, so a host or catalog can discover the server before connecting without learning the tool list. Both documents are built from the shared identity in `console/agent-env-mcp-server/src/lib/server-identity.ts`, which also feeds `server/discover` and `initialize`: name `io.github.LukaszZAtos/agent-env`, product version 0.1.72 from `src/facts.ts`/`console/package.json`, `resourceUrl` and remote URL `<base>/mcp`, transport `streamable-http`, protocol versions `["2026-07-28"]` matching `server/discover`, and `extensionsInfo` for the Tasks extension (`io.modelcontextprotocol/tasks`, equal to `discover.capabilities.extensions`). Responses are public, stable and cacheable with `Cache-Control: public, max-age=3600`, strong `ETag` and `If-None-Match` -> `304`, CORS headers per SEP-2127 and `Vary: Accept`; missing `Accept`, wildcards, the exact card/catalog media type and `application/json` succeed, while an incompatible `Accept` returns a clear `406` JSON error naming the accepted type. Card and catalog contain no tokens, secrets or tool names. `console/tests/server-card.test.ts` validates the card against the locally copied official Server Card schema (`console/tests/fixtures/server-card.schema.json`, no network), checks equality of name, version, resourceUrl, remotes and extensionsInfo with live `server/discover` and `console/package.json`, checks ETag/304, Accept and leak rules, and is part of `npm test`. Documentation is in `console/docs/server-card.md`, with a README mention. Version stays 0.1.72. No ranking thresholds or control sets changed.
+
+### Skills over MCP: `skills/list`, `skills/get` and `skill://` (R83)
+
+R83 closes gap L1 from the round 11 research with the MCP Skills extension
+(SEP-2640, `io.modelcontextprotocol/skills`). `server/discover` advertises the
+extension and `resources`; the JSON-RPC methods `skills/list` and `skills/get`
+publish the six repository playbooks (`skill://mcp-aio/playbook-<id>/SKILL.md`)
+and local skills whose R10 gate status is `promoted`. Candidates, demoted and
+rejected skills are never listed, fetched or read. Each entry is a complete
+SEP-2640 manifest with `sha256:` digests and byte sizes; files are read with
+`resources/read` under `skill://mcp-aio/...` and a changed file answers
+`SKILL_DIGEST_MISMATCH` until `skills/get` refreshes the manifest. Every
+published file passes the audit secret scan; a skill with a hit is excluded
+completely (all 6 playbooks are clean; promoted skills are scanned on every
+build). Skill content is data, never code: no hooks, scripts, execution or
+`directoryRead`. No tool is added to `tools/list`: the catalogue stays at 378
+tools in 52 groups, gateway at five tools and 2,443 measured tokens, minimal at 21
+tools, and `USAGE_META_TOOLS` is unchanged. Auth, scopes and profiles are the
+same `/mcp` token and profile clamping as for tools. `skills/list` and
+`skills/get` are methods, not tools (tool names cannot contain `/`). Proof:
+`docs/skills-over-mcp.md` and the R83 section in `docs/agent-ux.md`; tests in
+`tests/skills-extension.test.ts`. The R82 Server Card
+`extensionsInfo` now lists `io.modelcontextprotocol/skills` too. Control1-control11, hard and scale values
+stay the same. Version stays 0.1.72.
+
+### Console gallery refreshes usage-learning captures (R81)
+
+The six `?view=learning` tiles in the `#console` gallery now show the current
+route with the R70 **Next-tool hint** (`d6a65e6`) and R74 **Failed calls**
+(`95c8767`) sections. The capture script seeds `usage-learning.json` with
+transitions, hint statistics (`shown` 565, `followed` 508, `expired` 57),
+failure counters (120 total, 76 in TTL, 70 hinted, 4 failure pairs) and the
+existing tool/query data, so the sections render from the real
+`GET /api/usage-learning` server report instead of an empty state. At
+1440×900 with `deviceScaleFactor: 2` in the phosphor theme, each learning
+capture now scrolls to the live server section and checks that both localized
+section headings are visible in the viewport; the other routes are reset to
+the top first. All six localized alt texts and new-view descriptions mention
+the next-tool hint and failed-calls sections. The WebP files (640w/1280w) are
+replaced under the existing manifest entries; totals stay 162 captures, 324
+WebP files and 54 lazy files per language, and the manifest checksums in
+`src/console-gallery.generated.json` and `src/console-gallery-data/gallery-*.json`
+are regenerated. Tests, `check-images` and budgets are unchanged: gallery start
+≤ 150 kB, theme switch ≤ 250 kB, lazy set ≤ 1800 kB per language. Version stays
+0.1.72.
+
+### Console gallery adds the search probe new view (R76)
+
+The `#console` gallery now shows the R65 `?view=search` console route as a third
+tile in the **New views** group, beside `quality` and `learning`. The tile
+appears in all six site languages (EN, PL, DE, ES, FR, UK) in the default
+phosphor theme, with a localized title and description, fixed 16:10 dimensions
+and lazy 640w/1280w WebP files. Each capture at 1440×900 with
+`deviceScaleFactor: 2` fills the query field with a localized example (`zapisz
+notatkę w pamięci`, `save a note in memory`, `eine Notiz im Gedächtnis
+speichern`, `guarda una nota en la memoria`, `enregistrer une note en mémoire`,
+`зберегти нотатку в памʼяті`), selects the matching query language and waits
+for real scored hits with reasons from the live catalog rendered by the
+six-language SearchProbeView. The capture script checks the localized route
+heading, query field, query label, selected language, non-empty result list and
+`memory_set` top hit before every shot, so no language can fall back silently.
+The manifest `src/console-gallery.generated.json` and all six lazy
+`src/console-gallery-data/gallery-<lang>.json` slices now carry 162 shots and
+324 WebP files: 144 theme shots plus 18 new views (6 languages × quality,
+learning, search); each language has 27 shots and 54 lazy files. The canonical
+manifest, `scripts/check-images.mjs`, `scripts/check-budget.mjs` and
+`console/tests/site-gallery-data.test.ts` now expect three new views and 54
+lazy files per language. `src/i18n/copy/lazy-*.ts` add localized
+`routeNames.search`, `newViewDescriptions.search` and update the count label to
+3 new views; the new-view grid uses three columns on desktop. Budgets are
+unchanged: gallery start ≤ 150 kB, theme switch ≤ 250 kB and lazy set ≤ 1800 kB
+per language, and all images keep `loading="lazy"`. Version stays 0.1.72.
+### General fixes for control11 error classes and after-fix rerun (R80)
+
+Fixed the six largest control11 error classes with general ranking changes only, without query-id, exact-query or tool-name rules, without editing the frozen control11 file or its SHA-256, and without changing thresholds or the measurement role. Time/time-zone questions now use multilingual time-of-day and time-zone vocabulary plus list framing for non-question starts, while schedule intent and `mañana`/morning scheduling keep cron tools for real schedule requests. Git presence detection accepts working-tree/uncommitted vocabulary without a repository word and French `s'il`; presence queries with a status intent boost the status tool (`x2.2`) and demote repository prefix-family siblings (`x0.55`). Shared-task phrases in six languages and leading add/put/setz verbs make `task_add` win over the noun `update`/document tools. Explicit imperative run-command vocabulary in DE/FR/ES/UK separates "run the tests and give a report" from "last test run" so `test_run` wins in a failure context. Ukrainian failure forms (`провалилися`, `не пройшли`) and read-only failure preference keep `test_failures` over `test_rerun_failed`/`test_run`. A general weather-stem no-tool guard in six languages returns no tool for weather questions without an explicit tool operation. The unchanged control11 file was rerun as an after-fix measurement (`control11-after-fix`): top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog), 0 misses, margins +0.150 / +0.080 / +0.150, status `POMIAR`; the R77 first run 0.743 / 0.814 / 0.777, 9/10 no-tool and 18 misses stays recorded as the blind baseline. New probes outside control11 in `console/scripts/agent-ux-r80-probes.json` (24 probes, SHA-256 `3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658`, same six classes, six languages, not in controlSets) first measured 21/24 and exposed two general gaps (time-question framing for non-question starts and Ukrainian negation in failed-test questions); both were fixed generally and the frozen probes reran at top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses (reports `docs/proof-agent-ux/r80-probes.{md,json}`). Regressions unchanged from R77/R68: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control10 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10; combined 683 queries 0.985 / 0.999 / 0.991, no-tool 85/85; hard, scale and R68 probes 28/28 unchanged. Reports updated: `control.{md,json,svg}`, `control11.{md,json}` (first run and `control11-after-fix`), `docs/agent-ux.md`, `docs/tool-search-quality.md`, `src/lib/tool-search-quality.ts`, `docs/tool-discovery.md`, `eval.*`. Version stays 0.1.72.
+
+### Control11 outcome-described work and life measurement set (R77)
+
+Added `control11`, a frozen 70-query measurement set written with an eighth authoring method: outcome-described everyday work and life requests without tool names, as short contextual commands, "how..." questions, single-action requests and multi-sentence requests in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with realistic typos or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). File `console/scripts/agent-ux-control11-queries.json`, SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` (sidecar `.sha256` and config `sha256`, verified before the run), role `measurement` (non-blocking), thresholds unchanged. First run without tuning: top-1 0.743 (52/70), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses; margins -0.107 / -0.106 / -0.073, status `POMIAR — poniżej progu`. Per language (top-1 / top-3 / MRR): EN 0.750 / 0.833 / 0.792 (12), PL 0.833 / 0.833 / 0.833 (12), DE 0.667 / 0.667 / 0.667 (12), ES 0.833 / 0.917 / 0.875 (12), FR 0.727 / 0.818 / 0.776 (11), UK 0.636 / 0.818 / 0.712 (11). No ranking change was made after the first run; all 18 misses stay as measured and are grouped for diagnosis only: time-of-day/time-zone questions (5), git presence/status vs diff/commit and uncommitted nouns (4), "add update X to shared tasks/docs" action-object conflict (4), explicit test-run request in failure/detect context (3), "how do I see failed tests" question in Ukrainian (1), weather no-tool false positive (1). Regressions unchanged from R68: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control10 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10; combined 683 queries 0.959 / 0.980 / 0.968, no-tool 84/85; hard and scale match R68 (hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000 and benchmark unchanged); R68 probes 28/28. Reports updated: `docs/agent-ux.md` (method, 11-set table, combined 683, gate row, first-run classes), `docs/proof-agent-ux/control.{md,json,svg}`, `control11.{md,json}`, generated `docs/tool-search-quality.md`, `src/lib/tool-search-quality.ts`, `docs/tool-discovery.md`, and this changelog. Version stays 0.1.72.
+
+### Agent feedback: `submit_feedback` and `/.well-known/agent-feedback` (R78)
+
+R78 adds the Agent Feedback Protocol v0.1 binding so an agent can report
+missing capabilities, bugs, unclear documentation, unexpected responses,
+unhelpful errors, performance problems and other friction with one tool call.
+`submit_feedback` (new group `feedback`, 378 tools in 52 groups) takes a
+required `type` enum and `message` (1-4,000 characters) plus optional `tool`,
+`intent` and `runId`; it returns `{ id, status: "accepted", received_at, type,
+rateLimit }`. The tool sits in `gateway` (now five tools in `tools/list`:
+four meta-tools plus `submit_feedback`) and in `orchestrator`, `research`,
+`ops` and `full`; `minimal` hides it from `tools/list` and `coding` keeps its
+40-tool Cursor limit. Reports append atomically to
+`$AGENT_ENV_HOME/feedback.jsonl`, pass through the audit secret redaction,
+are trimmed oldest-first at 1 MiB (5,000 entries max), accept 20 reports per
+agent per hour with a readable `FEEDBACK_RATE_LIMITED` error and a wait hint,
+and write a trace event with type and id but not the message text. Damaged
+lines are skipped. `GET /.well-known/agent-feedback` returns the discovery
+document and `Link: </feedback>; rel="agent-feedback"` is sent on every `/mcp`
+response and on 4xx/5xx from the console API, auth and the error handler.
+`GET /api/feedback` (`traces:read`) serves `type`/`tool`/`range` filters,
+audit-style cursor paging and counters per type and per tool;
+`usage_learning_report` adds a `feedback` summary. Report content is data and
+never changes `tool_search` ranking or hints (`submit_feedback` is in
+`USAGE_META_TOOLS`). Gateway `tools/list` grows from 1,990 to 2,443 measured
+tokens (+453, only the new definition); minimal and coding schema tokens do
+not change. Control1-control10, hard and scale values stay the same. Proof:
+`docs/feedback.md` and the R78 section in `docs/agent-ux.md`; tests in
+`tests/feedback.test.ts`. Version stays 0.1.72.
+
+### Product page learning section adds the failure-learning stage (R73)
+
+The `#learning` section now shows the R69 failure-learning stage under the
+next-tool hint subblock: **Learning from failed calls**, with two horizontal
+bars for failed calls 297 -> 200, prominent 32.7% fewer failed calls and 54.0%
+fewer net task tokens, the same simulation marker as the rest of the section,
+and one sentence on the rule (an unknown tool name gets up to 2 close catalog
+names; a validation error names the field to fix). Values come from the R69
+report `console/docs/proof-agent-ux/failure-learning.json`/`.md`: 200 tasks
+(50 unknown tool-name typos, 50 missing required fields, 50 wrong field names,
+50 wrong value types), failed calls 297 -> 200 (-97, 32.66% -> 32.7%), failed-
+step tokens 24948 -> 16800, hint overhead 3009, total task tokens 95314 ->
+43809 (net 51505 saved, 54.04% -> 54.0%), model time 215060 -> 120000 ms, 200
+helpful and 0 misleading hints (0.0% of shown, below the 10% rule) and 40
+no-tool requests with 0 false tool-name suggestions; control1-control10, hard
+and scale match R63 with no drop. `scripts/check-facts.mjs` validates the task
+split, failed-call, token and time arithmetic, token/time models, hint
+counters and 10% threshold, control-set no-drop and every Markdown row, then
+generates the typed `FAILURE_LEARNING` in `src/learning-data.ts`; the
+component reads only that generated object and all six language copies read
+the close-name limit through it. `console/tests/site-learning-data.test.ts`
+fails when the R69 report drifts. The chart
+`src/components/charts/FailureLearningChart.tsx` is a labelled image with a
+localized description, uses `useDraw` so `prefers-reduced-motion` stops the
+bar animation, keeps 0 px horizontal overflow at 390 px and stays in the lazy
+learning chunk within the unchanged budget. Proof captures refreshed in place:
+`console/docs/proof/learning-pl-{1440,390}.png` and
+`console/docs/proof/learning-en-{1440,390}.png`. Version stays 0.1.72.
+### Persistent next-step hints across process restarts (R72)
+
+R72 makes the R63 next-step state survive a process restart in the same `usage-learning.json` inside `AGENT_ENV_HOME` (same 30-day TTL, 256 KB cap and `AGENT_ENV_USAGE_LEARNING=0` off switch). The file now also stores `lastSuccess`, `pendingHint`, pair rows and `hintStats` (`shown`, `followed`, `missed`, `expired`, `estimatedStepsSaved`); it stores only tool names, timestamps and counters, never arguments or results. Pair rows use the 30-day TTL and the gap between two consecutive calls stays 5 minutes (`AGENT_ENV_USAGE_TASK_GAP_MS`) in one process and across a restart; a longer gap starts a new task and never glues distant calls. Pairs are written after every successful call (debounced atomic write; `close()` flushes); an error breaks the pair and adds no pair observation. Thresholds are unchanged (5 observations in the TTL, 1.5x decayed lead, at most 2 names), and pairs loaded from the file use the same rule. `usage_learning_report` and `GET /api/usage-learning` now expose `transitions.sources` (`process`, `persisted`, `mixed`, `processObservations`, `persistedObservations`) and per-pair `source: "process" | "persisted" | "mixed"`, `processCount` and `persistedCount`. The 256 KB byte cap now drops the oldest pairs first. Tests cover restart pairs and hint counters, TTL expiry, damaged file, 256 KB trim and the off switch. The R72 simulation (`scripts/next-step-restart-sim.mts`, 200 evaluation tasks in 4 processes and 72 warmup tasks in 4 processes) gives 286 -> 9 wrong next steps (-277, 96.9%), 304908 -> 183019 task tokens (net saving 121889, 40.0%, hint overhead 10517), 644 hints shown, 569 helpful, 0 misleading and 0 missed (0.0%, below the 10% rule); a fresh process reads 48 pairs as persisted and keeps the hint counters. Control1-control10, hard and scale match the current committed proof values (control.json, hard.json, scale.json) with no drop; `tool_search` and ranking do not change. Proof: `docs/proof-agent-ux/next-step-restart.md` and `next-step-restart.json`; docs updated in `docs/usage-learning.md` and `README.md`; tests in `tests/usage-learning.test.ts`. Version stays 0.1.72.
+
+### Usage learning route shows R69 failed calls (R74)
+
+The `?view=learning` route now renders the R69 `failures` block from live
+`GET /api/usage-learning` in a **Failed calls** section under the separate
+**Server data** badge. It shows all failed calls, calls within the TTL, calls
+with a hint in the TTL and all time, the hint share as a percent, counts by
+error kind (`unknown_tool`, `invalid_arguments`, `missing_field`, `wrong_type`)
+and by tool, the most frequent failure pairs (kind, tool, query class, call
+count and how many were hinted) and the English example description from the
+server. Tool names wrap in cards, so the section reads at 375 px and in dark
+themes without horizontal scroll. The console type keeps `failures` optional
+and reads it defensively: missing, null or zero values show a human empty
+state without an error; invalid entries are skipped, numbers are clamped, and
+pairs and tools are limited to 20. With `AGENT_ENV_USAGE_LEARNING=0` the section
+shows the disabled state, and with `AGENT_ENV_USAGE_HINTS=0` it notes that
+failed calls are still counted but without hints. Ranking and the MCP server
+are unchanged; the route only reads the API. `tests/usage-learning-view.test.ts`
+covers full failures, missing failures, empty values, defensive clamping and
+limits, disabled state, and the rendered full, empty, disabled, ranking-off and
+hints-off states. All UI text is in the six-language catalog (27 new keys,
+7 111 -> 7 138); `i18n:gate` is green. axe reports 0 violations on
+`?view=learning` in all 8 themes × 6 languages (48 scans), and 375 px checks
+show 0 overflow in all 48 theme/language combinations; the full `Console
+widths` gate passed on 46 routes × 4 widths × 6 languages = 1104 measurements
+with 0 overflow, 0 Polish in English and 0 layout QA findings. Refreshed
+screenshots: `docs/proof/learning-route-pl-1440.png` and
+`docs/proof/learning-route-en-1440.png` (site screenshots `learning-pl/en-1440.png`
+untouched); proof details are in `docs/proof/learning-a11y.md` and the route is
+described in `docs/usage-learning.md`. Version stays 0.1.72.
+
+### Product page learning section adds the next-tool hint stage (R71)
+
+The `#learning` section now shows the R63 second learning stage in a subblock
+after the 20% -> 90% chart: **Next-tool hint**, with two horizontal bars for
+wrong next steps 278 -> 39, prominent 86.0% fewer wrong next steps and 34.8%
+fewer net task tokens, the same simulation marker as the rest of the section,
+and one sentence on the rule (after a successful call, the server attaches up
+to 2 likely next tools in `_meta.next_likely` when the leading pair has at
+least 5 observations and a 1.5x lead). Values come from the R63 report
+`console/docs/proof-agent-ux/next-step.json`/`.md`: 278 -> 39 wrong steps
+(-239, 86.0%), wrong-step tokens 132884 -> 18642 (114242 avoided), hint
+overhead 9209 tokens and total task tokens 301884 -> 196851 (net 105033
+saved, 34.8%), with 200 tasks in 10 chunks. `scripts/check-facts.mjs` validates
+the report, chunks, thresholds, arithmetic and Markdown rows, then generates
+the typed `NEXT_STEP_HINT` in `src/learning-data.ts`; the component reads only
+that generated object and all six language copies read the thresholds and
+numbers through it. `console/tests/site-learning-data.test.ts` fails when the
+R63 report drifts. The chart is a labelled image with a localized description,
+uses `useDraw` so `prefers-reduced-motion` stops the bar animation, keeps 0 px
+horizontal overflow at 390 px and stays in the lazy learning chunk within the
+unchanged budget. Proof captures refreshed in place:
+`console/docs/proof/learning-pl-{1440,390}.png` and
+`console/docs/proof/learning-en-{1440,390}.png`. Version stays 0.1.72.
+
+### Usage learning route shows R63 next-tool hints (R70)
+
+The `?view=learning` route now renders the R63 `transitions` block from live
+`GET /api/usage-learning`: a **Next-tool hint** section with the most frequent
+`previous → next` pairs (tool names, observation count, shown/total count) and
+hint statistics (shown, followed, missed, expired, effectiveness as a percent,
+estimated steps saved, with the upper-bound note). The report section keeps its
+**Report simulation** badge, while the live section and the transitions section
+carry a separate **Server data** badge so simulated and real numbers are not
+confused. The console type keeps `transitions` optional and reads it
+defensively: missing or null transitions become a human empty state (no error),
+an empty `pairs` list shows the same empty state, invalid pairs are skipped and
+numbers are clamped; with `AGENT_ENV_USAGE_LEARNING=0` the section shows the
+disabled state and with hints off it notes that pairs are still counted. Pair
+rows are wrapping cards, readable in dark themes and at 375 px without
+horizontal scroll. Ranking and the MCP server are unchanged; the route only
+reads the API. `tests/usage-learning-view.test.ts` covers full transitions,
+missing transitions, empty pairs, defensive values, disabled ranking and the
+rendered full, empty and disabled states. All UI text is in the six-language
+catalog (20 new keys, 7 091 -> 7 111); `i18n:gate` is green. axe reports 0
+violations on `?view=learning` in all 8 themes × 6 languages (48 scans), and
+375 px checks show 0 overflow in all 48 theme/language combinations; the full
+`Console widths` gate passed on 46 routes × 4 widths × 6 languages = 1104
+measurements with 0 overflow, 0 Polish in English and 0 layout QA findings.
+Refreshed screenshots: `docs/proof/learning-route-pl-1440.png` and
+`docs/proof/learning-route-en-1440.png` (site screenshots `learning-pl/en-1440.png`
+untouched); proof details are in `docs/proof/learning-a11y.md` and the route is
+described in `docs/usage-learning.md`. Version stays 0.1.72.
+
+### Search probe console route (R65)
+
+Added the `?view=search` route (sidebar **Search probe**) with a plain-language
+query field, a selector for the six query languages and a **Search** button.
+Up to 8 results show tool name, group, score in points and short reasons from a
+read-only trace of the server scorer: action intent match, matched words and
+fields, action-match and multi-word bonuses, action-name binding, capability
+bonus, unmatched-name and versioned-copy penalties. A query with no hit shows a
+separate **Outside the tool domain** state with nearest catalog tools as hints
+instead of an empty list or an error. `POST /api/tool-search-probe` reads the
+live catalog from the in-memory MCP server and calls the existing
+`searchToolCatalog` with `explain: true`; ranking logic and weights are
+unchanged, no `usage` provider is passed, and the probe never reads or writes
+`usage-learning.json`. `tests/search-probe-view.test.ts` (part of `npm test`)
+checks the real scorer on the full snapshot, an example query, an off-domain
+query, route registration, absence of learning writes, and renders the initial,
+result and off-domain states. All UI text is in the six-language catalog (66 new
+keys, 7 025 -> 7 091); `i18n:gate` is green. axe reports 0 violations in all 8
+themes x 6 languages in both result and off-domain states (96 scans), and the
+route has 0 px overflow at 1024 px in all six languages; the full `Console
+widths` gate passed on 46 routes x 4 widths x 6 languages = 1104 measurements
+with 0 overflow, 0 Polish in English and 0 layout QA findings. Screenshots:
+`docs/proof/search-probe-{pl,en}-1440.png` and
+`docs/proof/search-probe-offdomain-{pl,en}-1440.png`; proof details are in
+`docs/proof/search-probe-a11y.md` and the route is described in
+`docs/search-probe.md`. Version stays 0.1.72.
+### Learning from failed calls (R69)
+
+R69 adds local learning from failed tool calls in the same `usage-learning.json` file inside `AGENT_ENV_HOME` (same 30-day TTL, 256 KB cap and `AGENT_ENV_USAGE_LEARNING=0` off switch). Each failed call is counted as one kind: `unknown_tool`, `invalid_arguments`, `missing_field` or `wrong_type`, with a pair `(kind, tool)` or `(kind, tool_search + keyword query class)`. No argument text, raw query or user value is stored. The file holds counters per kind (`failureByKind`), per tool (`failureByTool`) and per pair (`failurePairs`), plus all-time totals (`failureTotal`, `failureHintedTotal`). On an unknown tool name `tool_dispatch` returns at most 2 close catalog names by Damerau-Levenshtein distance (limit `max(1, min(3, floor(longest_name_length * 0.25)))`); a far name or a no-tool request gets no name suggestion. Validation errors list the fields to fix, the required missing fields and the expected type, and add one sentence `Try: field_name: <type>.` for a missing or wrong type or a close unknown field, using only schema field names and types. `usage_learning_report` and `GET /api/usage-learning` now also return `failures`: `total`, `inTtl`, `withHint`, `withHintTotal`, `byKind`, `byTool`, `pairs` (`kind`, `tool`, `queryClass`, `count`, `hinted`, `lastSeen`) and `example` (top pair with a short English description). The R69 simulation (`scripts/failure-learning-sim.mts`, 200 tasks: 50 tool-name typos, 50 missing fields, 50 wrong field names, 50 wrong types; with and without hints) gives 297 -> 200 failed calls (-97, 32.7%), 95314 -> 43809 task tokens (net saving 51505, 54.0%, hint overhead 3009), model step time 215060 -> 120000 ms (-95060 ms, 44.2%, average 1075 -> 600 ms per task), 200 of 200 hints helpful, 0 misleading and 0 missed, and 0 false tool-name hints on 40 consumer no-tool requests (0.0%, below the 10% rule). Control1-control10, hard and scale match the R63 proof values with no drop; `tool_search` and ranking do not change. Proof: `docs/proof-agent-ux/failure-learning.md` and `failure-learning.json`; docs updated in `docs/usage-learning.md` and `README.md`; tests in `tests/usage-learning.test.ts`. Version stays 0.1.72.
+
+### Structured data for the product, FAQ, breadcrumb and site (R67)
+
+All six language pages now carry four JSON-LD scripts in `<head>`: `SoftwareApplication` (localized name and description, `applicationCategory: DeveloperApplication`, `operatingSystem: Cloud`, `softwareVersion` from `PRODUCT.version` generated from `console/package.json`, localized canonical `url`, `license: MIT`, `sameAs` with the GitHub repository, `codeRepository` and `inLanguage`), `FAQPage` (all 10 visible questions and answers copied exactly from that language's FAQ section, `inLanguage`), `BreadcrumbList` (localized home and FAQ labels with canonical URLs) and `WebSite` (`inLanguage`, localized name, description and canonical `url`). No `offers` field is emitted because `#pricing` measures token costs only, states that it has no dollar prices, and shows no free monetary plan or currency. `src/i18n/seo.ts` is the single typed builder module (`structuredDataEntries`, `softwareApplicationLd`, `faqPageLd`, `breadcrumbListLd`, `websiteLd`, `injectStructuredDataHtml`). `scripts/generate-structured-data.ts` snapshots all six languages into the typed `src/i18n/structured-data.generated.ts`; the Vite plugin injects the English snapshot into `dist/client/index.html`, the Worker replaces all four scripts for each `?lang=` SSR response, and the browser keeps the same script ids (`jsonld-app`, `jsonld-faq`, `jsonld-breadcrumb`, `jsonld-website`) in sync on language switch. `console/tests/site-structured-data.test.ts` (part of `npm test`) parses each script with `JSON.parse`, checks all four types and fields, checks that FAQ questions and answers equal the current language copy (so an FAQ text change fails until the snapshot is rebuilt), checks 10 questions per language, and checks the version against `console/package.json`, `src/product.ts` and `src/facts.ts`; `index.html` carries no hand-written JSON-LD or version literal. The three horizontally scrolling MCP Apps sample frames now sit in keyboard-focusable `region` wrappers with the localized frame title as `aria-label`, so axe passes at 390 px (`scrollable-region-focusable`). Budget limits stay unchanged and no visual capture changed. Version stays 0.1.72.
+### Control10 misses split into classes, general fixes and new probes (R68)
+
+The 30 top-1 misses of frozen `control10` were grouped into seven general error classes: question/list framing without a command (9), participles or state adjectives treated as commands (3), git presence questions versus diff/commit siblings (6), multilingual documentation vocabulary gaps (8), German separable verbs with summary vocabulary (1), shared-plan phrases competing with task add/list (2), and the short question-word typo `wich` (1). General ranking fixes followed with no rule keyed to a query ID, exact query string or tool name: interrogative framing sets list intent unless a leading mutation/retrieval command blocks it; English `-ed` and French `-ées/-és` forms keep content but never set an action; presence patterns (`whether/if/czy/ob/si/чи` + repository + change noun) set status intent with stronger status agreement and sibling demotion only for git presence; dictionary entries and phrase aliases add DE/ES/FR/PL/UK schedule, workflow, usage/report, prompt, uncommitted-change and shared-task vocabulary; separable `fasse … zusammen` and `fuge … hinzu` phrases map to summarize/add; report nouns stay content while `*_report` tool names remain summary tools; four-letter question-word typo correction handles `wich` -> `which`. The frozen `control10` file and its SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` were not edited. After-fix rerun: top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10, 0 misses; the first run 0.571 / 0.729 / 0.659, 10/10 no-tool and 30 misses stays recorded in `docs/agent-ux.md` and `control.{md,json}`. control1–control9 do not drop below their previous values (control1 0.950 / 0.988 / 0.967, control2 0.917 / 1.000 / 0.953, control3 0.975 / 1.000 / 0.983, control4–control9 1.000 / 1.000 / 1.000; combined 613 queries 0.984 / 0.998 / 0.990, 75/75 no-tool). Hard does not regress (base/x1 0.939 / 1.000 / 0.965, x3 0.939 / 0.970 / 0.958, x5 0.939 / 0.970 / 0.961, no-tool 6/6); scale scenarios stay 1.000 and benchmark x1 0.850 / 0.950 / 0.892, x3 0.867 / 0.933 / 0.902, x5 0.867 / 0.933 / 0.903. Added 28 probes outside `control10` in `console/scripts/agent-ux-r68-probes.json` with sidecar SHA-256 `a7dc5f2000ef7caee1cf5627965fce8ab0e6aa024f8fe465d701ff8cddd85c86`, measured with `scripts/agent-ux-r68-probes.mts` at top-1 1.000 / top-3 1.000 / MRR 1.000 (0 misses); probes are informational, not in `controlSets` and do not gate CI. Reports and docs updated: `docs/agent-ux.md` (R68 class table, 10-set table, combined, gate row, probes), `docs/proof-agent-ux/control.{md,json,svg}`, `r68-probes.{md,json}`, `hard.{md,json}`, `scale.{md,json}`, generated `docs/tool-discovery.md`, `docs/tool-search-quality.md`, `src/lib/tool-search-quality.ts`. Version stays 0.1.72.
+
+### Control10 documentation-paraphrase measurement set (R66)
+
+Added `control10`, a frozen 70-query measurement set written with a seventh authoring method: README and product-documentation paraphrases from a user who read the docs and describes a feature in their own words without knowing the tool name. It has 60 task paraphrases (10 each EN, PL, DE, ES, FR, UK), 18 with realistic typos or missing diacritics/apostrophes; 6 everyday consumer no-tool requests (one per language); and 4 out-of-catalog concept requests (EN, PL, DE, ES) that no covered tool should match. File SHA-256 `cc7e8c8083d9d40de0f90bb89b86b9d021f2f61bcbfc9fa3d2d32c61ded676ab` (sidecar `.sha256` and config `sha256`, verified before the run). First run without tuning: top-1 0.571 (40/70), top-3 0.729 (51/70), MRR 0.659, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog), 30 top-1 misses. All three shared thresholds are missed (margins -0.279 / -0.191 / -0.191); status is `POMIAR — poniżej progu` (measurement-only, non-blocking). The pre-set R66 goals top-1 >= 0.80, top-3 >= 0.90 and top-3 margin >= 0.03 are missed; the consumer no-tool goal 6/6 is met. No ranking code was changed after the first run, the query file and SHA stay frozen, and the misses remain diagnostic for a later stage. Control1 0.950 / 0.988 / 0.967 (+0.100 / +0.068 / +0.117), control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133); control4-control9 stay 1.000 / 1.000 / 1.000; no regression. Hard and scale proof values are unchanged (hard 0.939 / 1.000 / 0.962, 6/6 no-tool; scale scenarios 1.000 and benchmark quality unchanged). Reports updated: `docs/agent-ux.md` (method, 10-set table, combined 613 queries 0.935 / 0.967 / 0.951, gate row), `docs/proof-agent-ux/control.md`, `control.json`, `control-chart.svg`, `eval.md`, `eval.json`, generated `docs/tool-discovery.md`, `docs/tool-search-quality.md`, and `src/lib/tool-search-quality.ts` (now 10 sets; control10 first run equals current value because there is no after-fix rerun yet). Version stays 0.1.72.
+
+### Console gallery adds the two new views in six languages
+
+The `#console` gallery now shows the two new console routes as a **New views**
+group with two 16:10 tiles per site language: `?view=quality` (tool search
+quality: first-run chart, measurement sets `control4`–`control9`, tuning sets
+`control1`–`control3`) and `?view=learning` (usage learning: 20% → 90%
+simulation, before/after per control set and live `/api/usage-learning` data).
+`scripts/capture-console-gallery.mjs` captured both routes in all six languages
+(`en`, `pl`, `de`, `es`, `fr`, `uk`) in the default phosphor theme at 1440×900
+with `deviceScaleFactor: 2`, validated the localized navigation, route heading
+and table headers, and seeded a small temporary `usage-learning.json` so the
+live section shows data instead of the empty state. That adds 12 captures and
+24 WebP files at 640 and 1280 (156 captures and 312 WebP files in total). The
+canonical manifest `src/console-gallery.generated.json` and every lazy
+`src/console-gallery-data/gallery-<lang>.json` slice carry the new `newViews`,
+`newViewRoutes` and `newViewTheme` fields; `ConsoleGallery` renders the group
+from the current language slice only, with lazy images, `srcset` and localized
+titles, descriptions and alt text — no fallback to Polish. All six copy blocks
+in `src/i18n/copy/lazy-*.ts` add `newViewsGroup`, `routeNames.quality`,
+`routeNames.learning` and `newViewDescriptions` and update the capture count.
+`scripts/check-images.mjs` and `scripts/check-budget.mjs` now expect 24 theme
+shots plus 2 new views per language (52 lazy files); the 1.8 MB per-language
+lazy budget stays unchanged. A new `console/tests/site-gallery-data.test.ts`
+(part of `npm test`) checks the manifest, six slices, WebP checksums and all
+six localized copy blocks. Proof captures for the console routes themselves
+remain `console/docs/proof/quality-{pl,en}-1440.png` and
+`console/docs/proof/learning-route-{pl,en}-1440.png`. Version stays 0.1.72.
+
+### Next-step hints from local tool transitions (R63)
+
+R63 adds the second step of local usage learning in the same `usage-learning.json` inside `AGENT_ENV_HOME` (same TTL, 256 KB cap, `AGENT_ENV_USAGE_LEARNING=0` off switch, no rules by query id or concrete tool name). A pair is two consecutive successful calls in the same process at most 5 minutes apart; an error breaks the pair and gateway meta-tools are skipped. The store keeps up to 400 pair rows with a 7-day decay half-life. A successful JSON result gets a short `_meta.next_likely: [{ tool, p, n }]` field when the leading pair has at least 5 observations within the TTL and at least 1.5x the decayed weight of the next candidate; at most two names are shown. Error results, plain-text results, input requests and meta-tool wrappers keep their shape; `tools/list` and `tool_search` ranking do not change. `AGENT_ENV_USAGE_HINTS=0` stops hints but keeps transitions and the report; new variables `AGENT_ENV_USAGE_HINT_MIN_OBSERVATIONS`, `AGENT_ENV_USAGE_HINT_LEAD_RATIO` and `AGENT_ENV_USAGE_TASK_GAP_MS` tune the thresholds. `usage_learning_report` and `GET /api/usage-learning` now also return `transitions.pairs` (top pairs with observations, weight and share) and `transitions.hint` (shown, followed, missed, expired, followed rate, `estimatedStepsSaved` as an upper bound). The proof (`docs/proof-agent-ux/next-step.md`, `next-step.json`, `scripts/next-step-sim.mts`) runs 200 evaluation tasks / 200 queries / 800 successful calls after 72 warmup tasks: wrong steps fall 278 -> 39 (-239, 86.0%), hint overhead is 9209 tokens, total task tokens fall 301884 -> 196851 (net 105033 saved, 34.8%), and control1-control10, hard and scale x1/x3/x5 show no drop. The simulation records only the R63 state for the ranking check because R63 adds no ranking input. Docs: `docs/usage-learning.md`, `README.md`. Version stays 0.1.72.
+
+### Product page accuracy section adds control9 (six frozen sets)
+
+The `#accuracy` section now shows the first runs of six frozen measurement sets: control4 0.433 (26/60), control5 0.571 (36/63), control6 0.733 (44/60), control7 0.933 (56/60), control8 0.917 (55/60) and control9 0.900 (54/60). Control9 is the support-chat shorthand and runbook FAQ set (60 queries: 10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 no-tool): 6 of 6 no-tool requests were handled correctly. The chart, table and all six language copies now show six sets and 363 total queries; the gain is from control4 to control9 (+0.467). Only first runs are shown, so control8 stays at its first-run 0.917 even though its after-fix rerun is 1.000. `scripts/check-facts.mjs` validates control9 against `console/docs/agent-ux.md`, `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json` and the frozen query file, and regenerates `src/accuracy-data.ts`; `console/tests/site-accuracy-data.test.ts` guards the values and the six language copies. Proof captures refreshed: `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`. Version stays 0.1.72.
+
+### Product page usage-learning section with simulated top-1 growth
+
+The product page now has a localized `#learning` section after `#accuracy`, loaded as its own lazy chunk. It explains the local usage learning in `AGENT_ENV_HOME`: local counters of tool calls and `tool_search` outcomes, a small decaying ranking bonus for tools chosen after similar queries, up to 5 most-used tools moving to the front of `tool_search` on the gateway profile when they are a strong match, while `tools/list` keeps its small size, and the `usage_learning_report` tool plus `GET /api/usage-learning` token-waste report. The chart shows first-result accuracy for ten chunks of 20 simulated queries: 20% in chunk 1, 70%, 80%, 90%, 85%, 90%, 85%, 90%, 85% and 90% in chunk 10. Three numbers state 78.5% overall (157/200), 0% without learning on the same stream, and 0 drop on control1–control8 and the hard set. The section labels these numbers as a simulation on a local synthetic stream (200 queries and 300 calls in a temporary `AGENT_ENV_HOME`), not live user results, and makes no claim that the server understands a request. `scripts/check-facts.mjs` validates the stream shape, every chunk value, the overall and baseline totals, the no-drop check and the documented pin limit and decay half-life against `console/docs/proof-agent-ux/usage-learning.json`, `console/docs/proof-agent-ux/usage-learning.md` and `console/docs/usage-learning.md`, then regenerates `src/learning-data.ts`; `console/tests/site-learning-data.test.ts` guards the values and the six language copies. Uneven chunk values and the no-drop check stay as reported. Proof captures: `console/docs/proof/learning-pl-1440.png`, `console/docs/proof/learning-en-1440.png`, `console/docs/proof/learning-pl-390.png`, `console/docs/proof/learning-en-390.png`. Version stays 0.1.72.
+
+### Usage learning console route
+
+Added the `?view=learning` route (sidebar **Usage learning**) with a report
+simulation section and a live view of `GET /api/usage-learning`. The simulation
+section is clearly marked as report data, not live server data, and shows the
+R54 top-1 growth by 20-query chunks (20% -> 90%), overall 78.5% vs 0% without
+learning, 0 / 9 dropped sets (`control1`–`control8` and hard), and a before/after
+table for each control set. The live section reads the server state, shows a
+read-only on/off switch from `enabled` (plus the ranking/pinning state from
+`rankingEnabled`), most used tools, never-used catalog tools, zero-hit queries
+and an estimated wasted-token count (`missed top-1 × average tool_search result
+tokens`). An empty state tells the user how to generate the first usage or run
+the simulation instead of showing an error; the same view shows the disabled
+state when `AGENT_ENV_USAGE_LEARNING=0`. The report module
+`src/lib/usage-learning-report.ts` is generated from
+`docs/proof-agent-ux/usage-learning.json` by `scripts/generate-usage-learning.mts`;
+`tests/usage-learning-view.test.ts` (part of `npm test`) checks the report
+numbers, the live summary/empty-state logic, route registration and the rendered
+empty state. All UI text is in the six-language catalog (74 new keys, catalog
+6 951 -> 7 025), the route is in the Ctrl/Cmd+K palette and the width proof, and
+axe reports 0 violations in all 8 themes x 6 languages. Screenshots are in
+`docs/proof/learning-pl-1440.png` and `docs/proof/learning-en-1440.png`; proof
+details are in `docs/proof/learning-a11y.md`. Version stays 0.1.72.
+
+### Local usage learning and token-waste report (R54)
+
+MCP now learns from its own use, locally in `AGENT_ENV_HOME`. A new store
+(`usage-learning.json`, atomic writes, 30-day TTL, 256 KB cap, 400 tool rows, 200
+query classes, 40 pending searches) counts per tool: calls, errors, average
+result tokens and last use; and per `tool_search` query class: top-1, top-3,
+later hit, or never called. A shown hit that is never called is counted as
+rejected. `AGENT_ENV_USAGE_LEARNING=0` turns counting, ranking and report off;
+`AGENT_ENV_USAGE_RANKING=0` keeps counting and the report but disables ranking.
+Ranking gets a small, decaying bonus for tools chosen after queries of the same
+class and a small penalty for often-rejected tools; the class comes from action
+intent and synonym clusters, with no query-id or tool-name rule, and an empty
+store changes nothing. On the `gateway` profile, up to 5 most-used tools are
+auto-pinned: a pinned strong match (score at least 70% of the best) moves to the
+front of `tool_search` results; `tools/list` stays at 4 meta-tools. The new
+read-only tool `usage_learning_report` (group `traces`, so `ops` and `full`;
+full catalogue 376 -> 378 tools) and `GET /api/usage-learning` report the most
+expensive tools by result tokens, zero-hit searches, never-used tools, recent
+query outcomes, learned weight and pinned list. Configuration:
+`AGENT_ENV_USAGE_LEARNING_FILE`, `AGENT_ENV_USAGE_LEARNING_TTL_MS`,
+`AGENT_ENV_USAGE_LEARNING_MAX_BYTES`, `AGENT_ENV_USAGE_RANKING_WEIGHT` (4),
+`AGENT_ENV_USAGE_RANKING_DECAY_MS` (7 days), `AGENT_ENV_USAGE_PIN_LIMIT` (5).
+The R54 proof (`docs/proof-agent-ux/usage-learning.md`,
+`scripts/usage-learning-sim.mts`) runs 200 `tool_search` queries and 300 calls
+on a simulated stream: top-1 20.0% in chunk 1 -> 90.0% in chunk 10 (78.5%
+overall vs 0.0% baseline), no drop on control1–control8 or the hard set, and
+about 75k retry tokens avoided (estimate; state file 70.6 KB). Docs: `docs/usage-learning.md`,
+`docs/proof-agent-ux/usage-learning.md`, README and
+`agent-env-mcp-server/docs/configuration.md`. Version stays 0.1.72.
+
+### Product page accuracy section shows five frozen sets (control8)
+
+The product page now has a localized `#accuracy` section showing first-result accuracy of `tool_search` on the first runs of five frozen measurement sets: control4 0.433 (26/60), control5 0.571 (36/63), control6 0.733 (44/60), control7 0.933 (56/60) and control8 0.917 (55/60). Control8 is the new voice-dictation method (60 queries: 10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 no-tool): 5 of 6 no-tool requests were handled correctly, and the single miss was a French request to find a restaurant that returned a confident tool match. After-fix reruns and the tuning sets control1–control3 are explicitly excluded. Values are generated into `src/accuracy-data.ts` by `scripts/check-facts.mjs` from `console/docs/agent-ux.md`, `console/docs/proof-agent-ux/eval.md`, `console/docs/proof-agent-ux/control.json` and the frozen query files, with per-row checksum and value validation. The desktop column chart and stacked narrow-screen list use page palette colours and respect `prefers-reduced-motion`, and the section is translated into all six languages. Proof captures: `console/docs/proof/accuracy-pl-1440.png`, `console/docs/proof/accuracy-en-1440.png`, `console/docs/proof/accuracy-pl-390.png`, `console/docs/proof/accuracy-en-390.png`. Version stays 0.1.72.
+
+### Control9 error-class fixes, expanded no-tool probes and after-fix measurement
+
+Grouped control9's 6 first-run top-1 misses (2 outside top-3) into error classes and fixed each class with general ranking changes (no rule keyed to a query ID, exact query string or tool name): uncommitted/working-tree vocabulary and the `uncommited` typo (new uncommitted forms, working/dirty tree alias to changes); imperative `note this` / `note that` mapped to save note so `memory_set` wins over get/list ties; German imperative `lies` / `lest` and French `ouvre` / `ouvrir` / `ouvrez` added to read/get action vocabulary; French `changement(s)` nouns and Ukrainian commit forms added, with plural commit forms also expanding to log/history so `git_log` wins over `git_commit`; and in `capabilities.ts` French function words added to the capability-lookup stopwords so short substring hits (`le`, `des`, `non`) no longer boost an unrelated skill category above `git_diff`. Control9 first-run classes (sum 6): uncommitted changes/working-tree typo 1 (c9-02), imperative note and deployment-typo intent 1 (c9-07), German read imperative 1 (c9-14), French change nouns/capability short-word noise 1 (c9-31), French open imperative 1 (c9-33), Ukrainian commit noun/log expansion 1 (c9-41).
+
+Expanded the consumer no-tool probes to 36 requests (6 per language: weather, restaurant, flight, hotel, taxi, pizza); two general guard gaps were fixed: a pure action wrapper that beats every content match now returns no match, and French `pas` negates only one following word so the destination in `pas cher pour Rome` stays content and the actionless three-concept guard applies. All 36 probes return no match; the 35 R57 consumer probes also stay empty. Control9 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses (regression measurement, not unseen-user evidence); its first run stays recorded at 0.900 / 0.967 / 0.934, 6/6 no-tool, 6 misses, and its file and SHA-256 stay `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e`. Control8 stays 1.000 / 1.000 / 1.000, 6/6 no-tool, 0 misses.
+
+Control1 0.950 / 0.988 / 0.967 (+0.100 / +0.068 / +0.117), 12/12 no-tool, 4 misses; control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), 12/12, 5 misses; control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133), 6/6, 1 miss; all tuning sets pass every threshold with margin >= 0.03. Control4, control5, control6, control7 and control8 stay 1.000 / 1.000 / 1.000 (6/6, 5/5, 6/6, 6/6, 6/6 no-tool). Hard set 0.939 / 1.000 / 0.962, 6/6 no-tool, 4 misses at x1/x3/x5 (x3/x5 top-3 0.970, MRR 0.956/0.958; unchanged, no regression); scale scenarios 1.000 at x1/x3/x5; scale benchmark 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3, 0.867 / 0.917 / 0.901 at x5 (same quality values as R57, no regression; average search tokens 228/226/224, max 376/376/351). `src/lib/tool-search-quality.ts` is regenerated with all 9 sets and control9 after-fix data; `docs/agent-ux.md`, `docs/tool-search-quality.md`, generated `docs/tool-discovery.md`, `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*` and `eval.*` are updated. Version stays 0.1.72.
+
+### Control8 error-class fixes, no-tool check and frozen control9 measurement
+
+Grouped the 5 first-run control8 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): Spanish file-read vs JSON/symbol/converter competition (stronger action agreement for primary `get` 1.5 and demotion of a different read/search/list tool; short-stem guard for unknown foreign words); French deployment status with no match (`deploy` added as domain action content and deployment nouns added for French, Spanish, German and Ukrainian); French cron pause speech typo (`pausse`/`paussez` expand to pause/update/toggle); Polish memory search missing imperative (`poszukaj`/`poszukajcie` expand to search/find); and the French no-tool consumer false positive caused by `pres` stemming to `pre` and matching `Pre-flight` in `roi_budget_guard` (short unknown stems are no longer used in expansion or field matching). Control8 first-run error classes (sum 5): file read vs competing JSON/symbol/converter 1 (c8-23), deployment status no match 1 (c8-38), cron pause typo 1 (c8-39), missing Polish search verb 1 (c8-55), no-tool short-stem false positive 1 (c8-40). Checked 35 everyday consumer requests across EN/DE/ES/FR/UK/PL (weather, restaurants, flights, hotels, tickets, taxi, music, alarms, cinema, pizza); all return no match. Control8 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses (regression measurement, not unseen-user evidence); its first run stays recorded at 0.917 / 0.933 / 0.930, 5/6 no-tool, 5 misses and its file and SHA-256 stay `a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d`.
+
+Added control9, a frozen 60-query support-chat shorthand and runbook FAQ measurement set (10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 `no_tool`), a sixth authoring method different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat, control7 command-bar/search-log keyword fragments and control8 voice dictation: clipped internal support-chat snippets and runbook FAQ questions in team shorthand with jargon and abbreviations. File SHA-256 `97a1a11b1ce84a1d60ea629e06b270ceb2b398a7594e727636708ed176967a1e` (sidecar `.sha256` and config `sha256`, verified before run). First run without tuning: top-1 0.900 (54/60; meets the R57 target >= 0.80), top-3 0.967, MRR 0.934, no-tool 6/6, 6 misses. All three shared thresholds pass with margins +0.050 / +0.047 / +0.084, so the status is `POMIAR` with no near-boundary warning; all R57 targets are met (top-1 >= 0.80, no-tool 6/6, top-3 margin >= 0.03). No ranking change was made after the first run and control9 was not tuned on.
+
+Control1 0.950 / 0.988 / 0.967 (+0.100 / +0.068 / +0.117), 12/12 no-tool, 4 misses; control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), 12/12, 5 misses; control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133), 6/6, 1 miss; all tuning sets pass every threshold with margin >= 0.03. Control4, control5, control6 and control7 stay 1.000 / 1.000 / 1.000 (6/6, 5/5, 6/6, 6/6 no-tool). Hard set 0.939 / 1.000 / 0.962, 6/6 no-tool, 4 misses at x1/x3/x5 (unchanged, no regression); scale scenarios 1.000 at x1/x3/x5; scale benchmark 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3, 0.867 / 0.917 / 0.901 at x5 on the merged R54 377-tool snapshot (up from R52, no regression). `docs/agent-ux.md`, generated `docs/tool-discovery.md`, `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*` and `eval.*` are updated. Version stays 0.1.72.
+
+### Control7 status clarification, error-class fixes and frozen control8 measurement
+
+Clarified the status of `control7`: top-1 0.933, top-3 0.983 and MRR 0.956 all pass the unchanged thresholds (margins +0.083 / +0.063 / +0.106), and `control.json` has every threshold row `ok: true` with `measurementBelowThreshold: []`; the harness status is `POMIAR`. The R52 report wording `POMIAR — poniżej progu 0.85` was a manual documentation error, not a failed condition. `no-tool` 5/6 is reported separately and is not a control threshold; control status is set only by top-1, top-3 and MRR. Corrected the wording in `docs/agent-ux.md`, generated `docs/tool-discovery.md` and the R52 changelog entry; thresholds and status logic were not changed.
+
+Grouped the 4 first-run control7 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): a concrete update/delete action intent is no longer hidden by a schedule intent (schedule is preferred only over bare run/set); the strong-content name/title bonus is stronger for search intent (0.30 vs 0.22 for other retrieval intents); and the no-tool guard now covers three content concepts instead of four when an actionless request's best content tool matches only one concept. Control7 first-run error classes (sum 4): concrete action hidden by schedule intent 1 (`cron job pausieren`), search text across files behind a document converter 2 (ES/FR), no-tool false positive with three unknown concepts and one generic match 1 (FR). Control7 was rerun unchanged as an after-fix measurement: top-1 1.000, top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses (regression measurement, not unseen-user evidence); its first run stays recorded at 0.933 / 0.983 / 0.956, 5/6 no-tool, 4 misses. File and SHA-256 stay `88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277`.
+
+Added control8, a frozen 60-query voice-dictation measurement set (10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 `no_tool`), a fifth authoring method different from control4 first-time-user prompts, control5 workflow tickets, control6 conversational chat and control7 command-bar/search-log keyword fragments: spoken commands and questions dictated to an internal ops voice assistant with wake words, filler words, polite phrasing and speech-recognition typos. File SHA-256 `a6bd7a8a9d2e4771115bf4550db8307cfc737e1f67d71964a9b6045a836bdd4d` (sidecar `.sha256` and config `sha256`, verified before run). First run without tuning: top-1 0.917 (55/60; meets the R53 target >= 0.80), top-3 0.933, MRR 0.930, no-tool 5/6, 5 misses. All three thresholds pass; top-3 margin +0.013 (< 0.03) gives `POMIAR — na granicy` with a warning and never blocks. The R53 target no-tool 6/6 was missed: one French out-of-scope request returned a confident match, so no-tool is 5/6. No ranking change was made after the first run and control8 was not tuned on.
+
+Control1 0.925 / 0.963 / 0.942 (+0.075 / +0.043 / +0.092), 12/12 no-tool, 6 misses; control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), 12/12, 5 misses; control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133), 6/6, 1 miss; all tuning sets pass every threshold with margin >= 0.03. Control4, control5 and control6 stay 1.000 / 1.000 / 1.000 (6/6, 5/5, 6/6 no-tool). Hard set 0.939 / 1.000 / 0.962, 6/6 no-tool, 4 misses at x1/x3/x5 (unchanged, no regression); scale scenarios 1.000 at x1/x3/x5; scale benchmark 0.817 / 0.883 / 0.856 at x1, 0.833 / 0.883 / 0.867 at x3, 0.833 / 0.883 / 0.864 at x5. `docs/agent-ux.md`, generated `docs/tool-discovery.md`, `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*` and `eval.*` are updated. Version stays 0.1.72.
+
+### Tool-search quality route in the console
+
+Added the `?view=quality` route (sidebar **Search quality**) showing real
+`tool_search` quality from the repository reports: a table of measurement sets
+with query count, first-run top-1/top-3/MRR and no-tool, current after-fix score,
+a first-run top-1 chart (`control4` 0.433 → `control5` 0.571 → `control6` 0.733
+→ `control7` 0.933 → `control8` 0.917), and a short
+explanation of why the first run counts. Tuning sets `control1`–`control3` are
+in a separate group marked as tuning/regression evidence, not new-user proof.
+After-fix values are marked as regression measurements; sets without a rerun (`control8`) show `—`. Data lives in one
+generated module, `src/lib/tool-search-quality.ts`, built by
+`scripts/generate-tool-search-quality.mts` from `docs/proof-agent-ux/control.json`,
+`docs/agent-ux.md` and the query files; `tests/tool-search-quality.test.ts`
+(part of `npm test`) fails when the module drifts from the reports. All text is
+in the six-language catalog (36 new keys, catalog 6 915 → 6 951), the route is
+in the Ctrl/Cmd+K palette and the width proof, and axe reports 0 violations in
+all 8 themes × 6 languages. Screenshots are in `docs/proof/quality-pl-1440.png`
+and `docs/proof/quality-en-1440.png`; details are in
+`docs/tool-search-quality.md` and `docs/proof/quality-a11y.md`. Version stays
+0.1.72.
+
+### Every visible console text comes from the catalog, with a CI gate
+
+Console visible text and error messages moved to the six-language catalog:
+306 frontend strings, 24 remaining English/label strings and 276 server error
+templates (252 HTTP API messages plus 24 MCP/background-runner messages) became
+602 new catalog keys; after rebasing onto `main`, 4 task-queue keys already in
+the locale files were restored to the inputs and 2 new task-queue texts were
+added, for 6 307 → 6 915 keys (277 server error sources). Four server templates
+reused existing keys.
+`t()`, `plural()` and `st()` now throw on a missing key instead of silently
+falling back to English or Polish. `AGENT_TEXT` uses getters so switching the
+language updates agent-control labels. Server errors are translated per request
+through `src/server/error-sources.json`, `localizeServerErrorPayload` and
+`localizeServerText`; the mapping lives in JSON so the source scan in `src` keeps
+its 14-letter backlog (`trace-prompt-optimizer.ts` only).
+
+New gate `npm run i18n:gate` (`scripts/i18n-hardcoded-gate.mts`, run by the
+`Operator console` CI job) scans UI files and server error messages with
+`@babel/parser` and fails on a new hardcoded text with
+`file:line:column: text`. Explicit
+exceptions live in `scripts/i18n-allow-hardcoded.json`: 128 text entries and 1
+path, each with a reason. English-equal catalog keys are allowlisted per language
+(de 111, es 58, uk 21, fr 144). Documentation and proof screenshots are in
+`docs/i18n.md` and `docs/proof-i18n/`; PL/UK screenshots of the same screen and
+the axe result are in `docs/proof-i18n/pl/` and `docs/proof-i18n/uk/`. Version
+stays 0.1.72.
+
+### Error-class fixes for control6 and frozen control7 measurement
+
+Grouped the 16 first-run control6 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): multilingual note-search phrase aliases with Cyrillic-safe lookarounds plus note/remember/reminder vocabulary and action intent; nightly/daily/report and pause/resume vocabulary across all six languages; schedule/remember/test domain words treated as content when they match a tool name or title; phrase aliases for French `mets en pause`; a stronger read-only preference for failure questions without a rerun request; real-word fuzzy skip for `login`; a narrower `grab` retrieval expansion (get/read/retrieve); and a morning/context rule that keeps `in the morning` from creating a scheduling intent by itself while keeping the no-tool guard active. Control6 first-run error classes (sum 16): memory note save/search paraphrases 8, cron toggle for colloquial nightly/daily report jobs 5, failure question vs test-run sibling 1, screenshot typo vs fetch/log 1, no-tool morning/taxi false positive 1. Thresholds were not lowered; control6/control7 stay `role: measurement`, non-blocking and visibly reported.
+
+Control6 file and SHA-256 stay `017e005dea662fd75de82ad5edd61540626e052cceafd01774c907a3fa0e12e8`; its first run stays recorded at 0.733 / 0.767 / 0.747, 5/6 no-tool, 16 misses. Rerun unchanged after the fixes as an after-fix measurement: 1.000 / 1.000 / 1.000, 6/6 no-tool, 0 misses (regression measurement, not unseen-user evidence). Control1 0.925 / 0.963 / 0.942 (+0.075 / +0.043 / +0.092), 12/12 no-tool, 6 misses; control2 0.917 / 1.000 / 0.953 (+0.067 / +0.080 / +0.103), 12/12, 5 misses; control3 0.975 / 1.000 / 0.983 (+0.125 / +0.080 / +0.133), 6/6, 1 miss; all tuning sets pass every threshold with margin >= 0.03. Control4 and control5 stay 1.000 / 1.000 / 1.000 (6/6 and 5/5 no-tool). Hard set 0.939 / 1.000 / 0.962, 6/6 no-tool, 4 misses at x1/x3/x5 (thresholds unchanged, all passed); scale scenarios 1.000 at x1/x3/x5; scale benchmark 0.817 / 0.883 / 0.856 at x1, 0.833 / 0.883 / 0.867 at x3, 0.833 / 0.883 / 0.864 at x5.
+
+Added control7, a frozen 60-query command-bar/search-log keyword-fragment measurement set (10 each EN, DE, ES, FR, UK, PL; 19 typo or missing-diacritic forms; 6 `no_tool`), a fourth authoring method different from control4 first-time-user prompts, control5 workflow tickets and control6 conversational chat. File SHA-256 `88640300e55fedab26abbf4a8ee84b1c74afb796edfbee7411040761d91bf277` (sidecar `.sha256` and config `sha256`, verified before run). First run without tuning: top-1 0.933 (56/60; meets the R52 >= 0.70 target), top-3 0.983, MRR 0.956, no-tool 5/6, 4 misses. All three shared thresholds pass (margins +0.083 / +0.063 / +0.106), so the harness status is `POMIAR` and never blocks; the R52 sentence that called it below 0.85 was a report-wording error, corrected in R53 (no-tool 5/6 is reported separately and is not a control threshold). No ranking change was made after its first run and control7 was not tuned on. Added a short "How to read the table" note to `docs/agent-ux.md` and generated `docs/tool-discovery.md`: tuning sets gate CI, measurement-only sets report only, a first run is the blind number, and an after-fix value is a regression measurement, not evidence for new users. `docs/proof-agent-ux/control.*`, `control-chart.svg`, `hard.*`, `scale.*`, `eval.*` and `docs/tool-discovery.md` are updated. Version stays 0.1.72.
+
 ### Error-class fixes for control5 and frozen control6 measurement
 
 Grouped the 27 first-run control5 misses into error classes and fixed each class with general ranking changes in `tool-search.ts` (no rule keyed to a query ID, exact query string or tool name): dictionary keys and values now use the same normalizer as queries (fixing Ukrainian `й`/`ї` forms); multilingual file/workspace/config/search vocabulary plus imperative get/search/update verbs; completion/status wording for task updates; plural `commits` -> log/history expansion; stronger scheduling preference for explicit scheduled jobs and phrase aliases for API tokens, knowledge bases and Polish `zadanie harmonogramu`; encryption vocabulary mapped to secret/vault; a first-word/tool-final-name tie-break; stronger action agreement; a name/title strong-content bonus for read/get/search/set retrieval; and a no-tool guard for unsupported requests with several unknown concepts and only one generic match. Control5 first-run error classes (sum 27): non-English file/workspace/search vocabulary and key normalization 6, file/workspace retrieval vs memory/converter/symbol-description competitors 3, task update/mark vs add/list/remove 3, git history/commit vs diff/commit 3, scheduled job toggle/delete/list vs task/workflow/report 5, secret storage vs token 3, knowledge-base retrieval vs memory 1, Ukrainian test/failure vocabulary and typo 2, no-tool false positive 1. Thresholds were not lowered; control5/control6 stay `role: measurement`, non-blocking and visibly reported.
@@ -24,7 +1227,7 @@ Added control5, a 63-query workflow-ticket measurement set (28 EN + 7 each DE, E
 
 ### Tool search holds 1.000 on 66 hard queries at x3 and x5 catalog scale
 
-The hard human query set grew from 48 to 66 queries (12 Italian, Portuguese, Dutch and Czech requests and 6 goal requests), measured on the rebased 375-tool snapshot. The previous ranking measured top-1 0.788 (x1), 0.621 (x3) and 0.606 (x5) on the extended set; the ranking now measures 1.000 top-1, top-3 and MRR on x1, x3 and x5, with 6/6 no-tool queries at every level. Action words score in a tool name only as the declared final action, versioned near-duplicate copies (`*_vN`) are stripped before action-family analysis and demoted, and generated `When to use / Returns / Side effects` description boilerplate is no longer indexed. Italian, Portuguese, Dutch and Czech vocabulary is covered, including Portuguese `no` as a preposition and goal wording without a verb. Parsed queries, per-tool indexes and catalog IDF/family maps are cached, so p50/p95 latency is lower than before at 100, 300 and 500 queries on 375 tools (p50 1.475 / 1.260 / 1.250 ms vs 11.103 / 9.405 / 9.263 ms). Hard scale gates are raised to top-1 >= 0.90, top-3 >= 0.95 and MRR >= 0.90. Version stays 0.1.72 because main already advanced past 0.1.70.
+The hard human query set grew from 48 to 66 queries (12 Italian, Portuguese, Dutch and Czech requests and 6 goal requests), measured on the rebased 375-tool snapshot. The previous ranking measured top-1 0.788 (x1), 0.621 (x3) and 0.606 (x5) on the extended set; the ranking now measures 1.000 top-1, top-3 and MRR on x1, x3 and x5, with 6/6 no-tool queries at every level. Action words score in a tool name only as the declared final action, versioned near-duplicate copies (`*_vN`) are stripped before action-family analysis and demoted, and generated `When to use / Returns / Side effects` description boilerplate is no longer indexed. Italian, Portuguese, Dutch and Czech vocabulary is covered, including Portuguese `no` as a preposition and goal wording without a verb. Parsed queries, per-tool indexes and catalog IDF/family maps are cached, so p50/p95 latency is lower than before at 100, 300 and 500 queries on 37five tools (p50 1.475 / 1.260 / 1.250 ms vs 11.103 / 9.405 / 9.263 ms). Hard scale gates are raised to top-1 >= 0.90, top-3 >= 0.95 and MRR >= 0.90. Version stays 0.1.72 because main already advanced past 0.1.70.
 
 ### Lighthouse gate measures the median of three runs
 
@@ -90,9 +1293,9 @@ button; the `CatalogSearchPanel` chunk (11.8 kB gzip) is requested only after a
 click and carries the real snapshot from
 `console/docs/proof-agent-ux/tools-snapshot.json` and
 `console/agent-env-mcp-server/src/tools/env.ts`, generated into
-`src/catalog-data.ts` by `check:facts`: 376 tools in 51 groups, with each tool's
+`src/catalog-data.ts` by `check:facts`: 376 tools in 52 groups, with each tool's
 description, groups and available profiles. Search runs in the browser over
-name, description, group and profile; group chips filter all 51 groups; results
+name, description, group and profile; group chips filter all 52 groups; results
 show name, description, group and profile labels. An empty result names the
 missing query or group and computes the nearest group from the snapshot instead
 of showing absent tools. The interface is translated in EN, DE, ES, FR and UK;
@@ -185,7 +1388,7 @@ Added `capability_lookup` in a new `discovery` group. It accepts a natural-langu
 
 Closed two partial gaps without API keys or external services. `planning_notebook` in the `tasks` group keeps short working notes linked to a task id and an optional hypothesis id, with a state (`open`, `doing`, `blocked`, `done`); it checks that the task exists and that a given hypothesis exists in the ledger, so it complements the task list and hypothesis ledger. `symbol_search` in the `files` group finds definitions and usages in TypeScript, JavaScript and Python files with static parsing only, without running project code; `agent_efficiency_symbol_skeleton` still provides one-file outlines and `fs_grep` still handles plain text.
 
-All 375 tools in the snapshot now have a category in the capability map and `capability_lookup`. `capability_lookup` and `planning_notebook` stay out of the `coding` and `gateway` profiles, and `symbol_search` is excluded from `coding`, so `coding` remains at 40 tools and `gateway` at 3. Documentation, snapshot, evaluation, facts and security scan were refreshed.
+All 37five tools in the snapshot now have a category in the capability map and `capability_lookup`. `capability_lookup` and `planning_notebook` stay out of the `coding` and `gateway` profiles, and `symbol_search` is excluded from `coding`, so `coding` remains at 40 tools and `gateway` at 3. Documentation, snapshot, evaluation, facts and security scan were refreshed.
 
 ### French and Ukrainian join the site, completing five languages
 

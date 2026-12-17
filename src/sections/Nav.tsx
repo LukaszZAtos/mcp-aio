@@ -10,7 +10,7 @@ import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
 
 /* The section list of this page, in narrative order (src/sections/layouts.ts). */
-const SECTION_IDS = ['savings', 'tools', 'security', 'console', 'inside', 'proof', 'install', 'faq', 'whats-new']
+const SECTION_IDS = ['savings', 'tools', 'security', 'console', 'quality', 'learning', 'inside', 'proof', 'whats-new', 'start', 'install', 'faq']
 
 /** Site header: anchors to the page sections, plus the language switch, repository and docs. */
 export function Nav() {
@@ -70,7 +70,7 @@ export function Nav() {
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
       <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-2 px-[var(--grid-margin)] sm:gap-4 lg:gap-2 xl:gap-3 min-[1700px]:max-w-[1700px]">
         <Logo className="shrink-0 whitespace-nowrap" />
-        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1.5 lg:flex xl:gap-3">
+        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1 lg:flex xl:gap-3">
           {navItems.map((n, i) => {
             const id = n.href.split('#')[1]
             const on = active === id

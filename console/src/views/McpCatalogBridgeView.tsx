@@ -285,7 +285,7 @@ export function McpCatalogBridgeView({
           verificationNote: __t('zweryfikowano-z-katalogu-i-mostka-mcp-q1b7tu'),
         },
       })
-      setFeedback(__t('nadano-status-0-dla-1-gocx24', { 0: status === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED', 1: slug }))
+      setFeedback(__t('nadano-status-0-dla-1-gocx24', { 0: status === 'gold_standard' ? __t('gold-standard-h7g070') : __t('peer-verified-x8b3dz'), 1: slug }))
       await loadCatalog()
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zweryfikowac-artefaktu-d8lkhi'))
@@ -818,8 +818,7 @@ export function McpCatalogBridgeView({
               }`}
             >
               <FileCode2 className="w-3.5 h-3.5" />
-              MCP Plugin Scaffolder (TS)
-            </button>
+              {__t('mcp-plugin-scaffolder-ts-axbkw1')}{' '}</button>
             <button
               type="button"
               onClick={() => setTab('resources')}
@@ -946,7 +945,7 @@ export function McpCatalogBridgeView({
                   <span>{__t('tylko-narzedzia-z-historia-w-w0df96')}</span>
                 </label>
                 <span className="text-xs font-mono tabular-nums text-muted-ink">
-                  Widoczne: {filteredTools.length} / {tools.length}
+                  {__t('widoczne-3cmbhu')}{' '}{filteredTools.length} / {tools.length}
                 </span>
               </div>
             </div>
@@ -1435,14 +1434,13 @@ export function McpCatalogBridgeView({
                     required
                     value={bridgeName}
                     onChange={(e) => setBridgeName(e.target.value)}
-                    placeholder="np. GitHub MCP"
+                    placeholder={__t('np-github-mcp-l6ncrm')}
                     className="w-full px-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                   />
                 </div>
                 <div>
                   <label htmlFor="bridge-transport" className="block text-xs text-ink mb-1">
-                    Transport
-                  </label>
+                    {__t('transport-13o52q')}</label>
                   <select
                     id="bridge-transport"
                     value={bridgeTransport}
@@ -1460,8 +1458,7 @@ export function McpCatalogBridgeView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="bridge-cmd" className="block text-xs text-ink mb-1">
-                      Program (node, npx, uvx, python3)
-                    </label>
+                      {__t('program-node-npx-uvx-python3-uzh62q')}</label>
                     <input
                       id="bridge-cmd"
                       required
@@ -1619,7 +1616,7 @@ export function McpCatalogBridgeView({
                       onClick={() => void handlePatchBridge(selectedBridge, { enabled: !selectedBridge.enabled })}
                       className="px-3 py-1.5 text-xs rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      {selectedBridge.enabled ? __t('wstrzymaj-e6tk7s') : 'Aktywuj'}
+                      {selectedBridge.enabled ? __t('wstrzymaj-e6tk7s') : __t('aktywuj-0srsdc')}
                     </button>
                     {confirmDeleteId === selectedBridge.id ? (
                       <button
@@ -1792,7 +1789,7 @@ export function McpCatalogBridgeView({
                           </span>
                           {bridgeCallOutcome.durationMs !== undefined ? __t('czas-0-ms-9drio1', { 0: bridgeCallOutcome.durationMs }) : ''}
                           {bridgeCallOutcome.traceId ? __t('slad-0-839q8t', { 0: bridgeCallOutcome.traceId }) : ''}
-                          {bridgeCallOutcome.artifactId ? ` · Przelano do: ${bridgeCallOutcome.artifactId}` : ''}
+                          {bridgeCallOutcome.artifactId ? __t('przelano-do-0-ilyft8', { 0: bridgeCallOutcome.artifactId }) : ''}
                         </p>
                         <button
                           type="button"
@@ -1985,7 +1982,7 @@ export function McpCatalogBridgeView({
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileCode2 className="w-3.5 h-3.5" />
-                      <span>{resourceReadBusy ? __t('odczyt-iexxis') : 'Czytaj URI'}</span>
+                      <span>{resourceReadBusy ? __t('odczyt-iexxis') : __t('czytaj-uri-n67siw')}</span>
                     </button>
                   </div>
                 </div>
@@ -2100,7 +2097,7 @@ export function McpCatalogBridgeView({
                       className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>{promptRenderBusy ? 'Renderowanie…' : `Renderuj prompt ${selectedPrompt.name}`}</span>
+                      <span>{promptRenderBusy ? 'Renderowanie…' : __t('renderuj-prompt-0-1r1w0q', { 0: selectedPrompt.name })}</span>
                     </button>
                   </div>
                 )}
@@ -2200,10 +2197,10 @@ export function McpCatalogBridgeView({
                             : 'bg-ok/15 text-ok'
                         }`}
                       >
-                        {item.verificationStatus === 'gold_standard' ? 'GOLD STANDARD' : 'PEER VERIFIED'}
+                        {item.verificationStatus === 'gold_standard' ? __t('gold-standard-h7g070') : __t('peer-verified-x8b3dz')}
                       </span>
                       <span className="text-xs font-mono text-muted-ink">
-                        Rank: {item.effectivenessRankScore}/100 · Pulls: {item.pullCount ?? 0}
+                        {__t('rank-yj122v')}{' '}{item.effectivenessRankScore}/100 · Pulls: {item.pullCount ?? 0}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -2213,8 +2210,7 @@ export function McpCatalogBridgeView({
                         onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
                         className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-ink hover:bg-warn/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
-                        Verify Gold Standard
-                      </button>
+                        {__t('verify-gold-standard-2mac9j')}</button>
                       <button
                         type="button"
                         disabled={uregBusySlug === item.slug}

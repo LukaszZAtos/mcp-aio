@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { t, tr } from '../lib/i18n'
+import { __t, t, tr } from '../lib/i18n'
 import {
   buildPaletteResults,
   type PaletteCall,
@@ -249,7 +249,7 @@ export function CommandPalette({
               <dd>{t('palette.keyHelp')}</dd>
               <dt><kbd className="rounded border border-line px-1 text-micro">g</kbd></dt>
               <dd>{t('palette.keyGo')}</dd>
-              <dt><kbd className="rounded border border-line px-1 text-micro">Esc</kbd></dt>
+              <dt><kbd className="rounded border border-line px-1 text-micro">{__t('esc-k7z1pa')}</kbd></dt>
               <dd>{t('palette.keyClose')}</dd>
             </dl>
             <button
@@ -280,7 +280,7 @@ export function CommandPalette({
                 aria-label={tr('palette.dialogTitle')}
                 className="h-7 w-full bg-transparent text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph placeholder:text-muted-ink"
               />
-              <kbd className="shrink-0 rounded border border-line px-1 text-micro">Esc</kbd>
+              <kbd className="shrink-0 rounded border border-line px-1 text-micro">{__t('esc-k7z1pa')}</kbd>
             </div>
             <p className="border-b border-line px-3 py-1 text-micro text-muted-ink">
               {tr('palette.keyboardHint')}

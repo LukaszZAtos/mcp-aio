@@ -1,0 +1,20 @@
+{
+  "feedback.filters.title": "Фільтри",
+  "feedback.filters.type": "Тип",
+  "feedback.filters.tool": "Інструмент",
+  "feedback.filters.range": "Період часу",
+  "feedback.filters.allTypes": "Усі типи",
+  "feedback.filters.allTools": "Усі інструменти",
+  "feedback.filters.clear": "Очистити фільтри",
+  "feedback.filters.from": "Від",
+  "feedback.filters.to": "До",
+  "feedback.range.all": "Весь період",
+  "feedback.range.hour": "Остання година",
+  "feedback.range.day": "Останні 24 години",
+  "feedback.range.week": "Останні 7 днів",
+  "feedback.range.month": "Останні 30 днів",
+  "feedback.range.custom": "Власний період",
+  "feedback.filteredEmpty.title": "Немає відгуків для цих фільтрів",
+  "feedback.filteredEmpty.help": "Змініть фільтри або очистіть їх, щоб побачити всі відгуки.",
+  "feedback.live.count": "Видимих відгуків: {shown} з {total}."
+}

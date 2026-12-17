@@ -6,7 +6,7 @@ import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
 import { readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 
 function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
   return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
@@ -60,16 +60,20 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
         const start = Math.max(1, args.startLine ?? 1)
         const end = Math.min(lines.length, args.endLine ?? lines.length)
         const slice = lines.slice(start - 1, end).join('\n')
-        const capped = capText(slice, config.maxOutputChars)
-        return okJson({
-          scope: args.scope,
-          path: args.path,
-          totalLines: lines.length,
-          startLine: start,
-          endLine: end,
-          truncated: capped.truncated,
-          content: capped.text,
-        })
+        // R86: never cut here. The runtime stores the complete slice as an
+        // artifact with resource_link when it exceeds the inline limit.
+        return withResultLimit(
+          okJson({
+            scope: args.scope,
+            path: args.path,
+            totalLines: lines.length,
+            startLine: start,
+            endLine: end,
+            truncated: false,
+            content: slice,
+          }),
+          config.maxOutputChars,
+        )
       } catch (error) {
         return fail(describeError(error))
       }

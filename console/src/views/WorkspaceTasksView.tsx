@@ -60,10 +60,10 @@ interface CatalogBrowseItem {
 }
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
-  todo: 'Do zrobienia',
+  todo: __t('do-zrobienia-esru3d'),
   doing: __t('w-trakcie-qw0onb'),
   done: __t('ukonczone-moajq9'),
-  dropped: 'Porzucone',
+  dropped: __t('porzucone-ndc0x0'),
 }
 
 const MILESTONE_LABELS: Record<AutoSnapshotMilestone, string> = {
@@ -102,7 +102,7 @@ const CRITERION_KIND_LABEL: Record<GoalCriterionKind, string> = {
   memory_key: __t('klucz-pamieci-1klqp4'),
   skill_exists: __t('skill-w-bibliotece-9xbkrh'),
   task_done: __t('zadanie-ukonczone-ihrnw7'),
-  eval_passed: 'Eval zaliczony',
+  eval_passed: __t('eval-zaliczony-770eeq'),
   manual: __t('reczne-dumzw4'),
 }
 
@@ -691,8 +691,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 : 'bg-surface border border-accent/40 text-accent'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" /> Ephemeral Memory Sweeper (Idle Archiver)
-          </button>
+            <Sparkles className="w-3.5 h-3.5" /> {__t('ephemeral-memory-sweeper-idle-archiver-iqw82h')}{' '}</button>
         </div>
 
         <button
@@ -893,7 +892,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         <option value="memory_key">{__t('klucz-pamieci-memory-key-w5e7em')}</option>
                         <option value="skill_exists">{__t('skill-istnieje-skill-exists-fbu7qw')}</option>
                         <option value="task_done">{__t('zadanie-done-task-done-81b0ke')}</option>
-                        <option value="eval_passed">Eval zaliczony (eval_passed)</option>
+                        <option value="eval_passed">{__t('eval-zaliczony-eval-passed-x5ry2s')}</option>
                         <option value="manual">{__t('kryterium-reczne-manual-ozcich')}</option>
                       </select>
                     </div>
@@ -1111,7 +1110,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line"
                       >
                         <option value="progress">{__t('postep-zzho9q')}</option>
-                        <option value="decision">Decyzja</option>
+                        <option value="decision">{__t('decyzja-cujg21')}</option>
                         <option value="blocker">{__t('bloker-72gmae')}</option>
                       </select>
                       <input
@@ -1256,10 +1255,10 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                           onChange={(e) => void handleTaskStatus(t.id, e.target.value as TaskStatus)}
                           className="px-2 py-1 text-xs rounded border border-line bg-raised"
                         >
-                          <option value="todo">Do zrobienia</option>
+                          <option value="todo">{__t('do-zrobienia-esru3d')}</option>
                           <option value="doing">{__t('w-trakcie-qw0onb')}</option>
                           <option value="done">{__t('ukonczone-moajq9')}</option>
-                          <option value="dropped">Porzucone</option>
+                          <option value="dropped">{__t('porzucone-ndc0x0')}</option>
                         </select>
                         <button
                           type="button"
@@ -1696,7 +1695,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        {restoringSnapshot ? 'Przywracanie…' : __t('przywroc-punkt-kontrolny-vgi8hh')}
+                        {restoringSnapshot ? __t('przywracanie-9h99qc') : __t('przywroc-punkt-kontrolny-vgi8hh')}
                       </button>
                     </div>
                   </div>
@@ -1722,17 +1721,17 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                       </p>
                       <p className="text-ink">{snapshotDetail.verification.reason}</p>
                       <p className="font-mono text-xs text-muted-ink">
-                        Algorytm: {snapshotDetail.verification.algorithm} {__t('odcisk-klucza-9ere7b')}{' '}{snapshotDetail.verification.publicKeyFingerprint} {__t('lancuch-6brvwr')}{' '}{snapshotDetail.verification.chainValid ? __t('spojny-ne2qce') : 'przerwany'}
+                        {__t('algorytm-7mrhia')}{' '}{snapshotDetail.verification.algorithm} {__t('odcisk-klucza-9ere7b')}{' '}{snapshotDetail.verification.publicKeyFingerprint} {__t('lancuch-6brvwr')}{' '}{snapshotDetail.verification.chainValid ? __t('spojny-ne2qce') : 'przerwany'}
                       </p>
                     </div>
                   )}
 
                   {/* Cryptographic Envelope Digests */}
                   <div className="space-y-2 text-xs">
-                    <p className="font-semibold">Koperta kryptograficzna (SHA-256 + Ed25519)</p>
+                    <p className="font-semibold">{__t('koperta-kryptograficzna-sha-256-ed25519-n50oru')}</p>
                     <div className="p-3 rounded-md bg-raised border border-line font-mono text-xs space-y-1 break-all">
                       <p>
-                        <span className="text-muted-ink">State Root Hash:</span>{' '}
+                        <span className="text-muted-ink">{__t('state-root-hash-xadhhg')}</span>{' '}
                         {snapshotDetail.snapshot.envelope.stateRootHash}
                       </p>
                       <p>

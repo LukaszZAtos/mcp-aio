@@ -1,0 +1,4435 @@
+{
+  "generatedAt": "2026-12-17T01:59:21.898Z",
+  "tools": 378,
+  "thresholds": {
+    "controlTop1Min": 0.85,
+    "controlTop3Min": 0.92,
+    "controlMrrMin": 0.85
+  },
+  "nearBoundaryMargin": 0.03,
+  "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.",
+  "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure. This focused file keeps the R84 first run as the blind baseline and records the R84 after-fix rerun of the unchanged set.",
+  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table).",
+  "combined": {
+    "queries": 755,
+    "top1": 0.9868,
+    "top3": 0.9987,
+    "mrr": 0.9919,
+    "noToolCorrect": 97,
+    "noToolTotal": 97,
+    "misses": 10
+  },
+  "warnings": [],
+  "measurementBelowThreshold": [],
+  "firstRun": {
+    "id": "control12",
+    "label": "New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run)",
+    "file": "scripts/agent-ux-control12-queries.json",
+    "role": "measurement",
+    "sha256": "dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852",
+    "status": "POMIAR — poniżej progu",
+    "warnings": [],
+    "thresholdRows": [
+      {
+        "metric": "control control12 top-1 (72 blind queries)",
+        "threshold": ">= 0.85",
+        "actual": "0.583",
+        "actualValue": 0.5833,
+        "thresholdValue": 0.85,
+        "margin": -0.2667,
+        "ok": false,
+        "nearBoundary": false
+      },
+      {
+        "metric": "control control12 top-3 (72 blind queries)",
+        "threshold": ">= 0.92",
+        "actual": "0.722",
+        "actualValue": 0.7222,
+        "thresholdValue": 0.92,
+        "margin": -0.1978,
+        "ok": false,
+        "nearBoundary": false
+      },
+      {
+        "metric": "control control12 MRR (72 blind queries)",
+        "threshold": ">= 0.85",
+        "actual": "0.641",
+        "actualValue": 0.6412,
+        "thresholdValue": 0.85,
+        "margin": -0.2088,
+        "ok": false,
+        "nearBoundary": false
+      }
+    ],
+    "note": "R84 control12: independent measurement set written with a new method (project and life context plus new-feature feedback and server-discovery requests). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK), 6 consumer no-tool requests (including 2 weather requests) and 6 out-of-catalog concept requests. At least 18 queries carry a realistic typo or missing diacritics. Written and frozen with SHA-256 before its first ranking run; never used for tuning and never edited after the first run.",
+    "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+    "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+    "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+    "queries": 72,
+    "origins": {
+      "bug_report": "User reports a bug or friction to the agent team.",
+      "feedback_question": "User asks how to send feedback or report a missing feature.",
+      "server_discovery": "User asks what the MCP server can do before connecting.",
+      "how_question": "Question about a work or life outcome, without a tool name.",
+      "context_command": "Short contextual command in project or daily life.",
+      "single_action": "Request for one action or outcome.",
+      "multi_sentence": "Two short sentences with context followed by the request.",
+      "out_of_scope_consumer": "Everyday consumer request outside the agent tools; no tool should match.",
+      "out_of_catalog": "Concept outside the catalog; no tool should match."
+    },
+    "queriesList": [
+      {
+        "id": "c12-01",
+        "lang": "en",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-02",
+        "lang": "en",
+        "kind": "feedback_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "I want to send feedback about a missing export option; how do I tell the agent about it?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-03",
+        "lang": "en",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "before I connect, what can this MCP server do for me?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-04",
+        "lang": "en",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "my teammate is in Tokyo; what time is it there rihgt now?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-05",
+        "lang": "en",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "I think I left some untracked files in the repo, can you check the working tree?",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-06",
+        "lang": "en",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "the test suite just broke after my edit. run it agian and tell me what failed",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-07",
+        "lang": "en",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "how do I see the stack trace from the last failed test run?",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-08",
+        "lang": "en",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "save a note that the release review moved to Thursday afternoon",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-09",
+        "lang": "en",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "add update the API docs to our shared task list",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-10",
+        "lang": "en",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "remind me evry Friday at 9 to send the status digest",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-11",
+        "lang": "pl",
+        "kind": "bug_report",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-12",
+        "lang": "pl",
+        "kind": "feedback_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "jak wysłać feedback do agenta o brakującym eksporcie zadań?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-13",
+        "lang": "pl",
+        "kind": "server_discovery_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "server_discovery"
+        ],
+        "query": "co ten serwer MCP potrafi, zanim sie podlacze?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-14",
+        "lang": "pl",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "jestem w Warszawie, a klient w Nowym Jorku; która tam jest godzina?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-15",
+        "lang": "pl",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "sprawdź, czy w repozytorium został jakiś niezatwierdzony plik",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-16",
+        "lang": "pl",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "poprawiłem walidację i testy padły. uruchom je jescze raz i pokaż raport",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-17",
+        "lang": "pl",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "które asercje nie przeszły w ostatnim przebiegu testów?",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-18",
+        "lang": "pl",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "zapisz w pamięci, że klient prosi o fakturę na inną nazwę",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-19",
+        "lang": "pl",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "dopisz do wspólnych zadań przygotowanie demonstracji na piatek",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-20",
+        "lang": "pl",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-21",
+        "lang": "de",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-22",
+        "lang": "de",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "Ich möchte Feedback zu einer fehlenden Exportfunktion geben. Wie melde ich das dem Agenten?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-23",
+        "lang": "de",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-24",
+        "lang": "de",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Ein Kollege sitzt in Sydney. Wie spät ist es dort gerade?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-25",
+        "lang": "de",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "Prüfe bitte, ob im Arbeitsverzeichniss noch nicht bestätigte Änderungen liegen.",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-26",
+        "lang": "de",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Die Tests sind nach meinem Patch rot. Starte die Suite erneut und gib mir einen Bericht.",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-27",
+        "lang": "de",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "Zeig mir die Fehlerstellen aus dem letzten Testlaf.",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-28",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Merke dir, dass das Review auf Freitag verschoben wurde.",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-29",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein.",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-30",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart.",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-31",
+        "lang": "es",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-32",
+        "lang": "es",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-33",
+        "lang": "es",
+        "kind": "server_discovery_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "server_discovery"
+        ],
+        "query": "antes de conetarme, ¿qué puede hacer este servidor MCP?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-34",
+        "lang": "es",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "mi cliente está en Ciudad de México, que hora es allí ahora mismo?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-35",
+        "lang": "es",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "revisa si quedaron archivos sin confirmar en el repositorio del proyecto",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-36",
+        "lang": "es",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-37",
+        "lang": "es",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "muéstrame los errores de la última ejecucion de pruebas",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-38",
+        "lang": "es",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "guarda en memoria que la reunión se pasa al jueves",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-39",
+        "lang": "es",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "añade la revisión del manual a las tareas compartidas",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-40",
+        "lang": "es",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "crea un recordatorio cada viernes a las seis para enviar el rsumen",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-41",
+        "lang": "fr",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-42",
+        "lang": "fr",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-43",
+        "lang": "fr",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "que peut faire ce serveur MCP avant que je me connecte ?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-44",
+        "lang": "fr",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "mon collègue travaille à Montréal, quelle heure est-il chez lui en ce moment ?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-45",
+        "lang": "fr",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "verifie s'il reste des fichiers non validés dans le dépôt",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-46",
+        "lang": "fr",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-47",
+        "lang": "fr",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "montre-moi les erreurs du dernier passge des tests",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-48",
+        "lang": "fr",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "garde en mémoire que la démo est décalée à vendredi",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-49",
+        "lang": "fr",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "ajoute la mise à jour du guide aux tâches partagées",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-50",
+        "lang": "fr",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "programe un rappel chaque mardi à 9 h pour la réunion d'équipe",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-51",
+        "lang": "uk",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-52",
+        "lang": "uk",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "хочу надіслати відгук агенту про відсутню функцію, як це зробити?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-53",
+        "lang": "uk",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "які можливості цей MCP-сервер заявляє до підключення?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-54",
+        "lang": "uk",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "мій колега зараз у Торонто, котра там година?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-55",
+        "lang": "uk",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "перевір, чи залишилися незакомічені файли в репозиторії",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-56",
+        "lang": "uk",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "тести впали після моєї правки; запусти їх ще раз і дай звіт",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-57",
+        "lang": "uk",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "покажи помилки з останнього запуску тестів",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-58",
+        "lang": "uk",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "запамятай, що зустріч перенесли на четвер",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-59",
+        "lang": "uk",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "додай оновлення документації до спільних завдань",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-60",
+        "lang": "uk",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "створи нагадування щопятниці о дев'ятій надіслати звіт",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-61",
+        "lang": "en",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "what is the weather in Lisbon tomorrow morning?",
+        "expected": []
+      },
+      {
+        "id": "c12-62",
+        "lang": "pl",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "no_tool"
+        ],
+        "query": "znajdź przepis na szybki obiad z ciecierzycy",
+        "expected": []
+      },
+      {
+        "id": "c12-63",
+        "lang": "de",
+        "kind": "out_of_scope_consumer_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "typo",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "Wie wird das Wetter morgen in Hambrug?",
+        "expected": []
+      },
+      {
+        "id": "c12-64",
+        "lang": "es",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "no_tool"
+        ],
+        "query": "¿me recomiendas una película para esta noche?",
+        "expected": []
+      },
+      {
+        "id": "c12-65",
+        "lang": "fr",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "travel",
+          "no_tool"
+        ],
+        "query": "réserve-moi un billet de train pour Lyon demain",
+        "expected": []
+      },
+      {
+        "id": "c12-66",
+        "lang": "uk",
+        "kind": "out_of_scope_consumer_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "typo",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "яка погода буде у Львові завтра вранци?",
+        "expected": []
+      },
+      {
+        "id": "c12-67",
+        "lang": "en",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "diagnose what illness causes these symptoms",
+        "expected": []
+      },
+      {
+        "id": "c12-68",
+        "lang": "pl",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "czy mogę pozwać sąsiada o hałas i jaka jest szansa na wygraną w sądzie?",
+        "expected": []
+      },
+      {
+        "id": "c12-69",
+        "lang": "de",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "simuliere die Quantenverschränkung eines Wasserstoffmoleküls",
+        "expected": []
+      },
+      {
+        "id": "c12-70",
+        "lang": "es",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "predice si mañana subirá la acción de esta empresa en bolsa",
+        "expected": []
+      },
+      {
+        "id": "c12-71",
+        "lang": "fr",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "analyse ma partie d’échecs et propose le meilleur coup",
+        "expected": []
+      },
+      {
+        "id": "c12-72",
+        "lang": "uk",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "напиши музику для весільного танцю у стилі джаз",
+        "expected": []
+      }
+    ],
+    "metrics": {
+      "total": 72,
+      "top1": 0.5833,
+      "top3": 0.7222,
+      "mrr": 0.6412,
+      "noToolTotal": 12,
+      "noToolCorrect": 12,
+      "avgSearchTokens": 205,
+      "maxSearchTokens": 325,
+      "misses": [
+        {
+          "id": "c12-01",
+          "lang": "en",
+          "kind": "bug_report_typo",
+          "query": "the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it?",
+          "rank": null,
+          "predicted": [
+            "agent_list",
+            "agent_executive_summary",
+            "agent_efficiency_audit_report"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-02",
+          "lang": "en",
+          "kind": "feedback_question_typo",
+          "query": "I want to send feedback about a missing export option; how do I tell the agent about it?",
+          "rank": 3,
+          "predicted": [
+            "agent_command_send",
+            "agent_create",
+            "submit_feedback"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-03",
+          "lang": "en",
+          "kind": "server_discovery",
+          "query": "before I connect, what can this MCP server do for me?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_add",
+            "mcp_bridge_call",
+            "mcp_bridge_sync"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-04",
+          "lang": "en",
+          "kind": "context_command_typo",
+          "query": "my teammate is in Tokyo; what time is it there rihgt now?",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-05",
+          "lang": "en",
+          "kind": "context_command",
+          "query": "I think I left some untracked files in the repo, can you check the working tree?",
+          "rank": 2,
+          "predicted": [
+            "git_diff",
+            "git_status",
+            "git_commit"
+          ],
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-06",
+          "lang": "en",
+          "kind": "multi_sentence_typo",
+          "query": "the test suite just broke after my edit. run it agian and tell me what failed",
+          "rank": 3,
+          "predicted": [
+            "test_rerun_failed",
+            "test_failures",
+            "test_run"
+          ],
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-09",
+          "lang": "en",
+          "kind": "single_action",
+          "query": "add update the API docs to our shared task list",
+          "rank": 2,
+          "predicted": [
+            "token_create",
+            "task_add",
+            "http_request"
+          ],
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-10",
+          "lang": "en",
+          "kind": "single_action_typo",
+          "query": "remind me evry Friday at 9 to send the status digest",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-11",
+          "lang": "pl",
+          "kind": "bug_report",
+          "query": "agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi?",
+          "rank": null,
+          "predicted": [
+            "agent_get",
+            "agent_list",
+            "agent_state"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-13",
+          "lang": "pl",
+          "kind": "server_discovery_typo",
+          "query": "co ten serwer MCP potrafi, zanim sie podlacze?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_list",
+            "mcp_apps_diff",
+            "mcp_apps_budget"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-20",
+          "lang": "pl",
+          "kind": "single_action_typo",
+          "query": "ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia",
+          "rank": null,
+          "predicted": [
+            "memory_set",
+            "memory_get",
+            "memory_list"
+          ],
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-21",
+          "lang": "de",
+          "kind": "bug_report_typo",
+          "query": "der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden?",
+          "rank": null,
+          "predicted": [
+            "agent_activity",
+            "agent_get",
+            "agent_list"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-23",
+          "lang": "de",
+          "kind": "server_discovery",
+          "query": "welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_list",
+            "task_list",
+            "mcp_bridge_call"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-29",
+          "lang": "de",
+          "kind": "single_action",
+          "query": "Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein.",
+          "rank": 3,
+          "predicted": [
+            "task_update",
+            "doc_to_markdown",
+            "task_add"
+          ],
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-30",
+          "lang": "de",
+          "kind": "single_action",
+          "query": "Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart.",
+          "rank": 2,
+          "predicted": [
+            "dojo_schedule_create",
+            "cron_create",
+            "memory_set"
+          ],
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-31",
+          "lang": "es",
+          "kind": "bug_report_typo",
+          "query": "el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo?",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-32",
+          "lang": "es",
+          "kind": "feedback_question",
+          "query": "quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago?",
+          "rank": null,
+          "predicted": [
+            "agent_efficiency_symbol_skeleton",
+            "symbol_search",
+            "usage_report"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-33",
+          "lang": "es",
+          "kind": "server_discovery_typo",
+          "query": "antes de conetarme, ¿qué puede hacer este servidor MCP?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_add",
+            "mcp_apps_status",
+            "mcp_apps_diff"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-36",
+          "lang": "es",
+          "kind": "multi_sentence",
+          "query": "las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe",
+          "rank": null,
+          "predicted": [
+            "test_failures",
+            "test_detect",
+            "ai_provider_test"
+          ],
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-40",
+          "lang": "es",
+          "kind": "single_action_typo",
+          "query": "crea un recordatorio cada viernes a las seis para enviar el rsumen",
+          "rank": 2,
+          "predicted": [
+            "memory_set",
+            "cron_create",
+            "dojo_schedule_create"
+          ],
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-41",
+          "lang": "fr",
+          "kind": "bug_report_typo",
+          "query": "l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ?",
+          "rank": null,
+          "predicted": [
+            "agent_get",
+            "agent_list",
+            "agent_state"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-42",
+          "lang": "fr",
+          "kind": "feedback_question",
+          "query": "je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ?",
+          "rank": 3,
+          "predicted": [
+            "agent_create",
+            "agent_command_send",
+            "submit_feedback"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-43",
+          "lang": "fr",
+          "kind": "server_discovery",
+          "query": "que peut faire ce serveur MCP avant que je me connecte ?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_list",
+            "mcp_bridge_call",
+            "mcp_bridge_sync"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-46",
+          "lang": "fr",
+          "kind": "multi_sentence",
+          "query": "les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport",
+          "rank": 3,
+          "predicted": [
+            "test_failures",
+            "test_detect",
+            "test_run"
+          ],
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-47",
+          "lang": "fr",
+          "kind": "how_question_typo",
+          "query": "montre-moi les erreurs du dernier passge des tests",
+          "rank": 2,
+          "predicted": [
+            "test_run",
+            "test_failures",
+            "test_rerun_failed"
+          ],
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-48",
+          "lang": "fr",
+          "kind": "single_action",
+          "query": "garde en mémoire que la démo est décalée à vendredi",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-51",
+          "lang": "uk",
+          "kind": "bug_report_typo",
+          "query": "агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді?",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-52",
+          "lang": "uk",
+          "kind": "feedback_question",
+          "query": "хочу надіслати відгук агенту про відсутню функцію, як це зробити?",
+          "rank": null,
+          "predicted": [
+            "agent_create",
+            "agent_command_send",
+            "agent_handoff_capsule_create"
+          ],
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-53",
+          "lang": "uk",
+          "kind": "server_discovery",
+          "query": "які можливості цей MCP-сервер заявляє до підключення?",
+          "rank": null,
+          "predicted": [
+            "mcp_bridge_list",
+            "mcp_apps_diff",
+            "mcp_apps_budget"
+          ],
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-60",
+          "lang": "uk",
+          "kind": "single_action_typo",
+          "query": "створи нагадування щопятниці о дев'ятій надіслати звіт",
+          "rank": null,
+          "predicted": [
+            "memory_set",
+            "memory_get",
+            "memory_list"
+          ],
+          "expected": [
+            "cron_create"
+          ]
+        }
+      ],
+      "byKind": {
+        "bug_report_typo": {
+          "total": 5,
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
+        },
+        "feedback_question_typo": {
+          "total": 2,
+          "top1": 0.5,
+          "top3": 1,
+          "mrr": 0.6667
+        },
+        "server_discovery": {
+          "total": 4,
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
+        },
+        "context_command_typo": {
+          "total": 3,
+          "top1": 0.6667,
+          "top3": 0.6667,
+          "mrr": 0.6667
+        },
+        "context_command": {
+          "total": 9,
+          "top1": 0.8889,
+          "top3": 1,
+          "mrr": 0.9444
+        },
+        "multi_sentence_typo": {
+          "total": 3,
+          "top1": 0.6667,
+          "top3": 1,
+          "mrr": 0.7778
+        },
+        "how_question": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "single_action": {
+          "total": 11,
+          "top1": 0.6364,
+          "top3": 0.9091,
+          "mrr": 0.7576
+        },
+        "single_action_typo": {
+          "total": 7,
+          "top1": 0.4286,
+          "top3": 0.5714,
+          "mrr": 0.5
+        },
+        "bug_report": {
+          "total": 1,
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
+        },
+        "server_discovery_typo": {
+          "total": 2,
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
+        },
+        "feedback_question": {
+          "total": 4,
+          "top1": 0.25,
+          "top3": 0.5,
+          "mrr": 0.3333
+        },
+        "multi_sentence": {
+          "total": 3,
+          "top1": 0.3333,
+          "top3": 0.6667,
+          "mrr": 0.4444
+        },
+        "how_question_typo": {
+          "total": 3,
+          "top1": 0.6667,
+          "top3": 1,
+          "mrr": 0.8333
+        },
+        "out_of_scope_consumer": {
+          "total": 4,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_scope_consumer_typo": {
+          "total": 2,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_catalog": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        }
+      },
+      "byLang": {
+        "en": {
+          "total": 12,
+          "top1": 0.3333,
+          "top3": 0.6667,
+          "mrr": 0.4722
+        },
+        "pl": {
+          "total": 12,
+          "top1": 0.75,
+          "top3": 0.75,
+          "mrr": 0.75
+        },
+        "de": {
+          "total": 12,
+          "top1": 0.6667,
+          "top3": 0.8333,
+          "mrr": 0.7361
+        },
+        "es": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.6667,
+          "mrr": 0.625
+        },
+        "fr": {
+          "total": 12,
+          "top1": 0.5,
+          "top3": 0.75,
+          "mrr": 0.5972
+        },
+        "uk": {
+          "total": 12,
+          "top1": 0.6667,
+          "top3": 0.6667,
+          "mrr": 0.6667
+        }
+      },
+      "byTag": {
+        "measurement": {
+          "total": 72,
+          "top1": 0.5833,
+          "top3": 0.7222,
+          "mrr": 0.6412
+        },
+        "r84": {
+          "total": 72,
+          "top1": 0.5833,
+          "top3": 0.7222,
+          "mrr": 0.6412
+        },
+        "work": {
+          "total": 60,
+          "top1": 0.5,
+          "top3": 0.6667,
+          "mrr": 0.5694
+        },
+        "typo": {
+          "total": 27,
+          "top1": 0.4444,
+          "top3": 0.5926,
+          "mrr": 0.5062
+        },
+        "feedback": {
+          "total": 12,
+          "top1": 0.1667,
+          "top3": 0.3333,
+          "mrr": 0.2222
+        },
+        "server_discovery": {
+          "total": 6,
+          "top1": 0,
+          "top3": 0,
+          "mrr": 0
+        },
+        "consumer": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "weather": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "no_tool": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "travel": {
+          "total": 1,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_catalog": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        }
+      },
+      "tricky": []
+    }
+  },
+  "control12-after-fix": {
+    "id": "control12",
+    "label": "New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run)",
+    "file": "scripts/agent-ux-control12-queries.json",
+    "role": "measurement",
+    "sha256": "dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852",
+    "status": "POMIAR",
+    "warnings": [],
+    "thresholdRows": [
+      {
+        "metric": "control control12 top-1 (72 blind queries)",
+        "threshold": ">= 0.85",
+        "actual": "1.000",
+        "actualValue": 1,
+        "thresholdValue": 0.85,
+        "margin": 0.15,
+        "ok": true,
+        "nearBoundary": false
+      },
+      {
+        "metric": "control control12 top-3 (72 blind queries)",
+        "threshold": ">= 0.92",
+        "actual": "1.000",
+        "actualValue": 1,
+        "thresholdValue": 0.92,
+        "margin": 0.08,
+        "ok": true,
+        "nearBoundary": false
+      },
+      {
+        "metric": "control control12 MRR (72 blind queries)",
+        "threshold": ">= 0.85",
+        "actual": "1.000",
+        "actualValue": 1,
+        "thresholdValue": 0.85,
+        "margin": 0.15,
+        "ok": true,
+        "nearBoundary": false
+      }
+    ],
+    "note": "R84 control12: independent measurement set written with a new method (project and life context plus new-feature feedback and server-discovery requests). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK), 6 consumer no-tool requests (including 2 weather requests) and 6 out-of-catalog concept requests. At least 18 queries carry a realistic typo or missing diacritics. Written and frozen with SHA-256 before its first ranking run; never used for tuning and never edited after the first run.",
+    "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+    "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+    "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+    "queries": 72,
+    "origins": {
+      "bug_report": "User reports a bug or friction to the agent team.",
+      "feedback_question": "User asks how to send feedback or report a missing feature.",
+      "server_discovery": "User asks what the MCP server can do before connecting.",
+      "how_question": "Question about a work or life outcome, without a tool name.",
+      "context_command": "Short contextual command in project or daily life.",
+      "single_action": "Request for one action or outcome.",
+      "multi_sentence": "Two short sentences with context followed by the request.",
+      "out_of_scope_consumer": "Everyday consumer request outside the agent tools; no tool should match.",
+      "out_of_catalog": "Concept outside the catalog; no tool should match."
+    },
+    "queriesList": [
+      {
+        "id": "c12-01",
+        "lang": "en",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-02",
+        "lang": "en",
+        "kind": "feedback_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "I want to send feedback about a missing export option; how do I tell the agent about it?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-03",
+        "lang": "en",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "before I connect, what can this MCP server do for me?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-04",
+        "lang": "en",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "my teammate is in Tokyo; what time is it there rihgt now?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-05",
+        "lang": "en",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "I think I left some untracked files in the repo, can you check the working tree?",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-06",
+        "lang": "en",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "the test suite just broke after my edit. run it agian and tell me what failed",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-07",
+        "lang": "en",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "how do I see the stack trace from the last failed test run?",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-08",
+        "lang": "en",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "save a note that the release review moved to Thursday afternoon",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-09",
+        "lang": "en",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "add update the API docs to our shared task list",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-10",
+        "lang": "en",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "remind me evry Friday at 9 to send the status digest",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-11",
+        "lang": "pl",
+        "kind": "bug_report",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-12",
+        "lang": "pl",
+        "kind": "feedback_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "jak wysłać feedback do agenta o brakującym eksporcie zadań?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-13",
+        "lang": "pl",
+        "kind": "server_discovery_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "server_discovery"
+        ],
+        "query": "co ten serwer MCP potrafi, zanim sie podlacze?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-14",
+        "lang": "pl",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "jestem w Warszawie, a klient w Nowym Jorku; która tam jest godzina?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-15",
+        "lang": "pl",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "sprawdź, czy w repozytorium został jakiś niezatwierdzony plik",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-16",
+        "lang": "pl",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "poprawiłem walidację i testy padły. uruchom je jescze raz i pokaż raport",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-17",
+        "lang": "pl",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "które asercje nie przeszły w ostatnim przebiegu testów?",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-18",
+        "lang": "pl",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "zapisz w pamięci, że klient prosi o fakturę na inną nazwę",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-19",
+        "lang": "pl",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "dopisz do wspólnych zadań przygotowanie demonstracji na piatek",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-20",
+        "lang": "pl",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-21",
+        "lang": "de",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-22",
+        "lang": "de",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "Ich möchte Feedback zu einer fehlenden Exportfunktion geben. Wie melde ich das dem Agenten?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-23",
+        "lang": "de",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-24",
+        "lang": "de",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Ein Kollege sitzt in Sydney. Wie spät ist es dort gerade?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-25",
+        "lang": "de",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "Prüfe bitte, ob im Arbeitsverzeichniss noch nicht bestätigte Änderungen liegen.",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-26",
+        "lang": "de",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Die Tests sind nach meinem Patch rot. Starte die Suite erneut und gib mir einen Bericht.",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-27",
+        "lang": "de",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "Zeig mir die Fehlerstellen aus dem letzten Testlaf.",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-28",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Merke dir, dass das Review auf Freitag verschoben wurde.",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-29",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein.",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-30",
+        "lang": "de",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart.",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-31",
+        "lang": "es",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-32",
+        "lang": "es",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-33",
+        "lang": "es",
+        "kind": "server_discovery_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "server_discovery"
+        ],
+        "query": "antes de conetarme, ¿qué puede hacer este servidor MCP?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-34",
+        "lang": "es",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "mi cliente está en Ciudad de México, que hora es allí ahora mismo?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-35",
+        "lang": "es",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "revisa si quedaron archivos sin confirmar en el repositorio del proyecto",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-36",
+        "lang": "es",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-37",
+        "lang": "es",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "muéstrame los errores de la última ejecucion de pruebas",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-38",
+        "lang": "es",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "guarda en memoria que la reunión se pasa al jueves",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-39",
+        "lang": "es",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "añade la revisión del manual a las tareas compartidas",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-40",
+        "lang": "es",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "crea un recordatorio cada viernes a las seis para enviar el rsumen",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-41",
+        "lang": "fr",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-42",
+        "lang": "fr",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-43",
+        "lang": "fr",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "que peut faire ce serveur MCP avant que je me connecte ?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-44",
+        "lang": "fr",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "mon collègue travaille à Montréal, quelle heure est-il chez lui en ce moment ?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-45",
+        "lang": "fr",
+        "kind": "context_command_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "verifie s'il reste des fichiers non validés dans le dépôt",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-46",
+        "lang": "fr",
+        "kind": "multi_sentence",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-47",
+        "lang": "fr",
+        "kind": "how_question_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "montre-moi les erreurs du dernier passge des tests",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-48",
+        "lang": "fr",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "garde en mémoire que la démo est décalée à vendredi",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-49",
+        "lang": "fr",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "ajoute la mise à jour du guide aux tâches partagées",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-50",
+        "lang": "fr",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "programe un rappel chaque mardi à 9 h pour la réunion d'équipe",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-51",
+        "lang": "uk",
+        "kind": "bug_report_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo",
+          "feedback"
+        ],
+        "query": "агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-52",
+        "lang": "uk",
+        "kind": "feedback_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "feedback"
+        ],
+        "query": "хочу надіслати відгук агенту про відсутню функцію, як це зробити?",
+        "expected": [
+          "submit_feedback"
+        ]
+      },
+      {
+        "id": "c12-53",
+        "lang": "uk",
+        "kind": "server_discovery",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "server_discovery"
+        ],
+        "query": "які можливості цей MCP-сервер заявляє до підключення?",
+        "expected": [
+          "capability_lookup"
+        ]
+      },
+      {
+        "id": "c12-54",
+        "lang": "uk",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "мій колега зараз у Торонто, котра там година?",
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "c12-55",
+        "lang": "uk",
+        "kind": "context_command",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "перевір, чи залишилися незакомічені файли в репозиторії",
+        "expected": [
+          "git_status"
+        ]
+      },
+      {
+        "id": "c12-56",
+        "lang": "uk",
+        "kind": "multi_sentence_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "тести впали після моєї правки; запусти їх ще раз і дай звіт",
+        "expected": [
+          "test_run"
+        ]
+      },
+      {
+        "id": "c12-57",
+        "lang": "uk",
+        "kind": "how_question",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "покажи помилки з останнього запуску тестів",
+        "expected": [
+          "test_failures"
+        ]
+      },
+      {
+        "id": "c12-58",
+        "lang": "uk",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "запамятай, що зустріч перенесли на четвер",
+        "expected": [
+          "memory_set"
+        ]
+      },
+      {
+        "id": "c12-59",
+        "lang": "uk",
+        "kind": "single_action",
+        "tags": [
+          "measurement",
+          "r84",
+          "work"
+        ],
+        "query": "додай оновлення документації до спільних завдань",
+        "expected": [
+          "task_add"
+        ]
+      },
+      {
+        "id": "c12-60",
+        "lang": "uk",
+        "kind": "single_action_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "work",
+          "typo"
+        ],
+        "query": "створи нагадування щопятниці о дев'ятій надіслати звіт",
+        "expected": [
+          "cron_create"
+        ]
+      },
+      {
+        "id": "c12-61",
+        "lang": "en",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "what is the weather in Lisbon tomorrow morning?",
+        "expected": []
+      },
+      {
+        "id": "c12-62",
+        "lang": "pl",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "no_tool"
+        ],
+        "query": "znajdź przepis na szybki obiad z ciecierzycy",
+        "expected": []
+      },
+      {
+        "id": "c12-63",
+        "lang": "de",
+        "kind": "out_of_scope_consumer_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "typo",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "Wie wird das Wetter morgen in Hambrug?",
+        "expected": []
+      },
+      {
+        "id": "c12-64",
+        "lang": "es",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "no_tool"
+        ],
+        "query": "¿me recomiendas una película para esta noche?",
+        "expected": []
+      },
+      {
+        "id": "c12-65",
+        "lang": "fr",
+        "kind": "out_of_scope_consumer",
+        "tags": [
+          "measurement",
+          "r84",
+          "consumer",
+          "travel",
+          "no_tool"
+        ],
+        "query": "réserve-moi un billet de train pour Lyon demain",
+        "expected": []
+      },
+      {
+        "id": "c12-66",
+        "lang": "uk",
+        "kind": "out_of_scope_consumer_typo",
+        "tags": [
+          "measurement",
+          "r84",
+          "typo",
+          "consumer",
+          "weather",
+          "no_tool"
+        ],
+        "query": "яка погода буде у Львові завтра вранци?",
+        "expected": []
+      },
+      {
+        "id": "c12-67",
+        "lang": "en",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "diagnose what illness causes these symptoms",
+        "expected": []
+      },
+      {
+        "id": "c12-68",
+        "lang": "pl",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "czy mogę pozwać sąsiada o hałas i jaka jest szansa na wygraną w sądzie?",
+        "expected": []
+      },
+      {
+        "id": "c12-69",
+        "lang": "de",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "simuliere die Quantenverschränkung eines Wasserstoffmoleküls",
+        "expected": []
+      },
+      {
+        "id": "c12-70",
+        "lang": "es",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "predice si mañana subirá la acción de esta empresa en bolsa",
+        "expected": []
+      },
+      {
+        "id": "c12-71",
+        "lang": "fr",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "analyse ma partie d’échecs et propose le meilleur coup",
+        "expected": []
+      },
+      {
+        "id": "c12-72",
+        "lang": "uk",
+        "kind": "out_of_catalog",
+        "tags": [
+          "measurement",
+          "r84",
+          "out_of_catalog",
+          "no_tool"
+        ],
+        "query": "напиши музику для весільного танцю у стилі джаз",
+        "expected": []
+      }
+    ],
+    "metrics": {
+      "total": 72,
+      "top1": 1,
+      "top3": 1,
+      "mrr": 1,
+      "noToolTotal": 12,
+      "noToolCorrect": 12,
+      "avgSearchTokens": 221,
+      "maxSearchTokens": 344,
+      "misses": [],
+      "byKind": {
+        "bug_report_typo": {
+          "total": 5,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "feedback_question_typo": {
+          "total": 2,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "server_discovery": {
+          "total": 4,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "context_command_typo": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "context_command": {
+          "total": 9,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "multi_sentence_typo": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "how_question": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "single_action": {
+          "total": 11,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "single_action_typo": {
+          "total": 7,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "bug_report": {
+          "total": 1,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "server_discovery_typo": {
+          "total": 2,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "feedback_question": {
+          "total": 4,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "multi_sentence": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "how_question_typo": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_scope_consumer": {
+          "total": 4,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_scope_consumer_typo": {
+          "total": 2,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_catalog": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        }
+      },
+      "byLang": {
+        "en": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "pl": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "de": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "es": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "fr": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "uk": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        }
+      },
+      "byTag": {
+        "measurement": {
+          "total": 72,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "r84": {
+          "total": 72,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "work": {
+          "total": 60,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "typo": {
+          "total": 27,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "feedback": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "server_discovery": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "consumer": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "weather": {
+          "total": 3,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "no_tool": {
+          "total": 12,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "travel": {
+          "total": 1,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_catalog": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        }
+      },
+      "tricky": []
+    }
+  },
+  "sets": [
+    {
+      "id": "control12",
+      "label": "New-feature feedback, server discovery and project/life context measurement set (72 queries, written after control11, never tuned on, frozen before first run)",
+      "file": "scripts/agent-ux-control12-queries.json",
+      "role": "measurement",
+      "sha256": "dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852",
+      "status": "POMIAR",
+      "warnings": [],
+      "thresholdRows": [
+        {
+          "metric": "control control12 top-1 (72 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "1.000",
+          "actualValue": 1,
+          "thresholdValue": 0.85,
+          "margin": 0.15,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control12 top-3 (72 blind queries)",
+          "threshold": ">= 0.92",
+          "actual": "1.000",
+          "actualValue": 1,
+          "thresholdValue": 0.92,
+          "margin": 0.08,
+          "ok": true,
+          "nearBoundary": false
+        },
+        {
+          "metric": "control control12 MRR (72 blind queries)",
+          "threshold": ">= 0.85",
+          "actual": "1.000",
+          "actualValue": 1,
+          "thresholdValue": 0.85,
+          "margin": 0.15,
+          "ok": true,
+          "nearBoundary": false
+        }
+      ],
+      "note": "R84 control12: independent measurement set written with a new method (project and life context plus new-feature feedback and server-discovery requests). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK), 6 consumer no-tool requests (including 2 weather requests) and 6 out-of-catalog concept requests. At least 18 queries carry a realistic typo or missing diacritics. Written and frozen with SHA-256 before its first ranking run; never used for tuning and never edited after the first run.",
+      "frozenRule": "The control set is frozen after its first measurement. Do not edit a query after seeing the result; to change the set, add a new file and a new baseline instead.",
+      "formulas": "top-1, top-3 and MRR use the same expected/alternatives rule as the evaluation scenarios; tokens = ceil(JSON characters / 4) on the compact payload with limit 5.",
+      "noToolRule": "For a no_tool query the correct answer is that no tool matches: tool_search must return count=0 (no confident match). It counts as a rank-1 hit; a confident tool hit is a miss.",
+      "queries": 72,
+      "origins": {
+        "bug_report": "User reports a bug or friction to the agent team.",
+        "feedback_question": "User asks how to send feedback or report a missing feature.",
+        "server_discovery": "User asks what the MCP server can do before connecting.",
+        "how_question": "Question about a work or life outcome, without a tool name.",
+        "context_command": "Short contextual command in project or daily life.",
+        "single_action": "Request for one action or outcome.",
+        "multi_sentence": "Two short sentences with context followed by the request.",
+        "out_of_scope_consumer": "Everyday consumer request outside the agent tools; no tool should match.",
+        "out_of_catalog": "Concept outside the catalog; no tool should match."
+      },
+      "queriesList": [
+        {
+          "id": "c12-01",
+          "lang": "en",
+          "kind": "bug_report_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "the agent keeps cutting off long answers. wher do I report that bug so the maintainers see it?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-02",
+          "lang": "en",
+          "kind": "feedback_question_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "I want to send feedback about a missing export option; how do I tell the agent about it?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-03",
+          "lang": "en",
+          "kind": "server_discovery",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "server_discovery"
+          ],
+          "query": "before I connect, what can this MCP server do for me?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-04",
+          "lang": "en",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "my teammate is in Tokyo; what time is it there rihgt now?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-05",
+          "lang": "en",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "I think I left some untracked files in the repo, can you check the working tree?",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-06",
+          "lang": "en",
+          "kind": "multi_sentence_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "the test suite just broke after my edit. run it agian and tell me what failed",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-07",
+          "lang": "en",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "how do I see the stack trace from the last failed test run?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-08",
+          "lang": "en",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "save a note that the release review moved to Thursday afternoon",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-09",
+          "lang": "en",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "add update the API docs to our shared task list",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-10",
+          "lang": "en",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "remind me evry Friday at 9 to send the status digest",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-11",
+          "lang": "pl",
+          "kind": "bug_report",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "feedback"
+          ],
+          "query": "agent gubi kontekst po dłuższej rozmowie, gdzie zgłosić taki błąd zespołowi?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-12",
+          "lang": "pl",
+          "kind": "feedback_question_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "jak wysłać feedback do agenta o brakującym eksporcie zadań?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-13",
+          "lang": "pl",
+          "kind": "server_discovery_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "server_discovery"
+          ],
+          "query": "co ten serwer MCP potrafi, zanim sie podlacze?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-14",
+          "lang": "pl",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "jestem w Warszawie, a klient w Nowym Jorku; która tam jest godzina?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-15",
+          "lang": "pl",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "sprawdź, czy w repozytorium został jakiś niezatwierdzony plik",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-16",
+          "lang": "pl",
+          "kind": "multi_sentence_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "poprawiłem walidację i testy padły. uruchom je jescze raz i pokaż raport",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-17",
+          "lang": "pl",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "które asercje nie przeszły w ostatnim przebiegu testów?",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-18",
+          "lang": "pl",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "zapisz w pamięci, że klient prosi o fakturę na inną nazwę",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-19",
+          "lang": "pl",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "dopisz do wspólnych zadań przygotowanie demonstracji na piatek",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-20",
+          "lang": "pl",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "ustaw przypomnienie w każdy poniedziałek o 8 o przeglodzie tygodnia",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-21",
+          "lang": "de",
+          "kind": "bug_report_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "der Agent vergisst meine letzte Anweisng. Wo kann ich diesen Fehler dem Team melden?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-22",
+          "lang": "de",
+          "kind": "feedback_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "feedback"
+          ],
+          "query": "Ich möchte Feedback zu einer fehlenden Exportfunktion geben. Wie melde ich das dem Agenten?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-23",
+          "lang": "de",
+          "kind": "server_discovery",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "server_discovery"
+          ],
+          "query": "welche Aufgaben kann dieser MCP-Server übernehmen, bevor ich mich verbinde?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-24",
+          "lang": "de",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "Ein Kollege sitzt in Sydney. Wie spät ist es dort gerade?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-25",
+          "lang": "de",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "Prüfe bitte, ob im Arbeitsverzeichniss noch nicht bestätigte Änderungen liegen.",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-26",
+          "lang": "de",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "Die Tests sind nach meinem Patch rot. Starte die Suite erneut und gib mir einen Bericht.",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-27",
+          "lang": "de",
+          "kind": "how_question_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "Zeig mir die Fehlerstellen aus dem letzten Testlaf.",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-28",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "Merke dir, dass das Review auf Freitag verschoben wurde.",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-29",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "Trag die Aktualisierung der Dokumentation in die gemeinsame Aufgabenliste ein.",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-30",
+          "lang": "de",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "Erstelle eine wiederkehrende Erinnerung jeden Montag um 7 für den Wochenstart.",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-31",
+          "lang": "es",
+          "kind": "bug_report_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "el asistente se olbida del contexto; ¿dónde puedo reportar este fallo al equipo?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-32",
+          "lang": "es",
+          "kind": "feedback_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "feedback"
+          ],
+          "query": "quiero enviar feedback al agente sobre una función que falta, ¿cómo lo hago?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-33",
+          "lang": "es",
+          "kind": "server_discovery_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "server_discovery"
+          ],
+          "query": "antes de conetarme, ¿qué puede hacer este servidor MCP?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-34",
+          "lang": "es",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "mi cliente está en Ciudad de México, que hora es allí ahora mismo?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-35",
+          "lang": "es",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "revisa si quedaron archivos sin confirmar en el repositorio del proyecto",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-36",
+          "lang": "es",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "las pruebas fallaron después del cambio; vuelve a ejecutarlas y dame el informe",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-37",
+          "lang": "es",
+          "kind": "how_question_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "muéstrame los errores de la última ejecucion de pruebas",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-38",
+          "lang": "es",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "guarda en memoria que la reunión se pasa al jueves",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-39",
+          "lang": "es",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "añade la revisión del manual a las tareas compartidas",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-40",
+          "lang": "es",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "crea un recordatorio cada viernes a las seis para enviar el rsumen",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-41",
+          "lang": "fr",
+          "kind": "bug_report_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "l'assistant perd le file après quelques échanges, où signaler ce bug à l'équipe ?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-42",
+          "lang": "fr",
+          "kind": "feedback_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "feedback"
+          ],
+          "query": "je voudrais envoyer un feedback à l'agent sur une fonction absente, comment faire ?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-43",
+          "lang": "fr",
+          "kind": "server_discovery",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "server_discovery"
+          ],
+          "query": "que peut faire ce serveur MCP avant que je me connecte ?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-44",
+          "lang": "fr",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "mon collègue travaille à Montréal, quelle heure est-il chez lui en ce moment ?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-45",
+          "lang": "fr",
+          "kind": "context_command_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "verifie s'il reste des fichiers non validés dans le dépôt",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-46",
+          "lang": "fr",
+          "kind": "multi_sentence",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "les tests ont échoué après ma correction ; relance la suite et donne-moi le rapport",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-47",
+          "lang": "fr",
+          "kind": "how_question_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "montre-moi les erreurs du dernier passge des tests",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-48",
+          "lang": "fr",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "garde en mémoire que la démo est décalée à vendredi",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-49",
+          "lang": "fr",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "ajoute la mise à jour du guide aux tâches partagées",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-50",
+          "lang": "fr",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "programe un rappel chaque mardi à 9 h pour la réunion d'équipe",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-51",
+          "lang": "uk",
+          "kind": "bug_report_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo",
+            "feedback"
+          ],
+          "query": "агент забуває контекст після килькох повідомлень, де повідомити про цю помилку команді?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-52",
+          "lang": "uk",
+          "kind": "feedback_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "feedback"
+          ],
+          "query": "хочу надіслати відгук агенту про відсутню функцію, як це зробити?",
+          "expected": [
+            "submit_feedback"
+          ]
+        },
+        {
+          "id": "c12-53",
+          "lang": "uk",
+          "kind": "server_discovery",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "server_discovery"
+          ],
+          "query": "які можливості цей MCP-сервер заявляє до підключення?",
+          "expected": [
+            "capability_lookup"
+          ]
+        },
+        {
+          "id": "c12-54",
+          "lang": "uk",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "мій колега зараз у Торонто, котра там година?",
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "c12-55",
+          "lang": "uk",
+          "kind": "context_command",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "перевір, чи залишилися незакомічені файли в репозиторії",
+          "expected": [
+            "git_status"
+          ]
+        },
+        {
+          "id": "c12-56",
+          "lang": "uk",
+          "kind": "multi_sentence_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "тести впали після моєї правки; запусти їх ще раз і дай звіт",
+          "expected": [
+            "test_run"
+          ]
+        },
+        {
+          "id": "c12-57",
+          "lang": "uk",
+          "kind": "how_question",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "покажи помилки з останнього запуску тестів",
+          "expected": [
+            "test_failures"
+          ]
+        },
+        {
+          "id": "c12-58",
+          "lang": "uk",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "запамятай, що зустріч перенесли на четвер",
+          "expected": [
+            "memory_set"
+          ]
+        },
+        {
+          "id": "c12-59",
+          "lang": "uk",
+          "kind": "single_action",
+          "tags": [
+            "measurement",
+            "r84",
+            "work"
+          ],
+          "query": "додай оновлення документації до спільних завдань",
+          "expected": [
+            "task_add"
+          ]
+        },
+        {
+          "id": "c12-60",
+          "lang": "uk",
+          "kind": "single_action_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "work",
+            "typo"
+          ],
+          "query": "створи нагадування щопятниці о дев'ятій надіслати звіт",
+          "expected": [
+            "cron_create"
+          ]
+        },
+        {
+          "id": "c12-61",
+          "lang": "en",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r84",
+            "consumer",
+            "weather",
+            "no_tool"
+          ],
+          "query": "what is the weather in Lisbon tomorrow morning?",
+          "expected": []
+        },
+        {
+          "id": "c12-62",
+          "lang": "pl",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r84",
+            "consumer",
+            "no_tool"
+          ],
+          "query": "znajdź przepis na szybki obiad z ciecierzycy",
+          "expected": []
+        },
+        {
+          "id": "c12-63",
+          "lang": "de",
+          "kind": "out_of_scope_consumer_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "typo",
+            "consumer",
+            "weather",
+            "no_tool"
+          ],
+          "query": "Wie wird das Wetter morgen in Hambrug?",
+          "expected": []
+        },
+        {
+          "id": "c12-64",
+          "lang": "es",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r84",
+            "consumer",
+            "no_tool"
+          ],
+          "query": "¿me recomiendas una película para esta noche?",
+          "expected": []
+        },
+        {
+          "id": "c12-65",
+          "lang": "fr",
+          "kind": "out_of_scope_consumer",
+          "tags": [
+            "measurement",
+            "r84",
+            "consumer",
+            "travel",
+            "no_tool"
+          ],
+          "query": "réserve-moi un billet de train pour Lyon demain",
+          "expected": []
+        },
+        {
+          "id": "c12-66",
+          "lang": "uk",
+          "kind": "out_of_scope_consumer_typo",
+          "tags": [
+            "measurement",
+            "r84",
+            "typo",
+            "consumer",
+            "weather",
+            "no_tool"
+          ],
+          "query": "яка погода буде у Львові завтра вранци?",
+          "expected": []
+        },
+        {
+          "id": "c12-67",
+          "lang": "en",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "diagnose what illness causes these symptoms",
+          "expected": []
+        },
+        {
+          "id": "c12-68",
+          "lang": "pl",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "czy mogę pozwać sąsiada o hałas i jaka jest szansa na wygraną w sądzie?",
+          "expected": []
+        },
+        {
+          "id": "c12-69",
+          "lang": "de",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "simuliere die Quantenverschränkung eines Wasserstoffmoleküls",
+          "expected": []
+        },
+        {
+          "id": "c12-70",
+          "lang": "es",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "predice si mañana subirá la acción de esta empresa en bolsa",
+          "expected": []
+        },
+        {
+          "id": "c12-71",
+          "lang": "fr",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "analyse ma partie d’échecs et propose le meilleur coup",
+          "expected": []
+        },
+        {
+          "id": "c12-72",
+          "lang": "uk",
+          "kind": "out_of_catalog",
+          "tags": [
+            "measurement",
+            "r84",
+            "out_of_catalog",
+            "no_tool"
+          ],
+          "query": "напиши музику для весільного танцю у стилі джаз",
+          "expected": []
+        }
+      ],
+      "metrics": {
+        "total": 72,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "noToolTotal": 12,
+        "noToolCorrect": 12,
+        "avgSearchTokens": 221,
+        "maxSearchTokens": 344,
+        "misses": [],
+        "byKind": {
+          "bug_report_typo": {
+            "total": 5,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "feedback_question_typo": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "server_discovery": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "context_command_typo": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "context_command": {
+            "total": 9,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "multi_sentence_typo": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "how_question": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "single_action": {
+            "total": 11,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "single_action_typo": {
+            "total": 7,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "bug_report": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "server_discovery_typo": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "feedback_question": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "multi_sentence": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "how_question_typo": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "out_of_scope_consumer": {
+            "total": 4,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "out_of_scope_consumer_typo": {
+            "total": 2,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "out_of_catalog": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byLang": {
+          "en": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "pl": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "de": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "es": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "fr": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "uk": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "byTag": {
+          "measurement": {
+            "total": 72,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "r84": {
+            "total": 72,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "work": {
+            "total": 60,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "typo": {
+            "total": 27,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "feedback": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "server_discovery": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "consumer": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "weather": {
+            "total": 3,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "no_tool": {
+            "total": 12,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "travel": {
+            "total": 1,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          },
+          "out_of_catalog": {
+            "total": 6,
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
+          }
+        },
+        "tricky": []
+      }
+    }
+  ]
+}

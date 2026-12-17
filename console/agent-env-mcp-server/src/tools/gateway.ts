@@ -3,8 +3,10 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { redactText } from '../lib/redact.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
+import { editDistance, nearestToolNames } from '../lib/tool-name-match.js'
 import type { SecretStore } from '../store/secrets.js'
+import type { UsageLearningStore } from '../store/usage-learning.js'
 import type { RegisteredToolCatalogEntry } from './sources.js'
 import { buildDescribedTool, oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 import { searchToolCatalog } from './tool-search.js'
@@ -26,12 +28,14 @@ const FORBIDDEN_CODE_PATTERNS: Array<{ re: RegExp; label: string }> = [
 
 export interface GatewayDispatchResult {
   isError: boolean
-  content: Array<{ type: 'text'; text: string }>
+  content: Array<{ type: string; text?: string; [key: string]: unknown }>
   text: string
   resultType?: string
   inputRequests?: Record<string, unknown>
   requestState?: string
   structuredContent?: Record<string, unknown>
+  /** R63: next-step hint metadata from the dispatched tool result. */
+  _meta?: Record<string, unknown>
 }
 
 export interface GatewayToolsDeps {
@@ -40,6 +44,9 @@ export interface GatewayToolsDeps {
   listDispatchableCatalog: () => RegisteredToolCatalogEntry[]
   maxOutputChars: number
   secrets?: SecretStore
+  /** R54: ranking learned from local usage; autoPin only in the gateway profile. */
+  usage?: UsageLearningStore
+  autoPin?: boolean
 }
 
 function tryParseJson(text: string): unknown {
@@ -61,19 +68,17 @@ function formatLogArg(val: unknown): string {
   }
 }
 
-function safeCloneJson(value: unknown, maxChars: number): unknown {
+function safeCloneJson(value: unknown): unknown {
+  // R86: never cut the code-mode result into a silent preview. The runtime
+  // stores the complete payload as an artifact with resource_link when it is
+  // above the inline limit.
   if (value === undefined) return null
   try {
     const serialized = JSON.stringify(value)
     if (serialized === undefined) return String(value)
-    if (serialized.length <= maxChars) return JSON.parse(serialized)
-    return {
-      truncated: true,
-      preview: serialized.slice(0, maxChars),
-      originalChars: serialized.length,
-    }
+    return JSON.parse(serialized)
   } catch {
-    return String(value).slice(0, maxChars)
+    return String(value)
   }
 }
 
@@ -109,14 +114,17 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           .listDispatchableCatalog()
           .map((entry) => entry.name)
           .filter((name) => name !== 'tool_dispatch' && name !== 'code_mode_exec')
-        const scored = names
-          .map((name) => ({ name, distance: editDistance(targetName, name) }))
-          .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
-          .slice(0, 3)
-          .map((item) => item.name)
+        // R69: at most 2 close names, and only when the name is really close
+        // so a no-tool request does not get a misleading tool suggestion.
+        const scored = nearestToolNames(targetName, names, 2)
         const hint = scored.length
-          ? `Use tool_search to find the exact name, e.g. the closest allowed tools are: ${scored.join(', ')}. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.`
-          : 'Use tool_search to list the tools allowed for the current session and token.'
+          ? `Use tool_search to find the exact name. The closest allowed tools are: ${scored.join(', ')}. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.`
+          : 'Use tool_search to list the tools allowed for the current session and token. Check the profile and the Token Policy Ceiling if the tool exists but is blocked.'
+        deps.usage?.recordFailure({
+          kind: 'unknown_tool',
+          tool: targetName,
+          hinted: scored.length > 0,
+        })
         return fail(`Tool "${targetName}" is unknown, unavailable or blocked by the profile / Token Policy Ceiling.`, hint)
       }
       try {
@@ -135,7 +143,8 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         return {
           isError: result.isError,
           content: result.content.length > 0 ? result.content : [{ type: 'text' as const, text: result.text || '{}' }],
-        }
+          ...(result._meta ? { _meta: result._meta } : {}),
+        } as unknown as ReturnType<typeof okJson>
       } catch (error) {
         return fail(describeError(error))
       }
@@ -342,7 +351,11 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
               inputSchema: entry.inputSchema,
               outputSchema: entry.outputSchema,
             })),
-            { query: typeof query === 'string' ? query : '', limit },
+            {
+              query: typeof query === 'string' ? query : '',
+              limit,
+              usage: deps.usage?.rankingProvider({ pin: deps.autoPin === true }),
+            },
           )
           return {
             total: result.count,
@@ -400,7 +413,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         const rawResult = await Promise.race([execPromise, timeoutPromise])
         if (timer) clearTimeout(timer)
 
-        const cloned = safeCloneJson(rawResult, Math.min(deps.maxOutputChars, 40_000))
+        const cloned = safeCloneJson(rawResult)
         const finalPayload = {
           ok: true,
           result: cloned,
@@ -409,11 +422,14 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           calls,
           durationMs: Date.now() - startedAt,
         }
-        const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets).slice(0, deps.maxOutputChars)
-        return {
-          isError: false,
-          content: [{ type: 'text' as const, text: safeText }],
-        }
+        const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets)
+        return withResultLimit(
+          {
+            isError: false,
+            content: [{ type: 'text' as const, text: safeText }],
+          },
+          deps.maxOutputChars,
+        )
       } catch (error) {
         if (timer) clearTimeout(timer)
         aborted = true
@@ -432,20 +448,4 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
       }
     },
   )
-}
-
-function editDistance(a: string, b: string): number {
-  if (a === b) return 0
-  if (!a.length) return b.length
-  if (!b.length) return a.length
-  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i]
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      current[j] = Math.min(current[j - 1]! + 1, previous[j]! + 1, previous[j - 1]! + cost)
-    }
-    previous = current
-  }
-  return previous[b.length]!
 }

@@ -1,0 +1,806 @@
+{
+  "version": 1,
+  "role": "measurement",
+  "frozenAt": "2026-12-16",
+  "note": "Command-bar/search-log measurement set (60 queries: 10 each EN, DE, ES, FR, UK, PL). Authored as terse keyword fragments from a mock internal tool-finder search log grouped by team topic (git, tests, files, memory, cron, budget), without polite sentences or personal context; a different authoring method from control4 first-time-user prompts, control5 workflow tickets and control6 conversational chat. Includes typos and missing diacritics and 6 no-tool consumer searches. Frozen with a SHA-256 checksum before its first ranking run and measurement-only: never used for tuning and never edited after the first run.",
+  "origins": {
+    "search_box": "Terse keyword fragment typed into an internal tool-finder search box for a routine engineering or finance job.",
+    "search_box_typo": "The same keyword search with a realistic spelling mistake or missing diacritic.",
+    "search_box_no_tool": "Off-topic consumer web search typed into the same box; no covered tool should match."
+  },
+  "queries": [
+    {
+      "id": "c7-01",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log last commits release notes",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-02",
+      "lang": "en",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "run projct tests suite",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-03",
+      "lang": "en",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "test failurs last run",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-04",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "read workspace file",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-05",
+      "lang": "en",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "serach workspace text pattern",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-06",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "save memory note",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-07",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "search memory notes",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-08",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "pause scheduled cron job",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-09",
+      "lang": "en",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "budget status current project",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-10",
+      "lang": "en",
+      "kind": "search_box_no_tool",
+      "tags": [
+        "measurement",
+        "search_box",
+        "no_tool"
+      ],
+      "query": "cheap flights to rome tomorrow",
+      "expected": []
+    },
+    {
+      "id": "c7-11",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log letzte commits",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-12",
+      "lang": "de",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "testlauf projkt ausfuhren",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-13",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "test fehler letzter lauf",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-14",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "datei im workspace lesen",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-15",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "textsuche workspace suchen",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-16",
+      "lang": "de",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "notiz im gedachtnis speichern",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-17",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "notizen durchsuchen angebot",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-18",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "cron job pausieren",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-19",
+      "lang": "de",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "budget status projekt",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-20",
+      "lang": "de",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo",
+        "no_tool"
+      ],
+      "query": "gunstige kinokarten heute abend",
+      "expected": []
+    },
+    {
+      "id": "c7-21",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log ultimos commits",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-22",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "ejecutar pruebas proyecto",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-23",
+      "lang": "es",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "fallos ultima ejecucion pruebas",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-24",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "leer archivo workspace",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-25",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "buscar texto en archivos",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-26",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "guardar nota en memoria",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-27",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "buscar notas memoria",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-28",
+      "lang": "es",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "pausar tarea cron programada",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-29",
+      "lang": "es",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "estado presupuesto proyekto",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-30",
+      "lang": "es",
+      "kind": "search_box_no_tool",
+      "tags": [
+        "measurement",
+        "search_box",
+        "no_tool"
+      ],
+      "query": "comprar entradas concierto",
+      "expected": []
+    },
+    {
+      "id": "c7-31",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log derniers commits",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-32",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "lancer tests projet",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-33",
+      "lang": "fr",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "echecs derniers tests",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-34",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "lire fichier workspace",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-35",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "chercher texte dans fichiers",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-36",
+      "lang": "fr",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "enregistrer note memoire",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-37",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "chercher notes memoire",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-38",
+      "lang": "fr",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "mettre en pause tache cron",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-39",
+      "lang": "fr",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "statut budjet projet",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-40",
+      "lang": "fr",
+      "kind": "search_box_no_tool",
+      "tags": [
+        "measurement",
+        "search_box",
+        "no_tool"
+      ],
+      "query": "acheter billets train",
+      "expected": []
+    },
+    {
+      "id": "c7-41",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log останні коміти",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-42",
+      "lang": "uk",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "запустити тесті проєкту",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-43",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "помилки останнього тесту",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-44",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "прочитати файл робочої області",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-45",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "пошук тексту у файлах",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-46",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "зберегти нотатку в памʼяті",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-47",
+      "lang": "uk",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "знайти нотаткі про бюджет",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-48",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "зупинити щоденне завдання cron",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-49",
+      "lang": "uk",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "статус бюджету проєкту",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-50",
+      "lang": "uk",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo",
+        "no_tool"
+      ],
+      "query": "купити квиткі на поїзд",
+      "expected": []
+    },
+    {
+      "id": "c7-51",
+      "lang": "pl",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "git log ostatnie commity",
+      "expected": [
+        "git_log"
+      ]
+    },
+    {
+      "id": "c7-52",
+      "lang": "pl",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "uruchom testy projektu",
+      "expected": [
+        "test_run"
+      ]
+    },
+    {
+      "id": "c7-53",
+      "lang": "pl",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "bledy ostatniego testu",
+      "expected": [
+        "test_failures"
+      ]
+    },
+    {
+      "id": "c7-54",
+      "lang": "pl",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "przeczytaj plik w workspace",
+      "expected": [
+        "fs_read"
+      ]
+    },
+    {
+      "id": "c7-55",
+      "lang": "pl",
+      "kind": "search_box",
+      "tags": [
+        "measurement",
+        "search_box"
+      ],
+      "query": "wyszukaj tekst w plikach",
+      "expected": [
+        "fs_grep"
+      ]
+    },
+    {
+      "id": "c7-56",
+      "lang": "pl",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "zapisz notatke w pamieci",
+      "expected": [
+        "memory_set"
+      ]
+    },
+    {
+      "id": "c7-57",
+      "lang": "pl",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "znajdz notatki o budzecie",
+      "expected": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "c7-58",
+      "lang": "pl",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "wstrzymaj codziene zadanie cron",
+      "expected": [
+        "cron_toggle"
+      ]
+    },
+    {
+      "id": "c7-59",
+      "lang": "pl",
+      "kind": "search_box_typo",
+      "tags": [
+        "measurement",
+        "search_box",
+        "typo"
+      ],
+      "query": "stan budzetu projektu",
+      "expected": [
+        "budget_status"
+      ]
+    },
+    {
+      "id": "c7-60",
+      "lang": "pl",
+      "kind": "search_box_no_tool",
+      "tags": [
+        "measurement",
+        "search_box",
+        "no_tool"
+      ],
+      "query": "kup bilety do kina",
+      "expected": []
+    }
+  ]
+}
