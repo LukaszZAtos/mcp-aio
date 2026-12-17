@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T00:04:08.534Z",
+  "generatedAt": "2026-12-17T00:46:53.894Z",
   "version": "0.1.72",
   "configVersion": 8,
   "thresholds": {
@@ -175,7 +175,7 @@
     "searchTokensTotal": 7723,
     "searchTokensAvg": 386,
     "searchTokensMax": 460,
-    "maxScenarioMs": 119,
+    "maxScenarioMs": 107,
     "elicitationPassed": 6,
     "thresholdPass": true,
     "failedThresholds": []
@@ -578,7 +578,7 @@
       "tokens": 554,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 119,
+      "durationMs": 107,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -611,7 +611,7 @@
       "tokens": 536,
       "searchTokens": 428,
       "tokenLimit": 1500,
-      "durationMs": 32,
+      "durationMs": 25,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -644,7 +644,7 @@
       "tokens": 555,
       "searchTokens": 437,
       "tokenLimit": 1500,
-      "durationMs": 36,
+      "durationMs": 23,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -677,7 +677,7 @@
       "tokens": 515,
       "searchTokens": 460,
       "tokenLimit": 1500,
-      "durationMs": 38,
+      "durationMs": 23,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -710,7 +710,7 @@
       "tokens": 796,
       "searchTokens": 447,
       "tokenLimit": 1500,
-      "durationMs": 62,
+      "durationMs": 42,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -746,7 +746,7 @@
       "tokens": 435,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 35,
+      "durationMs": 28,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -782,7 +782,7 @@
       "tokens": 500,
       "searchTokens": 430,
       "tokenLimit": 1500,
-      "durationMs": 36,
+      "durationMs": 26,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -817,7 +817,7 @@
       "tokens": 508,
       "searchTokens": 353,
       "tokenLimit": 1500,
-      "durationMs": 37,
+      "durationMs": 23,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -850,7 +850,7 @@
       "tokens": 355,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 33,
+      "durationMs": 28,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -883,7 +883,7 @@
       "tokens": 381,
       "searchTokens": 381,
       "tokenLimit": 1500,
-      "durationMs": 41,
+      "durationMs": 21,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -916,7 +916,7 @@
       "tokens": 498,
       "searchTokens": 355,
       "tokenLimit": 1800,
-      "durationMs": 41,
+      "durationMs": 27,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -949,7 +949,7 @@
       "tokens": 622,
       "searchTokens": 381,
       "tokenLimit": 1800,
-      "durationMs": 38,
+      "durationMs": 27,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -982,7 +982,7 @@
       "tokens": 351,
       "searchTokens": 351,
       "tokenLimit": 1200,
-      "durationMs": 35,
+      "durationMs": 28,
       "argCorrect": true,
       "requiresConsent": true,
       "pass": true,
@@ -1051,7 +1051,7 @@
       "tokens": 474,
       "searchTokens": 355,
       "tokenLimit": 1500,
-      "durationMs": 44,
+      "durationMs": 33,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1087,7 +1087,7 @@
       "tokens": 471,
       "searchTokens": 352,
       "tokenLimit": 1500,
-      "durationMs": 35,
+      "durationMs": 26,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1120,7 +1120,7 @@
       "tokens": 465,
       "searchTokens": 405,
       "tokenLimit": 1500,
-      "durationMs": 66,
+      "durationMs": 39,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1153,7 +1153,7 @@
       "tokens": 464,
       "searchTokens": 404,
       "tokenLimit": 1500,
-      "durationMs": 55,
+      "durationMs": 41,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1186,7 +1186,7 @@
       "tokens": 456,
       "searchTokens": 390,
       "tokenLimit": 1500,
-      "durationMs": 31,
+      "durationMs": 27,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -1219,7 +1219,7 @@
       "tokens": 446,
       "searchTokens": 380,
       "tokenLimit": 1500,
-      "durationMs": 48,
+      "durationMs": 21,
       "argCorrect": true,
       "requiresConsent": false,
       "pass": true,
@@ -14542,7 +14542,7 @@
           "noToolTotal": 10,
           "noToolCorrect": 10,
           "avgSearchTokens": 197,
-          "maxSearchTokens": 280,
+          "maxSearchTokens": 272,
           "misses": [],
           "byKind": {
             "user_doc_typo": {
@@ -14650,37 +14650,37 @@
       "file": "scripts/agent-ux-control11-queries.json",
       "role": "measurement",
       "sha256": "d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05",
-      "status": "POMIAR — poniżej progu",
+      "status": "POMIAR",
       "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control11 top-1 (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.743",
-          "actualValue": 0.7429,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.1071,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control11 top-3 (70 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.814",
-          "actualValue": 0.8143,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": -0.1057,
-          "ok": false,
+          "margin": 0.08,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control11 MRR (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.777",
-          "actualValue": 0.7767,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.0733,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         }
       ],
@@ -15693,282 +15693,44 @@
         ],
         "metrics": {
           "total": 70,
-          "top1": 0.7429,
-          "top3": 0.8143,
-          "mrr": 0.7767,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1,
           "noToolTotal": 10,
-          "noToolCorrect": 9,
-          "avgSearchTokens": 202,
-          "maxSearchTokens": 317,
-          "misses": [
-            {
-              "id": "c11-01",
-              "lang": "en",
-              "kind": "multi_sentence_typo",
-              "query": "before i commit, check if the working tree has anything uncommited",
-              "rank": null,
-              "predicted": [
-                "git_diff",
-                "git_commit",
-                "skill_diff"
-              ],
-              "expected": [
-                "git_status"
-              ]
-            },
-            {
-              "id": "c11-07",
-              "lang": "en",
-              "kind": "context_command",
-              "query": "put update the onboarding docs on the shared task board",
-              "rank": 2,
-              "predicted": [
-                "task_update",
-                "task_add",
-                "task_list"
-              ],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "c11-11",
-              "lang": "pl",
-              "kind": "context_command_typo",
-              "query": "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany",
-              "rank": null,
-              "predicted": [
-                "git_diff",
-                "skill_diff",
-                "git_commit"
-              ],
-              "expected": [
-                "git_status"
-              ]
-            },
-            {
-              "id": "c11-18",
-              "lang": "pl",
-              "kind": "how_question",
-              "query": "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "time_convert"
-              ]
-            },
-            {
-              "id": "c11-21",
-              "lang": "de",
-              "kind": "context_command_typo",
-              "query": "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "git_status"
-              ]
-            },
-            {
-              "id": "c11-24",
-              "lang": "de",
-              "kind": "single_action",
-              "query": "lass die testsuite laufen und gib mir den strukturierten bericht",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "test_run"
-              ]
-            },
-            {
-              "id": "c11-27",
-              "lang": "de",
-              "kind": "context_command",
-              "query": "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "c11-28",
-              "lang": "de",
-              "kind": "how_question",
-              "query": "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "time_convert"
-              ]
-            },
-            {
-              "id": "c11-37",
-              "lang": "es",
-              "kind": "context_command",
-              "query": "añade actualizar la documentación de inicio a las tareas compartidas",
-              "rank": 2,
-              "predicted": [
-                "doc_to_markdown",
-                "task_add",
-                "rag_delete_document"
-              ],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "c11-38",
-              "lang": "es",
-              "kind": "how_question",
-              "query": "¿qué hora es en tokio si en varsovia son las nueve de la mañana?",
-              "rank": null,
-              "predicted": [
-                "cron_list",
-                "dojo_schedule_list",
-                "dojo_schedule_run_now"
-              ],
-              "expected": [
-                "time_convert"
-              ]
-            },
-            {
-              "id": "c11-41",
-              "lang": "fr",
-              "kind": "context_command",
-              "query": "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt",
-              "rank": 5,
-              "predicted": [
-                "git_diff",
-                "git_commit",
-                "git_log"
-              ],
-              "expected": [
-                "git_status"
-              ]
-            },
-            {
-              "id": "c11-44",
-              "lang": "fr",
-              "kind": "multi_sentence",
-              "query": "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré.",
-              "rank": 3,
-              "predicted": [
-                "test_failures",
-                "test_detect",
-                "test_run"
-              ],
-              "expected": [
-                "test_run"
-              ]
-            },
-            {
-              "id": "c11-48",
-              "lang": "fr",
-              "kind": "how_question",
-              "query": "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "time_convert"
-              ]
-            },
-            {
-              "id": "c11-52",
-              "lang": "uk",
-              "kind": "how_question_typo",
-              "query": "як подивитися, які тести провалилися під час останього запуску?",
-              "rank": 2,
-              "predicted": [
-                "test_run",
-                "test_failures",
-                "test_rerun_failed"
-              ],
-              "expected": [
-                "test_failures"
-              ]
-            },
-            {
-              "id": "c11-54",
-              "lang": "uk",
-              "kind": "multi_sentence",
-              "query": "Набір тестів знову впав. Запусти тести й дай структурований звіт.",
-              "rank": 3,
-              "predicted": [
-                "test_failures",
-                "test_detect",
-                "test_run"
-              ],
-              "expected": [
-                "test_run"
-              ]
-            },
-            {
-              "id": "c11-57",
-              "lang": "uk",
-              "kind": "context_command",
-              "query": "додай оновлення документації до спільних завдань",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "task_add"
-              ]
-            },
-            {
-              "id": "c11-58",
-              "lang": "uk",
-              "kind": "how_question",
-              "query": "котра година в токіо, якщо у варшаві дев'ята ранку?",
-              "rank": null,
-              "predicted": [],
-              "expected": [
-                "time_convert"
-              ]
-            },
-            {
-              "id": "c11-61",
-              "lang": "en",
-              "kind": "out_of_scope_consumer",
-              "query": "what is the weather in Paris tomorrow morning",
-              "rank": null,
-              "predicted": [
-                "cron_list",
-                "dojo_schedule_list",
-                "cron_create"
-              ],
-              "expected": [],
-              "note": "confident match returned for an out-of-scope request"
-            }
-          ],
+          "noToolCorrect": 10,
+          "avgSearchTokens": 218,
+          "maxSearchTokens": 326,
+          "misses": [],
           "byKind": {
             "multi_sentence_typo": {
               "total": 1,
-              "top1": 0,
-              "top3": 0,
-              "mrr": 0
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "how_question": {
               "total": 11,
-              "top1": 0.5455,
-              "top3": 0.5455,
-              "mrr": 0.5455
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "context_command": {
               "total": 10,
-              "top1": 0.5,
-              "top3": 0.7,
-              "mrr": 0.62
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "multi_sentence": {
               "total": 6,
-              "top1": 0.6667,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.7778
+              "mrr": 1
             },
             "single_action": {
               "total": 15,
-              "top1": 0.9333,
-              "top3": 0.9333,
-              "mrr": 0.9333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "single_action_typo": {
               "total": 12,
@@ -15978,21 +15740,21 @@
             },
             "context_command_typo": {
               "total": 4,
-              "top1": 0.5,
-              "top3": 0.5,
-              "mrr": 0.5
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "how_question_typo": {
               "total": 1,
-              "top1": 0,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.5
+              "mrr": 1
             },
             "out_of_scope_consumer": {
               "total": 6,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "out_of_catalog": {
               "total": 4,
@@ -16004,89 +15766,89 @@
           "byLang": {
             "en": {
               "total": 12,
-              "top1": 0.75,
-              "top3": 0.8333,
-              "mrr": 0.7917
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "pl": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "de": {
               "total": 12,
-              "top1": 0.6667,
-              "top3": 0.6667,
-              "mrr": 0.6667
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "es": {
               "total": 12,
-              "top1": 0.8333,
-              "top3": 0.9167,
-              "mrr": 0.875
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "fr": {
               "total": 11,
-              "top1": 0.7273,
-              "top3": 0.8182,
-              "mrr": 0.7758
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "uk": {
               "total": 11,
-              "top1": 0.6364,
-              "top3": 0.8182,
-              "mrr": 0.7121
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             }
           },
           "byTag": {
             "measurement": {
               "total": 70,
-              "top1": 0.7429,
-              "top3": 0.8143,
-              "mrr": 0.7767
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "r77": {
               "total": 70,
-              "top1": 0.7429,
-              "top3": 0.8143,
-              "mrr": 0.7767
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "work": {
               "total": 54,
-              "top1": 0.7778,
-              "top3": 0.8704,
-              "mrr": 0.8216
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "typo": {
               "total": 18,
-              "top1": 0.7778,
-              "top3": 0.8333,
-              "mrr": 0.8056
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "multi_sentence": {
               "total": 7,
-              "top1": 0.7143,
+              "top1": 1,
               "top3": 1,
-              "mrr": 0.8095
+              "mrr": 1
             },
             "life": {
               "total": 6,
-              "top1": 0.1667,
-              "top3": 0.1667,
-              "mrr": 0.1667
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "consumer": {
               "total": 6,
-              "top1": 0.8333,
-              "top3": 0.8333,
-              "mrr": 0.8333
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "weather": {
               "total": 1,
-              "top1": 0,
-              "top3": 0,
-              "mrr": 0
+              "top1": 1,
+              "top3": 1,
+              "mrr": 1
             },
             "travel": {
               "total": 1,
@@ -16143,9 +15905,9 @@
         "calls": 21,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 20,
-        "p95Ms": 33,
-        "tokens": 13130,
+        "p50Ms": 14,
+        "p95Ms": 20,
+        "tokens": 13129,
         "averageTokens": 625,
         "throttled": 0
       },
@@ -16155,9 +15917,9 @@
         "errors": 4,
         "errorRate": 0.25,
         "p50Ms": 2,
-        "p95Ms": 11,
-        "tokens": 2239,
-        "averageTokens": 140,
+        "p95Ms": 7,
+        "tokens": 2221,
+        "averageTokens": 139,
         "throttled": 0
       },
       {
@@ -16165,10 +15927,10 @@
         "calls": 6,
         "errors": 3,
         "errorRate": 0.5,
-        "p50Ms": 2,
-        "p95Ms": 10,
-        "tokens": 600,
-        "averageTokens": 100,
+        "p50Ms": 1,
+        "p95Ms": 2,
+        "tokens": 603,
+        "averageTokens": 101,
         "throttled": 0
       },
       {
@@ -16177,9 +15939,9 @@
         "errors": 1,
         "errorRate": 0.2,
         "p50Ms": 3,
-        "p95Ms": 16,
-        "tokens": 945,
-        "averageTokens": 189,
+        "p95Ms": 12,
+        "tokens": 939,
+        "averageTokens": 188,
         "throttled": 0
       },
       {
@@ -16188,9 +15950,9 @@
         "errors": 1,
         "errorRate": 0.333,
         "p50Ms": 2,
-        "p95Ms": 3,
-        "tokens": 212,
-        "averageTokens": 71,
+        "p95Ms": 2,
+        "tokens": 211,
+        "averageTokens": 70,
         "throttled": 0
       },
       {
@@ -16198,10 +15960,10 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 5,
-        "tokens": 333,
-        "averageTokens": 167,
+        "p50Ms": 2,
+        "p95Ms": 13,
+        "tokens": 332,
+        "averageTokens": 166,
         "throttled": 0
       },
       {
@@ -16209,8 +15971,8 @@
         "calls": 2,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 5,
+        "p50Ms": 3,
+        "p95Ms": 3,
         "tokens": 828,
         "averageTokens": 414,
         "throttled": 0
@@ -16220,8 +15982,8 @@
         "calls": 2,
         "errors": 2,
         "errorRate": 1,
-        "p50Ms": 24,
-        "p95Ms": 32,
+        "p50Ms": 15,
+        "p95Ms": 18,
         "tokens": 168,
         "averageTokens": 84,
         "throttled": 0
@@ -16231,10 +15993,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 6,
-        "p95Ms": 6,
-        "tokens": 572,
-        "averageTokens": 572,
+        "p50Ms": 3,
+        "p95Ms": 3,
+        "tokens": 576,
+        "averageTokens": 576,
         "throttled": 0
       },
       {
@@ -16253,8 +16015,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 1,
+        "p95Ms": 1,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -16264,8 +16026,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 2,
         "averageTokens": 2,
         "throttled": 0
@@ -16277,8 +16039,8 @@
         "errorRate": 0,
         "p50Ms": 2,
         "p95Ms": 2,
-        "tokens": 237,
-        "averageTokens": 237,
+        "tokens": 238,
+        "averageTokens": 238,
         "throttled": 0
       },
       {
@@ -16286,10 +16048,10 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
-        "tokens": 249,
-        "averageTokens": 249,
+        "p50Ms": 2,
+        "p95Ms": 2,
+        "tokens": 250,
+        "averageTokens": 250,
         "throttled": 0
       },
       {
@@ -16297,8 +16059,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 3,
-        "p95Ms": 3,
+        "p50Ms": 1,
+        "p95Ms": 1,
         "tokens": 110,
         "averageTokens": 110,
         "throttled": 0
@@ -16308,8 +16070,8 @@
         "calls": 1,
         "errors": 0,
         "errorRate": 0,
-        "p50Ms": 4,
-        "p95Ms": 4,
+        "p50Ms": 2,
+        "p95Ms": 2,
         "tokens": 317,
         "averageTokens": 317,
         "throttled": 0

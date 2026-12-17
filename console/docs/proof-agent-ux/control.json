@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T23:01:13.702Z",
-  "tools": 377,
+  "generatedAt": "2026-12-17T00:46:43.239Z",
+  "tools": 378,
   "thresholds": {
     "controlTop1Min": 0.85,
     "controlTop3Min": 0.92,
@@ -9,22 +9,18 @@
   "nearBoundaryMargin": 0.03,
   "frozenRule": "Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.",
   "roleRule": "Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked \"na granicy\" and appears as a warning, not a failure.",
-  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.",
+  "disclosure": "Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table).",
   "combined": {
     "queries": 683,
-    "top1": 0.959,
-    "top3": 0.9795,
-    "mrr": 0.9681,
-    "noToolCorrect": 84,
+    "top1": 0.9854,
+    "top3": 0.9985,
+    "mrr": 0.991,
+    "noToolCorrect": 85,
     "noToolTotal": 85,
-    "misses": 28
+    "misses": 10
   },
   "warnings": [],
-  "measurementBelowThreshold": [
-    "POMIAR control11: control control11 top-1 (70 blind queries) = 0.743, margin -0.107 (threshold >= 0.85; measurement-only, does not block CI)",
-    "POMIAR control11: control control11 top-3 (70 blind queries) = 0.814, margin -0.106 (threshold >= 0.92; measurement-only, does not block CI)",
-    "POMIAR control11: control control11 MRR (70 blind queries) = 0.777, margin -0.073 (threshold >= 0.85; measurement-only, does not block CI)"
-  ],
+  "measurementBelowThreshold": [],
   "sets": [
     {
       "id": "control1",
@@ -1063,7 +1059,7 @@
         "mrr": 0.9671,
         "noToolTotal": 12,
         "noToolCorrect": 12,
-        "avgSearchTokens": 210,
+        "avgSearchTokens": 211,
         "maxSearchTokens": 346,
         "misses": [
           {
@@ -2296,7 +2292,7 @@
         "mrr": 0.9528,
         "noToolTotal": 12,
         "noToolCorrect": 12,
-        "avgSearchTokens": 203,
+        "avgSearchTokens": 204,
         "maxSearchTokens": 306,
         "misses": [
           {
@@ -5087,7 +5083,7 @@
         "mrr": 1,
         "noToolTotal": 5,
         "noToolCorrect": 5,
-        "avgSearchTokens": 204,
+        "avgSearchTokens": 205,
         "maxSearchTokens": 310,
         "misses": [],
         "byKind": {
@@ -6030,7 +6026,7 @@
         "mrr": 1,
         "noToolTotal": 6,
         "noToolCorrect": 6,
-        "avgSearchTokens": 202,
+        "avgSearchTokens": 203,
         "maxSearchTokens": 286,
         "misses": [],
         "byKind": {
@@ -9891,7 +9887,7 @@
         "noToolTotal": 10,
         "noToolCorrect": 10,
         "avgSearchTokens": 197,
-        "maxSearchTokens": 280,
+        "maxSearchTokens": 272,
         "misses": [],
         "byKind": {
           "user_doc_typo": {
@@ -9998,37 +9994,37 @@
       "file": "scripts/agent-ux-control11-queries.json",
       "role": "measurement",
       "sha256": "d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05",
-      "status": "POMIAR — poniżej progu",
+      "status": "POMIAR",
       "warnings": [],
       "thresholdRows": [
         {
           "metric": "control control11 top-1 (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.743",
-          "actualValue": 0.7429,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.1071,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control11 top-3 (70 blind queries)",
           "threshold": ">= 0.92",
-          "actual": "0.814",
-          "actualValue": 0.8143,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.92,
-          "margin": -0.1057,
-          "ok": false,
+          "margin": 0.08,
+          "ok": true,
           "nearBoundary": false
         },
         {
           "metric": "control control11 MRR (70 blind queries)",
           "threshold": ">= 0.85",
-          "actual": "0.777",
-          "actualValue": 0.7767,
+          "actual": "1.000",
+          "actualValue": 1,
           "thresholdValue": 0.85,
-          "margin": -0.0733,
-          "ok": false,
+          "margin": 0.15,
+          "ok": true,
           "nearBoundary": false
         }
       ],
@@ -11040,282 +11036,44 @@
       ],
       "metrics": {
         "total": 70,
-        "top1": 0.7429,
-        "top3": 0.8143,
-        "mrr": 0.7767,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "noToolTotal": 10,
-        "noToolCorrect": 9,
-        "avgSearchTokens": 203,
-        "maxSearchTokens": 344,
-        "misses": [
-          {
-            "id": "c11-01",
-            "lang": "en",
-            "kind": "multi_sentence_typo",
-            "query": "before i commit, check if the working tree has anything uncommited",
-            "rank": null,
-            "predicted": [
-              "git_diff",
-              "git_commit",
-              "skill_diff"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c11-07",
-            "lang": "en",
-            "kind": "context_command",
-            "query": "put update the onboarding docs on the shared task board",
-            "rank": 2,
-            "predicted": [
-              "task_update",
-              "task_add",
-              "task_list"
-            ],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c11-11",
-            "lang": "pl",
-            "kind": "context_command_typo",
-            "query": "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany",
-            "rank": null,
-            "predicted": [
-              "git_diff",
-              "skill_diff",
-              "git_commit"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c11-18",
-            "lang": "pl",
-            "kind": "how_question",
-            "query": "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "time_convert"
-            ]
-          },
-          {
-            "id": "c11-21",
-            "lang": "de",
-            "kind": "context_command_typo",
-            "query": "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c11-24",
-            "lang": "de",
-            "kind": "single_action",
-            "query": "lass die testsuite laufen und gib mir den strukturierten bericht",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "test_run"
-            ]
-          },
-          {
-            "id": "c11-27",
-            "lang": "de",
-            "kind": "context_command",
-            "query": "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c11-28",
-            "lang": "de",
-            "kind": "how_question",
-            "query": "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "time_convert"
-            ]
-          },
-          {
-            "id": "c11-37",
-            "lang": "es",
-            "kind": "context_command",
-            "query": "añade actualizar la documentación de inicio a las tareas compartidas",
-            "rank": 2,
-            "predicted": [
-              "doc_to_markdown",
-              "task_add",
-              "rag_delete_document"
-            ],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c11-38",
-            "lang": "es",
-            "kind": "how_question",
-            "query": "¿qué hora es en tokio si en varsovia son las nueve de la mañana?",
-            "rank": null,
-            "predicted": [
-              "cron_list",
-              "dojo_schedule_list",
-              "dojo_schedule_run_now"
-            ],
-            "expected": [
-              "time_convert"
-            ]
-          },
-          {
-            "id": "c11-41",
-            "lang": "fr",
-            "kind": "context_command",
-            "query": "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt",
-            "rank": 5,
-            "predicted": [
-              "git_diff",
-              "git_commit",
-              "git_log"
-            ],
-            "expected": [
-              "git_status"
-            ]
-          },
-          {
-            "id": "c11-44",
-            "lang": "fr",
-            "kind": "multi_sentence",
-            "query": "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré.",
-            "rank": 3,
-            "predicted": [
-              "test_failures",
-              "test_detect",
-              "test_run"
-            ],
-            "expected": [
-              "test_run"
-            ]
-          },
-          {
-            "id": "c11-48",
-            "lang": "fr",
-            "kind": "how_question",
-            "query": "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "time_convert"
-            ]
-          },
-          {
-            "id": "c11-52",
-            "lang": "uk",
-            "kind": "how_question_typo",
-            "query": "як подивитися, які тести провалилися під час останього запуску?",
-            "rank": 2,
-            "predicted": [
-              "test_run",
-              "test_failures",
-              "test_rerun_failed"
-            ],
-            "expected": [
-              "test_failures"
-            ]
-          },
-          {
-            "id": "c11-54",
-            "lang": "uk",
-            "kind": "multi_sentence",
-            "query": "Набір тестів знову впав. Запусти тести й дай структурований звіт.",
-            "rank": 3,
-            "predicted": [
-              "test_failures",
-              "test_detect",
-              "test_run"
-            ],
-            "expected": [
-              "test_run"
-            ]
-          },
-          {
-            "id": "c11-57",
-            "lang": "uk",
-            "kind": "context_command",
-            "query": "додай оновлення документації до спільних завдань",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "task_add"
-            ]
-          },
-          {
-            "id": "c11-58",
-            "lang": "uk",
-            "kind": "how_question",
-            "query": "котра година в токіо, якщо у варшаві дев'ята ранку?",
-            "rank": null,
-            "predicted": [],
-            "expected": [
-              "time_convert"
-            ]
-          },
-          {
-            "id": "c11-61",
-            "lang": "en",
-            "kind": "out_of_scope_consumer",
-            "query": "what is the weather in Paris tomorrow morning",
-            "rank": null,
-            "predicted": [
-              "cron_list",
-              "dojo_schedule_list",
-              "cron_create"
-            ],
-            "expected": [],
-            "note": "confident match returned for an out-of-scope request"
-          }
-        ],
+        "noToolCorrect": 10,
+        "avgSearchTokens": 218,
+        "maxSearchTokens": 326,
+        "misses": [],
         "byKind": {
           "multi_sentence_typo": {
             "total": 1,
-            "top1": 0,
-            "top3": 0,
-            "mrr": 0
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "how_question": {
             "total": 11,
-            "top1": 0.5455,
-            "top3": 0.5455,
-            "mrr": 0.5455
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "context_command": {
             "total": 10,
-            "top1": 0.5,
-            "top3": 0.7,
-            "mrr": 0.62
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "multi_sentence": {
             "total": 6,
-            "top1": 0.6667,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.7778
+            "mrr": 1
           },
           "single_action": {
             "total": 15,
-            "top1": 0.9333,
-            "top3": 0.9333,
-            "mrr": 0.9333
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "single_action_typo": {
             "total": 12,
@@ -11325,21 +11083,21 @@
           },
           "context_command_typo": {
             "total": 4,
-            "top1": 0.5,
-            "top3": 0.5,
-            "mrr": 0.5
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "how_question_typo": {
             "total": 1,
-            "top1": 0,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.5
+            "mrr": 1
           },
           "out_of_scope_consumer": {
             "total": 6,
-            "top1": 0.8333,
-            "top3": 0.8333,
-            "mrr": 0.8333
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "out_of_catalog": {
             "total": 4,
@@ -11351,89 +11109,89 @@
         "byLang": {
           "en": {
             "total": 12,
-            "top1": 0.75,
-            "top3": 0.8333,
-            "mrr": 0.7917
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "pl": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 0.8333,
-            "mrr": 0.8333
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "de": {
             "total": 12,
-            "top1": 0.6667,
-            "top3": 0.6667,
-            "mrr": 0.6667
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "es": {
             "total": 12,
-            "top1": 0.8333,
-            "top3": 0.9167,
-            "mrr": 0.875
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "fr": {
             "total": 11,
-            "top1": 0.7273,
-            "top3": 0.8182,
-            "mrr": 0.7758
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "uk": {
             "total": 11,
-            "top1": 0.6364,
-            "top3": 0.8182,
-            "mrr": 0.7121
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           }
         },
         "byTag": {
           "measurement": {
             "total": 70,
-            "top1": 0.7429,
-            "top3": 0.8143,
-            "mrr": 0.7767
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "r77": {
             "total": 70,
-            "top1": 0.7429,
-            "top3": 0.8143,
-            "mrr": 0.7767
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "work": {
             "total": 54,
-            "top1": 0.7778,
-            "top3": 0.8704,
-            "mrr": 0.8216
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "typo": {
             "total": 18,
-            "top1": 0.7778,
-            "top3": 0.8333,
-            "mrr": 0.8056
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "multi_sentence": {
             "total": 7,
-            "top1": 0.7143,
+            "top1": 1,
             "top3": 1,
-            "mrr": 0.8095
+            "mrr": 1
           },
           "life": {
             "total": 6,
-            "top1": 0.1667,
-            "top3": 0.1667,
-            "mrr": 0.1667
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "consumer": {
             "total": 6,
-            "top1": 0.8333,
-            "top3": 0.8333,
-            "mrr": 0.8333
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "weather": {
             "total": 1,
-            "top1": 0,
-            "top3": 0,
-            "mrr": 0
+            "top1": 1,
+            "top3": 1,
+            "mrr": 1
           },
           "travel": {
             "total": 1,

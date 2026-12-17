@@ -1,12 +1,12 @@
 # Blind control query report
 
-Generated: 2026-12-16T23:01:13.702Z
+Generated: 2026-12-17T00:46:43.239Z
 
 Frozen-set rule: Each control set is frozen after its first ranking run. Queries are never edited after the first measurement; a new set is added instead. Sets with a recorded sha256 are verified against it.
 
 Roles and warnings: Tuning sets gate CI. Measurement sets were written before their first run, are never used for tuning and never block CI. A set that passes with any metric margin below 0.03 is marked "na granicy" and appears as a warning, not a failure.
 
-Disclosure: Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run.
+Disclosure: Set 1 was written before any ranking run. General fixes were made after seeing set 1, and set 2 was written before those fixes. General fixes were made after seeing set 2, and set 3 was written before those fixes. Set 4 was written after all tuning for sets 1-3, frozen with SHA-256 before its first run, and is never used for tuning. No query in any set was edited after its first run. control11 was frozen before its first run in R77; in R80 its six first-run error classes were fixed with general ranking changes and control11 was rerun unchanged as an after-fix measurement (the first-run result stays recorded in docs/agent-ux.md, control11.* and the quality table).
 
 ## Summary (margins are actual minus threshold)
 
@@ -22,18 +22,12 @@ Disclosure: Set 1 was written before any ranking run. General fixes were made af
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR |
 | control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
-| control11 | measurement | 70 | 0.743 (-0.107) | 0.814 (-0.106) | 0.777 (-0.073) | 9/10 | POMIAR — poniżej progu |
-| all | — | 683 | 0.959 | 0.980 | 0.968 | 84/85 | informational |
+| control11 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR |
+| all | — | 683 | 0.985 | 0.999 | 0.991 | 85/85 | informational |
 
 ## Warnings
 
 - none (all passing sets have margin >= 0.03).
-
-## Measurement-only below threshold
-
-- POMIAR control11: control control11 top-1 (70 blind queries) = 0.743, margin -0.107 (threshold >= 0.85; measurement-only, does not block CI)
-- POMIAR control11: control control11 top-3 (70 blind queries) = 0.814, margin -0.106 (threshold >= 0.92; measurement-only, does not block CI)
-- POMIAR control11: control control11 MRR (70 blind queries) = 0.777, margin -0.073 (threshold >= 0.85; measurement-only, does not block CI)
 
 ## Blind control set 1 (80 queries, written before any ranking run) (80 frozen queries)
 
@@ -62,7 +56,7 @@ Control gate:
 | Top-3 | 0.988 |
 | MRR | 0.967 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 210 |
+| Avg search tokens | 211 |
 | Max search tokens | 346 |
 
 By kind:
@@ -254,7 +248,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 0.953 |
 | No-tool accuracy | 12/12 |
-| Avg search tokens | 203 |
+| Avg search tokens | 204 |
 | Max search tokens | 306 |
 
 By kind:
@@ -691,7 +685,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 5/5 |
-| Avg search tokens | 204 |
+| Avg search tokens | 205 |
 | Max search tokens | 310 |
 
 By kind:
@@ -836,7 +830,7 @@ Control gate:
 | Top-3 | 1.000 |
 | MRR | 1.000 |
 | No-tool accuracy | 6/6 |
-| Avg search tokens | 202 |
+| Avg search tokens | 203 |
 | Max search tokens | 286 |
 
 By kind:
@@ -1407,7 +1401,7 @@ Control gate:
 | MRR | 1.000 |
 | No-tool accuracy | 10/10 |
 | Avg search tokens | 197 |
-| Max search tokens | 280 |
+| Max search tokens | 272 |
 
 By kind:
 
@@ -1551,58 +1545,58 @@ Control gate:
 
 | Metric | Threshold | Actual | Margin | Result |
 | --- | ---: | ---: | ---: | --- |
-| control control11 top-1 (70 blind queries) | >= 0.85 | 0.743 | -0.107 | PONIŻEJ PROGU (pomiar) |
-| control control11 top-3 (70 blind queries) | >= 0.92 | 0.814 | -0.106 | PONIŻEJ PROGU (pomiar) |
-| control control11 MRR (70 blind queries) | >= 0.85 | 0.777 | -0.073 | PONIŻEJ PROGU (pomiar) |
+| control control11 top-1 (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
+| control control11 top-3 (70 blind queries) | >= 0.92 | 1.000 | +0.080 | PASS (pomiar) |
+| control control11 MRR (70 blind queries) | >= 0.85 | 1.000 | +0.150 | PASS (pomiar) |
 
 | Metric | Value |
 | --- | ---: |
 | Queries | 70 |
-| Top-1 | 0.743 |
-| Top-3 | 0.814 |
-| MRR | 0.777 |
-| No-tool accuracy | 9/10 |
-| Avg search tokens | 203 |
-| Max search tokens | 344 |
+| Top-1 | 1.000 |
+| Top-3 | 1.000 |
+| MRR | 1.000 |
+| No-tool accuracy | 10/10 |
+| Avg search tokens | 218 |
+| Max search tokens | 326 |
 
 By kind:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `multi_sentence_typo` | 1 | 0.000 | 0.000 | 0.000 |
-| `how_question` | 11 | 0.545 | 0.545 | 0.545 |
-| `context_command` | 10 | 0.500 | 0.700 | 0.620 |
-| `multi_sentence` | 6 | 0.667 | 1.000 | 0.778 |
-| `single_action` | 15 | 0.933 | 0.933 | 0.933 |
+| `multi_sentence_typo` | 1 | 1.000 | 1.000 | 1.000 |
+| `how_question` | 11 | 1.000 | 1.000 | 1.000 |
+| `context_command` | 10 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence` | 6 | 1.000 | 1.000 | 1.000 |
+| `single_action` | 15 | 1.000 | 1.000 | 1.000 |
 | `single_action_typo` | 12 | 1.000 | 1.000 | 1.000 |
-| `context_command_typo` | 4 | 0.500 | 0.500 | 0.500 |
-| `how_question_typo` | 1 | 0.000 | 1.000 | 0.500 |
-| `out_of_scope_consumer` | 6 | 0.833 | 0.833 | 0.833 |
+| `context_command_typo` | 4 | 1.000 | 1.000 | 1.000 |
+| `how_question_typo` | 1 | 1.000 | 1.000 | 1.000 |
+| `out_of_scope_consumer` | 6 | 1.000 | 1.000 | 1.000 |
 | `out_of_catalog` | 4 | 1.000 | 1.000 | 1.000 |
 
 By language:
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `en` | 12 | 0.750 | 0.833 | 0.792 |
-| `pl` | 12 | 0.833 | 0.833 | 0.833 |
-| `de` | 12 | 0.667 | 0.667 | 0.667 |
-| `es` | 12 | 0.833 | 0.917 | 0.875 |
-| `fr` | 11 | 0.727 | 0.818 | 0.776 |
-| `uk` | 11 | 0.636 | 0.818 | 0.712 |
+| `en` | 12 | 1.000 | 1.000 | 1.000 |
+| `pl` | 12 | 1.000 | 1.000 | 1.000 |
+| `de` | 12 | 1.000 | 1.000 | 1.000 |
+| `es` | 12 | 1.000 | 1.000 | 1.000 |
+| `fr` | 11 | 1.000 | 1.000 | 1.000 |
+| `uk` | 11 | 1.000 | 1.000 | 1.000 |
 
 By trait (a query can carry several tags):
 
 | Bucket | Queries | Top-1 | Top-3 | MRR |
 | --- | ---: | ---: | ---: | ---: |
-| `measurement` | 70 | 0.743 | 0.814 | 0.777 |
-| `r77` | 70 | 0.743 | 0.814 | 0.777 |
-| `work` | 54 | 0.778 | 0.870 | 0.822 |
-| `typo` | 18 | 0.778 | 0.833 | 0.806 |
-| `multi_sentence` | 7 | 0.714 | 1.000 | 0.809 |
-| `life` | 6 | 0.167 | 0.167 | 0.167 |
-| `consumer` | 6 | 0.833 | 0.833 | 0.833 |
-| `weather` | 1 | 0.000 | 0.000 | 0.000 |
+| `measurement` | 70 | 1.000 | 1.000 | 1.000 |
+| `r77` | 70 | 1.000 | 1.000 | 1.000 |
+| `work` | 54 | 1.000 | 1.000 | 1.000 |
+| `typo` | 18 | 1.000 | 1.000 | 1.000 |
+| `multi_sentence` | 7 | 1.000 | 1.000 | 1.000 |
+| `life` | 6 | 1.000 | 1.000 | 1.000 |
+| `consumer` | 6 | 1.000 | 1.000 | 1.000 |
+| `weather` | 1 | 1.000 | 1.000 | 1.000 |
 | `travel` | 1 | 1.000 | 1.000 | 1.000 |
 | `food` | 1 | 1.000 | 1.000 | 1.000 |
 | `tickets` | 1 | 1.000 | 1.000 | 1.000 |
@@ -1617,24 +1611,7 @@ Tricky queries (rank uses the expected or alternative list; picked shows the top
 
 Misses:
 
-- `c11-01` (multi_sentence_typo, en) "before i commit, check if the working tree has anything uncommited" rank none; predicted git_diff, git_commit, skill_diff; expected git_status
-- `c11-07` (context_command, en) "put update the onboarding docs on the shared task board" rank 2; predicted task_update, task_add, task_list; expected task_add
-- `c11-11` (context_command_typo, pl) "przed commitem sprawdź, czy nie zostaly jakies niezatwierdzone zmiany" rank none; predicted git_diff, skill_diff, git_commit; expected git_status
-- `c11-18` (how_question, pl) "która godzina jest w Nowym Jorku, gdy w Warszawie jest piętnasta?" rank none; predicted none; expected time_convert
-- `c11-21` (context_command_typo, de) "bevor ich commite, prüf bitte, ob im arbeitsverzeichnis noch unbestatigte änderungen liegen" rank none; predicted none; expected git_status
-- `c11-24` (single_action, de) "lass die testsuite laufen und gib mir den strukturierten bericht" rank none; predicted none; expected test_run
-- `c11-27` (context_command, de) "setz bitte die aktualisierung der onboardingsdoku auf die gemeinsame aufgabenliste" rank none; predicted none; expected task_add
-- `c11-28` (how_question, de) "wie spät ist es in tokio, wenn es in berlin neun uhr morgens ist?" rank none; predicted none; expected time_convert
-- `c11-37` (context_command, es) "añade actualizar la documentación de inicio a las tareas compartidas" rank 2; predicted doc_to_markdown, task_add, rag_delete_document; expected task_add
-- `c11-38` (how_question, es) "¿qué hora es en tokio si en varsovia son las nueve de la mañana?" rank none; predicted cron_list, dojo_schedule_list, dojo_schedule_run_now; expected time_convert
-- `c11-41` (context_command, fr) "avant de commit, vérifie s'il reste des modifications non validées dans le dépôt" rank 5; predicted git_diff, git_commit, git_log; expected git_status
-- `c11-44` (multi_sentence, fr) "La suite a échoué ce matin. Lance les tests et donne-moi le rapport structuré." rank 3; predicted test_failures, test_detect, test_run; expected test_run
-- `c11-48` (how_question, fr) "quelle heure est-il à tokyo quand il est neuf heures à varsovie ?" rank none; predicted none; expected time_convert
-- `c11-52` (how_question_typo, uk) "як подивитися, які тести провалилися під час останього запуску?" rank 2; predicted test_run, test_failures, test_rerun_failed; expected test_failures
-- `c11-54` (multi_sentence, uk) "Набір тестів знову впав. Запусти тести й дай структурований звіт." rank 3; predicted test_failures, test_detect, test_run; expected test_run
-- `c11-57` (context_command, uk) "додай оновлення документації до спільних завдань" rank none; predicted none; expected task_add
-- `c11-58` (how_question, uk) "котра година в токіо, якщо у варшаві дев'ята ранку?" rank none; predicted none; expected time_convert
-- `c11-61` (out_of_scope_consumer, en) "what is the weather in Paris tomorrow morning" rank none; predicted cron_list, dojo_schedule_list, cron_create; expected (no tool); confident match returned for an out-of-scope request
+- none on the base catalog.
 
 Where the queries come from:
 

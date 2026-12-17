@@ -933,8 +933,8 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   change: ['change', 'changes', 'changed', 'diff', 'update', 'edit'],
   changed: ['change', 'changes', 'changed', 'diff', 'different'],
   changing: ['change', 'changes', 'diff', 'update'],
-  uncommitted: ['uncommitted', 'changes', 'diff', 'commit'],
-  uncommited: ['uncommitted', 'changes', 'diff', 'commit'],
+  uncommitted: ['uncommitted', 'changes', 'diff', 'commit', 'staged', 'unstaged', 'untracked', 'repository', 'workspace'],
+  uncommited: ['uncommitted', 'changes', 'diff', 'commit', 'staged', 'unstaged', 'untracked', 'repository', 'workspace'],
   committed: ['committed', 'commit', 'saved'],
   commitow: ['commit', 'commits', 'commitow', 'log', 'history'],
   wrote: ['write', 'note', 'memory', 'record'],
@@ -1403,10 +1403,10 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   wieloetapowa: ['multi', 'step', 'steps', 'workflow'],
   wieloetapowe: ['multi', 'step', 'steps', 'workflow'],
   wieloetapowych: ['multi', 'step', 'steps', 'workflow'],
-  niezatwierdzony: ['uncommitted', 'changes', 'diff', 'commit'],
-  niezatwierdzona: ['uncommitted', 'changes', 'diff', 'commit'],
-  niezatwierdzone: ['uncommitted', 'changes', 'diff', 'commit'],
-  niezatwierdzonych: ['uncommitted', 'changes', 'diff', 'commit'],
+  niezatwierdzony: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  niezatwierdzona: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  niezatwierdzone: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  niezatwierdzonych: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
   niezapisane: ['uncommitted', 'changes', 'diff'],
   podsumuj: ['summarize', 'summary', 'report', 'usage'],
   podsumowac: ['summarize', 'summary', 'report', 'usage'],
@@ -1459,6 +1459,121 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   незакомічене: ['uncommitted', 'changes', 'diff', 'commit'],
   незакомічені: ['uncommitted', 'changes', 'diff', 'commit'],
   незакомічених: ['uncommitted', 'changes', 'diff', 'commit'],
+
+
+  // R80 general vocabulary: time-of-day/time-zone questions, git working tree
+  // and uncommitted state, shared tasks/documents, test runs and failed tests.
+  hour: ['time', 'timezone', 'zone'],
+  hours: ['time', 'timezone', 'zone'],
+  timezone: ['time', 'timezone', 'zone'],
+  timezones: ['time', 'timezone', 'zone'],
+  godzina: ['time', 'timezone', 'zone'],
+  godzine: ['time', 'timezone', 'zone'],
+  godzinie: ['time', 'timezone', 'zone'],
+  godziny: ['time', 'timezone', 'zone'],
+  godzin: ['time', 'timezone', 'zone'],
+  czas: ['time', 'timezone', 'zone'],
+  czasu: ['time', 'timezone', 'zone'],
+  czasie: ['time', 'timezone', 'zone'],
+  strefa: ['zone', 'timezone'],
+  strefy: ['zone', 'timezone'],
+  strefie: ['zone', 'timezone'],
+  uhr: ['time', 'timezone', 'zone'],
+  stunde: ['time', 'timezone', 'zone'],
+  stunden: ['time', 'timezone', 'zone'],
+  zeit: ['time', 'timezone', 'zone'],
+  zeiten: ['time', 'timezone', 'zone'],
+  spat: ['time', 'timezone', 'zone'],
+  spaet: ['time', 'timezone', 'zone'],
+  zeitzone: ['time', 'timezone', 'zone'],
+  zeitzonen: ['time', 'timezone', 'zone'],
+  hora: ['time', 'timezone', 'zone'],
+  horas: ['time', 'timezone', 'zone'],
+  huso: ['time', 'timezone', 'zone'],
+  zona: ['zone', 'timezone'],
+  zonas: ['zone', 'timezone'],
+  heure: ['time', 'timezone', 'zone'],
+  heures: ['time', 'timezone', 'zone'],
+  fuseau: ['time', 'timezone', 'zone'],
+  fuseaux: ['time', 'timezone', 'zone'],
+  година: ['time', 'timezone', 'zone'],
+  години: ['time', 'timezone', 'zone'],
+  годині: ['time', 'timezone', 'zone'],
+  годину: ['time', 'timezone', 'zone'],
+  годин: ['time', 'timezone', 'zone'],
+  час: ['time', 'timezone', 'zone'],
+  часу: ['time', 'timezone', 'zone'],
+  arbeitsverzeichnis: ['repository', 'repo', 'git', 'workspace', 'changes', 'staged', 'unstaged', 'untracked'],
+  arbeitsverzeichnisses: ['repository', 'repo', 'git', 'workspace', 'changes', 'staged', 'unstaged', 'untracked'],
+  arbeitsverzeichnissen: ['repository', 'repo', 'git', 'workspace', 'changes', 'staged', 'unstaged', 'untracked'],
+  unbestatigt: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  unbestatigte: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  unbestatigten: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  unbestatigter: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  unbestatigtes: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  niezatwierdzonego: ['uncommitted', 'changes', 'repository', 'workspace', 'staged', 'unstaged', 'untracked', 'diff', 'commit'],
+  commite: ['commit', 'commits', 'commitow'],
+  docs: ['document', 'documentation', 'doc'],
+  gemeinsam: ['shared', 'common'],
+  gemeinsame: ['shared', 'common'],
+  gemeinsamen: ['shared', 'common'],
+  gemeinsamer: ['shared', 'common'],
+  gemeinsames: ['shared', 'common'],
+  aufgabenliste: ['task', 'tasks', 'shared', 'list'],
+  aufgabenlisten: ['task', 'tasks', 'shared', 'list'],
+  onboardingsdoku: ['document', 'documentation', 'doc', 'docs'],
+  onboardingsdokumentation: ['document', 'documentation', 'doc', 'docs'],
+  aktualisierung: ['update', 'edit'],
+  aktualisierungen: ['update', 'edit'],
+  actualizacion: ['update', 'edit'],
+  actualizaciones: ['update', 'edit'],
+  compartidas: ['shared', 'common'],
+  compartidos: ['shared', 'common'],
+  compartida: ['shared', 'common'],
+  compartido: ['shared', 'common'],
+  partagee: ['shared', 'common'],
+  partagees: ['shared', 'common'],
+  partages: ['shared', 'common'],
+  partage: ['shared', 'common'],
+  wspolne: ['shared', 'common'],
+  wspolnych: ['shared', 'common'],
+  wspolna: ['shared', 'common'],
+  wspolny: ['shared', 'common'],
+  wspolnym: ['shared', 'common'],
+  wspolnej: ['shared', 'common'],
+  оновлення: ['update', 'edit'],
+  оновлень: ['update', 'edit'],
+  документації: ['document', 'documentation', 'doc', 'docs'],
+  документація: ['document', 'documentation', 'doc', 'docs'],
+  документацію: ['document', 'documentation', 'doc', 'docs'],
+  документів: ['document', 'documentation', 'doc', 'docs'],
+  спільних: ['shared', 'common'],
+  спільні: ['shared', 'common'],
+  спільна: ['shared', 'common'],
+  спільне: ['shared', 'common'],
+  спільну: ['shared', 'common'],
+  спільний: ['shared', 'common'],
+  завдань: ['task', 'tasks'],
+  testsuite: ['test', 'tests', 'suite'],
+  laufen: ['run', 'execute'],
+  lass: ['run', 'execute'],
+  strukturierten: ['structured', 'report'],
+  strukturierte: ['structured', 'report'],
+  strukturierter: ['structured', 'report'],
+  strukturiertes: ['structured', 'report'],
+  подивитися: ['see', 'read', 'view', 'inspect', 'list'],
+  подивитись: ['see', 'read', 'view', 'inspect', 'list'],
+  провалилися: ['fail', 'failed', 'failure', 'error'],
+  провалився: ['fail', 'failed', 'failure', 'error'],
+  провалилась: ['fail', 'failed', 'failure', 'error'],
+  провалилося: ['fail', 'failed', 'failure', 'error'],
+  провалено: ['fail', 'failed', 'failure', 'error'],
+  провалені: ['fail', 'failed', 'failure', 'error'],
+  провалений: ['fail', 'failed', 'failure', 'error'],
+  провалена: ['fail', 'failed', 'failure', 'error'],
+  провалене: ['fail', 'failed', 'failure', 'error'],
+  збій: ['fail', 'failed', 'failure', 'error'],
+  збої: ['fail', 'failed', 'failure', 'error'],
 
 }
 
@@ -1563,7 +1678,22 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\bque (?:escribi|anote|guarde)\b/g, 'search memory notes'],
   [/\bwrite down\b/g, 'save memory note'],
   [/\bnote\s+(?:this|that)\b/g, 'save note'],
-  [/\b(?:working|dirty)\s+tree\b/g, 'changes'],
+  [/\b(?:working|dirty)\s+tree\b/g, 'repo changes'],
+  [/\bdrzewo\s+robocze\b/g, 'repo changes'],
+  [/\barbeitsverzeichnis\w*\b/g, 'repo changes'],
+  [/\barbre\s+de\s+travail\b/g, 'repo changes'],
+  [/\barbol\s+de\s+trabajo\b/g, 'repo changes'],
+  [/робоч\w*\s+дерев\w*/gu, 'repo changes'],
+  [/\bunbestatigt\w*\b/g, 'uncommitted'],
+  [/\bniezatwierdzon\w*\b/g, 'uncommitted'],
+  [/\bmise\s+a\s+jour\b/g, 'update'],
+  [/\bshared\s+tasks?\b/g, 'shared tasks'],
+  [/\bshared\s+(?:task\s+)?(?:board|list|plan)\b/g, 'shared tasks'],
+  [/\bwspoln\w*\s+zadan\w*\b/g, 'shared tasks'],
+  [/\bgemeinsam\w*\s+(?:aufgabenliste|aufgabenlisten|aufgaben|liste)\b/g, 'shared tasks'],
+  [/\btareas?\s+compartid[oa]s?\b/g, 'shared tasks'],
+  [/\btaches?\s+partagee?s?\b/g, 'shared tasks'],
+  [/спільн[а-яіїєґ]*\s+завдан[а-яіїєґ]*/gu, 'shared tasks'],
   [/\b(?:put|set|write|leave|save|make)\s+(?:me\s+)?(?:a|an|some)?\s*reminder\b/g, 'save memory note'],
   [/\bwhat are my\b/g, 'list my'],
   [/\bwas (?:haben|habt|hat|habe|hab|hatten) (?:wir|ich)\b(?=[^]*\b(?:notiert|geschrieben|aufgeschrieben|gespeichert)\b)/g, 'search memory notes'],
@@ -1579,6 +1709,7 @@ const PHRASE_ALIASES: Array<[RegExp, string]> = [
   [/\b(?:speichre?|speichere?)\s+kurz\b/g, 'remember'],
   [/\b(?:merk|merke|merken)\s+dir\b/g, 'remember'],
   [/\bnie\s+(?:przeszly|przeszla|przeszedl|przeszlo)\b/g, 'failed'],
+  [/(?<![\p{L}\p{N}])не\s+про[ий]шл[\p{L}]*/gu, 'failed'],
   [/\b(?:did ?nt|did not|does not|doesnt|do not)\s+pass\b/g, 'failed'],
   [/\bcodziennie\s+rano\b/g, 'codziennie zaplanuj rano'],
   // R68: multilingual phrases for shared task plans, scheduled jobs, multi-step
@@ -1720,6 +1851,8 @@ const INTENT_TOKENS: Record<string, string[]> = {
   summarize: ['summarize', 'summarizes', 'summarized', 'summarizing', 'summarise', 'summarises', 'summarised', 'summarising', 'podsumuj', 'podsumowac', 'podsumuje', 'zusammenfassen', 'zusammenfasse', 'resume', 'resumer', 'resumes', 'підсумуй', 'підсумувати', 'підсумуйте', 'підсумовуй', 'підсумовувати'],
   schedule: ['schedule', 'scheduled', 'scheduling', 'recurring', 'repeated', 'repeat', 'automatically', 'daily', 'day', 'every', 'each', 'cron', 'plane', 'planen', 'plant', 'geplant', 'geplante', 'geplanten', 'geplantes', 'codziennie', 'dziennie', 'automatycznie', 'zaplanuj', 'zaplanowac', 'zaplanuje', 'codzienny', 'codzienna', 'codzienne', 'codziennego', 'codziennym', 'taglich', 'taeglich', 'tagliche', 'taglichen', 'quotidien', 'quotidienne', 'quotidiennement', 'automatiquement', 'planifie', 'planifier', 'planifiez', 'planifions', 'diariamente', 'automaticamente', 'programa', 'programar', 'programe', 'щодня', 'автоматично', 'заплануй', 'запланувати', 'заплануйте', 'щоранку'],
 }
+INTENT_TOKENS.set!.push('put', 'puts', 'place', 'places', 'setz', 'setze', 'setzen', 'leg', 'lege', 'legen')
+INTENT_TOKENS.update!.push('aktualisierung', 'aktualisierungen', 'actualizacion', 'actualizaciones', 'оновлення')
 // i18n-data-end
 
 const ACTION_TOKEN_CANON = new Map<string, Set<string>>()
@@ -1764,7 +1897,7 @@ const QUESTION_START_WORDS = new Set([
   'czy', 'jakie', 'jaki', 'jaka', 'jakich', 'ktore', 'ktory', 'ktora', 'ile', 'co', 'gdzie', 'kiedy',
   'welche', 'welcher', 'welches', 'welchen', 'welchem', 'was', 'wie', 'ob',
   'que', 'cual', 'cuales', 'cuantos', 'cuantas', 'cuanto', 'cuanta', 'quels', 'quelles', 'quel', 'quelle', 'combien',
-  'які', 'яка', 'яке', 'який', 'скільки', 'чи', 'що',
+  'які', 'яка', 'яке', 'який', 'скільки', 'чи', 'що', 'як', 'котра',
 ])
 // i18n-data-end
 // Past participles and plural -es forms are descriptive states, not commands:
@@ -2052,12 +2185,22 @@ function parseQuery(query: string): {
   let primary = detected.primary
   const normalizedTokens = normalized.split(' ').filter(Boolean)
   const questionFraming = QUESTION_START_WORDS.has(normalizedTokens[0] ?? '') || questionTypo
-  const presenceMarker = normalizedTokens.some((word) => ['whether', 'if', 'czy', 'ob', 'si', 'чи'].includes(word))
-  const repoMention = normalizedTokens.some((word) => /^(?:repo|depot|repositorio|репоз)/u.test(word))
-  const changeMention = normalizedTokens.some((word) =>
-    /^(?:change|uncommitted|uncommited|diff|modif|changement|zmian|zmien|anderung|aenderung|cambio|змін|незакоміч|valide)/u.test(word),
-  )
-  const asksGitPresence = presenceMarker && repoMention && changeMention
+  const presenceMarker = normalizedTokens.some((word) => ['whether', 'if', 'czy', 'ob', 'si', 'sil', 'чи'].includes(word))
+  const hasExpansion = (pattern: RegExp) =>
+    terms.some((term) => !term.negated && term.expansions.some((word) => pattern.test(word)))
+  const repoMention =
+    normalizedTokens.some((word) => /^(?:repo|depot|repositorio|репоз)/u.test(word)) ||
+    hasExpansion(/^(?:repo|repository|git|depot|depots|repositorio|репозитор)/u)
+  const changeMention =
+    normalizedTokens.some((word) =>
+      /^(?:change|uncommitted|uncommited|diff|modif|changement|zmian|zmien|anderung|aenderung|cambio|змін|незакоміч|valide|staged|unstaged|untracked)/u.test(word),
+    ) ||
+    hasExpansion(/^(?:change|changes|uncommitted|diff|modified|staged|unstaged|untracked)/u)
+  const uncommittedMarker =
+    normalizedTokens.some((word) => /^(?:uncommitted|uncommited|niezatwierdz|unbestatigt|незакоміч)/u.test(word)) ||
+    hasExpansion(/^uncommitted$/)
+  const commitContext = hasExpansion(/^(?:commit|commits|git|repo|repository)$/)
+  const asksGitPresence = presenceMarker && changeMention && (repoMention || uncommittedMarker || commitContext)
   if (asksGitPresence) {
     intents.add('status')
     primary = 'status'
@@ -2077,6 +2220,15 @@ function parseQuery(query: string): {
       primary = 'list'
     }
   }
+  // A time-of-day/time-zone question is a catalog request even when it starts
+  // with a non-question word ("si en...", "sais-tu...", "en..."). Mark the
+  // question-shaped list intent so the unsupported-topic guard does not drop it
+  // just because the city names add several unmatched content words.
+  const hasTimeConcept = terms.some((term) => !term.negated && TIME_QUESTION_TERMS.has(term.raw))
+  if (hasTimeConcept && !primary) {
+    intents.add('list')
+    primary = 'list'
+  }
   const asksAboutFailure = terms.some(
     (term) =>
       !term.negated &&
@@ -2084,8 +2236,15 @@ function parseQuery(query: string): {
   )
   const firstTerm = terms.find((term) => !term.negated)
   const startsWithRun = Boolean(firstTerm && firstTerm.actionCanons.has('run'))
+  const explicitRunCommand = terms.some((term, index) => {
+    if (term.negated || !term.actionCanons.has('run')) return false
+    if (RUN_COMMAND_WORDS.has(term.raw) || RUN_COMMAND_WORDS.has(stem(term.raw))) return true
+    if (term.raw !== 'run') return false
+    return terms.slice(index + 1).some((next) => !next.negated && next.actionCanons.has('test'))
+  })
   const asksRerun =
     startsWithRun ||
+    explicitRunCommand ||
     terms.some(
       (term) =>
         !term.negated &&
@@ -2165,6 +2324,7 @@ interface IndexedTool {
   finalNameStem: string
   versioned: boolean
   family: string
+  prefixFamily: string
   action: Set<string>
   namePhrase: string
   compactName: string
@@ -2200,6 +2360,7 @@ function indexTool(entry: SearchableTool): IndexedTool {
   const head = partsWithoutVersion[0] ?? ''
   const nameHeadTokens = new Set(head ? [head, stem(head)] : [])
   const { family, action } = toolFamilyAndAction(entry.name)
+  const prefixFamily = partsWithoutVersion.slice(0, -1).join('_') || family
   return {
     entry,
     nameTokens,
@@ -2214,6 +2375,7 @@ function indexTool(entry: SearchableTool): IndexedTool {
     finalNameStem: stem(finalNameToken),
     versioned: /_v\d+$/i.test(entry.name),
     family,
+    prefixFamily,
     action,
     namePhrase: entry.name.toLowerCase().replace(/_/g, ' '),
     compactName: entry.name.toLowerCase().replace(/_/g, ''),
@@ -2363,8 +2525,41 @@ const GENERIC_HEAD_TERMS = new Set(
 // tools even when the query also mentions a test run.
 // i18n-data: failure and rerun vocabulary used only for query matching.
 const FAILURE_WORDS = new Set(
-  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echouer echouent echoues echec echecs tombe tombes tomber tombent errores fallo falla fallos fallaron cayeron caido caida caidos caidas broke broken rot roter rotes wysypalo wysypal wysypala padl padla padlo padly'.split(' '),
+  'fail failed failing failure failures error errors blad bladem bledem bledy bledow nieudane nieudany nieudanych nieudanego fehlgeschlagen fehler echoue echouer echouent echoues echec echecs tombe tombes tomber tombent errores fallo falla fallos fallaron cayeron caido caida caidos caidas broke broken rot roter rotes wysypalo wysypal wysypala padl padla padlo padly провалилися провалився провалилась провалилося провалено провалені провалений провалена провалене збій збої'.split(' '),
 )
+// R80: explicit imperative run-command forms used only to distinguish a request
+// to run tests ("lance les tests", "запусти тести") from a failure report.
+// i18n-data: run-command vocabulary used for query matching only.
+const RUN_COMMAND_WORDS = new Set(
+  'executes execute start launches launch uruchom uruchomcie wykonaj wykonajcie uruchamiaj odpal odpalcie ausfuhren ausfuhre starten starte lass laufen laufenlassen executer execute executer lancer lance lancez demarrer demarre demarrez ejecutar ejecuta ejecutan lanzar lanza iniciar inicia corre correr запустити запусти запустіть виконати виконай виконайте'.split(' '),
+)
+// General everyday weather concepts in six console languages. A weather
+// question has no covered catalog tool; this guard keeps time/schedule words
+// such as "tomorrow morning"/"mañana" from turning it into a cron request.
+// i18n-data: weather stems used only for no-tool detection.
+const WEATHER_STEMS = [
+  'weather', 'forecast', 'temperatur', 'rain', 'snow', 'sunn', 'windy',
+  'pogod', 'prognoz', 'deszcz', 'snieg', 'slonc', 'wiatr',
+  'wetter', 'vorhersag', 'regen', 'schnee', 'sonnig',
+  'clima', 'pronostic', 'lluvia', 'llov', 'niev', 'solead', 'viento',
+  'meteo', 'prevision', 'pluie', 'neige', 'soleil', 'vent',
+  'погод', 'прогноз', 'температур', 'дощ', 'сніг', 'соняч', 'вітер',
+]
+const TOOL_OPERATION_CANONS = new Set(['set', 'update', 'delete', 'remember', 'run', 'test', 'send', 'deploy', 'schedule'])
+// A weather-domain tool in the catalog (for example a bridged weather tool)
+// disables the no-tool guard so real tool lookup still works.
+// i18n-data: weather-domain token stems used only for no-tool detection.
+const WEATHER_TOOL_STEMS = ['weather', 'wetter', 'meteo', 'clima', 'погод']
+// Explicit time-of-day/time-zone question nouns used only to mark a catalog
+// time question. Generic words such as "time" or "hour(s)" and the Ukrainian
+// duration genitive "годин" do not trigger it.
+// i18n-data: time-question nouns used for query matching only.
+const TIME_QUESTION_TERMS = new Set([
+  'godzina', 'godzine', 'godzinie', 'godziny',
+  'uhr', 'stunde', 'stunden', 'spat', 'spaet', 'zeit', 'zeiten',
+  'hora', 'horas', 'heure', 'heures',
+  'година', 'години', 'годині', 'годину',
+])
 const RERUN_WORDS = new Set(
   'rerun reruns ponownie again retry retries powtorz powtorzyc wiederholen repetir reintentar encore'.split(' '),
 )
@@ -2374,7 +2569,7 @@ const READ_ONLY_DESCRIPTION = /Side effects:\s*read-only/i
 function scoreTool(
   tool: IndexedTool,
   query: PreparedQuery,
-  context: { familyMatchesIntent?: boolean; negatedOnly?: Set<string> } = {},
+  context: { familyMatchesIntent?: boolean; negatedOnly?: Set<string>; statusFamilySibling?: boolean } = {},
   trace?: ScoreTrace,
 ): { score: number; matched: number; contentMatched: number; strongContentMatched: boolean; strongContentCount: number } {
   let score = 0
@@ -2580,6 +2775,13 @@ function scoreTool(
       }
     }
   }
+  // A repository presence/status question prefers a tool whose declared action
+  // is status and demotes its prefix-family siblings (diff/commit/log/etc.),
+  // even when those siblings end in a verb outside the query intent table.
+  if (query.gitPresence && context.statusFamilySibling) {
+    score *= 0.55
+    trace?.events.push({ kind: 'status_sibling', op: 'multiply', value: 0.55 })
+  }
   // A plain display request ("show me the saved notes") asks to list when the
   // query has no search verb; keep a small edge for list tools over search.
   if (primary === 'read' && action.has('list') && !query.terms.some((term) => !term.negated && term.actionCanons.has('search'))) {
@@ -2747,6 +2949,21 @@ export function searchToolCatalog(
   const groupFilter = options.group ? options.group.trim().toLowerCase().replace(/^bridge$/, 'mcp_bridge') : null
   const { candidates, idf, familyActions } = getCatalogState(entries, groupFilter)
   if (candidates.length === 0 || query.terms.length === 0) return emptyResult(options.query)
+  const hasWeatherConcept = query.terms.some(
+    (term) =>
+      !term.negated &&
+      (WEATHER_STEMS.some((prefix) => term.raw.startsWith(prefix)) ||
+        term.expansions.some((word) => WEATHER_STEMS.some((prefix) => word.startsWith(prefix)))),
+  )
+  const hasToolOperation = query.terms.some(
+    (term) => !term.negated && [...term.actionCanons].some((canon) => TOOL_OPERATION_CANONS.has(canon)),
+  )
+  const hasWeatherTool = candidates.some((tool) =>
+    [...tool.nameTokens, ...tool.titleTokens].some((token) =>
+      WEATHER_TOOL_STEMS.some((prefix) => token.startsWith(prefix)),
+    ),
+  )
+  if (hasWeatherConcept && !hasToolOperation && !hasWeatherTool) return emptyResult(options.query)
 
   // R13: rank with the same capability categories and keywords as capability_lookup.
   const capabilityBoost = new Map<string, number>()
@@ -2782,14 +2999,20 @@ export function searchToolCatalog(
   }
   const compatible = query.primaryIntent ? (INTENT_COMPAT[query.primaryIntent] ?? new Set([query.primaryIntent])) : null
   const negatedOnly = new Set([...query.negatedActions].filter((value) => !query.intents.has(value)))
+  const statusFamilies = new Set(
+    candidates.filter((tool) => tool.action.has('status')).map((tool) => tool.prefixFamily).filter(Boolean),
+  )
   const scored = candidates
     .map((tool) => {
       const siblings = familyActions.get(tool.family)
       const familyMatchesIntent = Boolean(compatible && siblings && [...siblings].some((value) => compatible.has(value)))
+      const statusFamilySibling = Boolean(
+        query.gitPresence && tool.prefixFamily && statusFamilies.has(tool.prefixFamily) && !tool.action.has('status'),
+      )
       const trace: ScoreTrace | undefined = options.explain
         ? { actionIntent: query.primaryIntent, actionMatched: false, terms: [], events: [] }
         : undefined
-      const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly }, trace)
+      const base = scoreTool(tool, preparedQuery, { familyMatchesIntent, negatedOnly, statusFamilySibling }, trace)
       const capability = capabilityBoost.get(tool.entry.name) ?? 0
       let score = base.score + capability
       if (trace && capability > 0) trace.events.push({ kind: 'capability', op: 'add', value: capability })

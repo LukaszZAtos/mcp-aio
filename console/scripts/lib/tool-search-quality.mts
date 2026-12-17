@@ -56,6 +56,9 @@ function firstRunFromDocs(consoleRoot: string): Map<string, QualityMetrics> {
       /top-1 (\d+\.\d+).*?top-3 (\d+\.\d+).*?MRR (\d+\.\d+).*?no-tool (\d+)\/(\d+)/,
     )
     if (!match) continue
+    // Keep the first matching block for a set: it is the recorded first run,
+    // while later after-fix blocks must never replace the blind baseline.
+    if (result.has(id)) continue
     result.set(id, {
       top1: Number(match[1]),
       top3: Number(match[2]),

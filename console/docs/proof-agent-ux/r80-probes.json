@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "role": "probe",
+  "source": "scripts/agent-ux-r80-probes.json",
+  "sha256": "3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658",
+  "note": "R80 probes outside control11: 24 frozen probes in the same six error classes as the control11 first-run misses (time/time-zone questions, git working-tree/uncommitted presence, add-update-to-shared-tasks, explicit test run in a failure context, how to read failed tests, weather no-tool questions), across EN, PL, DE, ES, FR and UK. Written before the post-fix control11 rerun, never used to tune control11, not in controlSets and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "metrics": {
+    "total": 24,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 6,
+    "noToolCorrect": 6,
+    "avgSearchTokens": 226,
+    "maxSearchTokens": 326,
+    "misses": [],
+    "byKind": {
+      "time_question": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "task_add": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "test_run_context": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "how_failed_tests": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "weather_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 5,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "r80": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "time_question": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "git_presence": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "task_add": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "test_run_context": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "how_failed_tests": {
+        "total": 3,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "weather_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  }
+}

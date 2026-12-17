@@ -493,11 +493,11 @@ control10 are in `scripts/agent-ux-r68-probes.json` (SHA-256
 `controlSets` and do not gate CI; measured result: top-1 **1.000** (28/28), top-3
 **1.000**, MRR **1.000**, 0 misses (`docs/proof-agent-ux/r68-probes.{md,json}`).
 
-`control11` is an eighth **measurement-only set**: 70 outcome-described everyday work and life requests. Its authoring method differs from control4 (first-time-user prompts), control5 (workflow tickets), control6 (conversational chat), control7 (command-bar/search-log fragments), control8 (voice dictation), control9 (support-chat shorthand) and control10 (README/product-doc paraphrases): a user describes the result they want, without a tool name, in short contextual commands ("before I commit, check..."), "how..." questions, single-action requests and multi-sentence requests, set in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with file checksum `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` (also in `agent-ux-control11-queries.json.sha256` and config `sha256`) **before its first run**, then run once without tuning. First-run result: top-1 0.743 (52/70; below the shared 0.85), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses. All three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` (measurement-only, never blocks CI). No ranking change was made after that first run; the file and checksum were not edited and the 18 misses stay as diagnostic data. By language (top-1 / top-3 / MRR): EN 0.750 / 0.833 / 0.792 (12 queries), PL 0.833 / 0.833 / 0.833 (12), DE 0.667 / 0.667 / 0.667 (12), ES 0.833 / 0.917 / 0.875 (12), FR 0.727 / 0.818 / 0.776 (11), UK 0.636 / 0.818 / 0.712 (11).
+`control11` is an eighth **measurement-only set**: 70 outcome-described everyday work and life requests. Its authoring method differs from control4 (first-time-user prompts), control5 (workflow tickets), control6 (conversational chat), control7 (command-bar/search-log fragments), control8 (voice dictation), control9 (support-chat shorthand) and control10 (README/product-doc paraphrases): a user describes the result they want, without a tool name, in short contextual commands ("before I commit, check..."), "how..." questions, single-action requests and multi-sentence requests, set in daily project work (repository, tests, CI, dependencies, notes, tasks) and daily life (weather, time, travel, reminders). It has 60 task queries (10 each in EN, PL, DE, ES, FR and UK; 18 with a realistic typo or missing diacritics/apostrophes), 6 everyday consumer no-tool requests (one per language) and 4 out-of-catalog concept requests (EN, PL, DE, ES). It was frozen with file checksum `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` (also in `agent-ux-control11-queries.json.sha256` and config `sha256`) **before its first run**, then run once without tuning. First-run result: top-1 0.743 (52/70; below the shared 0.85), top-3 0.814, MRR 0.777, no-tool 9/10 (5/6 consumer and 4/4 out-of-catalog), 18 misses. All three shared thresholds are missed (margins -0.107 / -0.106 / -0.073), so the status is `POMIAR — poniżej progu` (measurement-only, never blocks CI). No ranking change was made after that first run in R77; the file and checksum were not edited and the 18 misses stay recorded as the first-run baseline. By language (first run, top-1 / top-3 / MRR): EN 0.750 / 0.833 / 0.792 (12 queries), PL 0.833 / 0.833 / 0.833 (12), DE 0.667 / 0.667 / 0.667 (12), ES 0.833 / 0.917 / 0.875 (12), FR 0.727 / 0.818 / 0.776 (11), UK 0.636 / 0.818 / 0.712 (11).
 
-### Control11 first-run error classes (18 misses, not fixed in R77)
+### Control11 first-run error classes (18 misses, diagnosed in R77, fixed generally in R80)
 
-The 18 top-1 misses of control11 are grouped for diagnosis only. No ranking change was made after the first run; all 18 stay as measured.
+The 18 top-1 misses of control11 are grouped for diagnosis. The first run stays recorded as the blind baseline; R80 fixed these classes with general ranking changes and reran the unchanged set as an after-fix measurement (below).
 
 | Error class | Misses | Query ids | Observed cause | Suggested future general direction (not implemented) |
 | --- | ---: | --- | --- | --- |
@@ -507,6 +507,22 @@ The 18 top-1 misses of control11 are grouped for diagnosis only. No ranking chan
 | Explicit test-run request in failure/detect context | 3 | c11-24, c11-44, c11-54 | "Run the tests and give the structured report" in DE/FR/UK is pulled to `test_failures`/`test_detect` by suite/failure/report context; DE wording has no matching run intent. | Separate explicit run-and-report wording from read-failures intent and cover multilingual run/report phrasing. |
 | "How do I see failed tests" question in Ukrainian | 1 | c11-52 | A how-question about reading last-run failures is ranked behind `test_run`; question framing gives list but the failure intent wording is not distinct enough. | General "how to see/read failures" question vocabulary and failure-reading intent. |
 | Weather no-tool false positive | 1 | c11-61 | "Weather in Paris tomorrow morning" has no tool domain; time/schedule words create a confident `cron_list` match. | Strengthen no-tool guard for pure everyday consumer questions whose only signal is a generic time word. |
+
+### Control11 after-fix R80 (`control11-after-fix`)
+
+In R80 the six first-run classes were fixed with general ranking changes only. No query in control11 was edited (file SHA-256 `d1729533f5b713e19bd5bfc5df96eb2cede9777f5d796484c4b06b6e48a15b05` unchanged), no rule targets a query id, exact query or tool name, thresholds stay `>= 0.85 / >= 0.92 / >= 0.85`, and the role stays `measurement` (non-blocking). The fixes:
+- **Time/time-zone questions:** general time-of-day and time-zone vocabulary in EN/PL/DE/ES/FR/UK plus time-question list framing for non-question starts (`si en...`, `sais-tu...`, `котра...`); schedule intent and `mañana`/morning scheduling still rank cron tools for real schedule requests.
+- **Git presence/status:** presence detection now accepts uncommitted/working-tree vocabulary without a repository word and French `s'il`; when a presence query has a status intent, the status tool is boosted (`x2.2`) and its repository prefix-family siblings (diff/commit/log) are demoted (`x0.55`).
+- **Add update to shared tasks:** shared-task phrases in all six languages, leading `put`/`setz`/add verbs set the add intent, and task content matches the shared-task phrase instead of losing to the noun `update` or a document tool.
+- **Run tests in failure context:** explicit imperative run-command vocabulary in DE/FR/ES/UK distinguishes "run the tests and give a report" from "last test run"; `test_run` wins over failure/detect tools.
+- **How to read failed tests:** Ukrainian failure vocabulary (`провалилися`, `не пройшли` normalized with Cyrillic `й`) and the read-only failure preference keep `test_failures` over `test_rerun_failed`/`test_run`.
+- **Weather no-tool:** a general weather-stem guard in six languages returns no tool when a weather question has no explicit tool operation, so time/schedule words (`tomorrow morning`, `mañana`) cannot turn it into `cron_list`.
+
+After-fix result (`control11-after-fix`): top-1 1.000 (70/70), top-3 1.000, MRR 1.000, no-tool 10/10 (6/6 consumer and 4/4 out-of-catalog), 0 misses; margins +0.150 / +0.080 / +0.150 against the unchanged thresholds; status `POMIAR` (all margins above the 0.03 near-boundary line; non-blocking). The first run 0.743 / 0.814 / 0.777, 9/10 no-tool and 18 misses stays recorded above and in `control11.*`; the after-fix value is a regression measurement, not unseen-user evidence.
+
+New probes outside control11 are in `scripts/agent-ux-r80-probes.json` (24 probes across the same six classes and six languages, SHA-256 `3645bb7eda306c1883459512ec93b07b190d44ea949483ba8441eb50b77cd658`, not in `controlSets`, never blocking). The first probe run was 21/24 and exposed two general gaps (time-question framing for non-question starts and Ukrainian negation in failed-test questions); both were fixed generally, and the frozen probes reran at top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool 6/6, 0 misses.
+
+**R80 regression check.** control1–control10, hard, scale and the R68 probes match R77/R68: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control10 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 top-1. With control11 after-fix the combined 683-query row is 0.985 / 0.999 / 0.991, no-tool 85/85; no earlier set shifted.
 
 **R77 regression check.** control1–control10, hard, scale and the R68 probes match the R68 values: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control10 1.000/1.000/1.000 (no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10); combined 683 queries 0.959 / 0.980 / 0.968, no-tool 84/85; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 top-1. No earlier set shifted.
 
@@ -633,8 +649,8 @@ gate**; it writes `control.md`, `control.json` and `control-chart.svg`.
 | control8 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning) |
 | control9 | measurement | 60 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 6/6 | POMIAR (po poprawkach; pierwszy przebieg 0.900 / 0.967 / 0.934, 6/6 no-tool, bez warningu) |
 | control10 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR (po poprawkach R68; pierwszy przebieg 0.571 / 0.729 / 0.659, 10/10 no-tool, 30 misses) |
-| control11 | measurement | 70 | 0.743 (-0.107) | 0.814 (-0.106) | 0.777 (-0.073) | 9/10 | POMIAR — poniżej progu (pierwszy przebieg, bez dostrajania; 5/6 no-tool konsumenckich + 4/4 pojęcia spoza katalogu; 18 misses) |
-| all sets | — | 683 | 0.959 | 0.980 | 0.968 | 84/85 | informational |
+| control11 | measurement | 70 | 1.000 (+0.150) | 1.000 (+0.080) | 1.000 (+0.150) | 10/10 | POMIAR (po poprawkach R80; pierwszy przebieg 0.743 / 0.814 / 0.777, 9/10 no-tool: 5/6 konsumenckich + 4/4 spoza katalogu, 18 misses) |
+| all sets | — | 683 | 0.985 | 0.999 | 0.991 | 85/85 | informational |
 
 No passing set is below the 0.03 margin line, so the warning path is empty for this
 run (`Warnings: none` in `control.md`/`control.json`). control5's first-run
@@ -667,12 +683,20 @@ target 6/6 is met. In R68 its 30 misses were grouped into seven error classes an
 fixed with general ranking changes; control10 was rerun unchanged as an after-fix
 measurement (1.000 / 1.000 / 1.000, 10/10 no-tool, 0 misses). That after-fix value
 is a regression measurement, not unseen-user evidence; its first run stays
-recorded. The combined row is informational: each tuning set must pass on its own.
+recorded. control11's first run is 0.743 / 0.814 / 0.777, 9/10 no-tool
+(5/6 consumer and 4/4 out-of-catalog), 18 misses: all three shared thresholds are
+missed (margins -0.107 / -0.106 / -0.073), its status is `POMIAR — poniżej progu`,
+and it was not tuned on in R77. In R80 the 18 misses were grouped into six classes
+and fixed with general ranking changes; control11 was rerun unchanged as an
+after-fix measurement (`control11-after-fix`, 1.000 / 1.000 / 1.000, 10/10 no-tool,
+0 misses). That after-fix value is a regression measurement, not unseen-user
+evidence; the first run stays recorded. The combined row is informational: each
+tuning set must pass on its own.
 
 **How to read the table:** `control1`-`control3` are tuning/regression sets and gate
 CI; `control4`-`control11` are measurement-only and never gate. The first run of a
 frozen set is the honest blind number for its authoring method. A value marked
-*po poprawkach* (control4, control5, control6, control7, control8, control9, control10) is a regression
+*po poprawkach* (control4, control5, control6, control7, control8, control9, control10, control11) is a regression
 measurement: its misses were already used to design general class fixes, so it is
 not evidence for new users. Control status is computed only from the three
 threshold rows (top-1, top-3, MRR); no-tool accuracy is shown separately and is not
@@ -847,8 +871,8 @@ and a few action/sibling ties. The miss lists are kept in `control.md`; the cont
 baseline and after-fix results, control5 first-run and after-fix results, control6
 first-run and after-fix results, control7 first-run and after-fix results,
 control8 first-run and after-fix results, control9 first-run and after-fix results
-control10 first-run and after-fix R68 results and control11 first-run results are
-shown above and in `control.md`.
+control10 first-run and after-fix R68 results and control11 first-run and
+after-fix R80 results are shown above and in `control.md`/`control11.*`.
 
 ## Regression gate in CI
 
@@ -872,7 +896,7 @@ the quality thresholds from the R4 baseline to the new measured result:
 | blind control top-1 (80 / 60 / 40 tuning queries, each set) | — | >= 0.85 | 0.950 / 0.917 / 0.975 |
 | blind control top-3 (each set) | — | >= 0.92 | 0.988 / 1.000 / 1.000 |
 | blind control MRR (each set) | — | >= 0.85 | 0.967 / 0.953 / 0.983 |
-| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7 / control8 / control9 / control10 / control11) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 1.000 / 1.000 / 1.000 (after fix; first run 0.933 / 0.983 / 0.956, 5/6 no-tool); 1.000 / 1.000 / 1.000 (after fix; first run 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning); 1.000 / 1.000 / 1.000 (after fix; first run 0.900 / 0.967 / 0.934, 6/6 no-tool, margins +0.050 / +0.047 / +0.084); 1.000 / 1.000 / 1.000 (after-fix R68; first run 0.571 / 0.729 / 0.659, 10/10 no-tool: 6/6 consumer + 4/4 out-of-catalog, 30 misses); 0.743 / 0.814 / 0.777 (first run; 9/10 no-tool: 5/6 consumer + 4/4 out-of-catalog, 18 misses, below thresholds, no after-fix yet) |
+| blind control measurement-only top-1 / top-3 / MRR (control4 / control5 / control6 / control7 / control8 / control9 / control10 / control11) | — | reported, never gates | 1.000 / 1.000 / 1.000; 1.000 / 1.000 / 1.000 (after fix; first run 0.571 / 0.730 / 0.674); 1.000 / 1.000 / 1.000 (after fix; first run 0.733 / 0.767 / 0.747); 1.000 / 1.000 / 1.000 (after fix; first run 0.933 / 0.983 / 0.956, 5/6 no-tool); 1.000 / 1.000 / 1.000 (after fix; first run 0.917 / 0.933 / 0.930, 5/6 no-tool, top-3 warning); 1.000 / 1.000 / 1.000 (after fix; first run 0.900 / 0.967 / 0.934, 6/6 no-tool, margins +0.050 / +0.047 / +0.084); 1.000 / 1.000 / 1.000 (after-fix R68; first run 0.571 / 0.729 / 0.659, 10/10 no-tool: 6/6 consumer + 4/4 out-of-catalog, 30 misses); 1.000 / 1.000 / 1.000 (after-fix R80; first run 0.743 / 0.814 / 0.777, 9/10 no-tool: 5/6 consumer + 4/4 out-of-catalog, 18 misses, below thresholds) |
 
 Safety thresholds remain strict at zero violations. The 20-scenario thresholds were
 already at the maximum 1.0, so they stay at 1.0; the new hard-set gates sit below
