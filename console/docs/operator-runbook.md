@@ -2383,6 +2383,12 @@ curl -H "Authorization: Bearer $ADMIN" http://127.0.0.1:3000/api/consents/oob
 curl -X POST -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json'   -d '{"decision":"approved"}' http://127.0.0.1:3000/api/consents/oob/oob_.../decide
 ```
 
+Te same decyzje można podjąć w konsoli w widoku `?view=consents`
+(„Zgody poza pasmem”): lista z filtrem statusu, liczbami, przełącznikiem
+„wszystkie”/„tylko oczekujące” i potwierdzanymi akcjami „Zatwierdź”/„Odrzuć”.
+Opis widoku, pól odczytu `enabled`/`statusCounts` i stanów jest w
+[`consents.md`](consents.md).
+
 Ponowienie tego samego wywołania z tym samym identyfikatorem w `_meta` (albo w
 nagłówku `X-MCP-Approval-Id`) wykonuje akcję dokładnie raz:
 
@@ -3026,7 +3032,8 @@ zakresów i bezpieczną remediacją, bez tokenów i ścieżek. Zgody na akcje
 nieodwracalne można zatwierdzać poza pasmem (`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1`)
 przez CLI `--consent approve|reject` albo API `/api/consents/oob`; szczegóły,
 kody i tabelę mapowania opisuje sekcja 32 („Strukturalne odmowy autoryzacji i
-zatwierdzanie poza pasmem (R114)”).
+zatwierdzanie poza pasmem (R114)”), a widok konsoli `?view=consents` opisuje
+[`consents.md`](consents.md).
 
 ## 39. Wzór opisu narzędzia (R2)
 

@@ -1168,6 +1168,37 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     assert.equal(approved.approval?.id, approvalId)
     assertNoLeak(approved, [secretValue, 'r114/oob-note', tokenA], 'approval API response')
 
+    // R123: GET adds read-only enabled/statusCounts and keeps filtering intact.
+    const allReadRes = await fetch(`${oobApp.base}/api/consents/oob?all=1`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    const allReadText = await allReadRes.text()
+    assert.equal(allReadRes.status, 200, `oob read failed: ${allReadText}`)
+    const allRead = JSON.parse(allReadText) as Record<string, any>
+    assert.equal(allRead.ok, true)
+    assert.equal(allRead.enabled, true, 'enabled read field is true when the feature is on')
+    assert.deepEqual(Object.keys(allRead.statusCounts).sort(), ['approved', 'consumed', 'expired', 'pending', 'rejected'])
+    assert.equal(allRead.statusCounts.approved, 1, 'statusCounts counts approved records')
+    assert.equal(allRead.statusCounts.rejected, 0)
+    assert.equal(allRead.approvals.some((item: Record<string, any>) => item.id === approvalId && item.status === 'approved'), true)
+    assertNoLeak(allRead, [secretValue, 'r114/oob-note', tokenA], 'oob all read')
+    const pendingReadRes = await fetch(`${oobApp.base}/api/consents/oob`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    const pendingRead = (await pendingReadRes.json()) as Record<string, any>
+    assert.equal(pendingReadRes.status, 200)
+    assert.equal(pendingRead.enabled, true)
+    assert.equal(pendingRead.approvals.some((item: Record<string, any>) => item.id === approvalId), false, 'default read stays pending-only')
+    assert.equal(pendingRead.approvals.every((item: Record<string, any>) => item.status === 'pending'), true)
+    assert.equal(pendingRead.statusCounts.approved, 1, 'status counts cover the full ledger in pending scope')
+    const approvedFilterRes = await fetch(`${oobApp.base}/api/consents/oob?status=approved`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    const approvedFilter = (await approvedFilterRes.json()) as Record<string, any>
+    assert.equal(approvedFilterRes.status, 200)
+    assert.equal(approvedFilter.approvals.some((item: Record<string, any>) => item.id === approvalId), true)
+    assert.equal(approvedFilter.approvals.every((item: Record<string, any>) => item.status === 'approved'), true, 'existing status filter behavior is unchanged')
+
     // Token B cannot use token A's approval.
     const otherToken = await callTool(oobApp.base, tokenB, 'memory_delete', { key: 'r114/oob-note' }, { meta: approvalMeta })
     const otherEnvelope = envelopeOf(otherToken.result)
@@ -1258,6 +1289,31 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
   } finally {
     await oobApp.close()
     await rm(oobHome, { recursive: true, force: true })
+  }
+
+  // ---- B2. R123: GET reports enabled=false when the feature is off. ----
+  const disabledHome = join('/tmp', `exec-sec-r123-disabled-${Date.now()}`)
+  const disabledWorkspace = join(disabledHome, 'workspace')
+  await mkdir(disabledWorkspace, { recursive: true })
+  const disabledApp = await startApp({
+    ...testConfig(disabledHome, disabledWorkspace),
+    approvalsOutOfBandEnabled: false,
+  })
+  try {
+    const adminToken = await claimAdmin(disabledApp.base)
+    const disabledRes = await fetch(`${disabledApp.base}/api/consents/oob`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    const disabledText = await disabledRes.text()
+    assert.equal(disabledRes.status, 200, `oob disabled read failed: ${disabledText}`)
+    const disabledBody = JSON.parse(disabledText) as Record<string, any>
+    assert.equal(disabledBody.ok, true)
+    assert.equal(disabledBody.enabled, false, 'GET reports enabled=false when the feature is off')
+    assert.deepEqual(disabledBody.approvals, [])
+    assert.deepEqual(disabledBody.statusCounts, { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 })
+  } finally {
+    await disabledApp.close()
+    await rm(disabledHome, { recursive: true, force: true })
   }
 
   // ---- C. Expiry of an out-of-band request. ----

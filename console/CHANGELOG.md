@@ -191,6 +191,51 @@ enforcement and audit without secrets. Docs are in
 `console/docs/hosts/README.md`, `console/README.md`, root `README.md` and this
 entry. Version stays 0.1.72; no tools added (378 tools in 52 groups, gateway
 2,443 tokens), ranking unchanged, no `npm publish`, tag or force push.
+### Out-of-band approvals console view (R123)
+
+Added the `?view=consents` view ("Zgody poza pasmem" / "Out-of-band approvals")
+for the R114 out-of-band approvals (SEP-2848), modelled on the R117 feedback
+view. The list shows each `oob_...` request with tool, action, profile (when
+safe), status (`pending`, `approved`, `rejected`, `expired`, `consumed`),
+expiration and an expired notice; a status filter, per-status counts and a
+pending-only / all toggle (matching CLI `--all`) stay in sync with
+`GET /api/consents/oob` (`status`, `all=1`). Pending rows offer
+"Zatwierdź" / "Odrzuć" with a modal confirmation dialog (Escape, focus on the
+confirm button, focus return), posting to `POST /api/consents/oob/:id/decide`,
+then refreshing the current query and announcing the result in `aria-live`.
+Readable states cover loading, empty, filtered-empty with clear filters, list
+errors (401/403 scope, 404/405 endpoint, 400, network, server), decision errors
+(401/403, 404, 409 already decided/expired, 400, 405, network, server) inside
+the open dialog, and the disabled server state with
+`AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` (not shown as an empty list).
+
+`GET /api/consents/oob` gains only two safe read fields: `enabled` (from
+`approvalsOutOfBandEnabled`) and `statusCounts` over the full ledger
+(`pending`/`approved`/`rejected`/`expired`/`consumed`); filtering, storage and
+metabolism of the R114 routes are unchanged, and the R78 limits and ranking
+are untouched. The view parser keeps only `id`, `tool`, `action`, `profileId`,
+`status` and timestamps; digests, token/session/agent fields, note text, raw
+arguments and `_meta` never reach the DOM. All 71 new keys (nav plus view) are
+in the six-language catalog (7453 keys, EN/PL/DE/ES/FR/UK), the view uses the
+existing console layout and all 8 themes (Retro terminal unchanged), and the
+navigation link sits next to feedback/deliveries.
+
+Tests extend the existing suites (88 suites total, no new test file):
+`console/tests/feedback-view.test.ts` covers parser, paths, error classifiers,
+catalog/route checks and JSDOM render — filter/counts, all/pending toggle,
+approve/reject dialogs with Escape and focus return, POST and refresh,
+`aria-live`, 409/403/404/400/405/network errors, list errors, disabled state,
+empty/filtered-empty and no secrets in the DOM;
+`console/tests/execution-security.test.ts` checks `enabled`, `statusCounts`,
+unchanged pending/status filtering and `enabled: false`. Docs live in
+`console/docs/consents.md`, linked from the runbook (sections 32 and 38).
+Browser proof (production build): axe-core 4.14.1 0 violations / 0 nodes over
+240 scans (8 themes × 6 languages × 5 states: pending list, all list,
+filtered-empty, approve dialog, disabled) and 0 px overflow over 120 width
+checks (375/768/1024/1440 × 6 languages × 5 states), 0 console/page errors;
+details and screenshots in `console/docs/proof/consents-a11y.md` and
+`consents-{en,pl}-1440.png`, `consents-pl-375.png`. Version stays 0.1.72; no
+publish, tags or dependency changes.
 
 ### Gallery tile for the event deliveries view (R118)
 

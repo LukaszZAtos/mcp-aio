@@ -3640,13 +3640,29 @@ export async function createMcpAioApp(
   })
 
   // --- R114: Out-of-band approvals (SEP-2848) ---
+  // R123: read-only fields `enabled` and `statusCounts` let the console show the
+  // disabled state and per-status counts without changing the list/filter behavior.
   app.get('/api/consents/oob', requireScope('traces:read'), async (req, res) => {
     try {
       const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
       const status = typeof req.query.status === 'string' ? req.query.status : undefined
       const includeInactive = req.query.all === '1' || req.query.all === 'true'
-      const approvals = await store.list({ status: status as never, includeInactive })
-      sendRedactedJson(res, 200, { ok: true, approvals })
+      const allApprovals = await store.list({ includeInactive: true })
+      const statusCounts = { pending: 0, approved: 0, rejected: 0, expired: 0, consumed: 0 }
+      for (const item of allApprovals) {
+        if (item.status in statusCounts) statusCounts[item.status] += 1
+      }
+      const approvals = status
+        ? allApprovals.filter((item) => item.status === status)
+        : includeInactive
+          ? allApprovals
+          : allApprovals.filter((item) => item.status === 'pending')
+      sendRedactedJson(res, 200, {
+        ok: true,
+        enabled: approvalsOutOfBandEnabled(stores.config),
+        approvals,
+        statusCounts,
+      })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
