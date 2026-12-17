@@ -4,6 +4,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { REPO } from '../content'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
+import { OAUTH_ENV, OAUTH_FACTS } from '../oauth-data'
 import { START_HOSTS } from '../start-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -18,6 +19,7 @@ export function Start() {
   const lazy = useLazyCopy()
   if (!lazy) return <section id="start" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
   const s = lazy.start
+  const o = s.oauth
 
   return (
     <section id="start" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="start-title">
@@ -37,6 +39,72 @@ export function Start() {
               </li>
             ))}
           </ol>
+        </div>
+
+        <div className="col-span-12 mt-10 min-w-0 border-t border-line pt-8" data-start-oauth>
+          <div className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{o.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{o.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{o.body}</p>
+            <div className="mt-4 flex min-w-0 flex-wrap gap-1.5">
+              {[
+                OAUTH_FACTS.dcrEndpoint,
+                OAUTH_FACTS.discoveryPath,
+                `${OAUTH_FACTS.discoveryFlag}: ${String(OAUTH_FACTS.discoveryValue)}`,
+              ].map((item) => (
+                <code
+                  key={item}
+                  className="inline-block max-w-full break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft"
+                >
+                  {item}
+                </code>
+              ))}
+            </div>
+            <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{o.checksTitle}</h4>
+                <ul className="mt-3 grid gap-2.5">
+                  {o.checks.map((item) => (
+                    <li key={item} className="flex min-w-0 gap-2.5 t-body-sm leading-[1.5] text-muted">
+                      <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                      <span className="min-w-0 break-words">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{o.envTitle}</h4>
+                <ul className="mt-3 grid border-t border-line">
+                  {OAUTH_ENV.map((row) => (
+                    <li key={row.id} data-oauth-env={row.id} className="min-w-0 border-b border-line py-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <code data-oauth-name className="break-all font-mono text-[12px] leading-[1.45] text-soft">
+                          {row.name}
+                        </code>
+                        <span data-oauth-default className="font-mono text-[12px] text-brand-text">
+                          {row.default}
+                        </span>
+                      </div>
+                      <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{o.envNotes[row.id]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {OAUTH_FACTS.docs.runbook}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {OAUTH_FACTS.docs.hosts}
+              </a>
+            </p>
+          </div>
         </div>
 
         <div className="col-span-12 mt-10 border-t border-line pt-8" data-start-hosts>

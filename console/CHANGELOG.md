@@ -5,6 +5,47 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### OAuth 2.1 login card on the product page: DCR and CIMD (R113)
+
+Added one OAuth 2.1 login card to the lazy `#start` section
+(`src/sections/Start.tsx`) in all six languages (EN, PL, DE, ES, FR, UK), with
+no duplicate card in another section. The card explains the two public-client
+paths from R108 (`816bb08`): RFC 7591 dynamic client registration (DCR) at
+`POST /oauth/register` and Client ID Metadata Documents (CIMD), where
+`client_id` is an HTTPS URL with a document path; CIMD does not write a client
+into `oauth-clients.json`, both paths use the same operator consent page, PKCE
+S256 and `aenv_` token store, and DCR stays as the fallback. It lists what the
+server checks and blocks: HTTPS-only `client_id` without credentials, query,
+fragment or dot path segments (test switch
+`AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP`, default `0`); HTTPS-only fetch with no
+redirects (3xx fails), DNS pinning and every resolved address checked against
+private, loopback, link-local and cloud-metadata ranges (including
+`localhost`, `*.local`, `169.254.169.254`, `fd00:ec2::254`); HTTP 200 JSON
+content type, at most 5120 bytes and 3000 ms; exact `client_id` match,
+`client_name`, 1–10 HTTPS or HTTP loopback `redirect_uris`, only
+`authorization_code`, `code` and token endpoint auth method `none`, no
+`client_secret`; generic 400 `invalid_client`/`invalid_request` OAuth JSON;
+public clients only; in-memory cache per `client_id` with 300000 ms (5 min)
+TTL and 100 entries (LRU). The discovery metadata
+`/.well-known/oauth-authorization-server` advertises
+`client_id_metadata_document_supported: true`;
+`AGENT_ENV_OAUTH_CIMD_ENABLED=0` turns CIMD off and sets the flag to `false`
+while DCR stays. The card renders an eight-row environment table and defaults
+from `src/oauth-data.ts`: `AGENT_ENV_OAUTH_MAX_CLIENTS=50` for DCR and the
+seven CIMD variables `AGENT_ENV_OAUTH_CIMD_ENABLED=1`,
+`AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP=0`,
+`AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE=0`,
+`AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS=3000`,
+`AGENT_ENV_OAUTH_CIMD_MAX_BYTES=5120`,
+`AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS=300000` and
+`AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES=100`, all taken from
+`console/docs/operator-runbook.md`, `console/docs/hosts/README.md`,
+`console/README.md` and this changelog. `console/tests/site-start-data.test.ts`
+(no new test file, still 88 suites) now checks those facts against the docs and
+server source, all six language copies and the rendered card in JSDOM. The
+source links point to the runbook OAuth section and the host guide. Version
+stays 0.1.72; no new route, image, tool or budget threshold.
+
 ### Gallery tile for the discovery view (R111)
 
 Added the `?view=discovery` tile ("Karta serwera i katalog" / "Server card &

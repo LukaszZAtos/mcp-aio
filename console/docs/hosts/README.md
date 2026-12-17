@@ -57,7 +57,8 @@ Clients that support OAuth discovery connect without pasting a token:
 1. The client reads `/.well-known/oauth-protected-resource` (`resource` =
    `https://mcp.zielu.uk/mcp`, `authorization_servers` = the console origin) and
    `/.well-known/oauth-authorization-server` (real `authorization_endpoint`,
-   `token_endpoint`, `registration_endpoint`, `client_id_metadata_document_supported`,
+   `token_endpoint`, `registration_endpoint`,
+   `client_id_metadata_document_supported: true`,
    `scopes_supported` `mcp:call`, `mcp:write`, `admin`, PKCE `S256` only).
 2. The client identifies itself in one of two ways. With **CIMD** it sends an
    HTTPS URL as `client_id`; the console fetches that JSON metadata document
@@ -72,6 +73,20 @@ Clients that support OAuth discovery connect without pasting a token:
    fallback when a client does not support CIMD. The kill switch
    `AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD and sets
    `client_id_metadata_document_supported: false`; DCR still works.
+
+   OAuth variables and defaults (same values as `console/docs/operator-runbook.md`
+   section 38 and the product page `#start` card):
+
+   | Variable | Default | Meaning |
+   | --- | --- | --- |
+   | `AGENT_ENV_OAUTH_MAX_CLIENTS` | `50` | Cap on registered DCR clients in `oauth-clients.json`. |
+   | `AGENT_ENV_OAUTH_CIMD_ENABLED` | `1` | Kill switch: `0`/`false`/`off` disables CIMD and sets `client_id_metadata_document_supported: false`; DCR stays. |
+   | `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` | `0` | Test only: allow a CIMD fetch over `http://` instead of HTTPS. |
+   | `AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE` | `0` | Test only: allow loopback and private-network addresses; cloud metadata and redirects stay blocked. |
+   | `AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS` | `3000` | Timeout of one metadata fetch in ms. |
+   | `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | `5120` | Maximum metadata document size in bytes. |
+   | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | In-memory CIMD cache TTL in ms. |
+   | `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | `100` | Maximum CIMD clients kept in the cache (LRU). |
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
    `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.

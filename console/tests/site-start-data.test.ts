@@ -15,6 +15,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -56,6 +57,23 @@ const COPIED: Record<string, string> = {
   fr: 'Copié',
   uk: 'Скопійовано',
 }
+const OAUTH_TITLES: Record<string, string> = {
+  en: 'OAuth 2.1 login: DCR and CIMD',
+  pl: 'Logowanie OAuth 2.1: DCR i CIMD',
+  de: 'OAuth-2.1-Anmeldung: DCR und CIMD',
+  es: 'Inicio de sesión OAuth 2.1: DCR y CIMD',
+  fr: 'Connexion OAuth 2.1 : DCR et CIMD',
+  uk: 'Вхід OAuth 2.1: DCR і CIMD',
+}
+const CIMD_ENV_EXPECTED: Array<[string, string]> = [
+  ['AGENT_ENV_OAUTH_CIMD_ENABLED', '1'],
+  ['AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP', '0'],
+  ['AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE', '0'],
+  ['AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', '3000'],
+  ['AGENT_ENV_OAUTH_CIMD_MAX_BYTES', '5120'],
+  ['AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS', '300000'],
+  ['AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES', '100'],
+]
 
 async function main(): Promise<void> {
   assert.equal(START_ENDPOINT, 'https://mcp.zielu.uk/mcp?profile=gateway')
@@ -90,12 +108,122 @@ async function main(): Promise<void> {
   assert.ok(blocks[2]!.block.code.includes('"type": "http"'), 'VS Code declares http')
   assert.ok(blocks[3]!.block.code.includes('bearer_token_env_var = "AENV_TOKEN"'), 'Codex reads the env variable')
 
+  // OAuth 2.1 / CIMD facts come from the repository docs and server source.
+  const oauthDocs = {
+    runbook: await readFile(join(root, 'console', 'docs', 'operator-runbook.md'), 'utf8'),
+    hosts: await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8'),
+    console: await readFile(join(root, 'console', 'README.md'), 'utf8'),
+    changelog: await readFile(join(root, 'console', 'CHANGELOG.md'), 'utf8'),
+    cimd: await readFile(join(root, 'console', 'src', 'server', 'oauth-cimd.ts'), 'utf8'),
+    oauth: await readFile(join(root, 'console', 'src', 'server', 'oauth.ts'), 'utf8'),
+    config: await readFile(join(root, 'console', 'agent-env-mcp-server', 'src', 'config.ts'), 'utf8'),
+  }
+  assert.equal(OAUTH_FACTS.dcrEndpoint, 'POST /oauth/register')
+  assert.equal(OAUTH_FACTS.discoveryPath, '/.well-known/oauth-authorization-server')
+  assert.equal(OAUTH_FACTS.discoveryFlag, 'client_id_metadata_document_supported')
+  assert.equal(OAUTH_FACTS.discoveryValue, true)
+  assert.equal(OAUTH_FACTS.minRedirectUris, 1)
+  assert.equal(OAUTH_FACTS.maxRedirectUris, 10)
+  assert.equal(OAUTH_FACTS.maxBytes, 5120)
+  assert.equal(OAUTH_FACTS.timeoutMs, 3000)
+  assert.equal(OAUTH_FACTS.cacheTtlMs, 300000)
+  assert.equal(OAUTH_FACTS.cacheMaxEntries, 100)
+  assert.equal(OAUTH_DCR_ENV.name, 'AGENT_ENV_OAUTH_MAX_CLIENTS')
+  assert.equal(OAUTH_DCR_ENV.default, '50')
+  assert.deepEqual(OAUTH_CIMD_ENV.map((row) => [row.name, row.default]), CIMD_ENV_EXPECTED)
+  assert.equal(OAUTH_ENV.length, 8, 'DCR cap plus seven CIMD variables')
+  assert.deepEqual(OAUTH_ENV.map((row) => row.id), [
+    'dcrMaxClients',
+    'cimdEnabled',
+    'allowHttp',
+    'allowPrivate',
+    'timeout',
+    'maxBytes',
+    'cacheTtl',
+    'cacheEntries',
+  ])
+  for (const [name, value] of CIMD_ENV_EXPECTED) {
+    assert.ok(oauthDocs.runbook.includes(`| \`${name}\` | \`${value}\` |`), `runbook CIMD table has ${name}=${value}`)
+    const consoleRow = oauthDocs.console.split('\n').find((line) => line.startsWith(`| \`${name}\` |`))
+    assert.ok(consoleRow?.endsWith(`| \`${value}\` |`), `console README table has ${name}=${value}`)
+    assert.ok(oauthDocs.cimd.includes(name), `oauth-cimd.ts reads ${name}`)
+  }
+  assert.ok(oauthDocs.runbook.includes('`AGENT_ENV_OAUTH_MAX_CLIENTS` (domyślnie 50)'), 'runbook documents the DCR cap')
+  assert.ok(oauthDocs.config.includes("intEnv('AGENT_ENV_OAUTH_MAX_CLIENTS', 50)"), 'config.ts defines the DCR cap default 50')
+  for (const [name, value] of [
+    ['AGENT_ENV_OAUTH_MAX_CLIENTS', '50'],
+    ...CIMD_ENV_EXPECTED,
+  ] as Array<[string, string]>) {
+    assert.ok(
+      oauthDocs.hosts.includes(`| \`${name}\` | \`${value}\` |`),
+      `hosts README table has ${name}=${value}`,
+    )
+  }
+  for (const marker of [
+    'POST /oauth/register',
+    'client_id_metadata_document_supported',
+    '3xx',
+    '5120',
+    '3000',
+    '300000',
+    '100',
+    'localhost',
+    '*.local',
+    '169.254.169.254',
+    'fd00:ec2::254',
+    'invalid_client',
+    'invalid_request',
+    'client_secret',
+    'authorization_code',
+    'LRU',
+  ]) {
+    assert.ok(oauthDocs.runbook.includes(marker), `runbook documents ${marker}`)
+  }
+  assert.ok(oauthDocs.runbook.includes('client_id_metadata_document_supported: true'))
+  assert.ok(oauthDocs.runbook.includes('5 minut') && oauthDocs.runbook.includes('100 wpisów'))
+  assert.ok(oauthDocs.runbook.includes('#start') && oauthDocs.runbook.includes('R113'), 'runbook points to the #start card')
+  for (const marker of [
+    'client_id_metadata_document_supported: true',
+    'AGENT_ENV_OAUTH_CIMD_ENABLED=0',
+    'POST /oauth/register',
+    'HTTPS only',
+    'no redirects',
+    'private/metadata',
+    'default 50',
+  ]) {
+    assert.ok(oauthDocs.hosts.includes(marker), `hosts README documents ${marker}`)
+  }
+  for (const marker of [
+    'client_id_metadata_document_supported: cimdEnabled()',
+    'isPrivateCimdAddress',
+    'redirect refused',
+    'non-JSON content type',
+    'document too large',
+    'timeout',
+    'client_secret',
+    'metadata client_id does not match',
+  ]) {
+    assert.ok(oauthDocs.oauth.includes(marker) || oauthDocs.cimd.includes(marker), `server source contains ${marker}`)
+  }
+  for (const marker of ['5 * 60_000', '5 * 1024', '3_000', 'length > 10', 'authorization_code']) {
+    assert.ok(oauthDocs.cimd.includes(marker), `oauth-cimd.ts contains ${marker}`)
+  }
+  const r113 = oauthDocs.changelog.split('### OAuth 2.1 login card on the product page: DCR and CIMD (R113)')[1]
+  assert.ok(r113, 'R113 changelog section exists')
+  for (const marker of ['site-start-data.test.ts', 'client_id_metadata_document_supported: true', 'AGENT_ENV_OAUTH_CIMD_ENABLED=0', '5120', '3000', '300000']) {
+    assert.ok(r113!.includes(marker), `R113 changelog mentions ${marker}`)
+  }
+
   // Section, copy button and keyboard/focus contract in source.
   const section = await readFile(join(root, 'src', 'sections', 'Start.tsx'), 'utf8')
   for (const marker of [
     'id="start"',
     'data-start-steps',
     'data-start-step',
+    'data-start-oauth',
+    'data-oauth-env',
+    'OAUTH_ENV.map',
+    'OAUTH_FACTS',
     'data-start-hosts',
     'data-start-host=',
     'data-start-block=',
@@ -126,6 +254,18 @@ async function main(): Promise<void> {
     for (const marker of [
       'stepsTitle:',
       'steps: [',
+      'oauth: {',
+      'checksTitle:',
+      'envTitle:',
+      'envNotes: {',
+      'dcrMaxClients:',
+      'cimdEnabled:',
+      'allowHttp:',
+      'allowPrivate:',
+      'timeout:',
+      'maxBytes:',
+      'cacheTtl:',
+      'cacheEntries:',
       'hostsTitle:',
       'hostsNote:',
       'copyAria:',
@@ -134,6 +274,22 @@ async function main(): Promise<void> {
       'https://mcp.zielu.uk/mcp?profile=gateway',
       'mcp:call',
       'POST /api/tokens',
+      'POST /oauth/register',
+      'client_id_metadata_document_supported: true',
+      'AGENT_ENV_OAUTH_CIMD_ENABLED=0',
+      'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+      '3xx',
+      '5120',
+      '3000',
+      '300000',
+      'localhost',
+      '*.local',
+      '169.254.169.254',
+      'fd00:ec2::254',
+      'invalid_client',
+      'invalid_request',
+      'client_secret',
+      'authorization_code',
       '?profile=gateway',
       'coding',
       'full',
@@ -143,6 +299,10 @@ async function main(): Promise<void> {
       'AENV_TOKEN',
     ]) {
       assert.ok(copy.includes(marker), `${lang} start copy mentions ${marker}`)
+    }
+    if (lang !== 'pl') {
+      assert.ok(!copy.includes(OAUTH_TITLES.pl), `${lang} start copy has no Polish OAuth title`)
+      assert.ok(!copy.includes('Co sprawdza i blokuje CIMD'), `${lang} start copy has no Polish CIMD heading`)
     }
   }
   const home = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
@@ -205,6 +365,44 @@ async function main(): Promise<void> {
     assert.ok(container.querySelector('#start'), `${lang}: start section renders`)
     assert.ok(container.textContent?.includes(EYEBROWS[lang]), `${lang}: localized eyebrow renders`)
     assert.equal(container.querySelectorAll('[data-start-step]').length, 3, `${lang}: three steps`)
+    const oauth = container.querySelector('[data-start-oauth]') as HTMLElement | null
+    assert.ok(oauth, `${lang}: OAuth card renders`)
+    const oauthText = oauth.textContent ?? ''
+    assert.ok(oauthText.includes(OAUTH_TITLES[lang]), `${lang}: OAuth title is localized`)
+    for (const marker of [
+      'POST /oauth/register',
+      '/.well-known/oauth-authorization-server',
+      'client_id_metadata_document_supported: true',
+      '3xx',
+      '5120',
+      '3000',
+      '300000',
+      'localhost',
+      '*.local',
+      '169.254.169.254',
+      'fd00:ec2::254',
+      'invalid_client',
+      'invalid_request',
+      'client_secret',
+      'authorization_code',
+    ]) {
+      assert.ok(oauthText.includes(marker), `${lang}: OAuth card mentions ${marker}`)
+    }
+    const envRows = Array.from(oauth.querySelectorAll('[data-oauth-env]')) as HTMLElement[]
+    assert.equal(envRows.length, OAUTH_ENV.length, `${lang}: OAuth card lists all environment variables`)
+    for (const row of OAUTH_ENV) {
+      const el = oauth.querySelector(`[data-oauth-env="${row.id}"]`) as HTMLElement | null
+      assert.ok(el, `${lang}: OAuth env row ${row.id} renders`)
+      assert.equal(el.querySelector('[data-oauth-name]')?.textContent?.trim(), row.name, `${lang}: ${row.id} name`)
+      assert.equal(el.querySelector('[data-oauth-default]')?.textContent?.trim(), row.default, `${lang}: ${row.id} default`)
+      assert.ok((el.textContent ?? '').trim().length > row.name.length + row.default.length, `${lang}: ${row.id} has a description`)
+    }
+    if (lang === 'pl') {
+      assert.match(oauthText, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl: OAuth card has Polish text')
+    } else {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(oauthText), `${lang}: OAuth card has no Polish text`)
+      assert.ok(!oauthText.includes(OAUTH_TITLES.pl), `${lang}: OAuth card has no Polish title`)
+    }
     assert.equal(container.querySelectorAll('[data-start-host]').length, 3, `${lang}: three host cards`)
     const pres = Array.from(container.querySelectorAll('[data-start-block] pre')) as HTMLPreElement[]
     assert.equal(pres.length, 4, `${lang}: four config blocks`)
@@ -238,7 +436,7 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, 6 languages rendered, copy and keyboard checks')
+  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {
