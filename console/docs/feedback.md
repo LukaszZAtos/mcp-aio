@@ -163,8 +163,30 @@ It requests `GET /api/feedback?limit=50` with the `traces:read` scope and render
   (the API's `unspecified` bucket has its own localized label);
 - a list with the type, tool name, shortened message (240 characters, collapsed
   whitespace) and timestamp of every report, newest first;
+- a filter bar for filter type (all seven protocol types or **All types**), tool
+  (the tools returned by the API, excluding its `unspecified` bucket, or **All
+  tools**) and time range (`hour`, `day`, `week`, `month`, `all` or `custom`
+  with `from`/`to` date-time inputs). Filters send the same `type`, `tool`,
+  `range`, `from` and `to` parameters as `GET /api/feedback`; changing any
+  filter resets the cursor and list, and **Show more** carries the active
+  filters with its cursor;
+- filter state in the URL (`?view=feedback&type=bug&tool=tool_search&range=week`),
+  with default values omitted and `view`, `lang`, `q` and `tab` preserved;
+- a separate readable **No feedback matches these filters** state with a
+  **Clear filters** button when a filtered request is empty, while the original
+  empty/loading/error states stay unchanged;
+- accessible labels, keyboard-operable controls, `aria-live` count updates and
+  localized filter options in all six languages;
 - a **Show more** button that sends the API's opaque `nextCursor` as `cursor`
   and appends the next page, with a readable error if that request fails.
+
+The filter model and URL helpers live in `console/src/lib/feedback.ts`
+(`parseFeedbackFilters`, `composeFeedbackFiltersUrl`,
+`normalizeFeedbackFilters`, `hasActiveFeedbackFilters` and
+`feedbackRequestPath`). Invalid URL values fall back to defaults; a custom range
+needs valid ISO `from`/`to` with `from <= to`, otherwise it falls back to `all`
+as the API does. As in the API, `type` and `tool` filter the list and `total`,
+while `counts` stay the server's in-range counters (affected by `range`).
 
 The view is defensive through `console/src/lib/feedback.ts`: missing endpoint
 (`404`/`405`), disabled token or missing scope (`401`/`403`), unreadable data and
@@ -174,8 +196,9 @@ Only `id`, `ts`, `type`, `tool` and the shortened `message` are kept for display
 Raw `feedback.jsonl` lines, agent/session identifiers, extra fields and secrets
 are never shown. The route is registered in the sidebar, command palette, width
 proof (`scripts/i18n-widths.mts`) and axe scan (`scripts/axe-scan.mts`); the
-i18n gate covers the view source and catalog keys. The browser proof (48 axe
-scans, 24 width measurements and screenshots) is in
+i18n gate covers the view source and catalog keys. The browser proof (144 axe
+scans across the full, active-filter and filtered-empty states, 72 width
+measurements and refreshed screenshots) is in
 `console/docs/proof/feedback-a11y.md`.
 
 ## Tests
@@ -190,7 +213,11 @@ filters, counters and cursor paging, and the `feedback` section in
 
 `console/tests/feedback-view.test.ts` (part of `npm test`) covers the defensive
 parser (full page, bad rows, missing counts, message shortening, discarded
-extra fields), error classification, request/cursor paths, route registration,
-all six catalogs for the new keys, and the real view in jsdom for the full
-list, cursor paging, empty state, disabled/403 state, missing endpoint, invalid
-data and retry.
+extra fields), error classification, request/cursor paths, filter parsing and
+URL composition (type, tool, range, custom `from`/`to`, invalid fallbacks,
+defaults omitted), filter request paths with cursor, route registration, all
+six catalogs for the new keys, and the real view in jsdom for the full list,
+cursor paging, filter changes (query, cursor reset, URL, `aria-live` counts),
+show more with filters, URL-initialized filters, filtered empty state with
+clear filters, empty state, disabled/403 state, missing endpoint, invalid data
+and retry.

@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Feedback console view filters (R90)
+
+Added filters to `?view=feedback` using the existing `GET /api/feedback`
+parameters without changing the API: type (all seven protocol types or all),
+tool (options from the response's `byTool`, excluding the `unspecified` bucket,
+plus all) and time range (`hour`, `day`, `week`, `month`, `all`, or `custom`
+with ISO `from`/`to`). Filters are sent on the first request and on **Show
+more** with the cursor; changing a filter resets the cursor and list. Filter
+state lives in the URL (`?view=feedback&type=bug`), defaults are omitted, and
+`view`, `lang`, `q` and `tab` are preserved. Empty results after a filter show
+a separate localized message with **Clear filters**; loading and error states
+stay the same. Added list labels, keyboard focus styles, an `aria-live` count
+status/count region and 18 catalog keys (`feedback.filters.*`,
+`feedback.range.*`, `feedback.filteredEmpty.*`, `feedback.live.count`) in EN,
+PL, DE, ES, FR and UK. `console/tests/feedback-view.test.ts` covers filter
+queries, cursor reset, filtered show more, URL state, filter parsing, invalid
+fallbacks, filtered empty state, catalog coverage and the i18n gate. Proof in
+`console/docs/proof/feedback-a11y.md` (144 axe scans, 72 width measurements,
+refreshed screenshots). Version stays 0.1.72.
+
 ### Site quality sync with control12 and capability notes (R87)
 
 Synced the marketing site with the real R84/R78/R82/R83 server data in six

@@ -4628,5 +4628,95 @@
     "key": "feedback.error.retry",
     "pl": "Spróbuj ponownie",
     "en": "Try again"
+  },
+  {
+    "key": "feedback.filters.title",
+    "pl": "Filtry",
+    "en": "Filters"
+  },
+  {
+    "key": "feedback.filters.type",
+    "pl": "Typ",
+    "en": "Type"
+  },
+  {
+    "key": "feedback.filters.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "feedback.filters.range",
+    "pl": "Zakres czasu",
+    "en": "Time range"
+  },
+  {
+    "key": "feedback.filters.allTypes",
+    "pl": "Wszystkie typy",
+    "en": "All types"
+  },
+  {
+    "key": "feedback.filters.allTools",
+    "pl": "Wszystkie narzędzia",
+    "en": "All tools"
+  },
+  {
+    "key": "feedback.filters.clear",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "feedback.filters.from",
+    "pl": "Od",
+    "en": "From"
+  },
+  {
+    "key": "feedback.filters.to",
+    "pl": "Do",
+    "en": "To"
+  },
+  {
+    "key": "feedback.range.all",
+    "pl": "Cały okres",
+    "en": "All time"
+  },
+  {
+    "key": "feedback.range.hour",
+    "pl": "Ostatnia godzina",
+    "en": "Last hour"
+  },
+  {
+    "key": "feedback.range.day",
+    "pl": "Ostatnie 24 godziny",
+    "en": "Last 24 hours"
+  },
+  {
+    "key": "feedback.range.week",
+    "pl": "Ostatnie 7 dni",
+    "en": "Last 7 days"
+  },
+  {
+    "key": "feedback.range.month",
+    "pl": "Ostatnie 30 dni",
+    "en": "Last 30 days"
+  },
+  {
+    "key": "feedback.range.custom",
+    "pl": "Zakres niestandardowy",
+    "en": "Custom range"
+  },
+  {
+    "key": "feedback.filteredEmpty.title",
+    "pl": "Brak zgłoszeń dla tych filtrów",
+    "en": "No feedback matches these filters"
+  },
+  {
+    "key": "feedback.filteredEmpty.help",
+    "pl": "Zmień filtry albo wyczyść je, aby zobaczyć wszystkie zgłoszenia.",
+    "en": "Change the filters or clear them to see all feedback."
+  },
+  {
+    "key": "feedback.live.count",
+    "pl": "Widocznych zgłoszeń: {shown} z {total}.",
+    "en": "Showing {shown} of {total} feedback reports."
   }
 ]

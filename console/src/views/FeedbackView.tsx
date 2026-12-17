@@ -1,17 +1,25 @@
 import { MessageSquareText, RefreshCw, ShieldCheck } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import { __t, formatNumber } from '../lib/i18n'
 import {
   classifyFeedbackError,
+  composeFeedbackFiltersUrl,
+  FEEDBACK_RANGES,
   FEEDBACK_TYPES,
   feedbackRequestPath,
+  hasActiveFeedbackFilters,
+  normalizeFeedbackFilters,
+  parseFeedbackFilters,
   parseFeedbackPage,
   type FeedbackErrorState,
+  type FeedbackFilters,
   type FeedbackPageView,
+  type FeedbackRange,
   type FeedbackType,
 } from '../lib/feedback'
+import { replaceSearch } from '../lib/view-state'
 
 const TYPE_KEYS: Record<FeedbackType, string> = {
   missing_capability: 'feedback.type.missing_capability',
@@ -22,6 +30,17 @@ const TYPE_KEYS: Record<FeedbackType, string> = {
   performance: 'feedback.type.performance',
   other: 'feedback.type.other',
 }
+
+const RANGE_KEYS: Record<FeedbackRange, string> = {
+  all: 'feedback.range.all',
+  hour: 'feedback.range.hour',
+  day: 'feedback.range.day',
+  week: 'feedback.range.week',
+  month: 'feedback.range.month',
+  custom: 'feedback.range.custom',
+}
+
+const RANGE_OPTIONS: FeedbackRange[] = ['all', 'hour', 'day', 'week', 'month', 'custom']
 
 const ERROR_KEYS: Record<FeedbackErrorState, { title: string; help: string }> = {
   forbidden: {
@@ -46,8 +65,167 @@ function typeLabel(type: FeedbackType): string {
   return __t(TYPE_KEYS[type])
 }
 
+function rangeLabel(range: FeedbackRange): string {
+  return __t(RANGE_KEYS[range])
+}
+
 function toolCountLabel(tool: string): string {
   return tool === 'unspecified' ? __t('feedback.counts.unspecified') : tool
+}
+
+function localInputValue(iso: string | null): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function localInputToIso(value: string): string | null {
+  if (!value) return null
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null
+}
+
+function mergeToolOptions(current: string[], page: FeedbackPageView): string[] {
+  const next = new Set(current)
+  for (const row of page.byTool) {
+    if (row.tool && row.tool !== 'unspecified') next.add(row.tool)
+  }
+  return Array.from(next)
+}
+
+function FilterSection({
+  filters,
+  toolOptions,
+  loading,
+  onChange,
+  onClear,
+}: {
+  filters: FeedbackFilters
+  toolOptions: string[]
+  loading: boolean
+  onChange: (patch: Partial<FeedbackFilters>) => void
+  onClear: () => void
+}) {
+  const active = hasActiveFeedbackFilters(filters)
+  const options = filters.tool && !toolOptions.includes(filters.tool) ? [...toolOptions, filters.tool] : toolOptions
+  return (
+    <section
+      className="border border-line bg-surface p-4"
+      aria-labelledby="feedback-filters-heading"
+      aria-busy={loading}
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h3 id="feedback-filters-heading" className="min-w-0 text-sm font-semibold text-ink">
+          {__t('feedback.filters.title')}
+        </h3>
+        {active && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex min-h-[34px] shrink-0 items-center border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            {__t('feedback.filters.clear')}
+          </button>
+        )}
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="min-w-0">
+          <label htmlFor="feedback-filter-type" className="block text-xs font-semibold text-ink">
+            {__t('feedback.filters.type')}
+          </label>
+          <select
+            id="feedback-filter-type"
+            name="type"
+            value={filters.type ?? ''}
+            onChange={(event) => onChange({ type: event.target.value ? (event.target.value as FeedbackType) : null })}
+            className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            <option value="">{__t('feedback.filters.allTypes')}</option>
+            {FEEDBACK_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {typeLabel(type)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="feedback-filter-tool" className="block text-xs font-semibold text-ink">
+            {__t('feedback.filters.tool')}
+          </label>
+          <select
+            id="feedback-filter-tool"
+            name="tool"
+            value={filters.tool ?? ''}
+            onChange={(event) => onChange({ tool: event.target.value || null })}
+            className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            <option value="">{__t('feedback.filters.allTools')}</option>
+            {options.map((tool) => (
+              <option key={tool} value={tool}>
+                {toolCountLabel(tool)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="feedback-filter-range" className="block text-xs font-semibold text-ink">
+            {__t('feedback.filters.range')}
+          </label>
+          <select
+            id="feedback-filter-range"
+            name="range"
+            value={filters.range}
+            onChange={(event) => onChange({ range: event.target.value as FeedbackRange })}
+            className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+          >
+            {RANGE_OPTIONS.map((range) => (
+              <option key={range} value={range}>
+                {rangeLabel(range)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {filters.range === 'custom' && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor="feedback-filter-from" className="block text-xs font-semibold text-ink">
+              {__t('feedback.filters.from')}
+            </label>
+            <input
+              id="feedback-filter-from"
+              name="from"
+              type="datetime-local"
+              value={localInputValue(filters.from)}
+              onChange={(event) => {
+                const iso = localInputToIso(event.target.value)
+                if (iso) onChange({ from: iso })
+              }}
+              className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+            />
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="feedback-filter-to" className="block text-xs font-semibold text-ink">
+              {__t('feedback.filters.to')}
+            </label>
+            <input
+              id="feedback-filter-to"
+              name="to"
+              type="datetime-local"
+              value={localInputValue(filters.to)}
+              onChange={(event) => {
+                const iso = localInputToIso(event.target.value)
+                if (iso) onChange({ to: iso })
+              }}
+              className="mt-1 h-9 w-full min-w-0 border border-line bg-void px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  )
 }
 
 function SummarySection({ page }: { page: FeedbackPageView }) {
@@ -107,46 +285,56 @@ function SummarySection({ page }: { page: FeedbackPageView }) {
 }
 
 export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) {
+  const [filters, setFilters] = useState<FeedbackFilters>(() =>
+    parseFeedbackFilters(typeof window !== 'undefined' ? window.location.search : ''),
+  )
   const [page, setPage] = useState<FeedbackPageView | null>(null)
+  const [toolOptions, setToolOptions] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<FeedbackErrorState | null>(null)
   const [reload, setReload] = useState(0)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreFailed, setMoreFailed] = useState(false)
+  const requestSeq = useRef(0)
 
   useEffect(() => {
     let live = true
+    const seq = ++requestSeq.current
     setLoading(true)
     setError(null)
     setPage(null)
+    setLoadingMore(false)
     setMoreFailed(false)
     void (async () => {
       try {
-        const raw = await apiRequest<unknown>(feedbackRequestPath())
-        if (!live) return
+        const raw = await apiRequest<unknown>(feedbackRequestPath(null, filters))
+        if (!live || seq !== requestSeq.current) return
         const parsed = parseFeedbackPage(raw)
         if (!parsed) {
           setError('invalid')
           return
         }
         setPage(parsed)
+        setToolOptions((current) => mergeToolOptions(current, parsed))
       } catch (caught) {
-        if (live) setError(classifyFeedbackError(caught))
+        if (live && seq === requestSeq.current) setError(classifyFeedbackError(caught))
       } finally {
-        if (live) setLoading(false)
+        if (live && seq === requestSeq.current) setLoading(false)
       }
     })()
     return () => {
       live = false
     }
-  }, [refreshSignal, reload])
+  }, [filters, refreshSignal, reload])
 
   const loadMore = useCallback(async () => {
     if (!page?.nextCursor || loadingMore) return
+    const seq = requestSeq.current
     setLoadingMore(true)
     setMoreFailed(false)
     try {
-      const raw = await apiRequest<unknown>(feedbackRequestPath(page.nextCursor))
+      const raw = await apiRequest<unknown>(feedbackRequestPath(page.nextCursor, filters))
+      if (seq !== requestSeq.current) return
       const next = parseFeedbackPage(raw)
       if (!next) {
         setMoreFailed(true)
@@ -158,15 +346,39 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
         const extra = next.items.filter((item) => !seen.has(item.id))
         return { ...next, items: [...current.items, ...extra] }
       })
+      setToolOptions((current) => mergeToolOptions(current, next))
     } catch {
-      setMoreFailed(true)
+      if (seq === requestSeq.current) setMoreFailed(true)
     } finally {
-      setLoadingMore(false)
+      if (seq === requestSeq.current) setLoadingMore(false)
     }
-  }, [loadingMore, page])
+  }, [filters, loadingMore, page])
+
+  const changeFilters = (patch: Partial<FeedbackFilters>) => {
+    const nextPatch = { ...patch }
+    if (patch.range === 'custom' && (filters.range !== 'custom' || !filters.from || !filters.to)) {
+      const to = new Date()
+      const from = new Date(to.getTime() - 86_400_000)
+      nextPatch.from = filters.from ?? from.toISOString()
+      nextPatch.to = filters.to ?? to.toISOString()
+    } else if (patch.range && patch.range !== 'custom') {
+      nextPatch.from = null
+      nextPatch.to = null
+    }
+    const next = normalizeFeedbackFilters({ ...filters, ...nextPatch })
+    setFilters(next)
+    replaceSearch(composeFeedbackFiltersUrl(window.location.search, next))
+  }
+
+  const clearFilters = () => {
+    const next = normalizeFeedbackFilters({})
+    setFilters(next)
+    replaceSearch(composeFeedbackFiltersUrl(window.location.search, next))
+  }
 
   const triggerRefresh = () => setReload((value) => value + 1)
   const errorKeys = error ? ERROR_KEYS[error] : null
+  const activeFilters = hasActiveFeedbackFilters(filters)
 
   return (
     <div className="space-y-4">
@@ -199,6 +411,25 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
         <div className="tube-layer tube-vignette" aria-hidden="true" />
       </div>
 
+      <p className="sr-only" role="status" aria-live="polite">
+        {page && !errorKeys
+          ? __t('feedback.live.count', {
+              shown: formatNumber(page.items.length),
+              total: formatNumber(page.total),
+            })
+          : ''}
+      </p>
+
+      {!errorKeys && (
+        <FilterSection
+          filters={filters}
+          toolOptions={toolOptions}
+          loading={loading}
+          onChange={changeFilters}
+          onClear={clearFilters}
+        />
+      )}
+
       {loading && (
         <section className="border border-line bg-surface p-4" role="status">
           <p className="text-sm text-ink">{__t('feedback.loading')}</p>
@@ -221,8 +452,26 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
 
       {!loading && !errorKeys && page && page.items.length === 0 && (
         <section className="border border-line bg-surface p-4">
-          <h3 className="text-sm font-semibold text-ink">{__t('feedback.empty.title')}</h3>
-          <p className="mt-1 text-xs text-muted-ink">{__t('feedback.empty.help')}</p>
+          {activeFilters ? (
+            <>
+              <h3 id="feedback-filtered-empty-heading" className="text-sm font-semibold text-ink">
+                {__t('feedback.filteredEmpty.title')}
+              </h3>
+              <p className="mt-1 text-xs text-muted-ink">{__t('feedback.filteredEmpty.help')}</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-3 inline-flex min-h-[34px] items-center border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+              >
+                {__t('feedback.filters.clear')}
+              </button>
+            </>
+          ) : (
+            <>
+              <h3 className="text-sm font-semibold text-ink">{__t('feedback.empty.title')}</h3>
+              <p className="mt-1 text-xs text-muted-ink">{__t('feedback.empty.help')}</p>
+            </>
+          )}
         </section>
       )}
 
@@ -232,7 +481,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <h3 id="feedback-summary-heading" className="text-sm font-semibold text-ink">
               {__t('feedback.summary.title')}
             </h3>
-            <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+            <dl className="mt-3 grid gap-3 sm:grid-cols-3" aria-live="polite">
               <div className="min-w-0 border border-line bg-raised p-3">
                 <dt className="text-xs text-muted-ink">{__t('feedback.summary.totalLabel')}</dt>
                 <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
@@ -262,7 +511,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
                 <h3 id="feedback-list-heading" className="min-w-0 text-sm font-semibold text-ink">
                   {__t('feedback.list.title')}
                 </h3>
-                <p className="font-mono text-[11px] tabular-nums text-muted-ink">
+                <p className="font-mono text-[11px] tabular-nums text-muted-ink" aria-live="polite">
                   {__t('feedback.summary.shown', {
                     shown: formatNumber(page.items.length),
                     total: formatNumber(page.total),

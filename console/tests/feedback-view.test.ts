@@ -21,9 +21,14 @@ import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 
 import {
+  FEEDBACK_RANGES,
   FEEDBACK_TYPES,
   classifyFeedbackError,
+  composeFeedbackFiltersUrl,
+  DEFAULT_FEEDBACK_FILTERS,
   feedbackRequestPath,
+  hasActiveFeedbackFilters,
+  parseFeedbackFilters,
   parseFeedbackPage,
   shortenFeedbackMessage,
 } from '../src/lib/feedback.ts'
@@ -131,6 +136,84 @@ assert.equal(parseFeedbackPage({ ok: false, items: [] }), null)
 
 assert.equal(feedbackRequestPath(), '/api/feedback?limit=50')
 assert.equal(feedbackRequestPath('cursor-2'), '/api/feedback?limit=50&cursor=cursor-2')
+
+// --- R90 filters: parsing, URL state and request paths ----------------------
+assert.deepEqual(parseFeedbackFilters(''), DEFAULT_FEEDBACK_FILTERS)
+assert.deepEqual(parseFeedbackFilters('?view=feedback&lang=en'), DEFAULT_FEEDBACK_FILTERS)
+assert.deepEqual(parseFeedbackFilters('?type=bug&tool=tool_search&range=week'), {
+  type: 'bug',
+  tool: 'tool_search',
+  range: 'week',
+  from: null,
+  to: null,
+})
+assert.deepEqual(parseFeedbackFilters('?type=made_up&tool=%20%20&range=year'), DEFAULT_FEEDBACK_FILTERS)
+assert.deepEqual(parseFeedbackFilters('?type=other&tool=memory_get&range=all&from=bad&to=bad'), {
+  type: 'other',
+  tool: 'memory_get',
+  range: 'all',
+  from: null,
+  to: null,
+})
+const customFrom = '2026-12-01T00:00:00.000Z'
+const customTo = '2026-12-02T00:00:00.000Z'
+assert.deepEqual(parseFeedbackFilters(`?range=custom&from=${encodeURIComponent(customFrom)}&to=${encodeURIComponent(customTo)}`), {
+  type: null,
+  tool: null,
+  range: 'custom',
+  from: customFrom,
+  to: customTo,
+})
+assert.deepEqual(parseFeedbackFilters('?range=custom&from=bad&to=2026-12-02T00:00:00.000Z'), DEFAULT_FEEDBACK_FILTERS)
+assert.deepEqual(
+  parseFeedbackFilters('?range=custom&from=2026-12-03T00:00:00.000Z&to=2026-12-02T00:00:00.000Z'),
+  DEFAULT_FEEDBACK_FILTERS,
+  'from after to falls back to all',
+)
+assert.equal(hasActiveFeedbackFilters(DEFAULT_FEEDBACK_FILTERS), false)
+assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, type: 'bug' }), true)
+assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, tool: 'tool_search' }), true)
+assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, range: 'month' }), true)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback&lang=en', DEFAULT_FEEDBACK_FILTERS),
+  '?view=feedback&lang=en',
+  'defaults do not clutter the URL',
+)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback&lang=en', { ...DEFAULT_FEEDBACK_FILTERS, type: 'bug', tool: 'tool_search', range: 'week' }),
+  '?view=feedback&lang=en&type=bug&tool=tool_search&range=week',
+  'active filters are added next to view and lang',
+)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback&lang=en&type=bug&tool=tool_search&range=week', DEFAULT_FEEDBACK_FILTERS),
+  '?view=feedback&lang=en',
+  'clearing filters removes filter parameters only',
+)
+const customUrl = composeFeedbackFiltersUrl('?view=feedback', {
+  ...DEFAULT_FEEDBACK_FILTERS,
+  range: 'custom',
+  from: customFrom,
+  to: customTo,
+})
+assert.ok(customUrl.includes('range=custom'), 'custom range is written to URL')
+assert.ok(customUrl.includes('from=2026-12-01'), 'custom from is written to URL')
+assert.ok(customUrl.includes('to=2026-12-02'), 'custom to is written to URL')
+assert.equal(
+  feedbackRequestPath('cursor-9', { ...DEFAULT_FEEDBACK_FILTERS, type: 'bug', tool: 'tool_search', range: 'week' }),
+  '/api/feedback?limit=50&type=bug&tool=tool_search&range=week&cursor=cursor-9',
+)
+const customPath = feedbackRequestPath(null, {
+  ...DEFAULT_FEEDBACK_FILTERS,
+  range: 'custom',
+  from: customFrom,
+  to: customTo,
+})
+const customParams = new URL(customPath, 'http://127.0.0.1').searchParams
+assert.equal(customParams.get('range'), 'custom')
+assert.equal(customParams.get('from'), customFrom)
+assert.equal(customParams.get('to'), customTo)
+assert.ok(!customPath.includes('cursor='), 'filtered first page has no cursor')
+assert.equal(FEEDBACK_RANGES.join(','), 'hour,day,week,month,all,custom')
 assert.equal(classifyFeedbackError({ status: 401 }), 'forbidden')
 assert.equal(classifyFeedbackError({ status: 403 }), 'forbidden')
 assert.equal(classifyFeedbackError({ status: 404 }), 'missing')
@@ -187,6 +270,24 @@ const feedbackKeys = [
   'feedback.error.failed.title',
   'feedback.error.failed.help',
   'feedback.error.retry',
+  'feedback.filters.title',
+  'feedback.filters.type',
+  'feedback.filters.tool',
+  'feedback.filters.range',
+  'feedback.filters.allTypes',
+  'feedback.filters.allTools',
+  'feedback.filters.clear',
+  'feedback.filters.from',
+  'feedback.filters.to',
+  'feedback.range.all',
+  'feedback.range.hour',
+  'feedback.range.day',
+  'feedback.range.week',
+  'feedback.range.month',
+  'feedback.range.custom',
+  'feedback.filteredEmpty.title',
+  'feedback.filteredEmpty.help',
+  'feedback.live.count',
 ]
 for (const key of feedbackKeys) assert.ok(baseKeys.has(key), `base catalog has ${key}`)
 const { CATALOGS } = await import('../src/lib/i18n.ts')
@@ -245,6 +346,7 @@ win.matchMedia = ((query: string) => ({
 type FetchMode = { kind: 'body'; body: unknown } | { kind: 'fail'; status: number }
 
 let fetchMode: FetchMode = { kind: 'body', body: {} }
+let dynamicFetch: ((url: string) => unknown) | null = null
 const calls: string[] = []
 const originalFetch = globalThis.fetch
 globalThis.fetch = (async (input: string | URL | Request) => {
@@ -255,8 +357,8 @@ globalThis.fetch = (async (input: string | URL | Request) => {
     error.status = fetchMode.status
     throw error
   }
-  let body = fetchMode.body
-  if (url.includes('cursor=cursor-2')) {
+  let body = dynamicFetch ? dynamicFetch(url) : fetchMode.body
+  if (!dynamicFetch && url.includes('cursor=cursor-2')) {
     body = {
       ok: true,
       generatedAt: '2026-12-17T10:00:00.000Z',
@@ -300,6 +402,24 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 40))
     })
     return { root, container }
+  }
+
+  function setUrl(search: string) {
+    win.history.replaceState(null, '', `/${search}`)
+  }
+
+  function findButton(container: HTMLElement, label: string): HTMLButtonElement | undefined {
+    return Array.from(container.querySelectorAll('button')).find((button) =>
+      (button.textContent ?? '').includes(label),
+    )
+  }
+
+  async function changeSelect(select: HTMLSelectElement, value: string) {
+    await act(async () => {
+      select.value = value
+      select.dispatchEvent(new win.Event('change', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
   }
 
   fetchMode = {
@@ -427,6 +547,189 @@ try {
   assert.ok(text.includes('Recovered'), 'retry loads the feedback list')
   assert.equal(retryMount.container.querySelector('[role="alert"]'), null, 'retry clears the error alert')
   await act(async () => retryMount.root.unmount())
+
+  // R90: filter change sends the query, resets the cursor/list and writes the URL.
+  setUrl('?view=feedback&lang=en')
+  calls.length = 0
+  const bugPage = (extra: Record<string, unknown> = {}) => ({
+    ok: true,
+    generatedAt: '2026-12-17T10:00:00.000Z',
+    items: [
+      {
+        id: 'fb-bug-1',
+        ts: '2026-12-17T09:55:00.000Z',
+        type: 'bug',
+        message: 'Filtered bug feedback',
+        tool: 'tool_search',
+      },
+    ],
+    total: 1,
+    limit: 50,
+    nextCursor: 'cursor-bug',
+    counts: { byType: { bug: 1 }, byTool: { tool_search: 2, unspecified: 1 } },
+    ...extra,
+  })
+  fetchMode = {
+    kind: 'body',
+    body: {
+      ok: true,
+      generatedAt: '2026-12-17T10:00:00.000Z',
+      items: [
+        { id: 'fb-1', ts: '2026-12-17T09:55:00.000Z', type: 'bug', message: 'Initial bug feedback', tool: 'tool_search' },
+        { id: 'fb-2', ts: '2026-12-17T09:50:00.000Z', type: 'missing_capability', message: 'Initial missing capability', tool: 'memory_get' },
+      ],
+      total: 12,
+      limit: 50,
+      nextCursor: 'cursor-2',
+      counts: { byType: { bug: 7, missing_capability: 3 }, byTool: { tool_search: 8, unspecified: 4 } },
+    },
+  }
+  dynamicFetch = (url) => {
+    if (url.includes('type=bug') && url.includes('tool=tool_search') && url.includes('cursor=cursor-bug')) {
+      return bugPage({
+        items: [
+          {
+            id: 'fb-bug-2',
+            ts: '2026-12-17T09:54:00.000Z',
+            type: 'bug',
+            message: 'Second filtered page',
+            tool: 'tool_search',
+          },
+        ],
+        total: 2,
+        nextCursor: null,
+      })
+    }
+    if (url.includes('type=bug')) return bugPage()
+    return fetchMode.kind === 'body' ? fetchMode.body : {}
+  }
+  const filterMount = await mount()
+  text = filterMount.container.textContent ?? ''
+  const typeSelect = filterMount.container.querySelector('#feedback-filter-type') as HTMLSelectElement | null
+  const toolSelect = filterMount.container.querySelector('#feedback-filter-tool') as HTMLSelectElement | null
+  const rangeSelect = filterMount.container.querySelector('#feedback-filter-range') as HTMLSelectElement | null
+  assert.ok(typeSelect && toolSelect && rangeSelect, 'filter controls render with labels')
+  assert.ok(filterMount.container.querySelector('label[for="feedback-filter-type"]'), 'type filter has a label')
+  assert.ok(filterMount.container.querySelector('label[for="feedback-filter-tool"]'), 'tool filter has a label')
+  assert.ok(filterMount.container.querySelector('label[for="feedback-filter-range"]'), 'range filter has a label')
+  const toolOptionValues = Array.from(toolSelect.options).map((option) => option.value)
+  assert.ok(toolOptionValues.includes('tool_search'), 'tool options come from the response')
+  assert.ok(!toolOptionValues.includes('unspecified'), 'the unspecified bucket is not a selectable tool')
+  assert.ok(text.includes('Initial missing capability'), 'initial unfiltered list is shown')
+  const liveBefore = filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveBefore.includes('Showing 2 of 12'), 'live region announces visible and total counts')
+
+  await changeSelect(typeSelect, 'bug')
+  assert.equal(calls[calls.length - 1], '/api/feedback?limit=50&type=bug', 'type filter is sent to the API')
+  assert.ok(!calls[calls.length - 1]?.includes('cursor='), 'changing a filter resets the cursor')
+  assert.ok(win.location.search.includes('type=bug'), 'filter state is written to the URL')
+  assert.ok(win.location.search.includes('view=feedback'), 'URL update preserves view')
+  assert.ok(win.location.search.includes('lang=en'), 'URL update preserves lang')
+  text = filterMount.container.textContent ?? ''
+  assert.ok(text.includes('Filtered bug feedback'), 'filtered response is shown')
+  assert.ok(!text.includes('Initial missing capability'), 'filter change replaces the list')
+  assert.ok(
+    (filterMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').includes('Showing 1 of 1'),
+    'live region updates after filtering',
+  )
+
+  await changeSelect(toolSelect, 'tool_search')
+  assert.equal(
+    calls[calls.length - 1],
+    '/api/feedback?limit=50&type=bug&tool=tool_search',
+    'tool filter is sent together with type',
+  )
+  assert.ok(win.location.search.includes('tool=tool_search'), 'tool filter is written to the URL')
+  assert.ok(win.location.search.includes('type=bug'), 'earlier filter stays in the URL')
+  const filteredMore = findButton(filterMount.container, 'Show more')
+  assert.ok(filteredMore, 'show more is available with active filters')
+  await act(async () => {
+    filteredMore.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.equal(
+    calls[calls.length - 1],
+    '/api/feedback?limit=50&type=bug&tool=tool_search&cursor=cursor-bug',
+    'show more carries the active filters and the filtered cursor',
+  )
+  text = filterMount.container.textContent ?? ''
+  assert.ok(text.includes('Second filtered page'), 'show more appends the filtered next page')
+  assert.ok(text.includes('Filtered bug feedback'), 'earlier filtered items stay on screen')
+
+  await changeSelect(rangeSelect, 'week')
+  assert.equal(
+    calls[calls.length - 1],
+    '/api/feedback?limit=50&type=bug&tool=tool_search&range=week',
+    'range filter is sent and resets paging',
+  )
+  assert.ok(!calls[calls.length - 1]?.includes('cursor='), 'range change resets the cursor')
+  assert.ok(win.location.search.includes('range=week'), 'range is written to the URL')
+  text = filterMount.container.textContent ?? ''
+  assert.ok(!text.includes('Second filtered page'), 'range change resets the visible list')
+  await act(async () => filterMount.root.unmount())
+
+  // R90: URL state initializes all filters, including custom range inputs.
+  setUrl('?view=feedback&lang=en&type=bug&tool=tool_search&range=custom&from=2026-12-01T00%3A00%3A00.000Z&to=2026-12-02T00%3A00%3A00.000Z')
+  calls.length = 0
+  dynamicFetch = () => bugPage({ nextCursor: null, items: [{ id: 'fb-url', ts: '2026-12-01T12:00:00.000Z', type: 'bug', message: 'From URL filters', tool: 'tool_search' }] })
+  const urlMount = await mount()
+  const urlParams = new URL(calls[0] ?? '/api/feedback', 'http://127.0.0.1').searchParams
+  assert.equal(urlParams.get('type'), 'bug')
+  assert.equal(urlParams.get('tool'), 'tool_search')
+  assert.equal(urlParams.get('range'), 'custom')
+  assert.equal(urlParams.get('from'), customFrom)
+  assert.equal(urlParams.get('to'), customTo)
+  assert.equal((urlMount.container.querySelector('#feedback-filter-type') as HTMLSelectElement).value, 'bug')
+  assert.equal((urlMount.container.querySelector('#feedback-filter-tool') as HTMLSelectElement).value, 'tool_search')
+  assert.equal((urlMount.container.querySelector('#feedback-filter-range') as HTMLSelectElement).value, 'custom')
+  assert.ok(urlMount.container.querySelector('#feedback-filter-from'), 'custom from input is visible')
+  assert.ok(urlMount.container.querySelector('#feedback-filter-to'), 'custom to input is visible')
+  text = urlMount.container.textContent ?? ''
+  assert.ok(text.includes('From URL filters'), 'URL filter state loads the filtered list')
+  assert.ok(findButton(urlMount.container, 'Clear filters'), 'active filters expose a clear action')
+  await act(async () => urlMount.root.unmount())
+
+  // R90: empty result after a filter has its own message and clear action.
+  setUrl('?view=feedback&lang=en&type=bug&tool=no_such_tool')
+  calls.length = 0
+  dynamicFetch = (url) => {
+    if (url.includes('tool=no_such_tool')) {
+      return { ok: true, items: [], total: 0, limit: 50, nextCursor: null, counts: { byType: {}, byTool: { tool_search: 3 } } }
+    }
+    return {
+      ok: true,
+      generatedAt: '2026-12-17T10:00:00.000Z',
+      items: [{ id: 'fb-clear', ts: '2026-12-17T09:00:00.000Z', type: 'bug', message: 'Recovered after clear', tool: 'tool_search' }],
+      total: 1,
+      limit: 50,
+      nextCursor: null,
+      counts: { byType: { bug: 1 }, byTool: { tool_search: 1 } },
+    }
+  }
+  const filteredEmptyMount = await mount()
+  text = filteredEmptyMount.container.textContent ?? ''
+  assert.ok(text.includes('No feedback matches these filters'), 'filtered empty title is visible')
+  assert.ok(text.includes('Change the filters or clear them'), 'filtered empty help is visible')
+  assert.ok(!text.includes('No feedback yet'), 'generic empty copy is not used for filtered empty state')
+  assert.ok(filteredEmptyMount.container.querySelector('#feedback-filtered-empty-heading'), 'filtered empty heading is addressable')
+  const clearInEmpty = Array.from(filteredEmptyMount.container.querySelectorAll('section button')).find((button) =>
+    (button.textContent ?? '').includes('Clear filters'),
+  )
+  assert.ok(clearInEmpty, 'filtered empty state offers clear filters')
+  await act(async () => {
+    clearInEmpty.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  assert.equal(calls[calls.length - 1], '/api/feedback?limit=50', 'clearing filters loads the unfiltered first page')
+  assert.ok(!win.location.search.includes('type='), 'clearing removes type from the URL')
+  assert.ok(!win.location.search.includes('tool='), 'clearing removes tool from the URL')
+  assert.ok(win.location.search.includes('view=feedback'), 'clearing preserves view')
+  assert.ok(win.location.search.includes('lang=en'), 'clearing preserves lang')
+  text = filteredEmptyMount.container.textContent ?? ''
+  assert.ok(text.includes('Recovered after clear'), 'clearing filters restores the list')
+  assert.ok(!text.includes('No feedback matches these filters'), 'filtered empty message disappears after clear')
+  await act(async () => filteredEmptyMount.root.unmount())
+  dynamicFetch = null
 } finally {
   for (const root of mounted) {
     try {
@@ -438,4 +741,4 @@ try {
   globalThis.fetch = originalFetch
 }
 
-console.log('feedback-view: parser, defensive states, cursor paging, route and i18n catalog OK')
+console.log('feedback-view: parser, defensive states, cursor paging, filters, URL state, route and i18n catalog OK')
