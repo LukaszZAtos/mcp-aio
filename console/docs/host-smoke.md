@@ -1,4 +1,4 @@
-# Host smoke: real MCP SDK client over Streamable HTTP (R93, R96)
+# Host smoke: real MCP SDK client over Streamable HTTP (R93, R96, R103)
 
 `tests/host-smoke.test.ts` is the "real MCP client" gate. It starts the console
 server on a loopback port with an isolated `AGENT_ENV_HOME` and temporary
@@ -75,11 +75,51 @@ the server and the real client.
     error `-32000` and a message with `limit 3` (the default
     `AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN`). After all three connections close
     and the server releases the slots, a new stream opens again.
-13. **Discovery documents**: `GET /server-card`,
+13. **Other real event sources (R103)**: each source produces a light event
+    read through `events/poll`:
+    - `file.changed`: a baseline poll with `cursor: null` and
+      `arguments: { path, scope }`, then a workspace file write, then the next
+      poll returns `modified` with `path`, `scope`, `sizeBytes` and
+      `sha256Prefix`, and no file content or secret;
+    - `artifact.deleted`: the real `artifact_delete` tool removes the R86
+      artifact and the poll returns its id, with no artifact content or
+      secret;
+    - `task.finished`: a real `TaskJobStore` completion hook adds the task id,
+      `tool: "sandbox_exec"` and `status: "completed"`, with no task result,
+      message or secret;
+    - `skill.promoted`: a real `SkillGateService` candidate and five successful
+      trace events promote the skill, and the event data is only `{ slug }`
+      with no secret.
+14. **Webhooks enabled (R103, R94/R97)**: with
+    `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`,
+    `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP=1`,
+    `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE=1` and short poll/backoff values,
+    `server/discover`, the Server Card and `events/list` advertise
+    `delivery: ["poll", "stream", "webhook"]` and the five webhook methods.
+    A loopback HTTP receiver gets `events/subscribe` output: the response
+    carries a `whsec_…` secret once, later `events/subscriptions` calls do not
+    return it, and token B sees no token A subscriptions. After
+    `submit_feedback`, the receiver verifies the Standard Webhooks signature
+    (`webhook-id` = `msg_<subscriptionId>_…`, numeric `webhook-timestamp`,
+    HMAC-SHA256 `v1,…` `webhook-signature`) and the light body with no
+    message or secret. `events/deliveries` has the matching `delivered` entry
+    (HTTP 200, attempt 1, `replay: false`) without content, URL, secret,
+    headers or body/data. `events/replay` by `webhook-id` sends a new
+    `msg_replay_…` id with a valid signature and the same light body, and the
+    log has an entry with `replay: true`. `notifications/events/list_changed`
+    arrives in token A's `events/stream` for `created` and `deleted`
+    (subscription id, name, cursor, stream subscription id, no URL or secret),
+    while token B's stream gets none. `events/unsubscribe` sends `deleted` and
+    stops later deliveries.
+15. **Webhooks disabled again (R103)**: after the switch is cleared,
+    `events/subscribe` is refused with JSON-RPC error `-32000` and a hint with
+    `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`; `server/discover`, the Server Card and
+    `events/list` carry `delivery: ["poll", "stream"]` and no webhook methods.
+16. **Discovery documents**: `GET /server-card`,
     `GET /.well-known/ai-catalog.json` and `GET /.well-known/agent-feedback`
     return 200 with their media type, an ETag and 304 for a matching
     `If-None-Match`, and 406 JSON `not_acceptable` for `Accept: text/html`.
-14. **No token**: `POST /mcp` without `Authorization` returns 401 with a Bearer
+17. **No token**: `POST /mcp` without `Authorization` returns 401 with a Bearer
     challenge and a readable JSON error that contains no token, session token,
     `AGENT_ENV_HOME` path, secret or stack trace.
 
@@ -107,6 +147,20 @@ limit release, `cursor` and `Last-Event-ID` resume, heartbeat/TTL environment
 shortening, event privacy and cross-token isolation, and webhook not being
 advertised while disabled.
 
+## R103 finding and fix
+
+R103 added the remaining real event sources and the webhook happy path through
+the real SDK client. All added scenarios passed on the first run against the
+current `main` (with R94/R97 webhooks, R100 delivery summary/CLI filters and the
+other merged work); no server change was needed and
+`agent-env-mcp-server/src/lib/events-extension.ts` was not edited. File changes
+are made in the isolated workspace, task and skill events use the real server
+store hooks, artifact deletion uses the real `artifact_delete` tool, and every
+event, subscription, delivery log, replay and list_changed frame is read
+through the SDK client. Webhook environment values are set per scenario and
+restored in `finally`; the local HTTP receiver and streams are also closed in
+`finally`.
+
 ## Where it runs
 
 - Locally from `console/`: `npx tsx tests/host-smoke.test.ts` (also part of
@@ -117,10 +171,10 @@ advertised while disabled.
 
 ## Runtime and stability
 
-- Measured locally after R96: about 3.5–5.0 seconds inside the smoke, about
-  4.3–6.4 seconds for the whole `tsx` process (including startup and cleanup);
-  under parallel gates the smoke part can reach about 6 seconds. R93 was about
-  1.2–2.2 seconds inside the smoke.
+- Measured locally after R103: about 5.0 seconds inside the smoke, about
+  6.2 seconds for the whole `tsx` process (including startup and cleanup); the
+  smoke stays under the 10-second target. R96 was about 3.5–5.0 seconds inside
+  the smoke and R93 about 1.2–2.2 seconds.
 - Flexible port: `app.listen(0, '127.0.0.1')`, so parallel runs do not collide.
 - Isolation: fresh `mkdtemp` under the OS temp directory for
   `AGENT_ENV_HOME` and the workspace; tokens are minted through the normal
@@ -128,29 +182,35 @@ advertised while disabled.
 - Timeouts: each scenario step has a 15-second timeout; a 90-second watchdog
   exits with failure if the process ever hangs. The watchdog is cleared on
   exit.
-- Shortened environment for streams: each scenario sets only the values it
-  needs (`AGENT_ENV_EVENTS_HEARTBEAT_MS=100`,
+- Shortened environment for streams and webhooks: each scenario sets only the
+  values it needs (`AGENT_ENV_EVENTS_HEARTBEAT_MS=100`,
   `AGENT_ENV_EVENTS_STREAM_TTL_MS=350` for the TTL stream, explicit
-  `maxAgeMs: 5000` for longer streams) and restores the previous values in
-  `finally`.
-- Cleanup: every stream is closed by aborting its request in `finally`, extra
-  clients and transports are closed in `finally`, and the server connections,
-  background stores and temporary home are removed at the end.
-- Network and processes: loopback only, no public network, no child process.
+  `maxAgeMs: 5000` for longer streams; webhook scenarios set `ENABLED=1`,
+  `ALLOW_HTTP=1`, `ALLOW_PRIVATE=1`, poll/backoff 20 ms and timeout 500 ms) and
+  restores the previous values in `finally`.
+- Cleanup: every stream is closed by aborting its request in `finally`, the
+  local webhook receiver and extra clients/transports are closed in `finally`,
+  a leftover subscription is removed best effort in `finally`, and the server
+  connections, background stores and temporary home are removed at the end.
+- Network and processes: loopback only (including the local webhook receiver),
+  no public network, no child process.
 - No tools, schemas, ranking, control sets, thresholds or version changed:
   `tools/list` stays 378 tools in 52 groups, the gateway stays at five entries
   and 2,443 measured tokens, and the version stays 0.1.72.
 
 ## Not covered by this smoke
 
-- R94 webhook delivery when `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`
-  (`events/subscribe`, signed delivery, retries, SSRF rules); its tests stay in
+- Webhook edge paths: retry after a 500, `verify: true` challenge, SSRF /
+  redirect / non-HTTPS URL refusals, subscription limits and TTL expiry,
+  `list_changed` on expiry, replay by cursor range and the replay rate limit,
+  deliveries summary and CLI filters (R100); they stay in
   `tests/events-extension.test.ts` and the webhook store tests.
-- R90/R95 feedback console view filters and counted API responses; their tests
-  stay in `tests/feedback.test.ts` and `tests/feedback-view.test.ts`.
-- Stream sources beyond `feedback.created` (`file.changed`, `task.finished`,
-  `skill.promoted`, artifact deletion); they are covered by the Events unit
-  suite, not repeated here to keep the smoke short.
+- R90/R95/R99 feedback console view filters, counters and the counter scope
+  caption; their tests stay in `tests/feedback.test.ts` and
+  `tests/feedback-view.test.ts`. R98 site gallery/capability notes and R100 CLI
+  remain in their own suites.
+- Other SDK languages and transports; this smoke covers the TypeScript SDK
+  over Streamable HTTP on loopback only.
 
 ## Related documents
 

@@ -19,6 +19,13 @@
  *   after disconnect;
  * - token isolation: a second token cannot read another token's artifact and
  *   cannot see its artifact, feedback or stream events;
+ * - R103 Event sources through events/poll: file.changed, artifact.deleted,
+ *   task.finished and skill.promoted, each light with no content or secret;
+ * - R103 webhooks (R94/R97): opt-in env, local HTTP receiver, one-time
+ *   `whsec_` secret, Standard Webhooks signature, events/deliveries log,
+ *   events/replay with a new webhook-id, list_changed only on the owner's
+ *   stream, unsubscribe stops delivery, and the disabled state returns
+ *   -32000 with no webhook methods in the capability;
  * - public discovery documents: /server-card, /.well-known/ai-catalog.json and
  *   /.well-known/agent-feedback (status, media type, ETag/304, 406 on a bad
  *   Accept);
@@ -32,9 +39,9 @@
  *   npx tsx tests/host-smoke.test.ts
  */
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import type { Server } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -53,6 +60,7 @@ const MODERN = '2026-07-28'
 const RAW_SECRET = 'sk-proj-HOSTSMOKESECRETABCDEFGHIJKLMNOPQRSTUV'
 const NEEDLE = 'HOST_SMOKE_NEEDLE_93'
 const PRIVATE_NOTE = 'PRIVATE-HOST-SMOKE-FEEDBACK-NEVER-IN-EVENTS'
+const PRIVATE_FILE = 'PRIVATE-HOST-SMOKE-FILE-CONTENT-NEVER-IN-EVENTS'
 const AGENT_FEEDBACK_PATH = '/.well-known/agent-feedback'
 const AGENT_FEEDBACK_MEDIA_TYPE = 'application/json'
 
@@ -162,6 +170,7 @@ function trackStreamNotifications(client: Client): StreamTracker {
     'notifications/events/event',
     'notifications/events/heartbeat',
     'notifications/events/end',
+    'notifications/events/list_changed',
   ] as const
   for (const method of methods) {
     client.setNotificationHandler(
@@ -261,6 +270,7 @@ async function main(): Promise<void> {
   )
 
   let server: Server | null = null
+  let appStores: Record<string, any> | null = null
   let stopBackground: (() => Promise<void> | void) | null = null
   let legacyClient: Client | null = null
   let legacyTransport: StreamableHTTPClientTransport | null = null
@@ -330,6 +340,27 @@ async function main(): Promise<void> {
     ])
     return { controller, done, active, close }
   }
+  const waitForPollEvent = async (
+    client: Client,
+    name: string,
+    cursor: string,
+    predicate: (event: Record<string, any>) => boolean,
+    extra: Record<string, unknown> = {},
+    timeoutMs = 3_000,
+  ): Promise<{ event: Record<string, any>; poll: Record<string, any> }> => {
+    const started = Date.now()
+    let nextCursor = cursor
+    for (;;) {
+      const poll = await customRequest(client, 'events/poll', { name, cursor: nextCursor, ...extra })
+      const event = (poll.events as Array<Record<string, any>>).find(predicate)
+      if (event) return { event, poll }
+      nextCursor = typeof poll.cursor === 'string' ? poll.cursor : nextCursor
+      if (Date.now() - started > timeoutMs) {
+        throw new Error(`timed out waiting for a ${name} event: ${JSON.stringify(poll)}`)
+      }
+      await delay(30)
+    }
+  }
 
   try {
     const { config } = await import('../agent-env-mcp-server/src/config.js')
@@ -338,6 +369,7 @@ async function main(): Promise<void> {
       { ...config, home, workspaceDir: workspace, irreversibleGuard: false },
       { disableScheduler: true, allowLocalBridge: false, allowLocalInference: false },
     )
+    appStores = created.stores as unknown as Record<string, any>
     stopBackground = created.stopBackground
     server = created.app.listen(0, '127.0.0.1')
     await new Promise<void>((done) => {
@@ -995,6 +1027,505 @@ async function main(): Promise<void> {
       })
     })
 
+    // 7g. Remaining real event sources through events/poll: file.changed,
+    // artifact.deleted, task.finished and skill.promoted. Each event must be
+    // light and must not carry file content, task result, message or secret.
+    await step('events/poll file.changed source', async () => {
+      const watchName = 'smoke-watch.txt'
+      const watchArgs = { path: watchName, scope: 'workspace' }
+      const watchPath = join(workspace, watchName)
+      try {
+        await writeFile(watchPath, 'host smoke watch baseline\n', 'utf8')
+        const start = await customRequest(agentAClient!, 'events/poll', {
+          name: 'file.changed',
+          arguments: watchArgs,
+          cursor: null,
+        })
+        assert.deepEqual(start.events, [], 'file.changed baseline must start empty')
+        assert.equal(typeof start.cursor, 'string')
+        await writeFile(watchPath, `${PRIVATE_FILE} ${RAW_SECRET}\n`, 'utf8')
+        const poll = await customRequest(agentAClient!, 'events/poll', {
+          name: 'file.changed',
+          arguments: watchArgs,
+          cursor: start.cursor as string,
+        })
+        const event = (poll.events as Array<Record<string, any>>).find(
+          (entry) => entry.data?.path === watchName,
+        )
+        assert.ok(event, `a changed workspace file must create a file.changed event: ${JSON.stringify(poll)}`)
+        assert.equal(event.name, 'file.changed')
+        assert.equal(event.data.scope, 'workspace')
+        assert.equal(event.data.change, 'modified')
+        assert.equal(typeof event.data.sizeBytes, 'number')
+        assert.match(String(event.data.sha256Prefix ?? ''), /^[0-9a-f]{16}$/)
+        assert.equal(typeof event.eventId, 'string')
+        assert.equal(typeof event.description, 'string')
+        assert.equal(typeof event.cursor, 'string')
+        assert.ok(Number.isFinite(Date.parse(event.timestamp)))
+        const pollJson = JSON.stringify(poll)
+        assert.equal(pollJson.includes(PRIVATE_FILE), false, 'file.changed must not carry file content')
+        assert.equal(pollJson.includes(RAW_SECRET), false, 'file.changed must not carry secrets')
+        assert.equal('content' in event.data, false)
+        assert.equal('text' in event.data, false)
+      } finally {
+        await rm(watchPath, { force: true }).catch(() => undefined)
+      }
+    })
+
+    await step('events/poll artifact.deleted source', async () => {
+      assert.ok(artifactId, 'the large result must have created an artifact to delete')
+      const start = await customRequest(modernClient!, 'events/poll', { name: 'artifact.deleted', cursor: null })
+      assert.deepEqual(start.events, [], 'artifact.deleted starts empty')
+      const removed = await modernClient!.callTool({ name: 'artifact_delete', arguments: { artifactId } })
+      assert.notEqual(removed.isError, true, `artifact_delete failed: ${JSON.stringify(removed.content).slice(0, 300)}`)
+      const { event, poll } = await waitForPollEvent(
+        modernClient!,
+        'artifact.deleted',
+        start.cursor as string,
+        (entry) => entry.data?.artifactId === artifactId,
+      )
+      assert.equal(event.name, 'artifact.deleted')
+      assert.equal(typeof event.eventId, 'string')
+      assert.equal(typeof event.description, 'string')
+      assert.equal(typeof event.cursor, 'string')
+      assert.equal(typeof poll.cursor, 'string')
+      const eventJson = JSON.stringify(poll)
+      assert.equal(eventJson.includes(NEEDLE), false, 'artifact.deleted must not carry artifact content')
+      assert.equal(eventJson.includes('BIG_START'), false, 'artifact.deleted must not carry artifact content')
+      assert.equal(eventJson.includes(RAW_SECRET), false, 'artifact.deleted must not carry secrets')
+    })
+
+    await step('events/poll task.finished source', async () => {
+      assert.ok(appStores, 'the app must expose its stores for the real source hooks')
+      const start = await customRequest(modernClient!, 'events/poll', { name: 'task.finished', cursor: null })
+      assert.deepEqual(start.events, [], 'task.finished starts empty')
+      let taskId: string | null = null
+      try {
+        const task = await appStores!.taskJobs.create({
+          tool: 'sandbox_exec',
+          args: { command: 'echo host-smoke-task' },
+          ttlMs: 60_000,
+          pollIntervalMs: 20,
+          profile: 'full',
+          tokenId: null,
+        })
+        taskId = String(task.taskId)
+        await appStores!.taskJobs.run(
+          taskId,
+          async () => ({ content: [{ type: 'text', text: `${PRIVATE_NOTE} ${RAW_SECRET}` }] }),
+          0,
+        )
+        let finished = false
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const view = await appStores!.taskJobs.get(taskId)
+          if (view && (view.status === 'completed' || view.status === 'failed' || view.status === 'cancelled')) {
+            finished = true
+            break
+          }
+          await delay(20)
+        }
+        assert.equal(finished, true, 'the durable task must finish')
+        const { event, poll } = await waitForPollEvent(
+          modernClient!,
+          'task.finished',
+          start.cursor as string,
+          (entry) => entry.data?.taskId === taskId,
+        )
+        assert.equal(event.name, 'task.finished')
+        assert.equal(event.data.tool, 'sandbox_exec')
+        assert.equal(event.data.status, 'completed')
+        assert.equal(typeof event.description, 'string')
+        assert.equal(typeof event.eventId, 'string')
+        const pollJson = JSON.stringify(poll)
+        assert.equal(pollJson.includes(PRIVATE_NOTE), false, 'task.finished must not carry the task result')
+        assert.equal(pollJson.includes(RAW_SECRET), false, 'task.finished must not carry secrets')
+        assert.equal('result' in event.data, false)
+        assert.equal('content' in event.data, false)
+      } finally {
+        if (taskId) await appStores!.taskJobs.cancel?.(taskId).catch(() => undefined)
+      }
+    })
+
+    await step('events/poll skill.promoted source', async () => {
+      assert.ok(appStores, 'the app must expose its stores for the real source hooks')
+      const start = await customRequest(modernClient!, 'events/poll', { name: 'skill.promoted', cursor: null })
+      assert.deepEqual(start.events, [], 'skill.promoted starts empty')
+      await appStores!.skillGate.registerCandidate('Host smoke skill', 'host-smoke-skill', {
+        baselineAverageTokens: 100,
+      })
+      for (let index = 0; index < 5; index += 1) {
+        const outcome: Record<string, any> | null = await appStores!.skillGate.observeTraceEvent({
+          id: `evt-host-smoke-skill-${index}`,
+          ts: new Date().toISOString(),
+          status: 'ok',
+          resultTokens: 50,
+          durationMs: 100,
+          meta: {
+            skillSlug: 'host-smoke-skill',
+            skillName: 'Host smoke skill',
+            skillRunId: `host-smoke-skill-run-${index}`,
+            calls: 1,
+          },
+        })
+        assert.ok(outcome, 'observeTraceEvent must return an outcome')
+        if (index < 4) assert.equal(outcome.transition, null)
+        else assert.equal(outcome.transition, 'promoted')
+      }
+      const { event, poll } = await waitForPollEvent(
+        modernClient!,
+        'skill.promoted',
+        start.cursor as string,
+        (entry) => entry.data?.slug === 'host-smoke-skill',
+      )
+      assert.equal(event.name, 'skill.promoted')
+      assert.deepEqual(event.data, { slug: 'host-smoke-skill' })
+      assert.match(String(event.description), /host-smoke-skill/)
+      assert.equal(typeof event.eventId, 'string')
+      assert.equal(typeof event.cursor, 'string')
+      const pollJson = JSON.stringify(poll)
+      assert.equal(pollJson.includes(PRIVATE_NOTE), false, 'skill.promoted must stay light')
+      assert.equal(pollJson.includes(RAW_SECRET), false, 'skill.promoted must not carry secrets')
+    })
+
+    // 7h. R94/R97 webhooks through the real client: opt-in env, local HTTP
+    // receiver, one-time secret, Standard Webhooks signature, delivery log,
+    // replay, list_changed isolation, unsubscribe and default-off again.
+    await step('webhooks enabled: subscribe, delivery, replay, list_changed, unsubscribe', async () => {
+      await withEnv(
+        {
+          AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '1',
+          AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP: '1',
+          AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE: '1',
+          AGENT_ENV_EVENTS_WEBHOOK_POLL_MS: '20',
+          AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS: '20',
+          AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS: '500',
+        },
+        async () => {
+          const trackerA = trackStreamNotifications(agentAClient!)
+          const trackerB = trackStreamNotifications(agentBClient!)
+          const received: Array<{ path: string; headers: Record<string, string>; body: string }> = []
+          let streamA: StreamHandle | null = null
+          let streamB: StreamHandle | null = null
+          let receiver: Server | null = null
+          let subscriptionId: string | null = null
+          try {
+            receiver = createServer((req, res) => {
+              let body = ''
+              req.on('data', (chunk) => {
+                body += String(chunk)
+              })
+              req.on('end', () => {
+                const headers: Record<string, string> = {}
+                for (const [key, value] of Object.entries(req.headers)) {
+                  headers[key.toLowerCase()] = Array.isArray(value) ? value.join(',') : String(value ?? '')
+                }
+                received.push({ path: req.url ?? '/', headers, body })
+                res.writeHead(200, { 'Content-Type': 'application/json' })
+                res.end('{"ok":true}')
+              })
+            })
+            await new Promise<void>((resolveListen, rejectListen) => {
+              receiver!.once('error', rejectListen)
+              receiver!.listen(0, '127.0.0.1', () => resolveListen())
+            })
+            const receiverAddress = receiver.address()
+            if (!receiverAddress || typeof receiverAddress !== 'object') {
+              throw new Error('webhook receiver did not bind a loopback port')
+            }
+            const receiverBase = `http://127.0.0.1:${receiverAddress.port}`
+            const webhookPath = '/host-smoke-hook'
+            const webhookUrl = `${receiverBase}${webhookPath}`
+            const waitForReceived = async (
+              predicate: (entry: { path: string; headers: Record<string, string>; body: string }) => boolean,
+              timeoutMs = 4_000,
+            ): Promise<{ path: string; headers: Record<string, string>; body: string }> => {
+              const started = Date.now()
+              for (;;) {
+                const found = received.find(predicate)
+                if (found) return found
+                if (Date.now() - started > timeoutMs) {
+                  throw new Error(`timed out waiting for a webhook: ${JSON.stringify(received.map((entry) => entry.body))}`)
+                }
+                await delay(20)
+              }
+            }
+            const verifySignature = (secret: string, headers: Record<string, string>, body: string): boolean => {
+              const webhookId = headers['webhook-id'] ?? ''
+              const timestamp = headers['webhook-timestamp'] ?? ''
+              const actualText = headers['webhook-signature'] ?? ''
+              const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
+              const expected = `v1,${createHmac('sha256', key).update(`${webhookId}.${timestamp}.${body}`).digest('base64')}`
+              const actual = Buffer.from(actualText, 'utf8')
+              const wanted = Buffer.from(expected, 'utf8')
+              return actual.length === wanted.length && timingSafeEqual(actual, wanted)
+            }
+
+            streamB = await openStream(agentBClient!, trackerB, {
+              name: 'feedback.created',
+              cursor: null,
+              maxAgeMs: 10_000,
+            })
+            assert.ok(streamSubscriptionId(streamB.active), 'token B stream must be active')
+            streamA = await openStream(agentAClient!, trackerA, {
+              name: 'feedback.created',
+              cursor: null,
+              maxAgeMs: 10_000,
+            })
+            assert.ok(streamSubscriptionId(streamA.active), 'token A stream must be active')
+
+            const enabledList = await customRequest(agentAClient!, 'events/list')
+            assert.deepEqual(enabledList.deliveryModes, ['poll', 'stream', 'webhook'])
+            for (const type of enabledList.events as Array<Record<string, any>>) {
+              assert.deepEqual(type.delivery, ['poll', 'stream', 'webhook'], 'webhook is advertised while enabled')
+            }
+            const enabledDiscover = await customRequest(agentAClient!, 'server/discover', {})
+            const enabledCapabilities = enabledDiscover.capabilities as Record<string, any>
+            const enabledEventsCap = enabledCapabilities.extensions?.['io.modelcontextprotocol/events'] as Record<string, any>
+            assert.deepEqual(enabledEventsCap.delivery, ['poll', 'stream', 'webhook'])
+            for (const method of [
+              'events/subscribe',
+              'events/unsubscribe',
+              'events/subscriptions',
+              'events/deliveries',
+              'events/replay',
+            ]) {
+              assert.ok(enabledEventsCap.methods?.includes(method), `enabled capability must include ${method}`)
+            }
+            const enabledCard = (await (
+              await fetch(`${base}${SERVER_CARD_PATH}`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+            ).json()) as Record<string, any>
+            assert.deepEqual(
+              enabledCard.remotes?.[0]?.extensionsInfo,
+              enabledCapabilities.extensions,
+              'enabled server card must match server/discover',
+            )
+
+            const subscribed = await customRequest(agentAClient!, 'events/subscribe', {
+              name: 'feedback.created',
+              url: webhookUrl,
+              arguments: { type: 'bug' },
+              ttlMs: 30_000,
+            })
+            subscriptionId = String(subscribed.subscription?.id ?? '')
+            assert.ok(subscriptionId, 'events/subscribe must return a subscription id')
+            const secret = String(subscribed.secret ?? '')
+            assert.match(secret, /^whsec_/, 'events/subscribe must return a whsec_ secret once')
+            assert.equal(subscribed.subscription.secret, undefined)
+            assert.equal(subscribed.subscription.secretDigest, undefined)
+            const listedSubs = await customRequest(agentAClient!, 'events/subscriptions')
+            assert.ok(
+              (listedSubs.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === subscriptionId),
+              'the owner must see its subscription',
+            )
+            const listedSubsJson = JSON.stringify(listedSubs)
+            assert.equal(listedSubsJson.includes(secret), false, 'events/subscriptions must not return the secret again')
+            assert.equal(listedSubsJson.includes(secret.replace(/^whsec_/, '')), false, 'events/subscriptions must not return the key')
+            const otherSubs = await customRequest(agentBClient!, 'events/subscriptions')
+            assert.deepEqual(otherSubs.subscriptions, [], 'token B must not see token A subscriptions')
+
+            const createdNotice = await trackerA.waitFor(
+              (frame) =>
+                frame.method === 'notifications/events/list_changed' &&
+                frame.params.subscriptionId === subscriptionId &&
+                frame.params.reason === 'created',
+              3_000,
+            )
+            assert.equal(createdNotice.params.name, 'feedback.created')
+            assert.equal(typeof createdNotice.params.cursor, 'string')
+            assert.ok(streamSubscriptionId(createdNotice), 'list_changed must carry the stream subscription id')
+            const createdNoticesJson = JSON.stringify(
+              trackerA.frames.filter((frame) => frame.method === 'notifications/events/list_changed'),
+            )
+            assert.equal(createdNoticesJson.includes(webhookUrl), false, 'list_changed must not carry the URL')
+            assert.equal(createdNoticesJson.includes(secret), false, 'list_changed must not carry the secret')
+
+            const webhookFeedbackId = await submitFeedback(agentAClient!, 'bug', `${PRIVATE_NOTE} ${RAW_SECRET}`)
+            const delivered = await waitForReceived(
+              (entry) => entry.path === webhookPath && entry.body.includes(webhookFeedbackId),
+            )
+            const originalWebhookId = delivered.headers['webhook-id'] ?? ''
+            assert.ok(originalWebhookId.startsWith(`msg_${subscriptionId}_`), 'webhook-id must name the subscription')
+            assert.match(delivered.headers['webhook-timestamp'] ?? '', /^\d+$/, 'webhook-timestamp must be Unix seconds')
+            assert.match(delivered.headers['webhook-signature'] ?? '', /^v1,/, 'webhook-signature must be v1')
+            assert.equal(
+              verifySignature(secret, delivered.headers, delivered.body),
+              true,
+              'the receiver must verify the Standard Webhooks signature',
+            )
+            const deliveredBody = JSON.parse(delivered.body) as Record<string, any>
+            assert.equal(deliveredBody.type, 'feedback.created')
+            assert.equal(deliveredBody.data?.feedbackId, webhookFeedbackId)
+            assert.equal(deliveredBody.data?.feedbackType, 'bug')
+            assert.equal(deliveredBody.subscriptionId, subscriptionId)
+            assert.equal(typeof deliveredBody.id, 'string')
+            assert.equal(delivered.body.includes(PRIVATE_NOTE), false, 'webhook must not carry the feedback message')
+            assert.equal(delivered.body.includes(RAW_SECRET), false, 'webhook must not carry secrets')
+            assert.equal(delivered.body.includes('message'), false)
+
+            const deliveries = await customRequest(agentAClient!, 'events/deliveries', { subscriptionId })
+            const logEntry = (deliveries.deliveries as Array<Record<string, any>>).find(
+              (entry) => entry.webhookId === originalWebhookId,
+            )
+            assert.ok(logEntry, 'events/deliveries must log the delivered attempt')
+            assert.equal(logEntry.outcome, 'delivered')
+            assert.equal(logEntry.httpStatus, 200)
+            assert.equal(logEntry.attempt, 1)
+            assert.equal(logEntry.replay, false)
+            assert.equal(typeof logEntry.durationMs, 'number')
+            const deliveriesJson = JSON.stringify(deliveries)
+            for (const forbidden of [PRIVATE_NOTE, RAW_SECRET, secret, webhookUrl, '"headers"', '"body"', '"data"']) {
+              assert.equal(
+                deliveriesJson.includes(forbidden),
+                false,
+                `events/deliveries must not contain ${forbidden}`,
+              )
+            }
+
+            const replay = await customRequest(agentAClient!, 'events/replay', {
+              subscriptionId,
+              webhookId: originalWebhookId,
+            })
+            assert.equal(replay.replayed, 1)
+            assert.equal(replay.delivered, 1)
+            const replayRecord = (replay.deliveries as Array<Record<string, any>>)[0]
+            assert.ok(replayRecord, 'events/replay must return the replay delivery record')
+            assert.ok(String(replayRecord.webhookId).startsWith('msg_replay_'), 'replay must get a new msg_replay_ webhook-id')
+            assert.notEqual(replayRecord.webhookId, originalWebhookId)
+            assert.equal(replayRecord.replay, true)
+            const replayDelivery = await waitForReceived(
+              (entry) => entry.path === webhookPath && entry.headers['webhook-id'] === replayRecord.webhookId,
+            )
+            assert.equal(
+              verifySignature(secret, replayDelivery.headers, replayDelivery.body),
+              true,
+              'the replayed delivery must carry a valid standard signature with the new webhook-id',
+            )
+            const replayBody = JSON.parse(replayDelivery.body) as Record<string, any>
+            assert.equal(replayBody.data?.feedbackId, webhookFeedbackId, 'replay must send the same light event body')
+            assert.equal(replayDelivery.body.includes(PRIVATE_NOTE), false)
+            assert.equal(replayDelivery.body.includes(RAW_SECRET), false)
+            const afterReplayLog = await customRequest(agentAClient!, 'events/deliveries', { subscriptionId })
+            const replayLogEntry = (afterReplayLog.deliveries as Array<Record<string, any>>).find(
+              (entry) => entry.webhookId === replayRecord.webhookId,
+            )
+            assert.ok(replayLogEntry, 'the replay attempt must be in the delivery log')
+            assert.equal(replayLogEntry.replay, true)
+            assert.equal(replayLogEntry.outcome, 'delivered')
+
+            const unsubscribed = await customRequest(agentAClient!, 'events/unsubscribe', { id: subscriptionId })
+            assert.equal(unsubscribed.removed, true)
+            const deletedNotice = await trackerA.waitFor(
+              (frame) =>
+                frame.method === 'notifications/events/list_changed' &&
+                frame.params.subscriptionId === subscriptionId &&
+                frame.params.reason === 'deleted',
+              3_000,
+            )
+            assert.equal(deletedNotice.params.name, 'feedback.created')
+            assert.equal(typeof deletedNotice.params.cursor, 'string')
+            subscriptionId = null
+            await delay(100)
+            const bListChanged = trackerB.frames.filter(
+              (frame) => frame.method === 'notifications/events/list_changed',
+            )
+            assert.equal(
+              bListChanged.some((frame) => frame.params.subscriptionId === createdNotice.params.subscriptionId),
+              false,
+              'token B stream must not get token A list_changed notices',
+            )
+
+            const countBefore = received.filter((entry) => entry.path === webhookPath).length
+            const afterUnsubscribeId = await submitFeedback(agentAClient!, 'bug', `${PRIVATE_NOTE} after unsubscribe`)
+            await delay(300)
+            assert.equal(
+              received.filter((entry) => entry.path === webhookPath).length,
+              countBefore,
+              'events/unsubscribe must stop deliveries',
+            )
+            assert.equal(
+              received.some((entry) => entry.body.includes(afterUnsubscribeId)),
+              false,
+              'feedback after unsubscribe must not reach the webhook receiver',
+            )
+          } finally {
+            await streamA?.close()
+            await streamB?.close()
+            if (subscriptionId) {
+              await customRequest(agentAClient!, 'events/unsubscribe', { id: subscriptionId }).catch(() => undefined)
+            }
+            if (receiver) {
+              receiver.closeAllConnections?.()
+              if (receiver.listening) {
+                await new Promise<void>((done) => receiver!.close(() => done()))
+              }
+            }
+          }
+        },
+      )
+    })
+
+    // 7i. Webhooks off again: events/subscribe answers -32000 and the
+    // capability, server card and events/list no longer advertise webhooks.
+    await step('webhooks disabled: subscribe error and capability without webhook', async () => {
+      await withEnv(
+        {
+          AGENT_ENV_EVENTS_WEBHOOK_ENABLED: '',
+          AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP: '',
+          AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE: '',
+        },
+        async () => {
+          const refused = await customRequest(agentAClient!, 'events/subscribe', {
+            name: 'feedback.created',
+            url: 'http://127.0.0.1:1/hook',
+          }).then(
+            () => ({ ok: true as const }),
+            (error: unknown) => ({ ok: false as const, error }),
+          )
+          assert.equal(refused.ok, false, 'events/subscribe must be refused without AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1')
+          if (!refused.ok) {
+            const error = refused.error as Record<string, any>
+            const text = `${error?.message ?? ''} ${JSON.stringify(refused.error)}`
+            assert.equal(error?.code, -32000, `disabled webhook error code: ${text}`)
+            assert.match(text, /AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1/, `disabled webhook error message: ${text}`)
+          }
+          const discovered = await customRequest(agentAClient!, 'server/discover', {})
+          const capabilities = discovered.capabilities as Record<string, any>
+          const eventsCapability = capabilities.extensions?.['io.modelcontextprotocol/events'] as Record<string, any>
+          assert.ok(eventsCapability, 'events capability must exist while webhooks are disabled')
+          assert.deepEqual(eventsCapability.delivery, ['poll', 'stream'])
+          for (const method of [
+            'events/subscribe',
+            'events/unsubscribe',
+            'events/subscriptions',
+            'events/deliveries',
+            'events/replay',
+          ]) {
+            assert.equal(
+              eventsCapability.methods?.includes(method),
+              false,
+              `disabled capability must not include ${method}`,
+            )
+          }
+          for (const method of ['events/list', 'events/poll', 'events/stream']) {
+            assert.ok(eventsCapability.methods?.includes(method), `disabled capability keeps ${method}`)
+          }
+          const card = (await (
+            await fetch(`${base}${SERVER_CARD_PATH}`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
+          ).json()) as Record<string, any>
+          const cardEvents = card.remotes?.[0]?.extensionsInfo?.['io.modelcontextprotocol/events'] as Record<string, any>
+          assert.deepEqual(cardEvents?.delivery, ['poll', 'stream'])
+          assert.equal(cardEvents?.methods?.includes('events/subscribe'), false)
+          assert.equal(cardEvents?.methods?.includes('events/deliveries'), false)
+          assert.equal(cardEvents?.methods?.includes('events/replay'), false)
+          const list = await customRequest(agentAClient!, 'events/list')
+          assert.deepEqual(list.deliveryModes, ['poll', 'stream'])
+          for (const type of list.events as Array<Record<string, any>>) {
+            assert.deepEqual(type.delivery, ['poll', 'stream'], 'webhook is not advertised after disabling')
+          }
+        },
+      )
+    })
+
     // 8. Public discovery documents: status, media type, ETag/304 and 406.
     await step('discovery documents', async () => {
       const card = await fetch(`${base}${SERVER_CARD_PATH}`, { headers: { Accept: SERVER_CARD_MEDIA_TYPE } })
@@ -1096,7 +1627,7 @@ async function main(): Promise<void> {
     })
 
     const elapsedMs = Math.round(performance.now() - startedAt)
-    console.log(`PASS R96 host smoke: real SDK client over Streamable HTTP, extended R93 surfaces, ${elapsedMs} ms`)
+    console.log(`PASS R103 host smoke: real SDK client over Streamable HTTP, R96 surfaces, sources and webhooks, ${elapsedMs} ms`)
   } finally {
     clearTimeout(watchdog)
     for (const [client, transport] of [
