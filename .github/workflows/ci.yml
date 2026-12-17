@@ -726,7 +726,7 @@ jobs:
             console.log("container doctor json: ok schema=" + j.state.schemaVersion + " checks=" + j.checks.length);
           '
           docker run --rm mcp-aio-console:ci config claude-code > /tmp/console-config.json
-          node -e 'const c=JSON.parse(require("fs").readFileSync("/tmp/console-config.json","utf8")); if(!c.mcpServers || !c.mcpServers["agent-env"]) process.exit(1); console.log("container config: agent-env ok");'
+          node -e 'const c=JSON.parse(require("fs").readFileSync("/tmp/console-config.json","utf8")); if(!c.mcpServers || !c.mcpServers["mcp-aio"]) process.exit(1); console.log("container config: mcp-aio ok");'
           docker volume create mcp-aio-state-export >/dev/null
           trap 'docker volume rm mcp-aio-state-export >/dev/null 2>&1 || true' EXIT
           docker run --rm -v mcp-aio-state-export:/data --entrypoint node mcp-aio-console:ci -e 'require("fs").writeFileSync("/data/tokens.json", JSON.stringify({ schemaVersion: 1, version: 1, tokens: [] }, null, 2))'

@@ -21,9 +21,16 @@ Official Hermes Agent docs (checked 2026-12-17):
 mcp_servers:
   mcp-aio:
     url: "https://mcp.zielu.uk/mcp?profile=gateway"
-# Fallback token variant (only if OAuth cannot be used):
-#    headers:
-#      Authorization: "Bearer ${AENV_TOKEN}"
+```
+
+Fallback token variant (only if OAuth cannot be used):
+
+```yaml
+mcp_servers:
+  mcp-aio:
+    url: "https://mcp.zielu.uk/mcp?profile=gateway"
+    headers:
+      Authorization: "Bearer ${AENV_TOKEN}"
 ```
 
 `node agent-env-mcp-server/dist/index.js config hermes --oauth` prints this
