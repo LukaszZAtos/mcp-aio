@@ -137,3 +137,13 @@ registry catalog did not contain our identifier, so this repository cannot yet
 show our Server Card there. Publishing the npm package and then the registry
 entry with this `server.json` (Lukasz's manual login and publish) is required;
 the committed change is ready for that publish.
+
+## CI
+
+CI run `50141486277` on `267837c` passed 21 of 22 completed checks, including
+`MCP Registry entry` (the live `mcp-publisher validate server.json`), `Node
+20/22/24`, `Real Chromium`, `Packed tarball`, `Operator console` and `Console
+container image`. `Server memory load` failed at
+`memory growthFinalVs100Pct=17.17 (limit 15)`; the same command on the same tree
+locally passed at `2.23`, and no server runtime code changed in R142. This
+follow-up commit refreshes the proof and starts a fresh CI run (attempt 1).
