@@ -5,6 +5,23 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research round 14: self-installation and host self-configuration plan (R132)
+
+Added `console/docs/research/round14-2026-12.md`, a Polish research document
+for Lukas's goal that an agent configures MCP-AIO without human setup work. It
+records what the 2026 MCP standard and official host documentation say about
+`initialize.instructions`, `server/discover`, Server Card and
+`/.well-known/ai-catalog.json`, host CLI commands and config files, and OAuth
+2.1 with DCR/CIMD. It also records the current repository state: `MANUAL_SUMMARY`
+is already sent as `instructions` in `initialize` and `server/discover` but is
+an operating manual, not a registration recipe; the card and catalog have no
+setup pointer; `config <host>` emits local stdio snippets for seven hosts and
+not remote OAuth; the package README says `npx agent-env-mcp-server` is not on
+npm yet; the OAuth 401 challenge lacks a narrow `scope` while PRM lists
+`admin`. The document ends with ordered P2/P3/P4 work, files to change, risks
+and what is deliberately out of scope. Version stays 0.1.72; no server or
+console application source changed, tools stay at 378 in 52 groups.
+
 ### Rate limiting of `tools/call` per token and per tool (R125, L2)
 
 Added an in-process token-bucket limiter for MCP `tools/call`. Each token has a
