@@ -488,7 +488,7 @@ async function main(): Promise<void> {
       assert.equal(verifyServerManifestSignature(signedCard), true, 'card signature must verify')
       assert.equal(verifyServerManifestSignature(signedWellKnown), true, 'well-known signature must verify')
       assert.equal(
-        verifyServerManifestSignature({ ...signedCard, signature: `${signedCard.signature.slice(0, -1)}${signedCard.signature.endsWith('A') ? 'B' : 'A'}` }),
+        verifyServerManifestSignature({ ...signedCard, signature: `${String(signedCard.signature).startsWith('A') ? 'B' : 'A'}${String(signedCard.signature).slice(1)}` }),
         false,
         'a changed signature must be rejected',
       )
