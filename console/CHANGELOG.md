@@ -26,7 +26,10 @@ paid budget is spent; a refused call also consumes no bucket token. `tools/list`
 and `resources/read` are outside the limiter, and OAuth, feedback and event
 limits stay unchanged. Denials write a trace event with `error: "RATE_LIMITED"`
 and `meta.rateLimit` (tool, token id or hash, retry time, scope, result), never
-arguments or secrets, plus a warning structured log. `OAuth` and existing
+arguments or secrets, plus a warning structured log. The server benchmark
+(`scripts/bench-server.mts`) disables the limiter with
+`AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED=0` because it sends over 900 calls to one
+tool in seconds. `OAuth` and existing
 limits are untouched. Covered by the limiter unit test and HTTP test in
 `tests/execution-security.test.ts` and the paid-budget test in
 `tests/token-budget.test.ts`; no new suite (88). Version stays 0.1.72, tools
