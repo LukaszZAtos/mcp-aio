@@ -25,6 +25,7 @@ import {
   MCP_SERVER_NAME,
   MCP_TRANSPORT,
   AGENT_FEEDBACK_LINK,
+  AGENT_FEEDBACK_MEDIA_TYPE,
   agentFeedbackDiscovery,
   SERVER_CARD_NAME,
   protectedResourceMetadataUrl,
@@ -1167,18 +1168,20 @@ export async function createMcpAioApp(
   app.get('/.well-known/mcp-registry-auth', (_req, res) =>
     sendWellKnown(res, 200, { serverName: MCP_REGISTRY_NAME, version: wellKnownVersion }),
   )
-  // R78: Agent Feedback Protocol discovery. Public on purpose: an agent reads
-  // it before it needs help, and the document carries no secrets or tool list.
+  // R78/R93: Agent Feedback Protocol discovery. Public on purpose: an agent
+  // reads it before it needs help, and the document carries no secrets or tool
+  // list. It uses the same discovery-document contract as the card and catalog:
+  // media type negotiation (406), ETag and If-None-Match (304).
   app.get('/.well-known/agent-feedback', (req, res) =>
-    sendWellKnown(
-      res,
-      200,
-      agentFeedbackDiscovery(requestBaseUrl(req), {
+    sendDiscoveryDocument(req, res, {
+      mediaType: AGENT_FEEDBACK_MEDIA_TYPE,
+      body: agentFeedbackDiscovery(requestBaseUrl(req), {
         types: FEEDBACK_TYPES,
         maxMessageChars: FEEDBACK_MAX_MESSAGE_CHARS,
         maxPerHour: FEEDBACK_MAX_PER_HOUR,
       }),
-    ),
+      acceptHint: `Send Accept: ${AGENT_FEEDBACK_MEDIA_TYPE} to get the Agent Feedback discovery document.`,
+    }),
   )
   app.get('/.well-known/*', (_req, res) => sendWellKnown(res, 404, { error: 'not_found' }))
 

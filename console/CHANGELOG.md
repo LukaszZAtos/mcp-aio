@@ -25,6 +25,35 @@ fallbacks, filtered empty state, catalog coverage and the i18n gate. Proof in
 `console/docs/proof/feedback-a11y.md` (144 axe scans, 72 width measurements,
 refreshed screenshots). Version stays 0.1.72.
 
+### Real MCP client host smoke (R93)
+
+Added `console/tests/host-smoke.test.ts`, included at the end of `npm test` and
+covered in `console/docs/host-smoke.md` and `console/README.md`. The smoke boots
+the console on a loopback port with an isolated temporary `AGENT_ENV_HOME` and a
+temporary token, then uses the real SDK client (`@modelcontextprotocol/client`,
+Streamable HTTP) to check `initialize`, `server/discover` (identity,
+`io.modelcontextprotocol/skills`, `io.modelcontextprotocol/events`, declared
+resources), the Skills methods (`skills/list`, `skills/get`, promoted only,
+`resources/read` digest/size), the Events methods (`events/list`, `events/poll`
+with `artifact.created` and `feedback.created` events without content or
+secrets), a large R86 result (`resource_link`, full artifact via
+`resources/read`, exact size and sha256, `complete:false`), a small inline
+result, the public discovery documents (`/server-card`,
+`/.well-known/ai-catalog.json`, `/.well-known/agent-feedback`: status, media
+type, ETag/304, 406 on a bad `Accept`) and an unauthenticated `/mcp` 401 with
+no token, path, secret or stack leak. The smoke found that
+`/.well-known/agent-feedback` used the plain well-known helper and lacked
+ETag/304 and 406; the route now uses the shared discovery-document path with
+`application/json`, sends `Vary`, CORS and cache headers, returns 304 for a
+matching `If-None-Match` and 406 `not_acceptable` for `Accept: text/html`; the
+document shape is unchanged. The check also runs in the `Operator console` CI
+job through `npm test`. Local smoke time is about 2.2 s (about 3.3 s for the
+whole `tsx` process); each step has a 15 s timeout and a 90 s watchdog, the
+port is chosen by the OS, and clients, server, background stores and the
+temporary home are cleaned up. No tool, schema, ranking, control set,
+threshold or version changed: 378 tools in 52 groups, gateway five entries,
+2,443 measured tokens, version stays 0.1.72.
+
 ### Site quality sync with control12 and capability notes (R87)
 
 Synced the marketing site with the real R84/R78/R82/R83 server data in six

@@ -27,6 +27,7 @@ export function protectedResourceMetadataUrl(baseUrl: string): string {
 }
 
 export const AGENT_FEEDBACK_SPEC_VERSION = '0.1'
+export const AGENT_FEEDBACK_MEDIA_TYPE = 'application/json'
 export const AGENT_FEEDBACK_TOOL = 'submit_feedback'
 export const AGENT_FEEDBACK_LINK = '</feedback>; rel="agent-feedback"'
 export const AGENT_FEEDBACK_MAX_BYTES = 16_384

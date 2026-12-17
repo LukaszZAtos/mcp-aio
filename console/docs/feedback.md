@@ -76,6 +76,10 @@ one of the working profiles for a report.
 
 `endpoint` is built from the request origin (honouring `X-Forwarded-Proto` and
 `X-Forwarded-Host`), so it works behind a reverse proxy. The route is public.
+The discovery document uses the shared discovery contract (R93): it serves
+`application/json; charset=utf-8`, carries an `ETag` and answers 304 for a
+matching `If-None-Match`, and returns 406 JSON (`not_acceptable`) for an
+incompatible `Accept` such as `text/html`.
 
 The console sends `Link: </feedback>; rel="agent-feedback"` on every `/mcp`
 response (success and tool errors) and on 4xx/5xx responses from the console

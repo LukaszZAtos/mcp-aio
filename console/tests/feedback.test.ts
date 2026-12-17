@@ -255,6 +255,18 @@ async function main(): Promise<void> {
     assert.deepEqual(doc.types, [...FEEDBACK_TYPES])
     assert.equal(doc.auth, 'optional')
     assert.equal(doc.max_bytes, 16_384)
+    const wellKnownEtag = wellKnown.headers.get('etag')
+    assert.ok(wellKnownEtag, 'agent-feedback discovery must carry an ETag')
+    const wellKnown304 = await fetch(`${base}/.well-known/agent-feedback`, {
+      headers: { 'If-None-Match': wellKnownEtag! },
+    })
+    assert.equal(wellKnown304.status, 304, 'matching If-None-Match must return 304')
+    assert.equal(await wellKnown304.text(), '')
+    const wellKnown406 = await fetch(`${base}/.well-known/agent-feedback`, {
+      headers: { Accept: 'text/html' },
+    })
+    assert.equal(wellKnown406.status, 406, 'an incompatible Accept must return 406')
+    assert.equal(((await wellKnown406.json()) as { error?: string }).error, 'not_acceptable')
 
     // 2. Profile availability: gateway and working profiles expose the tool,
     // minimal does not. Gateway has 4 meta-tools + submit_feedback = 5.

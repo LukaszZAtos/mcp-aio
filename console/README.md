@@ -8,6 +8,8 @@ Large results (R86): results over the inline byte limit are never cut silently. 
 
 Events (R89 poll, R92 push): the `io.modelcontextprotocol/events` extension exposes `events/list` (event types and schemas), `events/poll` (lightweight occurrences with cursor, `since`, filters and pagination) and `events/stream` (SSE/stdio push with `notifications/events/active`, `event`, `heartbeat` and `end`, resume from cursor or `Last-Event-ID`, heartbeat, TTL, per-token stream limit and cleanup on disconnect) from real sources: feedback, finished tasks, R86 artifacts, watched workspace files and promoted skills. The durable buffer has a 24 h TTL, 500 entries and per-token isolation; webhook stays off for R93. No tool is added (378 tools in 52 groups; gateway five entries, 2,443 measured tokens). See [docs/events.md](docs/events.md).
 
+Host smoke (R93): `tests/host-smoke.test.ts` starts the server on a loopback port with an isolated `AGENT_ENV_HOME` and a temporary token, then drives the official SDK client (`@modelcontextprotocol/client`, Streamable HTTP) through `initialize`, `server/discover`, the Skills and Events methods, an R86 large result with `resource_link` and `resources/read`, a small inline result, the public discovery documents (status, media type, ETag/304, 406 on a bad `Accept`) and a no-token 401 without a leak. It runs in about 2 seconds as part of `npm test`; in CI it is in the `Operator console` job. See [docs/host-smoke.md](docs/host-smoke.md).
+
 Local usage learning (R54, R63, R69, R72) counts calls and `tool_search` outcomes in `AGENT_ENV_HOME`, adds a small decaying ranking bonus and pins up to 5 most-used tools in the gateway profile, learns `previous tool -> next tool` pairs and attaches a short `next_likely` hint to successful JSON results, keeps pairs, boundary state and hint counters across process restarts, counts failed calls (unknown tool, validation, missing field, wrong type) by tool and kind, and adds up to 2 close tool names or one `Try: field: type.` correction sentence to errors. It reports where tokens are wasted, the top transitions with process vs persisted source counts, estimated saved steps and failure counters through the read-only `usage_learning_report` tool and `GET /api/usage-learning`; see [docs/usage-learning.md](docs/usage-learning.md).
 
 **MCP-AIO** is a unified execution environment, **Model Context Protocol (MCP)** server, and Operator Console for running, profiling, debugging, orchestrating, and evolving AI agents.
@@ -407,7 +409,7 @@ npm run lint
 npm run build
 ```
 
-All 88 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards.
+All 88 suites pass with no API key, no network access, no Docker daemon and no browser. Provider and Cloudflare calls are answered by local stand-in servers, and every store is written to a temporary folder that is deleted afterwards. The end-to-end run also includes `tests/host-smoke.test.ts`, the real SDK client smoke over Streamable HTTP (see [docs/host-smoke.md](docs/host-smoke.md)).
 
 What the suite therefore does not prove, and what stays a manual check:
 
