@@ -668,16 +668,16 @@ export const lazyUk: LazyCopy = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Події: poll і push',
+        tag: 'Події для агента',
         title: 'Продовжити з курсора або слухати потік',
-        body: 'Розширення Events додає методи MCP, а не інструменти: events/list перелічує шість типів подій, а events/poll повертає події з cursor, since, maxEvents, hasMore, truncated і nextPollMs. Довговічний буфер за замовчуванням тримає 24 год (500 записів, 512 КіБ), а події несуть лише поля для сортування без вмісту повідомлень чи файлів. events/stream тримає підписку відкритою через SSE (або stdio), відтворює відставання від курсора чи Last-Event-ID, надсилає серцебиття й завершується після TTL повідомленням notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'Розширення Events додає методи MCP, а не інструменти: events/list перелічує шість типів подій, а events/poll повертає події з cursor, since, maxEvents, hasMore, truncated і nextPollMs. Довговічний буфер за замовчуванням тримає 24 год (500 записів, 512 КіБ), а події несуть лише поля для сортування без вмісту повідомлень чи файлів. events/stream тримає підписку відкритою через SSE (або stdio), відтворює відставання від курсора чи Last-Event-ID, надсилає серцебиття й завершується після TTL повідомленням notifications/events/end. Відкриті потоки того самого токена отримують notifications/events/list_changed, коли підписку вебхука створено, вона спливає за TTL або її видалено; кадр не містить тіла події, URL чи секрету.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Підписані вебхуки',
-        title: 'Вимкнені типово, підписані на кожній спробі',
-        body: 'Доставка вебхуків вимкнена типово. Установіть AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, щоб увімкнути events/subscribe, events/unsubscribe і events/subscriptions. Кожна доставка підписана за Standard Webhooks (webhook-signature: HMAC-SHA256 над webhook-id, webhook-timestamp і тілом), повторюється з експоненційною затримкою до 5 спроб і приймає лише https:// URL: приватні, loopback, link-local та адреси метаданих хмари й перенаправлення відхиляються перед кожною спробою. Секрет whsec_ показується один раз; зберігається лише дайджест.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Підписані вебхуки з журналом і повторною відправкою',
+        title: 'Вимкнені типово; підписані, записані й повторювані',
+        body: 'Доставка вебхуків вимкнена типово. Установіть AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, щоб увімкнути events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries і events/replay. Кожна доставка використовує Standard Webhooks (webhook-signature: HMAC-SHA256 над webhook-id, webhook-timestamp і тілом), повторюється з експоненційною затримкою до 5 спроб і приймає лише https:// URL: приватні, loopback, link-local та адреси метаданих хмари й перенаправлення відхиляються перед кожною спробою. Секрет whsec_ показується один раз; зберігається лише дайджест. events/deliveries записує кожну легку спробу доставки (результат, httpStatus, помилка) з фільтром результату і ніколи не зберігає тіло події, URL, секрет чи заголовки. events/replay надсилає повторно одну подію за webhookId або до 10 подій після курсора з новим webhook-id і свіжим підписом, типово обмежуючи 10 подіями на хвилину на токен; кожна спроба має replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Виявлення сервера',

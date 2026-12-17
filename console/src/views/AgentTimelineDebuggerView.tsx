@@ -690,7 +690,7 @@ export function AgentTimelineDebuggerView({
                   <div className="p-6 text-xs text-muted-ink">
                     {__t('w-chwili-wykonania-kroku-5dp1pw')}{safeFrameIdx + 1} {__t('pamiec-robocza-nie-zawiera-wpisow-v0sfot')}{' '}</div>
                 ) : (
-                  <div className="divide-y divide-line max-h-[520px] overflow-y-auto">
+                  <div tabIndex={0} className="divide-y divide-line max-h-[520px] overflow-y-auto">
                     {filteredMemorySnapshot.map((mem) => {
                       const tagsText = Array.isArray(mem.tags) ? mem.tags.join(', ') : ''
                       return (

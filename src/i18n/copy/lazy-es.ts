@@ -665,16 +665,16 @@ export const lazyEs: LazyCopy = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Eventos: poll y push',
+        tag: 'Eventos para el agente',
         title: 'Reanudar desde un cursor o seguir un flujo',
-        body: 'La extensión Events añade métodos MCP, no herramientas: events/list lista seis tipos de evento y events/poll devuelve ocurrencias con cursor, since, maxEvents, hasMore, truncated y nextPollMs. El búfer duradero guarda 24 h por defecto (500 entradas, 512 KiB), y los eventos llevan solo campos de triaje sin contenido de mensajes ni archivos. events/stream mantiene una suscripción abierta por SSE (o stdio), reproduce lo pendiente desde el cursor o Last-Event-ID, envía latidos y termina a su TTL con notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'La extensión Events añade métodos MCP, no herramientas: events/list lista seis tipos de evento y events/poll devuelve ocurrencias con cursor, since, maxEvents, hasMore, truncated y nextPollMs. El búfer duradero guarda 24 h por defecto (500 entradas, 512 KiB), y los eventos llevan solo campos de triaje sin contenido de mensajes ni archivos. events/stream mantiene una suscripción abierta por SSE (o stdio), reproduce lo pendiente desde el cursor o Last-Event-ID, envía latidos y termina a su TTL con notifications/events/end. Los flujos abiertos del mismo token reciben notifications/events/list_changed cuando una suscripción de webhook se crea, caduca por TTL o se elimina; la trama no lleva cuerpo del evento, URL ni secreto.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Webhooks firmados',
-        title: 'Apagados por defecto, firmados en cada intento',
-        body: 'La entrega de webhooks está apagada por defecto. Define AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 para activar events/subscribe, events/unsubscribe y events/subscriptions. Cada entrega se firma con Standard Webhooks (webhook-signature: HMAC-SHA256 sobre webhook-id, webhook-timestamp y el cuerpo), reintenta con retroceso exponencial hasta 5 intentos y solo acepta URL https://: las direcciones privadas, de bucle local, enlace local y metadatos de nube, y las redirecciones se rechazan antes de cada intento. El secreto whsec_ se muestra una vez; solo se guarda un resumen.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Webhooks firmados con registro y reenvío',
+        title: 'Apagados por defecto; firmados, registrados y reenviables',
+        body: 'La entrega de webhooks está apagada por defecto. Define AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 para activar events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries y events/replay. Cada entrega usa Standard Webhooks (webhook-signature: HMAC-SHA256 sobre webhook-id, webhook-timestamp y el cuerpo), reintenta con retroceso exponencial hasta 5 intentos y solo acepta URL https://: las direcciones privadas, de bucle local, enlace local y metadatos de nube, y las redirecciones se rechazan antes de cada intento. El secreto whsec_ se muestra una vez; solo se guarda un resumen. events/deliveries registra cada intento ligero (resultado, httpStatus, error) con filtro de resultado y nunca guarda el cuerpo del evento, la URL, el secreto ni las cabeceras. events/replay reenvía un evento por webhookId o hasta 10 eventos tras un cursor con un nuevo webhook-id y una firma fresca, con límite por defecto de 10 eventos por minuto y token; cada intento lleva replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Descubrimiento del servidor',

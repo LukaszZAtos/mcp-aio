@@ -72,6 +72,10 @@ first listed these nodes. The 0.1.45 nodes per palette, route and rule are in
 | `skill-matrix` | 1 | 8 | `scrollable-region-focusable` | 0 |
 | `training` | 0 | 5 | `color-contrast` | 0 |
 | `agent-ux-eval` | 0 | 0 | — | 0 |
+| `quality` | 0 | 0 | — | 0 |
+| `learning` | 0 | 0 | — | 0 |
+| `search` | 0 | 0 | — | 0 |
+| `feedback` | 0 | 0 | — | 0 |
 | `call-health` | 0 | 0 | — | 0 |
 | `costs` | 0 | 0 | — | 0 |
 | `skills` | 2 | 16 | `landmark-unique`, `scrollable-region-focusable` | 0 |

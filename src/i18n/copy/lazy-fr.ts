@@ -662,16 +662,16 @@ export const lazyFr: LazyCopy = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Événements : poll et push',
+        tag: 'Événements pour l’agent',
         title: 'Reprendre depuis un curseur ou suivre un flux',
-        body: 'L’extension Events ajoute des méthodes MCP, pas des outils : events/list liste six types d’événements et events/poll renvoie les occurrences avec cursor, since, maxEvents, hasMore, truncated et nextPollMs. Le tampon durable garde 24 h par défaut (500 entrées, 512 Kio), et les événements ne portent que des champs de triage sans contenu de message ni de fichier. events/stream garde un abonnement ouvert via SSE (ou stdio), rejoue le retard depuis le curseur ou Last-Event-ID, envoie des battements de cœur et se termine à son TTL avec notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'L’extension Events ajoute des méthodes MCP, pas des outils : events/list liste six types d’événements et events/poll renvoie les occurrences avec cursor, since, maxEvents, hasMore, truncated et nextPollMs. Le tampon durable garde 24 h par défaut (500 entrées, 512 Kio), et les événements ne portent que des champs de triage sans contenu de message ni de fichier. events/stream garde un abonnement ouvert via SSE (ou stdio), rejoue le retard depuis le curseur ou Last-Event-ID, envoie des battements de cœur et se termine à son TTL avec notifications/events/end. Les flux ouverts du même jeton reçoivent notifications/events/list_changed quand un abonnement webhook est créé, expire par TTL ou est supprimé ; la trame ne porte ni corps d’événement, ni URL, ni secret.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Webhooks signés',
-        title: 'Désactivés par défaut, signés à chaque tentative',
-        body: 'La livraison par webhook est désactivée par défaut. Définissez AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 pour activer events/subscribe, events/unsubscribe et events/subscriptions. Chaque livraison est signée avec Standard Webhooks (webhook-signature : HMAC-SHA256 sur webhook-id, webhook-timestamp et le corps), réessaie avec un délai exponentiel jusqu’à 5 tentatives et n’accepte que les URL https:// : les adresses privées, de boucle locale, de lien local et de métadonnées cloud ainsi que les redirections sont refusées avant chaque tentative. Le secret whsec_ est affiché une fois ; seul un condensé est stocké.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Webhooks signés avec journal et renvoi',
+        title: 'Désactivés par défaut ; signés, journalisés et renvoyables',
+        body: 'La livraison par webhook est désactivée par défaut. Définissez AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 pour activer events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries et events/replay. Chaque livraison utilise Standard Webhooks (webhook-signature : HMAC-SHA256 sur webhook-id, webhook-timestamp et le corps), réessaie avec un délai exponentiel jusqu’à 5 tentatives et n’accepte que les URL https:// : les adresses privées, de boucle locale, de lien local et de métadonnées cloud ainsi que les redirections sont refusées avant chaque tentative. Le secret whsec_ est affiché une fois ; seul un condensé est stocké. events/deliveries journalise chaque tentative légère (résultat, httpStatus, erreur) avec un filtre de résultat et ne stocke jamais le corps de l’événement, l’URL, le secret ni les en-têtes. events/replay renvoie un événement par webhookId ou jusqu’à 10 événements après un curseur avec un nouvel webhook-id et une signature fraîche, limité par défaut à 10 événements par minute et par jeton ; chaque tentative porte replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Découverte du serveur',

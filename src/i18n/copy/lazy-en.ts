@@ -683,16 +683,16 @@ export const lazyEn = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Events: poll and push',
+        tag: 'Events for the agent',
         title: 'Resume from a cursor or follow a stream',
-        body: 'The Events extension adds MCP methods, not tools: events/list lists six event types and events/poll returns occurrences with a cursor, since, maxEvents, hasMore, truncated and nextPollMs. The durable buffer keeps 24 h by default (500 entries, 512 KiB) and events carry triage fields only, without message or file content. events/stream keeps one subscription open over SSE (or stdio), replays the backlog from a cursor or Last-Event-ID, sends heartbeats and ends at its TTL with notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'The Events extension adds MCP methods, not tools: events/list lists six event types, and events/poll returns occurrences with cursor, since, maxEvents, hasMore, truncated and nextPollMs. The durable buffer keeps 24 h by default (500 entries, 512 KiB) and events carry triage fields only, without message or file content. events/stream keeps one subscription open over SSE (or stdio), replays the backlog from a cursor or Last-Event-ID, sends heartbeats and ends at its TTL with notifications/events/end. Open streams of the same token receive notifications/events/list_changed when a webhook subscription is created, expires by TTL or is deleted; the frame carries no event body, URL or secret.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Signed webhooks',
-        title: 'Off by default, signed on every attempt',
-        body: 'Webhook delivery is off by default. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe, events/unsubscribe and events/subscriptions. Each delivery is signed with Standard Webhooks (webhook-signature: HMAC-SHA256 over webhook-id, webhook-timestamp and the body), retries with exponential backoff up to 5 attempts, and accepts only https:// URLs: private, loopback, link-local and cloud-metadata addresses and redirects are refused before every attempt. The whsec_ secret is shown once; only a digest is stored.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Signed webhooks with log and replay',
+        title: 'Off by default; signed, logged and replayable',
+        body: 'Webhook delivery is off by default. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries and events/replay. Each delivery uses Standard Webhooks (webhook-signature: HMAC-SHA256 over webhook-id, webhook-timestamp and the body), retries up to 5 times and accepts only https:// URLs: private, loopback, link-local and cloud-metadata addresses and redirects are refused before every attempt. The whsec_ secret is shown once; only a digest is stored. events/deliveries logs each light attempt (outcome, httpStatus, error) with a result filter and never stores the event body, URL, secret or headers. events/replay resends one event by webhookId or up to 10 events after a cursor with a new webhook-id and a fresh signature, limited to 10 events per minute per token by default; each replay is logged with replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Server discovery',

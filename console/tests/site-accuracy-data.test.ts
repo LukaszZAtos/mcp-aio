@@ -291,6 +291,11 @@ async function main(): Promise<void> {
       'events/subscribe',
       'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1',
       'webhook-signature',
+      'events/deliveries',
+      'events/replay',
+      'notifications/events/list_changed',
+      'webhookId',
+      'replay: true',
     ]) {
       assert.ok(copy.includes(marker), `${code} learning copy mentions ${marker}`)
     }
@@ -302,7 +307,12 @@ async function main(): Promise<void> {
   assert.ok(english.includes('control12'))
   assert.ok(english.includes('Agent feedback'))
   assert.ok(english.includes('never a silent preview'))
-  assert.ok(english.includes('Off by default, signed on every attempt'))
+  assert.ok(english.includes('Off by default; signed, logged and replayable'))
+  assert.ok(english.includes('Events for the agent'))
+  assert.ok(english.includes('Signed webhooks with log and replay'))
+  assert.ok(english.includes('events/deliveries logs each light attempt'))
+  assert.ok(english.includes('never stores the event body, URL, secret or headers'))
+  assert.ok(english.includes('limited to 10 events per minute per token by default'))
   assert.ok(english.includes('computed by the API for the active range and filters'))
   assert.ok(!english.includes('six new, frozen sets'))
 

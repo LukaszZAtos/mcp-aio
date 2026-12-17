@@ -668,16 +668,16 @@ export const lazyPl: LazyCopy = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Zdarzenia: poll i push',
+        tag: 'Zdarzenia dla agenta',
         title: 'Wznów od kursora lub słuchaj strumienia',
-        body: 'Rozszerzenie Events dodaje metody MCP, nie narzędzia: events/list listuje sześć typów zdarzeń, a events/poll zwraca zdarzenia z kursorem, since, maxEvents, hasMore, truncated i nextPollMs. Trwały bufor domyślnie trzyma 24 h (500 wpisów, 512 KiB), a zdarzenia niosą tylko pola do triage bez treści wiadomości i plików. events/stream trzyma subskrypcję przez SSE (lub stdio), odtwarza zaległości od kursora lub Last-Event-ID, wysyła sygnały życia i kończy się po TTL powiadomieniem notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'Rozszerzenie Events dodaje metody MCP, nie narzędzia: events/list listuje sześć typów zdarzeń, a events/poll zwraca zdarzenia z kursorem, since, maxEvents, hasMore, truncated i nextPollMs. Trwały bufor domyślnie trzyma 24 h (500 wpisów, 512 KiB), a zdarzenia niosą tylko pola do triage bez treści wiadomości i plików. events/stream trzyma subskrypcję przez SSE (lub stdio), odtwarza zaległości od kursora lub Last-Event-ID, wysyła sygnały życia i kończy się po TTL powiadomieniem notifications/events/end. Otwarte strumienie tego samego tokena dostają notifications/events/list_changed, gdy subskrypcja webhooka zostanie utworzona, wygaśnie po TTL lub zostanie usunięta; ramka nie zawiera treści zdarzenia, adresu URL ani sekretu.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Webhooki z podpisem',
-        title: 'Domyślnie wyłączone, podpisane przy każdej próbie',
-        body: 'Dostawa webhooków jest domyślnie wyłączona. Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, aby włączyć events/subscribe, events/unsubscribe i events/subscriptions. Każda dostawa jest podpisana Standard Webhooks (webhook-signature: HMAC-SHA256 po webhook-id, webhook-timestamp i treści), ponawia próby z wykładniczym opóźnieniem do 5 razy i przyjmuje tylko adresy https://: prywatne, loopback, link-local i adresy metadanych chmury oraz przekierowania są odrzucane przed każdą próbą. Sekret whsec_ jest pokazywany raz; zapisywany jest tylko skrót.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Webhooki z podpisem, logiem i ponowną wysyłką',
+        title: 'Domyślnie wyłączone; podpisane, zapisane i ponawiane',
+        body: 'Dostawa webhooków jest domyślnie wyłączona. Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, aby włączyć events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries i events/replay. Każda dostawa używa Standard Webhooks (webhook-signature: HMAC-SHA256 po webhook-id, webhook-timestamp i treści), ponawia próby z wykładniczym opóźnieniem do 5 razy i przyjmuje tylko adresy https://: prywatne, loopback, link-local i adresy metadanych chmury oraz przekierowania są odrzucane przed każdą próbą. Sekret whsec_ jest pokazywany raz; zapisywany jest tylko skrót. events/deliveries zapisuje lekkie próby dostarczeń (wynik, httpStatus, błąd) z filtrem wyniku i nigdy nie przechowuje treści zdarzenia, adresu URL, sekretu ani nagłówków. events/replay wysyła ponownie jedno zdarzenie po webhookId albo do 10 zdarzeń po kursorze z nowym webhook-id i świeżym podpisem, z domyślnym limitem 10 zdarzeń na minutę na token; każda próba nosi replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Karta serwera',

@@ -660,16 +660,16 @@ export const lazyDe: LazyCopy = {
         endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
       },
       {
-        tag: 'Ereignisse: Poll und Push',
+        tag: 'Ereignisse für den Agenten',
         title: 'Ab Cursor fortsetzen oder Stream folgen',
-        body: 'Die Events-Erweiterung fügt MCP-Methoden hinzu, keine Werkzeuge: events/list listet sechs Ereignistypen, und events/poll liefert Vorkommnisse mit cursor, since, maxEvents, hasMore, truncated und nextPollMs. Der dauerhafte Puffer hält standardmäßig 24 h (500 Einträge, 512 KiB), und Ereignisse tragen nur Triage-Felder ohne Nachrichten- oder Dateiinhalt. events/stream hält ein Abonnement über SSE (oder stdio) offen, spielt Rückstände ab Cursor oder Last-Event-ID ab, sendet Heartbeats und endet nach TTL mit notifications/events/end.',
-        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+        body: 'Die Events-Erweiterung fügt MCP-Methoden hinzu, keine Werkzeuge: events/list listet sechs Ereignistypen, und events/poll liefert Vorkommnisse mit cursor, since, maxEvents, hasMore, truncated und nextPollMs. Der dauerhafte Puffer hält standardmäßig 24 h (500 Einträge, 512 KiB), und Ereignisse tragen nur Triage-Felder ohne Nachrichten- oder Dateiinhalt. events/stream hält ein Abonnement über SSE (oder stdio) offen, spielt Rückstände ab Cursor oder Last-Event-ID ab, sendet Heartbeats und endet nach TTL mit notifications/events/end. Offene Streams desselben Tokens erhalten notifications/events/list_changed, wenn ein Webhook-Abonnement erstellt, per TTL abgelaufen oder gelöscht wird; der Frame trägt keinen Ereignistext, keine URL und kein Geheimnis.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event', 'notifications/events/list_changed'],
       },
       {
-        tag: 'Signierte Webhooks',
-        title: 'Standardmäßig aus, bei jedem Versuch signiert',
-        body: 'Die Webhook-Zustellung ist standardmäßig aus. Setze AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, um events/subscribe, events/unsubscribe und events/subscriptions zu aktivieren. Jede Zustellung wird mit Standard Webhooks signiert (webhook-signature: HMAC-SHA256 über webhook-id, webhook-timestamp und den Text), wiederholt mit exponentiellem Backoff bis zu 5 Versuche und akzeptiert nur https://-URLs: private, Loopback-, Link-Local- und Cloud-Metadaten-Adressen sowie Weiterleitungen werden vor jedem Versuch abgelehnt. Das whsec_-Geheimnis wird einmal angezeigt; gespeichert wird nur ein Digest.',
-        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
+        tag: 'Signierte Webhooks mit Log und Wiederholung',
+        title: 'Standardmäßig aus; signiert, protokolliert und wiederholbar',
+        body: 'Die Webhook-Zustellung ist standardmäßig aus. Setze AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, um events/subscribe, events/unsubscribe, events/subscriptions, events/deliveries und events/replay zu aktivieren. Jede Zustellung nutzt Standard Webhooks (webhook-signature: HMAC-SHA256 über webhook-id, webhook-timestamp und den Text), wiederholt mit exponentiellem Backoff bis zu 5 Versuche und akzeptiert nur https://-URLs: private, Loopback-, Link-Local- und Cloud-Metadaten-Adressen sowie Weiterleitungen werden vor jedem Versuch abgelehnt. Das whsec_-Geheimnis wird einmal angezeigt; gespeichert wird nur ein Digest. events/deliveries protokolliert jeden leichten Zustellversuch (Ergebnis, httpStatus, Fehler) mit einem Ergebnis-Filter und speichert nie Ereignistext, URL, Geheimnis oder Header. events/replay sendet ein Ereignis per webhookId oder bis zu 10 Ereignisse nach einem Cursor mit neuer webhook-id und frischer Signatur erneut, standardmäßig begrenzt auf 10 Ereignisse pro Minute und Token; jeder Versuch trägt replay: true.',
+        endpoints: ['events/subscribe', 'events/deliveries', 'events/replay', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Server-Erkennung',

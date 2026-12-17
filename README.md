@@ -195,10 +195,17 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `console/tests/site-accuracy-data.test.ts` guards all values, negative validator
   cases and the six language copies. Proof captures live in
   `console/docs/proof/accuracy-{pl,en}-{1440,390}.png`. The `#learning` section also
-  has three compact capability notes in six languages (no new counts):
-  `submit_feedback` with `/.well-known/agent-feedback` and `GET /api/feedback`,
+  has seven short capability cards in six languages (no new counts): agent
+  feedback and the feedback console view, large results, events for the agent
+  (`events/list`, `events/poll`, `events/stream`, `notifications/events/end` and
+  R97 `notifications/events/list_changed`), signed webhooks with log and replay
+  (R94/R97, off by default with `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`,
+  `events/deliveries`, `events/replay`, Standard Webhooks `webhook-signature`),
   `/server-card` with `/.well-known/ai-catalog.json`, and `skills/list`,
-  `skills/get` (only `promoted` skills) with `resources/read`.
+  `skills/get` (only `promoted` skills) with `resources/read`. Facts and numbers
+  come from `console/docs/feedback.md`, `large-results.md`, `events.md` and
+  `console/CHANGELOG.md`; `console/tests/site-accuracy-data.test.ts` checks the
+  markers in all six language copies.
 - Usage-learning section: `#learning` (`src/sections/Learning.tsx`, chart
   `src/components/charts/LearningChart.tsx`) follows `#accuracy` as a lazy
   chunk and shows the R54 local usage-learning simulation: first-result
