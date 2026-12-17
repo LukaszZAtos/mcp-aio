@@ -19,6 +19,49 @@ export type StartHost = {
 
 export const START_ENDPOINT = 'https://mcp.zielu.uk/mcp?profile=gateway'
 
+export type ZeroConfigBlock = {
+  id: string
+  file: string
+  doc: string
+  code: string
+}
+
+/*
+  Zero-config commands for the agent, copied from console/docs/hosts/README.md,
+  console/docs/hosts/hermes.md and console/docs/doctor.md. The npm package is
+  not published, so every block uses a checkout or Docker path; no npx.
+*/
+export const ZERO_CONFIG_BLOCKS: ZeroConfigBlock[] = [
+  {
+    id: 'installer',
+    file: 'agent-env-mcp-server/',
+    doc: 'console/docs/hosts/README.md',
+    code: [
+      'node dist/index.js setup --print --json',
+      'node dist/index.js setup --host cursor --apply --json',
+      'node dist/index.js doctor --host cursor',
+    ].join('\n'),
+  },
+  {
+    id: 'console',
+    file: 'console/bin/entrypoint.mjs · Docker',
+    doc: 'console/docs/hosts/README.md',
+    code: [
+      'node console/bin/entrypoint.mjs setup --print --json',
+      'docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor --apply --json',
+    ].join('\n'),
+  },
+  {
+    id: 'hermes',
+    file: 'hermes mcp add',
+    doc: 'console/docs/hosts/hermes.md',
+    code: [
+      `hermes mcp add mcp-aio --url ${START_ENDPOINT}`,
+      'hermes mcp test mcp-aio',
+    ].join('\n'),
+  },
+]
+
 export const START_HOSTS: StartHost[] = [
   {
     id: 'claude-code',

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../../src/approvals-data.ts'
 import { HOSTS } from '../../src/connect-content.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
-import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
+import { START_ENDPOINT, START_HOSTS, ZERO_CONFIG_BLOCKS } from '../../src/start-data.ts'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -76,6 +76,44 @@ const HERMES_OPTIONS: Record<string, [string, string]> = {
   fr: ['Configuration · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
   uk: ['Конфігурація · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
 }
+const ZERO_CONFIG_TITLES: Record<string, string> = {
+  en: 'Zero configuration: the agent connects itself',
+  pl: 'Zero konfiguracji: agent łączy się sam',
+  de: 'Ohne Konfiguration: Der Agent verbindet sich selbst',
+  es: 'Sin configuración: el agente se conecta solo',
+  fr: 'Zéro configuration : l’agent se connecte seul',
+  uk: 'Без налаштування: агент підключається сам',
+}
+const ZERO_CONFIG_EXPECTED: Array<[string, string, string, string[]]> = [
+  [
+    'installer',
+    'agent-env-mcp-server/',
+    'console/docs/hosts/README.md',
+    [
+      'node dist/index.js setup --print --json',
+      'node dist/index.js setup --host cursor --apply --json',
+      'node dist/index.js doctor --host cursor',
+    ],
+  ],
+  [
+    'console',
+    'console/bin/entrypoint.mjs · Docker',
+    'console/docs/hosts/README.md',
+    [
+      'node console/bin/entrypoint.mjs setup --print --json',
+      'docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor --apply --json',
+    ],
+  ],
+  [
+    'hermes',
+    'hermes mcp add',
+    'console/docs/hosts/hermes.md',
+    [
+      'hermes mcp add mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway',
+      'hermes mcp test mcp-aio',
+    ],
+  ],
+]
 const OAUTH_TITLES: Record<string, string> = {
   en: 'OAuth 2.1 login: DCR and CIMD',
   pl: 'Logowanie OAuth 2.1: DCR i CIMD',
@@ -227,6 +265,44 @@ async function main(): Promise<void> {
   ]) {
     assert.ok(hermesDoc.includes(marker), `hermes.md mentions ${marker}`)
   }
+
+  // R141: zero-config commands come from the current docs; no npx, no unshipped endpoint, no R140.
+  assert.deepEqual(
+    ZERO_CONFIG_BLOCKS.map((block) => [block.id, block.file, block.doc, block.code.split('\n')]),
+    ZERO_CONFIG_EXPECTED,
+    'zero-config blocks match the documented checkout and CLI paths',
+  )
+  const zeroDocs: Record<string, string> = {
+    'console/docs/hosts/README.md': await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8'),
+    'console/docs/hosts/hermes.md': hermesDoc,
+  }
+  for (const block of ZERO_CONFIG_BLOCKS) {
+    const doc = zeroDocs[block.doc]!
+    assert.ok(doc, `R141 ${block.id} has a source doc`)
+    for (const line of block.code.split('\n')) {
+      assert.ok(doc.includes(line), `R141 ${block.id} command comes from ${block.doc}: ${line}`)
+      assert.ok(!/\bnpx\b/.test(line), `R141 ${block.id} does not promise npx before the npm release`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(block.code), `R141 ${block.id} has no token value`)
+  }
+  const selfSetupDoc = await readFile(join(root, 'console', 'docs', 'self-setup.md'), 'utf8')
+  for (const marker of [
+    'instructions',
+    'server/discover',
+    '/server-card',
+    '/.well-known/ai-catalog.json',
+    'recommendedProfile',
+    'next_step',
+    '/.well-known/oauth-protected-resource',
+    'PROFILE_UNKNOWN',
+    'TOOL_NOT_IN_PROFILE',
+  ]) {
+    assert.ok(selfSetupDoc.includes(marker), `self-setup.md documents ${marker}`)
+  }
+  assert.ok(
+    !ZERO_CONFIG_BLOCKS.some((block) => block.code.includes('mcp-setup.json')),
+    'R141 does not promise /.well-known/mcp-setup.json (only in the R132 research plan)',
+  )
 
   // OAuth 2.1 / CIMD facts come from the repository docs and server source.
   const oauthDocs = {
@@ -655,6 +731,15 @@ async function main(): Promise<void> {
   const section = await readFile(join(root, 'src', 'sections', 'Start.tsx'), 'utf8')
   for (const marker of [
     'id="start"',
+    'id="zero-config"',
+    'data-start-zero-config',
+    'data-zero-config-step',
+    'data-zero-config-human',
+    'data-zero-config-block=',
+    'ZERO_CONFIG_BLOCKS.map',
+    'z.copyAria',
+    'z.blockAria',
+    'console/docs/self-setup.md',
     'data-start-steps',
     'data-start-step',
     'data-start-oauth',
@@ -750,9 +835,47 @@ async function main(): Promise<void> {
     ]) {
       assert.ok(copy.includes(marker), `${lang} start copy mentions ${marker}`)
     }
+    const zeroStart = copy.indexOf('    zeroConfig: {')
+    const zeroEnd = copy.indexOf('\n    },\n    oauth: {', zeroStart)
+    assert.ok(zeroStart >= 0 && zeroEnd > zeroStart, `${lang} lazy copy has the zeroConfig block`)
+    const zeroBlock = copy.slice(zeroStart, zeroEnd)
+    assert.ok(zeroBlock.includes(`title: '${ZERO_CONFIG_TITLES[lang]}'`), `${lang} zero-config title is localized`)
+    for (const marker of [
+      'agentTitle:',
+      'agentSteps: [',
+      'humanTitle:',
+      'humanBody:',
+      'fallback:',
+      'commandsTitle:',
+      'commandsNote:',
+      'copyAria:',
+      'blockAria:',
+      'setup',
+      'doctor',
+      'instructions',
+      '/server-card',
+      '/.well-known/ai-catalog.json',
+      'next_step',
+      'tool_search',
+      'submit_feedback',
+      'mcp:call',
+      'AENV_TOKEN',
+      '~/.hermes/.env',
+      'gateway',
+      'npm run build',
+      'Docker',
+    ]) {
+      assert.ok(zeroBlock.includes(marker), `${lang} zero-config copy mentions ${marker}`)
+    }
+    assert.ok(!zeroBlock.includes('npx'), `${lang} zero-config copy does not promise npx`)
+    assert.ok(!zeroBlock.includes('scope="mcp:call"'), `${lang} zero-config copy leaves R140 out`)
+    assert.ok(!zeroBlock.includes('mcp-setup.json'), `${lang} zero-config copy does not promise an unshipped endpoint`)
     if (lang !== 'pl') {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(zeroBlock), `${lang} zero-config copy has no Polish diacritics`)
       assert.ok(!copy.includes(OAUTH_TITLES.pl), `${lang} start copy has no Polish OAuth title`)
       assert.ok(!copy.includes('Co sprawdza i blokuje CIMD'), `${lang} start copy has no Polish CIMD heading`)
+    } else {
+      assert.match(zeroBlock, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl zero-config copy has Polish text')
     }
   }
   const home = await readFile(join(root, 'src', 'pages', 'Home.tsx'), 'utf8')
@@ -817,6 +940,58 @@ async function main(): Promise<void> {
     assert.equal(container.querySelector('[data-transport-security]'), null, `${lang}: R129 card is not in #start`)
     assert.ok(container.textContent?.includes(EYEBROWS[lang]), `${lang}: localized eyebrow renders`)
     assert.equal(container.querySelectorAll('[data-start-step]').length, 3, `${lang}: three steps`)
+    const zeroSection = container.querySelector('[data-start-zero-config]') as HTMLElement | null
+    assert.ok(zeroSection, `${lang}: zero-config block renders in #start`)
+    assert.equal(zeroSection!.getAttribute('id'), 'zero-config', `${lang}: zero-config anchor exists`)
+    const zeroText = zeroSection!.textContent ?? ''
+    assert.ok(zeroText.includes(ZERO_CONFIG_TITLES[lang]!), `${lang}: zero-config title is localized`)
+    for (const marker of [
+      'setup',
+      'doctor',
+      'instructions',
+      '/server-card',
+      '/.well-known/ai-catalog.json',
+      'next_step',
+      'tool_search',
+      'submit_feedback',
+      'mcp:call',
+      'AENV_TOKEN',
+      '~/.hermes/.env',
+      'console/docs/self-setup.md',
+      'console/docs/hosts/README.md',
+    ]) {
+      assert.ok(zeroText.includes(marker), `${lang}: zero-config block mentions ${marker}`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(zeroText), `${lang}: zero-config block has no raw token`)
+    assert.ok(!zeroText.includes('npx'), `${lang}: zero-config block does not promise npx`)
+    if (lang !== 'pl') assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(zeroText), `${lang}: zero-config block has no Polish diacritics`)
+    assert.equal(zeroSection!.querySelectorAll('[data-zero-config-step]').length, 3, `${lang}: three agent steps`)
+    assert.ok(zeroSection!.querySelector('[data-zero-config-human]'), `${lang}: human approval note renders`)
+    const zeroPres = Array.from(zeroSection!.querySelectorAll('[data-zero-config-block] pre')) as HTMLPreElement[]
+    assert.equal(zeroPres.length, ZERO_CONFIG_BLOCKS.length, `${lang}: three zero-config command blocks`)
+    for (const [index, pre] of zeroPres.entries()) {
+      const expected = ZERO_CONFIG_BLOCKS[index]!
+      assert.equal(pre.textContent, expected.code, `${lang}: zero-config ${expected.id} renders exact command`)
+      assert.equal(pre.getAttribute('tabindex'), '0', `${lang}: zero-config ${expected.id} is keyboard reachable`)
+      assert.equal(pre.getAttribute('role'), 'region', `${lang}: zero-config ${expected.id} is a region`)
+      assert.ok((pre.getAttribute('aria-label') ?? '').trim().length > 0, `${lang}: zero-config ${expected.id} has an accessible label`)
+      assert.ok(pre.className.includes('overflow-x-auto'), `${lang}: zero-config ${expected.id} scrolls horizontally inside`)
+      assert.ok(pre.className.includes('whitespace-pre-wrap'), `${lang}: zero-config ${expected.id} wraps long commands`)
+    }
+    const zeroButtons = Array.from(zeroSection!.querySelectorAll('[data-zero-config-block] button')) as HTMLButtonElement[]
+    assert.equal(zeroButtons.length, ZERO_CONFIG_BLOCKS.length, `${lang}: one zero-config copy button per block`)
+    for (const button of zeroButtons) {
+      assert.equal(button.tagName, 'BUTTON', `${lang}: zero-config copy control is a button`)
+      assert.equal(button.getAttribute('type'), 'button', `${lang}: zero-config copy control is type button`)
+      assert.ok((button.getAttribute('aria-label') ?? '').length > 0, `${lang}: zero-config copy button names its block`)
+      assert.ok(button.querySelector('[aria-live="polite"]'), `${lang}: zero-config copy button announces through aria-live`)
+    }
+    clipboardText = ''
+    await act(async () => {
+      zeroButtons[0]!.click()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    assert.equal(clipboardText, ZERO_CONFIG_BLOCKS[0]!.code, `${lang}: zero-config copy writes the exact command block`)
     const oauth = container.querySelector('[data-start-oauth]') as HTMLElement | null
     assert.ok(oauth, `${lang}: OAuth card renders`)
     const oauthText = oauth.textContent ?? ''
@@ -1091,7 +1266,7 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: 4 host cards, 6 blocks match docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
+  console.log('site start data tests passed: R141 zero-config block with 3 documented command blocks in 6 languages plus 4 host cards, 6 blocks matching docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {

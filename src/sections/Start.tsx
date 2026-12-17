@@ -5,7 +5,7 @@ import { REPO } from '../content'
 import { useI18n } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 import { OAUTH_ENV, OAUTH_FACTS } from '../oauth-data'
-import { START_HOSTS } from '../start-data'
+import { START_HOSTS, ZERO_CONFIG_BLOCKS } from '../start-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
@@ -20,11 +20,73 @@ export function Start() {
   if (!lazy) return <section id="start" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
   const s = lazy.start
   const o = s.oauth
+  const z = s.zeroConfig
 
   return (
     <section id="start" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="start-title">
       <Container>
         <SectionHeading id="start-title" eyebrow={s.heading.eyebrow} title={s.heading.title} sub={s.heading.sub} />
+
+        <div id="zero-config" data-start-zero-config className="col-span-12 mt-10 scroll-mt-24 border-t border-line pt-8">
+          <div className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{z.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{z.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{z.body}</p>
+            <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{z.agentTitle}</h4>
+                <ul className="mt-3 grid gap-2.5" data-zero-config-agent>
+                  {z.agentSteps.map((item) => (
+                    <li key={item} data-zero-config-step className="flex min-w-0 gap-2.5 t-body-sm leading-[1.5] text-muted">
+                      <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                      <span className="min-w-0 break-words">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 min-w-0 rounded-[10px] border border-line bg-page p-4" data-zero-config-human>
+                  <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{z.humanTitle}</h4>
+                  <p className="mt-2 break-words t-body-sm leading-[1.5] text-muted">{z.humanBody}</p>
+                  <p className="mt-2 break-words t-body-sm leading-[1.5] text-muted">{z.fallback}</p>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{z.commandsTitle}</h4>
+                <div className="mt-3 grid min-w-0 gap-4">
+                  {ZERO_CONFIG_BLOCKS.map((block) => (
+                    <div key={block.id} className="min-w-0" data-zero-config-block={block.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="break-all t-mono text-[12px] leading-[1.45] text-faint">{block.file}</p>
+                        <CopyButton text={block.code} ariaLabel={z.copyAria(block.file)} />
+                      </div>
+                      <pre
+                        tabIndex={0}
+                        role="region"
+                        aria-label={z.blockAria(block.file)}
+                        className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 py-3 t-mono text-[13px] leading-[1.7] whitespace-pre-wrap break-words text-soft ring-1 ring-inset ring-line"
+                      >
+                        {block.code}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 break-words t-body-sm leading-[1.45] text-muted">{z.commandsNote}</p>
+              </div>
+            </div>
+            <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/console/docs/self-setup.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                console/docs/self-setup.md
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/console/docs/hosts/README.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                console/docs/hosts/README.md
+              </a>
+            </p>
+          </div>
+        </div>
 
         <div className="col-span-12 mt-10 border-t border-line pt-8" data-start-steps>
           <h3 className="t-body font-semibold text-fg">{s.stepsTitle}</h3>

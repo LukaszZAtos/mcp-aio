@@ -5,6 +5,37 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Zero-config agent setup in `#start` (R141)
+
+`#start` now opens with a zero-configuration block (`#zero-config` inside the
+section, so the navigation, initial page and main JS budget do not change; main
+JS stays at 100 kB of 100 kB). It explains what the agent does on its own
+(first-connection `instructions` in `initialize`, the connection block in
+`/server-card` and `/.well-known/ai-catalog.json`, `setup` with its dry-run
+default and `--apply`, `doctor --host <id>`, and `next_step` on 401, 403 and
+profile errors), what the human does (approve on the browser consent page;
+fallback token with `mcp:call` in `AENV_TOKEN` or `~/.hermes/.env`), and gives
+three copyable command blocks taken from the repository docs: the built
+checkout `node dist/index.js setup --print --json`, `setup --host cursor
+--apply --json` and `doctor --host cursor`; the console entry point
+`node console/bin/entrypoint.mjs setup --print --json` and the Docker
+`mcp-aio-console:ci setup --host cursor --apply --json` command; and
+`hermes mcp add mcp-aio --url ...` plus `hermes mcp test mcp-aio`. The
+unpublished npm package is not offered through `npx`; `setup` supports nine
+hosts and Hermes Agent keeps its own CLI. `/.well-known/mcp-setup.json` is not
+shipped in this repository (it exists only in the R132 research plan), so the
+page does not promise it, and the R140 one-screen consent and 401
+`scope="mcp:call"` changes are not described. The three `#start` steps and the
+host note were rewritten in all six languages (EN, PL, DE, ES, FR, UK) to lead
+with OAuth 2.1 and agent self-setup, matching `console/docs/self-setup.md` and
+`console/docs/hosts/README.md`; the four host cards stay. Non-PL catalogs keep
+no Polish diacritics. `console/tests/site-start-data.test.ts` checks the three
+command blocks against the docs, no `npx`, the six-language copy, the rendered
+block, copy buttons and keyboard access. Version stays 0.1.72, 378 tools and
+52 groups, budgets and gates were not raised, and there was no publish, tag,
+force push or nightly change. Browser proof is in
+`console/docs/proof/zero-config.md`.
+
 ### Hermes Agent host instructions and start card (R134)
 
 Added Hermes Agent (Nous Research) as the seventh host in `#connect` and the
