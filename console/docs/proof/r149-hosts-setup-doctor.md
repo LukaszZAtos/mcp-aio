@@ -54,7 +54,7 @@ Date: 2026-12-17 (UTC). Round 15, gap L3
   `--oauth-client-id` for Copilot `--auth client-credentials` is still an error.
 - Docs: `console/docs/hosts/hermes.md` (OAuth first, setup/doctor, YAML merge,
   SSH, elicitation), new cards `claude-desktop.md`, `zed.md`, `continue.md`,
-  updated `hosts/README.md`, `doctor.md`, `console/README.md`, and
+  updated `console/docs/hosts/README.md`, `doctor.md`, `console/README.md`, and
   `console/CHANGELOG.md` under `0.1.72` (R149 entry).
 - Tests only in existing files: `doctor-config.test.mjs` (config Hermes
   OAuth/token, Hermes YAML dry-run/apply/merge/backup/doctor/token switch,
