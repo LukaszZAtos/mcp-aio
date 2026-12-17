@@ -1,8 +1,8 @@
 /**
  * Root site console gallery data suite: the canonical manifest and the six
  * lazy language slices must agree, every shot file must match its checksum
- * and size, the three new views (quality, learning and search) must exist for
- * all six languages in the default phosphor theme, and the gallery copy must carry
+ * and size, the four new views (quality, learning, search and feedback) must
+ * exist for all six languages in the default phosphor theme, and the gallery copy must carry
  * localized group labels and descriptions with no fallback to Polish or
  * English.
  *
@@ -20,7 +20,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback']
 const NEW_VIEW_THEME = 'phosphor'
 const ALT_MARKERS: Record<string, string> = {
   pl: 'Zrzut konsoli MCP-AIO w motywie ',
@@ -117,7 +117,7 @@ async function main(): Promise<void> {
     const shots = manifest.shots.filter((shot) => shot.lang === lang)
     const newViews = manifest.newViews.filter((shot) => shot.lang === lang)
     assert.equal(shots.length, 24, `${lang} has 24 theme shots`)
-    assert.equal(newViews.length, 3, `${lang} has 3 new views`)
+    assert.equal(newViews.length, 4, `${lang} has 4 new views`)
     for (const theme of THEMES) {
       for (const route of ROUTES) {
         assert.ok(
@@ -172,9 +172,11 @@ async function main(): Promise<void> {
       quality: routeBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
       learning: routeBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
       search: routeBlock.match(/search: '([^']+)'/)?.[1] ?? '',
+      feedback: routeBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
       qualityDescription: descriptionBlock.match(/quality: '([^']+)'/)?.[1] ?? '',
       learningDescription: descriptionBlock.match(/learning: '([^']+)'/)?.[1] ?? '',
       searchDescription: descriptionBlock.match(/search: '([^']+)'/)?.[1] ?? '',
+      feedbackDescription: descriptionBlock.match(/feedback: '([^']+)'/)?.[1] ?? '',
     }
     for (const [key, value] of Object.entries(copyValues[code]!)) {
       assert.ok(value.trim(), `${code} copy has non-empty ${key}`)
@@ -183,15 +185,17 @@ async function main(): Promise<void> {
       copyValues[code]!.qualityDescription!.includes('control12'),
       `${code} quality tile description matches the current control12 measurement`,
     )
+    assert.ok(copyValues[code]!.feedbackDescription!.includes('GET /api/feedback'), `${code} feedback tile description names GET /api/feedback`)
+    assert.match(copyValues[code]!.feedbackDescription!, /type|typ|tipo|тип/i, `${code} feedback tile description names the type filter`)
     assert.ok(copyValues[code]!.countLabel!.includes('24'), `${code} countLabel has 24 theme shots`)
-    assert.ok(copyValues[code]!.countLabel!.includes('3'), `${code} countLabel has 3 new views`)
+    assert.ok(copyValues[code]!.countLabel!.includes('4'), `${code} countLabel has 4 new views`)
     assert.ok(
       !/\b2\s+(?:nowe|new|neue|nuevas|nouvelles|нові)/u.test(copyValues[code]!.countLabel!),
       `${code} countLabel does not still say 2 new views`,
     )
   }
   for (const code of LANGS.filter((lang) => lang !== 'pl')) {
-    for (const key of ['group', 'quality', 'learning', 'search', 'qualityDescription', 'learningDescription', 'searchDescription']) {
+    for (const key of ['group', 'quality', 'learning', 'search', 'feedback', 'qualityDescription', 'learningDescription', 'searchDescription', 'feedbackDescription']) {
       assert.notEqual(
         copyValues[code]![key],
         copyValues.pl![key],
@@ -226,7 +230,7 @@ async function main(): Promise<void> {
   assert.ok(component.includes('newViewDescriptions'), 'tiles show localized descriptions')
 
   console.log(
-    'site gallery data tests passed: 144 theme shots + 18 new views (6 languages), 324 WebP files, six localized copies',
+    'site gallery data tests passed: 144 theme shots + 24 new views (6 languages), 336 WebP files, six localized copies',
   )
 }
 

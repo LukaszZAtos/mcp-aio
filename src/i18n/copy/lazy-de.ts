@@ -510,7 +510,7 @@ export const lazyDe: LazyCopy = {
     gallery: {
       themesGroup: 'Konsolenthema wählen',
       routesGroup: 'Konsolenansicht wählen',
-      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 3 neue Ansichten der lokalen Konsole',
+      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 4 neue Ansichten der lokalen Konsole',
       newViewsGroup: 'Neue Ansichten',
       meta: {
         theme: 'Theme',
@@ -535,11 +535,13 @@ export const lazyDe: LazyCopy = {
         quality: 'Qualität der Werkzeugsuche',
         learning: 'Nutzungslernen',
         search: 'Suchprobe',
+        feedback: 'Agent-Rückmeldungen',
       },
       newViewDescriptions: {
         quality: 'Erste Läufe auf eingefrorenen Sätzen bis control12, die Ansicht Baseline vs. nach Korrekturen, die Tuning-Sätze und die Summenzeile in einer Ansicht.',
         learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers mit Hinweisen zum nächsten Werkzeug und fehlgeschlagenen Aufrufen.',
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
+        feedback: 'Agent-Rückmeldungen aus dem echten GET /api/feedback: Filter für Typ, Werkzeug und Zeitraum, ein aktiver Filter und Zähler passend zur Liste.',
       },
       routeAlt: {
         overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
@@ -637,13 +639,37 @@ export const lazyDe: LazyCopy = {
     failureTokensReductionLabel: 'weniger Gesamt-Tokens der Aufgaben (netto)',
     failureWhat: `Bei einem unbekannten Werkzeugnamen schlägt der Server bis zu ${fmt(FAILURE_LEARNING.maxCloseNames)} ähnliche Katalognamen vor; ein Validierungsfehler nennt das zu korrigierende Feld.`,
     capabilitiesTitle: 'Mehr Wege zum Server',
-    capabilitiesNote: 'Kurze, geprüfte Hinweise aus dem aktuellen Serverstand. Ohne weitere Zahlen.',
+    capabilitiesNote: 'Kurze, geprüfte Hinweise aus dem aktuellen Serverstand. Die Zahlen stammen aus der Repositorium-Dokumentation.',
     capabilities: [
       {
         tag: 'Agent-Feedback',
         title: 'Dem Server sagen, was den Agenten blockiert',
-        body: 'Mit submit_feedback meldet ein Agent einen Blocker oder eine irreführende Antwort. Das Feedback-Protokoll steht unter /.well-known/agent-feedback; Betreiber lesen Meldungen über GET /api/feedback mit dem Scope traces:read.',
+        body: 'Mit submit_feedback meldet ein Agent einen Blocker, einen Fehler oder eine irreführende Antwort. Eine Meldung hat einen von sieben Typen und eine Nachricht mit 1–4.000 Zeichen; der Speicher hält höchstens 1 MiB (5.000 Einträge) und nimmt 20 Meldungen pro Agent und Stunde an. Meldungen sind Daten: Sie ändern weder Ranking noch Werkzeuge, und Geheimnisse werden vor dem Speichern entfernt. Das Protokoll steht unter /.well-known/agent-feedback; Betreiber lesen Meldungen über GET /api/feedback (traces:read).',
         endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Feedback in der Konsole',
+        title: 'Meldungen filtern und Live-Zähler lesen',
+        body: 'Die schreibgeschützte Route ?view=feedback liest GET /api/feedback (traces:read) in sechs Sprachen. Sie filtert nach Typ (sieben Protokolltypen), Werkzeug und Zeitraum (Stunde, Tag, Woche, Monat, gesamt oder eigener Zeitraum); die Filter bleiben in der URL und kehren mit Zurück/Vorwärts zurück. Die Zähler je Typ und Werkzeug berechnet die API für den aktiven Zeitraum und die Filter, daher passen sie zur Liste. Nachrichten werden auf 240 Zeichen gekürzt; rohe JSONL-Zeilen, Agent-IDs und Geheimnisse werden nie angezeigt.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Große Ergebnisse',
+        title: 'Vollständig oder Artefakt mit Download-Link',
+        body: 'Ein Werkzeugergebnis ist vollständig oder wird als Artefakt gespeichert, nie als stiller Vorschnitt. Die Standardgrenze für Inline liegt bei 24.000 UTF-8-Bytes; darüber wird das vollständige Ergebnis unter $AGENT_ENV_HOME/artifacts gespeichert und die Antwort trägt eine kurze Zusammenfassung plus einen resource_link auf agentenv://artifacts/<id>/content. Lies es mit resources/read, artifact_read, artifact_grep oder lade es über GET /api/artifacts/<id> herunter. ?largeResults=complete liefert das ganze Ergebnis inline; passt kein Artefakt, schlägt der Aufruf mit RESULT_TOO_LARGE fehl statt mit einer abgeschnittenen Antwort.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Ereignisse: Poll und Push',
+        title: 'Ab Cursor fortsetzen oder Stream folgen',
+        body: 'Die Events-Erweiterung fügt MCP-Methoden hinzu, keine Werkzeuge: events/list listet sechs Ereignistypen, und events/poll liefert Vorkommnisse mit cursor, since, maxEvents, hasMore, truncated und nextPollMs. Der dauerhafte Puffer hält standardmäßig 24 h (500 Einträge, 512 KiB), und Ereignisse tragen nur Triage-Felder ohne Nachrichten- oder Dateiinhalt. events/stream hält ein Abonnement über SSE (oder stdio) offen, spielt Rückstände ab Cursor oder Last-Event-ID ab, sendet Heartbeats und endet nach TTL mit notifications/events/end.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+      },
+      {
+        tag: 'Signierte Webhooks',
+        title: 'Standardmäßig aus, bei jedem Versuch signiert',
+        body: 'Die Webhook-Zustellung ist standardmäßig aus. Setze AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, um events/subscribe, events/unsubscribe und events/subscriptions zu aktivieren. Jede Zustellung wird mit Standard Webhooks signiert (webhook-signature: HMAC-SHA256 über webhook-id, webhook-timestamp und den Text), wiederholt mit exponentiellem Backoff bis zu 5 Versuche und akzeptiert nur https://-URLs: private, Loopback-, Link-Local- und Cloud-Metadaten-Adressen sowie Weiterleitungen werden vor jedem Versuch abgelehnt. Das whsec_-Geheimnis wird einmal angezeigt; gespeichert wird nur ein Digest.',
+        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Server-Erkennung',

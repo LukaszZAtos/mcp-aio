@@ -512,7 +512,7 @@ export const lazyFr: LazyCopy = {
     gallery: {
       themesGroup: 'Choisir un thème de console',
       routesGroup: 'Choisir une vue de console',
-      countLabel: '8 thèmes × 3 vues = 24 captures, plus 3 nouvelles vues de la console locale',
+      countLabel: '8 thèmes × 3 vues = 24 captures, plus 4 nouvelles vues de la console locale',
       newViewsGroup: 'Nouvelles vues',
       meta: {
         theme: 'Thème',
@@ -537,11 +537,13 @@ export const lazyFr: LazyCopy = {
         quality: 'Qualité de la recherche d’outils',
         learning: 'Apprentissage par l’usage',
         search: 'Sonde de recherche',
+        feedback: 'Retours des agents',
       },
       newViewDescriptions: {
         quality: 'Premiers passages sur les ensembles figés jusqu’à control12, le panneau base à l’aveugle vs après corrections, les ensembles de réglage et la ligne combinée dans une vue.',
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
+        feedback: 'Retours d’agents issus du vrai GET /api/feedback : filtres de type, d’outil et de période, un filtre actif et des compteurs alignés sur la liste.',
       },
       routeAlt: {
         overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
@@ -639,13 +641,37 @@ export const lazyFr: LazyCopy = {
     failureTokensReductionLabel: 'de jetons de tâches en moins au total (net)',
     failureWhat: `Pour un nom d’outil inconnu, le serveur propose jusqu’à ${fmt(FAILURE_LEARNING.maxCloseNames)} noms proches du catalogue\u00A0; une erreur de validation indique le champ à corriger.`,
     capabilitiesTitle: 'D’autres façons de parler au serveur',
-    capabilitiesNote: 'Notes courtes et vérifiées du serveur actuel. Aucun chiffre supplémentaire n’est annoncé.',
+    capabilitiesNote: 'Notes courtes et vérifiées du serveur actuel. Les chiffres viennent de la documentation du dépôt.',
     capabilities: [
       {
         tag: 'Retours d’agents',
         title: 'Dire au serveur ce qui a bloqué l’agent',
-        body: 'submit_feedback permet à un agent de signaler un blocage ou une réponse trompeuse. Le protocole de retours est à /.well-known/agent-feedback, et les opérateurs lisent les signalements via GET /api/feedback avec la portée traces:read.',
+        body: 'submit_feedback permet à un agent de signaler un blocage, un bogue ou une réponse trompeuse. Un signalement a l’un des sept types et un message de 1 à 4 000 caractères ; le stockage garde au plus 1 Mio (5 000 entrées) et accepte 20 signalements par agent et par heure. Les signalements sont des données : ils ne changent ni le classement ni les outils, et les secrets sont retirés avant l’enregistrement. Le protocole est à /.well-known/agent-feedback, et les opérateurs lisent les signalements via GET /api/feedback (traces:read).',
         endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Retours dans la console',
+        title: 'Filtrer les signalements et lire les compteurs en direct',
+        body: 'La route en lecture seule ?view=feedback lit GET /api/feedback (traces:read) en six langues. Elle filtre par type (sept types du protocole), outil et période (heure, jour, semaine, mois, tout ou période personnalisée) ; les filtres restent dans l’URL et reviennent avec précédent/suivant. Les compteurs par type et par outil sont calculés par l’API pour la période et les filtres actifs, donc ils correspondent à la liste. Les messages sont raccourcis à 240 caractères ; les lignes JSONL brutes, les identifiants d’agent et les secrets ne sont jamais affichés.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Grands résultats',
+        title: 'Résultat complet ou artefact avec lien de téléchargement',
+        body: 'Un résultat d’outil est complet ou stocké comme artefact, jamais comme aperçu silencieux. La limite en ligne par défaut est de 24 000 octets UTF-8 ; au-delà, le résultat complet est stocké sous $AGENT_ENV_HOME/artifacts et la réponse porte un court résumé plus un resource_link vers agentenv://artifacts/<id>/content. Lisez-le avec resources/read, artifact_read, artifact_grep ou téléchargez-le via GET /api/artifacts/<id>. ?largeResults=complete renvoie le résultat entier en ligne ; si aucun artefact ne tient, l’appel échoue avec RESULT_TOO_LARGE au lieu d’une réponse tronquée.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Événements : poll et push',
+        title: 'Reprendre depuis un curseur ou suivre un flux',
+        body: 'L’extension Events ajoute des méthodes MCP, pas des outils : events/list liste six types d’événements et events/poll renvoie les occurrences avec cursor, since, maxEvents, hasMore, truncated et nextPollMs. Le tampon durable garde 24 h par défaut (500 entrées, 512 Kio), et les événements ne portent que des champs de triage sans contenu de message ni de fichier. events/stream garde un abonnement ouvert via SSE (ou stdio), rejoue le retard depuis le curseur ou Last-Event-ID, envoie des battements de cœur et se termine à son TTL avec notifications/events/end.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+      },
+      {
+        tag: 'Webhooks signés',
+        title: 'Désactivés par défaut, signés à chaque tentative',
+        body: 'La livraison par webhook est désactivée par défaut. Définissez AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 pour activer events/subscribe, events/unsubscribe et events/subscriptions. Chaque livraison est signée avec Standard Webhooks (webhook-signature : HMAC-SHA256 sur webhook-id, webhook-timestamp et le corps), réessaie avec un délai exponentiel jusqu’à 5 tentatives et n’accepte que les URL https:// : les adresses privées, de boucle locale, de lien local et de métadonnées cloud ainsi que les redirections sont refusées avant chaque tentative. Le secret whsec_ est affiché une fois ; seul un condensé est stocké.',
+        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Découverte du serveur',

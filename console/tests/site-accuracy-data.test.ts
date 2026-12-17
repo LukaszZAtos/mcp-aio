@@ -276,6 +276,21 @@ async function main(): Promise<void> {
       'skills/get',
       'promoted',
       'resources/read',
+      '?view=feedback',
+      'range=week',
+      'traces:read',
+      'resource_link',
+      'agentenv://artifacts/<id>/content',
+      '?largeResults=complete',
+      'GET /api/artifacts/',
+      'RESULT_TOO_LARGE',
+      'events/list',
+      'events/poll',
+      'events/stream',
+      'notifications/events/end',
+      'events/subscribe',
+      'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1',
+      'webhook-signature',
     ]) {
       assert.ok(copy.includes(marker), `${code} learning copy mentions ${marker}`)
     }
@@ -286,6 +301,9 @@ async function main(): Promise<void> {
   assert.ok(english.includes('not a blind first-run result'))
   assert.ok(english.includes('control12'))
   assert.ok(english.includes('Agent feedback'))
+  assert.ok(english.includes('never a silent preview'))
+  assert.ok(english.includes('Off by default, signed on every attempt'))
+  assert.ok(english.includes('computed by the API for the active range and filters'))
   assert.ok(!english.includes('six new, frozen sets'))
 
   console.log(

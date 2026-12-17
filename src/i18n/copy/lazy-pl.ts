@@ -518,7 +518,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 3 nowe widoki z lokalnej konsoli',
+      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 4 nowe widoki z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -543,11 +543,13 @@ export const lazyPl: LazyCopy = {
         quality: 'Jakość wyszukiwania narzędzi',
         learning: 'Nauka z użycia',
         search: 'Próbnik wyszukiwania',
+        feedback: 'Zgłoszenia agenta',
       },
       newViewDescriptions: {
         quality: 'Pierwsze przebiegi na zamrożonych zestawach do control12, panel ślepego pomiaru bazowego vs po poprawkach, zestawy dostrajania i suma zbiorcza w jednym widoku.',
         learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
+        feedback: 'Zgłoszenia agenta z prawdziwego GET /api/feedback: filtry typu, narzędzia i zakresu czasu, aktywny filtr i liczniki zgodne z listą.',
       },
       routeAlt: {
         overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
@@ -645,13 +647,37 @@ export const lazyPl: LazyCopy = {
     failureTokensReductionLabel: 'mniej tokenów zadań ogółem (netto)',
     failureWhat: `Przy nieznanej nazwie narzędzia serwer podaje maks. ${fmt(FAILURE_LEARNING.maxCloseNames)} bliskie nazwy z katalogu, a błąd walidacji mówi, które pole poprawić.`,
     capabilitiesTitle: 'Więcej sposobów rozmowy z serwerem',
-    capabilitiesNote: 'Krótkie, sprawdzone wzmianki z bieżącej wersji serwera. Bez dodatkowych liczb.',
+    capabilitiesNote: 'Krótkie, sprawdzone wzmianki z bieżącej wersji serwera. Liczby pochodzą z dokumentacji repozytorium.',
     capabilities: [
       {
         tag: 'Zgłoszenia od agenta',
         title: 'Powiedz serwerowi, co zablokowało agenta',
-        body: 'submit_feedback pozwala agentowi zgłosić blokadę lub mylącą odpowiedź. Protokół zgłoszeń jest pod /.well-known/agent-feedback, a operatorzy czytają zgłoszenia przez GET /api/feedback z zakresem traces:read.',
+        body: 'submit_feedback pozwala agentowi zgłosić blokadę, błąd lub mylącą odpowiedź. Zgłoszenie ma jeden z siedmiu typów i wiadomość 1–4 000 znaków; magazyn trzyma maks. 1 MiB (5 000 wpisów) i przyjmuje 20 zgłoszeń na agenta na godzinę. Zgłoszenia są danymi: nie zmieniają rankingu ani narzędzi, a sekrety są usuwane przed zapisem. Protokół jest pod /.well-known/agent-feedback, a operatorzy czytają zgłoszenia przez GET /api/feedback (traces:read).',
         endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Zgłoszenia w konsoli',
+        title: 'Filtruj zgłoszenia i czytaj liczniki na żywo',
+        body: 'Widok tylko do odczytu ?view=feedback czyta GET /api/feedback (traces:read) w sześciu językach. Filtruje po typie (siedem typów protokołu), narzędziu i zakresie czasu (godzina, dzień, tydzień, miesiąc, wszystko lub zakres własny); filtry zostają w adresie URL i wracają przy wstecz/dalej. Liczniki według typu i narzędzia API liczy dla aktywnego zakresu i filtrów, więc zgadzają się z listą. Wiadomości są skrócone do 240 znaków; surowe linie JSONL, identyfikatory agentów i sekrety nigdy nie są pokazywane.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Duże wyniki',
+        title: 'Komplet albo artefakt z linkiem do pobrania',
+        body: 'Wynik narzędzia jest kompletny albo zapisany jako artefakt, nigdy jako cichy podgląd. Domyślny limit inline to 24 000 bajtów UTF-8; powyżej niego kompletny wynik trafia do $AGENT_ENV_HOME/artifacts, a odpowiedź ma krótkie podsumowanie i resource_link do agentenv://artifacts/<id>/content. Czytasz go przez resources/read, artifact_read, artifact_grep albo pobierasz przez GET /api/artifacts/<id>. ?largeResults=complete zwraca cały wynik inline; gdy artefakt się nie zmieści, wywołanie kończy się błędem RESULT_TOO_LARGE zamiast uciętej odpowiedzi.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Zdarzenia: poll i push',
+        title: 'Wznów od kursora lub słuchaj strumienia',
+        body: 'Rozszerzenie Events dodaje metody MCP, nie narzędzia: events/list listuje sześć typów zdarzeń, a events/poll zwraca zdarzenia z kursorem, since, maxEvents, hasMore, truncated i nextPollMs. Trwały bufor domyślnie trzyma 24 h (500 wpisów, 512 KiB), a zdarzenia niosą tylko pola do triage bez treści wiadomości i plików. events/stream trzyma subskrypcję przez SSE (lub stdio), odtwarza zaległości od kursora lub Last-Event-ID, wysyła sygnały życia i kończy się po TTL powiadomieniem notifications/events/end.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+      },
+      {
+        tag: 'Webhooki z podpisem',
+        title: 'Domyślnie wyłączone, podpisane przy każdej próbie',
+        body: 'Dostawa webhooków jest domyślnie wyłączona. Ustaw AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, aby włączyć events/subscribe, events/unsubscribe i events/subscriptions. Każda dostawa jest podpisana Standard Webhooks (webhook-signature: HMAC-SHA256 po webhook-id, webhook-timestamp i treści), ponawia próby z wykładniczym opóźnieniem do 5 razy i przyjmuje tylko adresy https://: prywatne, loopback, link-local i adresy metadanych chmury oraz przekierowania są odrzucane przed każdą próbą. Sekret whsec_ jest pokazywany raz; zapisywany jest tylko skrót.',
+        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Karta serwera',

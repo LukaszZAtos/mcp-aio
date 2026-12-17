@@ -533,7 +533,7 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures, plus 3 new views from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 4 new views from the local console',
       newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
@@ -558,11 +558,13 @@ export const lazyEn = {
         quality: 'Tool search quality',
         learning: 'Usage learning',
         search: 'Search probe',
+        feedback: 'Agent feedback',
       },
       newViewDescriptions: {
         quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
         learning: 'The 20% → 90% simulation, before-and-after per set and live server data with next-tool hints and failed calls.',
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
+        feedback: 'Agent feedback from the real GET /api/feedback: type, tool and time-range filters, an active filter and counters that match the list.',
       },
       routeAlt: {
         overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -660,13 +662,37 @@ export const lazyEn = {
     failureTokensReductionLabel: 'fewer total task tokens (net)',
     failureWhat: `For an unknown tool name, the server suggests up to ${fmt(FAILURE_LEARNING.maxCloseNames)} close catalog names; a validation error names the field to fix.`,
     capabilitiesTitle: 'More ways to talk to the server',
-    capabilitiesNote: 'Short, verified notes from the current server build. No extra counts are claimed here.',
+    capabilitiesNote: 'Short, verified notes from the current server build. Numbers come from the repository docs.',
     capabilities: [
       {
         tag: 'Agent feedback',
         title: 'Tell the server what blocked the agent',
-        body: 'submit_feedback lets an agent report a blocker or a misleading answer. Agents can discover the feedback protocol from /.well-known/agent-feedback, and operators read reports through GET /api/feedback with the traces:read scope.',
+        body: 'submit_feedback lets an agent report a blocker, a bug or a misleading answer. A report has one of seven types and a message of 1–4,000 characters; the store keeps at most 1 MiB (5,000 entries) and accepts 20 reports per agent per hour. Reports are data: they never change ranking or tools, and secrets are removed before saving. Agents discover the protocol at /.well-known/agent-feedback, and operators read reports with GET /api/feedback (traces:read).',
         endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Feedback in the console',
+        title: 'Filter reports and read live counters',
+        body: 'The read-only ?view=feedback route reads GET /api/feedback (traces:read) in six languages. It filters by type (seven protocol types), tool and time range (hour, day, week, month, all or a custom range); filters stay in the URL and come back on browser back/forward. The counters by type and by tool are computed by the API for the active range and filters, so they match the list. Messages are shortened to 240 characters; raw JSONL lines, agent ids and secrets are never shown.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Large results',
+        title: 'Complete result or a linked artifact',
+        body: 'A tool result is complete or stored as an artifact, never a silent preview. The default inline limit is 24,000 UTF-8 bytes; above it, the complete result is stored under $AGENT_ENV_HOME/artifacts and the reply carries a short summary plus a resource_link to agentenv://artifacts/<id>/content. Read it with resources/read, artifact_read, artifact_grep or download it at GET /api/artifacts/<id>. ?largeResults=complete returns the full result inline; when no artifact fits, the call fails with RESULT_TOO_LARGE instead of a cut answer.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Events: poll and push',
+        title: 'Resume from a cursor or follow a stream',
+        body: 'The Events extension adds MCP methods, not tools: events/list lists six event types and events/poll returns occurrences with a cursor, since, maxEvents, hasMore, truncated and nextPollMs. The durable buffer keeps 24 h by default (500 entries, 512 KiB) and events carry triage fields only, without message or file content. events/stream keeps one subscription open over SSE (or stdio), replays the backlog from a cursor or Last-Event-ID, sends heartbeats and ends at its TTL with notifications/events/end.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+      },
+      {
+        tag: 'Signed webhooks',
+        title: 'Off by default, signed on every attempt',
+        body: 'Webhook delivery is off by default. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe, events/unsubscribe and events/subscriptions. Each delivery is signed with Standard Webhooks (webhook-signature: HMAC-SHA256 over webhook-id, webhook-timestamp and the body), retries with exponential backoff up to 5 attempts, and accepts only https:// URLs: private, loopback, link-local and cloud-metadata addresses and redirects are refused before every attempt. The whsec_ secret is shown once; only a digest is stored.',
+        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Server discovery',

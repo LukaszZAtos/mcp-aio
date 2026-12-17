@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/capture-console-gallery.mjs",
-  "capturedAt": "2026-12-17T03:12:26.842Z",
+  "capturedAt": "2026-12-17T05:33:10.628Z",
   "version": "0.1.72",
   "lang": "en",
   "viewport": {
@@ -27,7 +27,8 @@
   "newViewRoutes": [
     "quality",
     "learning",
-    "search"
+    "search",
+    "feedback"
   ],
   "shots": [
     {
@@ -42,29 +43,29 @@
         640,
         1280
       ],
-      "folder": "58fecb91807b",
+      "folder": "6e696b4c31d5",
       "files": {
-        "640": "/images/gallery/58fecb91807b/en-phosphor-overview-640.webp",
-        "1280": "/images/gallery/58fecb91807b/en-phosphor-overview-1280.webp"
+        "640": "/images/gallery/6e696b4c31d5/en-phosphor-overview-640.webp",
+        "1280": "/images/gallery/6e696b4c31d5/en-phosphor-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-overview-640.webp",
-          "bytes": 23198,
-          "sha256": "908e2ad75025c08f0b0a21efb55eb6ee7eb30d11fd8d0d4ec7164f02eb415a4d",
+          "bytes": 23176,
+          "sha256": "6760b24bcc8c0b91f883b9b1ffdfb3ae5a156893884dc55634b5e4d1d1b8bf4c",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-overview-1280.webp",
-          "bytes": 83912,
-          "sha256": "67f1ba7237172b1f014eb7cbe9a8ba761aa7d6c94cb481f12c43f3ef03da3364",
+          "bytes": 83908,
+          "sha256": "411c27f2646a7eaeb4a673cef815a1498861deb6c80b6e94cf71ae357c0102e7",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "58fecb91807b38dede58edb4288a758e97515f34a05d9e04f2d0b64382d3fdd0",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "6e696b4c31d5077c3cb3a01b32bde2c9e5b9b64717b6ac3a4fc4fa95a1fb2852",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -80,29 +81,29 @@
         640,
         1280
       ],
-      "folder": "e847e07b0442",
+      "folder": "52ded13dca02",
       "files": {
-        "640": "/images/gallery/e847e07b0442/en-phosphor-costs-640.webp",
-        "1280": "/images/gallery/e847e07b0442/en-phosphor-costs-1280.webp"
+        "640": "/images/gallery/52ded13dca02/en-phosphor-costs-640.webp",
+        "1280": "/images/gallery/52ded13dca02/en-phosphor-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-costs-640.webp",
-          "bytes": 12820,
-          "sha256": "317fd4b7c7899fd201f1484bd2944ebba5e62800854421ad684790958ff3286b",
+          "bytes": 12902,
+          "sha256": "ccd26bfd78bb259ac1ad45d2179f8ee6f9f5fae950be9a8686d2682be1b15bc4",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-costs-1280.webp",
-          "bytes": 42404,
-          "sha256": "09e110d210f9c4b32a241ca7da2ae49f99d7dcaa3d3f2f94dff29a6ebf4dd395",
+          "bytes": 42406,
+          "sha256": "cd5ad24618d0a849efd962d9fb318782dc69866e33af7629da55262ebe1821c5",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "e847e07b04424faefe8e080f58980a291721d54b6b04d445b1efb60b6da1b0f7",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "52ded13dca02a5de2c78bf8c23e6ecb69cdc82e46a8297266803991e565a8e03",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -118,29 +119,29 @@
         640,
         1280
       ],
-      "folder": "8cd9e0e9e5a5",
+      "folder": "f7cbc0a22364",
       "files": {
-        "640": "/images/gallery/8cd9e0e9e5a5/en-phosphor-audit-640.webp",
-        "1280": "/images/gallery/8cd9e0e9e5a5/en-phosphor-audit-1280.webp"
+        "640": "/images/gallery/f7cbc0a22364/en-phosphor-audit-640.webp",
+        "1280": "/images/gallery/f7cbc0a22364/en-phosphor-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-audit-640.webp",
-          "bytes": 10886,
-          "sha256": "eb1c108bd416a94bb9750abf2e409d3cfb78a8c1b80f332f966dd62d77ad5100",
+          "bytes": 10848,
+          "sha256": "c7291fc3abba12b79e1850afaf866dcf857e2a1dcabd6004d0921ea81d4e4fbc",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-audit-1280.webp",
-          "bytes": 35656,
-          "sha256": "547ce38da9606ba25239b7aa013523ba8ce2b44b920cbd236db561bbe08ac4d6",
+          "bytes": 35726,
+          "sha256": "f13a3f677552d3d4ca6881b1a30cc6ca768a8dec491951bef375d7167232023f",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "8cd9e0e9e5a55785a11591dc306ed8d6e86f78478dd0317b7fba1ef38a2fd5c4",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "f7cbc0a223642ce67ea6fb6d59e1b2ddd41fac30a2fc11bc9bdd1949f1fb9ff4",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -156,29 +157,29 @@
         640,
         1280
       ],
-      "folder": "780ad87f0224",
+      "folder": "634e9bfbcd3d",
       "files": {
-        "640": "/images/gallery/780ad87f0224/en-paper-overview-640.webp",
-        "1280": "/images/gallery/780ad87f0224/en-paper-overview-1280.webp"
+        "640": "/images/gallery/634e9bfbcd3d/en-paper-overview-640.webp",
+        "1280": "/images/gallery/634e9bfbcd3d/en-paper-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-paper-overview-640.webp",
-          "bytes": 21482,
-          "sha256": "db14a6c5fe037e6e2c1fb11fe634f4795ba9cf1e3b4e9586dc93d0b5a956afb0",
+          "bytes": 21466,
+          "sha256": "c05bd3db0ebdadc0d4955c161b95c18a4a94e4dc8ed9fc521d1f6ec591cd37df",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-paper-overview-1280.webp",
-          "bytes": 70416,
-          "sha256": "e9f153d01327f8b12d81e54f681ea69ac7d39839916f236edeff787608adfaa0",
+          "bytes": 70398,
+          "sha256": "8feb73f28b3cfa6a637f321112f4eef2d81bfa979c8462ed328987136c7d7e21",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "780ad87f022417e8b04bea2564fd5af710cd89a1718a8259460ea04aed4132fb",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "634e9bfbcd3dbd5b71016273c0b27dca53a9251d2cf2d1a8a2c2a064c4c6f811",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Paper theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -194,29 +195,29 @@
         640,
         1280
       ],
-      "folder": "61b7ea0d726d",
+      "folder": "047456ed0f2d",
       "files": {
-        "640": "/images/gallery/61b7ea0d726d/en-paper-costs-640.webp",
-        "1280": "/images/gallery/61b7ea0d726d/en-paper-costs-1280.webp"
+        "640": "/images/gallery/047456ed0f2d/en-paper-costs-640.webp",
+        "1280": "/images/gallery/047456ed0f2d/en-paper-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-paper-costs-640.webp",
-          "bytes": 11076,
-          "sha256": "bedb41eb1e2ce5da5f7368b1e1227d3699ab9a8661af44d9b41eaa1c2f65a55f",
+          "bytes": 11104,
+          "sha256": "8e55719940d842e37a610d82d9659d95f18b14fa66100198ce7d9ec094ae9cb9",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-paper-costs-1280.webp",
-          "bytes": 33292,
-          "sha256": "4d56ab435401ec0b2a02eb4338288d23eab417a77897dea77183ff11d05f498a",
+          "bytes": 33318,
+          "sha256": "50ebd18eb6db35f8c9c0b90afd4ba40029d25d6c3333667eff11a0a7c68cc618",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "61b7ea0d726d95534d8a06993246d9e97257a87f9577efed86b2dc96891db557",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "047456ed0f2d9494cd68b9bccb6af93682725596dcab15168a8d45bd1c7560a7",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Paper theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -232,29 +233,29 @@
         640,
         1280
       ],
-      "folder": "aff1a6451424",
+      "folder": "5b7ab9f0738b",
       "files": {
-        "640": "/images/gallery/aff1a6451424/en-paper-audit-640.webp",
-        "1280": "/images/gallery/aff1a6451424/en-paper-audit-1280.webp"
+        "640": "/images/gallery/5b7ab9f0738b/en-paper-audit-640.webp",
+        "1280": "/images/gallery/5b7ab9f0738b/en-paper-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-paper-audit-640.webp",
-          "bytes": 9434,
-          "sha256": "033441dc2e85684355dc05a97f3c1c15502b12ff0f74c86a6cde9889bedeab6a",
+          "bytes": 9232,
+          "sha256": "382d36454c827587d9f3e2da644b4b0ff09c5f39a41104e29b73008e53609fa5",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-paper-audit-1280.webp",
-          "bytes": 28562,
-          "sha256": "bc5ab234b053bd89dae04167a537eee7c5e63877b3f60943d2515eb74583427d",
+          "bytes": 28426,
+          "sha256": "d6beb05dd0165c37e942b352beb9ec1e92335a28347c11f1dda74a0a9e716d7c",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "aff1a645142416705d459b07827cd97555f99df7dc5bb577d0f8d97467999755",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "5b7ab9f0738b98a24cec1028805c887472a3ef1d71929bc4300bbfc09c3d4d98",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Paper theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -270,29 +271,29 @@
         640,
         1280
       ],
-      "folder": "a3012d54cc1c",
+      "folder": "4e128f1016dc",
       "files": {
-        "640": "/images/gallery/a3012d54cc1c/en-graphite-overview-640.webp",
-        "1280": "/images/gallery/a3012d54cc1c/en-graphite-overview-1280.webp"
+        "640": "/images/gallery/4e128f1016dc/en-graphite-overview-640.webp",
+        "1280": "/images/gallery/4e128f1016dc/en-graphite-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-graphite-overview-640.webp",
-          "bytes": 20314,
-          "sha256": "14a7aa16dba0c238148776daa04631d5f8bcd6ef46cc86bd4e265ee56d3711ee",
+          "bytes": 20224,
+          "sha256": "c8b366cd223df4bc7d78b2e6e402ab36ce1f61ead5047abd6f51e508e9167354",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-graphite-overview-1280.webp",
-          "bytes": 68738,
-          "sha256": "32ca120af8f8e9d89d46ac88ceea1f137cb0bd76dbfc7d88660f518031671fd6",
+          "bytes": 68728,
+          "sha256": "29b806236ee56cf797e3c5b15efcefbf1ec36b2f965ab26b35127c2773fbd78d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "a3012d54cc1c3910b0b2432229625dcd46d09c569569019c02cc4a7c316a6057",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "4e128f1016dc85e15c17eebadff5f0a62438adc6325eda2f70bfd755e01fbf5d",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Graphite theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -308,29 +309,29 @@
         640,
         1280
       ],
-      "folder": "2154f2c55b00",
+      "folder": "f691d8f20163",
       "files": {
-        "640": "/images/gallery/2154f2c55b00/en-graphite-costs-640.webp",
-        "1280": "/images/gallery/2154f2c55b00/en-graphite-costs-1280.webp"
+        "640": "/images/gallery/f691d8f20163/en-graphite-costs-640.webp",
+        "1280": "/images/gallery/f691d8f20163/en-graphite-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-graphite-costs-640.webp",
-          "bytes": 10950,
-          "sha256": "05ba2e86fd57b22260bd3a5c5f1626d211706dfe6351f2e5cd20268f23a40ee4",
+          "bytes": 10744,
+          "sha256": "d28ec19ebc76f4f31e46c7e588b552b7cc1cfd3bd631b02ca5c7aa9ac1250199",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-graphite-costs-1280.webp",
-          "bytes": 33036,
-          "sha256": "a618b534af385563a305b3c8c23b5149a00c83c0f97162d3126272b04f6a9eeb",
+          "bytes": 32744,
+          "sha256": "1913537b51568fd848e8bbfad0517adca055b7e29d96a69979f28a63cd5bca18",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "2154f2c55b00b5ebbc62fd1e39d6b81d34c4a5bc5014fdd3178f2d3d6eff1dbc",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "f691d8f20163109ac123bacf35d97925be89e004970f3fe68e521d780c95ef20",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Graphite theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -346,29 +347,29 @@
         640,
         1280
       ],
-      "folder": "4e41a1eb7738",
+      "folder": "33e375dcba76",
       "files": {
-        "640": "/images/gallery/4e41a1eb7738/en-graphite-audit-640.webp",
-        "1280": "/images/gallery/4e41a1eb7738/en-graphite-audit-1280.webp"
+        "640": "/images/gallery/33e375dcba76/en-graphite-audit-640.webp",
+        "1280": "/images/gallery/33e375dcba76/en-graphite-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-graphite-audit-640.webp",
-          "bytes": 9210,
-          "sha256": "c772de8a35430764fe13f562e742afc54f633e7581e567c2f97c443fa9b8d628",
+          "bytes": 9196,
+          "sha256": "523275c678463297cf5a6a05021cb3829bcead1a0f1ba76bb040a5f4afd9e8b6",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-graphite-audit-1280.webp",
-          "bytes": 28704,
-          "sha256": "9ab528734dece4d91f2b35750e29971b67bc909a3d07d36519ac239a45d41aa0",
+          "bytes": 28362,
+          "sha256": "6ae510eb21123ba80493a9258ea6e7646cc01752eb01780dab9e8931092de381",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4e41a1eb77380f60229d86aad0ffc6467a258c55df3027bcc21342cb8f20466f",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "33e375dcba7660616a3b1134692734318adb5764981d97431216fc27e67f4e5d",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Graphite theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -384,29 +385,29 @@
         640,
         1280
       ],
-      "folder": "57d1794ecca6",
+      "folder": "1acc8b77214f",
       "files": {
-        "640": "/images/gallery/57d1794ecca6/en-sand-overview-640.webp",
-        "1280": "/images/gallery/57d1794ecca6/en-sand-overview-1280.webp"
+        "640": "/images/gallery/1acc8b77214f/en-sand-overview-640.webp",
+        "1280": "/images/gallery/1acc8b77214f/en-sand-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-sand-overview-640.webp",
-          "bytes": 20936,
-          "sha256": "55c8d1876b5bddb4e6090680a19fe2a79849a58c17403ca02a25b198d0e2e62a",
+          "bytes": 20914,
+          "sha256": "205082ef8d7a4688fc6e8d3d7ce84d1c8522bed5e2a99fdf5604fbe88cb5bea1",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-sand-overview-1280.webp",
-          "bytes": 67672,
-          "sha256": "cc1cbcfe92c874d04bf795170e484ee52aa1736db5d6a16e1f41f734b600de7f",
+          "bytes": 67674,
+          "sha256": "acd32c164251fe0bfa796687cab94765f40d945b6a8ab104b26451b237d58b20",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "57d1794ecca6431a427c66a0b69c5e4e423680d169d3a43c9e66ba7f46e91259",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "1acc8b77214ffe6bcbde68b42b50fee7271ccba6cbd152ec176584669f94b07e",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Sand theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -422,29 +423,29 @@
         640,
         1280
       ],
-      "folder": "51771d792681",
+      "folder": "838738c55c94",
       "files": {
-        "640": "/images/gallery/51771d792681/en-sand-costs-640.webp",
-        "1280": "/images/gallery/51771d792681/en-sand-costs-1280.webp"
+        "640": "/images/gallery/838738c55c94/en-sand-costs-640.webp",
+        "1280": "/images/gallery/838738c55c94/en-sand-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-sand-costs-640.webp",
-          "bytes": 10560,
-          "sha256": "4e8b233d5e183ec42607c63f40cb932b0a0414d0455a588ce4ec564da8ba9e44",
+          "bytes": 10562,
+          "sha256": "eee15c762aa01d46b48e6da931438af33d89947193cb2eb32932ca5b85b8b4f3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-sand-costs-1280.webp",
-          "bytes": 31472,
-          "sha256": "a11a3df51ff6ed166988f18d964333d3ab23266bc2ea5be4ed04873f7f089230",
+          "bytes": 31558,
+          "sha256": "784a792fd3f1073f5f41f8f3aa196d61175dd57f446c522a76b3248737e71e0e",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "51771d79268130d7665a96b4e60e3d854be4aad2dea6ac9a90819a5ec8e23928",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "838738c55c9484e44a905c618d03069a32aa1dcb280e4bf03e79b5d846a87919",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Sand theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -460,29 +461,29 @@
         640,
         1280
       ],
-      "folder": "646255256d1e",
+      "folder": "ad936520e857",
       "files": {
-        "640": "/images/gallery/646255256d1e/en-sand-audit-640.webp",
-        "1280": "/images/gallery/646255256d1e/en-sand-audit-1280.webp"
+        "640": "/images/gallery/ad936520e857/en-sand-audit-640.webp",
+        "1280": "/images/gallery/ad936520e857/en-sand-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-sand-audit-640.webp",
-          "bytes": 9170,
-          "sha256": "87a20fae41f46826e70f7dd07485b66635d45777edb632ff8dbe13a13ffc5494",
+          "bytes": 9166,
+          "sha256": "b49d1608be8ea27d5fcee487e6f65d26b1e25e4eb4da05523762944405a89f47",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-sand-audit-1280.webp",
-          "bytes": 27248,
-          "sha256": "59c15ce8e480bb3e173807b150cff909ad35f16e51d2fc4fe78410f8e65c5c65",
+          "bytes": 27124,
+          "sha256": "322b3197e2d469a10cf88c0b5d8ac0b698330c946bf31f1fa630ff6d8a549583",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "646255256d1e33918e74e25ed40dd4ace15dfec22cf49ca1bc2f027a11800839",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "ad936520e857014b7ffa864f5aba740a7063a0ff7a0c0808a236e9d8481d104e",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Sand theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -498,29 +499,29 @@
         640,
         1280
       ],
-      "folder": "5430ab5b0e37",
+      "folder": "f82273820eeb",
       "files": {
-        "640": "/images/gallery/5430ab5b0e37/en-nord-overview-640.webp",
-        "1280": "/images/gallery/5430ab5b0e37/en-nord-overview-1280.webp"
+        "640": "/images/gallery/f82273820eeb/en-nord-overview-640.webp",
+        "1280": "/images/gallery/f82273820eeb/en-nord-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-nord-overview-640.webp",
-          "bytes": 18490,
-          "sha256": "575784bfc3b0b3d485c12d617c97273cec7901768526802ccb4079c3b84b187d",
+          "bytes": 18488,
+          "sha256": "aa24da36fb63eeeda1404b18b653fce0971a1bc82c7ae0148a47fc8b33c1487a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-nord-overview-1280.webp",
-          "bytes": 63620,
-          "sha256": "73fac0fe093497e19464865a33dc617a3c41bf48ef058889f7bbd65034dc11e5",
+          "bytes": 63612,
+          "sha256": "8c5144776e8a4f9e1103cc0fec92aa3f4880328868f276587ee946024ddfc5af",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "5430ab5b0e37c0cfe8a76b03d51f69302ca254d2ae5e8a9e8b1b659dc09c2107",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "f82273820eeb24e3d292d328ed54b296fe6096b7456677784e29ec0bdee49779",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Nord theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -536,29 +537,29 @@
         640,
         1280
       ],
-      "folder": "4f4b49c325a9",
+      "folder": "a50709ad5983",
       "files": {
-        "640": "/images/gallery/4f4b49c325a9/en-nord-costs-640.webp",
-        "1280": "/images/gallery/4f4b49c325a9/en-nord-costs-1280.webp"
+        "640": "/images/gallery/a50709ad5983/en-nord-costs-640.webp",
+        "1280": "/images/gallery/a50709ad5983/en-nord-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-nord-costs-640.webp",
-          "bytes": 10032,
-          "sha256": "5e5fb21add2d5289c541c66db6ff0e5a096385faafc2f70f7d7ea047d8c1c21e",
+          "bytes": 10138,
+          "sha256": "01ebc5d4e032304009a2721de75bf8f712c25268c1371c8fcfa7fa8b626c00ee",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-nord-costs-1280.webp",
-          "bytes": 30888,
-          "sha256": "0c28b59dd2fe2b858a91fbf0be74720aa026c2abe44200366a1f60ee4ce4b92b",
+          "bytes": 31142,
+          "sha256": "5a2e78ad7462a9d0e9ed5c69d0fc90a05766ff4cdb711320d9e31bf4d9fc544d",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "4f4b49c325a94c056537bf2d0074f596ecfdbf9eb9322f09080875739293cfd7",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "a50709ad598350595880cdd5c00b48fa6fe55aa7639d8a1fc984b023d6ce2bc7",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Nord theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -574,29 +575,29 @@
         640,
         1280
       ],
-      "folder": "8be361eba930",
+      "folder": "1c1c49c80005",
       "files": {
-        "640": "/images/gallery/8be361eba930/en-nord-audit-640.webp",
-        "1280": "/images/gallery/8be361eba930/en-nord-audit-1280.webp"
+        "640": "/images/gallery/1c1c49c80005/en-nord-audit-640.webp",
+        "1280": "/images/gallery/1c1c49c80005/en-nord-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-nord-audit-640.webp",
-          "bytes": 8442,
-          "sha256": "40139aa2acb70239d4171d2546763470c55cee201bee6885f8bbd8e57e5372fb",
+          "bytes": 8390,
+          "sha256": "a4a668e1692f178223bf08bf5fc3776f7364fccab3e9b5b1506b2edad48c0431",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-nord-audit-1280.webp",
-          "bytes": 26732,
-          "sha256": "2407513a32a0e8afdd3e802eb701244cb3c9d68ae27c347646df90efe6f8d1a6",
+          "bytes": 26726,
+          "sha256": "b423a8f96037b2299b9a46bcf8b193f56d51b08dd0cb1d61b9ec16c0224b479c",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "8be361eba9305ce4f2bf4b4dd814bda1e1c64a667f44eac48f27249931783cdc",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "1c1c49c800057427b30bd2c14faad1e00c514258d6ac46f187cd6336c04fa1b3",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Nord theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -612,29 +613,29 @@
         640,
         1280
       ],
-      "folder": "fdb69fe68adc",
+      "folder": "a1918a9b439b",
       "files": {
-        "640": "/images/gallery/fdb69fe68adc/en-contrast-overview-640.webp",
-        "1280": "/images/gallery/fdb69fe68adc/en-contrast-overview-1280.webp"
+        "640": "/images/gallery/a1918a9b439b/en-contrast-overview-640.webp",
+        "1280": "/images/gallery/a1918a9b439b/en-contrast-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-contrast-overview-640.webp",
-          "bytes": 28722,
-          "sha256": "ad40380d7730ee3a31463fda6f9d7a2c893ea47d3a405430f32c76f4422ead9f",
+          "bytes": 28718,
+          "sha256": "ae19f5ac7ba88ddb9aefec729916ff9b8df9f8992b7972b2b9ae9d4639f25b7a",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-contrast-overview-1280.webp",
-          "bytes": 85766,
-          "sha256": "e0ac8015bc45224e7653737bee93db56cb6124aedea3a722a133784bdf449b1d",
+          "bytes": 85758,
+          "sha256": "a8e25b0e952a7c7952917d7bfa172f4cc43d54c609eb19a5e0be3d08fea9a1aa",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "fdb69fe68adc5b04cc8bf4e6a3a1d2971754530fe34397744957924b8edfc089",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "a1918a9b439b595afae33b720a4c9b1b4dc383f60d44d0b72ac5cd3281bc436f",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the High contrast theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -650,29 +651,29 @@
         640,
         1280
       ],
-      "folder": "81ca50e578f0",
+      "folder": "f9a914ef5898",
       "files": {
-        "640": "/images/gallery/81ca50e578f0/en-contrast-costs-640.webp",
-        "1280": "/images/gallery/81ca50e578f0/en-contrast-costs-1280.webp"
+        "640": "/images/gallery/f9a914ef5898/en-contrast-costs-640.webp",
+        "1280": "/images/gallery/f9a914ef5898/en-contrast-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-contrast-costs-640.webp",
-          "bytes": 13790,
-          "sha256": "1bf512abaed504b1875bdaa9f89f249614d56c11aae6bbf8ddffd7c77ab1b0cf",
+          "bytes": 13756,
+          "sha256": "b75c11e279c0107be87915b2ee0e3874554fdb8e7ee6f3b84d53836b6f46d2b7",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-contrast-costs-1280.webp",
-          "bytes": 39044,
-          "sha256": "5dba40c71ab62cfa8b2a1461252e6beea7123ce351207597c6f3ea18b550f722",
+          "bytes": 39034,
+          "sha256": "fcddf821d80a02d6031fd4aaf82d7c7cb5f30cf065ce306803993a2f988cb328",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "81ca50e578f0f5240286a8ecefe7487de27c919c5fd547d75c010a73fa89d61d",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "f9a914ef58983de466abfa60fd4e40b78a0dfe327129838657dd6d8eeb978428",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the High contrast theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -688,29 +689,29 @@
         640,
         1280
       ],
-      "folder": "cc9a8624cd2e",
+      "folder": "4313b84290db",
       "files": {
-        "640": "/images/gallery/cc9a8624cd2e/en-contrast-audit-640.webp",
-        "1280": "/images/gallery/cc9a8624cd2e/en-contrast-audit-1280.webp"
+        "640": "/images/gallery/4313b84290db/en-contrast-audit-640.webp",
+        "1280": "/images/gallery/4313b84290db/en-contrast-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-contrast-audit-640.webp",
-          "bytes": 12494,
-          "sha256": "bb6b423635ea6bd0c2dfccbf453188ac68fcbfca459d26b6d74c680167844296",
+          "bytes": 12586,
+          "sha256": "ddba2bf23fc44f0f69488c7f4ea22caa218cd9aae21ec0ec888deee62c8507f3",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-contrast-audit-1280.webp",
-          "bytes": 34012,
-          "sha256": "1119306f1263a1719b78f3312e6b84bfd1feb2b9331c72eb3559710520e76dea",
+          "bytes": 34088,
+          "sha256": "68424422b89009d9e73d628d1ddfd482f0f2c7f99adae9dfe8df670830166b40",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "cc9a8624cd2ee33de66cfd06bc9d32d2112076624e57c5fa8ee867a3adbab68e",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "4313b84290db5635d8fa93ae36a79edbeded151a4c3fce5179764509253dac51",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the High contrast theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -726,29 +727,29 @@
         640,
         1280
       ],
-      "folder": "62a0d0f4bd1a",
+      "folder": "30ae89a64996",
       "files": {
-        "640": "/images/gallery/62a0d0f4bd1a/en-solarized-overview-640.webp",
-        "1280": "/images/gallery/62a0d0f4bd1a/en-solarized-overview-1280.webp"
+        "640": "/images/gallery/30ae89a64996/en-solarized-overview-640.webp",
+        "1280": "/images/gallery/30ae89a64996/en-solarized-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-solarized-overview-640.webp",
-          "bytes": 21566,
-          "sha256": "b28c228abd1fe7453e1823f476c8330eb764f224cf00fce5b88c9a6692b21bec",
+          "bytes": 21590,
+          "sha256": "4af6e869baa6d88a2dc9e989ba0f288bb3e8c0098c8e5884c58c9ce6bac436ce",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-solarized-overview-1280.webp",
-          "bytes": 70900,
-          "sha256": "d7519735b31ac46c93a03482f21e9cacbe35ec815a7f6032ea1dd68e320ecfd2",
+          "bytes": 70938,
+          "sha256": "094ab2dfd8772bd8438e6ecbd5f52dbabd66635319d35f630b02953ca6f731dc",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "62a0d0f4bd1a288a6022b7c567f876bca878aa5d7d8070cdf9b94c3c50a076a9",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "30ae89a649969691a6ae3ed61f8205beb50943e7e009958dde6dd1328534ebb2",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Solarized theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -764,29 +765,29 @@
         640,
         1280
       ],
-      "folder": "a476ece5e189",
+      "folder": "5934ed0ffedc",
       "files": {
-        "640": "/images/gallery/a476ece5e189/en-solarized-costs-640.webp",
-        "1280": "/images/gallery/a476ece5e189/en-solarized-costs-1280.webp"
+        "640": "/images/gallery/5934ed0ffedc/en-solarized-costs-640.webp",
+        "1280": "/images/gallery/5934ed0ffedc/en-solarized-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-solarized-costs-640.webp",
-          "bytes": 11198,
-          "sha256": "924b2c3c4a94eaef6085cacf125a56d3c95e627af6205ca835182cb53360a269",
+          "bytes": 11166,
+          "sha256": "046c6b007a3f1d949740d998a4b339f4c58673923d9cdd957e8bce367d9f9c30",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-solarized-costs-1280.webp",
           "bytes": 33690,
-          "sha256": "6d0b2b251f63573ada592209d87e90ee2f09c4cb7ae351345e465be51a847245",
+          "sha256": "5377861b31694b62e91b552c18a332962e1942b927c768d9f278e19b482cca67",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "a476ece5e1890af1e1ad0ed3ffccde9d097a7ec305a02b982cd60f110f51e737",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "5934ed0ffedc9a9ecc116e10527191b3dee57e0853e922ec5a33177103509b8c",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Solarized theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -802,29 +803,29 @@
         640,
         1280
       ],
-      "folder": "10a979a442e4",
+      "folder": "4b4b8efc992d",
       "files": {
-        "640": "/images/gallery/10a979a442e4/en-solarized-audit-640.webp",
-        "1280": "/images/gallery/10a979a442e4/en-solarized-audit-1280.webp"
+        "640": "/images/gallery/4b4b8efc992d/en-solarized-audit-640.webp",
+        "1280": "/images/gallery/4b4b8efc992d/en-solarized-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-solarized-audit-640.webp",
-          "bytes": 9576,
-          "sha256": "e570870e946d72c755372e9739b19f14a8c09974829fd0ec39cf3b6e4861dbde",
+          "bytes": 9520,
+          "sha256": "093b18b5110459f537b568d4f66126617d6452888e744526f788e54c3dd9b2e9",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-solarized-audit-1280.webp",
-          "bytes": 29230,
-          "sha256": "25595a0dab6cd1e38e5cc41015b3eb7b2da6a1203cb527d7453a90356b13296a",
+          "bytes": 29222,
+          "sha256": "77204b10b6d843c97ce81b86efc238bb4db89921b06866bc6e38bd66057486d3",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "10a979a442e4f6d0c88a9c2038fea1bee657958041f0f64607b16d3e57988d41",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "4b4b8efc992d43e8a6979279c00422ad243b2d6d4371da85ab4f5e266fae13a3",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Solarized theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     },
@@ -840,29 +841,29 @@
         640,
         1280
       ],
-      "folder": "7703be7db026",
+      "folder": "962a29c28605",
       "files": {
-        "640": "/images/gallery/7703be7db026/en-pastel-overview-640.webp",
-        "1280": "/images/gallery/7703be7db026/en-pastel-overview-1280.webp"
+        "640": "/images/gallery/962a29c28605/en-pastel-overview-640.webp",
+        "1280": "/images/gallery/962a29c28605/en-pastel-overview-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-pastel-overview-640.webp",
-          "bytes": 20560,
-          "sha256": "bedf6ca489eb1342bf578d4f3263923bc6e5382d2f3f77e932bf6cb0eae3a108",
+          "bytes": 20516,
+          "sha256": "1d2ce0d21ce57f4c62bfd4db4fb462f7eb6adab4e6669b71cecb20ad4816428b",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-pastel-overview-1280.webp",
-          "bytes": 67012,
-          "sha256": "3a74febb460a19851e99ccb0eb4f36c690b194a4f6d4a2521d28674d432cec36",
+          "bytes": 67316,
+          "sha256": "3f19a0462a78d90a53d29d4abf990b1ceb3b7294b2bf91874e3ce04de0a90ad3",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "7703be7db026d6e19f23e71c824db069c4cb5d2a9139107aaf1c2d20007c3909",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "962a29c2860598cf6946e0d9c10a56e4f00124cc8e7c95c2df74a51c696dc10c",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "MCP tools by group",
       "alt": "Screenshot of the MCP-AIO console in the Pastel theme: the Overview view with counter cards, the tool table by group and the MCP client configuration panel. Version 0.1.72, capture language EN."
     },
@@ -878,29 +879,29 @@
         640,
         1280
       ],
-      "folder": "e38517949961",
+      "folder": "a61b8704e8d2",
       "files": {
-        "640": "/images/gallery/e38517949961/en-pastel-costs-640.webp",
-        "1280": "/images/gallery/e38517949961/en-pastel-costs-1280.webp"
+        "640": "/images/gallery/a61b8704e8d2/en-pastel-costs-640.webp",
+        "1280": "/images/gallery/a61b8704e8d2/en-pastel-costs-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-pastel-costs-640.webp",
-          "bytes": 10564,
-          "sha256": "ebae266b8b033ba011d95d6a76e29383e61bc966474ee236d9d171b8b53e47a9",
+          "bytes": 10484,
+          "sha256": "46ddd8c8c185c746b690c5cb21db1933d2008133429e8cc10b89ff62e1defbc1",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-pastel-costs-1280.webp",
-          "bytes": 31746,
-          "sha256": "78acdae3d6fdf70d36388f0a1041651eb687edd7eb1cd8d8c459a4a044f809a1",
+          "bytes": 31562,
+          "sha256": "eb7faa15473aac1c12bc330019e0a35d671ea720ee89b779c52cf57ded37e298",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "e3851794996181d4c0c3e2d5e979f5dbd96a4df1af3d20fa8c89fe8f49ccc217",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "a61b8704e8d23298e1dd7f765b0721a1d3fe2bfa4d7b243bde28af61c17445ca",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Token costs",
       "alt": "Screenshot of the MCP-AIO console in the Pastel theme: the Costs view with token budgets, the most expensive tools table and cost by profile. Version 0.1.72, capture language EN."
     },
@@ -916,29 +917,29 @@
         640,
         1280
       ],
-      "folder": "2bd2c169c74f",
+      "folder": "e8455ecb4e50",
       "files": {
-        "640": "/images/gallery/2bd2c169c74f/en-pastel-audit-640.webp",
-        "1280": "/images/gallery/2bd2c169c74f/en-pastel-audit-1280.webp"
+        "640": "/images/gallery/e8455ecb4e50/en-pastel-audit-640.webp",
+        "1280": "/images/gallery/e8455ecb4e50/en-pastel-audit-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-pastel-audit-640.webp",
-          "bytes": 8916,
-          "sha256": "8c09bdc57c05260bd9d18ccdc6814c85b6f69d4a0ce7afd9a36f4f5767611f62",
+          "bytes": 8922,
+          "sha256": "0ba4f9d9e6800281b2b53dc5485f261cbee2ed22d078869bc8499280c79634cd",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-pastel-audit-1280.webp",
-          "bytes": 27380,
-          "sha256": "48e53d7f724cc56871a8e2ff12aa22404cf2b82a8abcadcb93d329b49bc17996",
+          "bytes": 27302,
+          "sha256": "c73e5a08f7b99713d21208472addd84e14c6b5c75c8e89fc834cfeffd835b8c9",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "2bd2c169c74fac1c93256bff507b6bebc38fa939984b1a0390f1f92d572f2a0d",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "e8455ecb4e50ea72ef140bce06eaeb21ad8a9e6d0aa051c01ce89be7553c293d",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Audit log",
       "alt": "Screenshot of the MCP-AIO console in the Pastel theme: the Audit log view with call filters and a table of tool calls with time, session and result. Version 0.1.72, capture language EN."
     }
@@ -956,29 +957,29 @@
         640,
         1280
       ],
-      "folder": "434314f16ac3",
+      "folder": "766097a6b834",
       "files": {
-        "640": "/images/gallery/434314f16ac3/en-phosphor-quality-640.webp",
-        "1280": "/images/gallery/434314f16ac3/en-phosphor-quality-1280.webp"
+        "640": "/images/gallery/766097a6b834/en-phosphor-quality-640.webp",
+        "1280": "/images/gallery/766097a6b834/en-phosphor-quality-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-quality-640.webp",
-          "bytes": 16094,
-          "sha256": "b2a0df06ec89db28fbb6a3f03fda3bd715ddbbf0133be3a5b4ab9af8bfc1576d",
+          "bytes": 15978,
+          "sha256": "c2d02cf6d2907ec61d5d1e2fe464e4df8a910bc1cc662d994275b2b2e343c187",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-quality-1280.webp",
-          "bytes": 53808,
-          "sha256": "d9e36b564d2c7d6df75cdd6eb678178268683207ab719e4fb39f4d15981e1a29",
+          "bytes": 53666,
+          "sha256": "c3d7e9f3b0749492cfcfc91d4baec8d5b9a7370128e9088a24a4bdc778dcebb4",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "434314f16ac373d0d419fedb7c6ec5b304fd65eed5d422f236fe91e2c24d6996",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "766097a6b8347f8d3e8c584627e7e41e69478cb6c6393825e41085eb65e789d8",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Tool search quality",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Tool search quality view with the first-run chart through control12, the blind baseline vs after-fix panel, the measurement sets table, the tuning sets group and the combined row. Version 0.1.72, capture language EN."
     },
@@ -994,29 +995,29 @@
         640,
         1280
       ],
-      "folder": "f0ba60cdb828",
+      "folder": "3154d77f8617",
       "files": {
-        "640": "/images/gallery/f0ba60cdb828/en-phosphor-learning-640.webp",
-        "1280": "/images/gallery/f0ba60cdb828/en-phosphor-learning-1280.webp"
+        "640": "/images/gallery/3154d77f8617/en-phosphor-learning-640.webp",
+        "1280": "/images/gallery/3154d77f8617/en-phosphor-learning-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-learning-640.webp",
-          "bytes": 12830,
-          "sha256": "7cd1c5abff62c5351724c69a2aec25f03061f87dc68303548578f5395cdd38b9",
+          "bytes": 12852,
+          "sha256": "8f064c8d55bfb5725ebbc6af3228747e4aeb8e79e2e905e2abda542b852057a1",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-learning-1280.webp",
-          "bytes": 44374,
-          "sha256": "e073f40eadf35d6312f537afce57272f7ed128b7fa80dd773edc92b8539f55a5",
+          "bytes": 44368,
+          "sha256": "a72059e62ce6275d5487a3c0fe78ce7ba5b3e1095016d782f784bfdeeee79b76",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "f0ba60cdb82894c7d35f98588d9200c519338990b31287b708f34c6500a789e5",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "3154d77f8617b7d26b556a4243921e4d8218d7e6fe2bc33bf76aabc25b993222",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Usage learning",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools. Version 0.1.72, capture language EN."
     },
@@ -1032,31 +1033,69 @@
         640,
         1280
       ],
-      "folder": "158f11f3e2d2",
+      "folder": "de079c524ba2",
       "files": {
-        "640": "/images/gallery/158f11f3e2d2/en-phosphor-search-640.webp",
-        "1280": "/images/gallery/158f11f3e2d2/en-phosphor-search-1280.webp"
+        "640": "/images/gallery/de079c524ba2/en-phosphor-search-640.webp",
+        "1280": "/images/gallery/de079c524ba2/en-phosphor-search-1280.webp"
       },
       "outputs": {
         "640": {
           "file": "en-phosphor-search-640.webp",
-          "bytes": 14922,
-          "sha256": "a98cb850ea554e92d2a6c65a8da8ff1d6f8607c0d83d1a03c97943f2c602cf76",
+          "bytes": 14968,
+          "sha256": "9c80d55d94a34414da301a3b14f72c3efdebc08302c4d9103c5bdf2b96047886",
           "width": 640,
           "height": 400
         },
         "1280": {
           "file": "en-phosphor-search-1280.webp",
-          "bytes": 53298,
-          "sha256": "09aca0b7de1e3f9e38af2e98468d5c6fd25d8f2da87fe482d9052feee00d2e30",
+          "bytes": 53562,
+          "sha256": "4bfdd1307864a8e2fe9d33982a10715023d35940816cea473fb7693b2143ad87",
           "width": 1280,
           "height": 800
         }
       },
-      "sha256": "158f11f3e2d2869dcb4849671722e8a35ead98072533fa2d57d04fa94f63f9d3",
-      "capturedAt": "2026-12-17T03:12:26.842Z",
+      "sha256": "de079c524ba22f427b5b3073f8cb2dc4e8636f4b4f180ecfb4dc9a4d820c924d",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
       "heading": "Search probe",
       "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Search probe view with a query field, a filled query and a list of scored hits with reasons. Version 0.1.72, capture language EN."
+    },
+    {
+      "id": "en-phosphor-feedback",
+      "lang": "en",
+      "theme": "phosphor",
+      "route": "feedback",
+      "version": "0.1.72",
+      "width": 2880,
+      "height": 1800,
+      "widths": [
+        640,
+        1280
+      ],
+      "folder": "54dd03535954",
+      "files": {
+        "640": "/images/gallery/54dd03535954/en-phosphor-feedback-640.webp",
+        "1280": "/images/gallery/54dd03535954/en-phosphor-feedback-1280.webp"
+      },
+      "outputs": {
+        "640": {
+          "file": "en-phosphor-feedback-640.webp",
+          "bytes": 12992,
+          "sha256": "362016c74b1a9ce3a8433b03e0b78502761b4b2118c0d4b7d3718dd454e30564",
+          "width": 640,
+          "height": 400
+        },
+        "1280": {
+          "file": "en-phosphor-feedback-1280.webp",
+          "bytes": 42070,
+          "sha256": "0011e38ca742d47860ab8ac5a46addf1074c98c37fa3828be64f65c2d85dc7ec",
+          "width": 1280,
+          "height": 800
+        }
+      },
+      "sha256": "54dd035359549c7cee4ebabe136e5e3f360d28473e486cd4d34c7d5388181f7a",
+      "capturedAt": "2026-12-17T05:33:10.628Z",
+      "heading": "Agent feedback",
+      "alt": "Screenshot of the MCP-AIO console in the Retro terminal theme: the Agent feedback view with type, tool and time-range filters, an active type filter and counters from GET /api/feedback. Version 0.1.72, capture language EN."
     }
   ]
 }

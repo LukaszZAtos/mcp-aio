@@ -263,16 +263,16 @@ export function Learning() {
             {a.capabilitiesTitle}
           </h3>
           <p className="mt-1.5 max-w-[80ch] t-body-sm leading-[1.45] text-muted">{a.capabilitiesNote}</p>
-          <ul className="mt-5 grid gap-4 md:grid-cols-3">
+          <ul className="mt-5 grid min-w-0 gap-4 md:grid-cols-3">
             {a.capabilities.map((item) => (
-              <li key={item.tag} className="rounded-card border border-line bg-panel p-4">
-                <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{item.tag}</p>
-                <h4 className="mt-1.5 t-body font-semibold leading-[1.35] text-fg">{item.title}</h4>
-                <p className="mt-1.5 t-body-sm leading-[1.45] text-muted">{item.body}</p>
-                <ul className="mt-3 flex flex-wrap gap-1.5">
+              <li key={item.tag} className="min-w-0 rounded-card border border-line bg-panel p-4">
+                <p className="break-words t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{item.tag}</p>
+                <h4 className="mt-1.5 break-words t-body font-semibold leading-[1.35] text-fg">{item.title}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{item.body}</p>
+                <ul className="mt-3 flex min-w-0 flex-wrap gap-1.5">
                   {item.endpoints.map((endpoint) => (
-                    <li key={endpoint}>
-                      <code className="inline-block break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft">
+                    <li key={endpoint} className="min-w-0 max-w-full">
+                      <code className="inline-block max-w-full break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft">
                         {endpoint}
                       </code>
                     </li>

@@ -20,6 +20,57 @@ filters, after clearing filters, in the filtered-empty state and after
 `feedback-filtered-en-1440.png` and `feedback-popstate-pl-1440.png`; version
 stays 0.1.72.
 
+### Console gallery adds the feedback view and capability notes (R98)
+
+The `#console` gallery now shows the R95 `?view=feedback` console route as a
+fourth tile in the **New views** group beside `quality`, `learning` and
+`search`, in all six site languages (EN, PL, DE, ES, FR, UK) in the default
+phosphor theme. `scripts/capture-console-gallery.mjs` seeds `feedback.jsonl` in
+its temporary `AGENT_ENV_HOME` with ten reports across all seven protocol types
+(three bug reports in the last seven days, one older bug and six other types),
+opens the real `?view=feedback` route backed by `GET /api/feedback` and applies
+the active `type=bug` and `range=week` filters through the UI selects. Every
+feedback capture checks the localized heading and filter labels, the URL and
+selected filter values, the three filtered rows, the clear-filters control and
+the rendered type/tool counters (bug 3, all other types 0, `tool_search` 1,
+`fs_read` 1, `code_mode_exec` 1), then saves a 1440×900@2x screen. Each new
+view writes WebP 640w and 1280w with `srcset` and fixed 16:10 dimensions. The
+canonical manifest `src/console-gallery.generated.json` and the six lazy
+`src/console-gallery-data/gallery-<lang>.json` slices now carry 168 captures
+(144 theme shots + 24 new views) and 336 WebP files. Per language this is 28
+shots and 56 lazy files: the fourth new view adds its 640w/1280w pair to every
+language, so the previous 54 lazy files could not stay at 54 with the new view
+in place; the lazy set stays inside the unchanged 1800 kB per-language budget —
+PL 1716.8 kB, EN 1645.5 kB, DE 1743.3 kB, ES 1797.6 kB, FR 1755.8 kB and
+UK 1739.5 kB. All six gallery copy blocks add `routeNames.feedback`,
+`newViewDescriptions.feedback` and update the count label to 4 new views.
+`scripts/check-images.mjs`, `scripts/check-budget.mjs` and
+`console/tests/site-gallery-data.test.ts` expect four new views, 168 captures,
+336 WebP files, six slices and 56 lazy files per language.
+
+The `#learning` capability notes now use seven short cards in all six
+languages, with facts and numbers taken only from `console/docs/feedback.md`,
+`console/docs/large-results.md`, `console/docs/events.md` and this changelog:
+agent feedback (`submit_feedback`, seven types, 1–4,000 characters, 1 MiB /
+5,000 entries, 20 reports per agent per hour, `/.well-known/agent-feedback`,
+`GET /api/feedback`); the feedback console view (R85/R90/R95, `?view=feedback`,
+type/tool/range filters including custom range, URL state and back/forward,
+API counters for the active filter, 240-character messages, `traces:read`); large
+results (R86, complete or artifact, 24,000-byte default inline limit,
+`resource_link`, `agentenv://artifacts/<id>/content`,
+`GET /api/artifacts/<id>`, `?largeResults=complete`, `RESULT_TOO_LARGE`);
+events (R89/R92, `events/list`, `events/poll` with cursor/since/maxEvents/
+hasMore/truncated/nextPollMs, `events/stream` over SSE/stdio with
+`Last-Event-ID` and `notifications/events/end`, six event types, 24 h buffer /
+500 entries / 512 KiB); and signed webhooks (R94, off by default,
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `events/subscribe`, `events/unsubscribe`,
+`events/subscriptions`, Standard Webhooks `webhook-signature` HMAC-SHA256,
+retries up to 5 attempts, HTTPS only with private/loopback/link-local/metadata
+targets and redirects refused). The existing Server Card and Skills cards stay.
+`console/tests/site-accuracy-data.test.ts` checks the new markers in all six
+language copies. README updated; version stays 0.1.72, no budget or threshold
+change.
+
 ### Feedback filtered counters and popstate sync (R95)
 
 `GET /api/feedback` now computes `counts.byType` and `counts.byTool` from the

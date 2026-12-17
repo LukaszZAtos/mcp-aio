@@ -83,16 +83,22 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
   `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
-  `fr`, `uk`), plus the three new console views (`quality`, `learning` and
-  `search`) in the default phosphor theme and all six languages: 162 captures
-  and 324 WebP files at 640 and 1280. The learning captures use a temporary
+  `fr`, `uk`), plus the four new console views (`quality`, `learning`,
+  `search` and `feedback`) in the default phosphor theme and all six languages:
+  168 captures and 336 WebP files at 640 and 1280. The learning captures use a temporary
   `usage-learning.json` seed with transitions, hint statistics and failure
   counters, and scroll to the live server section so the R70 next-tool hint and
   R74 failed-calls sections are visible in the 1440×900 viewport. The search
   captures fill the query field with a localized example and wait for real
   scored hits from the live catalog. The quality captures show the refreshed R87
   console quality view with nine measurement sets through `control12`, the blind
-  baseline vs after-fix panel and the combined row. Each shot checks
+  baseline vs after-fix panel and the combined row. The feedback captures seed
+  `feedback.jsonl` in the temporary `AGENT_ENV_HOME` with ten reports across all
+  seven protocol types, open the real `?view=feedback` route backed by
+  `GET /api/feedback` (R85/R90/R95) and apply the active `type=bug` and
+  `range=week` filters through the UI selects; the script checks the URL, the
+  selected values, the three filtered rows, the localized labels and the API
+  counters and response. Each shot checks
   that the rendered console really uses that language: the `html lang`, the
   localized navigation, route heading, table headers and live section headings
   must match the console locale catalogue. A missing language catalogue, a missing translation or a
@@ -101,14 +107,14 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,
   the canonical manifest `src/console-gallery.generated.json` (every entry has
   `lang`, `theme`, `route`, source SHA-256, 640/1280 sizes and `alt` in its own
-  language; the 18 new views live in `newViews` beside the 144 theme shots) and
+  language; the 24 new views live in `newViews` beside the 144 theme shots) and
   one lazy slice per language
   `src/console-gallery-data/gallery-<lang>.json`. `ConsoleGallery` imports only
   the slice for the current site language; there is no language switch in the
   gallery and no fallback to another language. Only the selected theme and
   route image for that language is mounted, inside one fixed 16:10 frame, with
   `loading="lazy"`; the caption is an `aria-live` region. Below it, a **New
-  views** group shows the three new views for the current language as lazy 16:10
+  views** group shows the four new views for the current language as lazy 16:10
   tiles with localized titles and descriptions and 640/1280 `srcset`. Its six
   language labels, descriptions and caption templates live in
   `console.gallery` of `src/i18n/copy/lazy-*.ts`.
@@ -120,16 +126,17 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   slice, file, checksum, size, capture pair, new view or localized alt text is
   missing or disagrees with the build. A missing figure or language cannot
   reach a reader. `console/tests/site-gallery-data.test.ts` checks the manifest,
-  the six slices, the 324 WebP checksums and all six gallery copy blocks.
+  the six slices, the 336 WebP checksums and all six gallery copy blocks.
 - `scripts/check-budget.mjs` measures the gallery as one page actually loads it,
   not as the whole six-language catalogue. For each language it reports: the
   initial gallery payload (selected 1280px image for the default theme and view
   plus the `Console-*.js` chunk and that language's `gallery-<lang>-*.js`
   slice; image bytes plus gzip JS, limit 150 kB); the largest 1280px image a
-  theme switch can request (limit 250 kB); and the lazy set of 27 shots × 2
-  widths (54 files per language: 24 theme shots plus the 3 new views; the
+  theme switch can request (limit 250 kB); and the lazy set of 28 shots × 2
+  widths (56 files per language: 24 theme shots plus the 4 new views, because
+  the feedback view adds its own 640w and 1280w pair to each language; the
   original 1.8 MB limit, kept per language). One page loads only its own
-  language slice and selected image; the other five languages and the 324-file
+  language slice and selected image; the other five languages and the 336-file
   catalogue are never charged to that page, and the total catalogue is printed
   only as information.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and

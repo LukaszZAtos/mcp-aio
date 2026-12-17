@@ -515,7 +515,7 @@ export const lazyEs: LazyCopy = {
     gallery: {
       themesGroup: 'Elige un tema de consola',
       routesGroup: 'Elige una ruta de consola',
-      countLabel: '8 temas × 3 rutas = 24 capturas, más 3 vistas nuevas de la consola local',
+      countLabel: '8 temas × 3 rutas = 24 capturas, más 4 vistas nuevas de la consola local',
       newViewsGroup: 'Nuevas vistas',
       meta: {
         theme: 'Tema',
@@ -540,11 +540,13 @@ export const lazyEs: LazyCopy = {
         quality: 'Calidad de la búsqueda de herramientas',
         learning: 'Aprendizaje por uso',
         search: 'Sonda de búsqueda',
+        feedback: 'Comentarios de agentes',
       },
       newViewDescriptions: {
         quality: 'Primeras ejecuciones en conjuntos congelados hasta control12, el panel de base ciega frente a tras corregir, los conjuntos de ajuste y la fila combinada en una vista.',
         learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor con sugerencia del siguiente recurso y llamadas fallidas.',
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',
+        feedback: 'Comentarios de agentes del GET /api/feedback real: filtros de tipo, herramienta y rango de tiempo, un filtro activo y contadores que coinciden con la lista.',
       },
       routeAlt: {
         overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
@@ -642,13 +644,37 @@ export const lazyEs: LazyCopy = {
     failureTokensReductionLabel: 'menos tokens totales de las tareas (neto)',
     failureWhat: `Ante un nombre de herramienta desconocido, el servidor sugiere hasta ${fmt(FAILURE_LEARNING.maxCloseNames)} nombres cercanos del catálogo; un error de validación indica qué campo corregir.`,
     capabilitiesTitle: 'Más formas de hablar con el servidor',
-    capabilitiesNote: 'Notas breves y verificadas de la versión actual del servidor. Sin cifras adicionales.',
+    capabilitiesNote: 'Notas breves y verificadas de la versión actual del servidor. Las cifras vienen de la documentación del repositorio.',
     capabilities: [
       {
         tag: 'Comentarios del agente',
         title: 'Decir al servidor qué bloqueó al agente',
-        body: 'submit_feedback permite al agente informar de un bloqueo o de una respuesta engañosa. El protocolo de comentarios está en /.well-known/agent-feedback y los operadores leen los informes con GET /api/feedback y el alcance traces:read.',
+        body: 'submit_feedback permite al agente informar de un bloqueo, un error o una respuesta engañosa. Un informe tiene uno de siete tipos y un mensaje de 1–4.000 caracteres; el almacén guarda como máximo 1 MiB (5.000 entradas) y acepta 20 informes por agente y hora. Los informes son datos: no cambian el ranking ni las herramientas, y los secretos se eliminan antes de guardar. El protocolo está en /.well-known/agent-feedback y los operadores leen los informes con GET /api/feedback (traces:read).',
         endpoints: ['submit_feedback', '/.well-known/agent-feedback', 'GET /api/feedback'],
+      },
+      {
+        tag: 'Comentarios en la consola',
+        title: 'Filtrar informes y leer contadores en vivo',
+        body: 'La ruta de solo lectura ?view=feedback lee GET /api/feedback (traces:read) en seis idiomas. Filtra por tipo (siete tipos del protocolo), herramienta y rango de tiempo (hora, día, semana, mes, todo o rango personalizado); los filtros se quedan en la URL y vuelven con atrás/adelante. Los contadores por tipo y por herramienta los calcula la API para el rango y los filtros activos, así que coinciden con la lista. Los mensajes se acortan a 240 caracteres; las líneas JSONL en bruto, los ID de agente y los secretos nunca se muestran.',
+        endpoints: ['?view=feedback', 'type=bug', 'range=week', 'traces:read'],
+      },
+      {
+        tag: 'Resultados grandes',
+        title: 'Resultado completo o artefacto con enlace de descarga',
+        body: 'Un resultado de herramienta es completo o se guarda como artefacto, nunca como vista previa silenciosa. El límite en línea por defecto es 24.000 bytes UTF-8; por encima, el resultado completo se guarda en $AGENT_ENV_HOME/artifacts y la respuesta lleva un resumen corto y un resource_link a agentenv://artifacts/<id>/content. Léelo con resources/read, artifact_read, artifact_grep o descárgalo en GET /api/artifacts/<id>. ?largeResults=complete devuelve el resultado completo en línea; si no cabe ningún artefacto, la llamada falla con RESULT_TOO_LARGE en vez de una respuesta cortada.',
+        endpoints: ['resource_link', 'agentenv://artifacts/<id>/content', '?largeResults=complete', 'GET /api/artifacts/<id>'],
+      },
+      {
+        tag: 'Eventos: poll y push',
+        title: 'Reanudar desde un cursor o seguir un flujo',
+        body: 'La extensión Events añade métodos MCP, no herramientas: events/list lista seis tipos de evento y events/poll devuelve ocurrencias con cursor, since, maxEvents, hasMore, truncated y nextPollMs. El búfer duradero guarda 24 h por defecto (500 entradas, 512 KiB), y los eventos llevan solo campos de triaje sin contenido de mensajes ni archivos. events/stream mantiene una suscripción abierta por SSE (o stdio), reproduce lo pendiente desde el cursor o Last-Event-ID, envía latidos y termina a su TTL con notifications/events/end.',
+        endpoints: ['events/list', 'events/poll', 'events/stream', 'notifications/events/event'],
+      },
+      {
+        tag: 'Webhooks firmados',
+        title: 'Apagados por defecto, firmados en cada intento',
+        body: 'La entrega de webhooks está apagada por defecto. Define AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 para activar events/subscribe, events/unsubscribe y events/subscriptions. Cada entrega se firma con Standard Webhooks (webhook-signature: HMAC-SHA256 sobre webhook-id, webhook-timestamp y el cuerpo), reintenta con retroceso exponencial hasta 5 intentos y solo acepta URL https://: las direcciones privadas, de bucle local, enlace local y metadatos de nube, y las redirecciones se rechazan antes de cada intento. El secreto whsec_ se muestra una vez; solo se guarda un resumen.',
+        endpoints: ['events/subscribe', 'AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1', 'webhook-signature'],
       },
       {
         tag: 'Descubrimiento del servidor',

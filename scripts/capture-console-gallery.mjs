@@ -5,15 +5,17 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG).   It also captures the three new views (quality, learning and search) in the
-  default phosphor theme and all six languages. That is 162 captures and 324
-  WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds a
-  usage-learning.json seed with transitions, hint statistics and failure
+  PNG).   It also captures the four new views (quality, learning, search and feedback)
+  in the default phosphor theme and all six languages. That is 168 captures
+  and 336 WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds
+  a usage-learning.json seed with transitions, hint statistics and failure
   counters so the learning route shows the next-tool hint and failed-calls
   sections from the real server API; those captures scroll to the live section
   so both sections are visible in the 1440x900 viewport. The search captures
   fill the query field with a localized example and wait for real scored hits
-  from the live tool catalog.
+  from the live tool catalog. The feedback captures seed feedback.jsonl in the
+  temporary home, open the real ?view=feedback route from GET /api/feedback and
+  apply the type=bug and range=week filters through the UI.
 
   Every capture checks the rendered console DOM: the html lang, the localized
   navigation, route heading and table headers must match the console locale
@@ -57,7 +59,7 @@ const WEBP_QUALITY = 42
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback']
 const NEW_VIEW_THEME = 'phosphor'
 const NEW_VIEW_QUERIES = {
   pl: 'zapisz notatkę w pamięci',
@@ -139,6 +141,7 @@ const ROUTE_ALT = {
     quality: 'widok Jakości wyszukiwania narzędzi z wykresem pierwszych przebiegów do control12, panelem ślepego pomiaru bazowego vs po poprawkach, tabelą zestawów pomiarowych, grupą tuningową i sumą zbiorczą',
     learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
     search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
+    feedback: 'widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -147,6 +150,7 @@ const ROUTE_ALT = {
     quality: 'the Tool search quality view with the first-run chart through control12, the blind baseline vs after-fix panel, the measurement sets table, the tuning sets group and the combined row',
     learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
     search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
+    feedback: 'the Agent feedback view with type, tool and time-range filters, an active type filter and counters from GET /api/feedback',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
@@ -155,6 +159,7 @@ const ROUTE_ALT = {
     quality: 'die Ansicht Qualität der Werkzeugsuche mit dem Diagramm der ersten Läufe bis control12, der Ansicht Baseline vs. nach Korrekturen, der Tabelle der Messsätze, der Tuning-Gruppe und der Summenzeile',
     learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
     search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
+    feedback: 'die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
@@ -163,6 +168,7 @@ const ROUTE_ALT = {
     quality: 'la vista Calidad de la búsqueda de herramientas con el gráfico de primeras ejecuciones hasta control12, el panel de base ciega frente a tras corregir, la tabla de conjuntos de medición, el grupo de ajuste y la fila combinada',
     learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
     search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
+    feedback: 'la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
@@ -171,6 +177,7 @@ const ROUTE_ALT = {
     quality: 'la vue Qualité de la recherche d’outils avec le graphique des premières exécutions jusqu’à control12, le panneau base à l’aveugle vs après corrections, le tableau des jeux de mesure, le groupe de réglage et la ligne combinée',
     learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
     search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
+    feedback: 'la vue Retours des agents avec filtres de type, d’outil et de période, un filtre de type actif et les compteurs de GET /api/feedback',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
@@ -179,6 +186,7 @@ const ROUTE_ALT = {
     quality: 'вигляд «Якість пошуку інструментів» з графіком перших прогонів до control12, панеллю сліпої бази проти результату після виправлень, таблицею наборів вимірювання, групою налаштування й підсумковим рядком',
     learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
     search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
+    feedback: 'вигляд «Відгуки агентів» із фільтрами типу, інструмента й діапазону часу, активним фільтром типу та лічильниками з GET /api/feedback',
   },
 }
 
@@ -202,6 +210,7 @@ const NAV_KEYS = [
   'navShort.quality',
   'navShort.learning',
   'navShort.search',
+  'navShort.feedback',
 ]
 const ROUTE_UI = {
   overview: {
@@ -256,6 +265,22 @@ const ROUTE_UI = {
     query: NEW_VIEW_QUERIES,
     expectTool: 'memory_set',
   },
+  feedback: {
+    heading: 'feedback.title',
+    columns: [],
+    labels: [
+      'feedback.filters.title',
+      'feedback.filters.type',
+      'feedback.filters.allTypes',
+      'feedback.filters.range',
+      'feedback.filters.clear',
+      'feedback.type.bug',
+      'feedback.list.title',
+      'feedback.summary.shown',
+    ],
+    filter: { type: 'bug', range: 'week' },
+    expectFiltered: 3,
+  },
 }
 const UI_CATALOG_KEYS = [
   ...NAV_KEYS,
@@ -263,6 +288,7 @@ const UI_CATALOG_KEYS = [
     route.heading,
     ...route.columns,
     ...(route.sections ? route.sections : []),
+    ...(route.labels ? route.labels : []),
     ...(route.field ? [route.field] : []),
   ]),
   'learning.live.loading',
@@ -368,9 +394,13 @@ async function main() {
      catalogue, or with a missing navigation/heading/table key, is a hard error. */
   const catalogs = {}
   for (const lang of LANGS) catalogs[lang] = await readConsoleCatalog(lang)
+  /* A few valid translations have the same spelling as Polish (German "Typ");
+     only those exact key/language pairs may match the Polish catalogue. */
+  const SAME_AS_POLISH_OK = new Set(['de:feedback.filters.type'])
   for (const lang of LANGS) {
     if (lang === 'pl') continue
     for (const key of UI_CATALOG_KEYS) {
+      if (SAME_AS_POLISH_OK.has(`${lang}:${key}`)) continue
       if (catalogs[lang][key] === catalogs.pl[key]) {
         throw new Error(`console locale ${lang} still uses the Polish text for ${key}: ${catalogs[lang][key]}`)
       }
@@ -453,6 +483,24 @@ async function main() {
     },
   }
   await writeFile(join(home, 'usage-learning.json'), `${JSON.stringify(usageSeed, null, 2)}\n`)
+  /* Seed feedback.jsonl in the temporary home so ?view=feedback shows real
+     GET /api/feedback data. The type=bug + range=week filter in the capture
+     matches exactly three bug reports from the last seven days; one older bug
+     and four other report types stay outside that filter. */
+  const ago = (ms) => new Date(seedAt.getTime() - ms).toISOString()
+  const feedbackSeed = [
+    { id: 'fb_gallery_01', ts: ago(20 * 60_000), type: 'bug', message: 'tool_search ranked an unrelated calendar tool first for a memory question. The memory tool matched only after scrolling.', tool: 'tool_search', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
+    { id: 'fb_gallery_02', ts: ago(3 * 3600_000), type: 'bug', message: 'fs_read returned a cut file without a warning; the complete text should be kept or linked.', tool: 'fs_read', agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
+    { id: 'fb_gallery_03', ts: ago(2 * 24 * 3600_000), type: 'bug', message: 'code_mode_exec lost the last lines of stdout when the output was long.', tool: 'code_mode_exec', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
+    { id: 'fb_gallery_04', ts: ago(12 * 24 * 3600_000), type: 'bug', message: 'An older report outside the last seven days.', tool: 'http_request', agent: 'gallery-agent-b', sessionId: 'gallery-session-4' },
+    { id: 'fb_gallery_05', ts: ago(5 * 3600_000), type: 'missing_capability', message: 'Looking for a prompt-template library; no matching tool exists in the catalog.', tool: 'memory_get', agent: 'gallery-agent-a', sessionId: 'gallery-session-1' },
+    { id: 'fb_gallery_06', ts: ago(1 * 24 * 3600_000), type: 'unclear_documentation', message: 'The digest mismatch error does not explain how to refresh the manifest.', tool: 'skills/get', agent: 'gallery-agent-c', sessionId: 'gallery-session-5' },
+    { id: 'fb_gallery_07', ts: ago(4 * 3600_000), type: 'unexpected_response', message: 'web_fetch returned HTML where the page title was expected.', tool: 'web_fetch', agent: 'gallery-agent-c', sessionId: 'gallery-session-6' },
+    { id: 'fb_gallery_08', ts: ago(6 * 3600_000), type: 'unhelpful_error', message: 'git_diff error message did not name the missing path argument.', tool: 'git_diff', agent: 'gallery-agent-b', sessionId: 'gallery-session-3' },
+    { id: 'fb_gallery_09', ts: ago(8 * 3600_000), type: 'performance', message: 'browser_open took several seconds on a small static page.', tool: 'browser_open', agent: 'gallery-agent-a', sessionId: 'gallery-session-2' },
+    { id: 'fb_gallery_10', ts: ago(30 * 60_000), type: 'other', message: 'General note about the console layout on a narrow screen.', agent: 'gallery-agent-c', sessionId: 'gallery-session-6' },
+  ]
+  await writeFile(join(home, 'feedback.jsonl'), `${feedbackSeed.map((entry) => JSON.stringify(entry)).join('\n')}\n`)
   const port = await freePort()
   const base = `http://127.0.0.1:${port}`
 
@@ -552,6 +600,88 @@ async function main() {
           },
           { timeout: 30_000 },
         )
+      }
+      if (route === 'feedback') {
+        const filter = ui.filter
+        const labels = Object.fromEntries(
+          ['feedback.filters.title', 'feedback.filters.clear', 'feedback.type.bug', 'feedback.list.title', 'feedback.summary.shown'].map(
+            (key) => [key, catalog[key]],
+          ),
+        )
+        const expectedShown = labels['feedback.summary.shown']
+          .replace('{shown}', String(ui.expectFiltered))
+          .replace('{total}', String(ui.expectFiltered))
+        await page.waitForFunction(
+          ({ filtersTitle, listTitle }) => {
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            const select = document.querySelector('#feedback-filter-type')
+            return Boolean(
+              select &&
+                text.includes(filtersTitle) &&
+                text.includes(listTitle) &&
+                document.querySelectorAll('main ol li').length > 0,
+            )
+          },
+          { filtersTitle: labels['feedback.filters.title'], listTitle: labels['feedback.list.title'] },
+          { timeout: 30_000 },
+        )
+        await page.locator('#feedback-filter-type').selectOption(filter.type)
+        await page.waitForFunction(
+          (type) => new URL(location.href).searchParams.get('type') === type,
+          filter.type,
+          { timeout: 10_000 },
+        )
+        await page.locator('#feedback-filter-range').selectOption(filter.range)
+        await page.waitForFunction(
+          ({ type, range, bugLabel, clearLabel, expectedShown, count }) => {
+            const url = new URL(location.href)
+            if (url.searchParams.get('view') !== 'feedback') return false
+            if (url.searchParams.get('type') !== type || url.searchParams.get('range') !== range) return false
+            const typeSelect = document.querySelector('#feedback-filter-type')
+            const rangeSelect = document.querySelector('#feedback-filter-range')
+            if (typeSelect?.value !== type || rangeSelect?.value !== range) return false
+            const main = document.querySelector('main')
+            const text = main?.textContent ?? ''
+            if (!text.includes(bugLabel) || !text.includes(clearLabel) || !text.includes(expectedShown)) return false
+            const rows = [...document.querySelectorAll('main ol li')]
+            return rows.length === count && rows.every((row) => (row.textContent ?? '').includes(bugLabel))
+          },
+          {
+            ...filter,
+            bugLabel: labels['feedback.type.bug'],
+            clearLabel: labels['feedback.filters.clear'],
+            expectedShown,
+            count: ui.expectFiltered,
+          },
+          { timeout: 30_000 },
+        )
+        const counters = await page.evaluate(() => {
+          const readItems = (items) =>
+            Object.fromEntries(
+              [...items].map((li) => {
+                const spans = [...li.querySelectorAll('span')]
+                const label = spans[0]?.textContent?.trim() ?? ''
+                const value = spans[spans.length - 1]?.textContent?.trim() ?? ''
+                return [label, value]
+              }),
+            )
+          const typeSection = document.querySelector('#feedback-counts-heading')?.closest('section')
+          const typeList = typeSection ? [...typeSection.children].find((el) => el.tagName === 'UL') : null
+          const toolGroup = document.querySelector('#feedback-tools-heading')?.closest('[role="group"]')
+          return {
+            byType: readItems(typeList?.querySelectorAll('li') ?? []),
+            byTool: readItems(toolGroup?.querySelectorAll('li') ?? []),
+          }
+        })
+        if (
+          counters.byType[labels['feedback.type.bug']] !== String(ui.expectFiltered) ||
+          Object.entries(counters.byType).some(([label, count]) => label !== labels['feedback.type.bug'] && count !== '0') ||
+          JSON.stringify(Object.entries(counters.byTool).sort(([a], [b]) => a.localeCompare(b))) !==
+            JSON.stringify([['code_mode_exec', '1'], ['fs_read', '1'], ['tool_search', '1']])
+        ) {
+          throw new Error(`${lang}/${route}: filtered counters do not match the seeded GET /api/feedback data: ${JSON.stringify(counters)}`)
+        }
       }
       if (ui.query) {
         const query = ui.query[lang]
@@ -660,6 +790,9 @@ async function main() {
               document.querySelector('#learning-transitions-heading')?.textContent?.trim() ?? '',
             failures: document.querySelector('#learning-failures-heading')?.textContent?.trim() ?? '',
           },
+          feedbackType: document.querySelector('#feedback-filter-type')?.value ?? '',
+          feedbackRange: document.querySelector('#feedback-filter-range')?.value ?? '',
+          feedbackRows: document.querySelectorAll('main ol li').length,
           scrollY: Math.round(window.scrollY),
         }
       })
@@ -687,6 +820,14 @@ async function main() {
         }
         if (info.scrollY <= 0) {
           throw new Error(`${lang}/${theme}/${route}: live sections are not scrolled into view`)
+        }
+      }
+      if (route === 'feedback') {
+        if (info.feedbackType !== ui.filter.type || info.feedbackRange !== ui.filter.range) {
+          throw new Error(`${lang}/${theme}/${route}: active filter is ${info.feedbackType}/${info.feedbackRange}`)
+        }
+        if (info.feedbackRows !== ui.expectFiltered) {
+          throw new Error(`${lang}/${theme}/${route}: filtered list has ${info.feedbackRows} rows, expected ${ui.expectFiltered}`)
         }
       }
       if (ui.query) {
