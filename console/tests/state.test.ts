@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -356,6 +356,64 @@ let sourceHome = ''
   assert.ok(json.state.files.some((item: { file: string; schemaVersion: number }) => item.file === 'tokens.json' && item.schemaVersion === STORE_SCHEMA_VERSION))
   assert.equal(json.state.migration.last.schemaVersion, STORE_SCHEMA_VERSION)
   assert.ok(json.state.migration.last.migrated.includes('tasks.json'))
+}
+
+
+// 8. R139 setup installer and config remote/OAuth variant (console tree).
+{
+  const { renderConfigSnippet } = await import('../agent-env-mcp-server/src/config-snippets.js')
+  const { inspectHostConfig, runSetup } = await import('../agent-env-mcp-server/src/setup-installer.js')
+  const entry = join(root, 'dist-entry.mjs')
+  const remote = renderConfigSnippet('cursor', entry, { oauth: true })
+  assert.ok(remote, 'cursor remote snippet is rendered')
+  const remoteJson = JSON.parse(remote) as { mcpServers: Record<string, { url: string; headers?: unknown }> }
+  assert.equal(remoteJson.mcpServers['mcp-aio'].url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.equal(remoteJson.mcpServers['mcp-aio'].headers, undefined, 'OAuth snippet has no token header')
+  const tokenVariant = renderConfigSnippet('cursor', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' })
+  assert.ok(tokenVariant?.includes('Bearer ${env:AENV_TOKEN}'), 'token variant is only an environment reference')
+  assert.ok(!/aenv_[0-9a-f]/.test(tokenVariant ?? ''), 'no token value in a snippet')
+
+  const setupRoot = join(root, 'setup-r139')
+  const setupHome = join(setupRoot, 'home')
+  const setupProject = join(setupRoot, 'project')
+  await mkdir(join(setupProject, '.cursor'), { recursive: true })
+  await mkdir(setupHome, { recursive: true })
+  const setupConfig = join(setupProject, '.cursor', 'mcp.json')
+  await writeFile(setupConfig, JSON.stringify({ mcpServers: { keep: { command: 'echo' } } }, null, 2), 'utf8')
+  const before = await readFile(setupConfig, 'utf8')
+  const env = { HOME: setupHome, PATH: '/usr/bin:/bin' }
+  const dry = await runSetup(['--host', 'cursor', '--json'], { cwd: setupProject, env })
+  assert.equal(dry.exitCode, 0)
+  assert.equal(dry.plan.wrote, false)
+  assert.equal(await readFile(setupConfig, 'utf8'), before, 'dry-run leaves the host config unchanged')
+  const applied = await runSetup(['--host', 'cursor', '--apply', '--json'], { cwd: setupProject, env })
+  assert.equal(applied.exitCode, 0)
+  assert.equal(applied.plan.wrote, true)
+  assert.equal(applied.plan.backup, `${setupConfig}.bak`)
+  const merged = JSON.parse(await readFile(setupConfig, 'utf8')) as { mcpServers: Record<string, { command?: string; url?: string }> }
+  assert.equal(merged.mcpServers.keep.command, 'echo', 'other servers stay untouched')
+  assert.equal(merged.mcpServers['mcp-aio'].url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  assert.ok(!JSON.stringify(merged).includes('Authorization'), 'no token or authorization header is written')
+  assert.equal((await stat(setupConfig)).mode & 0o777, 0o600)
+  assert.equal((await stat(`${setupConfig}.bak`)).mode & 0o777, 0o600)
+  const again = await runSetup(['--host', 'cursor', '--apply', '--json'], { cwd: setupProject, env })
+  assert.equal(again.plan.action, 'unchanged', 'second apply is idempotent')
+  const names = Object.keys((JSON.parse(await readFile(setupConfig, 'utf8')) as { mcpServers: Record<string, unknown> }).mcpServers)
+  assert.deepEqual(names.sort(), ['keep', 'mcp-aio'], 'no duplicate entry is created')
+
+  // doctor --host reports the entry without printing a header value.
+  const secretConfig = join(setupProject, '.cursor', 'secret.json')
+  await writeFile(secretConfig, JSON.stringify({ mcpServers: { 'mcp-aio': { url: 'http://127.0.0.1:1/mcp', headers: { Authorization: 'Bearer DO_NOT_PRINT_ME' } } } }), 'utf8')
+  const inspected = await inspectHostConfig('cursor', setupProject, env as NodeJS.ProcessEnv, secretConfig)
+  assert.equal(inspected[0]?.found, true)
+  assert.equal(inspected[0]?.entryName, 'mcp-aio')
+  assert.ok(!JSON.stringify(inspected).includes('DO_NOT_PRINT_ME'), 'inspection hides header values')
+  const doctorReport = await (await import('../agent-env-mcp-server/src/doctor.js')).runDoctor({ host: 'cursor', configPath: secretConfig, url: 'http://127.0.0.1:1/mcp' })
+  const hostLine = doctorReport.lines.find((item: { label: string }) => item.label === 'host')
+  assert.ok(hostLine, 'doctor --host adds a host check line')
+  assert.equal(hostLine.status, 'ok')
+  assert.match(hostLine.detail, /mcp-aio/)
+  assert.ok(!JSON.stringify(doctorReport).includes('DO_NOT_PRINT_ME'), 'doctor never prints header values')
 }
 
 await rm(root, { recursive: true, force: true })

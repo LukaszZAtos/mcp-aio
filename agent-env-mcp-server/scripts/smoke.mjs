@@ -544,7 +544,7 @@ async function firstSessionChecks() {
     // The registration line the page tells the reader to paste, and the entry
     // point in it, are the same file this session is running.
     const snippet = spawnSync(process.execPath, [serverEntry, '--print-host-config', 'claude-code'], { encoding: 'utf8' })
-    const registration = /^\s*claude mcp add agent-env -- node "(.+)"$/m.exec(snippet.stdout ?? '')
+    const registration = /^\s*claude mcp add mcp-aio -- node "(.+)"$/m.exec(snippet.stdout ?? '')
     const entryPoint = registration?.[1] ?? ''
     check(
       '--print-host-config claude-code prints a registration whose entry point exists',

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -28,17 +29,18 @@ async function freePort() {
 
 function cleanEnv(home, extra = {}) {
   const env = { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_WORKSPACE_DIR: home, ...extra }
-  for (const key of ['AENV_TOKEN', 'AGENT_ENV_TOKEN', 'AGENT_ENV_READONLY', 'AGENT_ENV_MCP_URL', 'MCP_URL']) {
+  for (const key of ['AENV_TOKEN', 'AGENT_ENV_TOKEN', 'AGENT_ENV_READONLY', 'AGENT_ENV_MCP_URL', 'MCP_URL', 'WINDSURF_CONFIG', 'COPILOT_HOME', 'CODEX_HOME', 'XDG_CONFIG_HOME']) {
     if (!(key in extra)) delete env[key]
   }
   return env
 }
 
-function run(args, env) {
+function run(args, env, cwd = process.cwd()) {
   const started = Date.now()
   const result = spawnSync(process.execPath, [entry, ...args], {
     encoding: 'utf8',
     env,
+    cwd,
     timeout: 10_000,
   })
   return { ...result, elapsedMs: Date.now() - started }
@@ -48,6 +50,29 @@ function runAsync(args, env) {
   const started = Date.now()
   return new Promise((resolveRun, rejectRun) => {
     const child = spawn(process.execPath, [entry, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk)
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += String(chunk)
+    })
+    child.once('error', rejectRun)
+    child.once('close', (status) => {
+      resolveRun({ status, stdout, stderr, elapsedMs: Date.now() - started })
+    })
+  })
+}
+
+function partitionEnv(env) {
+  return env
+}
+
+function runAsyncIn(cwd, args, env) {
+  const started = Date.now()
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(process.execPath, [entry, ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => {
@@ -226,10 +251,24 @@ test('doctor against a live local /mcp server checks the token and tools/list wi
   }
 })
 
-test('config renders valid output for all eight hosts with matching name, paths and docs', async () => {
+test('config renders valid output for all thirteen hosts with matching name, paths and docs', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-'))
   const workspace = join(home, 'workspace')
-  const hosts = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'zed', 'continue', 'gemini-cli', 'hermes']
+  const hosts = [
+    'claude-code',
+    'codex',
+    'cursor',
+    'vscode',
+    'windsurf',
+    'gemini-cli',
+    'copilot-cli',
+    'goose',
+    'inspector',
+    'claude-desktop',
+    'zed',
+    'continue',
+    'hermes',
+  ]
   try {
     const docs = await readFile(join(repoRoot, 'console', 'docs', 'doctor.md'), 'utf8')
     const hostsReadme = await readFile(join(repoRoot, 'console', 'docs', 'hosts', 'README.md'), 'utf8')
@@ -242,29 +281,48 @@ test('config renders valid output for all eight hosts with matching name, paths 
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
       assert.ok(result.elapsedMs < 3000, `${host} config took ${result.elapsedMs} ms`)
       assert.match(result.stderr, new RegExp(`^config ${host} rendered in \\d+ ms$`, 'm'))
+      assert.ok(!result.stdout.includes('agent-env"') && !result.stdout.includes('  agent-env:'), `${host} uses the canonical mcp-aio name`)
       if (host === 'hermes') {
-        assert.match(result.stdout, /^# Default profile: gateway /m, 'hermes comment explains the default profile')
+        assert.match(result.stdout, /^# Default profile: gateway\b/m, 'hermes comment explains the default profile')
         assert.match(result.stdout, /^mcp_servers:$/m, 'Hermes uses the mcp_servers block')
-        assert.match(result.stdout, /^  agent-env:$/m, 'Hermes uses the agent-env server name')
+        assert.match(result.stdout, /^  mcp-aio:$/m, 'Hermes uses the mcp-aio server name')
         assert.match(result.stdout, /^    url: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"$/m, 'Hermes points at the gateway endpoint')
-        assert.match(result.stdout, /^      Authorization: "Bearer \$\{AENV_TOKEN\}"$/m, 'Hermes reads the token from AENV_TOKEN')
+        assert.doesNotMatch(result.stdout, /Authorization|AENV_TOKEN/, 'Hermes defaults to OAuth without a token header')
         assert.match(result.stdout, /--profile coding/, 'hermes comment explains how to widen to coding')
         assert.match(result.stdout, /--profile full/, 'hermes comment explains how to widen to full')
+      } else if (host === 'inspector') {
+        assert.match(result.stdout, /@modelcontextprotocol\/inspector --cli --transport http --server-url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --method tools\/list/)
+        assert.match(result.stdout, /--profile coding/)
+      } else if (host === 'codex') {
+        assert.match(result.stdout, /^\[mcp_servers\.mcp-aio\]$/m)
+        assert.ok(result.stdout.includes(resolve(entry)), 'codex points at the built entry point')
+        assert.match(result.stdout, /--profile", "gateway"/, 'codex defaults to the gateway profile')
+        assert.ok(result.stdout.includes(`AGENT_ENV_HOME = ${JSON.stringify(resolve(home))}`))
+        assert.ok(result.stdout.includes(`AGENT_ENV_WORKSPACE_DIR = ${JSON.stringify(resolve(workspace))}`))
+        assert.match(result.stdout, /--profile coding/)
+      } else if (host === 'goose') {
+        assert.match(result.stdout, /^extensions:$/m)
+        assert.match(result.stdout, /^  mcp-aio:$/m)
+        assert.match(result.stdout, /^    cmd: node$/m)
+        assert.ok(result.stdout.includes(JSON.stringify(resolve(entry))))
+        assert.match(result.stdout, /--profile/, 'goose defaults to the gateway profile')
+        assert.match(result.stdout, /AGENT_ENV_HOME/)
+        assert.match(result.stdout, /AGENT_ENV_WORKSPACE_DIR/)
       } else {
         const parsed = JSON.parse(result.stdout)
         let command
         if (host === 'vscode') {
-          assert.ok(parsed.servers && parsed.servers['agent-env'], 'VS Code uses servers and agent-env')
-          command = parsed.servers['agent-env']
+          assert.ok(parsed.servers && parsed.servers['mcp-aio'], 'VS Code uses servers and mcp-aio')
+          command = parsed.servers['mcp-aio']
           assert.equal(command.type, 'stdio')
           assert.equal(command.command, 'node')
         } else if (host === 'zed') {
-          assert.ok(parsed.context_servers && parsed.context_servers['agent-env'], 'Zed uses context_servers and agent-env')
-          command = parsed.context_servers['agent-env'].command
+          assert.ok(parsed.context_servers && parsed.context_servers['mcp-aio'], 'Zed uses context_servers and mcp-aio')
+          command = parsed.context_servers['mcp-aio'].command
           assert.equal(command.path, 'node')
         } else {
-          assert.ok(parsed.mcpServers && parsed.mcpServers['agent-env'], `${host} uses mcpServers and agent-env`)
-          command = parsed.mcpServers['agent-env']
+          assert.ok(parsed.mcpServers && parsed.mcpServers['mcp-aio'], `${host} uses mcpServers and mcp-aio`)
+          command = parsed.mcpServers['mcp-aio']
           assert.equal(command.command, 'node')
         }
         assert.equal(resolve(command.args[0]), resolve(entry), `${host} points at the built entry point`)
@@ -275,7 +333,7 @@ test('config renders valid output for all eight hosts with matching name, paths 
         assert.equal(command.env.AGENT_ENV_WORKSPACE_DIR, resolve(workspace), `${host} sets AGENT_ENV_WORKSPACE_DIR`)
       }
       assert.match(docs, new RegExp(`\\b${host}\\b`), `console/docs/doctor.md names ${host}`)
-      assert.match(docs, /`agent-env`/, 'console/docs/doctor.md names the server agent-env')
+      assert.match(docs, /`mcp-aio`/, 'console/docs/doctor.md names the server mcp-aio')
       assert.match(docs, /AGENT_ENV_HOME/, 'console/docs/doctor.md names AGENT_ENV_HOME')
       assert.match(docs, /AGENT_ENV_WORKSPACE_DIR/, 'console/docs/doctor.md names AGENT_ENV_WORKSPACE_DIR')
       assert.match(docs, /dist\/index\.js/, 'console/docs/doctor.md names dist/index.js')
@@ -290,6 +348,274 @@ test('config renders valid output for all eight hosts with matching name, paths 
     assert.match(unknown.stdout, /^Unknown host "not-a-host"\. Available hosts: /)
     for (const host of hosts) assert.ok(unknown.stdout.includes(host), `unknown host lists ${host}`)
   } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('config --oauth prints remote URL + OAuth for all nine setup hosts and token only as a reference', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'agent-env-config-oauth-'))
+  try {
+    const setupHosts = ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector']
+    for (const host of setupHosts) {
+      const result = run(['config', host, '--oauth'], cleanEnv(home))
+      assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
+      assert.ok(result.stdout.includes('https://mcp.zielu.uk/mcp?profile=gateway'), `${host} has the OAuth URL`)
+      assert.ok(!/Authorization|AENV_TOKEN|aenv_/.test(result.stdout), `${host} OAuth snippet has no token header or secret`)
+      assert.ok(!/agent-env"/.test(result.stdout), `${host} remote snippet uses mcp-aio`)
+    }
+    const claudeToken = run(['config', 'claude-code', '--oauth', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
+    assert.equal(claudeToken.status, 0)
+    const parsed = JSON.parse(claudeToken.stdout)
+    assert.equal(parsed.mcpServers['mcp-aio'].headers.Authorization, 'Bearer ${env:AENV_TOKEN}')
+    assert.ok(!/aenv_[0-9a-f]/.test(claudeToken.stdout), 'no literal token in the token variant')
+    const vscodeToken = run(['config', 'vscode', '--oauth', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
+    assert.equal(JSON.parse(vscodeToken.stdout).servers['mcp-aio'].headers.Authorization, 'Bearer ${input:aenv-token}')
+    const codexToken = run(['config', 'codex', '--oauth', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
+    assert.match(codexToken.stdout, /bearer_token_env_var = "AENV_TOKEN"/)
+    assert.match(codexToken.stdout, /url = "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    const hermesToken = run(['config', 'hermes', '--token-env', 'AENV_TOKEN'], cleanEnv(home))
+    assert.match(hermesToken.stdout, /Authorization: "Bearer \$\{AENV_TOKEN\}"/)
+    const badProfile = run(['config', 'cursor', '--oauth', '--profile', 'nope'], cleanEnv(home))
+    assert.equal(badProfile.status, 1)
+    assert.match(badProfile.stdout, /Unknown profile/)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('setup dry-run changes nothing, apply merges without duplicates and keeps other servers and no token', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  try {
+    for (const dir of [home, project, join(project, '.cursor')]) await mkdir(dir, { recursive: true })
+    const configPath = join(project, '.cursor', 'mcp.json')
+    const other = { mcpServers: { other: { command: 'echo', args: ['keep-me'] } } }
+    await writeFile(configPath, `${JSON.stringify(other, null, 2)}\n`, 'utf8')
+    const before = await readFile(configPath, 'utf8')
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+
+    const dry = run(['setup', '--host', 'cursor', '--json'], env, project)
+    assert.equal(dry.status, 0, dry.stdout + dry.stderr)
+    const dryPlan = JSON.parse(dry.stdout)
+    assert.equal(dryPlan.mode, 'dry-run')
+    assert.equal(dryPlan.wrote, false)
+    assert.equal(dryPlan.url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+    assert.equal(await readFile(configPath, 'utf8'), before, 'dry-run left the config byte-for-byte unchanged')
+    assert.ok(!existsSync(`${configPath}.bak`), 'dry-run created no backup')
+
+    const applied = run(['setup', '--host', 'cursor', '--apply', '--json'], env, project)
+    assert.equal(applied.status, 0, applied.stdout + applied.stderr)
+    const appliedPlan = JSON.parse(applied.stdout)
+    assert.equal(appliedPlan.wrote, true)
+    assert.equal(appliedPlan.backup, `${configPath}.bak`)
+    const merged = JSON.parse(await readFile(configPath, 'utf8'))
+    assert.deepEqual(merged.mcpServers.other, other.mcpServers.other, 'other servers are untouched')
+    assert.deepEqual(merged.mcpServers['mcp-aio'], { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    assert.ok(!('agent-env' in merged.mcpServers), 'no legacy alias is added')
+    assert.ok(!/aenv_[0-9a-f]|Authorization/.test(await readFile(configPath, 'utf8')), 'generated file has no token or header')
+    assert.equal((await stat(configPath)).mode & 0o777, 0o600, 'config mode is 0600')
+    assert.equal((await stat(`${configPath}.bak`)).mode & 0o777, 0o600, 'backup mode is 0600')
+    assert.equal(await readFile(`${configPath}.bak`, 'utf8'), before, 'backup is the previous file')
+
+    const again = run(['setup', '--host', 'cursor', '--apply', '--json'], env, project)
+    assert.equal(again.status, 0, again.stdout + again.stderr)
+    const againPlan = JSON.parse(again.stdout)
+    assert.equal(againPlan.action, 'unchanged')
+    assert.equal(againPlan.wrote, false)
+    const names = Object.keys(JSON.parse(await readFile(configPath, 'utf8')).mcpServers)
+    assert.deepEqual(names.sort(), ['mcp-aio', 'other'], 'second apply created no duplicate')
+
+    // A legacy agent-env entry is recognized and renamed without a duplicate.
+    await writeFile(configPath, JSON.stringify({ mcpServers: { 'agent-env': { url: 'https://old.example/mcp' }, keep: { command: 'x' } } }, null, 2), 'utf8')
+    const legacy = run(['setup', '--host', 'cursor', '--apply', '--json'], env, project)
+    assert.equal(legacy.status, 0, legacy.stdout + legacy.stderr)
+    const legacyMerged = JSON.parse(await readFile(configPath, 'utf8'))
+    assert.ok('mcp-aio' in legacyMerged.mcpServers && 'keep' in legacyMerged.mcpServers)
+    assert.ok(!('agent-env' in legacyMerged.mcpServers), 'legacy alias was replaced, not duplicated')
+
+    // No host and no config: candidates with --print --json, nothing written.
+    const emptyHome = join(root, 'empty-home')
+    const emptyProject = join(root, 'empty-project')
+    await mkdir(emptyHome, { recursive: true })
+    await mkdir(emptyProject, { recursive: true })
+    const noHost = run(['setup', '--print', '--json'], cleanEnv(emptyHome, { HOME: emptyHome, PATH: '/usr/bin:/bin' }), emptyProject)
+    assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
+    const noHostPlan = JSON.parse(noHost.stdout)
+    assert.equal(noHostPlan.host, null)
+    assert.equal(noHostPlan.candidates.length, 9)
+    assert.ok(noHostPlan.candidates.some((item) => item.host === 'claude-code' && item.command.includes('claude mcp add --transport http')))
+    assert.ok(noHostPlan.candidates.some((item) => item.host === 'cursor' && item.snippet.includes('https://mcp.zielu.uk/mcp?profile=gateway')))
+    assert.equal(existsSync(join(emptyProject, '.cursor')), false)
+
+    const noHostApply = run(['setup', '--apply', '--json'], cleanEnv(emptyHome, { HOME: emptyHome, PATH: '/usr/bin:/bin' }), emptyProject)
+    assert.equal(noHostApply.status, 1)
+    assert.match(noHostApply.stdout, /No host detected|error/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup validates URL and token use, detects hosts, uses CLI commands, and never guesses Windsurf', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-detect-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  const fakeBin = join(root, 'bin')
+  try {
+    for (const dir of [home, project, join(project, '.cursor'), join(project, '.vscode'), fakeBin]) await mkdir(dir, { recursive: true })
+    await writeFile(join(project, '.cursor', 'mcp.json'), '{"mcpServers":{}}\n', 'utf8')
+    const env = cleanEnv(home, { HOME: home, PATH: `/usr/bin:/bin:${fakeBin}` })
+
+    const invalid = run(['setup', '--host', 'cursor', '--url', 'http://example.com/mcp', '--json'], env, project)
+    assert.equal(invalid.status, 1)
+    assert.match(invalid.stdout, /https/)
+    const local = run(['setup', '--host', 'cursor', '--url', 'https://localhost/mcp'], env, project)
+    assert.equal(local.status, 1)
+    const tokenArg = run(['setup', '--host', 'cursor', '--token', 'aenv_secret', '--json'], env, project)
+    assert.equal(tokenArg.status, 1)
+    assert.ok(!tokenArg.stdout.includes('aenv_secret'), 'token value is not echoed')
+    const tokenEnv = run(['setup', '--host', 'cursor', '--apply', '--token-env', 'AENV_TOKEN', '--json'], env, project)
+    assert.equal(tokenEnv.status, 0, tokenEnv.stdout + tokenEnv.stderr)
+    const withRef = await readFile(join(project, '.cursor', 'mcp.json'), 'utf8')
+    assert.match(withRef, /\$\{env:AENV_TOKEN\}/)
+    assert.ok(!/aenv_[0-9a-f]/.test(withRef), 'only an environment reference is written')
+
+    // Detection: an explicit .cursor/mcp.json in the project selects cursor.
+    const detected = run(['setup', '--print', '--json'], cleanEnv(home, { HOME: home }), project)
+    assert.equal(detected.status, 0, detected.stdout + detected.stderr)
+    const detectedPlan = JSON.parse(detected.stdout)
+    assert.equal(detectedPlan.host, 'cursor')
+    assert.equal(detectedPlan.detectedHost, 'cursor')
+
+    // CLI host: command detection and dry-run first, then apply runs only the documented command.
+    await writeFile(join(fakeBin, 'claude'), '#!/bin/sh\nprintf "%s\\n" "$*" > "$HOME/claude-called.txt"\n', { mode: 0o755 })
+    const cliDry = run(['setup', '--host', 'claude-code', '--json'], env, project)
+    assert.equal(cliDry.status, 0, cliDry.stdout + cliDry.stderr)
+    const cliPlan = JSON.parse(cliDry.stdout)
+    assert.equal(cliPlan.method, 'cli')
+    assert.equal(cliPlan.argv[0], 'claude')
+    assert.deepEqual(cliPlan.argv.slice(1, 4), ['mcp', 'add', '--transport'])
+    assert.ok(cliPlan.command.includes('claude mcp add --transport http mcp-aio'))
+    assert.ok(!existsSync(join(home, 'claude-called.txt')), 'dry-run did not execute claude')
+    const cliApply = run(['setup', '--host', 'claude-code', '--apply', '--json'], env, project)
+    assert.equal(cliApply.status, 0, cliApply.stdout + cliApply.stderr)
+    const called = await readFile(join(home, 'claude-called.txt'), 'utf8')
+    assert.match(called, /mcp add --transport http mcp-aio https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --scope project/)
+    assert.ok(!/aenv_[0-9a-f]|Authorization/.test(called), 'CLI command carries no token')
+
+    // Windsurf path is never guessed: no path means print/plan, apply fails, nothing created.
+    const windsurf = run(['setup', '--host', 'windsurf', '--json'], cleanEnv(home, { HOME: home }), project)
+    assert.equal(windsurf.status, 0)
+    const windsurfPlan = JSON.parse(windsurf.stdout)
+    assert.equal(windsurfPlan.path, null)
+    assert.match(windsurfPlan.notes.join('\n'), /not defined|not guessed|--config/)
+    const windsurfApply = run(['setup', '--host', 'windsurf', '--apply', '--json'], cleanEnv(home, { HOME: home }), project)
+    assert.equal(windsurfApply.status, 1)
+    assert.ok(!existsSync(join(home, '.codeium')) && !existsSync(join(home, '.config', 'devin')), 'no guessed Windsurf path was created')
+    const windsurfPath = join(root, 'windsurf-config.json')
+    const windsurfExplicit = run(['setup', '--host', 'windsurf', '--apply', '--config', windsurfPath, '--json'], cleanEnv(home, { HOME: home }), project)
+    assert.equal(windsurfExplicit.status, 0, windsurfExplicit.stdout + windsurfExplicit.stderr)
+    const windsurfDoc = JSON.parse(await readFile(windsurfPath, 'utf8'))
+    assert.equal(windsurfDoc.mcpServers['mcp-aio'].serverUrl, 'https://mcp.zielu.uk/mcp?profile=gateway')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup merges TOML and Goose YAML while keeping comments and other entries', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-files-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  try {
+    for (const dir of [home, project, join(home, '.codex'), join(home, '.config', 'goose')]) await mkdir(dir, { recursive: true })
+    const codexPath = join(home, '.codex', 'config.toml')
+    await writeFile(codexPath, '# keep this comment\n[mcp_servers.other]\nurl = "https://other.example/mcp"\n\n[profiles]\nname = "work"\n', 'utf8')
+    const env = cleanEnv(home, { HOME: home })
+    const codex = run(['setup', '--host', 'codex', '--apply', '--scope', 'user', '--json'], env, project)
+    assert.equal(codex.status, 0, codex.stdout + codex.stderr)
+    const codexText = await readFile(codexPath, 'utf8')
+    assert.match(codexText, /# keep this comment/)
+    assert.match(codexText, /\[mcp_servers\.other\]/)
+    assert.match(codexText, /\[mcp_servers\.mcp-aio\]\nurl = "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    assert.match(codexText, /name = "work"/)
+    assert.ok(!/bearer_token_env_var|aenv_[0-9a-f]/.test(codexText))
+    const codexAgain = run(['setup', '--host', 'codex', '--apply', '--scope', 'user', '--json'], env, project)
+    assert.equal(JSON.parse(codexAgain.stdout).action, 'unchanged')
+    assert.equal((await readFile(codexPath, 'utf8')).match(/\[mcp_servers\.mcp-aio\]/g)?.length, 1)
+
+    const goosePath = join(home, '.config', 'goose', 'config.yaml')
+    await writeFile(goosePath, '# goose comment\nextensions:\n  other:\n    type: stdio\n    cmd: echo\n    enabled: true\nGOOSE_PROVIDER: openai\n', 'utf8')
+    const goose = run(['setup', '--host', 'goose', '--apply', '--scope', 'user', '--json'], env, project)
+    assert.equal(goose.status, 0, goose.stdout + goose.stderr)
+    const gooseText = await readFile(goosePath, 'utf8')
+    assert.match(gooseText, /# goose comment/)
+    assert.match(gooseText, /  other:\n    type: stdio/)
+    assert.match(gooseText, /  mcp-aio:\n    type: streamable_http\n    uri: "https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway"/)
+    assert.match(gooseText, /GOOSE_PROVIDER: openai/)
+    const gooseAgain = run(['setup', '--host', 'goose', '--apply', '--scope', 'user', '--json'], env, project)
+    assert.equal(JSON.parse(gooseAgain.stdout).action, 'unchanged')
+    assert.equal((await readFile(goosePath, 'utf8')).match(/  mcp-aio:/g)?.length, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('doctor --host reports the entry and endpoint without leaking header values', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'agent-env-doctor-host-'))
+  const server = createHttpServer((req, res) => {
+    if (req.method !== 'POST' || req.url !== '/mcp') {
+      res.writeHead(404).end('not found')
+      return
+    }
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+    })
+    req.on('end', () => {
+      const message = JSON.parse(body)
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({ jsonrpc: '2.0', id: message.id ?? 1, result: { tools: [{ name: 'tool_search' }] } }),
+      )
+    })
+  })
+  try {
+    await new Promise((resolveListen, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolveListen)
+    })
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : 0
+    const url = `http://127.0.0.1:${port}/mcp`
+    const project = join(home, 'project')
+    await mkdir(join(project, '.cursor'), { recursive: true })
+    await writeFile(
+      join(project, '.cursor', 'mcp.json'),
+      JSON.stringify({ mcpServers: { 'mcp-aio': { url, headers: { Authorization: 'Bearer SUPER_SECRET_VALUE' } } } }),
+      'utf8',
+    )
+    const env = cleanEnv(home, { HOME: home, AGENT_ENV_WORKSPACE_DIR: project })
+    const result = await runAsyncIn(project, ['doctor', '--host', 'cursor', '--json'], env)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    const report = JSON.parse(result.stdout)
+    assert.equal(report.ok, true)
+    const hostLine = report.lines.find((item) => item.label === 'host')
+    assert.ok(hostLine, 'doctor reports a host line')
+    assert.equal(hostLine.status, 'ok')
+    assert.match(hostLine.detail, /cursor: entry "mcp-aio" found in /)
+    assert.ok(hostLine.detail.includes(url), 'host line shows the stored endpoint URL')
+    assert.ok(!result.stdout.includes('SUPER_SECRET_VALUE'), 'header value is never printed')
+    assert.ok(report.lines.some((item) => item.label === 'mcp endpoint' && item.status === 'ok'), 'endpoint was checked')
+    assert.ok(report.lines.some((item) => item.label === 'tools/list' && item.status === 'ok'))
+
+    const absent = await runAsyncIn(project, ['doctor', '--host', 'vscode', '--json'], partitionEnv(env))
+    const absentReport = JSON.parse(absent.stdout)
+    assert.equal(absent.status, 0, absent.stdout + absent.stderr)
+    assert.equal(absentReport.lines.find((item) => item.label === 'host')?.status, 'warn')
+    const unknown = await runAsyncIn(project, ['doctor', '--host', 'not-a-host'], env)
+    assert.equal(unknown.status, 1)
+    assert.match(unknown.stdout, /^fail\s+host: unknown host/m)
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose))
     await rm(home, { recursive: true, force: true })
   }
 })

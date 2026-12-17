@@ -17,7 +17,7 @@
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -214,7 +214,7 @@ try {
 
   const hostJson = run(bin, ['--print-host-config', 'json'], { cwd: installDir, env: cleanEnv() })
   const snippet = JSON.parse(hostJson.out.slice(hostJson.out.indexOf('{')))
-  const server = snippet.mcpServers['agent-env']
+  const server = snippet.mcpServers['mcp-aio']
   say('')
   say(`$ agent-env-mcp --print-host-config json\n${JSON.stringify(snippet, null, 2)}`)
   check(
@@ -224,7 +224,7 @@ try {
   )
 
   const claude = run(bin, ['--print-host-config', 'claude-code'], { cwd: installDir, env: cleanEnv() })
-  const claudeLine = /^\s*claude mcp add agent-env -- node "(.+)"$/m.exec(claude.out)
+  const claudeLine = /^\s*claude mcp add mcp-aio -- node "(.+)"$/m.exec(claude.out)
   check(
     'the Claude Code line the first-session page quotes names the same entry point',
     Boolean(claudeLine) && resolve(claudeLine[1]) === installedEntry && claude.out.includes('--env AGENT_ENV_HOME='),
@@ -232,11 +232,49 @@ try {
   )
 
   const everyHost = run(bin, ['--print-host-config', 'all'], { cwd: installDir, env: cleanEnv() })
-  const sections = (everyHost.out.match(/^# /gm) ?? []).length
   check(
-    '--print-host-config all prints the five hosts getting-started names',
-    sections === 5 && ['Claude Code', 'Claude Desktop', 'Cursor', 'VS Code', 'Any MCP host'].every((name) => everyHost.out.includes(name)),
-    `${sections} sections`,
+    '--print-host-config all covers the setup hosts and the getting-started names',
+    ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'json'].every((name) => everyHost.out.includes(name)) &&
+      everyHost.out.includes('mcp-aio') && !everyHost.out.includes('"agent-env"'),
+    everyHost.out.slice(0, 200),
+  )
+
+  const setupDry = run(bin, ['setup', '--host', 'cursor', '--json'], { cwd: installDir, env: cleanEnv() })
+  const setupPlan = JSON.parse(setupDry.out)
+  check(
+    'setup dry-run plans the remote OAuth URL without writing',
+    setupDry.status === 0 && setupPlan.mode === 'dry-run' && setupPlan.wrote === false &&
+      setupPlan.url === 'https://mcp.zielu.uk/mcp?profile=gateway' && !existsSync(join(installDir, '.cursor', 'mcp.json')),
+    setupDry.out.slice(0, 200),
+  )
+  const setupApply = run(bin, ['setup', '--host', 'cursor', '--apply', '--json'], { cwd: installDir, env: cleanEnv() })
+  const setupApplied = JSON.parse(setupApply.out)
+  const cursorConfig = JSON.parse(await readFile(join(installDir, '.cursor', 'mcp.json'), 'utf8'))
+  check(
+    'setup --apply writes the OAuth URL with no token and doctor --host sees it',
+    setupApply.status === 0 && setupApplied.wrote === true &&
+      cursorConfig.mcpServers['mcp-aio'].url === 'https://mcp.zielu.uk/mcp?profile=gateway' &&
+      !JSON.stringify(cursorConfig).includes('Authorization'),
+    setupApply.out.slice(0, 200),
+  )
+  const doctorHost = run(bin, ['doctor', '--host', 'cursor', '--json'], { cwd: installDir, env: cleanEnv() })
+  const doctorHostReport = JSON.parse(doctorHost.out)
+  check(
+    'doctor --host reports the entry without printing secrets',
+    doctorHostReport.lines.some((item) => item.label === 'host' && item.status === 'ok' && item.detail.includes('mcp-aio')),
+    doctorHost.out.slice(0, 200),
+  )
+  const setupEmpty = join(installDir, 'empty-setup-check')
+  await mkdir(setupEmpty, { recursive: true })
+  const setupNoHost = run(bin, ['setup', '--print', '--json'], {
+    cwd: setupEmpty,
+    env: cleanEnv({ HOME: setupEmpty, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` }),
+  })
+  const noHostPlan = JSON.parse(setupNoHost.out)
+  check(
+    'setup --print --json without a host lists candidates',
+    setupNoHost.status === 0 && noHostPlan.host === null && Array.isArray(noHostPlan.candidates) && noHostPlan.candidates.length === 9,
+    setupNoHost.out.slice(0, 200),
   )
 
   const created = run(bin, ['--token-create', 'verify-agent', '--scopes', 'traces:read'], { cwd: installDir, env: cleanEnv() })

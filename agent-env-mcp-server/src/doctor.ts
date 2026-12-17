@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import { config } from './config.js'
+import { inspectHostConfig, normalizeSetupHost, SETUP_HOSTS } from './setup-installer.js'
 import {
   inspectAgentHome,
   readSchemaManifest,
@@ -25,6 +26,8 @@ export interface DoctorOptions {
   url?: string
   token?: string
   timeoutMs?: number
+  host?: string
+  configPath?: string
 }
 
 export interface DoctorSchemaFile {
@@ -515,6 +518,8 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
         return 'Next: choose a free AGENT_ENV_UI_PORT or stop the process that holds the port.'
       case 'mcp endpoint':
         return `Next: check that the MCP server is running at ${urlRaw} (or pass the right URL to doctor).`
+      case 'host':
+        return 'Next: pass a supported --host id and rerun doctor (see setup --help).'
       case 'schema':
       case 'migration':
         return 'Next: upgrade agent-env-mcp-server to a release that supports the newer schema, or restore a backup; no file was changed.'
@@ -526,6 +531,9 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
   if (label('mcp endpoint')?.status === 'warn' || label('tools/list')?.status === 'warn') {
     return 'Next: start the MCP server (or pass its URL as "doctor <url>"), then run doctor again.'
   }
+  if (label('host')?.status === 'warn') {
+    return 'Next: add the server to that host with "setup --host <id> --apply" (dry-run is the default).'
+  }
   if (label('token')?.status === 'warn') {
     return 'Next: set AENV_TOKEN to a token with the mcp:call scope, then add the server to your host with "npx agent-env-mcp-server config <host>".'
   }
@@ -535,10 +543,52 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
   return 'Next: add the server to your host with "npx agent-env-mcp-server config <host>".'
 }
 
+async function checkHost(options: DoctorOptions): Promise<{ lines: DoctorLine[]; url: string | null }> {
+  if (!options.host) return { lines: [], url: null }
+  const host = normalizeSetupHost(options.host)
+  if (!host) {
+    return {
+      lines: [line('fail', 'host', `unknown host "${options.host}"; valid hosts: ${SETUP_HOSTS.join(', ')}`)],
+      url: null,
+    }
+  }
+  const inspections = await inspectHostConfig(host, process.cwd(), process.env, options.configPath)
+  const found = inspections.find((item) => item.found)
+  if (found) {
+    const where = found.path ?? '(no file)'
+    const auth = found.auth ? `; auth: ${found.auth}` : ''
+    const urlText = found.url ? `; url: ${found.url}` : ''
+    return {
+      lines: [
+        line(
+          'ok',
+          'host',
+          `${host}: entry "${found.entryName}" found in ${where}${urlText}${auth} (header values and secrets are not printed)`,
+        ),
+      ],
+      url: found.url,
+    }
+  }
+  const missing = inspections.map((item) => `${item.note ?? 'not found'}${item.path ? ` (${item.path})` : ''}`).join('; ') || 'no config path'
+  if (host === 'windsurf' && !options.configPath && !process.env.WINDSURF_CONFIG?.trim()) {
+    return {
+      lines: [line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set WINDSURF_CONFIG; no path was guessed`)],
+      url: null,
+    }
+  }
+  return {
+    lines: [line('warn', 'host', `${host}: no mcp-aio/agent-env entry found (${missing})`)],
+    url: null,
+  }
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorReport> {
   const started = performance.now()
   const token = (options.token ?? process.env.AENV_TOKEN ?? process.env.AGENT_ENV_TOKEN ?? '').trim()
-  const { raw, url } = targetUrl(options)
+  const hostCheck = await checkHost(options)
+  const effectiveOptions: DoctorOptions =
+    !options.url?.trim() && hostCheck.url ? { ...options, url: hostCheck.url } : options
+  const { raw, url } = targetUrl(effectiveOptions)
   const lines: DoctorLine[] = []
   lines.push(checkNode())
   lines.push(await checkHome())
@@ -546,9 +596,10 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   lines.push(await checkStateFiles())
   const schema = await checkSchema(resolve(config.home))
   lines.push(...schema.lines)
+  lines.push(...hostCheck.lines)
   lines.push(await checkPort(url, raw))
   lines.push(await checkToken(token))
-  const mcp = await checkMcp(options, token)
+  const mcp = await checkMcp(effectiveOptions, token)
   lines.push(mcp.endpoint)
   lines.push(mcp.tools)
   const durationMs = Math.round(performance.now() - started)

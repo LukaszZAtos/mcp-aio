@@ -1,5 +1,18 @@
 # Claude Code
 
+## OAuth (recommended, no token)
+
+```sh
+claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project
+```
+
+Then run `/mcp` (or `claude mcp login mcp-aio`) and approve the consent page in
+the browser. `node agent-env-mcp-server/dist/index.js setup --host claude-code --apply`
+runs this documented command; dry-run is the default.
+
+The token header below is only the fallback when OAuth cannot be used.
+
+
 Remote Streamable HTTP server with a bearer header. Claude Code requires
 `"type": "http"` for a `url` entry; an entry with a `url` and no `type` is
 read as a stdio server and skipped.

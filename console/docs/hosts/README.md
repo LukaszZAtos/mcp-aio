@@ -1,51 +1,104 @@
 # Host configurations for MCP-AIO
 
-Every host connects to the same remote MCP endpoint with a scoped bearer token.
-The recommended and generated default is `gateway`, which exposes 4 meta-tools (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`):
-`tool_search`, `tool_dispatch` and `code_mode_exec`. The server selects the
-profile with the `?profile=gateway` query parameter (or the `X-MCP-Profile: gateway`
-header).
+Every host connects to the same remote MCP endpoint. **OAuth is the default**:
+the host gets the `https://mcp.zielu.uk/mcp?profile=gateway` URL, opens the
+browser consent page, and no token is pasted into a command or committed file.
+The operator Bearer token remains an explicit fallback, always referenced as an
+environment variable, never stored as a value. The recommended and generated
+default is `gateway`, which exposes 4 meta-tools (`tool_search`, `tool_describe`,
+`tool_dispatch`, `code_mode_exec`); `tool_search`, `tool_dispatch` and
+`code_mode_exec` are the working calls. The server selects the profile with the
+`?profile=gateway` query parameter (or the `X-MCP-Profile: gateway` header).
 
 - Endpoint: `https://mcp.zielu.uk/mcp?profile=gateway`
-- Auth header: `Authorization: Bearer <aenv_token>`
-- Token: create it in the console (Agents / Tokens) or with
-  `POST /api/tokens`. The token needs the `mcp:call` scope. Keep it in the
-  `AENV_TOKEN` environment variable, never in a committed file.
+- Auth: OAuth 2.1 first (see below); fallback header `Authorization: Bearer <aenv_token>`
+- Fallback token: create it in the console (Agents / Tokens) or with
+  `POST /api/tokens`, needs the `mcp:call` scope, and lives in `AENV_TOKEN`,
+  never in a committed file.
 - Profile lock: a token can be locked to a profile or a group list. The server
   then clamps the requested profile and sends `X-MCP-Token-Policy-Clamped: true`.
 
-| Host | File | Config format | Notes | Local generator |
+## Agent setup: one command that detects the host
+
+The CLI installer detects an installed host from its command or an explicit
+config path, prefers the OAuth URL, and writes nothing unless `--apply` is
+passed. From a checkout (`agent-env-mcp-server/` built with `npm run build`):
+
+```sh
+node dist/index.js setup --print --json                 # no host needed: candidates
+node dist/index.js setup --host cursor --apply --json   # merge remote OAuth entry
+node dist/index.js setup --host codex --dry-run         # default: plan only
+node dist/index.js doctor --host cursor                 # entry present? endpoint answers?
+```
+
+From the console checkout or Docker image the same CLI is behind
+`console/bin/entrypoint.mjs`:
+
+```sh
+node console/bin/entrypoint.mjs setup --print --json
+docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor --apply --json
+```
+
+`npx agent-env-mcp-server ...` works only after the npm release is published
+(the package is not on npm yet); until then use `node dist/index.js` from
+`agent-env-mcp-server/` or `node console/bin/entrypoint.mjs` from the console.
+`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector`,
+`--scope project|user`, `--profile gateway` (default; other profiles only when
+passed explicitly), `--url <https://...>`, `--print`, `--json`, `--dry-run`
+(default) and `--apply`/`--write`. It recognizes both `mcp-aio` and the older
+`agent-env` entry, keeps other servers, makes a 0600 backup before writing, and
+never writes a token value. Windsurf's config path is vendor-dependent and is
+never guessed: pass `--config <path>` or set `WINDSURF_CONFIG`.
+
+| Host | File | Config format | OAuth / token notes | Generator |
 | --- | --- | --- | --- | --- |
-| Claude Code | [claude-code.md](claude-code.md) | `.mcp.json` (`mcpServers`), `claude mcp add` | Requires `"type": "http"`; `${AENV_TOKEN}` expansion works in `headers`. | `config claude-code` |
-| Cursor | [cursor.md](cursor.md) | `.cursor/mcp.json` (`mcpServers`) | Remote entry uses `url` and `headers`; `${env:AENV_TOKEN}` interpolation. | `config cursor` |
-| Codex | [codex.md](codex.md) | `~/.codex/config.toml` (`[mcp_servers.mcp-aio]`) | Streamable HTTP with `bearer_token_env_var = "AENV_TOKEN"`. | — |
-| Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl` and `headers`; `${env:AENV_TOKEN}` interpolation. | — |
-| VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; input variable or `${AENV_TOKEN}`. | `config vscode` |
-| Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; `url` is SSE. Use alias `mcp-aio` (no underscore). | `config gemini-cli` |
-| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `url` and `headers: Authorization: Bearer ${AENV_TOKEN}`; `AENV_TOKEN` lives in `~/.hermes/.env`. CLI: `hermes mcp add`. [Official MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp) · [config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference) · [CLI](https://hermes-agent.nousresearch.com/docs/reference/cli-commands) · [configuration/.env](https://hermes-agent.nousresearch.com/docs/user-guide/configuration). | `config hermes` |
+| Claude Code | [claude-code.md](claude-code.md) | `.mcp.json` (`mcpServers`), `claude mcp add` | Requires `"type": "http"`; OAuth first, `${AENV_TOKEN}` only in the fallback header. | `config claude-code` |
+| Codex | [codex.md](codex.md) | `~/.codex/config.toml` (`[mcp_servers.mcp-aio]`) | Streamable HTTP with OAuth; fallback `bearer_token_env_var = "AENV_TOKEN"`. | `config codex` |
+| Cursor | [cursor.md](cursor.md) | `.cursor/mcp.json` (`mcpServers`) | Remote entry uses `url`; OAuth first, `${env:AENV_TOKEN}` only in the fallback header. | `config cursor` |
+| VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; OAuth first, input variable in the fallback header. | `config vscode` |
+| Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl`; path is vendor-dependent, pass it explicitly. | `config windsurf` |
+| Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; OAuth first, `${AENV_TOKEN}` fallback. | `config gemini-cli` |
+| GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. | `config copilot-cli` |
+| Goose | [goose.md](goose.md) | `~/.config/goose/config.yaml` (`extensions`) | Remote extension `type: streamable_http`, OAuth first. | `config goose` |
+| MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. | `config inspector` |
+| Claude Desktop | — | `claude_desktop_config.json` | OAuth first or Bearer fallback. | `config claude-desktop` |
+| Zed | — | Zed `settings.json` (`context_servers`) | OAuth first or Bearer fallback. | `config zed` |
+| Continue | — | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback. | `config continue` |
+| Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry; OAuth first, token fallback in `headers`. | `config hermes` |
 
 ### Local stdio config generator
 
-`npx agent-env-mcp-server config <host>` prints a ready local `stdio` snippet with `--profile gateway` and a `_comment` that explains widening to `--profile coding` or `--profile full`
-for the hosts in the table below. The generator is documented in
-[doctor.md](../doctor.md), together with `npx agent-env-mcp-server doctor`.
-Every JSON snippet is named `agent-env`, runs `node` on the built entry point
+`config <host>` prints a ready local `stdio` snippet with `--profile gateway`
+and a `_comment` that explains widening to `--profile coding` or
+`--profile full`. Add `--oauth` (or `--remote`) for the remote URL + OAuth
+variant; add `--token-env AENV_TOKEN` only when the fallback environment
+reference is wanted. The generator is documented in
+[doctor.md](../doctor.md), together with `doctor` and `setup`. Every JSON
+snippet is named `mcp-aio`, runs `node` on the built entry point
 `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
-`AGENT_ENV_WORKSPACE_DIR` to the resolved paths. `config hermes` instead prints
-a YAML `mcp_servers` entry for the remote `https://mcp.zielu.uk/mcp?profile=gateway`
-endpoint with `Authorization: Bearer ${AENV_TOKEN}`. An unknown host prints the
-list of all eight available hosts.
+`AGENT_ENV_WORKSPACE_DIR` to the resolved paths. `config hermes` prints a YAML
+`mcp_servers` entry (OAuth URL by default, token header only with `--token-env`).
+An unknown host prints the list of all thirteen available hosts.
+
+Run it from a built checkout with `node dist/index.js config <host> ...`, from
+the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
+`npx agent-env-mcp-server config <host> ...` after the npm release is published.
 
 | Host | Generator command | Where it goes | Top-level key |
 | --- | --- | --- | --- |
-| Claude Desktop | `npx agent-env-mcp-server config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
-| Claude Code | `npx agent-env-mcp-server config claude-code` | `.mcp.json` | `mcpServers` |
-| Cursor | `npx agent-env-mcp-server config cursor` | `.cursor/mcp.json` | `mcpServers` |
-| VS Code | `npx agent-env-mcp-server config vscode` | `.vscode/mcp.json` | `servers` |
-| Zed | `npx agent-env-mcp-server config zed` | Zed `settings.json` | `context_servers` |
-| Continue | `npx agent-env-mcp-server config continue` | `~/.continue/config.json` | `mcpServers` |
-| Gemini CLI | `npx agent-env-mcp-server config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
-| Hermes Agent | `npx agent-env-mcp-server config hermes` | `~/.hermes/config.yaml` | `mcp_servers` |
+| Claude Code | `config claude-code` | `.mcp.json` | `mcpServers` |
+| Codex | `config codex` | `~/.codex/config.toml` | `mcp_servers` (TOML) |
+| Cursor | `config cursor` | `.cursor/mcp.json` | `mcpServers` |
+| VS Code | `config vscode` | `.vscode/mcp.json` | `servers` |
+| Windsurf | `config windsurf` | vendor-dependent `mcp_config.json` | `mcpServers` |
+| Gemini CLI | `config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
+| GitHub Copilot CLI | `config copilot-cli` | `.github/mcp.json` or `~/.copilot/mcp-config.json` | `mcpServers` |
+| Goose | `config goose` | `~/.config/goose/config.yaml` | `extensions` (YAML) |
+| MCP Inspector | `config inspector` | no file | CLI command (verification only) |
+| Claude Desktop | `config claude-desktop` | `claude_desktop_config.json` | `mcpServers` |
+| Zed | `config zed` | Zed `settings.json` | `context_servers` |
+| Continue | `config continue` | `~/.continue/config.json` (`mcpServers`) | `mcpServers` |
+| Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (YAML) |
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 

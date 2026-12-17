@@ -1,5 +1,17 @@
 # Codex
 
+## OAuth (recommended, no token)
+
+```sh
+codex mcp add mcp-aio --url "https://mcp.zielu.uk/mcp?profile=gateway"
+codex mcp login mcp-aio
+```
+
+Codex handles OAuth for Streamable HTTP; approve the consent page in the
+browser. `node agent-env-mcp-server/dist/index.js setup --host codex --apply`
+adds the URL. The token variant below is the explicit fallback.
+
+
 Codex stores MCP servers in `~/.codex/config.toml`, or in `.codex/config.toml`
 at the project root (trusted projects only). A Streamable HTTP server uses
 `url` and `bearer_token_env_var`; Codex sends that environment variable as

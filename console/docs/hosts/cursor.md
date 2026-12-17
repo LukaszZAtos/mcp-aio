@@ -1,5 +1,23 @@
 # Cursor
 
+## OAuth (recommended, no token)
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+    }
+  }
+}
+```
+
+Save this as `.cursor/mcp.json` and approve the browser OAuth prompt on first
+use. `node agent-env-mcp-server/dist/index.js setup --host cursor --apply`
+merges this entry without touching other servers. The header below is only the
+fallback when OAuth cannot be used.
+
+
 Cursor reads MCP servers from `.cursor/mcp.json` in a project or
 `~/.cursor/mcp.json` for all projects. A remote server uses `url` and
 `headers`; there is no `type` field. Cursor interpolates `${env:NAME}` in

@@ -72,6 +72,30 @@ suite also needed two test-only stability touches unrelated to R138 behaviour:
 recursive `rm` so a background writer finishing right after `close()` cannot
 fail the run with `ENOTEMPTY`.
 
+### Host-aware setup installer (R139)
+
+`agent-env-mcp-server/src/setup-installer.ts` adds the `setup` command to the
+CLI: `--host <claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector>`,
+or detection from commands (`claude`, `codex`, `gemini`, `copilot`, `goose`,
+`code`) and explicit config paths; no host gives `--print --json` candidates.
+Dry-run is the default, `--apply`/`--write` writes, `--scope project|user`,
+`--profile gateway` is the default and `--url` must be public https. CLI hosts
+use only their documented commands with a command-exists check; file hosts merge
+JSON/TOML/YAML and keep other servers and keys/comments. It recognizes
+`mcp-aio` and the older `agent-env` entry without duplicating it, keeps a 0600
+backup and writes atomically, uses no `sudo`, never guesses the Windsurf path,
+and never accepts or writes a token value (the token variant is an environment
+reference or `${input:...}`). `config-snippets.ts` and `hostconfig.ts` use the
+canonical name `mcp-aio`, cover all 13 hosts and add the remote URL + OAuth
+variant beside local stdio. `doctor --host` reports whether the chosen config
+has the entry and whether the endpoint answers without printing headers or
+secrets. README, host docs, doctor docs, and the console entrypoint route
+`setup`; commands that need the npm release are marked and the checkout/Docker
+paths are documented. Tests extend `doctor-config.test.mjs`, `verify-install.mjs`
+and console tests without a new suite. Version stays 0.1.72; no tool added (378
+tools in 52 groups).
+
+
 ### Localized hero console captures in six languages (R133)
 
 The hero screenshot under the heading now comes from a capture in the active

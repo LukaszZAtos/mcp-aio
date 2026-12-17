@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { config } from './config.js'
-import { hostListText, renderConfigSnippet } from './config-snippets.js'
+import { CONFIG_PROFILES, hostListText, renderConfigSnippet, type ConfigSnippetOptions } from './config-snippets.js'
 import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
 import { runStateCommand } from './store/state-archive.js'
 import { checkToolchain } from './env/toolchain.js'
@@ -20,6 +20,7 @@ import { describeMigrationReport, migrateAgentHome } from './store/schema.js'
 import { resolveMcpProfileSelection, sanitizeAgentLabel, sanitizeSessionId } from './tools/env.js'
 import { startUi } from './ui/server.js'
 import { runPaidConsentCommand } from './paid/cli.js'
+import { runSetupCommand, SETUP_HOSTS } from './setup-installer.js'
 
 export interface ServeMcpOptions {
   profile?: string | null
@@ -262,7 +263,9 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent grant --tool <name> --amount <n> --currency <CUR> --params <fingerprint> --caller <id> [--ttl 10m] [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts config <host>             Ready host snippet\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts config <host> [--remote|--oauth] [--profile <id>] [--token-env <VAR>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts setup [--host <id>] [--dry-run|--apply] [--scope project|user] [--url https://...] [--profile gateway] [--json] [--print]\n` +
+        `      Hosts: ${SETUP_HOSTS.join(', ')}\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n` +
@@ -271,13 +274,33 @@ async function main(): Promise<void> {
     return
   }
 
+  if (args[0] === 'setup') {
+    process.exitCode = await runSetupCommand(args.slice(1))
+    return
+  }
+
   if (args[0] === 'doctor') {
-    const urlIndex = args.indexOf('--url')
-    const url =
-      (urlIndex >= 0 ? args[urlIndex + 1] : undefined) ??
-      args.slice(1).find((arg) => !arg.startsWith('--')) ??
-      undefined
-    const report = await runDoctor({ url })
+    const rest = args.slice(1)
+    const flag = (name: string): string | undefined => {
+      const idx = rest.indexOf(name)
+      if (idx >= 0 && rest[idx + 1] && !rest[idx + 1]!.startsWith('--')) return rest[idx + 1]
+      const inline = rest.find((arg) => arg.startsWith(`${name}=`))
+      return inline ? inline.slice(name.length + 1) : undefined
+    }
+    const consumed = new Set<string>()
+    for (const name of ['--url', '--host', '--config', '--path']) {
+      const idx = rest.indexOf(name)
+      if (idx >= 0 && rest[idx + 1]) consumed.add(rest[idx + 1]!)
+    }
+    const positional = rest.find((arg) => !arg.startsWith('--') && !consumed.has(arg))
+    const url = flag('--url') ?? positional ?? undefined
+    const host = flag('--host')
+    const configPath = flag('--config') ?? flag('--path')
+    const report = await runDoctor({
+      url,
+      ...(host ? { host } : {}),
+      ...(configPath ? { configPath } : {}),
+    })
     process.stdout.write(args.includes('--json') ? formatDoctorJson(report) : formatDoctorReport(report))
     process.exitCode = report.exitCode
     return
@@ -295,8 +318,32 @@ async function main(): Promise<void> {
 
   if (args[0] === 'config') {
     const started = Date.now()
-    const host = args.slice(1).find((arg) => !arg.startsWith('--')) ?? ''
-    const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url)) : null
+    const rest = args.slice(1)
+    const flag = (name: string): string | undefined => {
+      const idx = rest.indexOf(name)
+      if (idx >= 0 && rest[idx + 1] && !rest[idx + 1]!.startsWith('--')) return rest[idx + 1]
+      const inline = rest.find((arg) => arg.startsWith(`${name}=`))
+      return inline ? inline.slice(name.length + 1) : undefined
+    }
+    const consumed = new Set<string>()
+    for (const name of ['--profile', '--url', '--token-env', '--env-token']) {
+      const idx = rest.indexOf(name)
+      if (idx >= 0 && rest[idx + 1]) consumed.add(rest[idx + 1]!)
+    }
+    const host = rest.find((arg) => !arg.startsWith('--') && !consumed.has(arg)) ?? ''
+    const profile = flag('--profile')
+    if (profile && !(CONFIG_PROFILES as readonly string[]).includes(profile.trim().toLowerCase())) {
+      process.stdout.write(`Unknown profile "${profile}". Valid profiles: ${CONFIG_PROFILES.join(', ')}\n`)
+      process.exitCode = 1
+      return
+    }
+    const options: ConfigSnippetOptions = {
+      remote: rest.includes('--remote') || rest.includes('--oauth') || rest.includes('--remote-oauth'),
+      ...(profile ? { profile } : {}),
+      ...(flag('--token-env') || flag('--env-token') ? { tokenEnv: flag('--token-env') ?? flag('--env-token') } : {}),
+      ...(flag('--url') ? { url: flag('--url') } : {}),
+    }
+    const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url), options) : null
     if (!snippet) {
       process.stdout.write(`${host ? `Unknown host "${host}". ` : ''}${hostListText()}\n`)
       process.exitCode = 1

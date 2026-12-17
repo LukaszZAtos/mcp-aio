@@ -1,21 +1,52 @@
 # doctor and host config generator
 
 The first ten minutes after install should not need a host to tell you that
-something is broken. `npx agent-env-mcp-server doctor` checks the local install
-and, when a server is reachable, `/mcp`; `npx agent-env-mcp-server config <host>`
-prints a ready local `stdio` snippet.
+something is broken. `doctor` checks the local install and, when a server is
+reachable, `/mcp`; `config <host>` prints a ready local `stdio` snippet or,
+with `--oauth`/`--remote`, the remote URL + OAuth entry.
+
+**Before the npm release**, `npx agent-env-mcp-server ...` answers `E404`.
+Use the checkout entry `node agent-env-mcp-server/dist/index.js ...`, the
+console `node console/bin/entrypoint.mjs ...`, or the console Docker image
+`docker run --rm mcp-aio-console:ci ...`; `npx` works after publication.
 
 Both commands are offline-safe. `doctor` makes one HTTP request to the `/mcp`
 URL and reports `warn` with the reason when nothing answers; `config` makes no
 network request at all. On an empty directory both finish in well under 3 s
 (node startup included).
 
+## setup
+
+One command detects the host and plans the remote OAuth entry. It writes
+nothing unless `--apply` (or `--write`) is explicit and `--dry-run` is the
+default. A token value is never accepted or written: `--token` is rejected and
+`--token-env <VAR>` writes only an environment reference. The supported hosts
+are `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `gemini-cli`,
+`copilot-cli`, `goose` and `inspector`.
+
+```sh
+node agent-env-mcp-server/dist/index.js setup --print --json       # candidates, no host
+node agent-env-mcp-server/dist/index.js setup --host cursor       # dry-run plan
+node agent-env-mcp-server/dist/index.js setup --host cursor --apply --json
+node console/bin/entrypoint.mjs setup --print --json               # from console checkout / Docker
+```
+
+Without `--host`, detection checks the commands `claude`, `codex`, `gemini`,
+`copilot`, `goose`, `code` and explicit config paths in the project and home
+directory. No result prints the candidates (exit 0 for dry-run/print, exit 1
+for `--apply`). Windsurf's config path is never guessed: use `--config <path>`
+or `WINDSURF_CONFIG`. Hosts with a documented CLI use only that CLI and check
+the command exists; Cursor, Windsurf, Goose (YAML) and other file hosts merge
+the config while keeping other servers and keys, rename or reuse an older
+`agent-env` entry, write atomically and keep a 0600 backup. No `sudo` and no
+system-wide config are used.
+
 ## doctor
 
 ```sh
-npx agent-env-mcp-server doctor [url]
-# or, from a built checkout:
-node agent-env-mcp-server/dist/index.js doctor [url]
+node agent-env-mcp-server/dist/index.js doctor [url] [--host <id>] [--json]
+# after the npm release is published:
+npx agent-env-mcp-server doctor [url] [--host <id>] [--json]
 ```
 
 The URL comes from the positional argument, then `--url <url>`, then
@@ -34,6 +65,7 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 | `state files` | Known JSON state files (`tokens.json`, `apps.json`, `tasks.json`, `resume.json`, `inbox.json`, `sources.json`, `secrets.json`, `oauth-clients.json`, `oauth-state.json`, `resilience.json`, `policies.json`, `approvals.json`) are read and parsed; missing files on a fresh home are `warn`, broken JSON or a `tokens.json` without a `tokens` array is `fail`. |
 | `schema` | One line per state file: its schema version and whether it is current, pending migration or refused. A file with a newer schema than this release supports is `fail` with an upgrade/restore instruction; no file is changed. |
 | `migration` | Result of the last migration from `.schema.json` (time, number of migrated files), or how many files are pending; refused files are `fail`. |
+| `host` | With `--host <id>`, checks the known config file for the canonical `mcp-aio` entry or the older `agent-env` entry and reports the stored URL and auth kind without printing header values or secrets. Unknown hosts are `fail`; a missing entry or unknown Windsurf path is `warn`. |
 | `port` | The port of a local `/mcp` URL can be bound; in use is `warn`, an invalid or unbindable port is `fail`, remote hosts are skipped with `warn`. |
 | `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
 | `mcp endpoint` | One `tools/list` POST to `/mcp`: reachable is `ok`, unreachable/auth-rejected is `warn`, another HTTP error is `fail`. |
@@ -185,25 +217,29 @@ Example (`config claude-code`):
 }
 ```
 
-Every JSON snippet is parsed as JSON and checked against the name `agent-env`,
-the `dist/index.js` entry point and the two env paths in
-`agent-env-mcp-server/scripts/doctor-config.test.mjs`; the Hermes YAML snippet is
-checked for `mcp_servers`, the `agent-env` name, the gateway `url` and the
-`Authorization: Bearer ${AENV_TOKEN}` header. All eight are valid output; the
-same test also checks that this page and [hosts/README.md](hosts/README.md) name
-every host. The remote HTTP host guides
-in [hosts/README.md](hosts/README.md) cover the `mcp-aio` endpoint and bearer
-tokens; this generator is for a local server on stdio.
+Every JSON snippet is parsed as JSON (or TOML/YAML for Codex, Goose and Hermes)
+and checked against the canonical name `mcp-aio`, the `dist/index.js` entry
+point and the two env paths in `agent-env-mcp-server/scripts/doctor-config.test.mjs`.
+Hermes is checked for `mcp_servers` and the OAuth gateway `url` with no token
+header; the optional token variant is checked as an environment reference only.
+All thirteen hosts (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
+`gemini-cli`, `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`,
+`continue`, `hermes`) are valid output; the same test also checks that this page
+and [hosts/README.md](hosts/README.md) name every host. The remote HTTP host
+guides in [hosts/README.md](hosts/README.md) cover OAuth first and the fallback
+Bearer token; `config <host>` defaults to local stdio and switches to the
+remote URL + OAuth variant with `--oauth` or `--remote`.
 
 ## Docker image
 
-The console image starts the same CLI for `doctor` and `config` through
+The console image starts the same CLI for `setup`, `doctor` and `config` through
 `console/bin/entrypoint.mjs`, so one command runs each check:
 
 ```sh
 docker build -f console/Dockerfile -t mcp-aio-console:ci console
 docker run --rm mcp-aio-console:ci doctor
-docker run --rm mcp-aio-console:ci config claude-code
+docker run --rm mcp-aio-console:ci setup --print --json
+docker run --rm mcp-aio-console:ci config claude-code --oauth
 ```
 
 `docker run --rm mcp-aio-console:ci doctor` uses the image defaults
@@ -247,6 +283,11 @@ access:
 - `doctor` with a read-only `AGENT_ENV_HOME`: `fail home`, exit `1`.
 - `doctor` against a live local HTTP `/mcp` stub: active token, `mcp endpoint
   ok`, `tools/list` with a tool count and N ms, exit `0`.
-- `config <host>` for all eight hosts: valid JSON (or Hermes YAML), `agent-env`
-  name, entry path or gateway URL, `AGENT_ENV_HOME`/`AGENT_ENV_WORKSPACE_DIR`
-  (JSON hosts), matching docs, under 3 s; unknown host lists all eight.
+- `config <host>` for all thirteen hosts: valid JSON/TOML/YAML (or Inspector
+  command), `mcp-aio` name, entry path or gateway URL,
+  `AGENT_ENV_HOME`/`AGENT_ENV_WORKSPACE_DIR` (JSON hosts), matching docs, under
+  3 s; unknown host lists all thirteen.
+- `setup`: host detection, dry-run leaves the filesystem unchanged, `--apply`
+  merges without a duplicate, keeps other servers and writes no token; no host
+  with `--print --json` returns candidates; `doctor --host` reports whether the
+  entry exists and whether the endpoint answers.

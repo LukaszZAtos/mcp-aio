@@ -1,5 +1,16 @@
 # VS Code
 
+## OAuth (recommended, no token)
+
+```sh
+code --add-mcp '{"name":"mcp-aio","type":"http","url":"https://mcp.zielu.uk/mcp?profile=gateway"}'
+```
+
+VS Code opens the OAuth consent page on first use. For a workspace file use
+`node agent-env-mcp-server/dist/index.js setup --host vscode --apply`; the token
+headers below are only the fallback when OAuth cannot be used.
+
+
 VS Code's MCP config depends on the harness in use. The editor-managed
 `mcp.json` (`.vscode/mcp.json` or the user profile file) uses `servers` and
 `inputs`. The Copilot harness reads a workspace-root `.mcp.json` with

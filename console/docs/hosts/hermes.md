@@ -3,7 +3,9 @@
 Hermes Agent (Nous Research) reads MCP servers from the `mcp_servers` block in
 `~/.hermes/config.yaml`. A remote HTTP entry uses `url` and optional `headers`;
 the default transport is Streamable HTTP. Set `transport: sse` only for legacy
-SSE servers.
+SSE servers. OAuth is the recommended default: the entry carries only the URL
+and Hermes opens the consent flow on first use; the Bearer header below is the
+explicit fallback and only references `${AENV_TOKEN}`.
 
 Official Hermes Agent docs (checked 2026-12-17):
 
@@ -19,11 +21,18 @@ Official Hermes Agent docs (checked 2026-12-17):
 mcp_servers:
   mcp-aio:
     url: "https://mcp.zielu.uk/mcp?profile=gateway"
-    headers:
-      Authorization: "Bearer ${AENV_TOKEN}"
+# Fallback token variant (only if OAuth cannot be used):
+#    headers:
+#      Authorization: "Bearer ${AENV_TOKEN}"
 ```
 
-Keep the token out of `config.yaml`. Put it in `~/.hermes/.env` for the active
+`node agent-env-mcp-server/dist/index.js config hermes --oauth` prints this
+OAuth block (local stdio is the default without `--oauth`); `setup --host
+hermes` is not a setup host because Hermes is not in the nine-host installer
+list. `npx agent-env-mcp-server config hermes --oauth` works after the npm
+release.
+
+For the fallback variant, keep the token out of `config.yaml`. Put it in `~/.hermes/.env` for the active
 profile (or `~/.hermes/profiles/<name>/.env`):
 
 ```dotenv
@@ -60,11 +69,8 @@ hermes mcp remove mcp-aio
 
 ## Steps
 
-1. Create an `aenv_` token with the `mcp:call` scope in the console
-   (Agents / Tokens, or `POST /api/tokens`).
-2. Add the YAML entry to `~/.hermes/config.yaml` and put `AENV_TOKEN` in
-   `~/.hermes/.env`, or run `hermes mcp add` and choose header auth so Hermes
-   stores the token in `.env`.
+1. OAuth path: add the YAML entry above with only `url`, or run `hermes mcp add mcp-aio --url ...` and choose `--auth oauth` / `hermes mcp login mcp-aio`.
+2. Fallback token path: create an `aenv_` token with the `mcp:call` scope in the console (Agents / Tokens, or `POST /api/tokens`), add the `headers` block above, and put `AENV_TOKEN` in `~/.hermes/.env`.
 3. Run `hermes mcp test mcp-aio`, then `hermes mcp list`.
 4. Start Hermes and call `tool_search`; widen the profile to `coding` or `full`
    only when a task needs more tools. Use `tools.include` or `tools.exclude` if

@@ -295,8 +295,13 @@ use `submit_feedback` when something is missing. `/server-card` and
 profile) keep their R114 codes and add `next_step` with the next tool to call.
 See [docs/self-setup.md](docs/self-setup.md).
 
-Diagnostics:
+Diagnostics (**not on npm yet**: `npx agent-env-mcp-server ...` answers `E404` until the release is published; from a checkout use `node agent-env-mcp-server/dist/index.js ...`, or from the console/Docker use `node console/bin/entrypoint.mjs ...`):
 ```bash
+node agent-env-mcp-server/dist/index.js setup --print --json   # detect host / show candidates (dry-run default)
+node agent-env-mcp-server/dist/index.js setup --host cursor --apply --json  # remote OAuth entry, no token
+node agent-env-mcp-server/dist/index.js doctor --host cursor    # entry present? endpoint answers?
+node agent-env-mcp-server/dist/index.js doctor                  # Node, AGENT_ENV_HOME, state, schema versions, migration, port, token, /mcp, tools/list
+# after the npm release is published, the npx forms work:
 npx agent-env-mcp-server doctor       # Node, AGENT_ENV_HOME, state, schema versions, migration, port, token, /mcp, tools/list
 npx agent-env-mcp-server doctor --json # same checks and schema state as JSON
 npx agent-env-mcp-server state export state.json  # whole state, checksum, no raw tokens
@@ -304,12 +309,13 @@ npx agent-env-mcp-server upgrade --check        # latest version, date, CHANGELO
 npx agent-env-mcp-server upgrade --dry-run      # show upgrade steps without writes
 npx agent-env-mcp-server upgrade                # backup state, install, doctor, rollback on fail
 npx agent-env-mcp-server support --out support.tar.gz  # local support bundle, secrets hashed
-npx agent-env-mcp-server config claude-code   # also: claude-desktop, cursor, vscode, zed, continue, gemini-cli, hermes
+node agent-env-mcp-server/dist/index.js config claude-code   # all 13 hosts; add --oauth for remote URL; npx works after publication
+# hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes
 npx tsx agent-env-mcp-server/src/index.ts --check
 npx tsx agent-env-mcp-server/src/index.ts --config
 ```
 
-`doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven local hosts (and a YAML `mcp_servers` snippet for `hermes`), and an unknown host lists all eight. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
+`doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready snippet named `mcp-aio` for all thirteen hosts (JSON, TOML for `codex`, YAML for `goose`/`hermes`, CLI command for `inspector`); `--oauth`/`--remote` prints the remote URL + OAuth variant, and `--token-env <VAR>` only an environment reference. `setup` detects a host, defaults to OAuth with no token and dry-run, and writes only with `--apply`; `doctor --host <id>` reports whether the entry exists and whether the endpoint answers without printing header values or secrets. An unknown host lists all thirteen. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
 
 OpenTelemetry is optional and opt-in: with `AGENT_ENV_OTEL=1` every tool call exports one MCP-convention span (`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, RPC status, `error.type`) and the `mcp.server.operation.duration` histogram over OTLP/HTTP JSON, linked to the caller through `traceparent`/`tracestate` in `_meta`. Tool arguments, results, error messages and secrets are never exported. Configuration, the attribute mapping and bucket boundaries are in [docs/operator-runbook.md](docs/operator-runbook.md) section 34 (OpenTelemetry: MCP conventions, attributes and metrics).
 

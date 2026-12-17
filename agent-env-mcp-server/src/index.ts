@@ -5,7 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 
 import { AppsManager } from './apps/manager.js'
 import { config } from './config.js'
-import { hostListText, renderConfigSnippet } from './config-snippets.js'
+import { CONFIG_PROFILES, hostListText, renderConfigSnippet, type ConfigSnippetOptions } from './config-snippets.js'
 import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
 import { runStateCommand } from './store/state-archive.js'
 import { runSupportCommand } from './support.js'
@@ -14,6 +14,7 @@ import { migrateAgentHome } from './store/schema.js'
 import { CloudflareDns } from './dns/cloudflare.js'
 import { checkToolchain } from './env/toolchain.js'
 import { HOSTS, renderHostConfig } from './hostconfig.js'
+import { runSetupCommand } from './setup-installer.js'
 import { engineInfo } from './lib/docker.js'
 import { ensureDir } from './lib/fsx.js'
 import { installOutboundRedaction } from './lib/outbound.js'
@@ -90,6 +91,8 @@ Usage:
   agent-env-mcp support [--out <file>] [--yes]        local support tar.gz for a problem report
   agent-env-mcp config <host>       ready host snippet (JSON/TOML) for claude-desktop,
                                     claude-code, cursor, vscode, zed, continue, gemini-cli
+  agent-env-mcp setup [--host <id>]   detect a host, plan/apply the remote OAuth entry (dry-run by default)
+  agent-env-mcp config <host> [--remote|--oauth] [--profile <id>]   host snippet
   agent-env-mcp --print-host-config print a ready-to-paste host registration
                                     add a host: claude-code, claude-desktop, cursor,
                                     vscode, json, all (default all)
@@ -598,8 +601,31 @@ async function serveMcp(): Promise<void> {
 
 async function runConfigCommand(args: string[]): Promise<number> {
   const started = Date.now()
-  const host = args.find((arg) => !arg.startsWith('--') && arg !== 'config') ?? ''
-  const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url)) : null
+  const rest = args.filter((arg) => arg !== 'config')
+  const flag = (name: string): string | undefined => {
+    const idx = rest.indexOf(name)
+    if (idx >= 0 && rest[idx + 1] && !rest[idx + 1]!.startsWith('--')) return rest[idx + 1]
+    const inline = rest.find((arg) => arg.startsWith(`${name}=`))
+    return inline ? inline.slice(name.length + 1) : undefined
+  }
+  const consumed = new Set<string>()
+  for (const name of ['--profile', '--url', '--token-env', '--env-token']) {
+    const idx = rest.indexOf(name)
+    if (idx >= 0 && rest[idx + 1]) consumed.add(rest[idx + 1]!)
+  }
+  const host = rest.find((arg) => !arg.startsWith('--') && !consumed.has(arg)) ?? ''
+  const profile = flag('--profile')
+  if (profile && !(CONFIG_PROFILES as readonly string[]).includes(profile.trim().toLowerCase())) {
+    out(`Unknown profile "${profile}". Valid profiles: ${CONFIG_PROFILES.join(', ')}`)
+    return 1
+  }
+  const options: ConfigSnippetOptions = {
+    remote: rest.includes('--remote') || rest.includes('--oauth') || rest.includes('--remote-oauth'),
+    ...(profile ? { profile } : {}),
+    ...(flag('--token-env') || flag('--env-token') ? { tokenEnv: flag('--token-env') ?? flag('--env-token') } : {}),
+    ...(flag('--url') ? { url: flag('--url') } : {}),
+  }
+  const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url), options) : null
   if (!snippet) {
     if (host) out(`Unknown host "${host}". ${hostListText()}`)
     else out(hostListText())
@@ -611,12 +637,27 @@ async function runConfigCommand(args: string[]): Promise<number> {
 }
 
 async function runDoctorCommand(args: string[]): Promise<number> {
-  const urlIndex = args.indexOf('--url')
-  const url =
-    (urlIndex >= 0 ? args[urlIndex + 1] : undefined) ??
-    args.find((arg) => !arg.startsWith('--') && arg !== 'doctor') ??
-    undefined
-  const report = await runDoctor({ url })
+  const rest = args.filter((arg) => arg !== 'doctor')
+  const flag = (name: string): string | undefined => {
+    const idx = rest.indexOf(name)
+    if (idx >= 0 && rest[idx + 1] && !rest[idx + 1]!.startsWith('--')) return rest[idx + 1]
+    const inline = rest.find((arg) => arg.startsWith(`${name}=`))
+    return inline ? inline.slice(name.length + 1) : undefined
+  }
+  const consumed = new Set<string>()
+  for (const name of ['--url', '--host', '--config', '--path']) {
+    const idx = rest.indexOf(name)
+    if (idx >= 0 && rest[idx + 1]) consumed.add(rest[idx + 1]!)
+  }
+  const positional = rest.find((arg) => !arg.startsWith('--') && !consumed.has(arg))
+  const url = flag('--url') ?? positional ?? undefined
+  const host = flag('--host')
+  const configPath = flag('--config') ?? flag('--path')
+  const report = await runDoctor({
+    url,
+    ...(host ? { host } : {}),
+    ...(configPath ? { configPath } : {}),
+  })
   process.stdout.write(args.includes('--json') ? formatDoctorJson(report) : formatDoctorReport(report))
   return report.exitCode
 }
@@ -625,6 +666,10 @@ async function bootstrap(): Promise<void> {
   // Everything the server prints from here on is filtered for stored secrets.
   installStderrRedaction()
   const argv = process.argv.slice(2)
+  if (argv[0] === 'setup') {
+    process.exitCode = await runSetupCommand(argv.slice(1))
+    return
+  }
   if (argv[0] === 'doctor') {
     process.exitCode = await runDoctorCommand(argv.slice(1))
     return

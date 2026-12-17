@@ -30,10 +30,27 @@ answers `E404` today. Until then the same three commands work from a checkout:
 packed archive is proven in CI, and the owner's publish path is in
 [releasing](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/releasing.md).
 
+Remote OAuth entry (recommended; no token needed, the host opens the browser
+consent page on first use):
+
 ```json
 {
   "mcpServers": {
-    "agent-env": {
+    "mcp-aio": {
+      "type": "http",
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway"
+    }
+  }
+}
+```
+
+Local stdio entry (alternative, requires the npm release or the offline
+tarball install below):
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
       "command": "npx",
       "args": ["-y", "agent-env-mcp-server"],
       "env": {
@@ -226,16 +243,41 @@ node dist/index.js --help
 
 ## Register it with a host
 
-Print the exact snippet for your host (from the installed folder, or `node dist/index.js …` in a source checkout):
+The installer detects the host, prefers the remote OAuth URL and writes only
+with `--apply` (dry-run is the default):
 
 ```sh
-./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or claude-desktop, cursor, vscode, json, all
+node dist/index.js setup --print --json                 # no host: candidates
+node dist/index.js setup --host claude-code --apply     # documented CLI command
+node dist/index.js setup --host cursor --apply --json   # JSON merge, no token
+node dist/index.js doctor --host claude-code            # entry present + endpoint
 ```
 
-Claude Code:
+Supported hosts: `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
+`gemini-cli`, `copilot-cli`, `goose`, `inspector`. A token value is never
+accepted or written (`--token` is rejected; `--token-env <VAR>` writes only an
+environment reference). `npx agent-env-mcp-server ...` works only after the npm
+release is published; until then run `node dist/index.js ...` from this folder
+or `node console/bin/entrypoint.mjs ...` from the console checkout.
+
+Print the exact snippet for your host (from the installed folder, or
+`node dist/index.js ...` in a source checkout):
 
 ```sh
-claude mcp add agent-env -- node /absolute/path/agent-env-mcp-server/dist/index.js
+./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, json, all
+node dist/index.js config cursor --oauth                # remote URL + OAuth
+```
+
+Claude Code (OAuth first; run `/mcp` or `claude mcp login mcp-aio` to approve):
+
+```sh
+claude mcp add --transport http mcp-aio "https://mcp.zielu.uk/mcp?profile=gateway" --scope project
+```
+
+Local stdio alternative:
+
+```sh
+claude mcp add mcp-aio -- node /absolute/path/agent-env-mcp-server/dist/index.js
 ```
 
 Or commit this as `.mcp.json` (this repository ships one at its root, and `mcp.example.json` at absolute paths):
