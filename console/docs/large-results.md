@@ -77,7 +77,13 @@ silent preview.
   returns the complete immutable text (`text/plain`), with `sha256` and `size`
   in `_meta`. The existing `agentenv://artifacts/<id>` resource stays the
   first-200-lines slice for the console panel, and `agentenv://artifacts`
-  lists the board.
+  lists the board. Since R110 all three artifact resources and `artifact_list`
+  are untrusted content: metadata and text are sanitised and marked with the
+  shared boundary (`_untrustedContent` on JSON, a `[UNTRUSTED_CONTENT
+  source=artifact:resource]` trailer with `contentHash` on full text). The
+  artifact `sha256` in `_meta` and marker stays the raw stored-file digest;
+  sanitisation can shorten the returned body, so compare that hash, not a hash
+  of the marked text. See [untrusted-content.md](untrusted-content.md).
 - Redaction: every artifact passes through the audit redactor (`redactText`)
   with the active store secrets and the known secret patterns before it is
   written. A result with a secret is stored with the secret replaced; the

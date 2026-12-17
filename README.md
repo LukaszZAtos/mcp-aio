@@ -14,6 +14,8 @@ Skills over MCP (SEP-2640): `server/discover` advertises `io.modelcontextprotoco
 
 Large results (R86): a tool result is either complete or stored as a secret-redacted artifact under `$AGENT_ENV_HOME/artifacts` with a `resource_link`, exact omitted byte count, TTL/space limits and owner-only access; `?largeResults=complete` returns the full result inline; no silent previews. See [console/docs/large-results.md](console/docs/large-results.md).
 
+Untrusted content boundary (R110): one shared helper sanitises and marks external content for tool results, `resources/read` and artifacts with `_untrustedContent` / `[UNTRUSTED_CONTENT source=...]` and a SHA-256 hash; unreviewed or quarantined feedback is returned as untrusted data with `reviewStatus` and `suspicious` fields, and reviewed only after `POST /api/feedback/:id/review`. Repository manual, playbooks and promoted skills stay unchanged. See [console/docs/untrusted-content.md](console/docs/untrusted-content.md).
+
 Events (R89): `io.modelcontextprotocol/events` adds the `events/list` type catalogue and `events/poll` with cursor, `since`, filters and pagination for real sources (feedback, finished tasks, artifacts, watched files, promoted skills). Poll only this round; push and webhook stay off. No new tools. See [console/docs/events.md](console/docs/events.md).
 
 ```sh

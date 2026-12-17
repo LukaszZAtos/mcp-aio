@@ -329,8 +329,35 @@ async function main(): Promise<void> {
     assert.ok(artifactText.includes(NEEDLE), 'the complete artifact must contain the needle')
     assert.ok(artifactText.includes('LINE_220:'), 'the complete artifact must contain the last line')
     assert.equal(artifactText.includes(RAW_SECRET), false, 'the artifact must be secret-redacted')
-    assert.equal(createHash('sha256').update(artifactText, 'utf8').digest('hex'), env.sha256)
-    assert.equal(Buffer.byteLength(artifactText, 'utf8'), link.size)
+    const artifactMarkerIndex = artifactText.lastIndexOf('\n[UNTRUSTED_CONTENT')
+    assert.ok(artifactMarkerIndex > 0, 'artifact content must carry the untrusted-content marker')
+    const artifactBody = artifactText.slice(0, artifactMarkerIndex)
+    const artifactMarker = artifactText.slice(artifactMarkerIndex + 1)
+    assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource\]/)
+    assert.ok(artifactMarker.includes(`contentHash=${env.sha256}`), 'artifact marker must carry the raw artifact hash')
+    assert.ok(Buffer.byteLength(artifactBody, 'utf8') <= link.size, 'sanitisation never grows the artifact body')
+    assert.match(artifactMarker, /contentHash=[a-f0-9]{64} hashAlgorithm=sha256/)
+    assert.equal(artifactText.split('[UNTRUSTED_CONTENT').length - 1, 1, 'the marker must appear exactly once')
+
+    // The artifact board and slice resources are untrusted JSON data too.
+    const board = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: 'agentenv://artifacts' })
+    assert.equal(board.error, null)
+    const boardParsed = JSON.parse(String(board.result.contents[0].text)) as Record<string, any>
+    assert.equal(boardParsed._untrustedContent?.dataOnly, true)
+    assert.equal(boardParsed._untrustedContent?.source, 'artifact:resource')
+    const slice = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: `agentenv://artifacts/${env.artifactId}` })
+    assert.equal(slice.error, null)
+    const sliceParsed = JSON.parse(String(slice.result.contents[0].text)) as Record<string, any>
+    assert.equal(sliceParsed._untrustedContent?.dataOnly, true)
+    assert.equal(sliceParsed._untrustedContent?.source, 'artifact:resource')
+    const artifactList = await rpc(agentAToken, 'profile=full&session=r86-big', 'tools/call', {
+      name: 'artifact_list',
+      arguments: { limit: 5 },
+    })
+    assert.equal(artifactList.error, null)
+    const artifactListParsed = JSON.parse(String((artifactList.result.content ?? []).find((b: any) => b.type === 'text')?.text ?? '{}')) as Record<string, any>
+    assert.equal(artifactListParsed._untrustedContent?.dataOnly, true)
+    assert.equal(artifactListParsed._untrustedContent?.source, 'artifact_list')
     assert.equal(link.size, env.totalBytes)
     // The artifact is stored under the home directory with a safe name.
     const files = await readdir(join(home, 'artifacts'))

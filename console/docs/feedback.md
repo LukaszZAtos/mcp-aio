@@ -93,7 +93,11 @@ for reading and the `submit_feedback` tool on `/mcp` for writing.
 
 Reports are stored in `$AGENT_ENV_HOME/feedback.jsonl`, one JSON object per
 line, with fields `id`, `ts`, `type`, `message`, `tool`, `intent`, `runId`,
-`agent` and `sessionId`. The write path:
+`agent`, `sessionId`, `reviewStatus` (`new`, `reviewed` or `quarantined`;
+`new` is the default for legacy lines) and `suspicious` (set by the shared
+injection/hidden-character detector; legacy lines are classified on read).
+A reviewed or quarantined entry also carries `reviewedAt` and optional
+`reviewedBy`. The write path:
 
 - appends under the per-file lock and writes through a temporary file with an
   atomic rename, so concurrent reports and a crash cannot leave a half line;
@@ -122,7 +126,14 @@ The message, tool name, intent and runId are stored as data and never executed,
 evaluated or interpreted as instructions. Nothing in the report changes tool
 descriptions, grants permissions, changes ranking weights or triggers an
 automation. Entries are readable only through the console API by a token with
-`traces:read`, and secret redaction runs before the write.
+`traces:read`, and secret redaction runs before the write. R110 adds review
+state: an entry with `reviewStatus` `new` or `quarantined` is returned by
+`GET /api/feedback` only as untrusted data, passed through the shared boundary
+(sanitised fields plus `_untrustedContent` with source `feedback:<id>` and a
+hash of the stored message); `reviewed` entries return after the operator's
+review decision without that marker, while the `suspicious` flag stays
+visible. Quarantine changes no ranking weight, approval or consent, and the
+panel view is unchanged in this round.
 
 ## Reading reports
 
@@ -136,6 +147,12 @@ audit view). Query parameters:
 | `range` | `hour`, `day`, `week`, `month`, `all` (default) or a custom range with `from` and `to` (ISO dates or epoch ms) |
 | `limit` | 1-200, default 50 |
 | `cursor` | opaque base64url cursor from `nextCursor`, same shape as the audit API |
+
+`POST /api/feedback/:id/review` requires the `traces:write` scope and takes
+`{ "status": "new" | "reviewed" | "quarantined" }` (also accepted as
+`reviewStatus`) plus optional `reviewedBy`; it writes only the review fields
+under the same file lock and returns `{ ok: true, item }` (400 for an invalid
+status, 404 for an unknown id).
 
 Response fields: `ok`, `generatedAt`, `items` (newest first), `total`,
 `limit`, `nextCursor`, `range`, `filters`, `counts: { byType, byTool }` and

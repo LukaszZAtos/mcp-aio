@@ -57,7 +57,15 @@ import { withLock } from './agent-env-mcp-server/src/lib/lock.js'
 import { redactMessage, redactText, redactTextKeepingFreshToken } from './agent-env-mcp-server/src/lib/redact.js'
 import { auditCsv, buildAudit, parseAuditQuery } from './audit.js'
 import { parseFeedbackQuery } from './src/server/feedback-query.js'
-import { FEEDBACK_MAX_MESSAGE_CHARS, FEEDBACK_MAX_PER_HOUR, FEEDBACK_TYPES } from './agent-env-mcp-server/src/store/feedback.js'
+import {
+  FEEDBACK_MAX_MESSAGE_CHARS,
+  FEEDBACK_MAX_PER_HOUR,
+  FEEDBACK_REVIEW_STATUSES,
+  FEEDBACK_TYPES,
+  type FeedbackEntry,
+  type FeedbackReviewStatus,
+} from './agent-env-mcp-server/src/store/feedback.js'
+import { markUntrustedObject } from './agent-env-mcp-server/src/lib/untrusted.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
@@ -304,6 +312,17 @@ function startupDiag(label: string): void {
 async function createMcpClient(options: ConstructorParameters<typeof import('@modelcontextprotocol/client').Client>[0]): Promise<Client> {
   const { Client } = await import('@modelcontextprotocol/client')
   return new Client(options)
+}
+
+/** R110: every untrusted feedback read view goes through the shared content boundary. */
+function markFeedbackEntryForRead(entry: FeedbackEntry): FeedbackEntry & { _untrustedContent?: Record<string, unknown> } {
+  return markUntrustedObject(entry as unknown as Record<string, unknown>, {
+    surface: 'feedback',
+    identifier: `feedback:${entry.id}`,
+    reviewed: entry.reviewStatus === 'reviewed',
+    suspicious: entry.suspicious,
+    hashSource: entry.message,
+  }) as unknown as FeedbackEntry & { _untrustedContent?: Record<string, unknown> }
 }
 
 export async function createMcpAioApp(
@@ -4422,14 +4441,43 @@ export async function createMcpAioApp(
         return
       }
       const page = await stores.feedback.query({ ...parsed.query, cursor: parsed.cursor })
+      const items = page.items.map((entry) =>
+        markFeedbackEntryForRead(entry),
+      )
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: new Date().toISOString(),
         ...page,
+        items,
         range: { preset: parsed.query.range ?? 'all', ...page.range },
         limit: parsed.query.limit ?? 50,
         filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
       })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R110: operator review/quarantine transition for one feedback entry.
+  app.post('/api/feedback/:id/review', requireScope('traces:write'), async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>
+      const requested = body.status ?? body.reviewStatus
+      if (typeof requested !== 'string' || !(FEEDBACK_REVIEW_STATUSES as readonly string[]).includes(requested)) {
+        sendRedactedJson(res, 400, { ok: false, error: 'Invalid feedback review status (expected new, reviewed or quarantined).' })
+        return
+      }
+      const caller = (req as Request & { caller?: { tokenId?: string; label?: string; name?: string } }).caller
+      const reviewedBy =
+        typeof body.reviewedBy === 'string' && body.reviewedBy.trim()
+          ? body.reviewedBy.trim()
+          : caller?.tokenId ?? caller?.label ?? caller?.name ?? 'operator'
+      const updated = await stores.feedback.setReviewStatus(req.params.id, requested as FeedbackReviewStatus, { reviewedBy })
+      if (!updated) {
+        sendRedactedJson(res, 404, { ok: false, error: 'Feedback entry not found.' })
+        return
+      }
+      sendRedactedJson(res, 200, { ok: true, item: markFeedbackEntryForRead(updated) })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }

@@ -1058,6 +1058,23 @@ Dzięki temu dwa wyniki tego samego źródła można porównać po `hash`, a cza
 pobrania pokazuje, kiedy dane przyszły. Pola istniejące zachowują swoje nazwy i
 znaczenie; nowe są tylko dodawane.
 
+R110 rozszerza tę samą granicę na `resources/read`, artefakty i odczyt
+feedbacku, jednym helperem w `console/agent-env-mcp-server/src/lib/untrusted.ts`.
+Zasoby repozytoryjne (`agentenv://manual`, `agentenv://playbooks`,
+`agentenv://playbooks/<id>` i promowane `skill://mcp-aio/...`) zostają bez
+zmian; pamięć, RAG, artefakty i nieznany URI są domyślnie niezaufane i dostają
+ten sam marker oraz hash (`_untrustedContent` w JSON, linia
+`[UNTRUSTED_CONTENT source=...]` z `contentHash` w tekście, źródło
+`resource:*`/`artifact:resource`). `artifact_list` jest w zestawie narzędzi z
+treścią zewnętrzną, więc metadane i treść artefaktów są oznaczone na każdej
+ścieżce. Feedback ma w `feedback.jsonl` pola `reviewStatus`
+(`new`/`reviewed`/`quarantined`) i `suspicious`; odczyt przez
+`GET /api/feedback` zwraca je, a wpis bez przeglądu lub w kwarantannie
+przechodzi przez granicę (źródło `feedback:<id>`), podczas gdy `reviewed`
+wraca bez markera. `POST /api/feedback/:id/review` (`traces:write`) zmienia
+status; kwarantanna nie wpływa na ranking ani zgody i nie zmienia widoku
+panelu. Szczegóły i decyzja o surowej treści MCP: [untrusted-content.md](untrusted-content.md).
+
 ## Obserwowalność
 
 Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`tool`, `status`,

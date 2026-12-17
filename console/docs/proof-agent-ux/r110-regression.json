@@ -1,0 +1,79 @@
+{
+  "round": "R110",
+  "date": "2026-12-17",
+  "base": "1ad3977",
+  "version": "0.1.72",
+  "tools": 378,
+  "groups": 52,
+  "suites": 88,
+  "profiles": 7,
+  "gates": {
+    "consoleTsc": "pass",
+    "rootTypecheck": "pass",
+    "verifyDocs": "pass",
+    "checkFacts": "pass",
+    "i18nGate": "pass",
+    "npmTest": "pass",
+    "securityScan": "run after final rebase; fresh dependency-scan.md committed"
+  },
+  "eval": {
+    "exit": 0,
+    "scenarios": 20,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "discoveryGatewayTop1": 0.917,
+    "discoveryGatewayTop3": 1,
+    "discoveryGatewayMrr": 0.951,
+    "invocations": "38/42",
+    "avgTokens": 2494,
+    "fullAvgTokens": 133147,
+    "ratio": 53.38,
+    "thresholdPass": true
+  },
+  "control": {
+    "exit": 0,
+    "sets": [
+      { "id": "control1", "queries": 80, "top1": 0.95, "top3": 0.988, "mrr": 0.967, "noTool": "12/12" },
+      { "id": "control2", "queries": 60, "top1": 0.917, "top3": 1, "mrr": 0.953, "noTool": "12/12" },
+      { "id": "control3", "queries": 40, "top1": 0.975, "top3": 1, "mrr": 0.983, "noTool": "6/6" },
+      { "id": "control4", "queries": 60, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+      { "id": "control5", "queries": 63, "top1": 1, "top3": 1, "mrr": 1, "noTool": "5/5" },
+      { "id": "control6", "queries": 60, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+      { "id": "control7", "queries": 60, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+      { "id": "control8", "queries": 60, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+      { "id": "control9", "queries": 60, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+      { "id": "control10", "queries": 70, "top1": 1, "top3": 1, "mrr": 1, "noTool": "10/10" },
+      { "id": "control11", "queries": 70, "top1": 1, "top3": 1, "mrr": 1, "noTool": "10/10" },
+      { "id": "control12", "queries": 72, "top1": 1, "top3": 1, "mrr": 1, "noTool": "12/12" }
+    ],
+    "combined": { "queries": 755, "top1": 0.987, "top3": 0.999, "mrr": 0.992, "noTool": "97/97" }
+  },
+  "hard": {
+    "exit": 0,
+    "base": { "queries": 66, "top1": 0.939, "top3": 1, "mrr": 0.965, "noTool": "6/6" },
+    "x1": { "tools": 378, "top1": 0.939, "top3": 1, "mrr": 0.965, "noTool": "6/6" },
+    "x3": { "tools": 1134, "top1": 0.939, "top3": 0.97, "mrr": 0.958, "noTool": "6/6" },
+    "x5": { "tools": 1890, "top1": 0.939, "top3": 0.97, "mrr": 0.961, "noTool": "6/6" }
+  },
+  "scale": {
+    "exit": 0,
+    "scenarios": {
+      "x1": { "tools": 378, "top1": 1, "top3": 1, "mrr": 1 },
+      "x3": { "tools": 1134, "top1": 1, "top3": 1, "mrr": 1 },
+      "x5": { "tools": 1890, "top1": 1, "top3": 1, "mrr": 1 }
+    },
+    "benchmark": {
+      "x1": { "tools": 378, "top1": 0.85, "top3": 0.95, "mrr": 0.892 },
+      "x3": { "tools": 1134, "top1": 0.867, "top3": 0.933, "mrr": 0.902 },
+      "x5": { "tools": 1890, "top1": 0.867, "top3": 0.933, "mrr": 0.903 }
+    }
+  },
+  "probes": {
+    "r68": { "exit": 0, "queries": 28, "top1": 1, "top3": 1, "mrr": 1, "noTool": "0/0" },
+    "r80": { "exit": 0, "queries": 24, "top1": 1, "top3": 1, "mrr": 1, "noTool": "6/6" },
+    "r88": { "exit": 0, "queries": 24, "top1": 1, "top3": 1, "mrr": 1, "noTool": "0/0" },
+    "r91": { "exit": 0, "queries": 24, "top1": 1, "top3": 1, "mrr": 1, "noTool": "2/2" },
+    "r106": { "exit": 0, "queries": 24, "top1": 1, "top3": 1, "mrr": 1, "noTool": "24/24" }
+  }
+}

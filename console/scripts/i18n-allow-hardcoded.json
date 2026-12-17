@@ -523,6 +523,14 @@
     {
       "text": "from must not be after to",
       "reason": "API validation error for GET /api/feedback query parsing; JSON error, not UI copy"
+    },
+    {
+      "text": "Invalid feedback review status (expected new, reviewed or quarantined).",
+      "reason": "API validation error for POST /api/feedback/:id/review; JSON error, not UI copy"
+    },
+    {
+      "text": "Feedback entry not found.",
+      "reason": "API 404 error for POST /api/feedback/:id/review; JSON error, not UI copy"
     }
   ],
   "paths": [

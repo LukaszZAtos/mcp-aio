@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
+import { detectUntrustedSignals } from '../lib/untrusted.js'
 
 export const FEEDBACK_TYPES = [
   'missing_capability',
@@ -36,6 +37,9 @@ export const FEEDBACK_MAX_BYTES = 1_048_576
 export const FEEDBACK_MAX_PER_HOUR = 20
 export const FEEDBACK_MAX_ENTRIES = 5_000
 
+export const FEEDBACK_REVIEW_STATUSES = ['new', 'reviewed', 'quarantined'] as const
+export type FeedbackReviewStatus = (typeof FEEDBACK_REVIEW_STATUSES)[number]
+
 export interface FeedbackEntry {
   id: string
   ts: string
@@ -46,6 +50,12 @@ export interface FeedbackEntry {
   runId?: string
   agent: string
   sessionId: string
+  /** R110: unreviewed and quarantined reports are untrusted data, never instructions. */
+  reviewStatus: FeedbackReviewStatus
+  /** R110: true when the submitted text carries prompt-injection or hidden-character signals. */
+  suspicious: boolean
+  reviewedAt?: string
+  reviewedBy?: string
 }
 
 export interface FeedbackSubmitInput {
@@ -114,6 +124,14 @@ function isFeedbackType(value: unknown): value is FeedbackType {
   return typeof value === 'string' && (FEEDBACK_TYPES as readonly string[]).includes(value)
 }
 
+function isFeedbackReviewStatus(value: unknown): value is FeedbackReviewStatus {
+  return typeof value === 'string' && (FEEDBACK_REVIEW_STATUSES as readonly string[]).includes(value)
+}
+
+function inspectFeedbackSignals(message: string, intent?: string, tool?: string): boolean {
+  return detectUntrustedSignals([message, intent ?? '', tool ?? ''].join('\n')).suspicious
+}
+
 function parseEntries(raw: string): FeedbackEntry[] {
   const entries: FeedbackEntry[] = []
   for (const line of raw.split('\n')) {
@@ -136,10 +154,21 @@ function parseEntries(raw: string): FeedbackEntry[] {
         message: parsed.message,
         agent: typeof parsed.agent === 'string' ? parsed.agent : 'unknown',
         sessionId: typeof parsed.sessionId === 'string' ? parsed.sessionId : 'unknown',
+        reviewStatus: isFeedbackReviewStatus(parsed.reviewStatus) ? parsed.reviewStatus : 'new',
+        suspicious:
+          typeof parsed.suspicious === 'boolean'
+            ? parsed.suspicious
+            : inspectFeedbackSignals(
+                parsed.message,
+                typeof parsed.intent === 'string' ? parsed.intent : undefined,
+                typeof parsed.tool === 'string' ? parsed.tool : undefined,
+              ),
       }
       if (typeof parsed.tool === 'string' && parsed.tool) entry.tool = parsed.tool
       if (typeof parsed.intent === 'string' && parsed.intent) entry.intent = parsed.intent
       if (typeof parsed.runId === 'string' && parsed.runId) entry.runId = parsed.runId
+      if (typeof parsed.reviewedAt === 'string' && parsed.reviewedAt) entry.reviewedAt = parsed.reviewedAt
+      if (typeof parsed.reviewedBy === 'string' && parsed.reviewedBy) entry.reviewedBy = parsed.reviewedBy
       entries.push(entry)
     } catch {
       // A damaged line is skipped so one bad write never hides the other reports.
@@ -218,16 +247,21 @@ export class FeedbackStore {
         const oldest = recent.map((entry) => Date.parse(entry.ts)).filter(Number.isFinite).sort((a, b) => a - b)[0] ?? now
         throw new FeedbackRateLimitError(this.maxPerHour, (oldest + 3_600_000 - now) / 1000)
       }
+      const safeMessage = redactText(input.message, extraSecrets).slice(0, FEEDBACK_MAX_MESSAGE_CHARS)
+      const safeIntent = input.intent ? redactText(input.intent, extraSecrets).slice(0, 500) : undefined
+      const safeTool = input.tool ? redactText(input.tool, extraSecrets).slice(0, 128) : undefined
       const entry: FeedbackEntry = {
         id: `fb_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`,
         ts: new Date(now).toISOString(),
         type: input.type,
-        message: redactText(input.message, extraSecrets).slice(0, FEEDBACK_MAX_MESSAGE_CHARS),
+        message: safeMessage,
         agent: safeAgent,
         sessionId: redactText(input.sessionId || 'unknown', extraSecrets).slice(0, 160) || 'unknown',
+        reviewStatus: 'new',
+        suspicious: inspectFeedbackSignals(safeMessage, safeIntent, safeTool),
       }
-      if (input.tool) entry.tool = redactText(input.tool, extraSecrets).slice(0, 128)
-      if (input.intent) entry.intent = redactText(input.intent, extraSecrets).slice(0, 500)
+      if (safeTool) entry.tool = safeTool
+      if (safeIntent) entry.intent = safeIntent
       if (input.runId) entry.runId = redactText(input.runId, extraSecrets).slice(0, 160)
       entries.push(entry)
       while (
@@ -249,6 +283,33 @@ export class FeedbackStore {
 
   async list(): Promise<FeedbackEntry[]> {
     return this.readEntries()
+  }
+
+  /** R110: review/quarantine transition; only the status fields change, never ranking or approvals. */
+  async setReviewStatus(
+    id: string,
+    reviewStatus: FeedbackReviewStatus,
+    options?: { reviewedBy?: string; now?: number },
+  ): Promise<FeedbackEntry | null> {
+    if (!isFeedbackReviewStatus(reviewStatus)) {
+      throw new Error(`Invalid feedback review status: ${String(reviewStatus)}`)
+    }
+    await this.init()
+    return withLock(this.lockDir, 'feedback', async () => {
+      const entries = await this.readEntries()
+      const entry = entries.find((candidate) => candidate.id === id)
+      if (!entry) return null
+      entry.reviewStatus = reviewStatus
+      if (options?.reviewedBy) entry.reviewedBy = redactText(options.reviewedBy, []).slice(0, 120)
+      if (reviewStatus === 'new') {
+        delete entry.reviewedAt
+        delete entry.reviewedBy
+      } else {
+        entry.reviewedAt = new Date(options?.now ?? Date.now()).toISOString()
+      }
+      await writeFileAtomic(this.filePath, serializeEntries(entries))
+      return entry
+    })
   }
 
   async query(options: FeedbackQuery = {}): Promise<FeedbackPage> {

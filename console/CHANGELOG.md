@@ -83,6 +83,54 @@ became one request per signal. Docs updated: operator runbook section 34
 (Obserwowalność), README env table and this entry. Version stays 0.1.72; tools
 (378/52) and ranking are unchanged. Fresh `dependency-scan.md` from
 `security:scan` is included.
+### Unified untrusted-content boundary and prompt-injection corpus (R110)
+
+Extended `console/agent-env-mcp-server/src/lib/untrusted.ts` into the single R110
+boundary for tool results, `resources/read`, artifacts and feedback read views;
+no sanitisation or marker logic is duplicated. Trust is an allowlist:
+`agentenv://manual`, `agentenv://playbooks`, `agentenv://playbooks/<id>` and
+promoted `skill://mcp-aio/...` skills stay byte-for-byte unchanged; memory, RAG,
+artifacts and any unknown/future resource URI default to untrusted, with a test
+that catches an unclassified new source. Untrusted resources pass through the
+same sanitiser (hidden characters, injection phrases, fake tool headers, JSON
+role/tool_calls values, wrapper-closing/spoofing attempts) and receive the same
+marker shape: `_untrustedContent` on JSON objects or a `[UNTRUSTED_CONTENT
+source=...]` trailer with `contentHash` and `hashAlgorithm=sha256` on plain
+text, plus `dataOnly`, `source`, `notice`, `hash`, `contentHash`, `fetchedAt`.
+`resources/read` on memory, RAG and artifact board/slice/full content now
+returns marked, sanitised data; trusted repository content is unchanged.
+`artifact_list` joined the external-content tool set, so artifact metadata and
+content are marked on every path; owner checks, TTL, size limits, secret
+redaction and raw artifact `sha256` in `_meta` stay. The documented MCP decision:
+the protocol has no enforced trust channel for resource content, so the server
+applies the boundary before sending and the marker is advisory, not
+cryptographic.
+
+Feedback entries in `feedback.jsonl` now carry `reviewStatus`
+(`new`/`reviewed`/`quarantined`) and a `suspicious` flag set by the shared
+injection/hidden-character detector; legacy lines default to `new` and are
+classified on read. `GET /api/feedback` returns both fields and marks every
+non-reviewed entry through the shared boundary (sanitised fields plus
+`_untrustedContent` with source `feedback:<id>` and a hash of the stored
+message); `quarantined` stays untrusted, `reviewed` returns without the marker,
+and `suspicious` remains visible. New `POST /api/feedback/:id/review`
+(`traces:write`) transitions `new`/`reviewed`/`quarantined` with
+`reviewedBy`/`reviewedAt` under the existing file lock; R78 limits (4,000-char
+message, 1 MiB/5,000-entry file bounds, 20/hour, secret redaction) are
+unchanged. Quarantine changes no ranking, approval or consent, and the panel
+view is unchanged.
+
+Added the frozen prompt-injection regression corpus in existing test files
+(no new suite): instructions in file content, "ignore previous instructions"
+with hidden characters, fake tool headers, JSON `role`/`tool_calls`, feedback
+report text, artifact name/content resources, wrapper-closing/spoofing attempts,
+marker parity across surfaces, trusted-resource remains and default-deny
+classification of an unknown URI; no id- or query-text-specific rules. Docs:
+new `docs/untrusted-content.md`, updated `README.md`, `docs/agent-ux.md`,
+`docs/feedback.md` and `docs/large-results.md`. Version stays 0.1.72; tools
+stay 378 in 52 groups; no ranking or existing behaviour change. Regression
+report and fresh security scan are in `docs/proof-agent-ux/r110-regression.md`
+and `docs/proof-security/dependency-scan.md`.
 
 ### R106 collision probes for feedback reads, events/webhooks and discovery surfaces
 

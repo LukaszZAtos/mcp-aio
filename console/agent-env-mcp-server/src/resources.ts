@@ -2,6 +2,7 @@ import { ResourceTemplate } from '@modelcontextprotocol/server'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
+import { markUntrustedResourceResult } from './lib/untrusted.js'
 import { MANUAL } from './manual.js'
 import { PLAYBOOKS, playbookById, playbookMarkdown, playbooksIndex } from './lib/playbooks.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
@@ -50,7 +51,46 @@ export function registerResources(
     artifactAccess?: { ownerId?: string | null; operator?: boolean }
   },
 ): void {
-  server.registerResource(
+  type ResourceMetadataLike = {
+    title?: string
+    description?: string
+    mimeType?: string
+    [key: string]: unknown
+  }
+  type ResourceReadResult = { contents: Array<Record<string, unknown>> }
+  type ResourceHandler = (...args: never[]) => Promise<ResourceReadResult>
+
+  function registerResource(name: string, uri: string, metadata: ResourceMetadataLike, handler: (uri: URL) => Promise<ResourceReadResult>): void
+  function registerResource(
+    name: string,
+    template: ResourceTemplate,
+    metadata: ResourceMetadataLike,
+    handler: (uri: URL, variables: Record<string, string | string[]>) => Promise<ResourceReadResult>,
+  ): void
+  function registerResource(
+    name: string,
+    target: string | ResourceTemplate,
+    metadata: ResourceMetadataLike,
+    handler: ResourceHandler,
+  ): void {
+    const wrapped = async (uri: URL, variables?: Record<string, string | string[]>, extra?: unknown): Promise<ResourceReadResult> => {
+      const result = await (handler as unknown as (uri: URL, variables?: Record<string, string | string[]>, extra?: unknown) => Promise<ResourceReadResult>)(
+        uri,
+        variables,
+        extra,
+      )
+      return markUntrustedResourceResult(uri.href, result)
+    }
+    const register = server.registerResource as unknown as (
+      name: string,
+      target: string | ResourceTemplate,
+      metadata: ResourceMetadataLike,
+      handler: typeof wrapped,
+    ) => void
+    register.call(server, name, target, metadata, wrapped)
+  }
+
+  registerResource(
     'manual',
     'agentenv://manual',
     {
@@ -61,7 +101,7 @@ export function registerResources(
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MANUAL }] }),
   )
 
-  server.registerResource(
+  registerResource(
     'playbooks-index',
     'agentenv://playbooks',
     {
@@ -75,7 +115,7 @@ export function registerResources(
     }),
   )
 
-  server.registerResource(
+  registerResource(
     'playbook',
     new ResourceTemplate('agentenv://playbooks/{id}', {
       list: async () => ({
@@ -112,7 +152,7 @@ export function registerResources(
     },
   )
 
-  server.registerResource(
+  registerResource(
     'memory-note',
     new ResourceTemplate('agentenv://memory/{key}', {
       list: async () => {
@@ -150,7 +190,7 @@ export function registerResources(
     },
   )
 
-  server.registerResource(
+  registerResource(
     'skill',
     new ResourceTemplate('agentenv://skills/{name}', {
       list: async () => {
@@ -202,7 +242,7 @@ export function registerResources(
 
   if (extra?.rag) {
     const rag = extra.rag
-    server.registerResource(
+    registerResource(
       'rag-collections',
       'agentenv://rag/collections',
       {
@@ -219,7 +259,7 @@ export function registerResources(
 
   if (extra?.workflows) {
     const workflows = extra.workflows
-    server.registerResource(
+    registerResource(
       'workflows-catalog',
       'agentenv://workflows',
       {
@@ -236,7 +276,7 @@ export function registerResources(
 
   if (extra?.inference) {
     const inference = extra.inference
-    server.registerResource(
+    registerResource(
       'ai-providers',
       'agentenv://providers',
       {
@@ -253,7 +293,7 @@ export function registerResources(
 
   if (extra?.prompts) {
     const prompts = extra.prompts
-    server.registerResource(
+    registerResource(
       'prompt-template',
       new ResourceTemplate('agentenv://prompts/{slug}', {
         list: async () => {
@@ -294,7 +334,7 @@ export function registerResources(
 
   if (extra?.tasks) {
     const tasks = extra.tasks
-    server.registerResource(
+    registerResource(
       'tasks-board',
       'agentenv://tasks',
       {
@@ -313,7 +353,7 @@ export function registerResources(
 
   if (extra?.handovers) {
     const handovers = extra.handovers
-    server.registerResource(
+    registerResource(
       'handover-note',
       new ResourceTemplate('agentenv://handovers/{id}', {
         list: async () => {
@@ -354,7 +394,7 @@ export function registerResources(
 
   if (extra?.orchestrator) {
     const orchestrator = extra.orchestrator
-    server.registerResource(
+    registerResource(
       'orchestrator-projects',
       'agentenv://orchestrator/projects',
       {
@@ -379,7 +419,7 @@ export function registerResources(
 
   if (extra?.policies) {
     const policies = extra.policies
-    server.registerResource(
+    registerResource(
       'governance-policies',
       'agentenv://governance/policies',
       {
@@ -423,7 +463,7 @@ export function registerResources(
 
   if (extra?.goals) {
     const goals = extra.goals
-    server.registerResource(
+    registerResource(
       'goals-board',
       'agentenv://goals',
       {
@@ -447,7 +487,7 @@ export function registerResources(
         tasks: extra.tasks,
         evals: extra.evals,
       }
-      server.registerResource(
+      registerResource(
         'goal-brief',
         new ResourceTemplate('agentenv://goals/{id}', {
           list: async () => {
@@ -491,7 +531,7 @@ export function registerResources(
     const tasks = extra.tasks
     const handovers = extra.handovers
     const orchestrator = extra.orchestrator
-    server.registerResource(
+    registerResource(
       'resume',
       'agentenv://resume',
       {
@@ -632,7 +672,7 @@ export function registerResources(
       ownerId: extra?.artifactAccess?.ownerId ?? null,
       operator: extra?.artifactAccess?.operator === true,
     })
-    server.registerResource(
+    registerResource(
       'artifacts-board',
       'agentenv://artifacts',
       {
@@ -668,7 +708,7 @@ export function registerResources(
       },
     )
 
-    server.registerResource(
+    registerResource(
       'artifact-content',
       new ResourceTemplate('agentenv://artifacts/{id}', {
         list: async () => {
@@ -713,7 +753,7 @@ export function registerResources(
       ownerId: extra?.artifactAccess?.ownerId ?? null,
       operator: extra?.artifactAccess?.operator === true,
     })
-    server.registerResource(
+    registerResource(
       'artifact-content-full',
       new ResourceTemplate('agentenv://artifacts/{id}/content', {
         list: async () => {
@@ -762,7 +802,7 @@ export function registerResources(
     )
   }
 
-  server.registerResource(
+  registerResource(
     'mcp-profiles',
     'agentenv://profiles',
     {

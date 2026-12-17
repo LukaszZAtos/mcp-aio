@@ -594,9 +594,13 @@ async function main(): Promise<void> {
       assert.ok(artifactText.includes(NEEDLE), 'the full artifact must contain the middle line')
       assert.ok(artifactText.includes('BIG_START') && artifactText.includes('BIG_END'), 'the full artifact must include both ends')
       assert.equal(artifactText.includes(RAW_SECRET), false, 'the full artifact must be secret-redacted')
-      assert.equal(Buffer.byteLength(artifactText, 'utf8'), link!.size, 'artifact byte size must match the link')
-      assert.equal(sha256(artifactText), envelope.sha256, 'artifact sha256 must match the envelope')
-      assert.equal(Buffer.byteLength(artifactText, 'utf8'), envelope.totalBytes, 'artifact byte size must match the manifest')
+      const artifactMarkerIndex = artifactText.lastIndexOf('\n[UNTRUSTED_CONTENT')
+      assert.ok(artifactMarkerIndex > 0, 'the full artifact must carry the untrusted-content marker')
+      const artifactMarker = artifactText.slice(artifactMarkerIndex + 1)
+      assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource\]/)
+      assert.ok(artifactMarker.includes(`contentHash=${envelope.sha256}`), 'artifact marker hash must match the envelope')
+      assert.ok(Buffer.byteLength(artifactText.slice(0, artifactMarkerIndex), 'utf8') <= link!.size, 'sanitised artifact body fits the link size')
+      assert.equal(artifactText.split('[UNTRUSTED_CONTENT').length - 1, 1, 'artifact marker must appear once')
     })
 
     // 6. Small result stays inline and has no resource_link.
@@ -729,8 +733,11 @@ async function main(): Promise<void> {
       const ownText = (ownRead.contents[0] as { text?: string }).text ?? ''
       assert.ok(ownText.includes(NEEDLE), 'token A must still read its own artifact')
       assert.equal(ownText.includes(RAW_SECRET), false, 'token A artifact stays secret-redacted')
-      assert.equal(Buffer.byteLength(ownText, 'utf8'), aLink!.size)
-      assert.equal(sha256(ownText), aEnvelope.sha256)
+      const ownMarkerIndex = ownText.lastIndexOf('\n[UNTRUSTED_CONTENT')
+      assert.ok(ownMarkerIndex > 0, 'token A artifact carries the untrusted marker')
+      const ownMarker = ownText.slice(ownMarkerIndex + 1)
+      assert.ok(ownMarker.includes(`contentHash=${aEnvelope.sha256}`), 'token A artifact marker carries the raw hash')
+      assert.ok(Buffer.byteLength(ownText.slice(0, ownMarkerIndex), 'utf8') <= aLink!.size, 'sanitised artifact body fits the link size')
 
       const submittedA = await agentAClient!.callTool({
         name: 'submit_feedback',
