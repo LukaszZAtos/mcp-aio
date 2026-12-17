@@ -1464,6 +1464,16 @@ export async function createMcpAioApp(
       const rawMaxOutput = typeof req.query.maxOutputChars === 'string' ? Number.parseInt(req.query.maxOutputChars, 10) : NaN
       const maxInlineOutputChars =
         Number.isFinite(rawMaxOutput) && rawMaxOutput >= 1_000 && rawMaxOutput <= 200_000 ? rawMaxOutput : null
+      const rawLargeResults = typeof req.query.largeResults === 'string' ? req.query.largeResults.trim().toLowerCase() : ''
+      const largeResultsMode: 'artifact' | 'complete' =
+        rawLargeResults === 'complete'
+          ? 'complete'
+          : rawLargeResults === 'artifact'
+            ? 'artifact'
+            : process.env.AGENT_ENV_LARGE_RESULTS_MODE?.trim().toLowerCase() === 'complete'
+              ? 'complete'
+              : 'artifact'
+      const artifactOperator = caller.role === 'admin'
 
       const requestLogLevel =
         rawRequestMeta && typeof rawRequestMeta === 'object' && typeof rawRequestMeta['io.modelcontextprotocol/logLevel'] === 'string'
@@ -1517,6 +1527,8 @@ export async function createMcpAioApp(
         agent: agentLabel,
         runId: null as string | null,
         maxInlineOutputChars,
+        largeResultsMode,
+        artifactOperator,
         idempotencyKey,
         callerId: resilienceCallerId,
         ...(cancelSignal ? { cancelSignal } : {}),
@@ -1531,6 +1543,8 @@ export async function createMcpAioApp(
           excludedTools: enforcedProfile.excludedTools,
           dispatchableGroups: enforcedProfile.dispatchCeilingGroups,
           maxInlineOutputChars,
+          largeResultsMode,
+          artifactOperator,
           enforcePolicyGates: true,
           // Roadmap P4: the confirmation state names the profile and the
           // token, so an approval for one caller never authorizes another.

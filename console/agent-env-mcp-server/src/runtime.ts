@@ -23,7 +23,7 @@ import {
   withHeaderDeclarations,
 } from './lib/tool-metadata.js'
 import { MESSAGES } from './lib/messages.js'
-import { attachStructuredContent, fail, failCode, type ToolTextResult } from './lib/result.js'
+import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextResult } from './lib/result.js'
 import { nearestFieldName } from './lib/tool-name-match.js'
 import { usageQueryClass } from './tools/tool-search.js'
 import { otelConfigFrom } from './lib/otel.js'
@@ -265,6 +265,8 @@ export interface McpRequestState {
   agent: string
   runId?: string | null
   maxInlineOutputChars?: number | null
+  largeResultsMode?: 'artifact' | 'complete' | null
+  artifactOperator?: boolean
   idempotencyKey?: string | null
   callerId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
@@ -278,6 +280,8 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'agent',
   'runId',
   'maxInlineOutputChars',
+  'largeResultsMode',
+  'artifactOperator',
   'idempotencyKey',
   'callerId',
   'onApprovalRequired',
@@ -940,7 +944,12 @@ export async function createUnifiedStores(
   const interactionLogs = new InteractionLogStore(cfg.interactionLogsFile ?? join(cfg.home, 'interaction-logs.json'))
   const dojoScheduler = new DojoScheduleStore(cfg.dojoSchedulesFile ?? join(cfg.home, 'dojo-schedules.json'))
   const goals = new GoalStore(cfg.goalsFile ?? join(cfg.home, 'goals.json'))
-  const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'))
+  const artifacts = new ArtifactSpillStore(cfg.artifactsDir ?? join(cfg.home, 'artifacts'), {
+    ttlMs: cfg.artifactTtlMs,
+    maxArtifactBytes: cfg.artifactMaxBytes,
+    maxTotalBytes: cfg.artifactMaxStoreBytes,
+    maxEntries: cfg.artifactMaxEntries,
+  })
   const contextGuard = new ContextGuardService(cfg.guardConfigFile ?? join(cfg.home, 'context-guard.json'), artifacts, {
     maxSessions: cfg.contextGuardMaxSessions,
     maxFailuresPerSession: cfg.contextGuardMaxFailures,
@@ -1462,6 +1471,8 @@ function installPolicyGuardAndFilter(
     dispatchableGroups?: string[]
     enableHiddenDispatch?: boolean
     maxInlineOutputChars?: number | null
+    largeResultsMode?: 'artifact' | 'complete' | null
+    artifactOperator?: boolean
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     irreversibleGuard?: boolean
     accessMode?: AccessMode
@@ -1926,12 +1937,22 @@ function installPolicyGuardAndFilter(
         if (
           !rawResult ||
           typeof rawResult !== 'object' ||
-          isGatewayMetaTool ||
+          (isGatewayMetaTool && name !== 'code_mode_exec') ||
           (rawResult as { resultType?: string }).resultType === 'input_required'
         ) {
           return rawResult
         }
         const extraSecrets = await stores.secrets.rawValues().catch(() => [])
+        // R86: a tool may declare its own inline byte limit on the result object.
+        const declaredLimit = resultLimitOf(rawResult)
+        const requestLimit =
+          typeof options.maxInlineOutputChars === 'number' && Number.isFinite(options.maxInlineOutputChars)
+            ? options.maxInlineOutputChars
+            : null
+        const effectiveLimit =
+          declaredLimit !== undefined && requestLimit !== null
+            ? Math.min(declaredLimit, requestLimit)
+            : (declaredLimit ?? requestLimit)
         // R5 part 2: third-party content is sanitised and marked as data
         // before it is cached or spilled, and the marker survives both.
         const structuredRaw = attachStructuredContent(rawResult)
@@ -1944,7 +1965,10 @@ function installPolicyGuardAndFilter(
           readOnlyHint,
           result: markedRaw,
           extraSecrets,
-          maxInlineOverrideChars: options.maxInlineOutputChars,
+          maxInlineOverrideChars: effectiveLimit,
+          ownerId: options.callerId ?? null,
+          clientSupportsResources: clientSupportsResources(ctx),
+          largeResultMode: options.largeResultsMode === 'complete' ? 'complete' : 'artifact',
         })
         return markUntrustedResult(name, post.result)
       }
@@ -2060,6 +2084,18 @@ function installPolicyGuardAndFilter(
   }
 }
 
+
+/** R86: the client declared the MCP resources capability on this request. */
+function clientSupportsResources(ctx: ServerContext | undefined): boolean {
+  const envelope = ctx?.mcpReq?.envelope as Record<string, unknown> | undefined
+  const capabilities = envelope?.['io.modelcontextprotocol/clientCapabilities']
+  if (capabilities && typeof capabilities === 'object') {
+    const resources = (capabilities as Record<string, unknown>).resources
+    if (resources !== undefined && resources !== null && typeof resources === 'object') return true
+  }
+  return false
+}
+
 export function buildMcpServerInstance(
   stores: UnifiedStores,
   options?: {
@@ -2072,6 +2108,8 @@ export function buildMcpServerInstance(
     excludedTools?: string[]
     dispatchableGroups?: string[]
     maxInlineOutputChars?: number | null
+    largeResultsMode?: 'artifact' | 'complete' | null
+    artifactOperator?: boolean
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     irreversibleGuard?: boolean
     accessMode?: AccessMode
@@ -2301,6 +2339,8 @@ export function buildMcpServerInstance(
       dispatchableGroups: options?.dispatchableGroups,
       enableHiddenDispatch,
       maxInlineOutputChars: options?.maxInlineOutputChars ?? null,
+      largeResultsMode: options?.largeResultsMode ?? null,
+      artifactOperator: options?.artifactOperator ?? false,
       onApprovalRequired: options?.onApprovalRequired,
       handlerRegistry,
       exposedCatalogRegistry,
@@ -2326,7 +2366,7 @@ export function buildMcpServerInstance(
     ctx?: ServerContext,
   ): Promise<{
     isError: boolean
-    content: Array<{ type: 'text'; text: string }>
+    content: Array<{ type: string; text?: string; [key: string]: unknown }>
     text: string
     resultType?: string
     inputRequests?: Record<string, unknown>
@@ -2352,13 +2392,14 @@ export function buildMcpServerInstance(
       structuredContent?: Record<string, unknown>
       _meta?: Record<string, unknown>
     }
-    const content = (raw?.content ?? [])
+    const blocks = (raw?.content ?? []) as Array<{ type: string; text?: string; [key: string]: unknown }>
+    const content = blocks
       .filter((c) => c.type === 'text' && typeof c.text === 'string')
-      .map((c) => ({ type: 'text' as const, text: c.text! }))
+      .map((c) => ({ type: 'text' as const, text: c.text as string }))
     const text = content.map((c) => c.text).join('\n')
     return {
       isError: Boolean(raw?.isError),
-      content,
+      content: blocks.length > 0 ? blocks : content,
       text,
       ...(raw?.resultType ? { resultType: raw.resultType } : {}),
       ...(raw?.inputRequests ? { inputRequests: raw.inputRequests } : {}),
@@ -2415,6 +2456,12 @@ export function buildMcpServerInstance(
     },
     get agent() {
       return mcpRequestStateStorage.getStore()?.agent ?? agent
+    },
+    get ownerId() {
+      return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+    },
+    get artifactOperator() {
+      return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
     },
   }
   registerMemoryTools(server, stores.memory, stores.config, context)
@@ -2814,6 +2861,14 @@ export function buildMcpServerInstance(
     evals: stores.evals,
     artifacts: stores.artifacts,
     contextGuard: stores.contextGuard,
+    artifactAccess: {
+      get ownerId() {
+        return mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+      },
+      get operator() {
+        return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+      },
+    },
   })
   registerPrompts(
     server,

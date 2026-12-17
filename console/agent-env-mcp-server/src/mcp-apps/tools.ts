@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { GitService } from '../git/service.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import { BudgetStore, statusOf, type BudgetScope } from '../store/budgets.js'
 import type { EvalStore } from '../store/evals.js'
 import { ReceiptStore } from '../store/routing.js'
@@ -163,20 +163,23 @@ export function registerMcpAppsTools(server: McpServer, deps: McpAppsToolDeps): 
     },
     async (args) => {
       try {
-        const result = await git.diff({ path: args.path, staged: args.staged === true, maxChars: 24_000 })
+        const result = await git.diff({ path: args.path, staged: args.staged === true, maxChars: 24_000, fullDiff: true })
         const parsed = result.diff ? parseUnifiedDiff(result.diff) : { stats: { files: 0, additions: 0, deletions: 0 }, hunks: [] }
-        return okJson({
-          ok: true,
-          generatedAt: new Date().toISOString(),
-          isRepo: result.isRepo,
-          path: result.path,
-          staged: result.staged,
-          truncated: result.truncated,
-          originalChars: result.originalChars,
-          stats: parsed.stats,
-          hunks: parsed.hunks,
-          diff: result.diff,
-        })
+        return withResultLimit(
+          okJson({
+            ok: true,
+            generatedAt: new Date().toISOString(),
+            isRepo: result.isRepo,
+            path: result.path,
+            staged: result.staged,
+            truncated: false,
+            originalChars: result.originalChars,
+            stats: parsed.stats,
+            hunks: parsed.hunks,
+            diff: result.diff,
+          }),
+          24_000,
+        )
       } catch (error) {
         return fail(describeError(error))
       }

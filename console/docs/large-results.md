@@ -1,0 +1,163 @@
+# Large tool results (R86)
+
+R86 implements gap L4 from the round 11 research
+(`docs/research/round11-2026-12.md`): a tool result is either **complete** or
+**stored as an artifact with a `resource_link`**. The server never returns a
+silent preview that looks like the whole answer.
+
+## Contract
+
+- The inline limit is measured in **UTF-8 bytes** of the text result. The
+  default is 24,000 bytes (`AGENT_ENV_MAX_OUTPUT_CHARS`, read with the old
+  name). A request can lower or raise it with `?maxOutputChars=` between 1,000
+  and 200,000. A tool can declare a lower limit for its own result
+  (`fs_read`, `web_fetch`, `browser_open`, `git_diff`, `mcp_apps_diff`,
+  `app_logs`, `http_request`, `code_mode_exec`); the effective limit is the
+  smaller of the request limit and the tool limit.
+- A result **at or below** the limit is returned unchanged, with no envelope
+  and no `resource_link`.
+- A result **above** the limit is stored in full in the artifact store and the
+  tool result contains:
+  - a short text summary (`complete: false`, `incomplete: true`,
+    `spilledToArtifact: true`, `artifactId`, `sha256`, `tool`, `totalBytes`,
+    `totalChars`, `totalLines`, `returnedBytes`, `previewBytes`,
+    `omittedBytes`, `inlineBudgetBytes`, `headPreview`, `tailPreview`,
+    `expiresAt`, `clientSupportsResources`);
+  - a standard MCP `resource_link` content block: `uri`
+    (`agentenv://artifacts/<id>/content`), `name`, `title`, `description`
+    (which carries the `sha256:` digest and the read instructions),
+    `mimeType: "text/plain"` and `size` in bytes;
+  - a `retrieval` object with the `resources/read` URI, `artifact_read` /
+    `artifact_grep` calls and `GET /api/artifacts/<id>`;
+  - `message` and `whereIsTheRest` naming the exact number of omitted bytes
+    and the URI of the complete artifact.
+- A tool with an output schema gets the existing trim notice as
+  `structuredContent` (`trimmed: true`, `artifactId`, `resourceUri`,
+  `totalChars`, `inlineBudgetChars`), so the structured side is never a cut
+  object.
+
+### Old clients without `resources`
+
+When the request does not declare the MCP `resources` capability, the text
+summary carries `clientSupportsResources: false`, `incomplete: true` and an
+explicit `oldClientFallback` sentence: the inline preview is incomplete, and
+the rest is in artifact `art_…` at `agentenv://artifacts/<id>/content`, read
+with `artifact_read({ artifactId, offsetLine, limitLines })`,
+`artifact_grep`, or `GET /api/artifacts/<id>`. A client that declares
+`resources` gets `clientSupportsResources: true` and the same `resource_link`
+without the fallback sentence. In both cases the `resource_link` block is
+present and the text block is first.
+
+### Complete mode
+
+A caller can opt in per request with `?largeResults=complete` (or
+`AGENT_ENV_LARGE_RESULTS_MODE=complete`) to receive the full result inline.
+The result keeps its original fields and adds `complete: true`,
+`incomplete: false`, `omittedBytes: 0`, `returnedBytes: totalBytes`, the
+`resource_link` block and the same `retrieval` object. The complete result is
+still stored as an artifact and redacted the same way. The default mode is
+`artifact` (`?largeResults=artifact`).
+
+### No room for an artifact
+
+The artifact store does not cut content. When a single result is above the
+per-artifact cap (24 MB by default) or the store cannot fit it, the tool call
+returns an error with code `RESULT_TOO_LARGE` (or `RESULT_ARTIFACT_FAILED`) and
+a hint to ask for a smaller range, filter or page. It never falls back to a
+silent preview.
+
+## Artifact store
+
+- Directory: `$AGENT_ENV_HOME/artifacts` (override with
+  `AGENT_ENV_ARTIFACTS_DIR`).
+- Name: `art_<16 lowercase hex>`; the id is derived from the owner and the
+  SHA-256 of the content, checked against the same regular expression and
+  resolved inside the artifacts directory. A file never leaves that directory.
+- Complete content: `resources/read` on `agentenv://artifacts/<id>/content`
+  returns the complete immutable text (`text/plain`), with `sha256` and `size`
+  in `_meta`. The existing `agentenv://artifacts/<id>` resource stays the
+  first-200-lines slice for the console panel, and `agentenv://artifacts`
+  lists the board.
+- Redaction: every artifact passes through the audit redactor (`redactText`)
+  with the active store secrets and the known secret patterns before it is
+  written. A result with a secret is stored with the secret replaced; the
+  raw secret never reaches disk, the envelope, the artifact resource or the
+  `resource_link`.
+- TTL and space: 24 hours by default (`AGENT_ENV_ARTIFACT_TTL_MS`); expired
+  records and files are pruned on the next store operation. The store keeps at
+  most 200 entries (`AGENT_ENV_ARTIFACT_MAX_ENTRIES`), 24 MB per artifact
+  (`AGENT_ENV_ARTIFACT_MAX_BYTES`) and 128 MB in total
+  (`AGENT_ENV_ARTIFACT_MAX_STORE_BYTES`); when the store is full the least
+  recently used artifacts are evicted first, and the new artifact is never cut.
+- Ownership: every artifact records the caller token id (`ownerId`). A token
+  sees only its own artifacts in `resources/list`, `resources/read`,
+  `artifact_list`, `artifact_read`, `artifact_grep` and `artifact_delete`.
+  Another token gets "not found" and cannot tell that the artifact exists.
+  The operator (admin token or the console endpoint) sees all artifacts. A
+  legacy record without an owner is visible to the operator only. Identical
+  content from two callers produces two distinct artifacts.
+
+## Tools covered
+
+The mechanism is generic: the runtime processes every non-error tool result
+through the same envelope, including list, search and report tools. On top of
+that, the tools that used to cut their own text are changed to return the full
+text and declare their byte limit, so the envelope handles the overflow:
+
+| Tool | Old behaviour | Now |
+| --- | --- | --- |
+| `fs_read` | `capText` preview with `truncated: true` | complete slice or artifact |
+| `http_request` | `capText` preview | complete body or artifact |
+| `web_fetch` | `capText` preview at `maxChars` | complete text or artifact |
+| `browser_open` | `capText` text and HTML | complete text or artifact |
+| `app_logs` | `capText` logs | complete logs or artifact |
+| `git_diff` | `capText` diff at `maxChars` | complete diff or artifact |
+| `mcp_apps_diff` | `capText` diff | complete diff or artifact |
+| `code_mode_exec` | `preview` object at 40,000 chars and a cut text | complete payload or artifact |
+| workflow step outputs | `.slice(0, 16_000)` | complete output or artifact |
+
+Explicit, user-requested limits stay explicit and are not silent cuts:
+`doc_to_markdown` (`maxChars` + `truncated: true` + warning), `archive_read`
+(`maxBytes` / `maxEntries` + warnings), `symbol_search` (`limit`, at most 200,
+with `truncated: true`), `sandbox_exec` (a hard output limit returns
+`SANDBOX_OUTPUT_LIMIT` with `truncated: true`) and list tools with cursors and
+`pagination`. `artifact_list`, `artifact_read`, `artifact_grep` and
+`artifact_delete` are exempt from spilling so reading an artifact never creates
+another artifact.
+
+## Protocol and tests
+
+`console/tests/large-results.test.ts` runs the real app over HTTP with the
+2026-07-28 envelope and checks:
+
+- a small result is unchanged;
+- a result exactly at the limit (byte count 1,000) stays inline, and one byte
+  more becomes an artifact;
+- `resource_link` carries URI, mimeType, size and the digest in its
+  description; `resources/read` on the URI returns the complete text whose
+  SHA-256 and byte size equal the artifact manifest, and the secret is
+  redacted;
+- a client with `resources` gets `clientSupportsResources: true`; a client
+  without it gets `incomplete: true` and the explicit old-client fallback;
+- complete mode returns the full result with `complete: true`,
+  `omittedBytes: 0` and the `resource_link`;
+- `http_request` and `code_mode_exec` over the limit use the same envelope and
+  no longer return `preview`/`truncated` cuts;
+- a second token cannot read or list the artifact, while the operator endpoint
+  can;
+- artifact TTL, per-artifact cap, total store cap, safe names and owner-scoped
+  dedupe work, and the test removes every temporary file.
+
+The test does not leave artifacts behind: it removes its temporary home and
+unit-test directory in `finally`. Host client flows (Claude Code, VS Code) are
+not run here; check on your side that a host reading `resource_link` follows
+`resources/read` and that a host without resources shows the fallback text.
+
+## Token impact and counting
+
+No tool, schema, description or annotation changed. The tool catalogue stays
+at 378 tools in 52 groups; the gateway profile stays at five tools and 2,443
+measured schema tokens, and the `tools/list` snapshot hash is unchanged. The
+tokens of a small tool result are unchanged; an over-limit result is replaced
+by the short envelope (about 3 KB with both previews) plus one `resource_link`
+block, and the full text lives in the artifact instead of the context.

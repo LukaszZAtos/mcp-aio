@@ -46,6 +46,8 @@ export function registerResources(
     evals?: EvalStore
     artifacts?: ArtifactSpillStore
     contextGuard?: ContextGuardService
+    /** R86: the current caller; artifacts are visible only to their owner or the operator. */
+    artifactAccess?: { ownerId?: string | null; operator?: boolean }
   },
 ): void {
   server.registerResource(
@@ -626,6 +628,10 @@ export function registerResources(
   if (extra?.artifacts) {
     const artifacts = extra.artifacts
     const contextGuard = extra.contextGuard
+    const access = (): { ownerId?: string | null; operator?: boolean } => ({
+      ownerId: extra?.artifactAccess?.ownerId ?? null,
+      operator: extra?.artifactAccess?.operator === true,
+    })
     server.registerResource(
       'artifacts-board',
       'agentenv://artifacts',
@@ -636,7 +642,7 @@ export function registerResources(
       },
       async (uri) => {
         const [items, stats, guardStatus] = await Promise.all([
-          artifacts.list({ limit: 50 }),
+          artifacts.list({ limit: 50, access: access() }),
           artifacts.stats(),
           contextGuard ? contextGuard.getStatus() : Promise.resolve(null),
         ])
@@ -666,7 +672,7 @@ export function registerResources(
       'artifact-content',
       new ResourceTemplate('agentenv://artifacts/{id}', {
         list: async () => {
-          const all = await artifacts.list({ limit: 30 })
+          const all = await artifacts.list({ limit: 30, access: access() })
           return {
             resources: all.map((a) => ({
               uri: `agentenv://artifacts/${encodeURIComponent(a.id)}`,
@@ -679,7 +685,7 @@ export function registerResources(
         },
         complete: {
           id: async (value) => {
-            const all = await artifacts.list({ limit: 50 })
+            const all = await artifacts.list({ limit: 50, access: access() })
             return all
               .map((a) => a.id)
               .filter((id) => id.toLowerCase().includes(value.toLowerCase()))
@@ -694,9 +700,64 @@ export function registerResources(
       },
       async (uri, variables) => {
         const id = decodeURIComponent(first(variables.id))
-        const slice = await artifacts.readLines(id, { offsetLine: 1, limitLines: 200, maxChars: 24_000 })
+        const slice = await artifacts.readLines(id, { offsetLine: 1, limitLines: 200, maxChars: 24_000, access: access() })
         if (!slice) throw new Error(`Artifact "${id}" not found.`)
         return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(slice, null, 2) }] }
+      },
+    )
+  }
+
+  if (extra?.artifacts) {
+    const artifacts = extra.artifacts
+    const access = (): { ownerId?: string | null; operator?: boolean } => ({
+      ownerId: extra?.artifactAccess?.ownerId ?? null,
+      operator: extra?.artifactAccess?.operator === true,
+    })
+    server.registerResource(
+      'artifact-content-full',
+      new ResourceTemplate('agentenv://artifacts/{id}/content', {
+        list: async () => {
+          const all = await artifacts.list({ limit: 30, access: access() })
+          return {
+            resources: all.map((a) => ({
+              uri: `agentenv://artifacts/${encodeURIComponent(a.id)}/content`,
+              name: `${a.id}-content`,
+              title: `Complete result of ${a.tool} (${a.totalBytes} bytes)`,
+              description: `Complete immutable artifact; sha256:${a.sha256}; ${a.totalBytes} bytes.`,
+              mimeType: 'text/plain',
+            })),
+          }
+        },
+        complete: {
+          id: async (value) => {
+            const all = await artifacts.list({ limit: 50, access: access() })
+            return all
+              .map((a) => a.id)
+              .filter((id) => id.toLowerCase().includes(value.toLowerCase()))
+              .slice(0, 20)
+          },
+        },
+      }),
+      {
+        title: 'Complete spilled tool result',
+        description:
+          'The complete, secret-redacted text of a spilled tool result. The resource_link in the tool result points here; read it with resources/read.',
+        mimeType: 'text/plain',
+      },
+      async (uri, variables) => {
+        const id = decodeURIComponent(first(variables.id))
+        const full = await artifacts.readFull(id, access())
+        if (!full) throw new Error(`Artifact "${id}" not found.`)
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'text/plain',
+              text: full.content,
+              _meta: { artifactId: full.artifact.id, sha256: full.artifact.sha256, size: full.artifact.totalBytes },
+            },
+          ],
+        }
       },
     )
   }

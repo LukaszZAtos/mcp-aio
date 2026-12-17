@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { capText, describeError, fail, failCode, okJson } from '../lib/result.js'
+import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
 import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
 import type { SecretStore } from '../store/secrets.js'
 
@@ -63,21 +63,23 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
           { allowLocal: config.ssrfAllowLocal },
         )
         const rawText = body.toString('utf8')
-        const capped = capText(rawText, config.maxOutputChars)
 
-        return okJson(
-          {
-            ok: response.ok,
-            status: response.status,
-            statusText: response.statusText,
-            durationMs: Date.now() - started,
-            url: finalUrl,
-            headers: responseHeaders,
-            body: capped.text,
-            truncated: capped.truncated,
-            bytes: rawText.length,
-          },
-          usedSecrets,
+        return withResultLimit(
+          okJson(
+            {
+              ok: response.ok,
+              status: response.status,
+              statusText: response.statusText,
+              durationMs: Date.now() - started,
+              url: finalUrl,
+              headers: responseHeaders,
+              body: rawText,
+              truncated: false,
+              bytes: Buffer.byteLength(rawText, 'utf8'),
+            },
+            usedSecrets,
+          ),
+          config.maxOutputChars,
         )
       } catch (error) {
         if (error instanceof SsrfBlockedError) {

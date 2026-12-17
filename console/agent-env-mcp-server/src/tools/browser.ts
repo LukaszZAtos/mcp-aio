@@ -16,7 +16,7 @@ import {
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 
 interface HttpProbe {
@@ -77,25 +77,26 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
           waitMs: args.wait_ms,
           timeoutMs: config.browserTimeoutMs,
         })
-        const text = capText(htmlToText(rendered.html), args.max_chars)
+        const text = htmlToText(rendered.html)
         const links = extractLinks(rendered.html, probe.finalUrl ?? url, 40)
 
-        return okJson({
-          url,
-          final_url: probe.finalUrl ?? url,
-          status: probe.status,
-          content_type: probe.contentType,
-          title: extractTitle(rendered.html),
-          text: text.text,
-          text_chars: text.originalChars,
-          truncated: text.truncated,
-          links,
-          ...(probe.error ? { http_error: probe.error } : {}),
-          ...(args.include_html
-            ? { html: capText(rendered.html, Math.min(config.maxOutputChars, 50_000)).text }
-            : {}),
-          browser: { command: info.command, version: info.version, headless: rendered.headless },
-        })
+        return withResultLimit(
+          okJson({
+            url,
+            final_url: probe.finalUrl ?? url,
+            status: probe.status,
+            content_type: probe.contentType,
+            title: extractTitle(rendered.html),
+            text,
+            text_chars: text.length,
+            truncated: false,
+            links,
+            ...(probe.error ? { http_error: probe.error } : {}),
+            ...(args.include_html ? { html: rendered.html } : {}),
+            browser: { command: info.command, version: info.version, headless: rendered.headless },
+          }),
+          args.max_chars,
+        )
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))

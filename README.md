@@ -12,6 +12,8 @@ Agents can report missing capabilities, bugs, unclear documentation, unexpected 
 
 Skills over MCP (SEP-2640): `server/discover` advertises `io.modelcontextprotocol/skills`; the methods `skills/list` and `skills/get` publish repository playbooks and promoted skills with SHA-256 manifests, read through `skill://` resources. No tool is added to `tools/list`. See [console/docs/skills-over-mcp.md](console/docs/skills-over-mcp.md).
 
+Large results (R86): a tool result is either complete or stored as a secret-redacted artifact under `$AGENT_ENV_HOME/artifacts` with a `resource_link`, exact omitted byte count, TTL/space limits and owner-only access; `?largeResults=complete` returns the full result inline; no silent previews. See [console/docs/large-results.md](console/docs/large-results.md).
+
 ```sh
 bun install
 bun run dev         # http://localhost:5326 (Vite + the Worker in workerd)

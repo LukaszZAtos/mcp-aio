@@ -3,7 +3,7 @@ import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { redactText } from '../lib/redact.js'
-import { describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import { editDistance, nearestToolNames } from '../lib/tool-name-match.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
@@ -28,7 +28,7 @@ const FORBIDDEN_CODE_PATTERNS: Array<{ re: RegExp; label: string }> = [
 
 export interface GatewayDispatchResult {
   isError: boolean
-  content: Array<{ type: 'text'; text: string }>
+  content: Array<{ type: string; text?: string; [key: string]: unknown }>
   text: string
   resultType?: string
   inputRequests?: Record<string, unknown>
@@ -68,19 +68,17 @@ function formatLogArg(val: unknown): string {
   }
 }
 
-function safeCloneJson(value: unknown, maxChars: number): unknown {
+function safeCloneJson(value: unknown): unknown {
+  // R86: never cut the code-mode result into a silent preview. The runtime
+  // stores the complete payload as an artifact with resource_link when it is
+  // above the inline limit.
   if (value === undefined) return null
   try {
     const serialized = JSON.stringify(value)
     if (serialized === undefined) return String(value)
-    if (serialized.length <= maxChars) return JSON.parse(serialized)
-    return {
-      truncated: true,
-      preview: serialized.slice(0, maxChars),
-      originalChars: serialized.length,
-    }
+    return JSON.parse(serialized)
   } catch {
-    return String(value).slice(0, maxChars)
+    return String(value)
   }
 }
 
@@ -146,7 +144,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           isError: result.isError,
           content: result.content.length > 0 ? result.content : [{ type: 'text' as const, text: result.text || '{}' }],
           ...(result._meta ? { _meta: result._meta } : {}),
-        }
+        } as unknown as ReturnType<typeof okJson>
       } catch (error) {
         return fail(describeError(error))
       }
@@ -415,7 +413,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         const rawResult = await Promise.race([execPromise, timeoutPromise])
         if (timer) clearTimeout(timer)
 
-        const cloned = safeCloneJson(rawResult, Math.min(deps.maxOutputChars, 40_000))
+        const cloned = safeCloneJson(rawResult)
         const finalPayload = {
           ok: true,
           result: cloned,
@@ -424,11 +422,14 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           calls,
           durationMs: Date.now() - startedAt,
         }
-        const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets).slice(0, deps.maxOutputChars)
-        return {
-          isError: false,
-          content: [{ type: 'text' as const, text: safeText }],
-        }
+        const safeText = redactText(JSON.stringify(finalPayload, null, 2), extraSecrets)
+        return withResultLimit(
+          {
+            isError: false,
+            content: [{ type: 'text' as const, text: safeText }],
+          },
+          deps.maxOutputChars,
+        )
       } catch (error) {
         if (timer) clearTimeout(timer)
         aborted = true

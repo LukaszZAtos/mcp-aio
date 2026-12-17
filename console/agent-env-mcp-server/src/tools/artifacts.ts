@@ -11,7 +11,7 @@ export function registerArtifactTools(
     artifacts: ArtifactSpillStore
     contextGuard: ContextGuardService
   },
-  context: { sessionId: string; agent: string },
+  context: { sessionId: string; agent: string; ownerId?: string | null; artifactOperator?: boolean },
 ): void {
   server.registerTool(
     'artifact_list',
@@ -38,6 +38,7 @@ export function registerArtifactTools(
             sessionId: args.sessionId,
             tool: args.tool,
             limit: args.limit,
+            access: { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true },
           }),
           deps.artifacts.stats(),
           deps.contextGuard.getStatus(),
@@ -89,6 +90,7 @@ export function registerArtifactTools(
           offsetLine: args.offsetLine,
           limitLines: args.limitLines,
           maxChars: args.maxChars,
+          access: { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true },
         })
         if (!res) return fail(`No artifact "${args.artifactId}" found.`)
         return okJson({
@@ -140,6 +142,7 @@ export function registerArtifactTools(
           ignoreCase: args.ignoreCase,
           contextLines: args.contextLines,
           maxMatches: args.maxMatches,
+          access: { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true },
         })
         if (!res) return fail(`No artifact "${args.artifactId}" found.`)
         return okJson({
@@ -174,7 +177,7 @@ export function registerArtifactTools(
     },
     async (args) => {
       try {
-        const removed = await deps.artifacts.remove(args.artifactId)
+        const removed = await deps.artifacts.remove(args.artifactId, { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true })
         if (!removed) return fail(`No artifact "${args.artifactId}" found.`)
         return okJson({
           removed: true,

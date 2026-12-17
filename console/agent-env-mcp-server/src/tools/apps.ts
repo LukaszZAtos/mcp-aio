@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { AppsManager } from '../apps/manager.js'
-import { capText, describeError, fail, okJson } from '../lib/result.js'
+import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 
 export function registerAppTools(server: McpServer, apps: AppsManager): void {
   server.registerTool(
@@ -62,8 +62,10 @@ export function registerAppTools(server: McpServer, apps: AppsManager): void {
     async (args) => {
       try {
         const raw = await apps.logs(args.name, args.tail)
-        const capped = capText(raw, 24_000)
-        return okJson({ name: args.name, logs: capped.text, truncated: capped.truncated })
+        return withResultLimit(
+          okJson({ name: args.name, logs: raw, truncated: false }),
+          24_000,
+        )
       } catch (error) {
         return fail(describeError(error))
       }

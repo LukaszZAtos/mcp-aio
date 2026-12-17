@@ -9,6 +9,36 @@ Notable changes to the operator console in `console/`. The format follows
 
 Added a new frozen 72-query measurement set `control12` in `console/scripts/agent-ux-control12-queries.json` (SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852`, sidecar `.sha256`, config `sha256`, role `measurement`, never in ranking code and never blocking CI) written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR, UK; 27 with a realistic typo or missing diacritics), 6 consumer no-tool requests (including 2 weather) and 6 out-of-catalog concept requests (one per language). The file was frozen before its first run. First run on `main` commit `6f7ac87` (R78/R82/R83 included, 378 tools in 52 groups): top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three thresholds missed (margins -0.267 / -0.198 / -0.209), status `POMIAR — poniżej progu`. The 30 misses were grouped into nine general classes: feedback/bug/feature reporting (10), server capability discovery (6), recurring reminder/schedule creation (5), whole-suite rerun in failure context (3), git working-tree check without `if` (1), failed-test read with typo (1), shared-task add with `API docs`/German separable verb (2), context time question with typo (1), French note phrase (1). In a separate R84 after-fix round they were fixed with general vocabulary, phrase and intent changes only (multilingual feedback reporting and capability-question aliases, capability keywords, recurring-weekday aliases, whole-suite rerun preference only for failure context, git check presence fallback, French failure/typo vocabulary, API documentation and German separable add aliases, English time pattern and French note phrase); control12 was rerun unchanged as `control12-after-fix`: top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, margins +0.150 / +0.080 / +0.150, status `POMIAR`; the first run stays recorded in `docs/agent-ux.md`, `control12.*` and the quality table. Regressions unchanged: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control11 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10; combined 755 queries 0.987 / 0.999 / 0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 and R80 probes 24/24. Reports updated: `control.{md,json,svg}`, `control12.{md,json}`, `docs/agent-ux.md`, `docs/tool-search-quality.md`, `eval.*`, `src/lib/tool-search-quality.ts`, `capability-map.md`, and the quality-data test coverage through the generated module. Version stays 0.1.72.
 
+### Large results: complete or artifact, never a silent preview (R86)
+
+### Large results: complete or artifact, never a silent preview (R86)
+
+R86 closes gap L4 from the round 11 research. The runtime envelope for tool
+results now measures the inline limit in UTF-8 bytes (24,000 by default;
+`?maxOutputChars=` 1,000-200,000) and, above the limit, stores the complete
+secret-redacted result under `$AGENT_ENV_HOME/artifacts` and returns a short
+summary plus a `resource_link` (`agentenv://artifacts/<id>/content`,
+`text/plain`, size and sha256) instead of a silent preview. The summary carries
+`complete: false`, `incomplete: true`, exact `totalBytes`, `previewBytes`,
+`omittedBytes`, `sha256`, preview head/tail, `retrieval` (`resources/read`,
+`artifact_read`/`artifact_grep`, `GET /api/artifacts/<id>`) and an explicit
+`oldClientFallback` when the client did not declare `resources`.
+`?largeResults=complete` (`AGENT_ENV_LARGE_RESULTS_MODE=complete`) returns the
+full result inline with `complete: true`, `omittedBytes: 0` and the same link.
+No room for an artifact is an explicit `RESULT_TOO_LARGE` error with a smaller-range hint, never a preview. Tools that used to cut their own text now return
+the full text and declare their byte limit: `fs_read`, `http_request`,
+`web_fetch`, `browser_open`, `app_logs`, `git_diff`, `mcp_apps_diff`,
+`code_mode_exec` and workflow step outputs. Artifacts get a TTL (24 h),
+per-artifact cap (24 MB), total store cap (128 MB), 200 entries, owner-scoped
+IDs, audit redaction and owner-only access in resources and the artifact
+tools; the operator sees all. New resource `agentenv://artifacts/{id}/content`
+serves the complete text while the old `{id}` slice stays for the console.
+No tool, schema, description or annotation changed: 378 tools in 52 groups,
+gateway five entries and 2,443 measured tokens, snapshot hash unchanged.
+`USAGE_META_TOOLS` is unchanged. Proof: `docs/large-results.md` and the R86
+section in `docs/agent-ux.md`; tests in `tests/large-results.test.ts`.
+Control sets, hard and scale stay unchanged. Version stays 0.1.72.
+
 ### Server Card and AI Catalog discovery before connection (R82)
 
 Added `GET /server-card` with media type `application/mcp-server-card+json` and `GET /.well-known/ai-catalog.json` with `application/ai-catalog+json`, so a host or catalog can discover the server before connecting without learning the tool list. Both documents are built from the shared identity in `console/agent-env-mcp-server/src/lib/server-identity.ts`, which also feeds `server/discover` and `initialize`: name `io.github.LukaszZAtos/agent-env`, product version 0.1.72 from `src/facts.ts`/`console/package.json`, `resourceUrl` and remote URL `<base>/mcp`, transport `streamable-http`, protocol versions `["2026-07-28"]` matching `server/discover`, and `extensionsInfo` for the Tasks extension (`io.modelcontextprotocol/tasks`, equal to `discover.capabilities.extensions`). Responses are public, stable and cacheable with `Cache-Control: public, max-age=3600`, strong `ETag` and `If-None-Match` -> `304`, CORS headers per SEP-2127 and `Vary: Accept`; missing `Accept`, wildcards, the exact card/catalog media type and `application/json` succeed, while an incompatible `Accept` returns a clear `406` JSON error naming the accepted type. Card and catalog contain no tokens, secrets or tool names. `console/tests/server-card.test.ts` validates the card against the locally copied official Server Card schema (`console/tests/fixtures/server-card.schema.json`, no network), checks equality of name, version, resourceUrl, remotes and extensionsInfo with live `server/discover` and `console/package.json`, checks ETag/304, Accept and leak rules, and is part of `npm test`. Documentation is in `console/docs/server-card.md`, with a README mention. Version stays 0.1.72. No ranking thresholds or control sets changed.

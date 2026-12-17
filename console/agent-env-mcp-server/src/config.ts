@@ -142,6 +142,10 @@ export interface Config {
   commandTimeoutMs: number
   maxTimeoutMs: number
   maxOutputChars: number
+  artifactTtlMs: number
+  artifactMaxBytes: number
+  artifactMaxStoreBytes: number
+  artifactMaxEntries: number
   allowUnsafeCommands: boolean
   traceRetention: number
   /** R12: bounded parsed-trace cache and per-session usage limits. */
@@ -340,6 +344,10 @@ export const config: Config = {
   commandTimeoutMs: intEnv('AGENT_ENV_COMMAND_TIMEOUT_MS', 30_000),
   maxTimeoutMs: intEnv('AGENT_ENV_MAX_TIMEOUT_MS', 180_000),
   maxOutputChars: intEnv('AGENT_ENV_MAX_OUTPUT_CHARS', 24_000),
+  artifactTtlMs: intEnv('AGENT_ENV_ARTIFACT_TTL_MS', 24 * 3600_000),
+  artifactMaxBytes: intEnv('AGENT_ENV_ARTIFACT_MAX_BYTES', 24 * 1024 * 1024),
+  artifactMaxStoreBytes: intEnv('AGENT_ENV_ARTIFACT_MAX_STORE_BYTES', 128 * 1024 * 1024),
+  artifactMaxEntries: intEnv('AGENT_ENV_ARTIFACT_MAX_ENTRIES', 200),
   allowUnsafeCommands: boolEnv('AGENT_ENV_ALLOW_UNSAFE_COMMANDS', false),
   traceRetention: intEnv('AGENT_ENV_TRACE_RETENTION', 4000),
   traceCacheMaxEntries: intEnv('AGENT_ENV_TRACE_CACHE_MAX_EVENTS', 5000),

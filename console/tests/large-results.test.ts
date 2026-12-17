@@ -1,0 +1,548 @@
+/**
+ * R86 large results suite: complete or artifact, never a silent preview.
+ *
+ * Covers:
+ * - a result below the inline byte limit is unchanged;
+ * - a result exactly at the limit stays complete and inline; one byte more
+ *   becomes an artifact with resource_link, complete:false, exact byte counts
+ *   and an explicit old-client fallback message;
+ * - resources/read on the resource_link URI returns the complete, redacted
+ *   artifact whose sha256 and size match the manifest;
+ * - the opt-in complete mode returns the full result plus resource_link and
+ *   omittedBytes:0;
+ * - tools that used to cut silently (fs_read, http_fetch, code_mode_exec) all
+ *   use the same envelope;
+ * - a second token cannot read or list another token's artifact; the operator
+ *   endpoint can;
+ * - artifact TTL, per-artifact size cap and total store cap are enforced, and
+ *   every temporary file is removed.
+ *
+ * Run from console/:
+ *   npx tsx tests/large-results.test.ts
+ */
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { ArtifactSpillStore, ArtifactTooLargeError } from '../agent-env-mcp-server/src/store/artifacts.js'
+
+const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MODERN = '2026-07-28'
+const RAW_SECRET = 'sk-proj-R86SECRETABCDEFGHIJKLMNOPQRSTUV'
+const NEEDLE = 'R86_NEEDLE_CHECKSUM_42'
+
+function homeConfig(home: string, workspaceDir: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    skillGateFile: join(home, 'skills', '.gate', 'skill-gate.jsonl'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'tasks.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    ssrfAllowLocal: true,
+  }
+}
+
+function payloadOf(contentType: string, text: string): Record<string, any> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, any>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, any>
+}
+
+async function main(): Promise<void> {
+  const home = join('/tmp', `large-results-test-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  const localServers: Server[] = []
+
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'large-results-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const mint = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> => {
+      const res = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label, role, scopes }),
+      })
+      const body = (await res.json()) as { token?: string; error?: string }
+      assert.ok(body.token, `token mint failed: ${body.error ?? res.status}`)
+      return body.token!
+    }
+    const adminToken = await mint('r86-admin', 'admin', ['mcp:call', 'mcp:write', 'traces:read', 'admin'])
+    const agentAToken = await mint('r86-agent-a', 'agent', ['mcp:call'])
+    const agentBToken = await mint('r86-agent-b', 'agent', ['mcp:call'])
+
+    interface RpcReply {
+      status: number
+      result: Record<string, any>
+      error: Record<string, any> | null
+      text: string
+    }
+    const rpc = async (
+      token: string,
+      query: string,
+      method: string,
+      params: Record<string, unknown>,
+      options: { capabilities?: Record<string, unknown> } = {},
+    ): Promise<RpcReply> => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': method,
+      }
+      if (method === 'resources/read') headers['Mcp-Name'] = String(params.uri ?? '')
+      if (method === 'tools/call') headers['Mcp-Name'] = String(params.name ?? '')
+      const response = await fetch(`${base}/mcp?${query}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'large-results-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': options.capabilities ?? {},
+            },
+          },
+        }),
+      })
+      const textBody = await response.text()
+      const payload = payloadOf(response.headers.get('content-type') ?? '', textBody)
+      const result = (payload.result ?? {}) as Record<string, any>
+      const text = ((result.content as Array<{ type?: string; text?: string }> | undefined) ?? [])
+        .map((item) => (item?.type === 'text' ? item.text ?? '' : ''))
+        .filter(Boolean)
+        .join('\n')
+      return { status: response.status, result, error: (payload.error ?? null) as Record<string, any> | null, text }
+    }
+    const callTool = (
+      token: string,
+      query: string,
+      name: string,
+      args: Record<string, unknown>,
+      options: { capabilities?: Record<string, unknown> } = {},
+    ): Promise<RpcReply> => rpc(token, query, 'tools/call', { name, arguments: args }, options)
+    const resourceLinkOf = (reply: RpcReply): Record<string, any> => {
+      const blocks = (reply.result.content ?? []) as Array<Record<string, any>>
+      const link = blocks.find((block) => block.type === 'resource_link')
+      assert.ok(link, `a resource_link block is required; got ${JSON.stringify(blocks.map((b) => b.type))}`)
+      return link
+    }
+    const envelopeOf = (reply: RpcReply): Record<string, any> => {
+      const blocks = (reply.result.content ?? []) as Array<Record<string, any>>
+      const textBlock = blocks.find((block) => block.type === 'text')
+      assert.ok(textBlock?.text, 'the result must carry a text block')
+      return JSON.parse(textBlock.text) as Record<string, any>
+    }
+
+    // 1. A small result below the limit is complete and unchanged: no envelope,
+    // no resource_link, original fields intact.
+    await writeFile(join(workspace, 'small.txt'), 'small file line', 'utf8')
+    const small = await callTool(agentAToken, 'profile=full&session=r86-small', 'fs_read', { path: 'small.txt' })
+    assert.equal(small.result.isError, undefined, small.text)
+    assert.equal(small.result.content.length, 1, 'a small result has only its text block')
+    assert.equal(small.result.content[0].type, 'text')
+    assert.equal(small.text.includes('spilledToArtifact'), false)
+    assert.equal(small.text.includes('resource_link'), false)
+    assert.deepEqual((small.result.structuredContent as Record<string, unknown>).content, 'small file line')
+    assert.equal((small.result.structuredContent as Record<string, unknown>).truncated, false)
+
+    // 2. Exact limit: bytes == limit stays inline; bytes == limit + 1 spills.
+    // Measure the fixed part of the fs_read JSON with a one-character file.
+    // Three files with names of equal length keep the JSON shape identical.
+    await writeFile(join(workspace, 'probe.txt'), 'x', 'utf8')
+    await writeFile(join(workspace, 'limit.txt'), 'pending', 'utf8')
+    await writeFile(join(workspace, 'overt.txt'), 'pending', 'utf8')
+    const probe = await callTool(agentAToken, 'profile=full&session=r86-probe&maxOutputChars=1000', 'fs_read', {
+      path: 'probe.txt',
+    })
+    assert.equal(probe.result.isError, undefined, probe.text)
+    const baseBytes = Buffer.byteLength(probe.text, 'utf8') - 1
+    const exactLength = 1000 - baseBytes
+    assert.ok(exactLength > 0, `base JSON is already ${baseBytes} bytes`)
+    await writeFile(join(workspace, 'limit.txt'), 'a'.repeat(exactLength), 'utf8')
+    const atLimit = await callTool(agentAToken, 'profile=full&session=r86-limit&maxOutputChars=1000', 'fs_read', {
+      path: 'limit.txt',
+    })
+    assert.equal(atLimit.result.isError, undefined, atLimit.text)
+    assert.equal(Buffer.byteLength(atLimit.text, 'utf8'), 1000, 'the result is exactly at the limit')
+    assert.equal(atLimit.text.includes('spilledToArtifact'), false, 'exactly at the limit must stay inline')
+    assert.equal(atLimit.result.content.length, 1)
+    assert.equal(atLimit.result.structuredContent.content.length, exactLength)
+
+    await writeFile(join(workspace, 'overt.txt'), 'a'.repeat(exactLength + 1), 'utf8')
+    const overLimit = await callTool(agentAToken, 'profile=full&session=r86-overt&maxOutputChars=1000', 'fs_read', {
+      path: 'overt.txt',
+    })
+    assert.equal(overLimit.result.isError, undefined, overLimit.text)
+    const overEnv = envelopeOf(overLimit)
+    assert.equal(overEnv.spilledToArtifact, true, 'one byte over the limit becomes an artifact')
+    assert.equal(overEnv.complete, false)
+    assert.equal(overEnv.incomplete, true)
+    assert.ok(overEnv.omittedBytes > 0, 'omitted bytes are explicit')
+    assert.ok(overEnv.totalBytes > 0)
+    assert.equal(resourceLinkOf(overLimit).type, 'resource_link')
+
+    // 3. Large fs_read: artifact with resource_link, full data via resources/read,
+    // valid SHA-256, exact size, redacted secret, old-client fallback.
+    const lines: string[] = []
+    for (let i = 1; i <= 220; i += 1) {
+      lines.push(
+        i === 111
+          ? `LINE_${i}: ${NEEDLE} checksum=${'C'.repeat(40)} leak=${RAW_SECRET}`
+          : `LINE_${i}: payload=${'D'.repeat(60)}`,
+      )
+    }
+    const fullText = lines.join('\n') + '\n'
+    await writeFile(join(workspace, 'big.txt'), fullText, 'utf8')
+    const big = await callTool(agentAToken, 'profile=full&session=r86-big&maxOutputChars=1000', 'fs_read', {
+      path: 'big.txt',
+    })
+    assert.equal(big.result.isError, undefined, big.text)
+    const env = envelopeOf(big)
+    const link = resourceLinkOf(big)
+    assert.equal(env.spilledToArtifact, true)
+    assert.equal(env.complete, false)
+    assert.equal(env.incomplete, true)
+    assert.equal(env.tool, 'fs_read')
+    assert.match(String(env.artifactId), /^art_[a-f0-9]{16}$/)
+    assert.equal(env.resourceUri, `agentenv://artifacts/${env.artifactId}`)
+    assert.equal(env.resourceUriComplete, `agentenv://artifacts/${env.artifactId}/content`)
+    assert.equal(link.uri, env.resourceUriComplete)
+    assert.equal(link.mimeType, 'text/plain')
+    assert.equal(link.size, env.totalBytes)
+    assert.match(String(env.sha256), /^[a-f0-9]{64}$/)
+    assert.ok(String(link.description).includes(`sha256:${env.sha256}`), 'the resource_link description carries the hash')
+    assert.equal(env.retrieval.method, 'resources/read')
+    assert.equal(env.retrieval.uri, link.uri)
+    assert.equal(env.retrieval.size, link.size)
+    assert.equal(env.retrieval.sha256, env.sha256)
+    assert.equal(typeof env.retrieval.http, 'string')
+    assert.ok(env.omittedBytes > 0, 'omittedBytes must be positive')
+    assert.equal(env.omittedBytes, env.totalBytes - env.previewBytes)
+    assert.equal(env.clientSupportsResources, false)
+    assert.match(String(env.message), /incomplete/i)
+    assert.match(String(env.oldClientFallback), /incomplete/i)
+    assert.match(String(env.oldClientFallback), /artifact_read|resources\/read/)
+    assert.equal(JSON.stringify(big.result.content).includes(RAW_SECRET), false, 'secret must not appear in the envelope')
+    assert.equal(JSON.stringify(big.result.content).includes(NEEDLE), false, 'the preview must not pretend to be the whole result')
+    assert.equal(
+      (big.result.structuredContent as Record<string, any>).trimmed,
+      true,
+      'a structured result over the limit answers with the trim notice',
+    )
+
+    // 4. resources/read on the resource_link returns the complete redacted artifact.
+    const resource = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: link.uri })
+    assert.equal(resource.status, 200, JSON.stringify(resource.error))
+    assert.equal(resource.error, null)
+    const contents = (resource.result.contents ?? []) as Array<Record<string, any>>
+    assert.equal(contents.length, 1)
+    assert.equal(contents[0].mimeType, 'text/plain')
+    const artifactText = String(contents[0].text ?? '')
+    assert.ok(artifactText.includes(NEEDLE), 'the complete artifact must contain the needle')
+    assert.ok(artifactText.includes('LINE_220:'), 'the complete artifact must contain the last line')
+    assert.equal(artifactText.includes(RAW_SECRET), false, 'the artifact must be secret-redacted')
+    assert.equal(createHash('sha256').update(artifactText, 'utf8').digest('hex'), env.sha256)
+    assert.equal(Buffer.byteLength(artifactText, 'utf8'), link.size)
+    assert.equal(link.size, env.totalBytes)
+    // The artifact is stored under the home directory with a safe name.
+    const files = await readdir(join(home, 'artifacts'))
+    assert.ok(files.includes(`${env.artifactId}.txt`), 'artifact file must live under $AGENT_ENV_HOME/artifacts')
+    assert.equal(
+      createHash('sha256').update(await (await import('node:fs/promises')).readFile(join(home, 'artifacts', `${env.artifactId}.txt`))).digest('hex'),
+      env.sha256,
+    )
+    // The existing operator endpoint can read the same artifact.
+    const apiRead = await fetch(`${base}/api/artifacts/${env.artifactId}`, { headers: { Authorization: `Bearer ${adminToken}` } })
+    assert.equal(apiRead.status, 200)
+
+    // 5. A client that declares resources gets the same artifact envelope with
+    // clientSupportsResources:true and no old-client fallback.
+    const modern = await callTool(agentAToken, 'profile=full&session=r86-modern&maxOutputChars=1000', 'fs_read', {
+      path: 'big.txt',
+    }, { capabilities: { resources: {} } })
+    const modernEnv = envelopeOf(modern)
+    assert.equal(modernEnv.clientSupportsResources, true)
+    assert.equal(modernEnv.oldClientFallback, undefined)
+    assert.equal(modernEnv.resourceUriComplete, resourceLinkOf(modern).uri)
+    const modernResource = await rpc(agentAToken, 'profile=full&session=r86-modern', 'resources/read', {
+      uri: resourceLinkOf(modern).uri,
+    })
+    assert.equal(modernResource.error, null)
+
+    // 6. Complete mode: the whole result inline, explicit complete:true,
+    // omittedBytes:0, and the resource_link is still present.
+    const complete = await callTool(
+      agentAToken,
+      'profile=full&session=r86-complete&maxOutputChars=1000&largeResults=complete',
+      'fs_read',
+      { path: 'big.txt' },
+    )
+    assert.equal(complete.result.isError, undefined, complete.text)
+    const completeEnv = envelopeOf(complete)
+    assert.equal(completeEnv.complete, true)
+    assert.equal(completeEnv.incomplete, false)
+    assert.equal(completeEnv.omittedBytes, 0)
+    assert.equal(completeEnv.returnedBytes, completeEnv.totalBytes)
+    const completeLink = resourceLinkOf(complete)
+    assert.equal(completeLink.uri, completeEnv.resourceUriComplete)
+    assert.equal(completeLink.size, completeEnv.totalBytes)
+    assert.match(completeEnv.message, /complete/i)
+    assert.ok(complete.text.includes(NEEDLE), 'complete mode keeps the full result inline')
+    assert.equal(complete.text.includes(RAW_SECRET), false, 'complete mode is redacted too')
+    const completeResource = await rpc(agentAToken, 'profile=full&session=r86-complete', 'resources/read', {
+      uri: completeLink.uri,
+    })
+    assert.equal(completeResource.error, null)
+
+    // 7. Other tools that used to truncate silently: http_fetch and code_mode_exec.
+    const local: Server = createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end(`HTTP_HEAD ${'z'.repeat(5000)} ${NEEDLE}_HTTP HTTP_TAIL`)
+    })
+    localServers.push(local)
+    await new Promise<void>((done) => local.listen(0, '127.0.0.1', () => done()))
+    const localAddress = local.address()
+    if (!localAddress || typeof localAddress !== 'object') throw new Error('local server did not bind')
+    const httpReply = await callTool(agentAToken, 'profile=full&session=r86-http&maxOutputChars=1000', 'http_request', {
+      url: `http://127.0.0.1:${localAddress.port}/data`,
+    })
+    assert.equal(httpReply.error, null, JSON.stringify(httpReply.error))
+    assert.equal(httpReply.result.isError, undefined, httpReply.text)
+    const httpEnv = envelopeOf(httpReply)
+    assert.equal(httpEnv.tool, 'http_request')
+    assert.equal(httpEnv.spilledToArtifact, true)
+    assert.equal(httpEnv.complete, false)
+    assert.equal(httpEnv.truncated, undefined, 'http_request must not return a silent truncated preview')
+    const httpLink = resourceLinkOf(httpReply)
+    const httpResource = await rpc(agentAToken, 'profile=full&session=r86-http', 'resources/read', { uri: httpLink.uri })
+    assert.equal(httpResource.error, null)
+    assert.ok(String(httpResource.result.contents[0].text).includes(`${NEEDLE}_HTTP`))
+    assert.ok(String(httpResource.result.contents[0].text).includes('HTTP_TAIL'))
+
+    const codeReply = await callTool(
+      adminToken,
+      'profile=gateway&session=r86-code&maxOutputChars=1000',
+      'code_mode_exec',
+      { code: `return "CODE_HEAD " + "q".repeat(5000) + " ${NEEDLE}_CODE CODE_TAIL";` },
+    )
+    assert.equal(codeReply.result.isError, undefined, codeReply.text)
+    const codeEnv = envelopeOf(codeReply)
+    assert.equal(codeEnv.tool, 'code_mode_exec')
+    assert.equal(codeEnv.spilledToArtifact, true)
+    assert.equal(codeEnv.complete, false)
+    assert.equal(codeReply.text.includes('"preview"'), false, 'code_mode_exec must not return the old preview object')
+    const codeLink = resourceLinkOf(codeReply)
+    const codeResource = await rpc(adminToken, 'profile=gateway&session=r86-code', 'resources/read', { uri: codeLink.uri })
+    assert.equal(codeResource.error, null)
+    assert.ok(String(codeResource.result.contents[0].text).includes(`${NEEDLE}_CODE`))
+
+    // 8. No cross-caller artifact access: token B cannot read or list A's artifact.
+    const foreignRead = await rpc(agentBToken, 'profile=full&session=r86-foreign', 'resources/read', { uri: link.uri })
+    assert.ok(foreignRead.error || foreignRead.status >= 400, 'another token must not read the artifact')
+    assert.equal(foreignRead.result?.contents, undefined)
+    const foreignList = await callTool(agentBToken, 'profile=full&session=r86-foreign', 'artifact_list', { limit: 50 })
+    assert.equal(foreignList.result.isError, undefined, foreignList.text)
+    assert.equal(
+      foreignList.text.includes(String(env.artifactId)),
+      false,
+      'another token must not list the artifact',
+    )
+    const foreignArtifact = await callTool(agentBToken, 'profile=full&session=r86-foreign', 'artifact_read', {
+      artifactId: env.artifactId,
+      limitLines: 5,
+    })
+    assert.equal(foreignArtifact.result.isError, true, 'another token must not read via artifact_read')
+    // Operator (admin token / console endpoint) can read all.
+    const operatorRead = await fetch(`${base}/api/mcp/resources/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ uri: link.uri }),
+    })
+    assert.equal(operatorRead.status, 200)
+
+    // 9. No silent truncation metadata from the old artifact/preview paths:
+    // no block with only `preview` and `truncated:true` without a resource_link.
+    for (const reply of [big, modern, complete, httpReply, codeReply]) {
+      const blocks = (reply.result.content ?? []) as Array<Record<string, any>>
+      const text = blocks.find((block) => block.type === 'text')
+      if (!text) continue
+      const parsed = (() => {
+        try {
+          return JSON.parse(text.text) as Record<string, any>
+        } catch {
+          return null
+        }
+      })()
+      if (parsed && parsed.preview !== undefined) {
+        assert.ok(blocks.some((block) => block.type === 'resource_link'), 'a preview must carry a resource_link')
+      }
+      if (parsed && parsed.truncated === true) {
+        assert.ok(blocks.some((block) => block.type === 'resource_link'), 'truncated must carry a resource_link')
+      }
+    }
+
+    // 10. Artifact store housekeeping: TTL, per-artifact cap, total cap, safe name.
+    const unitDir = join('/tmp', `large-results-artifacts-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+    try {
+      const ttlStore = new ArtifactSpillStore(unitDir, { ttlMs: 30, maxArtifactBytes: 100, maxTotalBytes: 500, maxEntries: 10 })
+      await ttlStore.init()
+      const spilled = await ttlStore.spill({
+        tool: 'unit',
+        sessionId: 's',
+        agent: 'a',
+        ownerId: 'owner-a',
+        argsPreview: '{}',
+        content: 'one line\nsecond line',
+        inlineCharsReturned: 10,
+      })
+      assert.match(spilled.artifact.id, /^art_[a-f0-9]{16}$/)
+      assert.ok(spilled.artifact.expiresAt, 'artifact must carry expiresAt from the TTL')
+      assert.equal((await ttlStore.list({ access: { ownerId: 'owner-a' } })).length, 1)
+      assert.equal((await ttlStore.list({ access: { ownerId: 'owner-b' } })).length, 0)
+      // Identical content from another owner is a distinct artifact.
+      const other = await ttlStore.spill({
+        tool: 'unit',
+        sessionId: 's',
+        agent: 'a',
+        ownerId: 'owner-b',
+        argsPreview: '{}',
+        content: 'one line\nsecond line',
+        inlineCharsReturned: 10,
+      })
+      assert.notEqual(other.artifact.id, spilled.artifact.id)
+      assert.equal(await ttlStore.readFull(spilled.artifact.id, { ownerId: 'owner-b' }), null)
+      await new Promise((done) => setTimeout(done, 80))
+      assert.equal((await ttlStore.list({ access: { operator: true } })).length, 0, 'expired artifacts must be pruned')
+      const remaining = (await readdir(unitDir)).filter((name) => name.startsWith('art_'))
+      assert.equal(remaining.length, 0, 'expired artifact files must be removed')
+      await assert.rejects(
+        () =>
+          ttlStore.spill({
+            tool: 'unit',
+            sessionId: 's',
+            agent: 'a',
+            argsPreview: '{}',
+            content: 'x'.repeat(101),
+            inlineCharsReturned: 10,
+          }),
+        (error: unknown) => error instanceof ArtifactTooLargeError && error.code === 'RESULT_TOO_LARGE',
+      )
+      const capStore = new ArtifactSpillStore(unitDir, { ttlMs: 60_000, maxArtifactBytes: 60, maxTotalBytes: 100, maxEntries: 10 })
+      await capStore.init()
+      const first = await capStore.spill({ tool: 'unit', sessionId: 's', agent: 'a', argsPreview: '{}', content: 'a'.repeat(50), inlineCharsReturned: 10 })
+      const second = await capStore.spill({ tool: 'unit', sessionId: 's', agent: 'a', argsPreview: '{}', content: 'b'.repeat(50), inlineCharsReturned: 10 })
+      assert.equal((await capStore.stats()).totalBytesStored <= 100, true)
+      assert.ok(first.artifact.id && second.artifact.id)
+      // After the total cap, the oldest is evicted; the new + recent stay within budget.
+      const third = await capStore.spill({ tool: 'unit', sessionId: 's', agent: 'a', argsPreview: '{}', content: 'c'.repeat(50), inlineCharsReturned: 10 })
+      const stats = await capStore.stats()
+      assert.equal(stats.totalBytesStored <= 100, true, `total bytes ${stats.totalBytesStored} must fit the cap`)
+      assert.ok(stats.totalArtifacts <= 2)
+      assert.ok(third.artifact.id)
+    } finally {
+      await rm(unitDir, { recursive: true, force: true })
+    }
+  } finally {
+    for (const local of localServers) {
+      await new Promise<void>((done) => local.close(() => done()))
+    }
+    await new Promise<void>((done) => server.close(() => done()))
+    await stopBackground().catch(() => undefined)
+    await rm(home, { recursive: true, force: true })
+  }
+
+  console.log('large-results.test.ts: ok')
+}
+
+main().catch((error) => {
+  console.error('large-results.test.ts: failed', error)
+  process.exit(1)
+})

@@ -1094,3 +1094,30 @@ excluded completely. No tool is added to `tools/list`: the catalogue stays at
 minimal at twenty-one tools. `skills/list` and `skills/get` are methods, not tools;
 tool names cannot contain `/`. Full contract, secret-scan result and host
 checklist: [skills-over-mcp.md](skills-over-mcp.md).
+
+## Large results: complete or artifact (R86)
+
+R86 closes gap L4 from the round 11 research. A tool result is either complete
+or stored as an artifact with a `resource_link`; there is no silent preview.
+The inline limit is measured in UTF-8 bytes (default 24,000; `?maxOutputChars=`
+from 1,000 to 200,000, and tools such as `fs_read`, `web_fetch`,
+`browser_open`, `git_diff`, `mcp_apps_diff`, `app_logs`, `http_request` and
+`code_mode_exec` can declare their own lower limit). At or below the limit the
+result is unchanged. Above the limit the complete, secret-redacted text is
+stored under `$AGENT_ENV_HOME/artifacts/art_<16 hex>` and the result carries a
+`resource_link` (`agentenv://artifacts/<id>/content`, `text/plain`, size and
+the sha256 in the description), the exact `omittedBytes`, `complete: false`,
+`incomplete: true`, a short `headPreview`/`tailPreview`, and a `retrieval`
+object with `resources/read`, `artifact_read`/`artifact_grep` and
+`GET /api/artifacts/<id>`. A client without the resources capability gets an
+explicit `oldClientFallback` sentence saying the result is incomplete and
+where the rest is. `?largeResults=complete` (or
+`AGENT_ENV_LARGE_RESULTS_MODE=complete`) returns the full result inline with
+`complete: true` and `omittedBytes: 0`, still with the `resource_link`. A
+result too large for the store is an explicit `RESULT_TOO_LARGE` error, not a
+preview. Artifacts have a TTL (24 h), a per-artifact cap (24 MB), a total cap
+(128 MB), 200 entries, the audit redactor and owner-only access: a token sees
+only its own artifacts; the operator sees all. `tools/list` is unchanged: 378
+tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
+contract, covered tools, limits and protocol checks:
+[large-results.md](large-results.md).

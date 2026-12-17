@@ -5,7 +5,8 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { trimNoticeFor } from '../lib/output-schemas.js'
 import { redactText } from '../lib/redact.js'
-import type { ArtifactSpillStore, ArtifactStoreStats } from './artifacts.js'
+import { failCode } from '../lib/result.js'
+import { ArtifactTooLargeError, type ArtifactSpillStore, type ArtifactStoreStats } from './artifacts.js'
 
 export interface ContextGuardConfig {
   enabled: boolean
@@ -494,6 +495,12 @@ export class ContextGuardService {
     result: McpToolRawResult
     extraSecrets?: string[]
     maxInlineOverrideChars?: number | null
+    /** R86: the caller token; artifacts are visible only to their owner. */
+    ownerId?: string | null
+    /** R86: true when the host declared the MCP resources capability. */
+    clientSupportsResources?: boolean
+    /** R86: artifact (default) or complete inline result. */
+    largeResultMode?: 'artifact' | 'complete'
   }): Promise<{
     result: McpToolRawResult
     spilled: boolean
@@ -508,6 +515,7 @@ export class ContextGuardService {
     const isError = Boolean(input.result?.isError)
     const textBlocks = (input.result?.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string')
     const combinedText = textBlocks.map((c) => c.text!).join('\n')
+    const combinedBytes = Buffer.byteLength(combinedText, 'utf8')
     const isApprovalGate = isError && combinedText.includes('APPROVAL_REQUIRED:')
 
     // Any successful mutating tool invalidates session read cache immediately (never serve stale reads!)
@@ -542,17 +550,23 @@ export class ContextGuardService {
     let spilled = false
     let artifactId: string | null = null
 
-    // Auto Spill-to-Artifact when inline output exceeds budget
-    const effectiveLimit =
+    // R86: a result at or below the inline limit stays complete and unchanged.
+    // A result above the limit is stored in full as an artifact (or returned in
+    // full in the opt-in complete mode) and always carries resource_link plus
+    // exact byte counts. No result is ever cut into a silent preview.
+    const configuredLimit =
       typeof input.maxInlineOverrideChars === 'number' && Number.isFinite(input.maxInlineOverrideChars)
         ? Math.min(Math.max(Math.floor(input.maxInlineOverrideChars), 1_000), 200_000)
         : this.config.maxInlineOutputChars
+    const effectiveLimit = Math.max(1, configuredLimit)
+    const supportsResources = input.clientSupportsResources === true
+    const completeMode = input.largeResultMode === 'complete'
 
     if (
       this.config.spillEnabled &&
       !isError &&
       !SPILL_EXEMPT_TOOLS.has(input.tool) &&
-      combinedText.length > effectiveLimit
+      combinedBytes > effectiveLimit
     ) {
       let spillCandidate = combinedText
       try {
@@ -584,83 +598,183 @@ export class ContextGuardService {
         argsPreview = '{}'
       }
 
-      const headLen = Math.min(this.config.previewHeadChars, Math.floor(effectiveLimit * 0.5))
-      const tailLen = Math.min(this.config.previewTailChars, Math.floor(effectiveLimit * 0.25))
+      const headLen = Math.min(this.config.previewHeadChars, Math.max(200, Math.floor(effectiveLimit * 0.25)))
+      const tailLen = Math.min(this.config.previewTailChars, Math.max(100, Math.floor(effectiveLimit * 0.15)))
       const headPreview = redactedFull.slice(0, headLen)
       const tailPreview = redactedFull.length > headLen + tailLen ? redactedFull.slice(-tailLen) : ''
+      const previewBytes = Buffer.byteLength(headPreview, 'utf8') + Buffer.byteLength(tailPreview, 'utf8')
 
-      // First compute spill with approximate inline envelope length, then build exact envelope
-      const draftEnvelope = {
+      const approximateEnvelope = {
         spilledToArtifact: true,
+        complete: false,
         artifactId: 'art_0000000000000000',
         sha256: '',
         tool: input.tool,
         totalChars: redactedFull.length,
+        totalBytes: Buffer.byteLength(redactedFull, 'utf8'),
         totalLines: redactedFull.split('\n').length,
+        inlineBudgetBytes: effectiveLimit,
         inlineBudgetChars: effectiveLimit,
+        returnedBytes: previewBytes,
+        omittedBytes: Math.max(0, Buffer.byteLength(redactedFull, 'utf8') - previewBytes),
         savedEstimatedTokens: 0,
         resourceUri: '',
-        nextActions: {
-          readLines: `artifact_read({ artifactId: "...", offsetLine: 1, limitLines: 120 })`,
-          search: `artifact_grep({ artifactId: "...", pattern: "..." })`,
-        },
+        resourceUriComplete: '',
+        resourceLink: { type: 'resource_link', uri: '', mimeType: 'text/plain', size: 0, sha256: '' },
+        nextActions: {},
         headPreview,
         tailPreview,
       }
-      const approxInlineLen = JSON.stringify(draftEnvelope).length
+      const approxInlineLen = JSON.stringify(approximateEnvelope).length
 
-      const { artifact } = await this.artifacts.spill({
-        tool: input.tool,
-        sessionId: input.sessionId,
-        agent: input.agent,
-        argsPreview,
-        content: redactedFull,
-        inlineCharsReturned: approxInlineLen,
-        previewHeadChars: headLen,
-        previewTailChars: tailLen,
-      })
+      let stored: { artifact: Awaited<ReturnType<ArtifactSpillStore['spill']>>['artifact'] }
+      try {
+        stored = await this.artifacts.spill({
+          tool: input.tool,
+          sessionId: input.sessionId,
+          agent: input.agent,
+          ownerId: input.ownerId ?? null,
+          argsPreview,
+          content: redactedFull,
+          inlineCharsReturned: approxInlineLen,
+          previewHeadChars: headLen,
+          previewTailChars: tailLen,
+        })
+      } catch (error) {
+        const message =
+          error instanceof ArtifactTooLargeError
+            ? `RESULT_TOO_LARGE: ${error.message}`
+            : `RESULT_ARTIFACT_FAILED: The result could not be stored as an artifact: ${error instanceof Error ? error.message : String(error)}`
+        const hint =
+          'Ask for a smaller result (smaller limit or line range, a filter, a narrower query or a smaller page) and retry. The server will not cut the result into a silent preview.'
+        return {
+          result: failCode(error instanceof ArtifactTooLargeError ? 'RESULT_TOO_LARGE' : 'RESULT_ARTIFACT_FAILED', message, hint),
+          spilled: false,
+          artifactId: null,
+        }
+      }
+      const artifact = stored.artifact
 
-      const envelope = {
+      const legacyResourceUri = `agentenv://artifacts/${artifact.id}`
+      const contentResourceUri = `agentenv://artifacts/${artifact.id}/content`
+      const resourceLink = {
+        type: 'resource_link' as const,
+        uri: contentResourceUri,
+        name: `${input.tool}-result-${artifact.id}`,
+        title: `Complete result of ${input.tool} (${artifact.totalBytes} bytes)`,
+        description: `Complete redacted result of ${input.tool}. ${artifact.totalBytes} bytes, ${artifact.totalChars} chars, ${artifact.totalLines} lines. sha256:${artifact.sha256}. Read it with resources/read on this URI, or call artifact_read / GET /api/artifacts/${artifact.id}.`,
+        mimeType: 'text/plain',
+        size: artifact.totalBytes,
+        sha256: artifact.sha256,
+        expiresAt: artifact.expiresAt ?? null,
+      }
+      const omittedBytes = completeMode ? 0 : Math.max(0, artifact.totalBytes - previewBytes)
+      const retrieval = {
+        method: 'resources/read',
+        uri: contentResourceUri,
+        mimeType: 'text/plain',
+        size: artifact.totalBytes,
+        sha256: artifact.sha256,
+        artifactRead: `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`,
+        artifactGrep: `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to find>" })`,
+        http: `GET /api/artifacts/${artifact.id}`,
+      }
+      const incompleteMessage = `This inline response is incomplete: ${omittedBytes} of ${artifact.totalBytes} bytes are omitted from the preview. The complete result is stored as artifact ${artifact.id}; read it with resources/read on ${contentResourceUri}.`
+      const oldClientFallback = supportsResources
+        ? null
+        : `Your client did not declare the resources capability. The inline preview is incomplete; where the rest is: artifact ${artifact.id} at ${legacyResourceUri}. Read it with artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 }) or artifact_grep, or GET /api/artifacts/${artifact.id}.`
+      const envelope: Record<string, unknown> = {
         spilledToArtifact: true,
+        complete: completeMode,
+        incomplete: !completeMode,
         artifactId: artifact.id,
         sha256: artifact.sha256,
         tool: input.tool,
         totalChars: artifact.totalChars,
+        totalBytes: artifact.totalBytes,
         totalLines: artifact.totalLines,
+        inlineBudgetBytes: effectiveLimit,
         inlineBudgetChars: effectiveLimit,
+        returnedBytes: completeMode ? artifact.totalBytes : previewBytes,
+        omittedBytes,
+        previewBytes,
         savedChars: artifact.savedChars,
         savedEstimatedTokens: artifact.savedEstimatedTokens,
-        resourceUri: `agentenv://artifacts/${artifact.id}`,
+        resourceUri: legacyResourceUri,
+        resourceUriComplete: contentResourceUri,
+        resourceLink,
+        clientSupportsResources: supportsResources,
+        retrieval,
+        whereIsTheRest: contentResourceUri,
+        message: completeMode
+          ? `The complete result (${artifact.totalBytes} bytes) is returned inline and also stored as artifact ${artifact.id} (${contentResourceUri}). 0 bytes omitted.`
+          : incompleteMessage,
+        ...(oldClientFallback ? { oldClientFallback } : {}),
         nextActions: {
           readLines: `artifact_read({ artifactId: "${artifact.id}", offsetLine: 1, limitLines: 120 })`,
-          search: `artifact_grep({ artifactId: "${artifact.id}", pattern: "<szukany tekst>" })`,
+          search: `artifact_grep({ artifactId: "${artifact.id}", pattern: "<text to search>" })`,
+          resourcesRead: `resources/read({ uri: "${contentResourceUri}" })`,
         },
         headPreview,
         tailPreview,
       }
 
-      finalResult = {
-        isError: false,
-        content: [{ type: 'text', text: JSON.stringify(envelope, null, 2) }],
-      }
-      // Roadmap P3: a tool with an output schema must not answer with a cut
-      // object. The structured side becomes the trim notice, which is the second
-      // branch of every structured schema, and it names the artifact holding the
-      // full answer.
-      if (input.result?.structuredContent !== undefined) {
-        finalResult.structuredContent = trimNoticeFor({
-          tool: input.tool,
-          artifactId: artifact.id,
-          resourceUri: `agentenv://artifacts/${artifact.id}`,
-          totalChars: artifact.totalChars,
-          inlineBudgetChars: effectiveLimit,
-        })
-        finalResult.content = [
-          {
-            type: 'text',
-            text: JSON.stringify({ ...envelope, structuredContentTrimmed: true }, null, 2),
-          },
-        ]
+      if (completeMode && input.result?.structuredContent !== undefined) {
+        // A complete structured answer keeps its shape and adds the envelope
+        // fields, so a caller can read both the full object and the artifact link.
+        let merged: Record<string, unknown> = { ...input.result.structuredContent, ...envelope }
+        let textOut: string | null = null
+        try {
+          const parsed = JSON.parse(combinedText) as unknown
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            merged = { ...(parsed as Record<string, unknown>), ...envelope }
+            textOut = JSON.stringify(merged, null, 2)
+          }
+        } catch {
+          // keep fallback text below
+        }
+        finalResult = {
+          content: [{ type: 'text', text: textOut ?? JSON.stringify(merged, null, 2) }, resourceLink],
+          structuredContent: merged,
+        }
+      } else if (completeMode) {
+        finalResult = {
+          content: [
+            ...(input.result.content ?? []),
+            { type: 'text', text: JSON.stringify(envelope, null, 2) },
+            resourceLink,
+          ],
+        }
+      } else {
+        finalResult = {
+          // Roadmap P3: a tool with an output schema must not answer with a cut
+          // object. The structured side becomes the trim notice, which is the
+          // second branch of every structured schema, and names the artifact.
+          ...(input.result?.structuredContent !== undefined
+            ? {
+                structuredContent: trimNoticeFor({
+                  tool: input.tool,
+                  artifactId: artifact.id,
+                  resourceUri: legacyResourceUri,
+                  totalChars: artifact.totalChars,
+                  inlineBudgetChars: effectiveLimit,
+                }),
+              }
+            : {}),
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                input.result?.structuredContent !== undefined
+                  ? { ...envelope, structuredContentTrimmed: true }
+                  : envelope,
+                null,
+                2,
+              ),
+            },
+            resourceLink,
+          ],
+        }
       }
       spilled = true
       artifactId = artifact.id
@@ -676,7 +790,7 @@ export class ContextGuardService {
         artifactId: artifact.id,
         savedChars: artifact.savedChars,
         savedEstimatedTokens: artifact.savedEstimatedTokens,
-        detail: `Spilled the "${input.tool}" result (${artifact.totalChars.toLocaleString('en-US')} chars) to artifact ${artifact.id}, saving about ${artifact.savedEstimatedTokens} tokens.`,
+        detail: `Stored the complete "${input.tool}" result (${artifact.totalBytes.toLocaleString('en-US')} bytes) as artifact ${artifact.id}; ${completeMode ? 'returned complete' : `${omittedBytes.toLocaleString('en-US')} preview bytes omitted`}.`,
       })
     }
 
