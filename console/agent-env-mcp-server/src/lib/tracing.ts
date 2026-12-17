@@ -204,6 +204,9 @@ export function wrapToolHandlerWithTracing(
             void emitOtelSpan(
               {
                 traceId: trace.traceId,
+                spanId: trace.spanId,
+                parentSpanId: trace.parentSpanId,
+                tracestate: trace.tracestate,
                 tool: name,
                 startedAtMs: started,
                 endedAtMs: ended,
@@ -337,6 +340,9 @@ export function wrapToolHandlerWithTracing(
           void emitOtelSpan(
             {
               traceId: trace.traceId,
+              spanId: trace.spanId,
+              parentSpanId: trace.parentSpanId,
+              tracestate: trace.tracestate,
               tool: name,
               startedAtMs: started,
               endedAtMs: ended,
@@ -431,6 +437,9 @@ export function wrapToolHandlerWithTracing(
           void emitOtelSpan(
             {
               traceId: trace.traceId,
+              spanId: trace.spanId,
+              parentSpanId: trace.parentSpanId,
+              tracestate: trace.tracestate,
               tool: name,
               startedAtMs: started,
               endedAtMs: ended,

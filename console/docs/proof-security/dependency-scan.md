@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 268 |
-| Source lines scanned | 141440 |
+| Source lines scanned | 141621 |
 | `server.registerTool(` registrations | 247 |
 | `fetch(` call sites | 76 |
 | `shell: false` occurrences | 12 |
@@ -67,7 +67,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:211` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:371` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:385` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:41,49` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3224,5335,8009,14405` | Plain HTTP URL literal in source; check localhost-only use. |

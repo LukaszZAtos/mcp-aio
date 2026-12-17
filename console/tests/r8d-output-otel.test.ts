@@ -28,6 +28,16 @@ import {
 } from '../agent-env-mcp-server/src/lib/output-schemas.js'
 import { SURFACE_OUTPUT_TOOLS, surfaceOutputSchemaFor } from '../agent-env-mcp-server/src/lib/tool-surface.js'
 import { markUntrustedResult } from '../agent-env-mcp-server/src/lib/untrusted.js'
+import {
+  buildOtelMetricsPayload,
+  buildOtelPayload,
+  OTEL_DURATION_BUCKETS,
+  otelMetricsUrl,
+  otelTracesUrl,
+  resetOtelMetrics,
+  type OtelConfig,
+} from '../agent-env-mcp-server/src/lib/otel.js'
+import { resolveTraceContext } from '../agent-env-mcp-server/src/lib/trace-context.js'
 
 function testConfig(home: string, deployUrl: string): Config {
   return {
@@ -345,53 +355,257 @@ async function main(): Promise<void> {
     // ---- 3. OTel off: no OTLP request, TraceStore still records the call. ----
     assert.equal(otelBodies.length, 0, 'OTel disabled must make no OTLP request')
 
-    // ---- 4. OTel on: one span per tool call, linked to the TraceStore event. ----
+    // ---- 4. OTel on: span + metric per tool call, linked to the TraceStore event. ----
     const enabledHome = join(home, 'otel-on')
     await mkdir(enabledHome, { recursive: true })
+    resetOtelMetrics()
     const enabled = await openClient({
       ...testConfig(enabledHome, deployStubBase),
       otelEnabled: true,
       otelEndpoint: otelBase,
       otelServiceName: 'mcp-aio-r8d-test',
     })
+    const callerTraceId = '4bf92f3577b34da6a3ce929d0e0e4736'
+    const callerSpanId = '00f067aa0ba902b7'
+    const traceparent = `00-${callerTraceId}-${callerSpanId}-01`
+    const tracestate = 'congo=t61rcWkgMzE,rojo=00f067aa0ba902b7'
+    const waitFor = async (predicate: () => boolean, timeoutMs = 3_000): Promise<void> => {
+      const deadline = Date.now() + timeoutMs
+      while (!predicate() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+    }
+    const attributesOf = (attributes: Array<{ key: string; value: Record<string, unknown> }>): Record<string, unknown> =>
+      Object.fromEntries(attributes.map((item) => [item.key, item.value.stringValue ?? item.value.intValue ?? item.value.boolValue]))
     try {
       const result = await enabled.client.callTool({ name: 'env_overview', arguments: {} })
       assert.equal(Boolean(result.isError), false, 'env_overview must succeed')
       const text = (result.content as Array<{ text?: string }>)[0]?.text ?? ''
       const outputBytes = Buffer.byteLength(text, 'utf8')
-      const deadline = Date.now() + 3_000
-      while (otelBodies.length === 0 && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
-      assert.equal(otelBodies.length, 1, 'OTel enabled must send one OTLP request per tool call')
-      assert.equal(otelBodies[0]?.path, '/v1/traces', 'endpoint base gets /v1/traces appended')
-      const spans = otelBodies[0]?.body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans as Array<Record<string, any>>
+      await waitFor(
+        () => otelBodies.some((b) => b.path === '/v1/traces') && otelBodies.some((b) => b.path === '/v1/metrics'),
+      )
+      const traceBodies = otelBodies.filter((b) => b.path === '/v1/traces')
+      const metricBodies = otelBodies.filter((b) => b.path === '/v1/metrics')
+      assert.equal(traceBodies.length, 1, 'OTel enabled must send one trace request per tool call')
+      assert.equal(metricBodies.length, 1, 'OTel enabled must send one metrics request per tool call')
+      const spans = traceBodies[0]?.body?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans as Array<Record<string, any>>
       assert.ok(Array.isArray(spans) && spans.length === 1, 'payload must carry one span')
       const span = spans[0]!
       assert.match(String(span.traceId), /^[0-9a-f]{32}$/)
       assert.match(String(span.spanId), /^[0-9a-f]{16}$/)
+      assert.equal(span.parentSpanId, undefined, 'no traceparent means no parent span')
       assert.match(String(span.name), /env_overview/, 'span name must carry the tool name')
       assert.ok(BigInt(span.endTimeUnixNano) >= BigInt(span.startTimeUnixNano), 'span must have start and end time')
-      const attributes = Object.fromEntries(
-        (span.attributes as Array<{ key: string; value: Record<string, unknown> }>).map((item) => [
-          item.key,
-          item.value.stringValue ?? item.value.intValue ?? item.value.boolValue,
-        ]),
-      )
+      const attributes = attributesOf(span.attributes as Array<{ key: string; value: Record<string, unknown> }>)
       assert.equal(attributes['tool.name'], 'env_overview')
       assert.equal(attributes['mcp.tool.name'], 'env_overview')
       assert.equal(attributes['mcp.tool.status'], 'ok')
       assert.equal(Number(attributes['mcp.tool.output_bytes']), outputBytes)
+      assert.equal(attributes['mcp.method.name'], 'tools/call')
+      assert.equal(attributes['gen_ai.operation.name'], 'execute_tool')
+      assert.equal(attributes['gen_ai.tool.name'], 'env_overview')
+      assert.equal(attributes['mcp.session.id'], 'r8d-suite')
+      assert.equal(attributes['rpc.status_code'], 'OK')
+      assert.equal(attributes['rpc.response.status_code'], 'OK')
+      assert.equal(attributes['error.type'], undefined)
       assert.equal(span.status?.code, 1)
+      assert.equal(span.status?.message, undefined, 'status must not carry result content')
+
+      const metric = metricBodies[0]?.body?.resourceMetrics?.[0]?.scopeMetrics?.[0]?.metrics?.[0]
+      assert.equal(metric?.name, 'mcp.server.operation.duration')
+      assert.equal(metric?.unit, 's')
+      const point = metric?.histogram?.dataPoints?.find(
+        (dp: any) => attributesOf(dp.attributes)['gen_ai.tool.name'] === 'env_overview',
+      )
+      assert.ok(point, 'metrics must carry the tool call data point')
+      assert.deepEqual(point.explicitBounds, [...OTEL_DURATION_BUCKETS])
+      assert.equal(Number(point.count), 1)
+      assert.ok(Number(point.sum) >= 0)
+      assert.equal(attributesOf(point.attributes)['mcp.method.name'], 'tools/call')
+      assert.equal(attributesOf(point.attributes)['gen_ai.operation.name'], 'execute_tool')
 
       const traces = await enabled.stores.traces.read({ tool: 'env_overview', limit: 10 })
       assert.equal(traces.length, 1, 'the same call is recorded once in TraceStore')
       assert.equal(traces[0]?.traceId, span.traceId, 'OTel span and TraceStore event share the trace id')
       assert.equal(traces[0]?.status, 'ok')
       assert.equal(traces[0]?.outputBytes, outputBytes, 'TraceStore stores the same output byte count')
+
+      // ---- 5. W3C trace context in _meta parents the span and carries tracestate. ----
+      otelBodies.length = 0
+      resetOtelMetrics()
+      const secretMarker = 'SECRET_R112_ARG_9f3a'
+      const secretCall = {
+        name: 'fs_read',
+        arguments: { path: `${secretMarker}.txt` },
+        _meta: { traceparent, tracestate },
+      }
+      const errorResult = (await enabled.client.callTool(secretCall as never)) as { isError?: boolean }
+      assert.equal(Boolean(errorResult.isError), true, 'fs_read of a missing secret path must be a tool error')
+      await waitFor(
+        () => otelBodies.some((b) => b.path === '/v1/traces') && otelBodies.some((b) => b.path === '/v1/metrics'),
+      )
+      const linkedTrace = otelBodies.find((b) => b.path === '/v1/traces')?.body
+      const linkedMetric = otelBodies.find((b) => b.path === '/v1/metrics')?.body
+      assert.ok(linkedTrace && linkedMetric, 'a linked call exports both signals')
+      const linkedSpan = linkedTrace?.resourceSpans?.[0]?.scopeSpans?.[0]?.spans?.[0]
+      assert.equal(linkedSpan?.traceId, callerTraceId, 'span keeps the caller traceId')
+      assert.equal(linkedSpan?.parentSpanId, callerSpanId, 'span records the caller span as parentSpanId')
+      assert.match(String(linkedSpan?.spanId), /^[0-9a-f]{16}$/)
+      assert.notEqual(linkedSpan?.spanId, callerSpanId, 'span has its own spanId')
+      assert.equal(linkedSpan?.traceState, tracestate, 'tracestate is carried on the span')
+      const linkedAttributes = attributesOf(linkedSpan?.attributes as Array<{ key: string; value: Record<string, unknown> }>)
+      assert.equal(linkedAttributes['mcp.method.name'], 'tools/call')
+      assert.equal(linkedAttributes['gen_ai.operation.name'], 'execute_tool')
+      assert.equal(linkedAttributes['gen_ai.tool.name'], 'fs_read')
+      assert.equal(linkedAttributes['error.type'], 'tool_error')
+      assert.equal(linkedAttributes['rpc.status_code'], '-32603')
+      assert.equal(linkedAttributes['rpc.response.status_code'], '-32603')
+      assert.equal(linkedAttributes['mcp.tool.error'], 'tool_error', 'legacy error attribute is low-cardinality only')
+      assert.equal(linkedAttributes['mcp.tool.output_bytes'] !== undefined, true)
+      assert.equal(linkedSpan?.status?.code, 2)
+      assert.equal(linkedSpan?.status?.message, undefined)
+      const linkedMetricPoint = linkedMetric?.resourceMetrics?.[0]?.scopeMetrics?.[0]?.metrics?.[0]?.histogram?.dataPoints?.find(
+        (dp: any) => attributesOf(dp.attributes)['gen_ai.tool.name'] === 'fs_read',
+      )
+      assert.ok(linkedMetricPoint, 'error call must be in the duration histogram')
+      const linkedMetricAttributes = attributesOf(linkedMetricPoint.attributes)
+      assert.equal(linkedMetricAttributes['error.type'], 'tool_error')
+      assert.equal(linkedMetricAttributes['mcp.method.name'], 'tools/call')
+      assert.equal(linkedMetricAttributes['gen_ai.operation.name'], 'execute_tool')
+      assert.equal(Number(linkedMetricPoint.count), 1)
+      assert.equal(Number(linkedMetricPoint.bucketCounts.reduce((a: number, b: string) => a + Number(b), 0)), 1)
+      const exported = JSON.stringify(otelBodies)
+      assert.ok(!exported.includes(secretMarker), 'arguments and results must never reach OTel payloads')
+      assert.ok(!exported.includes('gen_ai.tool.call.arguments'), 'no argument attribute')
+      assert.ok(!exported.includes('gen_ai.tool.call.result'), 'no result attribute')
+      assert.ok(!JSON.stringify(linkedMetric).includes('r8d-suite'), 'metrics must not carry session ids')
     } finally {
+      await enabled.stores.traces.waitForPending().catch(() => {})
+      await enabled.stores.usageLearning.close().catch(() => {})
       await enabled.close()
     }
+
+    // ---- 6. Payload builders and W3C header validation in isolation. ----
+    const unitConfig: OtelConfig = {
+      enabled: true,
+      endpoint: 'http://collector.example:4318',
+      serviceName: 'mcp-aio-unit',
+      timeoutMs: 1_000,
+    }
+    assert.equal(otelTracesUrl(unitConfig.endpoint), 'http://collector.example:4318/v1/traces')
+    assert.equal(otelMetricsUrl(unitConfig.endpoint), 'http://collector.example:4318/v1/metrics')
+    assert.equal(otelMetricsUrl('http://collector.example:4318/v1/traces'), 'http://collector.example:4318/v1/metrics')
+    const baseInput = {
+      traceId: callerTraceId,
+      spanId: 'a1b2c3d4e5f60718',
+      parentSpanId: callerSpanId,
+      tracestate,
+      tool: 'unit_tool',
+      startedAtMs: 1_700_000_000_000,
+      endedAtMs: 1_700_000_000_050,
+      durationMs: 50,
+      status: 'ok' as const,
+      outputBytes: 42,
+      outputChars: 40,
+      sessionId: 'unit-session',
+      agent: 'unit-agent',
+    }
+    const okPayload = buildOtelPayload(baseInput, unitConfig)
+    const okSpan = okPayload.resourceSpans[0].scopeSpans[0].spans[0]
+    assert.equal(okSpan.traceId, callerTraceId)
+    assert.equal(okSpan.spanId, 'a1b2c3d4e5f60718')
+    assert.equal(okSpan.parentSpanId, callerSpanId)
+    assert.equal(okSpan.traceState, tracestate)
+    assert.equal(okSpan.name, 'tools/call unit_tool')
+    assert.equal(okSpan.kind, 2)
+    assert.equal(okSpan.status.code, 1)
+    const okAttributes = attributesOf(okSpan.attributes)
+    assert.equal(okAttributes['mcp.method.name'], 'tools/call')
+    assert.equal(okAttributes['gen_ai.operation.name'], 'execute_tool')
+    assert.equal(okAttributes['gen_ai.tool.name'], 'unit_tool')
+    assert.equal(okAttributes['rpc.status_code'], 'OK')
+    assert.equal(okAttributes['rpc.response.status_code'], 'OK')
+    assert.equal(okAttributes['tool.name'], 'unit_tool')
+
+    const errorSecret = 'SECRET_UNIT_ERROR_5c7b'
+    const errorPayload = buildOtelPayload(
+      { ...baseInput, status: 'error', error: `failed with ${errorSecret}`, parentSpanId: 'not-a-span', tracestate: 'bad\u0001state' },
+      unitConfig,
+    )
+    const errorSpan = errorPayload.resourceSpans[0].scopeSpans[0].spans[0]
+    assert.equal(errorSpan.parentSpanId, undefined, 'invalid parentSpanId is omitted')
+    assert.equal(errorSpan.traceState, undefined, 'invalid tracestate is omitted')
+    assert.equal(errorSpan.status.code, 2)
+    assert.equal(errorSpan.status.message, undefined, 'error text is never exported')
+    const errorAttributes = attributesOf(errorSpan.attributes)
+    assert.equal(errorAttributes['error.type'], 'tool_error')
+    assert.equal(errorAttributes['mcp.tool.error'], 'tool_error')
+    assert.ok(!JSON.stringify(errorPayload).includes(errorSecret), 'error messages stay out of spans')
+
+    const parsed = resolveTraceContext({ traceparent, tracestate })
+    assert.equal(parsed.traceId, callerTraceId)
+    assert.equal(parsed.parentSpanId, callerSpanId)
+    assert.equal(parsed.tracestate, tracestate)
+    assert.match(parsed.spanId, /^[0-9a-f]{16}$/)
+    const fresh = resolveTraceContext({})
+    assert.match(fresh.traceId, /^[0-9a-f]{32}$/)
+    assert.equal(fresh.parentSpanId, null)
+    assert.equal(fresh.tracestate, null)
+    for (const bad of [
+      '00-abc-def-01',
+      `00-${'z'.repeat(32)}-00f067aa0ba902b7-01`,
+      `01-${callerTraceId}-00f067aa0ba902b7-01`,
+      `ff-${callerTraceId}-00f067aa0ba902b7-01`,
+      `00-${'A'.repeat(32)}-00f067aa0ba902b7-01`,
+      `00-${'0'.repeat(32)}-00f067aa0ba902b7-01`,
+      `00-${callerTraceId}-${'0'.repeat(16)}-01`,
+    ]) {
+      const rejected = resolveTraceContext({ traceparent: bad })
+      assert.notEqual(rejected.traceId, callerTraceId, `bad traceparent must not propagate: ${bad}`)
+      assert.equal(rejected.parentSpanId, null, `bad traceparent has no parent span: ${bad}`)
+      assert.ok(rejected.warnings.length > 0, `bad traceparent warns: ${bad}`)
+    }
+    const badState = resolveTraceContext({ tracestate: 'x'.repeat(513) })
+    assert.equal(badState.tracestate, null)
+    assert.ok(badState.warnings.length > 0)
+
+    // Metrics: cumulative histogram gives duration, call count and errors by dimension.
+    resetOtelMetrics()
+    buildOtelMetricsPayload({ ...baseInput, tool: 'metric_tool', durationMs: 50, endedAtMs: baseInput.startedAtMs + 50 }, unitConfig)
+    buildOtelMetricsPayload({ ...baseInput, tool: 'metric_tool', durationMs: 150, endedAtMs: baseInput.startedAtMs + 150 }, unitConfig)
+    const errorMetrics = buildOtelMetricsPayload(
+      {
+        ...baseInput,
+        tool: 'metric_tool',
+        status: 'error',
+        error: `failed with ${errorSecret}`,
+        durationMs: 500,
+        endedAtMs: baseInput.startedAtMs + 500,
+      },
+      unitConfig,
+    )
+    const histogram = errorMetrics.resourceMetrics[0].scopeMetrics[0].metrics[0].histogram
+    assert.equal(errorMetrics.resourceMetrics[0].scopeMetrics[0].metrics[0].name, 'mcp.server.operation.duration')
+    assert.equal(errorMetrics.resourceMetrics[0].scopeMetrics[0].metrics[0].unit, 's')
+    assert.equal(histogram.aggregationTemporality, 2)
+    const okPoint = histogram.dataPoints.find(
+      (dp: any) => attributesOf(dp.attributes)['error.type'] === undefined && attributesOf(dp.attributes)['gen_ai.tool.name'] === 'metric_tool',
+    )
+    const metricErrorPoint = histogram.dataPoints.find((dp: any) => attributesOf(dp.attributes)['error.type'] === 'tool_error')
+    assert.ok(okPoint && metricErrorPoint, 'success and error points are separate')
+    assert.deepEqual(okPoint.explicitBounds, [...OTEL_DURATION_BUCKETS])
+    assert.equal(Number(okPoint.count), 2, 'count gives call volume')
+    assert.ok(Math.abs(Number(okPoint.sum) - 0.2) < 1e-9, 'sum gives duration in seconds')
+    assert.equal(okPoint.bucketCounts.reduce((a: number, b: string) => a + Number(b), 0), 2)
+    assert.equal(Number(okPoint.bucketCounts[2]), 1, '50 ms falls in the 0.05 s bucket')
+    assert.equal(Number(okPoint.bucketCounts[4]), 1, '150 ms falls in the 0.25 s bucket')
+    assert.equal(Number(metricErrorPoint.count), 1)
+    assert.equal(attributesOf(metricErrorPoint.attributes)['gen_ai.tool.name'], 'metric_tool')
+    assert.equal(attributesOf(metricErrorPoint.attributes)['mcp.method.name'], 'tools/call')
+    assert.equal(attributesOf(metricErrorPoint.attributes)['gen_ai.operation.name'], 'execute_tool')
+    assert.ok(!JSON.stringify(errorMetrics).includes(errorSecret), 'error messages stay out of metrics')
+    assert.ok(!JSON.stringify(errorMetrics).includes('unit-session'), 'metrics stay free of session ids')
   } finally {
     deployStub.closeAllConnections?.()
     await new Promise<void>((resolve) => deployStub.close(() => resolve()))

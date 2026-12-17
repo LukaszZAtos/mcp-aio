@@ -45,6 +45,45 @@ keyboard-focusable `role="region"` with the existing localized
 `tableCaption` label, which clears the `scrollable-region-focusable` axe
 finding at 320 px in ES and UK (0 violations at every checked width).
 
+### OpenTelemetry with MCP conventions: parent trace context, attributes and metrics (R112)
+
+The built-in OTLP/HTTP JSON exporter in `console/agent-env-mcp-server/src/lib/otel.ts`
+now uses the W3C trace context from request `_meta` (`traceparent`, `tracestate`):
+a valid header gives the span the caller's `traceId` and `parentSpanId`, the
+server's own random `spanId` and the caller's `traceState`; a missing header
+starts a new trace without a parent, and malformed headers (wrong length,
+non-hex, zero ids, versions other than `00` including `ff`, bad `tracestate`)
+are ignored with a stderr warning while the request succeeds. `traceparent`
+validation already existed in `trace-context.ts`; all three `emitOtelSpan`
+paths in `tracing.ts` now pass `spanId`, `parentSpanId` and `tracestate`.
+
+Spans carry the MCP semantic-convention attributes next to the R8d ones:
+`mcp.method.name` (`tools/call`), `gen_ai.operation.name` (`execute_tool`),
+`gen_ai.tool.name`, `mcp.session.id`, `rpc.status_code` and
+`rpc.response.status_code` (`OK` or `-32603` mapped from ok/error), and
+`error.type` (`tool_error`) only on errors, with span status `1`/`2` and no
+`status.message`. Legacy attributes `tool.name`, `mcp.tool.name`,
+`mcp.tool.status`, `mcp.tool.duration_ms`, `mcp.tool.output_bytes`,
+`mcp.tool.output_chars`, `mcp.session_id`, `mcp.agent` stay; `mcp.tool.error`
+now carries only `tool_error`, never error text. The same call also exports the
+cumulative `mcp.server.operation.duration` histogram (unit `s`,
+`aggregationTemporality: 2`, MCP bucket boundaries) to `/v1/metrics` derived
+from the existing `AGENT_ENV_OTEL_ENDPOINT`, with method, operation, tool and
+RPC status dimensions, `error.type` on error points and no session ids: `count`
+is call volume, `sum`/buckets are duration and error points are errors. No new
+configuration variable, no SDK dependency and no fetch when OTel is off.
+Arguments, results, error messages, URLs, headers and secrets are never
+exported. `console/tests/r8d-output-otel.test.ts` (no new test file, still 88
+suites) now covers positive parent propagation and `tracestate`, missing header,
+bad length/non-hex/wrong version/`ff`/zero ids, invalid `tracestate`, separate
+trace and metrics payloads, cumulative histogram counts/buckets/error points,
+content non-leakage and the live `_meta` call; the old one-request assertion
+became one request per signal. Docs updated: operator runbook section 34
+(`OpenTelemetry: konwencje MCP, atrybuty i metryki`), `docs/agent-ux.md`
+(Obserwowalność), README env table and this entry. Version stays 0.1.72; tools
+(378/52) and ranking are unchanged. Fresh `dependency-scan.md` from
+`security:scan` is included.
+
 ### R106 collision probes for feedback reads, events/webhooks and discovery surfaces
 
 Added 24 frozen collision probes in `console/scripts/agent-ux-r106-probes.json`

@@ -1061,9 +1061,17 @@ znaczenie; nowe są tylko dodawane.
 ## Obserwowalność
 
 Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`tool`, `status`,
-`durationMs`, `outputChars`, `outputBytes`, `traceId`) i może wysłać jeden span
-OTLP/HTTP, gdy włączysz `AGENT_ENV_OTEL=1`. Konfigurację i atrybuty spana opisuje
-sekcja „OpenTelemetry (R8d)” w `console/docs/operator-runbook.md`.
+`durationMs`, `outputChars`, `outputBytes`, `traceId`). Gdy włączysz
+`AGENT_ENV_OTEL=1`, serwer wysyła dodatkowo span OTLP/HTTP i metrykę
+`mcp.server.operation.duration` (histogram w sekundach: liczba wywołań, czas i
+błędy per narzędzie i status). `traceparent` i `tracestate` z `_meta` łączą span
+z trace’em klienta (`traceId` i `parentSpanId`; błędny kontekst jest ignorowany
+bez błędu requestu), a span ma atrybuty konwencji MCP (`mcp.method.name`,
+`gen_ai.operation.name`, `gen_ai.tool.name`, status RPC, `error.type`) obok
+dotychczasowych atrybutów R8d. Treść argumentów, wyniku i błędów nie trafia do
+eksportu. Konfigurację, tabelę mapowania i granice kubełków opisuje sekcja
+„OpenTelemetry: konwencje MCP, atrybuty i metryki (R8d, R112)” w
+`console/docs/operator-runbook.md` (sekcja 34).
 
 ## Skill promotion gate (R10)
 

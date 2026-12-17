@@ -273,6 +273,8 @@ npx tsx agent-env-mcp-server/src/index.ts --config
 
 `doctor` prints one `ok`, `warn` or `fail` line per check, then one `Next:` action; it exits `0` without failures and `1` on any `fail`. It works offline: `/mcp` then shows `warn` with the reason. `config <host>` prints a ready JSON snippet named `agent-env` for one of seven hosts, and an unknown host lists them all. Both finish in under 3 s on an empty directory. See [docs/doctor.md](docs/doctor.md) for sample output, the check list and Docker one-command usage.
 
+OpenTelemetry is optional and opt-in: with `AGENT_ENV_OTEL=1` every tool call exports one MCP-convention span (`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`, RPC status, `error.type`) and the `mcp.server.operation.duration` histogram over OTLP/HTTP JSON, linked to the caller through `traceparent`/`tracestate` in `_meta`. Tool arguments, results, error messages and secrets are never exported. Configuration, the attribute mapping and bucket boundaries are in [docs/operator-runbook.md](docs/operator-runbook.md) section 34 (OpenTelemetry: MCP conventions, attributes and metrics).
+
 `doctor` also shows every state file's schema version and the last migration result; `npx agent-env-mcp-server doctor --json` prints the same checks and `state` object as JSON. State files are versioned and migrated at startup, and `npx agent-env-mcp-server state export <file>`, `state verify <file>` and `state import <file>` (with `--force` and a `state-backup-<time>/` copy on a non-empty home) move the whole home as one archive with checksum; exports keep only token hashes unless `--with-secrets` is passed with a warning. See [docs/state.md](docs/state.md) for the file/version table and migration rules. `npx agent-env-mcp-server upgrade --check` shows the latest version, its date and marked CHANGELOG entries; `upgrade --dry-run` prints the steps without writes; `upgrade` exports the state to `state-backup-<time>/state.json` first, installs the latest version, runs `doctor`, and on `doctor` failure reinstalls the previous version and restores the state byte for byte (exit `2`). Steps print to stderr with timestamps and the result is one sentence. See [docs/upgrade.md](docs/upgrade.md). When something is wrong, run `doctor` first, then `support`. `npx agent-env-mcp-server support [--out <file>] [--yes]` builds one local `tar.gz` with `README.txt`, system and tool/profile details, `doctor.json`, state file names with sizes and schema versions, the last 200 log lines and configuration; keys, tokens and private addresses are replaced by `sha256:` digests, the entry list with sizes prints to stderr before writing, stdout carries the archive without `--out`, and nothing leaves the machine. See [docs/support.md](docs/support.md).
 
 ### Option B: Remote `Streamable HTTP` MCP (`/mcp`)
@@ -331,6 +333,10 @@ All variables are optional for local startup (see `.env.example` for defaults):
 | `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | Maximum CIMD metadata document size in bytes | `5120` |
 | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | CIMD in-memory cache TTL in ms | `300000` |
 | `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | Maximum CIMD clients kept in the cache (LRU) | `100` |
+| `AGENT_ENV_OTEL` | Optional OTLP/HTTP JSON export of MCP spans and metrics (`1` enables; off means zero `fetch`) | `0` |
+| `AGENT_ENV_OTEL_ENDPOINT` | OTLP/HTTP collector endpoint; a base gets `/v1/traces` and `/v1/metrics` | `http://127.0.0.1:4318/v1/traces` |
+| `AGENT_ENV_OTEL_SERVICE_NAME` | `service.name` resource attribute for exported telemetry | `mcp-aio` |
+| `AGENT_ENV_OTEL_TIMEOUT_MS` | Timeout of one OTLP export request in ms | `1000` |
 
 ---
 

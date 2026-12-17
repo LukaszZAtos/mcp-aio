@@ -2438,35 +2438,88 @@ a wyczyszczenie pola przywraca pełną listę. API:
 `GET /api/traces?traceId=<32 hex>` zwraca tylko wpisy tego śladu (scope
 `traces:read`). Copy jest w PL/EN/DE.
 
-### OpenTelemetry (R8d)
+### OpenTelemetry: konwencje MCP, atrybuty i metryki (R8d, R112)
 
 Eksport OTLP/HTTP JSON jest opcjonalny i wbudowany w
 `console/agent-env-mcp-server/src/lib/otel.ts`. Nie wymaga SDK ani nowej
-zależności: span jest budowany z tego samego zdarzenia, które trafia do
-`TraceStore`, i wysyłany przez `fetch`.
+zależności: span i metryka są budowane z tego samego zdarzenia, które trafia do
+`TraceStore`, i wysyłane przez `fetch` na dwa adresy wyliczone z jednego
+ustawienia endpointu.
 
-Włącznik i konfiguracja:
+Włącznik i konfiguracja (bez nowych zmiennych w R112):
 
 - `AGENT_ENV_OTEL=1` — włącza eksport (domyślnie wyłączony: brak `fetch`, brak
   timera i zero narzutu na wywołanie),
 - `AGENT_ENV_OTEL_ENDPOINT` — endpoint kolektora OTLP/HTTP, domyślnie
-  `http://127.0.0.1:4318/v1/traces`; można podać pełny adres `/v1/traces` albo
-  bazę, wtedy serwer dopisze `/v1/traces`,
+  `http://127.0.0.1:4318/v1/traces`; baza dostaje `/v1/traces` i `/v1/metrics`,
+  a pełny adres `/v1/traces` jest zamieniany na `/v1/metrics` (i odwrotnie),
 - `AGENT_ENV_OTEL_SERVICE_NAME` — nazwa usługi w `service.name`, domyślnie
   `mcp-aio`,
 - `AGENT_ENV_OTEL_TIMEOUT_MS` — limit czasu pojedynczego eksportu, domyślnie
   1000 ms.
 
-Każde wywołanie narzędzia, po zapisie zdarzenia w `TraceStore`, wysyła jeden
-span OTLP: nazwa `tools/call <nazwa narzędzia>`, czas startu i końca, status
-(`ok`/`error` -> OTLP code `1`/`2`), liczba bajtów wyniku
-(`mcp.tool.output_bytes`) oraz atrybuty `tool.name`, `mcp.tool.name`,
-`mcp.tool.status`, `mcp.tool.duration_ms`, `mcp.session_id`, `mcp.agent` (przy
-błędzie także `mcp.tool.error`). `traceId` spana jest tym samym identyfikatorem
-32 hex, który ma zdarzenie w `TraceStore` (`trace_query` / `trace_analyze`), więc
-span i ślad w konsoli można połączyć po `traceId`. Błąd eksportu (np. brak
-kolektora) trafia jako jedno ostrzeżenie na stderr i nie psuje wywołania
-narzędzia. Przy wyłączonym eksporcie `TraceStore` i logi działają bez zmian.
+#### Propagacja kontekstu W3C z `_meta`
+
+Klient może przysłać w `_meta` nagłówki `traceparent` i `tracestate` (SEP-414).
+Serwer waliduje je jak w sekcji 34: wersja `00`, długość 55, 32-hex `trace-id`
+i 16-hex `span-id` (lowercase, niezerowe), `tracestate` do 512 znaków
+drukowalnych ASCII. Poprawny `traceparent` daje span z:
+
+- `traceId` rodzica (ten sam co w logach, `TraceStore` i konsoli),
+- `parentSpanId` z nagłówka (span serwera jest dzieckiem wywołania klienta),
+- własnym, losowym `spanId` 16 hex,
+- `traceState` z nagłówka `tracestate` (gdy poprawny).
+
+Brak nagłówka oznacza nowy `traceId` 32 hex i brak `parentSpanId`. Błędny
+`traceparent` (zła długość, niehex, zera, wersja inna niż `00`, w tym `ff`) lub
+błędny `tracestate` jest ignorowany z ostrzeżeniem na stderr: wywołanie działa,
+a serwer generuje własny kontekst. `baggage` nie jest eksportowane do OTel.
+
+#### Span: standardowe atrybuty i mapowanie R8d
+
+Każde wywołanie narzędzia wysyła po zapisie w `TraceStore` jeden span OTLP na
+`/v1/traces`: nazwa `tools/call <nazwa narzędzia>`, kind `SERVER` (2), start i
+koniec, status OTLP `1` (`ok`) lub `2` (`error`), bez `status.message`.
+
+| Atrybut semconv MCP (R112) | Wartość | Odpowiednik R8d |
+| --- | --- | --- |
+| `mcp.method.name` | `tools/call` | — (nowy) |
+| `gen_ai.operation.name` | `execute_tool` | — (nowy) |
+| `gen_ai.tool.name` | nazwa narzędzia | `tool.name`, `mcp.tool.name` |
+| `mcp.session.id` | id sesji | `mcp.session_id` |
+| `rpc.status_code` | `OK` albo `-32603` | `mcp.tool.status` (`ok`/`error`) |
+| `rpc.response.status_code` | jak wyżej | jak wyżej |
+| `error.type` | `tool_error` tylko przy błędzie | `mcp.tool.error` = `tool_error` |
+
+Dotychczasowe atrybuty R8d zostają obok dla istniejących dashboardów:
+`tool.name`, `mcp.tool.name`, `mcp.tool.status`, `mcp.tool.duration_ms`,
+`mcp.tool.output_bytes`, `mcp.tool.output_chars` (gdy znane), `mcp.session_id`,
+`mcp.agent`, a przy błędzie `mcp.tool.error` z wartością `tool_error`. Lokalny
+`TraceStore` zapisuje tylko `ok`/`error`, więc mapowanie statusu RPC to `OK`
+dla `ok` i `-32603` dla `error`; `error.type` niesie klasę błędu narzędzia
+(`tool_error`), bez kodu JSON-RPC klienta.
+
+#### Metryki: `mcp.server.operation.duration`
+
+Po tym samym wywołaniu serwer wysyła drugi POST na `/v1/metrics` z histogramem
+`mcp.server.operation.duration` (jednostka `s`,
+`aggregationTemporality: 2` = CUMULATIVE, granice kubełków
+`[0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300]`).
+Wymiary punktu danych to te same wymiary co u spana, bez identyfikatora sesji:
+`mcp.method.name`, `gen_ai.operation.name`, `gen_ai.tool.name`,
+`rpc.status_code`, `rpc.response.status_code` oraz `error.type` tylko dla
+błędów. `count` to liczba wywołań, `sum` i kubełki to czas trwania, a punkty z
+`error.type` to błędy. Nie ma osobnych counterów ani nowej konfiguracji
+eksportu.
+
+#### Bezpieczeństwo i awarie
+
+Atrybuty zawierają wyłącznie nazwy, rozmiar wyniku, status i czasy. Argumenty
+narzędzia, treść wyniku, komunikaty błędów, URL-e, nagłówki i sekrety nigdy nie
+trafiają do spana ani metryki; `mcp.tool.error` to tylko `tool_error`. Błąd
+eksportu (np. brak kolektora) trafia jako jedno ostrzeżenie na stderr i nie psuje
+wywołania narzędzia. Przy wyłączonym eksporcie `TraceStore` i logi działają bez
+zmian, a żaden `fetch` nie jest wykonywany.
 
 Przykład z lokalnym kolektorem OTLP/HTTP:
 
