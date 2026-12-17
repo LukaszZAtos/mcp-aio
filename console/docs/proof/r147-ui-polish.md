@@ -29,7 +29,7 @@ tokens appear below.
 | Route title broke into 2–3 lines at <=1023 px and was clipped by the 56 px header; at 1440 px long DE/ES/FR/PL titles were cut by the right-hand blocks | header `h1` on every route | show the short rail label (`navShort`) in the header with the full route name in `title`; keep it on one line; smaller title on phones; compact sync chip |
 | Header search placeholder cut mid-word (`Search lists and tc`) | header, all routes | new short key `search.lists.placeholder`; `aria-label` stays `search.lists.label` |
 | First Tab stop was the sidebar, not the content | keyboard, every route | skip link to `#main`; `main` is `tabIndex={-1}` and receives focus |
-| Long right-hand action squeezed the header at 1024–1279 px | `skills-evals`, `quality` in DE/ES/FR | contextual action shows from `xl`; headers fit at 1024, 1440, 390 |
+| Long right-hand action squeezed the header at 1024–1279 px | `skills-evals`, `quality` in DE/ES/FR | contextual action shows from `xl`; shortened `navShort` labels; headers fit at 1024, 1440, 390 |
 | Several `navShort` values were full sentences (e.g. "Calidad de la búsqueda de herramientas", "Apprentissage par l’usage") | sidebar and 390 px header | shortened in 6 languages (`Quality`, `Jakość`, `Qualität`, `Calidad`, `Qualité`, `Якість`, `Habilidades`, `Fähigkeiten`, `Compétences`, `Apprentissage`) |
 
 ### MCP
@@ -59,6 +59,12 @@ tokens appear below.
 - i18n: `app.skipToMain`, `search.lists.placeholder`, `consents.disabled.help`
   and shortened `navShort` labels in all six catalogs; rebuilt with
   `npx tsx scripts/i18n-build.mts` (7610 keys, 0 gaps).
+- `console/scripts/i18n-pl-words.json`: removed `list`, a Polish word that
+  also appears in English UI text; the width proof read it as Polish in
+  English. `ukryta` and `wyłączona` stay.
+- `console/docs/proof-agent-ux/tools-snapshot.json`: refreshed with
+  `npx tsx scripts/agent-ux-snapshot.mts --write` (7 profiles, 900 entries)
+  because the five meta-tool descriptions changed.
 - `console/tests/feedback-view.test.ts`: extended the existing suite (suite
   count stays 88) with R147 checks: new keys in 6 catalogs, disabled consent
   copy, skip link, header label, CSS rule, unique tool count and the five meta
@@ -95,6 +101,7 @@ tokens appear below.
 | `cd console && npx tsx tests/tool-surface.test.ts` | pass: 378 tools, descriptions 120–350 chars, 192 output schemas |
 | `cd console && npx tsx tests/tool-descriptions-scan.test.ts` | pass: 378 tools, hiddenChars=0, injection=0, crossToolOrders=0, secrets=0 |
 | `cd console && npx tsx tests/tool-search-quality.test.ts` | pass: data matches control.json, eval.md and agent-ux.md |
+| `cd console && npx tsx scripts/agent-ux-snapshot.mts` | pass: 7 profiles, 900 tool entries, hashes match |
 | `cd console && npx tsx tests/feedback-view.test.ts` | pass, includes R147 checks |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass: every link, anchor, number and unpublished-version claim matches |
 | `npm run check:facts` (root) | pass: 0.1.72, 378 tools in 52 groups, 88 test suites, 7 client profiles |

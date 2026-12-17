@@ -152,7 +152,7 @@ changing the retro-terminal identity, the 8 themes, the 6 languages or the
 compact layouts. The header route title now uses the short rail label
 (`navShort.<id>`) with the full name in `title`, stays on one line at
 <=1023 px, drops to the smaller heading size on phones, and the contextual
-action only shows from `xl`; the Agent State Sync trigger is an icon-only chip
+action shows from `xl`; the Agent State Sync trigger is an icon-only chip
 until `2xl` (rev badge hidden on phones) and the header search placeholder is
 the new short key `search.lists.placeholder` (`aria-label` unchanged). Added a
 first-Tab skip link (`app.skipToMain`) that moves focus to `main#main`. Fixed
@@ -161,7 +161,8 @@ sit in two groups) and rewrote the five gateway meta-tool descriptions
 (`tool_search`, `tool_describe`, `tool_dispatch`, `code_mode_exec`,
 `submit_feedback`) in `console/agent-env-mcp-server/src/lib/tool-surface.ts` so
 they name the right next step and alternative instead of `source_list` or
-"modify state". The out-of-band approvals disabled message no longer says the
+"modify state"; the seven-profile `tools/list` snapshot is refreshed (900
+entries). The out-of-band approvals disabled message no longer says the
 list is not empty; it says the list is hidden while the feature is disabled,
 in all six languages. Shortened several `navShort` labels (quality, learning,
 skills/evals in DE/ES/FR) so no header title clips at 1440, 1024 or 390 px.
