@@ -685,7 +685,7 @@ jobs:
     name: Console container image
     # Builds console/Dockerfile, starts the container with a test token on a
     # read-only root filesystem and proves the remote /mcp endpoint: the
-    # gateway profile lists 3 tools and one tool_search call returns matches.
+    # gateway profile lists 5 tools and one tool_search call returns matches.
     runs-on: ubuntu-latest
     # The workflow default points at agent-env-mcp-server; the image and its
     # context live under console/ at the repository root.
@@ -797,8 +797,8 @@ jobs:
             const tools = j.result?.tools ?? [];
             const names = tools.map((t) => t.name).sort();
             console.log("gateway tools:", names.join(", "));
-            if (tools.length !== 4) { console.error("expected 4 tools in the gateway profile, got", tools.length); process.exit(1); }
-            for (const name of ["code_mode_exec", "tool_describe", "tool_dispatch", "tool_search"]) {
+            if (tools.length !== 5) { console.error("expected 5 tools in the gateway profile, got", tools.length); process.exit(1); }
+            for (const name of ["code_mode_exec", "submit_feedback", "tool_describe", "tool_dispatch", "tool_search"]) {
               if (!names.includes(name)) { console.error("missing gateway tool:", name); process.exit(1); }
             }
           '
