@@ -175,6 +175,9 @@ export class EventStore {
   readonly maxEntries: number
   readonly maxBytes: number
   readonly now: () => number
+  /** R92: open events/stream subscriptions per owner and in total. */
+  private readonly activeStreams = new Map<string, number>()
+  private activeStreamTotal = 0
 
   constructor(dir: string, options: EventStoreOptions = {}) {
     this.dir = dir
@@ -189,6 +192,27 @@ export class EventStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+  }
+
+  /** Reserves one stream slot for a token; returns the reason when full. */
+  tryAcquireStream(ownerKey: string, maxPerToken: number, maxTotal: number): { ok: true } | { ok: false; reason: 'token' | 'total'; limit: number } {
+    const current = this.activeStreams.get(ownerKey) ?? 0
+    if (current >= maxPerToken) return { ok: false, reason: 'token', limit: maxPerToken }
+    if (this.activeStreamTotal >= maxTotal) return { ok: false, reason: 'total', limit: maxTotal }
+    this.activeStreams.set(ownerKey, current + 1)
+    this.activeStreamTotal += 1
+    return { ok: true }
+  }
+
+  releaseStream(ownerKey: string): void {
+    const current = this.activeStreams.get(ownerKey) ?? 0
+    if (current <= 1) this.activeStreams.delete(ownerKey)
+    else this.activeStreams.set(ownerKey, current - 1)
+    this.activeStreamTotal = Math.max(0, this.activeStreamTotal - 1)
+  }
+
+  activeStreamCount(): number {
+    return this.activeStreamTotal
   }
 
   private async readLog(): Promise<EventLogFile> {

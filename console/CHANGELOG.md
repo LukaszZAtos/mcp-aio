@@ -89,6 +89,31 @@ measured tokens, snapshot unchanged. Proof: `docs/events.md` and the R89
 section in `docs/agent-ux.md`; tests in `tests/events-extension.test.ts`.
 Control sets, hard and scale stay unchanged. Version stays 0.1.72.
 
+### Events: push stream with resume, heartbeat and TTL (R92)
+
+R92 adds the push step of SEP-3415 (`io.modelcontextprotocol/events`):
+`events/stream` keeps one subscription open for one event type and pushes
+`notifications/events/active`, `event`, `heartbeat` and `end` over the
+request's Streamable HTTP SSE response (or stdio notifications). It uses the
+same six event types, redaction, forbidden keys, token isolation and durable
+buffer as `events/poll`. `cursor` or `Last-Event-ID` replays the retained
+backlog first and then follows live events; no cursor starts from now, `since`
+replays from a time, and `arguments` applies the same type filters. Heartbeat
+runs every `heartbeatMs` (default 15 s, `AGENT_ENV_EVENTS_HEARTBEAT_MS`); TTL
+ends the stream with `notifications/events/end` (default 5 min,
+`AGENT_ENV_EVENTS_STREAM_TTL_MS`). Disconnect aborts the request and releases
+the slot; each token may hold 3 streams (`AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN`,
+50 total via `AGENT_ENV_EVENTS_MAX_STREAMS`), over the limit answers `-32000`.
+`events/list`, the extension capability and `/server-card` advertise
+`delivery: ["poll", "stream"]` and `events/stream`; clients without streams
+keep using `events/poll`. Webhook `events/subscribe` stays off for R93. No
+tool, schema, description or annotation changed: 378 tools in 52 groups,
+gateway five entries and 2,443 measured tokens, snapshot unchanged. Proof:
+`docs/events.md` and `tests/events-extension.test.ts` (live event, filters,
+resume from cursor and `Last-Event-ID`, heartbeat, TTL end, stream limit,
+isolation, no content/secrets, `file.changed`, poll still works). Control
+sets, hard and scale stay unchanged. Version stays 0.1.72.
+
 ### Large results: complete or artifact, never a silent preview (R86)
 
 R86 closes gap L4 from the round 11 research. The runtime envelope for tool

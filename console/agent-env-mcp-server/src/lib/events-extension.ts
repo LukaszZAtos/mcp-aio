@@ -3,11 +3,16 @@
  *
  * The extension adds two MCP methods, never tools:
  * - `events/list` lists the event types with their subscription input schema,
- *   payload schema and delivery modes (here only `poll`);
+ *   payload schema and delivery modes (`poll` and `stream`);
  * - `events/poll` returns lightweight occurrences for one event type, with
  *   `cursor: null` to start from now, or a saved cursor to resume. `since` and
  *   the subscription arguments filter by time and by event fields; `maxEvents`
  *   paginates and sets `hasMore`.
+ * - `events/stream` (R92) keeps one subscription open and pushes
+ *   `notifications/events/active`, `event`, `heartbeat` and `end` over the
+ *   request's SSE stream (or stdio notifications). It replays from `cursor`,
+ *   `Last-Event-ID` or `since`, then follows live events, with a per-token
+ *   stream limit and a TTL.
  *
  * Real sources feed the durable log: new feedback reports, finished background
  * tasks, stored or deleted artifacts, changes in a watched workspace or sandbox
@@ -16,10 +21,9 @@
  * no file content and no artifact content. A token sees its own events and the
  * shared system events; the operator sees all.
  *
- * Push (`events/stream`) and webhook (`events/subscribe`) stay off in this
- * round and are documented as the next steps, in the order poll, push, webhook.
+ * Webhook (`events/subscribe`) stays off in this round and is the next step.
  */
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 
@@ -37,10 +41,15 @@ import {
   type EventStore,
   type WatchSnapshot,
 } from '../store/events.js'
-import { EVENTS_EXTENSION_ID } from './server-identity.js'
+import { EVENTS_CAPABILITY, EVENTS_EXTENSION_ID } from './server-identity.js'
 
 export { EVENTS_EXTENSION_ID }
 export const EVENTS_POLL_INTERVAL_MS = 5_000
+export const EVENTS_STREAM_POLL_MS = 200
+export const EVENTS_STREAM_HEARTBEAT_MS = 15_000
+export const EVENTS_STREAM_TTL_MS = 300_000
+export const EVENTS_MAX_STREAMS_PER_TOKEN = 3
+export const EVENTS_MAX_STREAMS_TOTAL = 50
 const EVENT_TYPE_PAGE_SIZE = 25
 
 const emptyInputSchema = { type: 'object', properties: {}, additionalProperties: false } as const
@@ -56,7 +65,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'feedback.created',
       title: 'Feedback report created',
       description: 'Fires when submit_feedback accepts a new report. The event has the report id, type and tool only; read the report with the console or the existing feedback query API.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -80,7 +89,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'task.finished',
       title: 'Background task finished',
       description: 'Fires when a durable task in the Tasks extension completes, fails or is cancelled. Read the full task with tasks/get.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -104,7 +113,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'artifact.created',
       title: 'Large result artifact created',
       description: 'Fires when a large tool result is stored as an artifact (R86). Read it with resources/read on agentenv://artifacts/<id>/content or artifact_read.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -127,7 +136,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'artifact.deleted',
       title: 'Artifact deleted',
       description: 'Fires when an artifact is removed. Read the list with artifact_list.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -146,7 +155,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'file.changed',
       title: 'Watched file changed',
       description: 'Fires when a workspace or sandbox file changes between two polls of this event type with the same path and scope. The event has the path, change kind, size and a hash prefix only; read the file with fs_read.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: {
         type: 'object',
         properties: {
@@ -173,7 +182,7 @@ function eventTypes(): Array<Record<string, unknown>> {
       name: 'skill.promoted',
       title: 'Skill promoted',
       description: 'Fires when the skill gate promotes a skill. List published skills with skills/list and read one with resources/read on its skill:// URI.',
-      delivery: ['poll'],
+      delivery: ['poll', 'stream'],
       inputSchema: emptyInputSchema,
       payloadSchema: {
         type: 'object',
@@ -201,6 +210,39 @@ const pollParamsSchema = z.object({
   maxEvents: z.number().int().min(1).max(100).optional(),
   since: z.string().max(80).optional(),
 })
+
+const streamParamsSchema = z.object({
+  name: z.string().min(1).max(120),
+  arguments: z.record(z.string(), z.unknown()).optional(),
+  cursor: z.string().max(500).nullable().optional(),
+  since: z.string().max(80).optional(),
+  maxAgeMs: z.number().int().min(100).max(3_600_000).optional(),
+  heartbeatMs: z.number().int().min(50).max(60_000).optional(),
+})
+
+function envPositive(name: string, fallback: number): number {
+  const parsed = Number.parseInt(process.env[name] ?? '', 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
+}
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise((resolveSleep) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolveSleep()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      resolveSleep()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function subscriptionMeta(subscriptionId: string): Record<string, string> {
+  return { 'io.modelcontextprotocol/subscriptionId': subscriptionId }
+}
 
 function argumentString(args: Record<string, unknown>, key: string): string | undefined {
   const value = args[key]
@@ -269,7 +311,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
   return {
     id: EVENTS_EXTENSION_ID,
     setup(ctx) {
-      ctx.capability({})
+      ctx.capability({ delivery: [...EVENTS_CAPABILITY.delivery], methods: [...EVENTS_CAPABILITY.methods] })
       const guard = (context: ServerContext): void => {
         if (!isModernRequest(context)) {
           throw new ProtocolError(-32601, 'events/* belongs to the 2026-07-28 revision; this request is on the 2025 era.')
@@ -291,7 +333,7 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           resultType: 'complete',
           events: page,
           ...(next ? { nextCursor: next } : {}),
-          deliveryModes: ['poll'],
+          deliveryModes: ['poll', 'stream'],
           bufferTtlMs: store.ttlMs,
           maxEvents: store.maxEntries,
         }
@@ -379,6 +421,185 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           hasMore: page.hasMore,
           truncated: page.truncated,
           nextPollMs: page.hasMore ? 0 : EVENTS_POLL_INTERVAL_MS,
+        }
+      })
+
+      ctx.setRequestHandler('events/stream', { params: streamParamsSchema }, async (rawParams, context) => {
+        guard(context)
+        const params = rawParams as z.infer<typeof streamParamsSchema>
+        if (!isEventName(params.name)) {
+          throw new ProtocolError(-32602, `Unknown event type "${params.name}". Call events/list to see the event types.`, {
+            available: [...EVENT_NAMES],
+          })
+        }
+        const name = params.name
+        const args = (params.arguments ?? {}) as Record<string, unknown>
+        const access = deps.access()
+        const ownerKey = access.ownerId ?? 'operator'
+        const maxPerToken = envPositive('AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN', EVENTS_MAX_STREAMS_PER_TOKEN)
+        const maxTotal = envPositive('AGENT_ENV_EVENTS_MAX_STREAMS', EVENTS_MAX_STREAMS_TOTAL)
+        const slot = store.tryAcquireStream(ownerKey, maxPerToken, maxTotal)
+        if (!slot.ok) {
+          throw new ProtocolError(
+            -32000,
+            slot.reason === 'token'
+              ? `Too many open event streams for this token (limit ${slot.limit}). Close one stream or use events/poll.`
+              : `Too many open event streams on this server (limit ${slot.limit}). Close one stream or use events/poll.`,
+            { limit: slot.limit, reason: slot.reason, hint: 'Close an open events/stream request, or use events/poll.' },
+          )
+        }
+        const subscriptionId = `sub_${randomBytes(6).toString('hex')}`
+        const meta = subscriptionMeta(subscriptionId)
+        const heartbeatMs = Math.min(Math.max(params.heartbeatMs ?? envPositive('AGENT_ENV_EVENTS_HEARTBEAT_MS', EVENTS_STREAM_HEARTBEAT_MS), 50), 60_000)
+        const maxAgeMs = Math.min(Math.max(params.maxAgeMs ?? envPositive('AGENT_ENV_EVENTS_STREAM_TTL_MS', EVENTS_STREAM_TTL_MS), 100), 3_600_000)
+        const pollMs = Math.min(Math.max(envPositive('AGENT_ENV_EVENTS_STREAM_POLL_MS', EVENTS_STREAM_POLL_MS), 20), 5_000)
+        const signal = context.mcpReq.signal
+        const notify = async (method: string, notificationParams: Record<string, unknown>): Promise<void> => {
+          if (signal.aborted) return
+          try {
+            await context.mcpReq.notify({ method, params: notificationParams } as never)
+          } catch {
+            // A closed stream cannot receive more frames.
+          }
+        }
+        try {
+          const headerCursor = context.http?.req?.headers.get('last-event-id')?.trim() || null
+          const requestedCursor = params.cursor !== undefined && params.cursor !== null
+            ? params.cursor
+            : headerCursor
+          if (requestedCursor !== null && decodeEventCursor(requestedCursor) === null) {
+            throw new ProtocolError(-32602, 'Invalid events/stream cursor. Pass the cursor from the last result, Last-Event-ID, or null to start from now.')
+          }
+          if (params.since !== undefined && !Number.isFinite(Date.parse(params.since))) {
+            throw new ProtocolError(-32602, 'Invalid since timestamp. Use an ISO 8601 time, or omit it.')
+          }
+          let since = params.since
+          let filePath: string | undefined
+          let fileScope: string | undefined
+          if (name === 'file.changed') {
+            filePath = argumentString(args, 'path')
+            fileScope = argumentString(args, 'scope') ?? 'workspace'
+            if (!filePath) throw new ProtocolError(-32602, 'file.changed needs arguments.path: a relative path in the workspace or sandbox.')
+            if (fileScope !== 'workspace' && fileScope !== 'sandbox') {
+              throw new ProtocolError(-32602, 'file.changed arguments.scope must be "workspace" or "sandbox".')
+            }
+            const root = fileScope === 'sandbox' ? deps.roots.sandboxDir : deps.roots.workspaceDir
+            const current = await snapshotFile(root, filePath)
+            if (!current) throw new ProtocolError(-32602, 'file.changed path must name a regular file inside the workspace or sandbox.')
+            const key = watchKey(access, fileScope, filePath)
+            const previous = await store.getWatch(key)
+            if (requestedCursor === null) {
+              await store.setWatch(key, current)
+            } else if (previous && (previous.exists !== current.exists || previous.sha256Prefix !== current.sha256Prefix)) {
+              const change = !previous.exists && current.exists ? 'created' : previous.exists && !current.exists ? 'deleted' : 'modified'
+              await store.record({
+                name: 'file.changed',
+                ownerId: access.ownerId ?? null,
+                data: { path: filePath, scope: fileScope, change, sizeBytes: current.sizeBytes, sha256Prefix: current.sha256Prefix },
+              })
+            }
+            await store.setWatch(key, current)
+            since = undefined
+          }
+          const filter = name === 'file.changed'
+            ? (event: EventRecord) => event.data.path === filePath && event.data.scope === fileScope
+            : argumentsFilter(name, args)
+          const startCursor = requestedCursor !== null
+            ? requestedCursor
+            : since !== undefined
+              ? encodeEventCursor(0)
+              : await store.latestCursor()
+          let currentCursor = startCursor
+          const firstPage = await store.list({
+            access,
+            name,
+            cursor: startCursor,
+            ...(since !== undefined ? { since } : {}),
+            limit: 100,
+            filter,
+          })
+          await notify('notifications/events/active', {
+            cursor: startCursor,
+            truncated: firstPage.truncated,
+            heartbeatMs,
+            _meta: meta,
+          })
+          let lastFrameAt = Date.now()
+          const deadline = lastFrameAt + maxAgeMs
+          const sendEvents = async (events: EventRecord[]): Promise<void> => {
+            for (const event of events) {
+              if (signal.aborted) return
+              await notify('notifications/events/event', { ...occurrence(event), _meta: meta })
+              lastFrameAt = Date.now()
+            }
+          }
+          let page = firstPage
+          for (;;) {
+            await sendEvents(page.events)
+            currentCursor = page.cursor
+            if (!page.hasMore) break
+            if (signal.aborted) break
+            page = await store.list({ access, name, cursor: currentCursor, ...(since !== undefined ? { since } : {}), limit: 100, filter })
+          }
+          let endedReason: string | null = null
+          while (!signal.aborted) {
+            const now = Date.now()
+            if (now >= deadline) {
+              endedReason = 'ttl'
+              break
+            }
+            if (name === 'file.changed' && filePath && fileScope) {
+              const root = fileScope === 'sandbox' ? deps.roots.sandboxDir : deps.roots.workspaceDir
+              const current = await snapshotFile(root, filePath)
+              if (current) {
+                const key = watchKey(access, fileScope, filePath)
+                const previous = await store.getWatch(key)
+                if (previous && (previous.exists !== current.exists || previous.sha256Prefix !== current.sha256Prefix)) {
+                  const change = !previous.exists && current.exists ? 'created' : previous.exists && !current.exists ? 'deleted' : 'modified'
+                  await store.record({
+                    name: 'file.changed',
+                    ownerId: access.ownerId ?? null,
+                    data: { path: filePath, scope: fileScope, change, sizeBytes: current.sizeBytes, sha256Prefix: current.sha256Prefix },
+                  })
+                }
+                await store.setWatch(key, current)
+              }
+            }
+            const live = await store.list({
+              access,
+              name,
+              cursor: currentCursor,
+              ...(since !== undefined ? { since } : {}),
+              limit: 100,
+              filter,
+            })
+            if (live.truncated) {
+              await notify('notifications/events/active', {
+                cursor: currentCursor,
+                truncated: true,
+                heartbeatMs,
+                _meta: meta,
+              })
+              lastFrameAt = Date.now()
+            }
+            if (live.events.length > 0) {
+              await sendEvents(live.events)
+              currentCursor = live.cursor
+            } else if (live.cursor !== currentCursor) {
+              currentCursor = live.cursor
+            }
+            if (Date.now() - lastFrameAt >= heartbeatMs) {
+              await notify('notifications/events/heartbeat', { cursor: currentCursor, _meta: meta })
+              lastFrameAt = Date.now()
+            }
+            await abortableSleep(Math.min(pollMs, Math.max(1, deadline - Date.now())), signal)
+          }
+          if (endedReason !== null && !signal.aborted) {
+            await notify('notifications/events/end', { reason: endedReason, cursor: currentCursor, _meta: meta })
+          }
+          return { resultType: 'complete', cursor: currentCursor, ...(endedReason ? { reason: endedReason } : {}) }
+        } finally {
+          store.releaseStream(ownerKey)
         }
       })
     },

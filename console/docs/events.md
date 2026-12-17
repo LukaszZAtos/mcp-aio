@@ -1,4 +1,4 @@
-# Events (R89)
+# Events (R89 poll, R92 push)
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -9,17 +9,20 @@ The contract follows the MCP Events extension (SEP-3415,
 ## Discovery and methods
 
 `server/discover`, `/server-card` and `initialize` advertise
-`io.modelcontextprotocol/events`. The extension adds two MCP methods, never
+`io.modelcontextprotocol/events`. The extension adds three MCP methods, never
 tools: the tool catalogue stays at 378 tools in 52 groups, gateway five tools
 and 2,443 measured schema tokens, and the `tools/list` snapshot is unchanged.
-The methods require the 2026-07-28 revision.
+The methods require the 2026-07-28 revision. The extension capability carries
+`delivery: ["poll", "stream"]` and `methods: ["events/list", "events/poll",
+"events/stream"]`, mirrored in `/server-card`.
 
 `events/list` lists the event **types** (the SEP-3415 contract):
 `{ cursor?, limit? }` returns `resultType: "complete"`, `events[]` and
 `nextCursor` for pagination. Every type has `name`, `title`, `description`,
 `delivery`, `inputSchema` (the subscription arguments) and `payloadSchema`.
-The result also carries `deliveryModes: ["poll"]`, `bufferTtlMs` and
-`maxEvents` (the buffer entry cap).
+The result also carries `deliveryModes: ["poll", "stream"]`, `bufferTtlMs`
+and `maxEvents` (the buffer entry cap). Every type advertises
+`delivery: ["poll", "stream"]`.
 
 `events/poll` returns the event **occurrences** for one type:
 `{ name, arguments?, cursor?, maxEvents?, since? }` returns:
@@ -59,6 +62,51 @@ The result also carries `deliveryModes: ["poll"]`, `bufferTtlMs` and
   window: some events were skipped. It is a normal result, not an error.
 - An unknown type or a malformed cursor/since answers `-32602` with a hint.
 - The HTTP request sets `Mcp-Name` to `name`, as SEP-3415 asks for `events/poll`.
+
+## Push stream (`events/stream`, R92)
+
+`events/stream` keeps one subscription open for one event type and pushes
+notifications over the request's Streamable HTTP SSE response (or stdio
+notifications where the transport supports them). It uses the same event
+types, redaction, forbidden keys, token isolation and durable buffer as
+`events/poll`.
+
+Request params: `{ name, arguments?, cursor?, since?, maxAgeMs?, heartbeatMs? }`.
+The HTTP request sets `Mcp-Name` to `name`, `Mcp-Method: events/stream` and
+`Accept: application/json, text/event-stream`. `Last-Event-ID` is accepted as
+a cursor when `cursor` is omitted or `null`.
+
+Frames (JSON-RPC notifications on the SSE `data:` lines):
+
+- `notifications/events/active` — first frame: `{ cursor, truncated,
+  heartbeatMs, _meta: { "io.modelcontextprotocol/subscriptionId": "sub_…" } }`.
+- `notifications/events/event` — one occurrence, same fields as in
+  `events/poll` (`eventId`, `name`, `timestamp`, `description`, `data`,
+  `cursor`) plus the subscription `_meta`.
+- `notifications/events/heartbeat` — `{ cursor, _meta }` every `heartbeatMs`
+  (default 15 s, `AGENT_ENV_EVENTS_HEARTBEAT_MS`; params 50 ms–60 s).
+- `notifications/events/end` — `{ reason: "ttl", cursor, _meta }` when the
+  stream reaches `maxAgeMs` (default 5 min, `AGENT_ENV_EVENTS_STREAM_TTL_MS`;
+  params 100 ms–1 h), then the request returns `resultType: "complete"` and
+  the SSE stream closes.
+
+Resume rules:
+
+- `cursor` (or `Last-Event-ID`) replays the retained backlog after that cursor
+  first, then follows live events. `truncated: true` in `active` means the
+  cursor was older than the retained window.
+- No cursor and no `since` starts from now, like `events/poll` with
+  `cursor: null`. `since` replays from that ISO 8601 time.
+- `arguments` applies the same type filters as `events/poll` (`type`/`tool`
+  for feedback, `tool`/`status` for tasks, `tool` for artifacts, `path`/`scope`
+  for `file.changed`). A `file.changed` stream stores a baseline on start and
+  records live changes while it is open; content never enters the event.
+- Disconnecting the client aborts the request, closes the subscription and
+  releases its slot. Each token may hold 3 concurrent streams
+  (`AGENT_ENV_EVENTS_MAX_STREAMS_PER_TOKEN`), with 50 total
+  (`AGENT_ENV_EVENTS_MAX_STREAMS`); over the limit answers `-32000` with a
+  hint to close a stream or use `events/poll`.
+- A client that does not open a stream keeps using `events/poll` unchanged.
 
 ## Event types and real sources
 
@@ -111,23 +159,24 @@ Events are lightweight by design:
   a task event belongs to the task's token (`tokenId`), or is shared when the
   task has no token.
 
-## Delivery modes and why poll only
+## Delivery modes
 
 SEP-3415 defines three delivery modes: poll (`events/poll`), push
-(`events/stream`) and webhook (`events/subscribe`). This round implements
-**poll only** and advertises `delivery: ["poll"]` for every type.
+(`events/stream`) and webhook (`events/subscribe`). R89 implemented poll and
+R92 adds push; every type advertises `delivery: ["poll", "stream"]`.
 
 - **Poll is complete**: durable buffer, cursor across restarts, `since`,
   pagination, `hasMore`, `truncated`, `nextPollMs`, filters and token
   isolation.
-- **Push and webhook are deferred**, as the research orders them
-  (poll → push → webhook). There is no half-working stream or webhook:
-  webhook needs a full SSRF test, Standard Webhooks HMAC signature, retry with
-  backoff, body size limit, HTTPS-only callback, TTL refresh and endpoint
-  verification; those are not enabled here. No `AGENT_ENV_EVENTS_WEBHOOK_*`
-  switch exists yet, so the default is off by having no webhook path. The next
-  step is push over Streamable HTTP SSE/stdio, then opt-in webhook behind
-  `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` after those checks.
+- **Push is live**: SSE/stdio notifications, backlog replay from cursor or
+  `Last-Event-ID`, heartbeat, TTL end, per-token stream limit and cleanup on
+  disconnect.
+- **Webhook is deferred** to R93, as the research orders them
+  (poll → push → webhook). There is no half-working webhook: it needs a full
+  SSRF test, Standard Webhooks HMAC signature, retry with backoff, body size
+  limit, HTTPS-only callback, TTL refresh and endpoint verification; those are
+  not enabled here. No `AGENT_ENV_EVENTS_WEBHOOK_*` switch exists yet, so the
+  default is off by having no webhook path.
 - There is no double delivery to a client that waits on `tasks/get`: an event
   is triage only; the full task result still comes from `tasks/get`.
 
@@ -137,8 +186,9 @@ SEP-3415 defines three delivery modes: poll (`events/poll`), push
 
 - `server/discover` and `/server-card` advertise the extension; gateway five
   tools, full 378 tools, no `events/*` in `tools/list`;
-- `events/list` returns the six types with schemas, `delivery: ["poll"]` and
-  paginated pages;
+- `events/list` returns the six types with schemas, `delivery: ["poll", "stream"]`
+  and paginated pages; the extension capability and `/server-card` advertise
+  both delivery modes and `events/stream`;
 - `feedback.created` from a real `submit_feedback` call: event fields, type
   filter, `since`, cursor and pagination; the message and secret never appear;
 - `artifact.created` and `artifact.deleted` from real R86 store operations;
@@ -148,6 +198,11 @@ SEP-3415 defines three delivery modes: poll (`events/poll`), push
 - `skill.promoted` from a real skill-gate promotion;
 - isolation between two tokens for feedback, artifact and file watches, and
   shared system events in the store;
+- `events/stream`: live event after a real source call, `arguments` type
+  filter, no message/secret/content in frames, token isolation, resume from
+  `cursor` and from `Last-Event-ID` (backlog then live), heartbeat, TTL
+  `notifications/events/end` and stream close, per-token limit and cleanup
+  after disconnect, `file.changed` live change, and `events/poll` still works;
 - store unit checks: TTL, entry cap, truncation cursor, redaction and dropped
   forbidden fields. The test removes its temporary home and unit directory.
 
@@ -155,7 +210,7 @@ No browser or long-running server is left behind by the test.
 
 ## What stays for later
 
-- Push mode (`events/stream`) and webhook (`events/subscribe`) with HMAC,
-  retries and SSRF checks, default off.
+- Webhook (`events/subscribe`) with HMAC, retries and SSRF checks, default off
+  (R93).
 - `notifications/events/list_changed` if the event type catalogue changes.
 - More sources only when their store exists and can emit a safe triage record.

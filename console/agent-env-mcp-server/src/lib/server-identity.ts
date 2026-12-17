@@ -62,8 +62,15 @@ export const EVENTS_EXTENSION_ID = 'io.modelcontextprotocol/events'
  */
 export const DECLARED_EXTENSIONS = [TASKS_EXTENSION_ID, SKILLS_EXTENSION_ID, EVENTS_EXTENSION_ID] as const
 
-export function declaredExtensionsInfo(): Record<string, Record<string, never>> {
-  return Object.fromEntries(DECLARED_EXTENSIONS.map((id) => [id, {}]))
+export const EVENTS_CAPABILITY = {
+  delivery: ['poll', 'stream'],
+  methods: ['events/list', 'events/poll', 'events/stream'],
+} as const
+
+export function declaredExtensionsInfo(): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(
+    DECLARED_EXTENSIONS.map((id) => [id, id === EVENTS_EXTENSION_ID ? { ...EVENTS_CAPABILITY } : {}]),
+  )
 }
 
 declare const __BUILD_PRODUCT_VERSION__: string | undefined

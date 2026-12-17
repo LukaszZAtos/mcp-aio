@@ -204,7 +204,10 @@ async function main(): Promise<void> {
     // 1. Discovery and card advertise Events; no tool is added.
     const discover = await rpc(adminToken, 'profile=full', 'server/discover', {})
     const caps = discover.result.capabilities as Record<string, any>
-    assert.ok(caps.extensions?.['io.modelcontextprotocol/events'], 'server/discover must advertise io.modelcontextprotocol/events')
+    const eventsCap = caps.extensions?.['io.modelcontextprotocol/events'] as Record<string, any> | undefined
+    assert.ok(eventsCap, 'server/discover must advertise io.modelcontextprotocol/events')
+    assert.deepEqual(eventsCap.delivery, ['poll', 'stream'])
+    assert.ok(Array.isArray(eventsCap.methods) && eventsCap.methods.includes('events/stream'))
     const cardRes = await fetch(`${base}/server-card`)
     assert.equal(cardRes.status, 200)
     const card = (await cardRes.json()) as Record<string, any>
@@ -229,7 +232,7 @@ async function main(): Promise<void> {
     ])
     for (const type of types) {
       assert.equal(typeof type.description, 'string')
-      assert.deepEqual(type.delivery, ['poll'])
+      assert.deepEqual(type.delivery, ['poll', 'stream'])
       assert.equal(type.inputSchema.type, 'object')
       assert.equal(type.payloadSchema.type, 'object')
     }
@@ -382,7 +385,299 @@ async function main(): Promise<void> {
     assert.deepEqual(Object.keys(skillEvent.data), ['slug'])
     assert.match(skillEvent.description, /events-skill/)
 
-    // 8. Durable buffer: TTL, entry cap, truncation cursor and redaction.
+    // 8. Push stream (R92): live event, filters, resume, heartbeat, TTL, limit, isolation.
+    interface StreamHandle {
+      response: Response
+      messages: Array<Record<string, any>>
+      waitFor: (predicate: (message: Record<string, any>) => boolean, timeoutMs?: number) => Promise<Record<string, any>>
+      close: () => void
+      isDone: () => boolean
+    }
+    const openStream = async (
+      token: string,
+      params: Record<string, unknown>,
+      options: { headers?: Record<string, string>; name?: string } = {},
+    ): Promise<StreamHandle> => {
+      const controller = new AbortController()
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        'MCP-Protocol-Version': MODERN,
+        'Mcp-Method': 'events/stream',
+        'Mcp-Name': options.name ?? String(params.name ?? ''),
+        ...(options.headers ?? {}),
+      }
+      const response = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'events/stream',
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      assert.equal(response.status, 200, `events/stream HTTP ${response.status}`)
+      assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/, 'events/stream must answer with SSE')
+      const messages: Array<Record<string, any>> = []
+      let buffer = ''
+      let done = false
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      void (async () => {
+        try {
+          for (;;) {
+            const chunk = await reader.read()
+            if (chunk.done) break
+            buffer += decoder.decode(chunk.value, { stream: true })
+            let boundary = buffer.indexOf('\n\n')
+            while (boundary >= 0) {
+              const frame = buffer.slice(0, boundary)
+              buffer = buffer.slice(boundary + 2)
+              const data = frame.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')
+              if (data) {
+                try {
+                  messages.push(JSON.parse(data) as Record<string, any>)
+                } catch {
+                  // Ignore non-JSON keepalive frames.
+                }
+              }
+              boundary = buffer.indexOf('\n\n')
+            }
+          }
+        } catch {
+          // Aborted by the test.
+        } finally {
+          done = true
+        }
+      })()
+      const waitFor = async (predicate: (message: Record<string, any>) => boolean, timeoutMs = 4_000): Promise<Record<string, any>> => {
+        const started = Date.now()
+        for (;;) {
+          const found = messages.find(predicate)
+          if (found) return found
+          if (done) throw new Error(`stream ended before the expected frame: ${JSON.stringify(messages)}`)
+          if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for a stream frame: ${JSON.stringify(messages)}`)
+          await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+        }
+      }
+      return { response, messages, waitFor, close: () => controller.abort(), isDone: () => done }
+    }
+    const waitUntil = async (predicate: () => boolean | Promise<boolean>, timeoutMs = 3_000): Promise<void> => {
+      const started = Date.now()
+      while (!(await predicate())) {
+        if (Date.now() - started > timeoutMs) throw new Error('condition was not met in time')
+        await new Promise((resolveWait) => setTimeout(resolveWait, 20))
+      }
+    }
+    const isNotification = (method: string) => (message: Record<string, any>): boolean => message.method === method
+
+    // 8a. Live stream + type filter + no content/secrets + isolation.
+    const liveA = await openStream(agentA, { name: 'feedback.created', cursor: null, arguments: { type: 'bug' } })
+    const liveB = await openStream(agentB, { name: 'feedback.created', cursor: null })
+    try {
+      const activeA = await liveA.waitFor(isNotification('notifications/events/active'))
+      assert.equal(typeof activeA.params.cursor, 'string')
+      assert.equal(activeA.params.truncated, false)
+      assert.equal(typeof activeA.params.heartbeatMs, 'number')
+      const subscriptionId = activeA.params._meta?.['io.modelcontextprotocol/subscriptionId']
+      assert.equal(typeof subscriptionId, 'string')
+      await liveB.waitFor(isNotification('notifications/events/active'))
+      const liveReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: `${PRIVATE_BODY} ${RAW_SECRET}`,
+        tool: 'fs_read',
+      })
+      const liveFeedbackId = JSON.parse((liveReply.content?.[0]?.text ?? '{}') as string).id as string
+      const liveEvent = await liveA.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveFeedbackId,
+      )
+      assert.equal(liveEvent.params.name, 'feedback.created')
+      assert.equal(liveEvent.params.data.feedbackType, 'bug')
+      assert.equal(liveEvent.params.data.tool, 'fs_read')
+      assert.equal(liveEvent.params._meta?.['io.modelcontextprotocol/subscriptionId'], subscriptionId)
+      assert.equal(typeof liveEvent.params.cursor, 'string')
+      const liveJson = JSON.stringify(liveA.messages)
+      assert.equal(liveJson.includes(PRIVATE_BODY), false, 'stream must not carry feedback message')
+      assert.equal(liveJson.includes(RAW_SECRET), false, 'stream must not carry secrets')
+      assert.equal(liveJson.includes('message'), false)
+      // A different type is filtered out by arguments.
+      const otherReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'performance',
+        message: 'slow stream filter check',
+        tool: 'fs_read',
+      })
+      const otherFeedbackId = JSON.parse((otherReply.content?.[0]?.text ?? '{}') as string).id as string
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500))
+      assert.equal(
+        liveA.messages.some((message) => message.method === 'notifications/events/event' && message.params?.data?.feedbackId === otherFeedbackId),
+        false,
+        'arguments.type must filter stream events',
+      )
+      // Token B must not see token A's feedback event.
+      assert.equal(
+        liveB.messages.some((message) => message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveFeedbackId),
+        false,
+        'another token must not see the streamed event',
+      )
+    } finally {
+      liveA.close()
+      liveB.close()
+    }
+
+    // 8b. Resume from cursor and from Last-Event-ID: backlog first, then live.
+    const resumeCursor = await start(agentA, 'feedback.created')
+    const resumeReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+      type: 'bug',
+      message: 'resume backlog check',
+      tool: 'fs_read',
+    })
+    const resumeFeedbackId = JSON.parse((resumeReply.content?.[0]?.text ?? '{}') as string).id as string
+    const resumed = await openStream(agentA, { name: 'feedback.created', cursor: resumeCursor })
+    try {
+      const active = await resumed.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.cursor, resumeCursor)
+      const backlog = await resumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === resumeFeedbackId,
+      )
+      assert.equal(backlog.params.name, 'feedback.created')
+      const liveAfterResume = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug',
+        message: 'live after resume',
+        tool: 'fs_read',
+      })
+      const liveAfterId = JSON.parse((liveAfterResume.content?.[0]?.text ?? '{}') as string).id as string
+      const liveFrame = await resumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === liveAfterId,
+      )
+      assert.ok(liveFrame.params.cursor)
+    } finally {
+      resumed.close()
+    }
+    const headerResumeCursor = await start(agentA, 'feedback.created')
+    const headerReply = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+      type: 'bug',
+      message: 'last-event-id resume check',
+      tool: 'fs_read',
+    })
+    const headerFeedbackId = JSON.parse((headerReply.content?.[0]?.text ?? '{}') as string).id as string
+    const headerResumed = await openStream(agentA, { name: 'feedback.created' }, { headers: { 'Last-Event-ID': headerResumeCursor } })
+    try {
+      const active = await headerResumed.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.cursor, headerResumeCursor)
+      await headerResumed.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.data?.feedbackId === headerFeedbackId,
+      )
+    } finally {
+      headerResumed.close()
+    }
+
+    // 8c. Heartbeat frames.
+    const heartbeat = await openStream(adminToken, { name: 'feedback.created', cursor: null, heartbeatMs: 100, maxAgeMs: 5_000 })
+    try {
+      const active = await heartbeat.waitFor(isNotification('notifications/events/active'))
+      assert.equal(active.params.heartbeatMs, 100)
+      const beat = await heartbeat.waitFor(isNotification('notifications/events/heartbeat'), 2_000)
+      assert.equal(typeof beat.params.cursor, 'string')
+      assert.equal(beat.params._meta?.['io.modelcontextprotocol/subscriptionId'], active.params._meta?.['io.modelcontextprotocol/subscriptionId'])
+    } finally {
+      heartbeat.close()
+    }
+
+    // 8d. TTL ends the stream with notifications/events/end and closes it.
+    const ttlStream = await openStream(adminToken, { name: 'feedback.created', cursor: null, maxAgeMs: 250, heartbeatMs: 1_000 })
+    try {
+      await ttlStream.waitFor(isNotification('notifications/events/active'))
+      const end = await ttlStream.waitFor(isNotification('notifications/events/end'), 3_000)
+      assert.equal(end.params.reason, 'ttl')
+      assert.equal(typeof end.params.cursor, 'string')
+      await waitUntil(() => ttlStream.isDone(), 2_000)
+    } finally {
+      ttlStream.close()
+    }
+
+    // 8e. Per-token stream limit and cleanup after disconnect.
+    const limited: StreamHandle[] = []
+    try {
+      for (let index = 0; index < 3; index += 1) {
+        const handle = await openStream(agentB, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 })
+        await handle.waitFor(isNotification('notifications/events/active'))
+        limited.push(handle)
+      }
+      const overLimit = await fetch(`${base}/mcp?profile=full`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${agentB}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': 'events/stream',
+          'Mcp-Name': 'feedback.created',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'events/stream',
+          params: {
+            name: 'feedback.created',
+            cursor: null,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'events-extension-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const overText = await overLimit.text()
+      const overPayload = JSON.parse(overText) as Record<string, any>
+      assert.ok(overPayload.error, `the fourth stream must be refused: ${overText}`)
+      assert.equal(overPayload.error.code, -32000)
+      assert.match(String(overPayload.error.message), /limit 3/i)
+    } finally {
+      for (const handle of limited) handle.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+    const afterRelease = await openStream(agentB, { name: 'feedback.created', cursor: null, maxAgeMs: 5_000 })
+    try {
+      await afterRelease.waitFor(isNotification('notifications/events/active'))
+    } finally {
+      afterRelease.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+
+    // 8f. file.changed stream: baseline, live change, metadata only.
+    const fileStream = await openStream(agentA, { name: 'file.changed', cursor: null, arguments: watchArgs })
+    try {
+      await fileStream.waitFor(isNotification('notifications/events/active'))
+      await writeFile(join(workspace, 'watch.txt'), `${PRIVATE_FILE}-stream\n`, 'utf8')
+      const fileFrame = await fileStream.waitFor((message) =>
+        message.method === 'notifications/events/event' && message.params?.name === 'file.changed',
+      )
+      assert.equal(fileFrame.params.data.path, 'watch.txt')
+      assert.equal(fileFrame.params.data.scope, 'workspace')
+      assert.equal(fileFrame.params.data.change, 'modified')
+      assert.equal(JSON.stringify(fileStream.messages).includes(PRIVATE_FILE), false, 'stream must not carry file content')
+    } finally {
+      fileStream.close()
+    }
+    await waitUntil(() => stores.events.activeStreamCount() === 0, 3_000)
+
+    // 8g. A client without streams keeps using events/poll.
+    const pollStillWorks = await poll(agentA, 'feedback.created', { cursor: null })
+    assert.equal(pollStillWorks.resultType, 'complete')
+    assert.deepEqual(pollStillWorks.events, [])
+
+    // 9. Durable buffer: TTL, entry cap, truncation cursor and redaction.
     let clock = 1_000_000
     const unitDir = join('/tmp', `events-store-test-${stamp}`)
     try {
