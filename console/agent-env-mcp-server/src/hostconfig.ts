@@ -23,6 +23,9 @@ export interface HostConfigOptions {
   agent?: string
   remote?: boolean
   oauth?: boolean
+  auth?: 'oauth' | 'client-credentials'
+  oauthClientId?: string
+  oauthScopes?: string[]
   tokenEnv?: string
   url?: string
 }
@@ -61,20 +64,35 @@ function tokenHeader(host: string, tokenEnv?: string): string | undefined {
   return `Bearer \${${tokenEnv}}`
 }
 
-function jsonRemote(host: string, url: string, tokenEnv?: string): string {
+function jsonRemote(host: string, url: string, tokenEnv?: string, options?: HostConfigOptions): string {
   const key = host === 'vscode' ? 'servers' : 'mcpServers'
   const header = tokenHeader(host, tokenEnv)
   const headers = header ? { headers: { Authorization: header } } : {}
+  const clientCredentials = host === 'copilot-cli' && options?.auth === 'client-credentials'
+  const note = clientCredentials
+    ? `${NOTE} Headless client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). The client secret stays in the Copilot CLI keychain, never in this file. Set AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json.`
+    : NOTE
   let entry: Record<string, unknown>
   if (host === 'vscode') entry = { type: 'http', url, ...headers }
   else if (host === 'windsurf') entry = { serverUrl: url, ...headers }
   else if (host === 'gemini-cli') entry = { httpUrl: url, ...headers }
-  else if (host === 'copilot-cli') entry = { type: 'http', url, tools: ['*'], ...headers }
+  else if (host === 'copilot-cli') {
+    entry = { type: 'http', url, tools: ['*'], ...headers }
+    if (clientCredentials) {
+      entry = {
+        ...entry,
+        oauthGrantType: 'client_credentials',
+        oauthPublicClient: false,
+        oauthScopes: options?.oauthScopes?.length ? options.oauthScopes : ['mcp:call'],
+        ...(options?.oauthClientId ? { oauthClientId: options.oauthClientId } : {}),
+      }
+    }
+  }
   else entry = { type: 'http', url, ...headers }
   const extra = host === 'vscode' && tokenEnv
     ? { inputs: [{ type: 'promptString', id: 'aenv-token', description: 'MCP-AIO token', password: true }] }
     : {}
-  return JSON.stringify({ _comment: NOTE, ...extra, [key]: { 'mcp-aio': entry } }, null, 2)
+  return JSON.stringify({ _comment: note, ...extra, [key]: { 'mcp-aio': entry } }, null, 2)
 }
 
 export function renderHostConfig(host: string, entryPath: string, options?: HostConfigOptions): string {
@@ -128,7 +146,7 @@ ${snippet}`
     if (hostName === 'goose') {
       return `# ${NOTE}\nextensions:\n  mcp-aio:\n    type: streamable_http\n    uri: "${url}"\n    enabled: true\n    timeout: 300\n`
     }
-    return jsonRemote(hostName, url, options?.tokenEnv)
+    return jsonRemote(hostName, url, options?.tokenEnv, options)
   }
   if (hostName === 'vscode') {
     return JSON.stringify(

@@ -17,7 +17,7 @@
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -264,6 +264,47 @@ try {
     doctorHostReport.lines.some((item) => item.label === 'host' && item.status === 'ok' && item.detail.includes('mcp-aio')),
     doctorHost.out.slice(0, 200),
   )
+  const copilotConfigDir = join(installDir, '.github')
+  const copilotConfigPath = join(copilotConfigDir, 'mcp.json')
+  await mkdir(copilotConfigDir, { recursive: true })
+  const copilotOther = { mcpServers: { other: { command: 'echo', args: ['keep-me'] } } }
+  await writeFile(copilotConfigPath, `${JSON.stringify(copilotOther, null, 2)}\n`, 'utf8')
+  const copilotBefore = await readFile(copilotConfigPath, 'utf8')
+  const copilotPlanRun = run(bin, ['setup', '--host', 'copilot-cli', '--auth', 'client-credentials', '--oauth-client-id', 'verify-copilot', '--oauth-scopes', 'mcp:call', '--json'], { cwd: installDir, env: cleanEnv() })
+  const copilotPlan = JSON.parse(copilotPlanRun.out || '{}')
+  const copilotPlannedEntry = JSON.parse(copilotPlan.snippet || '{}').mcpServers?.['mcp-aio']
+  check(
+    'setup --host copilot-cli --auth client-credentials plans the headless entry with no secret',
+    copilotPlanRun.status === 0 && copilotPlan.mode === 'dry-run' && copilotPlan.method === 'json' &&
+      copilotPlannedEntry?.oauthGrantType === 'client_credentials' && copilotPlannedEntry?.oauthPublicClient === false &&
+      JSON.stringify(copilotPlannedEntry?.oauthScopes) === JSON.stringify(['mcp:call']) && copilotPlannedEntry?.oauthClientId === 'verify-copilot' &&
+      !/"client_secret"\s*:|oauthClientSecret|verify-secret-value|aenv_[0-9a-f]{8,}|Authorization/.test(copilotPlanRun.out) &&
+      (await readFile(copilotConfigPath, 'utf8')) === copilotBefore,
+    copilotPlanRun.out.slice(0, 300),
+  )
+  const copilotSecretRun = run(bin, ['setup', '--host', 'copilot-cli', '--auth', 'client-credentials', '--oauth-client-id', 'verify-copilot', '--oauth-client-secret', 'verify-secret-value', '--json'], { cwd: installDir, env: cleanEnv() })
+  check(
+    'setup rejects --oauth-client-secret and never echoes the secret',
+    copilotSecretRun.status === 1 && !copilotSecretRun.out.includes('verify-secret-value') && !copilotSecretRun.err.includes('verify-secret-value') && /keychain|not supported/.test(copilotSecretRun.out),
+    copilotSecretRun.out.slice(0, 200),
+  )
+  const copilotApplyRun = run(bin, ['setup', '--host', 'copilot-cli', '--auth', 'client-credentials', '--oauth-client-id', 'verify-copilot', '--oauth-scopes', 'mcp:call', '--apply', '--json'], { cwd: installDir, env: cleanEnv() })
+  const copilotApplied = JSON.parse(copilotApplyRun.out || '{}')
+  const copilotConfig = JSON.parse(await readFile(copilotConfigPath, 'utf8'))
+  const copilotEntry = copilotConfig.mcpServers?.['mcp-aio'] ?? {}
+  const copilotText = await readFile(copilotConfigPath, 'utf8')
+  check(
+    'setup --apply writes the Copilot client_credentials entry with a 0600 backup, keeps other servers and writes no secret',
+    copilotApplyRun.status === 0 && copilotApplied.wrote === true && copilotApplied.backup === `${copilotConfigPath}.bak` &&
+      copilotEntry.oauthGrantType === 'client_credentials' && copilotEntry.oauthPublicClient === false &&
+      JSON.stringify(copilotEntry.oauthScopes) === JSON.stringify(['mcp:call']) && copilotEntry.oauthClientId === 'verify-copilot' &&
+      JSON.stringify(copilotConfig.mcpServers?.other) === JSON.stringify(copilotOther.mcpServers.other) &&
+      !/"client_secret"\s*:|oauthClientSecret|verify-secret-value|aenv_[0-9a-f]{8,}|Authorization/.test(copilotText) &&
+      ((await stat(copilotConfigPath)).mode & 0o777) === 0o600 && ((await stat(`${copilotConfigPath}.bak`)).mode & 0o777) === 0o600 &&
+      (await readFile(`${copilotConfigPath}.bak`, 'utf8')) === copilotBefore,
+    copilotApplyRun.out.slice(0, 300),
+  )
+
   const setupEmpty = join(installDir, 'empty-setup-check')
   await mkdir(setupEmpty, { recursive: true })
   const setupNoHost = run(bin, ['setup', '--print', '--json'], {

@@ -263,8 +263,8 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts --paid-consent grant --tool <name> --amount <n> --currency <CUR> --params <fingerprint> --caller <id> [--ttl 10m] [--by <name>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts --config <host> [--profile <id>] [--session <id>]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts doctor [url] [--json]     First-run diagnostics\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts config <host> [--remote|--oauth] [--profile <id>] [--token-env <VAR>]\n` +
-        `  npx tsx agent-env-mcp-server/src/index.ts setup [--host <id>] [--dry-run|--apply] [--scope project|user] [--url https://...] [--profile gateway] [--json] [--print]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts config <host> [--remote|--oauth] [--auth oauth|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--profile <id>] [--token-env <VAR>]\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts setup [--host <id>] [--dry-run|--apply] [--scope project|user] [--url https://...] [--profile gateway] [--auth oauth|client-credentials] [--oauth-client-id <id>] [--oauth-scopes <scopes>] [--json] [--print]\n` +
         `      Hosts: ${SETUP_HOSTS.join(', ')}\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
@@ -325,8 +325,13 @@ async function main(): Promise<void> {
       const inline = rest.find((arg) => arg.startsWith(`${name}=`))
       return inline ? inline.slice(name.length + 1) : undefined
     }
+    if (rest.some((item) => /^--(?:token|header|oauth-client-secret|client-secret|secret|password|api-key|authorization)(?:=|$)/.test(item))) {
+      process.stderr.write('Passing a token or client secret is not supported; keep the secret in the host keychain and use --oauth-client-id for the public client id.\n')
+      process.exitCode = 1
+      return
+    }
     const consumed = new Set<string>()
-    for (const name of ['--profile', '--url', '--token-env', '--env-token']) {
+    for (const name of ['--profile', '--url', '--token-env', '--env-token', '--auth', '--oauth-client-id', '--oauth-scopes']) {
       const idx = rest.indexOf(name)
       if (idx >= 0 && rest[idx + 1]) consumed.add(rest[idx + 1]!)
     }
@@ -337,11 +342,22 @@ async function main(): Promise<void> {
       process.exitCode = 1
       return
     }
+    const authRaw = (flag('--auth') ?? (rest.includes('--headless') ? 'client-credentials' : 'oauth')).trim().toLowerCase()
+    if (authRaw !== 'oauth' && authRaw !== 'client-credentials') {
+      process.stdout.write(`Invalid auth "${authRaw}". Use --auth oauth or --auth client-credentials.\n`)
+      process.exitCode = 1
+      return
+    }
+    const scopesRaw = flag('--oauth-scopes')
+    const oauthScopes = scopesRaw === undefined ? ['mcp:call'] : [...new Set(scopesRaw.trim().split(/\s+/).filter(Boolean))]
     const options: ConfigSnippetOptions = {
       remote: rest.includes('--remote') || rest.includes('--oauth') || rest.includes('--remote-oauth'),
       ...(profile ? { profile } : {}),
       ...(flag('--token-env') || flag('--env-token') ? { tokenEnv: flag('--token-env') ?? flag('--env-token') } : {}),
       ...(flag('--url') ? { url: flag('--url') } : {}),
+      ...(authRaw === 'client-credentials' ? { auth: 'client-credentials' as const } : {}),
+      ...(flag('--oauth-client-id') ? { oauthClientId: flag('--oauth-client-id') } : {}),
+      ...(authRaw === 'client-credentials' ? { oauthScopes } : {}),
     }
     const snippet = host ? renderConfigSnippet(host, fileURLToPath(import.meta.url), options) : null
     if (!snippet) {

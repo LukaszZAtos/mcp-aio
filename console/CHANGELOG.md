@@ -31,6 +31,32 @@ ETag/304/406/CORS/OPTIONS, determinism, no tokens/tool names/host names, no
 card `_meta` pointer and `resources/read` of `agentenv://setup`. Docs updated
 in `server-card.md`, `self-setup.md` and runbook section 38. Version stays
 0.1.72, 378 tools in 52 groups, no publish, tag, force push or site change.
+### Headless OAuth for the setup installer and host cards (R146, L2)
+
+`setup` and `config copilot-cli` now support machine OAuth through
+`--auth oauth|client-credentials` (default `oauth`, output unchanged) plus
+`--oauth-client-id <id>` and `--oauth-scopes <spaces>` (default `mcp:call`;
+`--headless` is an alias for `client-credentials` in config). For `copilot-cli`
+with `client-credentials`, the installer writes `oauthGrantType:
+"client_credentials"`, `oauthPublicClient: false`, `oauthScopes` and the public
+`oauthClientId` into the JSON entry and forces a JSON merge even when `copilot`
+is in `PATH`; `--apply` keeps other servers and makes a 0600 backup. The default
+browser OAuth entry is unchanged. `setup` rejects `--oauth-client-secret`,
+`--token`, `--header` and similar secret arguments without echoing the value,
+pointing to the host keychain; only the public client id is written. For
+`codex`, `claude-code` and `gemini-cli`, `--auth client-credentials` only adds
+a `notes` line with the host login step (`codex mcp login
+--oauth-client-registration auto|cimd|dcr`, `authServerMetadataUrl`, `/mcp
+auth`) and writes no secret. Copilot CLI 1.0.124+ is needed for `oauthScopes`
+(1.0.125+ keeps the connection on refresh). Docs in
+`console/docs/hosts/copilot-cli.md`, `console/docs/hosts/README.md`,
+`console/docs/doctor.md` and the env table in `console/README.md` describe
+`AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`, the `oauth-clients.json` client
+(`client_secret_hash` or `jwks`, `scopes`), the keychain rule and the headless
+`mcp:call` example. Tests extended in existing `doctor-config.test.mjs` and
+`verify-install.mjs` (88 suites unchanged). Version stays 0.1.72, tools 378 in
+52 groups; no server runtime, nightly, MCP Apps, site, `server.json` or registry
+changes. Proof: `console/docs/proof/r146-installer-client-credentials.md`.
 
 ### Zero-config agent setup in `#start` (R141)
 

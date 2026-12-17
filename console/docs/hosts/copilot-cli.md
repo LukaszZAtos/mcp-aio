@@ -32,4 +32,91 @@ the documented `copilot mcp add --transport http` command when `copilot` is in
 `PATH`. The token fallback uses a header reference (`${env:AENV_TOKEN}`), never
 a literal token.
 
+## Headless OAuth (`client_credentials`, CI and machines)
+
+Copilot CLI can skip the browser, callback, PKCE and DCR with an OAuth machine
+client. Fields `oauthGrantType`, `oauthPublicClient` and `oauthClientId` need
+Copilot CLI 1.0.124 or newer; `1.0.125` or newer also keeps the connection when
+the token refreshes. The default setup stays browser OAuth; pass
+`--auth client-credentials` (or `--headless`) to write the machine entry:
+
+```sh
+node agent-env-mcp-server/dist/index.js setup \
+  --host copilot-cli \
+  --auth client-credentials \
+  --oauth-client-id ci-copilot \
+  --oauth-scopes "mcp:call" \
+  --dry-run --json
+node agent-env-mcp-server/dist/index.js setup \
+  --host copilot-cli \
+  --auth client-credentials \
+  --oauth-client-id ci-copilot \
+  --oauth-scopes "mcp:call" \
+  --apply --json
+```
+
+`--oauth-scopes` is a space-separated list and defaults to `mcp:call`;
+`--oauth-client-id` is the public client id and is not a secret. The merged
+entry is:
+
+```json
+{
+  "mcpServers": {
+    "mcp-aio": {
+      "type": "http",
+      "url": "https://mcp.zielu.uk/mcp?profile=gateway",
+      "tools": ["*"],
+      "oauthGrantType": "client_credentials",
+      "oauthPublicClient": false,
+      "oauthScopes": ["mcp:call"],
+      "oauthClientId": "ci-copilot"
+    }
+  }
+}
+```
+
+Enable the grant on the server with
+`AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` and add the machine client to
+`$AGENT_ENV_HOME/oauth-clients.json`:
+
+```json
+{
+  "clients": [
+    {
+      "client_id": "ci-copilot",
+      "client_name": "Copilot CLI CI",
+      "token_endpoint_auth_method": "client_secret_post",
+      "client_secret_hash": "<sha256-hex-of-the-client-secret>",
+      "scopes": ["mcp:call"],
+      "enabled": true
+    }
+  ]
+}
+```
+
+Use `private_key_jwt` with `jwks` instead of `client_secret_hash` when the
+client authenticates with a key. The host keeps the client secret in the
+Copilot CLI keychain; the server keeps only `client_secret_hash`. The secret
+must never be written to the host config, a command argument or a log. `setup`
+rejects `--oauth-client-secret`, `--token`, `--header` and similar secret
+arguments with a clear error and points to the keychain. `--apply` makes a
+0600 backup and leaves other servers untouched. `config copilot-cli --oauth
+--auth client-credentials --oauth-client-id <id> --oauth-scopes "mcp:call"`
+prints the same entry; `--headless` is an alias for `--auth client-credentials`.
+
+## Other hosts in a headless setup
+
+`setup` does not write a secret for other hosts. With `--auth
+client-credentials` it only adds a note with the host's login step:
+
+- Codex: `codex mcp login --oauth-client-registration auto|cimd|dcr` (choose
+  `auto`, `cimd` or `dcr`).
+- Claude Code: set `authServerMetadataUrl` to
+  `https://mcp.zielu.uk/.well-known/oauth-authorization-server`.
+- Gemini CLI: run `/mcp auth mcp-aio` inside Gemini CLI.
+
+In each case the secret stays in the host keychain or credential store, never
+in a file written by `setup`.
+
 Source: <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>
+Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>

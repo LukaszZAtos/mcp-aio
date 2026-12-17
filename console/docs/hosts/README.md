@@ -50,6 +50,23 @@ passed explicitly), `--url <https://...>`, `--print`, `--json`, `--dry-run`
 never writes a token value. Windsurf's config path is vendor-dependent and is
 never guessed: pass `--config <path>` or set `WINDSURF_CONFIG`.
 
+OAuth is the default and unchanged. For a headless machine client, pass
+`--auth client-credentials --oauth-client-id <id> --oauth-scopes "mcp:call"`
+(or `--headless`; scopes default to `mcp:call`). For `copilot-cli` the installer
+writes `oauthGrantType: "client_credentials"`, `oauthPublicClient: false`,
+`oauthScopes` and `oauthClientId` and forces a JSON file merge; Copilot CLI
+1.0.124+ is required for `oauthScopes` (1.0.125+ for connection refresh).
+Enable `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` and add the client to
+`$AGENT_ENV_HOME/oauth-clients.json` (`client_id`, `client_secret_hash` or
+`jwks`, scopes). The secret stays in the Copilot CLI keychain (or the server
+only stores `client_secret_hash`), never in the host config, an argument or a
+log; `setup` rejects `--oauth-client-secret`, `--token`, `--header` and similar
+secret arguments. For `codex`, `claude-code` and `gemini-cli` the installer
+only prints the login step in `notes` (`codex mcp login
+--oauth-client-registration auto|cimd|dcr`, `authServerMetadataUrl` for Claude
+Code, `/mcp auth` for Gemini CLI) and writes no secret. See
+[copilot-cli.md](copilot-cli.md#headless-oauth-client_credentials-ci-and-machines).
+
 | Host | File | Config format | OAuth / token notes | Generator |
 | --- | --- | --- | --- | --- |
 | Claude Code | [claude-code.md](claude-code.md) | `.mcp.json` (`mcpServers`), `claude mcp add` | Requires `"type": "http"`; OAuth first, `${AENV_TOKEN}` only in the fallback header. | `config claude-code` |
@@ -58,7 +75,7 @@ never guessed: pass `--config <path>` or set `WINDSURF_CONFIG`.
 | VS Code | [vscode.md](vscode.md) | `.vscode/mcp.json` (`servers`) or workspace `.mcp.json` (`mcpServers`) | `type: "http"`; OAuth first, input variable in the fallback header. | `config vscode` |
 | Windsurf | [windsurf.md](windsurf.md) | `mcp_config.json` (`mcpServers`) | Uses `serverUrl`; path is vendor-dependent, pass it explicitly. | `config windsurf` |
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; OAuth first, `${AENV_TOKEN}` fallback. | `config gemini-cli` |
-| GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. | `config copilot-cli` |
+| GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. Headless `client_credentials` needs Copilot CLI 1.0.124+ and `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`; secret stays in the Copilot keychain. | `config copilot-cli` (`--auth client-credentials` or `--headless`) |
 | Goose | [goose.md](goose.md) | `~/.config/goose/config.yaml` (`extensions`) | Remote extension `type: streamable_http`, OAuth first. | `config goose` |
 | MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. | `config inspector` |
 | Claude Desktop | — | `claude_desktop_config.json` | OAuth first or Bearer fallback. | `config claude-desktop` |
@@ -72,7 +89,11 @@ never guessed: pass `--config <path>` or set `WINDSURF_CONFIG`.
 and a `_comment` that explains widening to `--profile coding` or
 `--profile full`. Add `--oauth` (or `--remote`) for the remote URL + OAuth
 variant; add `--token-env AENV_TOKEN` only when the fallback environment
-reference is wanted. The generator is documented in
+reference is wanted. For `copilot-cli`, add `--auth client-credentials
+--oauth-client-id <id>` (or `--headless`) and optional `--oauth-scopes "mcp:call"`
+to print the headless entry with `oauthGrantType`, `oauthPublicClient: false`,
+`oauthScopes` and `oauthClientId`; the default OAuth output stays unchanged.
+The generator is documented in
 [doctor.md](../doctor.md), together with `doctor` and `setup`. Every JSON
 snippet is named `mcp-aio`, runs `node` on the built entry point
 `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and

@@ -32,6 +32,12 @@ export interface ConfigSnippetOptions {
   profile?: string
   /** Environment variable name used only as a reference in the token variant. */
   tokenEnv?: string
+  /** OAuth flow: browser OAuth (default) or headless client_credentials. */
+  auth?: 'oauth' | 'client-credentials'
+  /** Public OAuth client id for the Copilot CLI client_credentials entry (not a secret). */
+  oauthClientId?: string
+  /** Scopes for the Copilot CLI client_credentials entry (default: mcp:call). */
+  oauthScopes?: string[]
   url?: string
 }
 
@@ -71,7 +77,10 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
   const url = remoteUrl(options, profile)
   const remote = Boolean(options?.remote || options?.oauth)
   const tokenVar = options?.tokenEnv?.trim()
-  const note = profileNote(profile)
+  const clientCredentials = options?.auth === 'client-credentials' && normalized === 'copilot-cli'
+  const note = clientCredentials
+    ? `${profileNote(profile)} Headless client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). The client secret stays in the Copilot CLI keychain, never in this file. Set AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json.`
+    : profileNote(profile)
   const args = [entry, '--profile', profile]
   const authHeader = tokenVar ? `Bearer \${env:${tokenVar}}` : undefined
 
@@ -152,11 +161,21 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
   }
 
   if (normalized === 'copilot-cli' && remote) {
-    return `${JSON.stringify(
-      { _comment: note, mcpServers: { [SERVER_NAME]: { type: 'http', url, tools: ['*'], ...(authHeader ? { headers: { Authorization: authHeader } } : {}) } } },
-      null,
-      2,
-    )}\n`
+    const entry = {
+      type: 'http',
+      url,
+      tools: ['*'],
+      ...(authHeader ? { headers: { Authorization: authHeader } } : {}),
+      ...(clientCredentials
+        ? {
+            oauthGrantType: 'client_credentials',
+            oauthPublicClient: false,
+            oauthScopes: options?.oauthScopes?.length ? options.oauthScopes : ['mcp:call'],
+            ...(options?.oauthClientId ? { oauthClientId: options.oauthClientId } : {}),
+          }
+        : {}),
+    }
+    return `${JSON.stringify({ _comment: note, mcpServers: { [SERVER_NAME]: entry } }, null, 2)}\n`
   }
 
   if (remote) {

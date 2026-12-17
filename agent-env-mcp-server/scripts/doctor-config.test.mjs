@@ -378,8 +378,130 @@ test('config --oauth prints remote URL + OAuth for all nine setup hosts and toke
     const badProfile = run(['config', 'cursor', '--oauth', '--profile', 'nope'], cleanEnv(home))
     assert.equal(badProfile.status, 1)
     assert.match(badProfile.stdout, /Unknown profile/)
+
+    const copilotDefault = run(['config', 'copilot-cli', '--oauth'], cleanEnv(home))
+    assert.equal(copilotDefault.status, 0, copilotDefault.stdout + copilotDefault.stderr)
+    const copilotDefaultEntry = JSON.parse(copilotDefault.stdout).mcpServers['mcp-aio']
+    assert.deepEqual(copilotDefaultEntry, { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway', tools: ['*'] }, 'default Copilot OAuth keeps the old entry without grant fields')
+    const copilotClientCredentials = run(['config', 'copilot-cli', '--oauth', '--auth', 'client-credentials', '--oauth-client-id', 'ci-copilot', '--oauth-scopes', 'mcp:call'], cleanEnv(home))
+    assert.equal(copilotClientCredentials.status, 0, copilotClientCredentials.stdout + copilotClientCredentials.stderr)
+    const copilotCredentialEntry = JSON.parse(copilotClientCredentials.stdout).mcpServers['mcp-aio']
+    assert.equal(copilotCredentialEntry.oauthGrantType, 'client_credentials')
+    assert.equal(copilotCredentialEntry.oauthPublicClient, false)
+    assert.deepEqual(copilotCredentialEntry.oauthScopes, ['mcp:call'])
+    assert.equal(copilotCredentialEntry.oauthClientId, 'ci-copilot')
+    assert.ok(!/client_secret|aenv_|Authorization/.test(copilotClientCredentials.stdout), 'no secret in the Copilot client_credentials snippet')
+    const copilotHeadless = run(['config', 'copilot-cli', '--oauth', '--headless', '--oauth-client-id', 'ci-copilot'], cleanEnv(home))
+    assert.equal(copilotHeadless.status, 0, copilotHeadless.stdout + copilotHeadless.stderr)
+    const headlessEntry = JSON.parse(copilotHeadless.stdout).mcpServers['mcp-aio']
+    assert.equal(headlessEntry.oauthGrantType, 'client_credentials')
+    assert.deepEqual(headlessEntry.oauthScopes, ['mcp:call'], '--headless uses the default mcp:call scope')
   } finally {
     await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('setup --auth client-credentials for Copilot writes the grant entry without secrets and keeps other servers', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-client-credentials-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  const fresh = join(root, 'fresh')
+  try {
+    for (const dir of [home, project, fresh, join(project, '.github'), join(fresh, '.github')]) await mkdir(dir, { recursive: true })
+    const configPath = join(project, '.github', 'mcp.json')
+    const other = { mcpServers: { other: { command: 'echo', args: ['keep-me'] } } }
+    await writeFile(configPath, `${JSON.stringify(other, null, 2)}\n`, 'utf8')
+    const before = await readFile(configPath, 'utf8')
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+    const baseArgs = ['setup', '--host', 'copilot-cli', '--auth', 'client-credentials', '--oauth-client-id', 'ci-copilot', '--oauth-scopes', 'mcp:call']
+
+    const dry = run([...baseArgs, '--json'], env, project)
+    assert.equal(dry.status, 0, dry.stdout + dry.stderr)
+    const dryPlan = JSON.parse(dry.stdout)
+    assert.equal(dryPlan.mode, 'dry-run')
+    assert.equal(dryPlan.method, 'json')
+    assert.equal(dryPlan.wrote, false)
+    const dryEntry = JSON.parse(dryPlan.snippet).mcpServers['mcp-aio']
+    assert.equal(dryEntry.oauthGrantType, 'client_credentials')
+    assert.equal(dryEntry.oauthPublicClient, false)
+    assert.deepEqual(dryEntry.oauthScopes, ['mcp:call'])
+    assert.equal(dryEntry.oauthClientId, 'ci-copilot')
+    assert.equal(await readFile(configPath, 'utf8'), before, 'dry-run left the Copilot config unchanged')
+    assert.ok(!existsSync(`${configPath}.bak`), 'dry-run created no backup')
+
+    const noClientId = run(['setup', '--host', 'copilot-cli', '--auth', 'client-credentials', '--json'], env, project)
+    assert.equal(noClientId.status, 1)
+    assert.match(noClientId.stdout, /--oauth-client-id/)
+
+    const secretArg = run([...baseArgs, '--oauth-client-secret', 'super-secret-value', '--json'], env, project)
+    assert.equal(secretArg.status, 1)
+    assert.ok(!secretArg.stdout.includes('super-secret-value') && !secretArg.stderr.includes('super-secret-value'), 'client secret is never echoed')
+    assert.match(secretArg.stdout, /keychain|not supported/)
+    const tokenArg = run([...baseArgs, '--token', 'aenv_secret_value', '--json'], env, project)
+    assert.equal(tokenArg.status, 1)
+    assert.ok(!tokenArg.stdout.includes('aenv_secret_value') && !tokenArg.stderr.includes('aenv_secret_value'), 'token value is never echoed')
+
+    const applied = run([...baseArgs, '--apply', '--json'], env, project)
+    assert.equal(applied.status, 0, applied.stdout + applied.stderr)
+    const appliedPlan = JSON.parse(applied.stdout)
+    assert.equal(appliedPlan.wrote, true)
+    assert.equal(appliedPlan.backup, `${configPath}.bak`)
+    const merged = JSON.parse(await readFile(configPath, 'utf8'))
+    assert.deepEqual(merged.mcpServers.other, other.mcpServers.other, 'other servers are untouched')
+    assert.deepEqual(merged.mcpServers['mcp-aio'], {
+      type: 'http',
+      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      tools: ['*'],
+      oauthGrantType: 'client_credentials',
+      oauthPublicClient: false,
+      oauthScopes: ['mcp:call'],
+      oauthClientId: 'ci-copilot',
+    })
+    const written = await readFile(configPath, 'utf8')
+    assert.ok(!/super-secret-value|client_secret|aenv_[0-9a-f]|Authorization/.test(written), 'host file has no client secret or token')
+    assert.equal((await stat(configPath)).mode & 0o777, 0o600, 'config mode is 0600')
+    assert.equal((await stat(`${configPath}.bak`)).mode & 0o777, 0o600, 'backup mode is 0600')
+    assert.equal(await readFile(`${configPath}.bak`, 'utf8'), before, 'backup is the previous file')
+
+    const again = run([...baseArgs, '--apply', '--json'], env, project)
+    assert.equal(again.status, 0, again.stdout + again.stderr)
+    const againPlan = JSON.parse(again.stdout)
+    assert.equal(againPlan.action, 'unchanged')
+    assert.equal(againPlan.wrote, false)
+
+    const freshDefault = run(['setup', '--host', 'copilot-cli', '--json'], env, fresh)
+    assert.equal(freshDefault.status, 0, freshDefault.stdout + freshDefault.stderr)
+    const freshEntry = JSON.parse(JSON.parse(freshDefault.stdout).snippet).mcpServers['mcp-aio']
+    assert.deepEqual(freshEntry, { type: 'http', url: 'https://mcp.zielu.uk/mcp?profile=gateway', tools: ['*'] }, 'setup without --auth keeps the default OAuth entry')
+    assert.ok(!/oauthGrantType|oauthPublicClient|oauthScopes|oauthClientId/.test(freshDefault.stdout))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup --auth client-credentials adds headless login notes for Codex, Claude Code and Gemini CLI without secrets', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-headless-notes-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  try {
+    await mkdir(home, { recursive: true })
+    await mkdir(project, { recursive: true })
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+    const cases = [
+      ['codex', /codex mcp login --oauth-client-registration auto\|cimd\|dcr/],
+      ['claude-code', /authServerMetadataUrl/],
+      ['gemini-cli', /\/mcp auth/],
+    ]
+    for (const [host, pattern] of cases) {
+      const result = run(['setup', '--host', host, '--auth', 'client-credentials', '--oauth-client-id', 'ci-machine', '--oauth-scopes', 'mcp:call', '--json'], env, project)
+      assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
+      const plan = JSON.parse(result.stdout)
+      assert.match(plan.notes.join('\n'), pattern, `${host} prints its login note`)
+      assert.match(plan.notes.join('\n'), /keychain|credential store/, `${host} says the secret stays in the host store`)
+      assert.ok(!/client_secret|aenv_[0-9a-f]|Authorization/.test(result.stdout), `${host} writes no secret or header`)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })
 

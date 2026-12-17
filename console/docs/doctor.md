@@ -19,10 +19,27 @@ network request at all. On an empty directory both finish in well under 3 s
 
 One command detects the host and plans the remote OAuth entry. It writes
 nothing unless `--apply` (or `--write`) is explicit and `--dry-run` is the
-default. A token value is never accepted or written: `--token` is rejected and
-`--token-env <VAR>` writes only an environment reference. The supported hosts
-are `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `gemini-cli`,
-`copilot-cli`, `goose` and `inspector`.
+default. A token or client secret is never accepted or written: `--token`,
+`--header`, `--oauth-client-secret` and similar secret arguments are rejected
+with a clear error pointing to the host keychain; `--token-env <VAR>` writes
+only an environment reference. The supported hosts are `claude-code`, `codex`,
+`cursor`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `goose` and
+`inspector`.
+
+`--auth oauth|client-credentials` defaults to `oauth` and leaves the default
+output unchanged. For `copilot-cli`, `--auth client-credentials
+--oauth-client-id <id> --oauth-scopes "mcp:call"` (or `--headless`; scopes
+default to `mcp:call`) writes `oauthGrantType: "client_credentials"`,
+`oauthPublicClient: false`, `oauthScopes` and `oauthClientId` into the JSON
+entry; Copilot CLI 1.0.124+ supports `oauthScopes` (1.0.125+ keeps the
+connection on refresh). Enable `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` and
+add the client to `$AGENT_ENV_HOME/oauth-clients.json`; the secret stays in the
+Copilot CLI keychain (the server stores only `client_secret_hash` or `jwks`),
+never in the host file, argument or log. For `codex`, `claude-code` and
+`gemini-cli`, `--auth client-credentials` only adds the host login step to
+`notes` (`codex mcp login --oauth-client-registration auto|cimd|dcr`,
+`authServerMetadataUrl` for Claude Code, `/mcp auth` for Gemini CLI) and writes
+no secret.
 
 ```sh
 node agent-env-mcp-server/dist/index.js setup --print --json       # candidates, no host
@@ -169,8 +186,14 @@ npx agent-env-mcp-server config <host>
 node agent-env-mcp-server/dist/index.js config <host>
 ```
 
-The command prints one ready-to-paste local `stdio` snippet to stdout. The
-server name is `agent-env`; the command is `node` with the absolute path to the
+The command prints one ready-to-paste local `stdio` snippet to stdout, or a
+remote OAuth entry with `--oauth`/`--remote`. For Copilot CLI headless machines,
+add `--auth client-credentials --oauth-client-id <id>` (or `--headless`) and
+optional `--oauth-scopes "mcp:call"` to print `oauthGrantType:
+"client_credentials"`, `oauthPublicClient: false`, `oauthScopes` and
+`oauthClientId`; `--oauth-client-secret`, `--token`, `--header` and similar
+secret arguments are rejected (keep the secret in the host keychain).
+The server name is `agent-env`; the command is `node` with the absolute path to the
 built entry point (`agent-env-mcp-server/dist/index.js` in a checkout, or
 `dist-server/stdio.mjs` in the console container, which bundles the same CLI),
 and the environment sets `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` to the
@@ -290,4 +313,6 @@ access:
 - `setup`: host detection, dry-run leaves the filesystem unchanged, `--apply`
   merges without a duplicate, keeps other servers and writes no token; no host
   with `--print --json` returns candidates; `doctor --host` reports whether the
-  entry exists and whether the endpoint answers.
+  entry exists and whether the endpoint answers; `--auth client-credentials`
+  for Copilot writes the grant fields with no secret, default OAuth stays
+  unchanged, and `--token`/`--oauth-client-secret` are rejected.

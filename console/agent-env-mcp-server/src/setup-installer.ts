@@ -31,6 +31,7 @@ export const SETUP_HOSTS = [
 
 export type SetupHost = (typeof SETUP_HOSTS)[number]
 export type SetupScope = 'project' | 'user'
+export type SetupAuth = 'oauth' | 'client-credentials'
 export type SetupFormat = 'json' | 'toml' | 'yaml' | 'cli' | 'print'
 
 export class SetupError extends Error {
@@ -52,6 +53,9 @@ export interface SetupOptions {
   profile: string
   configPath?: string
   tokenEnv?: string
+  auth: SetupAuth
+  oauthClientId?: string
+  oauthScopes: string[]
   cwd: string
   env: NodeJS.ProcessEnv
 }
@@ -274,12 +278,40 @@ export function parseSetupArgs(args: string[], cwd = process.cwd(), env: NodeJS.
   const profile = validateProfile(value('--profile') ?? DEFAULT_SETUP_PROFILE)
   const rawUrl = value('--url') ?? DEFAULT_SETUP_URL
   const url = buildSetupUrl(rawUrl, profile)
-  if (args.some((item) => item === '--token' || item.startsWith('--token=') || item === '--header')) {
-    throw new SetupError('TOKEN_NOT_ACCEPTED', 'Passing a token value is not supported; setup writes the OAuth URL. Use --token-env <VAR> to write an environment reference only.')
+  const secretFlag = args.find((item) =>
+    /^--(?:token|header|oauth-client-secret|client-secret|secret|password|api-key|authorization)(?:=|$)/.test(item) ||
+    /(?:aenv_[0-9a-f]{8}_[0-9a-f]{32}|Bearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i.test(item),
+  )
+  if (secretFlag !== undefined) {
+    throw new SetupError(
+      'TOKEN_NOT_ACCEPTED',
+      'Passing a token or client secret is not supported; setup never writes or prints secrets. Keep the client secret in the host keychain (for example the Copilot CLI keychain) or only the server-side client_secret_hash in oauth-clients.json. Use --oauth-client-id <id> for the non-secret public client id and --token-env <VAR> only for an environment reference.',
+    )
   }
   const tokenEnvRaw = value('--token-env')
   if (tokenEnvRaw !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnvRaw)) {
     throw new SetupError('INVALID_TOKEN_ENV', '--token-env must be an environment variable name, not a token value.')
+  }
+  const authRaw = (value('--auth') ?? (args.includes('--headless') ? 'client-credentials' : 'oauth')).trim().toLowerCase()
+  if (authRaw !== 'oauth' && authRaw !== 'client-credentials') {
+    throw new SetupError('INVALID_AUTH', `Invalid auth "${authRaw}". Use --auth oauth or --auth client-credentials.`)
+  }
+  const auth = authRaw as SetupAuth
+  const oauthClientIdRaw = value('--oauth-client-id')
+  let oauthClientId: string | undefined
+  if (oauthClientIdRaw !== undefined) {
+    if (oauthClientIdRaw.trim() === '' || /[\s\x00-\x1f\x7f]/.test(oauthClientIdRaw) || oauthClientIdRaw.trim().length > 256) {
+      throw new SetupError('INVALID_OAUTH_CLIENT_ID', '--oauth-client-id must be the public client id (1-256 characters, no whitespace or control characters); it is not a secret.')
+    }
+    oauthClientId = oauthClientIdRaw.trim()
+  }
+  const scopesRaw = value('--oauth-scopes')
+  const oauthScopes = [...new Set((scopesRaw === undefined ? 'mcp:call' : scopesRaw).trim().split(/\s+/).filter(Boolean))]
+  if (scopesRaw !== undefined && (oauthScopes.length === 0 || oauthScopes.some((scope) => !/^[A-Za-z0-9:._/-]+$/.test(scope)))) {
+    throw new SetupError('INVALID_OAUTH_SCOPES', '--oauth-scopes must be a space-separated list of scope names (default: mcp:call).')
+  }
+  if (host === 'copilot-cli' && auth === 'client-credentials' && !oauthClientId) {
+    throw new SetupError('OAUTH_CLIENT_ID_REQUIRED', '--auth client-credentials with --host copilot-cli requires --oauth-client-id <id> (the public client id from oauth-clients.json; it is not a secret).')
   }
   const configRaw = value('--config') ?? value('--path')
   return {
@@ -290,6 +322,9 @@ export function parseSetupArgs(args: string[], cwd = process.cwd(), env: NodeJS.
     json: args.includes('--json'),
     url,
     profile,
+    auth,
+    ...(oauthClientId ? { oauthClientId } : {}),
+    oauthScopes,
     ...(configRaw ? { configPath: configRaw } : {}),
     ...(tokenEnvRaw ? { tokenEnv: tokenEnvRaw } : {}),
     cwd,
@@ -317,7 +352,19 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
   if (host === 'vscode') return { type: 'http', url, ...(headers ? { headers } : {}) }
   if (host === 'windsurf') return { serverUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'gemini-cli') return { httpUrl: url, ...(headers ? { headers } : {}) }
-  if (host === 'copilot-cli') return { type: 'http', url, tools: ['*'], ...(headers ? { headers } : {}) }
+  if (host === 'copilot-cli') {
+    const entry: Record<string, unknown> = { type: 'http', url, tools: ['*'], ...(headers ? { headers } : {}) }
+    if (options.auth === 'client-credentials') {
+      return {
+        ...entry,
+        oauthGrantType: 'client_credentials',
+        oauthPublicClient: false,
+        oauthScopes: options.oauthScopes,
+        ...(options.oauthClientId ? { oauthClientId: options.oauthClientId } : {}),
+      }
+    }
+    return entry
+  }
   return { type: 'http', url, ...(headers ? { headers } : {}) }
 }
 
@@ -335,7 +382,7 @@ function cliArgv(host: SetupHost, url: string, options: SetupOptions): string[] 
   if (host === 'claude-code') return ['claude', 'mcp', 'add', '--transport', 'http', ENTRY_NAME, url, '--scope', options.scope]
   if (host === 'codex') return ['codex', 'mcp', 'add', ENTRY_NAME, '--url', url]
   if (host === 'gemini-cli') return ['gemini', 'mcp', 'add', '--transport', 'http', '--scope', options.scope, ENTRY_NAME, url]
-  if (host === 'copilot-cli') return ['copilot', 'mcp', 'add', '--transport', 'http', ENTRY_NAME, url]
+  if (host === 'copilot-cli') return options.auth === 'client-credentials' ? [] : ['copilot', 'mcp', 'add', '--transport', 'http', ENTRY_NAME, url]
   if (host === 'vscode') {
     const entry = jsonEntryForHost('vscode', url, options)
     return ['code', '--add-mcp', JSON.stringify({ name: ENTRY_NAME, ...entry })]
@@ -542,6 +589,26 @@ function tokenEnvAllowed(options: SetupOptions): void {
   if (options.tokenEnv) {
     // Only a reference is written; the variable value is never read.
   }
+}
+
+function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
+  if (options.auth !== 'client-credentials') return []
+  const secretNote = 'The client secret stays in the host keychain/credential store, never in this file, an argument or a log.'
+  if (host === 'codex') {
+    return [`Headless OAuth: run \`codex mcp login --oauth-client-registration auto|cimd|dcr\` (choose auto, cimd or dcr). ${secretNote}`]
+  }
+  if (host === 'claude-code') {
+    return [`Headless OAuth: set authServerMetadataUrl = "https://mcp.zielu.uk/.well-known/oauth-authorization-server" in the Claude Code MCP entry. ${secretNote}`]
+  }
+  if (host === 'gemini-cli') {
+    return [`Headless OAuth: run /mcp auth mcp-aio inside Gemini CLI. ${secretNote}`]
+  }
+  if (host === 'copilot-cli') {
+    return [
+      `Copilot CLI client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). ${secretNote} Enable AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json (client_id, scopes ["mcp:call"], client_secret_hash or jwks).`,
+    ]
+  }
+  return [`Headless client_credentials is written automatically for copilot-cli only; configure ${host}'s own OAuth login with the public client id. ${secretNote}`]
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -782,8 +849,8 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
       }
       return { exitCode: options.apply ? 1 : 0, plan }
     }
-    const method = formatForHost(host)
-    const notes: string[] = [...detectionWhy]
+    const method = host === 'copilot-cli' && options.auth === 'client-credentials' ? 'json' : formatForHost(host)
+    const notes: string[] = [...detectionWhy, ...authNotesForHost(host, options)]
     let argv: string[] | null = null
     let command: string | null = null
     let targetPath: string | null = null
@@ -811,7 +878,7 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
     }
 
     const legacyInspection = await inspectCliConfig(host, options)
-    const alreadyCurrent = legacyInspection.found && legacyInspection.entryName === ENTRY_NAME && legacyInspection.url === options.url
+    const alreadyCurrent = options.auth !== 'client-credentials' && legacyInspection.found && legacyInspection.entryName === ENTRY_NAME && legacyInspection.url === options.url
     if (alreadyCurrent) {
       const reason = `mcp-aio is already configured in ${legacyInspection.path}`
       const plan: SetupPlan = {
