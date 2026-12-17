@@ -90,9 +90,11 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
   `deviceScaleFactor: 2` in all six console languages (`pl`, `en`, `de`, `es`,
-  `fr`, `uk`), plus the four new console views (`quality`, `learning`,
-  `search` and `feedback`) in the default phosphor theme and all six languages:
-  168 captures and 336 WebP files at 640 and 1280. The learning captures use a temporary
+  `fr`, `uk`), plus the five new console views (`quality`, `learning`,
+  `search`, `feedback` and `discovery`) in the default phosphor theme and all
+  six languages: 174 captures and 348 WebP files at 640 and 1280. The discovery
+  captures open the real `?view=discovery` route from `GET /api/discovery`
+  and check the local server card, catalog and feedback probes. The learning captures use a temporary
   `usage-learning.json` seed with transitions, hint statistics and failure
   counters, and scroll to the live server section so the R70 next-tool hint and
   R74 failed-calls sections are visible in the 1440×900 viewport. The search
@@ -114,14 +116,14 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   `public/images/gallery/<sha256-prefix>/<lang>-<theme>-<route>-<width>.webp`,
   the canonical manifest `src/console-gallery.generated.json` (every entry has
   `lang`, `theme`, `route`, source SHA-256, 640/1280 sizes and `alt` in its own
-  language; the 24 new views live in `newViews` beside the 144 theme shots) and
+  language; the 30 new views live in `newViews` beside the 144 theme shots) and
   one lazy slice per language
   `src/console-gallery-data/gallery-<lang>.json`. `ConsoleGallery` imports only
   the slice for the current site language; there is no language switch in the
   gallery and no fallback to another language. Only the selected theme and
   route image for that language is mounted, inside one fixed 16:10 frame, with
   `loading="lazy"`; the caption is an `aria-live` region. Below it, a **New
-  views** group shows the four new views for the current language as lazy 16:10
+  views** group shows the five new views for the current language as lazy 16:10
   tiles with localized titles and descriptions and 640/1280 `srcset`. Its six
   language labels, descriptions and caption templates live in
   `console.gallery` of `src/i18n/copy/lazy-*.ts`.
@@ -133,17 +135,21 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   slice, file, checksum, size, capture pair, new view or localized alt text is
   missing or disagrees with the build. A missing figure or language cannot
   reach a reader. `console/tests/site-gallery-data.test.ts` checks the manifest,
-  the six slices, the 336 WebP checksums and all six gallery copy blocks.
+  the six slices, the 348 WebP checksums, all six gallery copy blocks, the
+  discovery copy against the R101 evidence, and the actual rendered gallery in
+  six languages.
 - `scripts/check-budget.mjs` measures the gallery as one page actually loads it,
   not as the whole six-language catalogue. For each language it reports: the
   initial gallery payload (selected 1280px image for the default theme and view
   plus the `Console-*.js` chunk and that language's `gallery-<lang>-*.js`
   slice; image bytes plus gzip JS, limit 150 kB); the largest 1280px image a
-  theme switch can request (limit 250 kB); and the lazy set of 28 shots × 2
-  widths (56 files per language: 24 theme shots plus the 4 new views, because
-  the feedback view adds its own 640w and 1280w pair to each language; the
-  original 1.8 MB limit, kept per language). One page loads only its own
-  language slice and selected image; the other five languages and the 336-file
+  theme switch can request (limit 250 kB); and the lazy set of 29 shots × 2
+  widths (58 files per language: 24 theme shots plus the 5 new views, because
+  the discovery view adds its own 640w and 1280w pair to each language; the
+  original 1.8 MB limit, kept per language). To keep that limit with the extra
+  pair, `capture-console-gallery.mjs` encodes every gallery WebP at quality 32
+  instead of 42; the budget was not raised. One page loads only its own
+  language slice and selected image; the other five languages and the 348-file
   catalogue are never charged to that page, and the total catalogue is printed
   only as information.
 - Version drift: `bun run check:repo` compares `src/facts.ts` and

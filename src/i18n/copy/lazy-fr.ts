@@ -512,7 +512,7 @@ export const lazyFr: LazyCopy = {
     gallery: {
       themesGroup: 'Choisir un thème de console',
       routesGroup: 'Choisir une vue de console',
-      countLabel: '8 thèmes × 3 vues = 24 captures, plus 4 nouvelles vues de la console locale',
+      countLabel: '8 thèmes × 3 vues = 24 captures, plus 5 nouvelles vues de la console locale',
       newViewsGroup: 'Nouvelles vues',
       meta: {
         theme: 'Thème',
@@ -538,12 +538,14 @@ export const lazyFr: LazyCopy = {
         learning: 'Apprentissage par l’usage',
         search: 'Sonde de recherche',
         feedback: 'Retours des agents',
+        discovery: 'Carte du serveur et catalogue',
       },
       newViewDescriptions: {
         quality: 'Premiers passages sur les ensembles figés jusqu’à control12, le panneau base à l’aveugle vs après corrections, les ensembles de réglage et la ligne combinée dans une vue.',
         learning: 'La simulation 20 % → 90 %, avant/après par jeu et données en direct du serveur avec suggestion du prochain outil et appels échoués.',
         search: 'Une requête en langage naturel, des résultats notés et les raisons de chaque résultat depuis la console locale.',
         feedback: 'Retours d’agents issus du vrai GET /api/feedback : filtres de type, d’outil et de période, un filtre actif et des compteurs alignés sur la liste.',
+        discovery: 'La vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie.',
       },
       routeAlt: {
         overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',

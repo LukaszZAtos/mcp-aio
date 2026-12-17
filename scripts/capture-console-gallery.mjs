@@ -5,9 +5,14 @@
   loopback port in demo mode, signs in with a one-time token, and captures
   every combination of 8 themes and 3 routes in all six console languages
   (pl, en, de, es, fr, uk) at 1440x900 with deviceScaleFactor 2 (2880x1800
-  PNG).   It also captures the four new views (quality, learning, search and feedback)
-  in the default phosphor theme and all six languages. That is 168 captures
-  and 336 WebP files at 640 and 1280 pixels. The temporary AGENT_ENV_HOME holds
+  PNG).   It also captures the five new views (quality, learning, search,
+  feedback and discovery) in the default phosphor theme and all six languages.
+  That is 174 captures and 348 WebP files at 640 and 1280 pixels. The discovery
+  captures open the real ?view=discovery route from GET /api/discovery and check
+  the card name, card version 0.1.72, catalog specVersion 0.9, remotes, Skills/Tasks/Events
+  extensions, feedback media type, ETag/304/406 probes and the raw JSON copy
+  control. WebP quality is 32 so the 29-shot lazy set stays under 1.8 MB per
+  language after adding the discovery pair. The temporary AGENT_ENV_HOME holds
   a usage-learning.json seed with transitions, hint statistics and failure
   counters so the learning route shows the next-tool hint and failed-calls
   sections from the real server API; those captures scroll to the live section
@@ -55,11 +60,11 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const VIEWPORT = { width: 1440, height: 900 }
 const DEVICE_SCALE = 2
 const WIDTHS = [640, 1280]
-const WEBP_QUALITY = 42
+const WEBP_QUALITY = 32
 
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
 const NEW_VIEW_THEME = 'phosphor'
 const NEW_VIEW_QUERIES = {
   pl: 'zapisz notatkę w pamięci',
@@ -142,6 +147,7 @@ const ROUTE_ALT = {
     learning: 'widok Nauki z użycia ze zrzutem przewiniętym do danych z serwera: podpowiedź następnego narzędzia, nieudane wywołania i najczęściej używane narzędzia',
     search: 'widok Próbnika wyszukiwania z polem zapytania, wpisanym zapytaniem i listą trafień z punktacją oraz powodami',
     feedback: 'widok Zgłoszeń agenta z filtrami typu, narzędzia i zakresu czasu, aktywnym filtrem typu i licznikami z GET /api/feedback',
+    discovery: 'widok Karty serwera i katalogu z lokalnego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem',
   },
   en: {
     overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',
@@ -151,6 +157,7 @@ const ROUTE_ALT = {
     learning: 'the Usage learning view scrolled to live server data: next-tool hint statistics, failed calls and most-used tools',
     search: 'the Search probe view with a query field, a filled query and a list of scored hits with reasons',
     feedback: 'the Agent feedback view with type, tool and time-range filters, an active type filter and counters from GET /api/feedback',
+    discovery: 'the Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy',
   },
   de: {
     overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',
@@ -160,6 +167,7 @@ const ROUTE_ALT = {
     learning: 'die Ansicht Nutzungslernen mit Live-Daten vom Server: Hinweis auf das nächste Werkzeug, fehlgeschlagene Aufrufe und meistgenutzte Werkzeuge',
     search: 'die Ansicht Suchprobe mit Abfragefeld, eingegebener Frage und einer Liste bewerteter Treffer mit Gründen',
     feedback: 'die Ansicht Agent-Rückmeldungen mit Filtern für Typ, Werkzeug und Zeitraum, aktivem Typfilter und Zählern aus GET /api/feedback',
+    discovery: 'die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren',
   },
   es: {
     overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',
@@ -169,6 +177,7 @@ const ROUTE_ALT = {
     learning: 'la vista Aprendizaje por uso con datos en vivo del servidor: sugerencia del siguiente recurso, llamadas fallidas y herramientas más usadas',
     search: 'la vista Sonda de búsqueda con un campo de consulta, una consulta escrita y una lista de resultados puntuados con motivos',
     feedback: 'la vista Comentarios de agentes con filtros de tipo, herramienta y rango de tiempo, un filtro de tipo activo y contadores de GET /api/feedback',
+    discovery: 'la vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia',
   },
   fr: {
     overview: 'la vue Vue d’ensemble avec les cartes de compteurs, le tableau des outils par groupe et le panneau de configuration du client MCP',
@@ -178,6 +187,7 @@ const ROUTE_ALT = {
     learning: 'la vue Apprentissage par l’usage avec les données en direct du serveur : suggestion du prochain outil, appels échoués et outils les plus utilisés',
     search: 'la vue Sonde de recherche avec un champ de requête, une requête saisie et une liste de résultats notés avec leurs raisons',
     feedback: 'la vue Retours des agents avec filtres de type, d’outil et de période, un filtre de type actif et les compteurs de GET /api/feedback',
+    discovery: 'la vue Carte du serveur et catalogue du vrai GET /api/discovery : serverInfo io.github.LukaszZAtos/agent-env, version de la carte 0.1.72, specVersion du catalogue 0.9, remotes, extensions Compétences, Tâches et Événements, type de média du point de retours application/json, contrôles ETag/304/406 et JSON brut avec copie',
   },
   uk: {
     overview: 'вигляд «Огляд» з картками показників, таблицею інструментів за групами та панеллю налаштування клієнта MCP',
@@ -187,6 +197,7 @@ const ROUTE_ALT = {
     learning: 'вигляд «Навчання з використання» з живими даними сервера: підказка наступного інструмента, невдалі виклики та найуживаніші інструменти',
     search: 'вигляд «Проба пошуку» з полем запиту, введеним запитом і списком оцінених результатів із причинами',
     feedback: 'вигляд «Відгуки агентів» із фільтрами типу, інструмента й діапазону часу, активним фільтром типу та лічильниками з GET /api/feedback',
+    discovery: 'вигляд «Картка сервера й каталог» із реального GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, версія картки 0.1.72, specVersion каталогу 0.9, remotes, розширення Навички, Завдання й Події, тип медіа точки відгуків application/json, перевірки ETag/304/406 і сирий JSON із копіюванням',
   },
 }
 
@@ -211,6 +222,7 @@ const NAV_KEYS = [
   'navShort.learning',
   'navShort.search',
   'navShort.feedback',
+  'navShort.discovery',
 ]
 const ROUTE_UI = {
   overview: {
@@ -281,7 +293,36 @@ const ROUTE_UI = {
     filter: { type: 'bug', range: 'week' },
     expectFiltered: 3,
   },
+  discovery: {
+    heading: 'discovery.title',
+    columns: [],
+    labels: [
+      'discovery.overview.title',
+      'discovery.remotes.title',
+      'discovery.extensions.title',
+      'discovery.probes.title',
+      'discovery.raw.title',
+      'discovery.raw.copy',
+    ],
+    expect: {
+      serverInfo: 'io.github.LukaszZAtos/agent-env',
+      catalogSpecVersion: '0.9',
+      feedbackMediaType: 'application/json',
+      remoteType: 'streamable-http',
+      extensionIds: [
+        'io.modelcontextprotocol/skills',
+        'io.modelcontextprotocol/tasks',
+        'io.modelcontextprotocol/events',
+      ],
+      probePaths: ['/server-card', '/.well-known/ai-catalog.json', '/.well-known/agent-feedback'],
+    },
+  },
 }
+const DISCOVERY_EXTENSION_KEYS = [
+  'discovery.extension.skills',
+  'discovery.extension.tasks',
+  'discovery.extension.events',
+]
 const UI_CATALOG_KEYS = [
   ...NAV_KEYS,
   ...Object.values(ROUTE_UI).flatMap((route) => [
@@ -294,7 +335,7 @@ const UI_CATALOG_KEYS = [
   'learning.live.loading',
 ]
 const THEME_NAME_KEYS = THEMES.map((id) => `theme.${id}.name`)
-const REQUIRED_CATALOG_KEYS = [...UI_CATALOG_KEYS, ...THEME_NAME_KEYS]
+const REQUIRED_CATALOG_KEYS = [...UI_CATALOG_KEYS, ...DISCOVERY_EXTENSION_KEYS, ...THEME_NAME_KEYS]
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -683,6 +724,72 @@ async function main() {
           throw new Error(`${lang}/${route}: filtered counters do not match the seeded GET /api/feedback data: ${JSON.stringify(counters)}`)
         }
       }
+      if (route === 'discovery') {
+        const expect = ui.expect
+        const extensionLabels = DISCOVERY_EXTENSION_KEYS.map((key) => catalog[key])
+        await page.waitForFunction(
+          ({
+            language,
+            labels,
+            serverInfo,
+            cardVersion,
+            catalogSpecVersion,
+            feedbackMediaType,
+            remoteType,
+            extensionLabels: expectedExtensions,
+            extensionIds,
+            probePaths,
+            rawCopyLabel,
+          }) => {
+            if (document.documentElement.lang !== language) return false
+            if (!document.querySelector('[data-nav-id="discovery"][aria-current="page"]')) return false
+            const main = document.querySelector('main')
+            if (!main) return false
+            const text = main.textContent || ''
+            if (!labels.every((label) => text.includes(label))) return false
+            if (
+              !text.includes(serverInfo) ||
+              !text.includes(cardVersion) ||
+              !text.includes(catalogSpecVersion) ||
+              !text.includes(feedbackMediaType) ||
+              !text.includes(remoteType)
+            ) {
+              return false
+            }
+            if (!expectedExtensions.every((label) => text.includes(label))) return false
+            if (!extensionIds.every((id) => text.includes(id))) return false
+            const probes = document.querySelector('#discovery-probes-heading')?.closest('section')
+            const probeText = probes?.textContent || ''
+            if (!probePaths.every((path) => probeText.includes(path))) return false
+            if (!probeText.includes('200') || !probeText.includes('304') || !probeText.includes('406')) {
+              return false
+            }
+            const raw = document.querySelector('#discovery-raw')
+            if (!raw || raw.hasAttribute('open')) return false
+            const rawText = raw.querySelector('pre')?.textContent || ''
+            if (!rawText.includes('"serverInfo"') || !rawText.includes('"probes"') || !rawText.includes(serverInfo)) {
+              return false
+            }
+            return [...raw.querySelectorAll('button')].some((button) =>
+              (button.textContent || '').includes(rawCopyLabel),
+            )
+          },
+          {
+            language: lang,
+            labels: ui.labels.map((key) => catalog[key]),
+            serverInfo: expect.serverInfo,
+            cardVersion: version,
+            catalogSpecVersion: expect.catalogSpecVersion,
+            feedbackMediaType: expect.feedbackMediaType,
+            remoteType: expect.remoteType,
+            extensionLabels,
+            extensionIds: expect.extensionIds,
+            probePaths: expect.probePaths,
+            rawCopyLabel: catalog['discovery.raw.copy'],
+          },
+          { timeout: 30_000 },
+        )
+      }
       if (ui.query) {
         const query = ui.query[lang]
         if (!query) throw new Error(`${lang}/${route}: no localized search query configured`)
@@ -828,6 +935,23 @@ async function main() {
         }
         if (info.feedbackRows !== ui.expectFiltered) {
           throw new Error(`${lang}/${theme}/${route}: filtered list has ${info.feedbackRows} rows, expected ${ui.expectFiltered}`)
+        }
+      }
+      if (route === 'discovery') {
+        for (const marker of [
+          ui.expect.serverInfo,
+          version,
+          ui.expect.catalogSpecVersion,
+          ui.expect.feedbackMediaType,
+          ui.expect.remoteType,
+          ...ui.expect.extensionIds,
+        ]) {
+          if (!info.text.includes(marker)) {
+            throw new Error(`${lang}/${theme}/${route}: rendered discovery view lacks ${marker}`)
+          }
+        }
+        if (info.view !== 'discovery') {
+          throw new Error(`${lang}/${theme}/${route}: discovery URL view is ${info.view}`)
         }
       }
       if (ui.query) {

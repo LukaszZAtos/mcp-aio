@@ -5,6 +5,46 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Gallery tile for the discovery view (R111)
+
+Added the `?view=discovery` tile ("Karta serwera i katalog" / "Server card &
+catalog") to the **New views** group of the `#console` gallery, with real
+console captures in the default phosphor theme in all six languages (EN, PL, DE,
+ES, FR, UK): 174 captures and 348 WebP files at 640 and 1280 px (5 new views per
+language, 12 new discovery images). The tile title, description and localized
+alt text describe `GET /api/discovery` and the R101 view: `serverInfo`
+`io.github.LukaszZAtos/agent-env`, card version 0.1.72, catalog `specVersion`
+0.9, `remotes`, the Skills, Tasks and Events extensions, the Agent Feedback
+media type `application/json`, the ETag/304/406 probes and the raw JSON with
+Copy JSON. Captures check the real rendered console values and states before
+shooting. The discovery image uses the same WebP 640/1280 `srcset`,
+`loading="lazy"`, `decoding="async"`, 2880×1800 `width`/`height` without CLS and
+per-language alt text as the other tiles.
+
+To fit the unchanged 1800 kB per-language lazy set after adding the discovery
+pair, `scripts/capture-console-gallery.mjs` now encodes every gallery WebP at
+quality 32 instead of 42 (the budget was not raised). Final lazy sets (58 files
+per language): ES 1624.1/1800 kB, DE 1576.0, FR 1589.7, UK 1569.2, PL 1553.8, EN
+1486.8; main JS stays 99.8/100 kB gzip and the EN page 111.9/120 kB. Initial
+gallery start payloads are 78.9–82.4 kB of 150 kB and theme switches 75.7–78.4
+kB of 250 kB.
+
+`console/tests/site-gallery-data.test.ts` now checks 144 theme shots + 30 new
+views (348 WebP files, checksums and sizes), the discovery copy against the R101
+repository evidence (`server-card.ts`/`server-identity.ts`, `well-known.ts`,
+`discovery.ts`, `DiscoveryView.tsx`, `server.ts`), all six localized copies with
+no Polish fallback, and renders the real `ConsoleGallery` in six languages
+(JSDOM) to check the five lazy tiles, discovery `srcset`, alt, title,
+description and 2880×1800 dimensions. `scripts/check-images.mjs`,
+`scripts/check-budget.mjs`, `scripts/capture-console-gallery.mjs` and README
+were updated for five new views / 58 files. Version stays 0.1.72; no tools,
+ranking, dependency or gate thresholds changed; `i18n:gate`, `verify:docs`,
+`check:facts`, `security:scan`, tests, Lighthouse and browser QA are in the
+R111 report. The pricing profile table's horizontal scroll wrapper is now a
+keyboard-focusable `role="region"` with the existing localized
+`tableCaption` label, which clears the `scrollable-region-focusable` axe
+finding at 320 px in ES and UK (0 violations at every checked width).
+
 ### R106 collision probes for feedback reads, events/webhooks and discovery surfaces
 
 Added 24 frozen collision probes in `console/scripts/agent-ux-r106-probes.json`

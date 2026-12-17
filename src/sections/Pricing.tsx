@@ -101,7 +101,7 @@ export function Pricing() {
               <code className="font-mono text-[12px] text-soft">src/cost-data.ts</code>
             </p>
 
-            <div className="mt-5 max-w-full overflow-x-auto">
+            <div className="mt-5 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label={g.chart.tableCaption}>
               <table className="w-full min-w-[280px] border-collapse text-left">
                 <caption className="sr-only">{g.chart.tableCaption}</caption>
                 <thead>

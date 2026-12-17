@@ -11,9 +11,8 @@
 
   Every capture named in src/content.ts must have a 640 and a 1280 WebP step in
   dist/client/images/resp. Every gallery capture must exist under its checksum
-  folder in dist/client/images/gallery, with the recorded SHA-256 and size, and
-  the manifest must name all 6 languages x 8 themes x 3 routes plus the two new
-  views (quality, learning, search and feedback) in the default phosphor theme, each with
+  folder in dist/client/images/gallery, with the recorded SHA-256 and size,   and the manifest must name all 6 languages x 8 themes x 3 routes plus the five new
+  views (quality, learning, search, feedback and discovery) in the default phosphor theme, each with
   its own language, theme, route, checksum, sizes and localized alt text. A
   language without a manifest slice, gallery shot or new view therefore fails
   the build here, not in front of a reader with a quiet fallback to Polish.
@@ -30,7 +29,7 @@ const LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk']
 const THEMES = ['phosphor', 'paper', 'graphite', 'sand', 'nord', 'contrast', 'solarized', 'pastel']
 const ROUTES = ['overview', 'costs', 'audit']
 const NEW_VIEW_THEME = 'phosphor'
-const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback']
+const NEW_VIEW_ROUTES = ['quality', 'learning', 'search', 'feedback', 'discovery']
 const ALT_MARKERS = {
   pl: 'Zrzut konsoli MCP-AIO w motywie ',
   en: 'Screenshot of the MCP-AIO console in the ',
@@ -198,7 +197,7 @@ if (!manifestText) {
   manifestShotCount = (manifest.shots?.length ?? 0) + (manifest.newViews?.length ?? 0)
 
   /* The page imports one lazy slice per language. Each slice must exist, match
-     the canonical manifest and contain all 24 theme shots plus 4 new views. */
+     the canonical manifest and contain all 24 theme shots plus 5 new views. */
   for (const lang of LANGS) {
     const slicePath = join(GALLERY_DATA_DIR, `gallery-${lang}.json`)
     const sliceText = await readFile(slicePath, 'utf8').catch(() => '')

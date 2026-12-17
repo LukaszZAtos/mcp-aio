@@ -535,7 +535,7 @@ export const lazyEn = {
     gallery: {
       themesGroup: 'Choose a console theme',
       routesGroup: 'Choose a console route',
-      countLabel: '8 themes × 3 routes = 24 captures, plus 4 new views from the local console',
+      countLabel: '8 themes × 3 routes = 24 captures, plus 5 new views from the local console',
       newViewsGroup: 'New views',
       meta: {
         theme: 'Theme',
@@ -561,12 +561,14 @@ export const lazyEn = {
         learning: 'Usage learning',
         search: 'Search probe',
         feedback: 'Agent feedback',
+        discovery: 'Server card & catalog',
       },
       newViewDescriptions: {
         quality: 'First runs on frozen sets through control12, its blind baseline vs after-fix panel, the tuning sets and the combined row in one view.',
         learning: 'The 20% → 90% simulation, before-and-after per set and live server data with next-tool hints and failed calls.',
         search: 'A plain-language query, scored hits and the reasons behind each result from the local console.',
         feedback: 'Agent feedback from the real GET /api/feedback: type, tool and time-range filters, an active filter and counters that match the list.',
+        discovery: 'The Server card & catalog view from the real GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, card version 0.1.72, catalog specVersion 0.9, remotes, Skills, Tasks and Events extensions, feedback endpoint media type application/json, ETag/304/406 probes and raw JSON with copy.',
       },
       routeAlt: {
         overview: 'the Overview view with counter cards, the tool table by group and the MCP client configuration panel',

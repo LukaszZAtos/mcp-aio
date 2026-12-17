@@ -510,7 +510,7 @@ export const lazyDe: LazyCopy = {
     gallery: {
       themesGroup: 'Konsolenthema wählen',
       routesGroup: 'Konsolenansicht wählen',
-      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 4 neue Ansichten der lokalen Konsole',
+      countLabel: '8 Themes × 3 Ansichten = 24 Aufnahmen, plus 5 neue Ansichten der lokalen Konsole',
       newViewsGroup: 'Neue Ansichten',
       meta: {
         theme: 'Theme',
@@ -536,12 +536,14 @@ export const lazyDe: LazyCopy = {
         learning: 'Nutzungslernen',
         search: 'Suchprobe',
         feedback: 'Agent-Rückmeldungen',
+        discovery: 'Serverkarte & Katalog',
       },
       newViewDescriptions: {
         quality: 'Erste Läufe auf eingefrorenen Sätzen bis control12, die Ansicht Baseline vs. nach Korrekturen, die Tuning-Sätze und die Summenzeile in einer Ansicht.',
         learning: 'Die Simulation 20 % → 90 %, Vorher/Nachher pro Satz und Live-Daten des Servers mit Hinweisen zum nächsten Werkzeug und fehlgeschlagenen Aufrufen.',
         search: 'Eine Frage in natürlicher Sprache, bewertete Treffer und die Gründe für jedes Ergebnis aus der lokalen Konsole.',
         feedback: 'Agent-Rückmeldungen aus dem echten GET /api/feedback: Filter für Typ, Werkzeug und Zeitraum, ein aktiver Filter und Zähler passend zur Liste.',
+        discovery: 'Die Ansicht Serverkarte & Katalog aus dem echten GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, Kartenversion 0.1.72, Katalog-specVersion 0.9, remotes, Erweiterungen Fähigkeiten, Aufgaben und Ereignisse, Medientyp des Feedback-Endpunkts application/json, ETag/304/406-Prüfungen und rohes JSON mit Kopieren.',
       },
       routeAlt: {
         overview: 'die Übersicht mit Kennzahlenkarten, der Werkzeugtabelle nach Gruppen und der MCP-Client-Konfiguration',

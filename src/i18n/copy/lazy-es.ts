@@ -515,7 +515,7 @@ export const lazyEs: LazyCopy = {
     gallery: {
       themesGroup: 'Elige un tema de consola',
       routesGroup: 'Elige una ruta de consola',
-      countLabel: '8 temas × 3 rutas = 24 capturas, más 4 vistas nuevas de la consola local',
+      countLabel: '8 temas × 3 rutas = 24 capturas, más 5 vistas nuevas de la consola local',
       newViewsGroup: 'Nuevas vistas',
       meta: {
         theme: 'Tema',
@@ -541,12 +541,14 @@ export const lazyEs: LazyCopy = {
         learning: 'Aprendizaje por uso',
         search: 'Sonda de búsqueda',
         feedback: 'Comentarios de agentes',
+        discovery: 'Tarjeta del servidor y catálogo',
       },
       newViewDescriptions: {
         quality: 'Primeras ejecuciones en conjuntos congelados hasta control12, el panel de base ciega frente a tras corregir, los conjuntos de ajuste y la fila combinada en una vista.',
         learning: 'La simulación 20 % → 90 %, antes y después por conjunto y datos en vivo del servidor con sugerencia del siguiente recurso y llamadas fallidas.',
         search: 'Una consulta en lenguaje natural, resultados puntuados y los motivos de cada resultado desde la consola local.',
         feedback: 'Comentarios de agentes del GET /api/feedback real: filtros de tipo, herramienta y rango de tiempo, un filtro activo y contadores que coinciden con la lista.',
+        discovery: 'La vista Tarjeta del servidor y catálogo del GET /api/discovery real: serverInfo io.github.LukaszZAtos/agent-env, versión de la tarjeta 0.1.72, specVersion del catálogo 0.9, remotes, extensiones Habilidades, Tareas y Eventos, tipo de medios del punto de comentarios application/json, pruebas ETag/304/406 y JSON sin procesar con copia.',
       },
       routeAlt: {
         overview: 'la vista Resumen con tarjetas de recuento, la tabla de herramientas por grupo y el panel de configuración del cliente MCP',

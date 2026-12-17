@@ -518,7 +518,7 @@ export const lazyPl: LazyCopy = {
     gallery: {
       themesGroup: 'Wybierz motyw konsoli',
       routesGroup: 'Wybierz trasę konsoli',
-      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 4 nowe widoki z lokalnej konsoli',
+      countLabel: '8 motywów × 3 trasy = 24 zrzuty, plus 5 nowych widoków z lokalnej konsoli',
       newViewsGroup: 'Nowe widoki',
       meta: {
         theme: 'Motyw',
@@ -544,12 +544,14 @@ export const lazyPl: LazyCopy = {
         learning: 'Nauka z użycia',
         search: 'Próbnik wyszukiwania',
         feedback: 'Zgłoszenia agenta',
+        discovery: 'Karta serwera i katalog',
       },
       newViewDescriptions: {
         quality: 'Pierwsze przebiegi na zamrożonych zestawach do control12, panel ślepego pomiaru bazowego vs po poprawkach, zestawy dostrajania i suma zbiorcza w jednym widoku.',
         learning: 'Symulacja 20% → 90%, zestawienie przed i po oraz żywe dane serwera z podpowiedzią następnego narzędzia i nieudanymi wywołaniami.',
         search: 'Zapytanie po ludzku, trafienia z punktacją i powody wyniku prosto z lokalnej konsoli.',
         feedback: 'Zgłoszenia agenta z prawdziwego GET /api/feedback: filtry typu, narzędzia i zakresu czasu, aktywny filtr i liczniki zgodne z listą.',
+        discovery: 'Karta serwera i katalog z prawdziwego GET /api/discovery: serverInfo io.github.LukaszZAtos/agent-env, wersja karty 0.1.72, specVersion katalogu 0.9, remotes, rozszerzenia Skills, Tasks i Events, typ mediów punktu zgłoszeń application/json, odpowiedzi ETag/304/406 i surowy JSON z kopiowaniem.',
       },
       routeAlt: {
         overview: 'widok Przeglądu z kartami liczników, tabelą narzędzi według grup i panelem konfiguracji klienta MCP',
