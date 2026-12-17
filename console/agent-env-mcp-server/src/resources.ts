@@ -33,6 +33,18 @@ function first(value: string | string[] | undefined): string {
 
 export type GuardedResourceReadResult = { contents: Array<Record<string, unknown>> }
 
+/** R128: cache hints for `resources/read`; every non-static resource is private and uncached. */
+export type ResourceCacheHint = { ttlMs: number; cacheScope: 'public' | 'private' }
+
+export const RESOURCE_CACHE_HINTS: Readonly<Record<string, ResourceCacheHint>> = {
+  manual: { ttlMs: 30_000, cacheScope: 'public' },
+  'playbooks-index': { ttlMs: 30_000, cacheScope: 'public' },
+  playbook: { ttlMs: 30_000, cacheScope: 'public' },
+  'mcp-profiles': { ttlMs: 30_000, cacheScope: 'private' },
+}
+
+export const DEFAULT_RESOURCE_CACHE_HINT: ResourceCacheHint = { ttlMs: 0, cacheScope: 'private' }
+
 type GuardedResourceHandler = (
   uri: URL,
   variables?: Record<string, string | string[]>,
@@ -146,7 +158,14 @@ export function registerResources(
       | GuardedResourceHandler
       | ((uri: URL, variables: Record<string, string | string[]>) => Promise<ResourceReadResult>),
   ): void {
-    registerGuardedResource(server, name, target, metadata, handler as GuardedResourceHandler)
+    const cacheHint = (metadata.cacheHint as ResourceCacheHint | undefined) ?? RESOURCE_CACHE_HINTS[name] ?? DEFAULT_RESOURCE_CACHE_HINT
+    registerGuardedResource(
+      server,
+      name,
+      target,
+      { ...metadata, cacheHint },
+      handler as GuardedResourceHandler,
+    )
   }
 
   registerResource(

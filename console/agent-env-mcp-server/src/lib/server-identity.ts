@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 export const SERVER_CARD_SCHEMA_URL = 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json'
 export const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
+export const SERVER_INFO_META_KEY = 'io.modelcontextprotocol/serverInfo'
 export const SERVER_TITLE = 'MCP-AIO agent-env'
 export const SERVER_DESCRIPTION = 'Remote MCP server for memory, skills, sandbox, browser, Docker hosting and handovers.'
 export const SERVER_WEBSITE_URL = 'https://github.com/LukaszZAtos/mcp-aio'
@@ -83,6 +84,33 @@ export function declaredExtensionsInfo(): Record<string, Record<string, unknown>
   return Object.fromEntries(
     DECLARED_EXTENSIONS.map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
   )
+}
+
+/** The `io.modelcontextprotocol/serverInfo` value used on modern results. */
+export function serverInfoMeta(version: string): { name: string; version: string } {
+  return { name: SERVER_CARD_NAME, version }
+}
+
+/**
+ * R128: merge `serverInfo` into a result's `_meta` without replacing the keys
+ * other layers wrote there (R114 `authorizationDenial`, R63 `next_likely`).
+ */
+export function attachServerInfoMeta<T extends { _meta?: Record<string, unknown> }>(
+  result: T,
+  serverInfo: { name: string; version: string },
+): T {
+  if (!result || typeof result !== 'object') return result
+  const existing =
+    result._meta && typeof result._meta === 'object' && !Array.isArray(result._meta)
+      ? (result._meta as Record<string, unknown>)
+      : {}
+  return {
+    ...result,
+    _meta: {
+      ...existing,
+      [SERVER_INFO_META_KEY]: existing[SERVER_INFO_META_KEY] ?? serverInfo,
+    },
+  }
 }
 
 declare const __BUILD_PRODUCT_VERSION__: string | undefined

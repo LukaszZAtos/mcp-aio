@@ -118,6 +118,39 @@ six languages; screenshots are `console/docs/proof/transport-security-pl-1440.pn
 and `-375.png` with notes in `console/docs/proof/transport-security-a11y.md`.
 Version stays 0.1.72; no server or console application source changed, tools
 stay at 378 in 52 groups, and no budget or gate threshold changed.
+### Cache hints on `resources/read` and `serverInfo` in tool `_meta` (R128, L3)
+
+`resources/read` in the 2026-07-28 era now returns `ttlMs` and `cacheScope`.
+Static public documentation (`agentenv://manual`, `agentenv://playbooks` and the
+book template) is `{ ttlMs: 30000, cacheScope: "public" }`; the manual test
+compares the body byte-for-byte with the `MANUAL` constant, so no token or
+workspace data is present. The static profile catalog (`agentenv://profiles`)
+is 30 s `private`; every dynamic or caller-scoped resource (memory notes,
+skills, RAG, workflows, providers, prompts, tasks, handovers, orchestrator,
+policies, goals, resume and every artifact board/slice/content resource) is
+`{ ttlMs: 0, cacheScope: "private" }`. Hints are set in
+`agent-env-mcp-server/src/resources.ts` (`RESOURCE_CACHE_HINTS`,
+`DEFAULT_RESOURCE_CACHE_HINT`) and passed to the SDK as a resource `cacheHint`;
+they do not leak into `resources/list` metadata.
+
+Modern tool results carry `_meta["io.modelcontextprotocol/serverInfo"]` built
+from `server-identity.ts` (`serverInfoMeta`, `attachServerInfoMeta`), merged
+with the existing keys so R114 `authorizationDenial` and R63 `next_likely` are
+never overwritten. Legacy results keep their old shape: no cache hints and no
+`serverInfo`. `input_required` and MRTR retry results are not cached: they have
+no `ttlMs`, `cacheScope` or `next_likely`. Covered in
+`tests/transport-conformance.test.ts` (modern/legacy `resources/read` manual and
+`tools/call`), `tests/large-results.test.ts` (artifact board/slice/content are
+0/private and carry `serverInfo`), `tests/execution-security.test.ts` (MRTR
+`input_required` and R114 merge) and `tests/usage-learning.test.ts` (R63 merge).
+Version stays 0.1.72, tools stay 378 in 52 groups, ranking is unchanged, and no
+environment variable was added.
+
+The full suite also needed a test-only stabilisation in
+`tests/deliveries-view.test.ts`: a 30 ms settle before the existing focus
+assertion, because the replay dialog focuses the button in an effect timer
+that can run after `act` returns (on failure the assertion inspected JSDOM
+nodes until the process was killed). No product behaviour changed there.
 
 ### Host header and JSON Content-Type validation on `/mcp` (R124)
 

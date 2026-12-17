@@ -33,6 +33,7 @@ import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDi
 import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
+import { attachServerInfoMeta, serverInfoMeta } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -3362,6 +3363,20 @@ export function buildMcpServerInstance(
           definitionFields: ['name', 'description', 'inputSchema', 'outputSchema', 'annotations'],
         },
       },
+    })
+  }
+
+  // R128: every modern tools/call result carries serverInfo in `_meta`; the
+  // outer middleware sees both handler results (R63 next_likely) and refusals
+  // (R114 authorizationDenial), so the helper merges instead of replacing.
+  if (options?.requestIsModern === true) {
+    const info = serverInfoMeta(stores.config.version)
+    server.server.use('tools/call', async (request, ctx, next) => {
+      const result = await next(request, ctx)
+      return attachServerInfoMeta(
+        result as { _meta?: Record<string, unknown> },
+        info,
+      ) as typeof result
     })
   }
 

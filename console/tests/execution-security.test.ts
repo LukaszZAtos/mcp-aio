@@ -1045,6 +1045,14 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     assert.equal(mrtr.result.resultType, 'input_required', `switch off must keep MRTR: ${mrtr.text}`)
     assert.ok(mrtr.result.requestState, 'MRTR must carry requestState')
     assert.equal(mrtr.result.structuredContent, undefined, 'input_required is not a denial envelope')
+    assert.equal(mrtr.result.ttlMs, undefined, 'input_required must not carry cache hints')
+    assert.equal(mrtr.result.cacheScope, undefined, 'input_required must not carry a cache scope')
+    assert.equal(mrtr.result._meta?.next_likely, undefined, 'input_required must not carry next_likely')
+    assert.equal(
+      mrtr.result._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+      'io.github.LukaszZAtos/agent-env',
+      'input_required still carries serverInfo',
+    )
 
     // Revoked consent.
     const consents = new ConsentStore(join(home, 'consents', 'consents.jsonl'))
@@ -1082,6 +1090,15 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     assert.equal(denyRule.status, 200, 'deny rule must be saved')
     const deniedByPolicy = await callTool(app.base, tokenA, 'memory_set', { key: 'r114/policy', value: 'x' })
     const policyEnvelope = envelopeOf(deniedByPolicy.result)
+    assert.ok(
+      deniedByPolicy.result._meta?.['io.github.LukaszZAtos/agent-env/authorizationDenial'],
+      'R114 authorizationDenial must survive the serverInfo merge',
+    )
+    assert.equal(
+      deniedByPolicy.result._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+      'io.github.LukaszZAtos/agent-env',
+      'modern refusals also carry serverInfo in _meta',
+    )
     assert.equal(policyEnvelope.code, 'POLICY_DENIED')
     assert.equal(policyEnvelope.reason, 'policy_denied')
     assert.equal(policyEnvelope.requestable, false)

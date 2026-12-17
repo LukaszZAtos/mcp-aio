@@ -711,6 +711,11 @@ async function testServerWiring(): Promise<void> {
     }
     const hintedResult = await call('full', 'memory_list', {})
     assert.ok(Array.isArray(hintedResult.raw._meta?.next_likely), 'a learned transition must add next_likely to the result metadata')
+    assert.equal(
+      hintedResult.raw._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+      'io.github.LukaszZAtos/agent-env',
+      'R128: serverInfo must merge alongside next_likely without overwriting it',
+    )
     assert.equal(hintedResult.raw._meta?.next_likely[0]?.tool, 'task_list', 'next_likely must name the learned next tool')
     assert.ok(hintedResult.raw._meta?.next_likely[0]?.n >= 5 && hintedResult.raw._meta?.next_likely[0]?.p > 0, 'hint must carry share and observations')
     assert.equal(hintedResult.json.next_likely, undefined, 'the JSON body must stay unchanged')

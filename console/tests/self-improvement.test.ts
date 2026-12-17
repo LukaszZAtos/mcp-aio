@@ -19875,6 +19875,9 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     assert.equal(typeof asked.result.requestState, 'string')
     assert.ok((asked.result.requestState as string).length > 40, 'the state is a signed payload, not a guess')
     assert.equal(asked.result.structuredContent, undefined, 'the input request is not a tool answer')
+    assert.equal(asked.result.ttlMs, undefined, 'R128: input_required must not be cached')
+    assert.equal(asked.result.cacheScope, undefined, 'R128: input_required must not carry a cache scope')
+    assert.equal(asked.result._meta?.next_likely, undefined, 'R128: input_required must not carry next_likely')
     const untouched = await mcp.callModern('memory_get', { key: noteA })
     assert.equal(untouched.result.isError, undefined, 'asking for consent must not delete the note')
 
@@ -19908,6 +19911,13 @@ async function runMrtrSuite(tempRoot: string): Promise<void> {
     )
     assert.equal(accepted.result.isError, undefined, JSON.stringify(accepted.result))
     assert.equal(accepted.result.resultType, 'complete')
+    assert.equal(accepted.result.ttlMs, undefined, 'R128: MRTR retry results are not cacheable')
+    assert.equal(accepted.result.cacheScope, undefined, 'R128: MRTR retry results carry no cache scope')
+    assert.equal(
+      accepted.result._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+      'io.github.LukaszZAtos/agent-env',
+      'MRTR retry carries serverInfo',
+    )
     assert.deepEqual(accepted.result.structuredContent, { key: noteA, deleted: true })
     assert.equal(
       (accepted.result.content as Array<{ text?: string }>)[0]?.text,

@@ -427,6 +427,7 @@ try {
   assert.ok(text.includes('msg_wsub_test_1'), 'dialog shows the webhook id')
   const confirmButton = dialog!.querySelector('button[aria-busy]') as HTMLButtonElement | null
   assert.ok(confirmButton && (confirmButton.textContent ?? '').includes('Replay now'), 'dialog confirm button is present')
+  await new Promise((resolve) => setTimeout(resolve, 30))
   assert.equal(win.document.activeElement, confirmButton, 'dialog focuses the confirm button')
   await act(async () => {
     dialog!.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

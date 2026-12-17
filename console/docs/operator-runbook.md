@@ -2109,6 +2109,30 @@ widać w `GET /api/mcp/profiles` w polach `listOrder` i `listCache`:
 curl -s "$BASE/api/mcp/profiles" -H "Authorization: Bearer $S" | jq '{listOrder, listCache}'
 ```
 
+### `resources/read` i `serverInfo` w wyniku (R128)
+
+Od R128 wynik `resources/read` w erze 2026-07-28 ma też `ttlMs` i `cacheScope`
+(hint jest ustawiany przy rejestracji zasobu w
+`agent-env-mcp-server/src/resources.ts`). Zakres zależy od źródła:
+
+| Zasób | `ttlMs` | `cacheScope` | Dlaczego |
+| --- | --- | --- | --- |
+| `agentenv://manual`, `agentenv://playbooks`, szablon książki | 30 000 | `public` | Treść to stałe repozytorium (manual/playbooki); test porównuje ją bajt w bajt ze stałą `MANUAL`, więc nie ma danych użytkownika ani tokenu. |
+| `agentenv://profiles` | 30 000 | `private` | Statyczny katalog profili, ale zostaje prywatny dla klienta. |
+| Pamięć, skille, RAG, workflow, dostawcy AI, prompty, zadania, handovery, orchestrator, polityki, cele, `resume` | 0 | `private` | Treść zależy od tokenu i workspace'u i może zmienić się w każdej chwili. |
+| `agentenv://artifacts`, `agentenv://artifacts/{id}`, `agentenv://artifacts/{id}/content` | 0 | `private` | Artefakty są dynamiczne i widoczne tylko dla właściciela lub operatora. |
+
+Wynik narzędzia w erze 2026-07-28 ma w `_meta` klucz
+`io.modelcontextprotocol/serverInfo` z `name` i `version` ze wspólnego źródła
+`agent-env-mcp-server/src/lib/server-identity.ts`. Wartość jest scalana z
+istniejącym `_meta`, więc klucze R114
+(`io.github.LukaszZAtos/agent-env/authorizationDenial`) i R63 (`next_likely`)
+zostają nietknięte. Ta sama reguła działa dla wyników błędów i dla
+`input_required` (samo `serverInfo` jest tam dozwolone), ale `input_required`
+ani retry MRTR nie dostają podpowiedzi cache (`ttlMs`/`cacheScope`) ani
+`next_likely`. Era legacy (2025) nie zmienia wyniku: nie ma tam ani hintów
+cache, ani `serverInfo`.
+
 ### Bramki tej wersji
 
 ```sh

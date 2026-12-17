@@ -322,6 +322,13 @@ async function main(): Promise<void> {
     const resource = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: link.uri })
     assert.equal(resource.status, 200, JSON.stringify(resource.error))
     assert.equal(resource.error, null)
+    assert.equal(resource.result.ttlMs, 0, 'artifact content must not be cached')
+    assert.equal(resource.result.cacheScope, 'private', 'artifact content is private to its caller')
+    assert.equal(
+      resource.result._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+      'io.github.LukaszZAtos/agent-env',
+      'artifact resources/read carries serverInfo',
+    )
     const contents = (resource.result.contents ?? []) as Array<Record<string, any>>
     assert.equal(contents.length, 1)
     assert.equal(contents[0].mimeType, 'text/plain')
@@ -342,10 +349,14 @@ async function main(): Promise<void> {
     // The artifact board and slice resources are untrusted JSON data too.
     const board = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: 'agentenv://artifacts' })
     assert.equal(board.error, null)
+    assert.equal(board.result.ttlMs, 0, 'artifact board is dynamic and must not be cached')
+    assert.equal(board.result.cacheScope, 'private')
     const boardParsed = JSON.parse(String(board.result.contents[0].text)) as Record<string, any>
     assert.equal(boardParsed._untrustedContent?.dataOnly, true)
     assert.equal(boardParsed._untrustedContent?.source, 'artifact:resource')
     const slice = await rpc(agentAToken, 'profile=full&session=r86-big', 'resources/read', { uri: `agentenv://artifacts/${env.artifactId}` })
+    assert.equal(slice.result.ttlMs, 0, 'artifact slice is dynamic and must not be cached')
+    assert.equal(slice.result.cacheScope, 'private')
     assert.equal(slice.error, null)
     const sliceParsed = JSON.parse(String(slice.result.contents[0].text)) as Record<string, any>
     assert.equal(sliceParsed._untrustedContent?.dataOnly, true)

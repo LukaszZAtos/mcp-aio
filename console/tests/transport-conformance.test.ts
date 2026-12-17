@@ -34,6 +34,8 @@ import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcont
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
+import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -659,6 +661,77 @@ async function main(): Promise<void> {
         Array.isArray(discover.payload?.result?.supportedVersions) &&
           discover.payload.result.supportedVersions.includes(MODERN),
         'server/discover lists 2026-07-28',
+      )
+
+      // R128: resources/read carries source-based cache hints and serverInfo
+      // in the modern era; static manual is public, dynamic content is private
+      // and uncached, and legacy stays unchanged.
+      const manualModern = await post(
+        modernBody('resources/read', { params: { uri: 'agentenv://manual' } }),
+        { headers: modernHeaders('resources/read', {}, 'agentenv://manual') },
+      )
+      assert.equal(manualModern.status, 200, `modern resources/read manual: ${manualModern.text}`)
+      assert.equal(manualModern.payload?.result?.resultType, 'complete')
+      assert.equal(manualModern.payload?.result?.ttlMs, 30_000, 'static manual gets a 30 s TTL')
+      assert.equal(manualModern.payload?.result?.cacheScope, 'public', 'manual is static public content')
+      assert.equal(
+        manualModern.payload?.result?.contents?.[0]?.text,
+        MANUAL,
+        'the public manual is byte-for-byte the static constant with no user data',
+      )
+      assert.equal(
+        manualModern.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo']?.name,
+        SERVER_CARD_NAME,
+        'resources/read carries serverInfo.name from server-identity.ts',
+      )
+      assert.equal(
+        manualModern.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo']?.version,
+        config.version,
+        'resources/read carries the product version from server-identity.ts',
+      )
+
+      const legacyManual = await post({
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'resources/read',
+        params: { uri: 'agentenv://manual' },
+      })
+      assert.equal(legacyManual.status, 200, 'legacy resources/read succeeds')
+      assert.equal(legacyManual.payload?.result?.ttlMs, undefined, 'legacy resources/read has no ttlMs')
+      assert.equal(legacyManual.payload?.result?.cacheScope, undefined, 'legacy resources/read has no cacheScope')
+      assert.equal(
+        legacyManual.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo'],
+        undefined,
+        'legacy resources/read does not gain serverInfo',
+      )
+
+      const callModern = await post(modernBody('tools/call', { params: { name: 'memory_list', arguments: {} } }), {
+        headers: modernHeaders('tools/call', {}, 'memory_list'),
+        path: '/mcp?profile=full',
+      })
+      assert.equal(callModern.status, 200, `modern tools/call: ${callModern.text}`)
+      const callServerInfo = callModern.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo']
+      assert.equal(
+        callServerInfo?.name,
+        SERVER_CARD_NAME,
+        'modern tool results carry serverInfo.name in _meta',
+      )
+      assert.equal(callServerInfo?.version, config.version, 'modern tool results carry serverInfo.version')
+
+      const callLegacy = await post(
+        {
+          jsonrpc: '2.0',
+          id: 12,
+          method: 'tools/call',
+          params: { name: 'memory_list', arguments: {} },
+        },
+        { path: '/mcp?profile=full' },
+      )
+      assert.equal(callLegacy.status, 200, 'legacy tools/call succeeds')
+      assert.equal(
+        callLegacy.payload?.result?._meta?.['io.modelcontextprotocol/serverInfo'],
+        undefined,
+        'legacy tool results keep their _meta without serverInfo',
       )
 
       const unknownMethod = await post(modernBody('ping'), { headers: modernHeaders('ping') })
