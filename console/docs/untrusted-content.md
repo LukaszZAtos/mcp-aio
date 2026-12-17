@@ -118,7 +118,11 @@ flag.
 alias) with optional `reviewedBy`; it updates only the status fields in
 `feedback.jsonl` and returns `{ ok: true, item }`. Invalid statuses are 400,
 unknown ids are 404. Quarantine changes no ranking weight, approval, consent
-or tool discovery, and the feedback panel view is unchanged in this round.
+or tool discovery. R117 adds the console panel presentation (`?view=feedback`):
+entries show `reviewStatus`, the `suspicious` marker and review actions
+(`POST /api/feedback/:id/review`, `traces:write`, quarantine confirmation
+dialog); message formatting and the untrusted boundary marker stay unchanged,
+and quarantine still changes no ranking, approval or consent.
 
 ## Tests
 

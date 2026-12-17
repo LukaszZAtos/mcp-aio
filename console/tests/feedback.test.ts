@@ -213,6 +213,24 @@ async function storeUnitChecks(): Promise<void> {
     assert.equal(hourOtherCounts.total, 1)
     assert.deepEqual(hourOtherCounts.counts.byType, { other: 1 })
     assert.deepEqual(hourOtherCounts.counts.byTool, { unspecified: 1 })
+
+    // R117: read-only review status filter and status counts.
+    await countsStore.setReviewStatus('fc-recent-bug', 'reviewed')
+    await countsStore.setReviewStatus('fc-recent-missing', 'quarantined')
+    const allStatuses = await countsStore.query({ now: nowMs })
+    assert.deepEqual(allStatuses.statusCounts, { new: 2, reviewed: 1, quarantined: 1 })
+    const onlyReviewed = await countsStore.query({ now: nowMs, reviewStatus: 'reviewed' })
+    assert.equal(onlyReviewed.total, 1)
+    assert.equal(onlyReviewed.items[0]?.id, 'fc-recent-bug')
+    assert.deepEqual(onlyReviewed.counts, { byType: { bug: 1 }, byTool: { memory_get: 1 } })
+    assert.deepEqual(onlyReviewed.statusCounts, allStatuses.statusCounts, 'status counts stay on the range/type/tool set before the status filter')
+    const dayReviewed = await countsStore.query({ now: nowMs, range: 'day', reviewStatus: 'reviewed' })
+    assert.equal(dayReviewed.total, 1)
+    assert.deepEqual(dayReviewed.statusCounts, { new: 1, reviewed: 1, quarantined: 1 })
+    const typeWithoutNew = await countsStore.query({ now: nowMs, type: 'missing_capability', reviewStatus: 'new' })
+    assert.equal(typeWithoutNew.total, 0)
+    assert.deepEqual(typeWithoutNew.statusCounts, { new: 0, reviewed: 0, quarantined: 1 })
+    assert.deepEqual(typeWithoutNew.counts, { byType: {}, byTool: {} })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -420,6 +438,10 @@ async function main(): Promise<void> {
     assert.equal(apiAll.counts.byTool.memory_search, 1)
     assert.equal(apiAll.counts.byTool.tool_search, 1)
     assert.equal(apiAll.items[0].type, 'other', 'newest entry first')
+    assert.equal(apiAll.filters.status, null, 'unfiltered read reports no status filter')
+    assert.equal(apiAll.items[0].reviewStatus, 'new', 'read view exposes review status')
+    assert.equal(apiAll.items[0].suspicious, false, 'read view exposes suspicious flag')
+    assert.deepEqual(apiAll.statusCounts, { new: 4, reviewed: 0, quarantined: 0 })
 
     const filteredResponse = await fetch(`${base}/api/feedback?type=bug&tool=tool_search&range=day`, { headers: apiHeaders })
     assert.equal(filteredResponse.status, 200)
@@ -448,6 +470,18 @@ async function main(): Promise<void> {
 
     const badQuery = await fetch(`${base}/api/feedback?type=nope`, { headers: apiHeaders })
     assert.equal(badQuery.status, 400)
+    const badStatusQuery = await fetch(`${base}/api/feedback?status=nope`, { headers: apiHeaders })
+    assert.equal(badStatusQuery.status, 400, 'unknown review status is rejected')
+    const newOnlyResponse = await fetch(`${base}/api/feedback?status=new`, { headers: apiHeaders })
+    const newOnly = (await newOnlyResponse.json()) as Record<string, any>
+    assert.equal(newOnly.total, 4)
+    assert.equal(newOnly.filters.status, 'new')
+    assert.deepEqual(newOnly.statusCounts, { new: 4, reviewed: 0, quarantined: 0 })
+    const reviewedEmptyResponse = await fetch(`${base}/api/feedback?reviewStatus=reviewed`, { headers: apiHeaders })
+    const reviewedEmpty = (await reviewedEmptyResponse.json()) as Record<string, any>
+    assert.equal(reviewedEmpty.total, 0, 'reviewStatus alias filters the read side')
+    assert.equal(reviewedEmpty.filters.status, 'reviewed')
+    assert.deepEqual(reviewedEmpty.statusCounts, { new: 4, reviewed: 0, quarantined: 0 })
     const noAuth = await fetch(`${base}/api/feedback`)
     assert.equal(noAuth.status, 401)
     assert.equal(noAuth.headers.get('link'), LINK_HEADER, 'HTTP 4xx carries the feedback link')
@@ -543,6 +577,20 @@ async function main(): Promise<void> {
       body: JSON.stringify({ status: 'nope' }),
     })
     assert.equal(badReview.status, 400)
+    const unknownReview = await fetch(`${base}/api/feedback/no-such-feedback/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status: 'reviewed' }),
+    })
+    assert.equal(unknownReview.status, 404, 'unknown feedback id returns 404')
+    const reviewedListResponse = await fetch(`${base}/api/feedback?status=reviewed`, { headers: apiHeaders })
+    const reviewedList = (await reviewedListResponse.json()) as Record<string, any>
+    assert.ok(reviewedList.items.some((item: Record<string, any>) => item.id === injectionId), 'reviewed filter returns reviewed entries')
+    assert.equal(reviewedList.filters.status, 'reviewed')
+    assert.ok(reviewedList.statusCounts.reviewed >= 1, 'status counts reflect reviewed entries')
+    const quarantinedListResponse = await fetch(`${base}/api/feedback?status=quarantined`, { headers: apiHeaders })
+    const quarantinedList = (await quarantinedListResponse.json()) as Record<string, any>
+    assert.equal(quarantinedList.total, 0, 'reviewed entry leaves the quarantined filter')
   } finally {
     await new Promise<void>((done) => server.close(() => done()))
     await stopBackground()

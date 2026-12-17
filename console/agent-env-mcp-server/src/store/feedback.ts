@@ -79,6 +79,7 @@ export interface FeedbackSubmitResult {
 export interface FeedbackQuery {
   type?: FeedbackType
   tool?: string
+  reviewStatus?: FeedbackReviewStatus
   range?: 'hour' | 'day' | 'week' | 'month' | 'all' | 'custom'
   fromMs?: number
   toMs?: number
@@ -97,6 +98,8 @@ export interface FeedbackPage {
   total: number
   nextCursor: string | null
   counts: FeedbackCounts
+  /** R117: status counts for the range/type/tool set before the status filter. */
+  statusCounts: Record<FeedbackReviewStatus, number>
   range: { from: string | null; to: string }
 }
 
@@ -338,9 +341,13 @@ export class FeedbackStore {
       if (ts > toMs) return false
       return true
     })
-    const filtered = inRange
+    const baseFiltered = inRange
       .filter((entry) => (options.type ? entry.type === options.type : true))
       .filter((entry) => (options.tool ? entry.tool === options.tool : true))
+    const statusCounts: Record<FeedbackReviewStatus, number> = { new: 0, reviewed: 0, quarantined: 0 }
+    for (const entry of baseFiltered) statusCounts[entry.reviewStatus] += 1
+    const filtered = baseFiltered
+      .filter((entry) => (options.reviewStatus ? entry.reviewStatus === options.reviewStatus : true))
       .sort((a, b) => b.ts.localeCompare(a.ts) || b.id.localeCompare(a.id))
     const counts: FeedbackCounts = { byType: {}, byTool: {} }
     for (const entry of filtered) {
@@ -359,6 +366,7 @@ export class FeedbackStore {
       total: filtered.length,
       nextCursor,
       counts,
+      statusCounts,
       range: { from: fromMs === null ? null : new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() },
     }
   }

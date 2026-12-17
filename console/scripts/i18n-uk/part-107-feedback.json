@@ -2,7 +2,7 @@
   "nav.feedback": "Відгуки агентів",
   "navShort.feedback": "Відгуки",
   "feedback.title": "Відгуки агентів",
-  "feedback.badge": "лише читання · traces:read",
+  "feedback.badge": "перегляд · traces:read / traces:write",
   "feedback.subtitle": "Звіти, які submit_feedback записав у feedback.jsonl: тип, інструмент, скорочене повідомлення, час і лічильники. Сервер видаляє секрети перед збереженням.",
   "feedback.loading": "Завантаження відгуків…",
   "feedback.refresh": "Оновити відгуки",

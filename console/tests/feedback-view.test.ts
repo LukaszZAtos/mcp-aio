@@ -22,14 +22,19 @@ import { act, createElement } from 'react'
 
 import {
   FEEDBACK_RANGES,
+  FEEDBACK_REVIEW_STATUSES,
   FEEDBACK_TYPES,
   classifyFeedbackError,
+  classifyFeedbackReviewError,
   composeFeedbackFiltersUrl,
   DEFAULT_FEEDBACK_FILTERS,
   feedbackRequestPath,
+  feedbackReviewPath,
   hasActiveFeedbackFilters,
   parseFeedbackFilters,
+  parseFeedbackItem,
   parseFeedbackPage,
+  parseFeedbackReviewResult,
   shortenFeedbackMessage,
 } from '../src/lib/feedback.ts'
 
@@ -81,6 +86,10 @@ assert.equal(full.items[0]!.message.length, 240)
 assert.ok(!full.items[0]!.message.includes('SECRET_TAIL'), 'long tail is cut')
 assert.equal(full.items[1]?.message, 'No image tool', 'message whitespace is collapsed')
 assert.equal(full.items[1]?.tool, null, 'missing tool is null')
+assert.equal(full.items[0]?.reviewStatus, 'new', 'missing reviewStatus defaults to new')
+assert.equal(full.items[0]?.suspicious, false, 'missing suspicious defaults to false')
+assert.deepEqual(full.statusCounts, { new: 2, reviewed: 0, quarantined: 0 }, 'status counts fall back to parsed items')
+assert.ok(!JSON.stringify(full).includes('_untrustedContent'), 'untrusted envelope is not kept in the view model')
 assert.deepEqual(full.countsByType, {
   missing_capability: 3,
   bug: 7,
@@ -137,12 +146,58 @@ assert.equal(parseFeedbackPage({ ok: false, items: [] }), null)
 assert.equal(feedbackRequestPath(), '/api/feedback?limit=50')
 assert.equal(feedbackRequestPath('cursor-2'), '/api/feedback?limit=50&cursor=cursor-2')
 
+// R117: review fields, status counts, review result parser and review errors.
+const reviewItem = parseFeedbackItem({
+  id: 'fb-r',
+  ts: '2026-12-17T09:00:00.000Z',
+  type: 'bug',
+  message: 'Review me',
+  reviewStatus: 'quarantined',
+  suspicious: true,
+  reviewedBy: 'operator-secret',
+  extraSecret: 'SECRET',
+})
+assert.ok(reviewItem)
+assert.equal(reviewItem.reviewStatus, 'quarantined')
+assert.equal(reviewItem.suspicious, true)
+assert.ok(!JSON.stringify(reviewItem).includes('operator-secret'), 'reviewer identity is not kept')
+assert.equal(parseFeedbackItem({ ...reviewItem, reviewStatus: 'made_up' })?.reviewStatus, 'new', 'unknown review status falls back to new')
+assert.equal(parseFeedbackItem({ ...reviewItem, suspicious: 'yes' })?.suspicious, false, 'non-boolean suspicious is false')
+const reviewPage = parseFeedbackPage({
+  ok: true,
+  items: [
+    { id: 'r1', ts: '2026-12-17T09:00:00.000Z', type: 'bug', message: 'one', reviewStatus: 'new', suspicious: true },
+    { id: 'r2', ts: '2026-12-17T08:00:00.000Z', type: 'bug', message: 'two', reviewStatus: 'reviewed' },
+    { id: 'r3', ts: '2026-12-17T07:00:00.000Z', type: 'bug', message: 'three', reviewStatus: 'quarantined' },
+  ],
+  total: 3,
+  statusCounts: { new: 5, reviewed: 4, quarantined: 3, ignored: 99 },
+  counts: { byType: { bug: 3 }, byTool: { tool_search: 3 } },
+})
+assert.ok(reviewPage)
+assert.deepEqual(reviewPage.statusCounts, { new: 5, reviewed: 4, quarantined: 3 })
+assert.equal(reviewPage.items[0]?.suspicious, true)
+assert.equal(reviewPage.items[1]?.reviewStatus, 'reviewed')
+assert.equal(reviewPage.items[2]?.reviewStatus, 'quarantined')
+assert.equal(parseFeedbackReviewResult({ ok: true, item: reviewItem })?.reviewStatus, 'quarantined')
+assert.equal(parseFeedbackReviewResult({ ok: false, item: reviewItem }), null)
+assert.equal(parseFeedbackReviewResult({ ok: true, item: { id: 'bad' } }), null)
+assert.equal(feedbackReviewPath('fb/1 x'), '/api/feedback/fb%2F1%20x/review')
+assert.deepEqual(FEEDBACK_REVIEW_STATUSES, ['new', 'reviewed', 'quarantined'])
+assert.equal(classifyFeedbackReviewError({ status: 401 }), 'forbidden')
+assert.equal(classifyFeedbackReviewError({ status: 403 }), 'forbidden')
+assert.equal(classifyFeedbackReviewError({ status: 400 }), 'invalid')
+assert.equal(classifyFeedbackReviewError({ status: 404 }), 'not_found')
+assert.equal(classifyFeedbackReviewError({ status: 500 }), 'failed')
+assert.equal(classifyFeedbackReviewError(new Error('network')), 'failed')
+
 // --- R90 filters: parsing, URL state and request paths ----------------------
 assert.deepEqual(parseFeedbackFilters(''), DEFAULT_FEEDBACK_FILTERS)
 assert.deepEqual(parseFeedbackFilters('?view=feedback&lang=en'), DEFAULT_FEEDBACK_FILTERS)
 assert.deepEqual(parseFeedbackFilters('?type=bug&tool=tool_search&range=week'), {
   type: 'bug',
   tool: 'tool_search',
+  status: null,
   range: 'week',
   from: null,
   to: null,
@@ -151,15 +206,19 @@ assert.deepEqual(parseFeedbackFilters('?type=made_up&tool=%20%20&range=year'), D
 assert.deepEqual(parseFeedbackFilters('?type=other&tool=memory_get&range=all&from=bad&to=bad'), {
   type: 'other',
   tool: 'memory_get',
+  status: null,
   range: 'all',
   from: null,
   to: null,
 })
+assert.deepEqual(parseFeedbackFilters('?status=quarantined'), { ...DEFAULT_FEEDBACK_FILTERS, status: 'quarantined' })
+assert.deepEqual(parseFeedbackFilters('?status=made_up'), DEFAULT_FEEDBACK_FILTERS, 'unknown status falls back to all')
 const customFrom = '2026-12-01T00:00:00.000Z'
 const customTo = '2026-12-02T00:00:00.000Z'
 assert.deepEqual(parseFeedbackFilters(`?range=custom&from=${encodeURIComponent(customFrom)}&to=${encodeURIComponent(customTo)}`), {
   type: null,
   tool: null,
+  status: null,
   range: 'custom',
   from: customFrom,
   to: customTo,
@@ -174,6 +233,22 @@ assert.equal(hasActiveFeedbackFilters(DEFAULT_FEEDBACK_FILTERS), false)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, type: 'bug' }), true)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, tool: 'tool_search' }), true)
 assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, range: 'month' }), true)
+assert.equal(hasActiveFeedbackFilters({ ...DEFAULT_FEEDBACK_FILTERS, status: 'reviewed' }), true)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback', { ...DEFAULT_FEEDBACK_FILTERS, status: 'quarantined' }),
+  '?view=feedback&status=quarantined',
+  'status filter is written to the URL',
+)
+assert.equal(
+  composeFeedbackFiltersUrl('?view=feedback&status=quarantined', DEFAULT_FEEDBACK_FILTERS),
+  '?view=feedback',
+  'clearing removes the status filter',
+)
+assert.equal(
+  feedbackRequestPath(null, { ...DEFAULT_FEEDBACK_FILTERS, status: 'reviewed' }),
+  '/api/feedback?limit=50&status=reviewed',
+  'status filter is sent on read',
+)
 assert.equal(
   composeFeedbackFiltersUrl('?view=feedback&lang=en', DEFAULT_FEEDBACK_FILTERS),
   '?view=feedback&lang=en',
@@ -281,6 +356,32 @@ const feedbackKeys = [
   'feedback.filters.clear',
   'feedback.filters.from',
   'feedback.filters.to',
+  'feedback.filters.status',
+  'feedback.filters.allStatuses',
+  'feedback.status.new',
+  'feedback.status.reviewed',
+  'feedback.status.quarantined',
+  'feedback.badge.suspicious',
+  'feedback.counts.byStatus',
+  'feedback.review.actionsLabel',
+  'feedback.review.markReviewed',
+  'feedback.review.quarantine',
+  'feedback.review.restoreNew',
+  'feedback.review.aria.markReviewed',
+  'feedback.review.aria.quarantine',
+  'feedback.review.aria.restoreNew',
+  'feedback.review.quarantineTitle',
+  'feedback.review.quarantineDescription',
+  'feedback.review.cancel',
+  'feedback.review.confirmQuarantine',
+  'feedback.review.sending',
+  'feedback.review.successTitle',
+  'feedback.review.success',
+  'feedback.review.error.forbidden',
+  'feedback.review.error.invalid',
+  'feedback.review.error.notFound',
+  'feedback.review.error.failed',
+  'feedback.summary.statusFilteredScope',
   'feedback.range.all',
   'feedback.range.hour',
   'feedback.range.day',
@@ -349,10 +450,23 @@ type FetchMode = { kind: 'body'; body: unknown } | { kind: 'fail'; status: numbe
 
 let fetchMode: FetchMode = { kind: 'body', body: {} }
 let dynamicFetch: ((url: string) => unknown) | null = null
+let reviewFetch: ((url: string, body: Record<string, unknown>) => { status: number; body: unknown }) | null = null
 const calls: string[] = []
+const postCalls: Array<{ url: string; body: Record<string, unknown> }> = []
 const originalFetch = globalThis.fetch
-globalThis.fetch = (async (input: string | URL | Request) => {
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = String(input)
+  if (init?.method === 'POST') {
+    const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {}
+    calls.push(`POST ${url}`)
+    postCalls.push({ url, body })
+    const result = reviewFetch ? reviewFetch(url, body) : { status: 500, body: { ok: false, error: 'no review handler' } }
+    return {
+      ok: result.status >= 200 && result.status < 300,
+      status: result.status,
+      text: async () => JSON.stringify(result.body),
+    } as Response
+  }
   calls.push(url)
   if (fetchMode.kind === 'fail') {
     const error = new Error('request failed') as Error & { status: number }
@@ -818,6 +932,281 @@ try {
   assert.ok(!popScopeNote.includes('active type/tool filter'), 'popstate scope note has no stale type/tool filter copy')
   assert.equal(popMount.container.querySelectorAll('[aria-live]').length, 1, 'popstate keeps a single live region')
   await act(async () => popMount.root.unmount())
+
+  // R117: review statuses, suspicious marker, status filter, actions,
+  // quarantine confirmation dialog, refresh, aria-live notice and errors.
+  setUrl('?view=feedback&lang=en')
+  calls.length = 0
+  postCalls.length = 0
+  type ReviewRow = {
+    id: string
+    ts: string
+    type: 'bug'
+    message: string
+    tool?: string
+    reviewStatus: 'new' | 'reviewed' | 'quarantined'
+    suspicious: boolean
+    reviewedBy?: string
+    agent?: string
+    sessionId?: string
+    extraSecret?: string
+    _untrustedContent?: Record<string, unknown>
+  }
+  let reviewItems: ReviewRow[] = [
+    {
+      id: 'fb-new',
+      ts: '2026-12-17T09:55:00.000Z',
+      type: 'bug',
+      message: 'Review action target',
+      tool: 'tool_search',
+      reviewStatus: 'new',
+      suspicious: true,
+      agent: 'agent-secret-value',
+      sessionId: 'session-secret-value',
+      reviewedBy: 'operator-secret-value',
+      extraSecret: 'TOP_SECRET_VALUE',
+      _untrustedContent: { dataOnly: true, raw: 'SECRET_ENVELOPE' },
+    },
+    {
+      id: 'fb-rev',
+      ts: '2026-12-17T09:50:00.000Z',
+      type: 'bug',
+      message: 'Already reviewed item',
+      tool: 'tool_search',
+      reviewStatus: 'reviewed',
+      suspicious: false,
+    },
+    {
+      id: 'fb-quar',
+      ts: '2026-12-17T09:45:00.000Z',
+      type: 'bug',
+      message: 'Quarantined item',
+      tool: 'tool_search',
+      reviewStatus: 'quarantined',
+      suspicious: false,
+    },
+    {
+      id: 'fb-new-2',
+      ts: '2026-12-17T09:40:00.000Z',
+      type: 'bug',
+      message: 'Second new item',
+      tool: 'tool_search',
+      reviewStatus: 'new',
+      suspicious: false,
+    },
+  ]
+  const allStatusCounts = () => ({
+    new: reviewItems.filter((item) => item.reviewStatus === 'new').length,
+    reviewed: reviewItems.filter((item) => item.reviewStatus === 'reviewed').length,
+    quarantined: reviewItems.filter((item) => item.reviewStatus === 'quarantined').length,
+  })
+  dynamicFetch = (url) => {
+    const statusParam = new URL(url, 'http://127.0.0.1').searchParams.get('status')
+    const visible = statusParam
+      ? reviewItems.filter((item) => item.reviewStatus === statusParam)
+      : reviewItems
+    const byType: Record<string, number> = {}
+    const byTool: Record<string, number> = {}
+    for (const item of visible) {
+      byType[item.type] = (byType[item.type] ?? 0) + 1
+      const tool = item.tool ?? 'unspecified'
+      byTool[tool] = (byTool[tool] ?? 0) + 1
+    }
+    return {
+      ok: true,
+      generatedAt: '2026-12-17T10:00:00.000Z',
+      items: visible,
+      total: visible.length,
+      limit: 50,
+      nextCursor: null,
+      statusCounts: allStatusCounts(),
+      counts: { byType, byTool },
+    }
+  }
+  const updateReview = (url: string, body: Record<string, unknown>) => {
+    const id = decodeURIComponent(url.split('/')[3] ?? '')
+    const item = reviewItems.find((row) => row.id === id)
+    if (!item) return { status: 404, body: { ok: false, error: 'not found' } }
+    if (body.status !== 'new' && body.status !== 'reviewed' && body.status !== 'quarantined') {
+      return { status: 400, body: { ok: false, error: 'invalid status' } }
+    }
+    item.reviewStatus = body.status
+    return { status: 200, body: { ok: true, item } }
+  }
+  reviewFetch = updateReview
+  const reviewMount = await mount()
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('Counts by status'), 'status count section is visible')
+  const statusCountsGroup = reviewMount.container.querySelector('[aria-labelledby="feedback-status-counts-heading"]')
+  const statusCountText = statusCountsGroup?.textContent ?? ''
+  assert.ok(statusCountText.includes('New') && statusCountText.includes('2'), 'new count is shown')
+  assert.ok(statusCountText.includes('Reviewed') && statusCountText.includes('1'), 'reviewed count is shown')
+  assert.ok(statusCountText.includes('Quarantined') && statusCountText.includes('1'), 'quarantined count is shown')
+  assert.ok(text.includes('Suspicious'), 'suspicious marker is visible for a suspicious entry')
+  const reviewStatusSelect = reviewMount.container.querySelector('#feedback-filter-status') as HTMLSelectElement | null
+  assert.ok(reviewStatusSelect, 'status filter control renders')
+  assert.ok(reviewMount.container.querySelector('label[for="feedback-filter-status"]'), 'status filter has a label')
+  assert.deepEqual(
+    Array.from(reviewStatusSelect.options).map((option) => option.value),
+    ['', 'new', 'reviewed', 'quarantined'],
+    'status filter offers all, new, reviewed and quarantined',
+  )
+  assert.ok(!text.includes('agent-secret-value'), 'agent secret is never shown in the DOM')
+  assert.ok(!text.includes('session-secret-value'), 'session secret is never shown in the DOM')
+  assert.ok(!text.includes('operator-secret-value'), 'reviewer identity is never shown in the DOM')
+  assert.ok(!text.includes('TOP_SECRET_VALUE'), 'extra fields are never shown in the DOM')
+  assert.ok(!text.includes('SECRET_ENVELOPE') && !text.includes('_untrustedContent'), 'untrusted envelope is not rendered')
+  assert.equal(reviewMount.container.querySelectorAll('[aria-live]').length, 1, 'single live region remains')
+
+  // Direct action: mark reviewed, POST, refresh entry and announce in aria-live.
+  calls.length = 0
+  postCalls.length = 0
+  const markReviewedButton = reviewMount.container.querySelector(
+    'button[aria-label="Mark as reviewed: fb-new"]',
+  ) as HTMLButtonElement | null
+  assert.ok(markReviewedButton, 'mark-reviewed button has an accessible name with the id')
+  await act(async () => {
+    markReviewedButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-new/review',
+    body: { status: 'reviewed' },
+  }, 'mark reviewed posts the target status')
+  assert.ok(calls.includes('/api/feedback?limit=50'), 'success refreshes the feedback list')
+  assert.ok(reviewMount.container.querySelector('#feedback-review-notice-heading'), 'success notice is rendered')
+  assert.equal(
+    win.document.activeElement?.id,
+    'feedback-review-notice-heading',
+    'success notice receives focus',
+  )
+  const liveAfterReview = reviewMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterReview.includes('Feedback status is now: Reviewed.'), 'aria-live announces the new status')
+  const newRowAfterReview = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Review action target'),
+  )
+  assert.ok((newRowAfterReview?.textContent ?? '').includes('Reviewed'), 'refreshed entry shows the reviewed status')
+  assert.ok(!(newRowAfterReview?.textContent ?? '').includes('Mark as reviewed'), 'reviewed entry hides the mark-reviewed action')
+
+  // Quarantine requires a dialog; Escape and cancel do not POST.
+  const quarantineButton = reviewMount.container.querySelector(
+    'button[aria-label="Move to quarantine: fb-new"]',
+  ) as HTMLButtonElement | null
+  assert.ok(quarantineButton, 'quarantine button has an accessible name with the id')
+  postCalls.length = 0
+  await act(async () => {
+    quarantineButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const dialog = reviewMount.container.querySelector('[role="dialog"]') as HTMLElement | null
+  assert.ok(dialog, 'quarantine confirmation dialog opens')
+  assert.equal(dialog.getAttribute('aria-modal'), 'true', 'dialog is modal')
+  assert.ok((dialog.textContent ?? '').includes('fb-new'), 'dialog names the target entry')
+  assert.ok((dialog.textContent ?? '').includes('does not affect ranking or approvals'), 'dialog explains quarantine side effects')
+  assert.equal(postCalls.length, 0, 'opening the dialog does not send a POST')
+  assert.equal(win.document.activeElement?.textContent ?? '', 'Move to quarantine', 'confirm button receives focus')
+  await act(async () => {
+    dialog.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.equal(reviewMount.container.querySelector('[role="dialog"]'), null, 'Escape closes the dialog')
+  assert.equal(postCalls.length, 0, 'Escape does not send a POST')
+  assert.equal(win.document.activeElement, quarantineButton, 'focus returns to the quarantine trigger after Escape')
+
+  await act(async () => {
+    quarantineButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const confirmQuarantine = Array.from(
+    reviewMount.container.querySelectorAll('[role="dialog"] button'),
+  ).find((button) => (button.textContent ?? '').includes('Move to quarantine')) as HTMLButtonElement | undefined
+  assert.ok(confirmQuarantine, 'dialog has a confirm button')
+  await act(async () => {
+    confirmQuarantine.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-new/review',
+    body: { status: 'quarantined' },
+  }, 'confirm posts the quarantined status')
+  assert.equal(reviewMount.container.querySelector('[role="dialog"]'), null, 'dialog closes after success')
+  const liveAfterQuarantine = reviewMount.container.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? ''
+  assert.ok(liveAfterQuarantine.includes('Feedback status is now: Quarantined.'), 'aria-live announces quarantine')
+  const quarantinedRow = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Review action target'),
+  )
+  assert.ok((quarantinedRow?.textContent ?? '').includes('Quarantined'), 'refreshed entry shows the quarantined status')
+
+  // Restore as new.
+  postCalls.length = 0
+  const restoreButton = reviewMount.container.querySelector(
+    'button[aria-label="Restore as new: fb-rev"]',
+  ) as HTMLButtonElement | null
+  assert.ok(restoreButton, 'restore-as-new button exists for a reviewed entry')
+  await act(async () => {
+    restoreButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+  })
+  assert.deepEqual(postCalls[0], {
+    url: '/api/feedback/fb-rev/review',
+    body: { status: 'new' },
+  }, 'restore posts the new status')
+  const restoredRow = Array.from(reviewMount.container.querySelectorAll('li')).find((row) =>
+    (row.textContent ?? '').includes('Already reviewed item'),
+  )
+  assert.ok((restoredRow?.textContent ?? '').includes('New'), 'restored entry shows the new status')
+
+  // Permission, invalid status/id and generic errors are readable.
+  const restoreTrigger = reviewMount.container.querySelector(
+    'button[aria-label="Restore as new: fb-quar"]',
+  ) as HTMLButtonElement | null
+  assert.ok(restoreTrigger, 'restore button for error checks exists')
+  const errorCases: Array<{ status: number; expected: string }> = [
+    { status: 403, expected: 'Missing traces:write permission' },
+    { status: 400, expected: 'invalid identifier or unknown status' },
+    { status: 404, expected: 'Feedback entry not found' },
+    { status: 500, expected: 'Could not save the review status' },
+  ]
+  for (const errorCase of errorCases) {
+    reviewFetch = () => ({ status: errorCase.status, body: { ok: false, error: 'fail' } })
+    await act(async () => {
+      restoreTrigger.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    const alert = Array.from(reviewMount.container.querySelectorAll('[role="alert"]')).find((node) =>
+      (node.textContent ?? '').includes(errorCase.expected),
+    )
+    assert.ok(alert, `error ${errorCase.status} shows a readable message`)
+  }
+  reviewFetch = updateReview
+
+  // Status filter is sent on read, written to the URL and keeps status counts.
+  calls.length = 0
+  await changeSelect(reviewStatusSelect, 'quarantined')
+  assert.equal(
+    calls[calls.length - 1],
+    '/api/feedback?limit=50&status=quarantined',
+    'status filter is sent to the API',
+  )
+  assert.ok(win.location.search.includes('status=quarantined'), 'status filter is written to the URL')
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('Review action target'), 'quarantined filtered response is shown')
+  assert.ok(!text.includes('Already reviewed item'), 'other statuses leave the filtered list')
+  assert.ok(
+    (reviewMount.container.querySelector('#feedback-scope-note')?.textContent ?? '').includes(
+      'Counts and report totals reflect the active status filter and selected time range.',
+    ),
+    'status filter updates the scope note',
+  )
+  const filteredStatusText = reviewMount.container.querySelector('[aria-labelledby="feedback-status-counts-heading"]')?.textContent ?? ''
+  assert.ok(filteredStatusText.includes('Quarantined') && filteredStatusText.includes('2'), 'status counts stay complete under a status filter')
+  await changeSelect(reviewStatusSelect, 'reviewed')
+  text = reviewMount.container.textContent ?? ''
+  assert.ok(text.includes('No feedback matches these filters'), 'empty status result uses the filtered-empty state')
+  assert.ok(reviewMount.container.querySelector('#feedback-status-counts-heading'), 'status counts remain visible on filtered empty')
+  assert.ok(findButton(reviewMount.container, 'Clear filters'), 'filtered empty offers clear filters')
+  await act(async () => reviewMount.root.unmount())
+  reviewFetch = null
   dynamicFetch = null
 } finally {
   for (const root of mounted) {

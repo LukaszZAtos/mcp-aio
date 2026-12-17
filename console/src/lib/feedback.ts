@@ -3,8 +3,9 @@
  *
  * The endpoint returns redacted feedback entries with counters and a keyset
  * cursor. This module never exposes raw `feedback.jsonl` lines: it keeps only
- * the safe display fields (type, tool, shortened message and time) and turns
- * malformed responses into an empty/null result for a readable view state.
+ * the safe display fields (type, tool, shortened message, time, review status
+ * and the suspicious marker) and turns malformed responses into an empty/null
+ * result for a readable view state.
  */
 
 export const FEEDBACK_TYPES = [
@@ -19,12 +20,17 @@ export const FEEDBACK_TYPES = [
 
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number]
 
+export const FEEDBACK_REVIEW_STATUSES = ['new', 'reviewed', 'quarantined'] as const
+export type FeedbackReviewStatus = (typeof FEEDBACK_REVIEW_STATUSES)[number]
+
 export interface FeedbackItemView {
   id: string
   ts: string
   type: FeedbackType
   tool: string | null
   message: string
+  reviewStatus: FeedbackReviewStatus
+  suspicious: boolean
 }
 
 export interface FeedbackToolCountView {
@@ -40,6 +46,7 @@ export interface FeedbackPageView {
   items: FeedbackItemView[]
   countsByType: Record<FeedbackType, number>
   byTool: FeedbackToolCountView[]
+  statusCounts: Record<FeedbackReviewStatus, number>
   skippedItems: number
 }
 
@@ -49,6 +56,7 @@ export type FeedbackRange = (typeof FEEDBACK_RANGES)[number]
 export interface FeedbackFilters {
   type: FeedbackType | null
   tool: string | null
+  status: FeedbackReviewStatus | null
   range: FeedbackRange
   from: string | null
   to: string | null
@@ -57,22 +65,25 @@ export interface FeedbackFilters {
 export const DEFAULT_FEEDBACK_FILTERS: FeedbackFilters = {
   type: null,
   tool: null,
+  status: null,
   range: 'all',
   from: null,
   to: null,
 }
 
-export const FEEDBACK_FILTER_PARAMS = ['type', 'tool', 'range', 'from', 'to'] as const
+export const FEEDBACK_FILTER_PARAMS = ['type', 'tool', 'status', 'range', 'from', 'to'] as const
 
 export interface FeedbackFiltersInput {
   type?: string | null
   tool?: string | null
+  status?: string | null
   range?: string | null
   from?: string | null
   to?: string | null
 }
 
 export type FeedbackErrorState = 'forbidden' | 'missing' | 'invalid' | 'failed'
+export type FeedbackReviewErrorState = 'forbidden' | 'invalid' | 'not_found' | 'failed'
 
 export const FEEDBACK_PAGE_LIMIT = 50
 export const FEEDBACK_MESSAGE_LIMIT = 240
@@ -91,6 +102,10 @@ function recordOf(value: unknown): Record<string, unknown> | null {
 
 function isFeedbackType(value: unknown): value is FeedbackType {
   return typeof value === 'string' && (FEEDBACK_TYPES as readonly string[]).includes(value)
+}
+
+export function isFeedbackReviewStatus(value: unknown): value is FeedbackReviewStatus {
+  return typeof value === 'string' && (FEEDBACK_REVIEW_STATUSES as readonly string[]).includes(value)
 }
 
 /** Collapse whitespace and cap the message so a list row never grows unbounded. */
@@ -129,6 +144,7 @@ function normalizeIso(value: string | null | undefined): string | null {
 export function normalizeFeedbackFilters(filters: FeedbackFiltersInput): FeedbackFilters {
   const type = isFeedbackType(filters.type) ? filters.type : null
   const tool = cleanTool(filters.tool)
+  const status = isFeedbackReviewStatus(filters.status) ? filters.status : null
   let range: FeedbackRange = isFeedbackRange(filters.range) ? filters.range : 'all'
   let from: string | null = null
   let to: string | null = null
@@ -141,7 +157,7 @@ export function normalizeFeedbackFilters(filters: FeedbackFiltersInput): Feedbac
       to = null
     }
   }
-  return { type, tool, range, from, to }
+  return { type, tool, status, range, from, to }
 }
 
 /** Read filters from a query string; unknown values fall back to the defaults. */
@@ -150,6 +166,7 @@ export function parseFeedbackFilters(search: string): FeedbackFilters {
   return normalizeFeedbackFilters({
     type: params.get('type'),
     tool: params.get('tool'),
+    status: params.get('status'),
     range: params.get('range'),
     from: params.get('from'),
     to: params.get('to'),
@@ -159,7 +176,7 @@ export function parseFeedbackFilters(search: string): FeedbackFilters {
 /** True when at least one non-default filter is active. */
 export function hasActiveFeedbackFilters(filters: FeedbackFilters): boolean {
   const clean = normalizeFeedbackFilters(filters)
-  return clean.type !== null || clean.tool !== null || clean.range !== 'all'
+  return clean.type !== null || clean.tool !== null || clean.status !== null || clean.range !== 'all'
 }
 
 /**
@@ -173,6 +190,7 @@ export function composeFeedbackFiltersUrl(search: string, filters: FeedbackFilte
   for (const name of FEEDBACK_FILTER_PARAMS) params.delete(name)
   if (clean.type) params.set('type', clean.type)
   if (clean.tool) params.set('tool', clean.tool)
+  if (clean.status) params.set('status', clean.status)
   if (clean.range !== 'all') {
     params.set('range', clean.range)
     if (clean.range === 'custom' && clean.from && clean.to) {
@@ -193,6 +211,7 @@ export function feedbackRequestPath(
   params.set('limit', String(FEEDBACK_PAGE_LIMIT))
   if (clean.type) params.set('type', clean.type)
   if (clean.tool) params.set('tool', clean.tool)
+  if (clean.status) params.set('status', clean.status)
   if (clean.range !== 'all') {
     params.set('range', clean.range)
     if (clean.range === 'custom' && clean.from && clean.to) {
@@ -204,10 +223,19 @@ export function feedbackRequestPath(
   return `/api/feedback?${params.toString()}`
 }
 
+/** R117: POST target for one feedback review transition. */
+export function feedbackReviewPath(id: string): string {
+  return `/api/feedback/${encodeURIComponent(id)}/review`
+}
+
 function emptyTypeCounts(): Record<FeedbackType, number> {
   const counts = {} as Record<FeedbackType, number>
   for (const type of FEEDBACK_TYPES) counts[type] = 0
   return counts
+}
+
+function emptyStatusCounts(): Record<FeedbackReviewStatus, number> {
+  return { new: 0, reviewed: 0, quarantined: 0 }
 }
 
 function readCounts(
@@ -250,6 +278,33 @@ function readCounts(
   return { countsByType, byTool }
 }
 
+function readStatusCounts(raw: unknown, items: FeedbackItemView[]): Record<FeedbackReviewStatus, number> {
+  const counts = emptyStatusCounts()
+  const source = recordOf(raw)
+  if (source) {
+    for (const status of FEEDBACK_REVIEW_STATUSES) counts[status] = nonNegativeInt(source[status])
+    return counts
+  }
+  for (const item of items) counts[item.reviewStatus] += 1
+  return counts
+}
+
+/** Parse one safe feedback item row; returns null for malformed rows. */
+export function parseFeedbackItem(raw: unknown): FeedbackItemView | null {
+  const row = recordOf(raw)
+  if (!row) return null
+  const id = typeof row.id === 'string' ? row.id.trim() : ''
+  const ts = typeof row.ts === 'string' ? row.ts.trim() : ''
+  const message = typeof row.message === 'string' ? shortenFeedbackMessage(row.message) : ''
+  if (!id || !ts || !Number.isFinite(Date.parse(ts)) || !isFeedbackType(row.type) || !message) {
+    return null
+  }
+  const tool = typeof row.tool === 'string' && row.tool.trim() ? row.tool.trim() : null
+  const reviewStatus = isFeedbackReviewStatus(row.reviewStatus) ? row.reviewStatus : 'new'
+  const suspicious = row.suspicious === true
+  return { id, ts, type: row.type, tool, message, reviewStatus, suspicious }
+}
+
 /**
  * Parse a response from GET /api/feedback. Returns null when the body is not a
  * readable page; malformed item rows are skipped individually.
@@ -263,23 +318,16 @@ export function parseFeedbackPage(raw: unknown): FeedbackPageView | null {
   const items: FeedbackItemView[] = []
   let skippedItems = 0
   for (const entry of source.items) {
-    const row = recordOf(entry)
-    if (!row) {
+    const item = parseFeedbackItem(entry)
+    if (!item) {
       skippedItems += 1
       continue
     }
-    const id = typeof row.id === 'string' ? row.id.trim() : ''
-    const ts = typeof row.ts === 'string' ? row.ts.trim() : ''
-    const message = typeof row.message === 'string' ? shortenFeedbackMessage(row.message) : ''
-    if (!id || !ts || !Number.isFinite(Date.parse(ts)) || !isFeedbackType(row.type) || !message) {
-      skippedItems += 1
-      continue
-    }
-    const tool = typeof row.tool === 'string' && row.tool.trim() ? row.tool.trim() : null
-    items.push({ id, ts, type: row.type, tool, message })
+    items.push(item)
   }
 
   const { countsByType, byTool } = readCounts(source.counts, items)
+  const statusCounts = readStatusCounts(source.statusCounts, items)
   const generatedAt =
     typeof source.generatedAt === 'string' && Number.isFinite(Date.parse(source.generatedAt))
       ? source.generatedAt
@@ -300,8 +348,16 @@ export function parseFeedbackPage(raw: unknown): FeedbackPageView | null {
     items,
     countsByType,
     byTool,
+    statusCounts,
     skippedItems,
   }
+}
+
+/** Parse the POST /api/feedback/:id/review success body `{ ok: true, item }`. */
+export function parseFeedbackReviewResult(raw: unknown): FeedbackItemView | null {
+  const source = recordOf(raw)
+  if (!source || source.ok !== true) return null
+  return parseFeedbackItem(source.item)
 }
 
 /** Map an API/network failure to a view state without throwing. */
@@ -313,5 +369,17 @@ export function classifyFeedbackError(error: unknown): FeedbackErrorState {
   if (status === 401 || status === 403) return 'forbidden'
   if (status === 404 || status === 405) return 'missing'
   if (status === 400) return 'invalid'
+  return 'failed'
+}
+
+/** Map a review POST failure to a readable action error state. */
+export function classifyFeedbackReviewError(error: unknown): FeedbackReviewErrorState {
+  const status =
+    error && typeof error === 'object' && 'status' in error
+      ? (error as { status?: unknown }).status
+      : undefined
+  if (status === 401 || status === 403) return 'forbidden'
+  if (status === 400) return 'invalid'
+  if (status === 404 || status === 405) return 'not_found'
   return 'failed'
 }

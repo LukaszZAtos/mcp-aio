@@ -4604,7 +4604,11 @@ export async function createMcpAioApp(
         items,
         range: { preset: parsed.query.range ?? 'all', ...page.range },
         limit: parsed.query.limit ?? 50,
-        filters: { type: parsed.query.type ?? null, tool: parsed.query.tool ?? null },
+        filters: {
+          type: parsed.query.type ?? null,
+          tool: parsed.query.tool ?? null,
+          status: parsed.query.reviewStatus ?? null,
+        },
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })

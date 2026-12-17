@@ -2,7 +2,7 @@
   "nav.feedback": "Retours des agents",
   "navShort.feedback": "Retours",
   "feedback.title": "Retours des agents",
-  "feedback.badge": "lecture seule · traces:read",
+  "feedback.badge": "révision · traces:read / traces:write",
   "feedback.subtitle": "Signalements écrits par submit_feedback dans feedback.jsonl : type, outil, message raccourci, heure et compteurs. Le serveur supprime les secrets avant l’enregistrement.",
   "feedback.loading": "Chargement des retours…",
   "feedback.refresh": "Actualiser les retours",

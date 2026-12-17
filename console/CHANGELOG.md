@@ -182,6 +182,65 @@ compatibility. Docs: `console/docs/paid-tools.md`, README paragraph and env
 table. Full settlement, invoices and an AP2-style signed mandate are left to a
 product decision. Version stays 0.1.72.
 
+### Feedback review status, suspicious marker and actions in the console (R117)
+
+Finished the R110 feedback work in the `?view=feedback` console view in all six
+languages (EN, PL, DE, ES, FR, UK). `GET /api/feedback` gained a read-only
+`status` filter (`new`, `reviewed`, `quarantined`; `reviewStatus` accepted as
+an alias, invalid values return 400) and a top-level
+`statusCounts: { new, reviewed, quarantined }` computed after `range`, `type`
+and `tool` but before the `status` filter, so all three counts stay visible
+while one status is selected; `filters.status` echoes the selection. Existing
+`counts: { byType, byTool }` still follows all active filters and keeps its
+shape. The store query and parser live in
+`agent-env-mcp-server/src/store/feedback.ts` and `src/server/feedback-query.ts`,
+and `console/docs/feedback.md` documents the new read parameter and response
+field. No write path, ranking weight, approval, consent or R78 limit changed;
+quarantine still changes nothing outside the review fields.
+
+The view now shows a localized `new` / `reviewed` / `quarantined` label on each
+entry, a clear `suspicious` badge with an icon, and review actions per entry:
+**Mark as reviewed**, **Move to quarantine** and **Restore as new** (actions
+that keep the current status are hidden). Each action posts `{ status }` to
+`POST /api/feedback/:id/review`; quarantine opens a confirmation dialog (not
+`window.confirm`) with title, description naming the entry id, Cancel/Escape,
+initial focus on Confirm and focus return to the trigger. On success the view
+reloads the current page so the row, actions and counters update, shows a
+focusable status notice and announces the new status in the single
+`aria-live` region. Failures show readable localized errors for missing
+`traces:write` (401/403), invalid identifier or unknown status (400), unknown
+entry (404/405) and other failures; dialog errors stay beside the dialog
+buttons. Action buttons use accessible names that include the visible text
+and the entry id, which cleared the axe `label-content-name-mismatch` finding.
+
+Added the review-status filter (All statuses / New / Reviewed / Quarantined) to
+the filter bar and URL state (`status`), kept existing type/tool/range filters,
+counts per type/per tool, summary, cursor paging and popstate behavior, showed
+counts per review status in the counts section even when a status filter is
+empty, and added a status scope caption. Parsing keeps only `reviewStatus`
+(default `new` for legacy rows) and boolean `suspicious` next to the existing
+safe display fields; reviewer identity, agent/session ids, `_untrustedContent`,
+extra fields and secrets are never displayed, and message shortening and the
+untrusted-content boundary are unchanged. `src/lib/feedback.ts` adds
+`parseFeedbackReviewResult`, `feedbackReviewPath` and
+`classifyFeedbackReviewError`; `src/lib/locales/*` and `scripts/i18n-*` add 26
+new keys in six languages (catalog 7356 -> 7382) and update the view badge;
+`i18n:gate` passes.
+
+`console/tests/feedback-view.test.ts` and `console/tests/feedback.test.ts` were
+extended (no new suite, still 88): store/API status filter and counts, alias,
+invalid status 400, unknown review id 404, parser/review-result/error tests,
+status labels and suspicious marker, status filter and counts, POST body and
+URL, quarantine dialog Escape/focus/confirm, refresh after success, `aria-live`
+notice, 403/400/404/500 readable errors, filtered-empty with status counts, and
+no secrets/envelope fields in the DOM. Browser proof:
+`console/docs/proof/feedback-a11y.md` records 0 axe violations across 144 scans
+(8 themes × 6 languages × 3 states), 0 px overflow across 96 measurements
+(4 widths × 6 languages × 4 states), 0 console/page errors, and screenshots
+`feedback-review-en-1440.png`, `feedback-review-pl-1440.png` and
+`feedback-review-pl-375.png`. Version stays 0.1.72; tools remain 378/52; no
+publish, tags or force push.
+
 ### OAuth 2.1 login card on the product page: DCR and CIMD (R113)
 
 Added one OAuth 2.1 login card to the lazy `#start` section

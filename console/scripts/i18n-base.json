@@ -4436,8 +4436,8 @@
   },
   {
     "key": "feedback.badge",
-    "pl": "tylko odczyt · traces:read",
-    "en": "read-only · traces:read"
+    "pl": "przegląd · traces:read / traces:write",
+    "en": "review · traces:read / traces:write"
   },
   {
     "key": "feedback.subtitle",
@@ -5508,5 +5508,135 @@
     "key": "deliveries.replay.error.failed",
     "pl": "Ręczny replay nie powiódł się. Spróbuj ponownie.",
     "en": "Manual replay failed. Try again."
+  },
+  {
+    "key": "feedback.filters.status",
+    "pl": "Status przeglądu",
+    "en": "Review status"
+  },
+  {
+    "key": "feedback.filters.allStatuses",
+    "pl": "Wszystkie statusy",
+    "en": "All statuses"
+  },
+  {
+    "key": "feedback.status.new",
+    "pl": "Nowy",
+    "en": "New"
+  },
+  {
+    "key": "feedback.status.reviewed",
+    "pl": "Sprawdzony",
+    "en": "Reviewed"
+  },
+  {
+    "key": "feedback.status.quarantined",
+    "pl": "W kwarantannie",
+    "en": "Quarantined"
+  },
+  {
+    "key": "feedback.badge.suspicious",
+    "pl": "Podejrzany",
+    "en": "Suspicious"
+  },
+  {
+    "key": "feedback.counts.byStatus",
+    "pl": "Liczba według statusu",
+    "en": "Counts by status"
+  },
+  {
+    "key": "feedback.review.actionsLabel",
+    "pl": "Akcje przeglądu",
+    "en": "Review actions"
+  },
+  {
+    "key": "feedback.review.markReviewed",
+    "pl": "Oznacz jako sprawdzony",
+    "en": "Mark as reviewed"
+  },
+  {
+    "key": "feedback.review.quarantine",
+    "pl": "Przenieś do kwarantanny",
+    "en": "Move to quarantine"
+  },
+  {
+    "key": "feedback.review.restoreNew",
+    "pl": "Przywróć jako nowy",
+    "en": "Restore as new"
+  },
+  {
+    "key": "feedback.review.aria.markReviewed",
+    "pl": "Oznacz jako sprawdzony: {id}",
+    "en": "Mark as reviewed: {id}"
+  },
+  {
+    "key": "feedback.review.aria.quarantine",
+    "pl": "Przenieś do kwarantanny: {id}",
+    "en": "Move to quarantine: {id}"
+  },
+  {
+    "key": "feedback.review.aria.restoreNew",
+    "pl": "Przywróć jako nowy: {id}",
+    "en": "Restore as new: {id}"
+  },
+  {
+    "key": "feedback.review.quarantineTitle",
+    "pl": "Potwierdź przeniesienie do kwarantanny",
+    "en": "Confirm quarantine"
+  },
+  {
+    "key": "feedback.review.quarantineDescription",
+    "pl": "Przenieść wpis {id} do kwarantanny? Kwarantanna nie wpływa na ranking ani zgody.",
+    "en": "Move feedback {id} to quarantine? Quarantine does not affect ranking or approvals."
+  },
+  {
+    "key": "feedback.review.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "feedback.review.confirmQuarantine",
+    "pl": "Przenieś do kwarantanny",
+    "en": "Move to quarantine"
+  },
+  {
+    "key": "feedback.review.sending",
+    "pl": "Zapisuję…",
+    "en": "Saving…"
+  },
+  {
+    "key": "feedback.review.successTitle",
+    "pl": "Status przeglądu zaktualizowany",
+    "en": "Review status updated"
+  },
+  {
+    "key": "feedback.review.success",
+    "pl": "Nowy status wpisu: {status}.",
+    "en": "Feedback status is now: {status}."
+  },
+  {
+    "key": "feedback.review.error.forbidden",
+    "pl": "Brak uprawnienia traces:write. Nie możesz zmienić statusu przeglądu.",
+    "en": "Missing traces:write permission. You cannot change the review status."
+  },
+  {
+    "key": "feedback.review.error.invalid",
+    "pl": "Serwer odrzucił żądanie: nieprawidłowy identyfikator lub nieznany status.",
+    "en": "The server rejected the request: invalid identifier or unknown status."
+  },
+  {
+    "key": "feedback.review.error.notFound",
+    "pl": "Nie znaleziono wpisu feedbacku. Odśwież listę i spróbuj ponownie.",
+    "en": "Feedback entry not found. Refresh the list and try again."
+  },
+  {
+    "key": "feedback.review.error.failed",
+    "pl": "Nie udało się zapisać statusu przeglądu. Spróbuj ponownie.",
+    "en": "Could not save the review status. Try again."
+  },
+  {
+    "key": "feedback.summary.statusFilteredScope",
+    "pl": "Liczby i sumy raportów odzwierciedlają aktywny filtr statusu i wybrany zakres czasu.",
+    "en": "Counts and report totals reflect the active status filter and selected time range."
   }
 ]
