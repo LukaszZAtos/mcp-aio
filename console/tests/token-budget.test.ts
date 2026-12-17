@@ -14,12 +14,17 @@
  *   npx tsx tests/token-budget.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
+import { parsePaidToolCatalog, paidPriceFor, priceMetadata } from '../agent-env-mcp-server/src/paid/catalog.js'
+import { PaidConsentStore } from '../agent-env-mcp-server/src/paid/consents.js'
+import { executePaidCall, PaidReceiptStore } from '../agent-env-mcp-server/src/paid/guard.js'
+import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
+import { computeParamsHash, extractToolTarget } from '../agent-env-mcp-server/src/store/policies.js'
 
 function testConfig(home: string, overrides: Partial<Config> = {}): Config {
   return {
@@ -110,6 +115,7 @@ interface CallReply {
 interface OpenServer {
   stores: Awaited<ReturnType<typeof import('../agent-env-mcp-server/src/runtime.js').createUnifiedStores>>
   call: (name: string, args?: Record<string, unknown>) => Promise<CallReply>
+  listTools: () => Promise<Array<{ name: string; _meta?: Record<string, any> }>>
   close: () => Promise<void>
 }
 
@@ -154,12 +160,17 @@ async function openServer(
     return { isError: Boolean(raw.isError), text, json, raw }
   }
 
+  const listTools = async (): Promise<Array<{ name: string; _meta?: Record<string, any> }>> => {
+    const listed = await client.listTools()
+    return (listed.tools ?? []) as Array<{ name: string; _meta?: Record<string, any> }>
+  }
+
   const close = async (): Promise<void> => {
     await client.close().catch(() => undefined)
     await server.close().catch(() => undefined)
   }
 
-  return { stores, call, close }
+  return { stores, call, listTools, close }
 }
 
 function seedTool(sessionId: string, tool: string, tokens: number, profile: string, extra: Partial<SeedEvent> = {}): SeedEvent {
@@ -437,7 +448,473 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement')
+    // 6. R116 (L5): paid tool preflight, limits, one-time consent, 402 and audit.
+    {
+      const home = join(root, 'paid')
+      await mkdir(join(home, 'paid'), { recursive: true })
+      const paidToolsFile = join(home, 'paid-tools.json')
+      const future = new Date(Date.now() + 24 * 3600_000).toISOString()
+      const catalog = {
+        version: 1,
+        tools: {
+          paid_search: { maxAmount: 0.05, currency: 'USD', validUntil: future, provider: 'simulated-pay' },
+          memory_set: { maxAmount: 0.05, currency: 'USD', validUntil: future, provider: 'simulated-pay' },
+          broken_tool: { maxAmount: -1, currency: 'usd', validUntil: 'not-a-date' },
+        },
+      }
+      await writeFile(paidToolsFile, JSON.stringify(catalog), 'utf8')
+      const parsed = parsePaidToolCatalog(JSON.stringify(catalog))
+      assert.equal(parsed.skipped, 1, 'an invalid price row is skipped')
+      const directlyParsed = parsePaidToolCatalog(JSON.stringify({ tools: { bad: { maxAmount: 'x', currency: 'USD', validUntil: future } } }))
+      assert.equal(directlyParsed.prices.size, 0, 'damaged metadata is ignored, not fatal')
+      const price = paidPriceFor(paidToolsFile, 'paid_search')
+      assert.ok(price, 'catalog price must be readable before the call')
+      assert.deepEqual(priceMetadata(price!), {
+        maxAmount: 0.05,
+        currency: 'USD',
+        validUntil: future,
+        provider: 'simulated-pay',
+      })
+
+      const paidConfig: Partial<Config> = {
+        paidToolsEnabled: true,
+        paidToolsFile,
+        paidMaxAmount: 1,
+        paidCurrency: 'USD',
+        paidConsentsFile: join(home, 'paid', 'consents.jsonl'),
+        paidReceiptsFile: join(home, 'paid', 'receipts.jsonl'),
+        paidConsentTtlMs: 60_000,
+      }
+      const paidEnv = paidConfig as Config
+      const callArgs = { query: 'alpha' }
+      const paramsHash = computeParamsHash('paid_search', extractToolTarget('paid_search', callArgs), callArgs)
+      const consents = new PaidConsentStore(paidConfig.paidConsentsFile!)
+      const now = Date.now()
+
+      // 6a. Over the envelope limit: refused before any provider request.
+      {
+        const budgets = new BudgetStore(join(home, 'budgets.json'), join(home, 'budgets.jsonl'))
+        await budgets.set({ scope: 'task', ref: 'paid-over', limitUsd: 0.02, limitTokens: 1_000_000, hardStopPct: 100 })
+        let requests = 0
+        const out = await executePaidCall({
+          config: { ...paidEnv, ...testConfig(home, paidConfig) },
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-a',
+          taskId: 'paid-over',
+          now,
+          execute: async () => {
+            requests += 1
+            return { status: 200, body: { ok: true } }
+          },
+        })
+        assert.equal(out.requested, false, 'an over-limit paid call must not run the provider')
+        assert.equal(requests, 0, 'no request leaves the process on an over-limit call')
+        assert.equal(out.result.isError, true)
+        assert.equal(out.result.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+        assert.match(String(out.result.structuredContent?.message), /0\.05|hard stop|budget/i)
+        assert.equal(out.receipt?.result, 'refused')
+        assert.equal(out.receipt?.budgetCharged, false)
+      }
+      // 6b. Global per-call limit.
+      {
+        let requests = 0
+        const out = await executePaidCall({
+          config: { ...paidEnv, ...testConfig(home, { ...paidConfig, paidMaxAmount: 0.01 }) },
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-a',
+          now,
+          execute: async () => {
+            requests += 1
+            return { status: 200, body: { ok: true } }
+          },
+        })
+        assert.equal(requests, 0)
+        assert.equal(out.result.structuredContent?.code, 'PAID_LIMIT_EXCEEDED')
+      }
+      // 6c. No consent, then grant and retry; one-time; wrong fingerprint; A/B separation; TTL.
+      {
+        const cfg = { ...paidEnv, ...testConfig(home, paidConfig) }
+        let requests = 0
+        const provider = async () => {
+          requests += 1
+          return { status: 200, headers: { 'x-provider-key': 'sk-live-header-secret-0123456789' }, body: { ok: true, result: 'data' } }
+        }
+        const denied = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-a',
+          now,
+          execute: provider,
+        })
+        assert.equal(denied.requested, false)
+        assert.equal(requests, 0)
+        assert.equal(denied.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
+        assert.match(String(denied.result.structuredContent?.message), /no_consent/)
+
+        const granted = await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash,
+          caller: 'token-a',
+          grantedBy: 'operator',
+          ttlMs: 60_000,
+          now,
+        })
+        assert.equal(granted.active, true)
+
+        // Token B must not use token A's consent.
+        const otherToken = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-b',
+          now,
+          execute: provider,
+        })
+        assert.equal(otherToken.requested, false)
+        assert.equal(otherToken.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
+        assert.match(String(otherToken.result.structuredContent?.message), /no_consent/)
+
+        // Wrong parameter fingerprint is refused even with an active consent.
+        const wrongArgs = { query: 'different' }
+        const wrongGrant = await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash: computeParamsHash('paid_search', extractToolTarget('paid_search', wrongArgs), wrongArgs),
+          caller: 'token-b',
+          grantedBy: 'operator',
+          ttlMs: 60_000,
+          now,
+        })
+        const mismatch = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-b',
+          now,
+          execute: provider,
+        })
+        assert.equal(mismatch.requested, false)
+        assert.equal(mismatch.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
+        assert.match(String(mismatch.result.structuredContent?.message), /params_mismatch/)
+        assert.ok(wrongGrant.id.startsWith('pcn_'))
+
+        const ok = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-a',
+          now,
+          execute: provider,
+        })
+        assert.equal(ok.requested, true)
+        assert.equal(requests, 1)
+        assert.equal(ok.result.isError, undefined)
+        assert.equal(ok.receipt?.result, 'paid')
+        assert.equal(ok.receipt?.budgetCharged, true)
+        assert.equal(ok.receipt?.consentId, granted.id)
+        assert.equal(ok.receipt?.consentGrantedBy, 'operator')
+
+        // One-time: the same consent cannot be used again.
+        const replay = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-a',
+          now,
+          execute: provider,
+        })
+        assert.equal(replay.requested, false)
+        assert.equal(requests, 1)
+        assert.match(String(replay.result.structuredContent?.message), /consumed/)
+
+        // TTL: an expired consent is refused.
+        await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash,
+          caller: 'token-c',
+          grantedBy: 'operator',
+          ttlMs: 1_000,
+          now,
+        })
+        const expired = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-c',
+          now: now + 2_000,
+          execute: provider,
+        })
+        assert.equal(expired.requested, false)
+        assert.match(String(expired.result.structuredContent?.message), /expired/)
+        assert.equal(requests, 1)
+
+        // Receipts and consents never hold raw tokens, keys or headers.
+        const receiptRaw = await readFile(paidConfig.paidReceiptsFile!, 'utf8')
+        const consentRaw = await readFile(paidConfig.paidConsentsFile!, 'utf8')
+        for (const raw of [receiptRaw, consentRaw]) {
+          assert.equal(raw.includes('token-a'), false, 'raw caller token must not be stored')
+          assert.equal(raw.includes('token-b'), false)
+          assert.equal(raw.includes('sk-live'), false, 'provider keys must not be stored')
+          assert.equal(raw.includes('x-provider-key'), false, 'header names must not be stored')
+        }
+      }
+      // 6d. A 402/x402 challenge is explicit payment_required, never auto-paid,
+      //      and it does not consume the budget; a successful call does.
+      {
+        const budgets = new BudgetStore(join(home, 'budgets.json'), join(home, 'budgets.jsonl'))
+        await budgets.set({ scope: 'task', ref: 'paid-402', limitUsd: 0.05, limitTokens: 1_000_000, hardStopPct: 100 })
+        const cfg = { ...paidEnv, ...testConfig(home, paidConfig) }
+        const args = { query: 'challenge' }
+        const challengeHash = computeParamsHash('paid_search', extractToolTarget('paid_search', args), args)
+        await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash: challengeHash,
+          caller: 'token-402',
+          grantedBy: 'operator',
+          ttlMs: 60_000,
+          now,
+        })
+        let requests = 0
+        const challenged = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args,
+          caller: 'token-402',
+          taskId: 'paid-402',
+          now,
+          execute: async () => {
+            requests += 1
+            return {
+              status: 402,
+              headers: {
+                'www-authenticate': 'x402 realm="paid" authorization=header-secret-value',
+                'x-api-key': 'sk-live-header-secret-0123456789',
+              },
+              body: {
+                x402Version: 1,
+                accepts: [
+                  {
+                    scheme: 'exact',
+                    network: 'base',
+                    maxAmountRequired: '0.05',
+                    asset: 'USDC',
+                    payTo: '0xabc',
+                    resource: 'https://example.invalid/paid/search',
+                    description: 'Paid search',
+                    maxTimeoutSeconds: 60,
+                  },
+                ],
+              },
+            }
+          },
+        })
+        assert.equal(challenged.requested, true)
+        assert.equal(requests, 1)
+        assert.equal(challenged.result.isError, true)
+        const required = challenged.result.structuredContent as Record<string, any>
+        assert.equal(required.code, 'PAYMENT_REQUIRED')
+        assert.equal(required.payment_required.tool, 'paid_search')
+        assert.equal(required.payment_required.amount, 0.05)
+        assert.equal(required.payment_required.currency, 'USD')
+        assert.equal(required.payment_required.scheme, 'x402')
+        assert.equal(required.payment_required.autoPay, false)
+        assert.equal(required.payment_required.paid, false)
+        assert.equal(required.payment_required.budgetCharged, false)
+        assert.equal(required.payment_required.terms[0].network, 'base')
+        assert.equal(required.payment_required.terms[0].description, 'Paid search')
+        const requiredText = JSON.stringify(required)
+        assert.equal(requiredText.includes('header-secret-value'), false, 'header values must not leak')
+        assert.equal(requiredText.includes('sk-live'), false, 'provider keys must not leak')
+        assert.equal(requiredText.includes('x-api-key'), false, 'header names must not leak')
+        assert.equal(challenged.receipt?.result, 'payment_required')
+        assert.equal(challenged.receipt?.budgetCharged, false)
+
+        // The 402 did not charge the budget: a fresh consent for the same task
+        // can still buy one successful call at the full 0.05 limit.
+        await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash: challengeHash,
+          caller: 'token-402',
+          grantedBy: 'operator',
+          ttlMs: 60_000,
+          now,
+        })
+        const paid = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args,
+          caller: 'token-402',
+          taskId: 'paid-402',
+          now,
+          execute: async () => {
+            requests += 1
+            return { status: 200, body: { ok: true, data: 'paid result' } }
+          },
+        })
+        assert.equal(paid.requested, true)
+        assert.equal(requests, 2)
+        assert.equal(paid.result.isError, undefined)
+        assert.equal(paid.receipt?.result, 'paid')
+        assert.equal(paid.receipt?.budgetCharged, true)
+
+        // Now spend 0.05 of 0.05: the next paid call passes the hard stop.
+        await consents.grant({
+          tool: 'paid_search',
+          amount: 0.05,
+          currency: 'USD',
+          paramsHash: challengeHash,
+          caller: 'token-402',
+          grantedBy: 'operator',
+          ttlMs: 60_000,
+          now,
+        })
+        const over = await executePaidCall({
+          config: cfg,
+          tool: 'paid_search',
+          args,
+          caller: 'token-402',
+          taskId: 'paid-402',
+          now,
+          execute: async () => {
+            requests += 1
+            return { status: 200, body: { ok: true } }
+          },
+        })
+        assert.equal(over.requested, false, 'only the successful call may spend the envelope')
+        assert.equal(over.result.structuredContent?.code, 'PAID_BUDGET_EXCEEDED')
+        assert.equal(requests, 2)
+
+        const receiptsStore = new PaidReceiptStore(paidConfig.paidReceiptsFile!)
+        const listed = await receiptsStore.all()
+        assert.ok(listed.receipts.some((row) => row.result === 'payment_required' && row.budgetCharged === false))
+        assert.ok(listed.receipts.some((row) => row.result === 'paid' && row.budgetCharged === true))
+        const receiptJson = JSON.stringify(listed.receipts)
+        assert.equal(receiptJson.includes('header-secret-value'), false)
+        assert.equal(receiptJson.includes('x-api-key'), false)
+        assert.equal(receiptJson.includes('sk-live'), false)
+      }
+      // 6e. Expired price metadata is refused before the provider is called.
+      {
+        const expiredFile = join(home, 'expired-tools.json')
+        await writeFile(
+          expiredFile,
+          JSON.stringify({ tools: { paid_search: { maxAmount: 0.05, currency: 'USD', validUntil: '2020-01-01T00:00:00Z' } } }),
+          'utf8',
+        )
+        let requests = 0
+        const out = await executePaidCall({
+          config: { ...paidEnv, ...testConfig(home, { ...paidConfig, paidToolsFile: expiredFile }) },
+          tool: 'paid_search',
+          args: callArgs,
+          caller: 'token-x',
+          now,
+          execute: async () => {
+            requests += 1
+            return { status: 200, body: { ok: true } }
+          },
+        })
+        assert.equal(requests, 0)
+        assert.equal(out.result.structuredContent?.code, 'PAID_PRICE_EXPIRED')
+      }
+      // 6f. Runtime wiring: tools/list _meta.paid before the call, refusal before
+      //     the handler, consent retry, trace receipt, and switch-off compatibility.
+      {
+        const sessionId = 'paid-runtime'
+        const runtimeConfig = testConfig(home, paidConfig)
+        const server = await openServer(home, sessionId, 'full', runtimeConfig)
+        try {
+          const tools = await server.listTools()
+          const marked = tools.find((tool) => tool.name === 'memory_set')
+          assert.ok(marked, 'memory_set must stay in tools/list')
+          assert.equal(marked?._meta?.paid?.maxAmount, 0.05)
+          assert.equal(marked?._meta?.paid?.currency, 'USD')
+          assert.equal(marked?._meta?.paid?.validUntil, future)
+          const totalBefore = tools.length
+          assert.ok(totalBefore > 100, 'no new tool is added to tools/list')
+
+          const callArgs = { key: 'paid/note', value: 'paid-value' }
+          const blocked = await server.call('memory_set', callArgs)
+          assert.equal(blocked.isError, true, 'paid call without consent must be refused')
+          assert.equal(blocked.json.code, 'PAID_CONSENT_REQUIRED')
+          assert.equal(blocked.json.message.includes('no_consent'), true)
+          assert.equal(blocked.json.hint.includes('--paid-consent grant'), true)
+          const beforeMemory = await server.stores.memory.list()
+          assert.equal(beforeMemory.some((m) => m.key === 'paid/note'), false, 'refused handler must not run')
+
+          const runtimeHash = computeParamsHash('memory_set', extractToolTarget('memory_set', callArgs), callArgs)
+          await consents.grant({
+            tool: 'memory_set',
+            amount: 0.05,
+            currency: 'USD',
+            paramsHash: runtimeHash,
+            caller: sessionId,
+            grantedBy: 'operator',
+            ttlMs: 60_000,
+          })
+          const allowed = await server.call('memory_set', callArgs)
+          assert.equal(allowed.isError, false, `paid call after consent must run: ${allowed.text}`)
+          const afterMemory = await server.stores.memory.list()
+          assert.ok(afterMemory.some((m) => m.key === 'paid/note'), 'allowed handler ran once')
+
+          await server.stores.traces.waitForPending()
+          const events = await server.stores.traces.read({ sessionId, tool: 'memory_set' })
+          const receiptEvent = events.find((event) => (event.meta?.paid as any)?.receipt?.result === 'paid')
+          assert.ok(receiptEvent, 'trace must carry the paid receipt')
+          const receipt = (receiptEvent!.meta!.paid as any).receipt
+          assert.equal(receipt.tool, 'memory_set')
+          assert.equal(receipt.amount, 0.05)
+          assert.equal(receipt.currency, 'USD')
+          assert.equal(receipt.consentGrantedBy, 'operator')
+          assert.equal(receipt.budgetCharged, true)
+          const receiptText = JSON.stringify(receipt)
+          assert.equal(receiptText.includes('paid-value'), false, 'receipt must not carry tool arguments')
+          assert.equal(receiptText.includes('paid/note'), false, 'receipt must not carry tool arguments')
+          assert.equal(receiptText.includes(sessionId), false, 'receipt must not carry raw caller id')
+          assert.equal((receiptEvent!.meta!.paid as any).receipt.paramsHash.length, 64, 'receipt keeps a hashed parameter fingerprint')
+
+          const refusedEvent = events.find((event) => (event.meta?.paid as any)?.receipt?.result === 'refused')
+          assert.ok(refusedEvent, 'refused paid call must be in the trace with a receipt')
+          assert.equal((refusedEvent!.meta!.paid as any).receipt.reason, 'no_consent')
+        } finally {
+          await server.close()
+        }
+
+        // Backward compatibility: with the switch off, the same catalog does
+        // not mark the tool and no consent or receipt is needed.
+        const offHome = join(root, 'paid-off')
+        await mkdir(join(offHome, 'paid'), { recursive: true })
+        const offServer = await openServer(
+          offHome,
+          'paid-off-session',
+          'full',
+          testConfig(offHome, { ...paidConfig, paidToolsEnabled: false, paidToolsFile }),
+        )
+        try {
+          const offTools = await offServer.listTools()
+          const offMarked = offTools.find((tool) => tool.name === 'memory_set')
+          assert.equal(offMarked?._meta?.paid, undefined, 'switch off must not change tool metadata')
+          const reply = await offServer.call('memory_set', { key: 'paid/off', value: 'no-charge' })
+          assert.equal(reply.isError, false, `unpaid tool must work with switch off: ${reply.text}`)
+        } finally {
+          await offServer.close()
+        }
+      }
+    }
+
+    console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement, paid preflight')
+    console.log('paid tests passed: metadata, limit before request, consent one-time/TTL/caller, 402 payment_required, budget and audit')
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }

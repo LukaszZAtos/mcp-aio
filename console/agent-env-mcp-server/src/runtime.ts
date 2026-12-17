@@ -99,6 +99,8 @@ import { migrateAgentHome } from './store/schema.js'
 import { corruptionSummary, describeQuarantineForLog } from './store/quarantine.js'
 import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode, type IrreversibleRefusalReason } from './irreversible/guard.js'
+import { paidPriceFor, priceMetadata } from './paid/catalog.js'
+import { completePaidCall, preflightPaidCall, type PaidAllowedContext, type PaidReceipt } from './paid/guard.js'
 import { isModernRequest, maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
 import {
   approvalsOutOfBandEnabled,
@@ -1773,12 +1775,20 @@ function installPolicyGuardAndFilter(
         siblings: groupToolsByName.get(group) ?? [],
       })
       const icons = modernFields ? groupIcons(group) : undefined
+      // R116: a paid tool shows its maximum price, currency and validity period
+      // in `_meta.paid` before the call. With the switch off (default) nothing
+      // is read and every tool definition stays as before.
+      const paidPrice = stores.config.paidToolsEnabled ? paidPriceFor(stores.config.paidToolsFile, name) : null
+      const existingMeta = (cfg as { _meta?: Record<string, unknown> })._meta
       effectiveToolConfig = {
         ...cfg,
         title,
         description: effectiveDescription,
         ...(icons ? { icons } : {}),
         ...(effectiveOutputSchema ? { outputSchema: effectiveOutputSchema } : {}),
+        ...(paidPrice
+          ? { _meta: { ...(existingMeta ?? {}), paid: priceMetadata(paidPrice) } }
+          : {}),
       }
       let catalogInputSchema: Record<string, unknown> | undefined
       let catalogInputReady = false
@@ -2037,6 +2047,38 @@ function installPolicyGuardAndFilter(
         }
       }
 
+      // R116: paid tools pass a preflight before any handler runs. A refusal
+      // returns here, so no network request is sent; the switch off or a tool
+      // outside the catalog is an ordinary unpaid call.
+      const paidPreflight = await preflightPaidCall({
+        config: stores.config,
+        tool: name,
+        args: rawArgs,
+        caller: options.callerId ?? options.mrtr?.tokenId ?? options.sessionId ?? 'anonymous',
+        taskId: typeof rawArgs.taskId === 'string' ? rawArgs.taskId : (options.runId ?? null),
+        agent: options.agent,
+        taskClass: typeof rawArgs.taskClass === 'string' ? rawArgs.taskClass : null,
+      })
+      let paidContext: PaidAllowedContext | null = paidPreflight.allowed && paidPreflight.paid ? paidPreflight.context : null
+      const setPaidMeta = (receipt: PaidReceipt): void => {
+        const slot = resilienceMetaSlot()
+        if (slot) slot.paid = { receipt }
+      }
+      if (!paidPreflight.allowed) {
+        setPaidMeta(paidPreflight.receipt)
+        return paidPreflight.response
+      }
+      const finalizePaid = async (rawResult: McpToolRawResult | undefined): Promise<McpToolRawResult | undefined> => {
+        if (!paidContext) return rawResult
+        const done = await completePaidCall({
+          config: stores.config,
+          context: paidContext,
+          result: rawResult ?? { content: [] },
+        })
+        setPaidMeta(done.receipt)
+        return done.result as McpToolRawResult
+      }
+
       // The same tail serves a synchronous answer and a task run.
       const finish = async (rawResult: McpToolRawResult | undefined): Promise<McpToolRawResult | undefined> => {
         if (
@@ -2133,14 +2175,15 @@ function installPolicyGuardAndFilter(
         })
         options.taskJobs.run(
           record.taskId,
-          async () => ((await finish(await invokeWithResilience(false))) ?? { content: [] }) as TaskJobToolResult,
+          async () =>
+            ((await finish(await finalizePaid(await invokeWithResilience(false)))) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
       }
 
       const rawResult = await invokeWithResilience()
-      return finish(rawResult)
+      return finish(await finalizePaid(rawResult))
     }
 
     if (isDispatchable && options.handlerRegistry) {

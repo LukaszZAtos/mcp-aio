@@ -1,0 +1,715 @@
+/**
+ * R116 (L5): preflight for paid tool calls.
+ *
+ * There is no wallet, no payment key and no automatic payment in the server.
+ * The guard only prices a call, checks limits, asks for a one-time operator
+ * consent and turns a provider's 402/MPP/x402 challenge into an explicit
+ * `payment_required` answer. A refused call never reaches the handler, so no
+ * network request leaves the process. A 402 challenge is never charged to the
+ * budget; only a successful paid call is recorded as `budgetCharged: true`.
+ *
+ * Audit receipts contain the tool, amount, currency, consent and result, with
+ * a hashed caller and parameter fingerprint. They never contain arguments,
+ * headers, raw tokens or provider keys.
+ */
+import { appendFile, readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+import type { Config } from '../config.js'
+import { guardCall, type GuardDecision } from '../budget/guard.js'
+import { ensureDir } from '../lib/fsx.js'
+import { redactText } from '../lib/redact.js'
+import { failCode, okJson, type ToolTextResult } from '../lib/result.js'
+import { statusOf, type BudgetEnvelope, type EnvelopeStatus } from '../store/budgets.js'
+import {
+  computeParamsHash,
+  extractToolTarget,
+} from '../store/policies.js'
+import type { Receipt } from '../store/routing.js'
+import { BudgetStore } from '../store/budgets.js'
+import { ReceiptStore } from '../store/routing.js'
+import { loadPaidToolCatalog, priceMetadata, type PaidToolPrice } from './catalog.js'
+import { hashPaidCaller, PaidConsentStore, type PaidConsentRefusalReason } from './consents.js'
+
+export type PaidReceiptResult = 'paid' | 'payment_required' | 'refused' | 'error'
+
+export interface PaidReceipt {
+  version: 1
+  id: string
+  at: string
+  tool: string
+  amount: number
+  currency: string
+  consentId: string | null
+  consentGrantedBy: string | null
+  paramsHash: string
+  callerHash: string
+  taskId: string | null
+  agent: string | null
+  provider: string | null
+  result: PaidReceiptResult
+  reason: string | null
+  budgetCharged: boolean
+}
+
+export interface PaidAllowedContext {
+  price: PaidToolPrice
+  consentId: string
+  consentGrantedBy: string
+  paramsHash: string
+  callerHash: string
+  taskId: string | null
+  agent: string | null
+  now: number
+}
+
+export type PaidPreflightResult =
+  | { allowed: true; paid: false }
+  | { allowed: true; paid: true; context: PaidAllowedContext }
+  | { allowed: false; paid: true; response: ToolTextResult; receipt: PaidReceipt }
+
+export interface PaidChallengeTerms {
+  scheme: string
+  amount: number
+  currency: string
+  maxAmount: number
+  network: string | null
+  resource: string | null
+  description: string | null
+  expiresAt: string | null
+  terms: Array<Record<string, unknown>>
+}
+
+export interface PaymentRequiredPayload {
+  ok: false
+  code: 'PAYMENT_REQUIRED'
+  message: string
+  hint: string
+  payment_required: PaidChallengeTerms & {
+    tool: string
+    provider: string | null
+    autoPay: false
+    paid: false
+    budgetCharged: false
+  }
+}
+
+export class PaidReceiptStore {
+  private writeQueue: Promise<void> = Promise.resolve()
+
+  constructor(readonly filePath: string) {}
+
+  async init(): Promise<void> {
+    await ensureDir(dirname(this.filePath))
+  }
+
+  append(input: Omit<PaidReceipt, 'version' | 'id' | 'at'> & { id?: string; at?: string }): PaidReceipt {
+    const record: PaidReceipt = {
+      version: 1,
+      id: input.id ?? `prc_${Date.now().toString(36)}${Math.random().toString(16).slice(2, 10)}`,
+      at: input.at ?? new Date().toISOString(),
+      tool: input.tool,
+      amount: input.amount,
+      currency: input.currency,
+      consentId: input.consentId,
+      consentGrantedBy: input.consentGrantedBy,
+      paramsHash: input.paramsHash,
+      callerHash: input.callerHash,
+      taskId: input.taskId,
+      agent: input.agent,
+      provider: input.provider,
+      result: input.result,
+      reason: input.reason,
+      budgetCharged: input.budgetCharged,
+    }
+    this.writeQueue = this.writeQueue
+      .catch(() => undefined)
+      .then(async () => {
+        await ensureDir(dirname(this.filePath))
+        await appendFile(this.filePath, `${JSON.stringify(record)}\n`, 'utf8')
+      })
+    return record
+  }
+
+  async waitForPending(): Promise<void> {
+    await this.writeQueue.catch(() => undefined)
+  }
+
+  async all(): Promise<{ receipts: PaidReceipt[]; skippedLines: number }> {
+    await this.waitForPending()
+    let raw = ''
+    try {
+      raw = await readFile(this.filePath, 'utf8')
+    } catch {
+      return { receipts: [], skippedLines: 0 }
+    }
+    const receipts: PaidReceipt[] = []
+    let skippedLines = 0
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      try {
+        const parsed = JSON.parse(trimmed) as PaidReceipt
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.id !== 'string' || typeof parsed.tool !== 'string') {
+          skippedLines += 1
+          continue
+        }
+        receipts.push({ ...parsed, version: 1 })
+      } catch {
+        skippedLines += 1
+      }
+    }
+    return { receipts, skippedLines }
+  }
+}
+
+function paidSpendForEnvelope(envelope: BudgetEnvelope, receipts: PaidReceipt[], currency: string): number {
+  let sum = 0
+  for (const receipt of receipts) {
+    if (!receipt.budgetCharged || receipt.result !== 'paid') continue
+    if (receipt.currency !== currency) continue
+    if (envelope.scope === 'agent') {
+      if (receipt.agent === envelope.ref) sum += receipt.amount
+    } else if (envelope.scope === 'task' || envelope.scope === 'run') {
+      if (receipt.taskId === envelope.ref) sum += receipt.amount
+    }
+  }
+  return sum
+}
+
+function envelopeStatuses(
+  envelopes: BudgetEnvelope[],
+  receipts: Receipt[],
+  paidReceipts: PaidReceipt[],
+  currency: string,
+): EnvelopeStatus[] {
+  return envelopes.map((envelope) => {
+    const base = statusOf(envelope, receipts)
+    const extra = paidSpendForEnvelope(envelope, paidReceipts, currency)
+    if (extra <= 0) return base
+    const spendUsd = base.spendUsd + extra
+    const usedPct = envelope.limitUsd > 0 ? (spendUsd / envelope.limitUsd) * 100 : null
+    const tokenPct = envelope.limitTokens > 0 ? (base.spendTokens / envelope.limitTokens) * 100 : null
+    const worst = Math.max(usedPct ?? 0, tokenPct ?? 0)
+    const state = worst >= envelope.hardStopPct ? 'stop' : worst >= envelope.degradeAtPct ? 'degrade' : 'ok'
+    return {
+      ...base,
+      spendUsd,
+      usedPct,
+      remainingUsd: Math.max(0, envelope.limitUsd - spendUsd),
+      state,
+    }
+  })
+}
+
+function matchingEnvelopes(
+  envelopes: BudgetEnvelope[],
+  input: { taskId: string | null; agent: string | null; taskClass: string | null },
+): BudgetEnvelope[] {
+  return envelopes.filter((envelope) => {
+    if (envelope.scope === 'agent') return input.agent ? envelope.ref === input.agent : false
+    if (envelope.scope === 'project') return input.taskClass ? envelope.ref === input.taskClass : false
+    return input.taskId ? envelope.ref === input.taskId : false
+  })
+}
+
+function publicCaller(caller: string): string {
+  return caller.trim()
+}
+
+function refusal(
+  price: PaidToolPrice,
+  receiptBase: { paramsHash: string; callerHash: string; taskId: string | null; agent: string | null; now: number },
+  code: string,
+  message: string,
+  hint: string,
+  reason: string,
+  store: PaidReceiptStore,
+): PaidPreflightResult {
+  const receipt = store.append({
+    tool: price.tool,
+    amount: price.maxAmount,
+    currency: price.currency,
+    consentId: null,
+    consentGrantedBy: null,
+    paramsHash: receiptBase.paramsHash,
+    callerHash: receiptBase.callerHash,
+    taskId: receiptBase.taskId,
+    agent: receiptBase.agent,
+    provider: price.provider ?? null,
+    result: 'refused',
+    reason,
+    budgetCharged: false,
+    at: new Date(receiptBase.now).toISOString(),
+  })
+  const response = failCode(code, message, hint)
+  try {
+    response.structuredContent = JSON.parse(response.content[0]?.text ?? '{}') as Record<string, unknown>
+  } catch {
+    // Keep the text result even if the body is not JSON.
+  }
+  return {
+    allowed: false,
+    paid: true,
+    response,
+    receipt,
+  }
+}
+
+export function consentGrantHint(tool: string, price: PaidToolPrice, paramsHash: string): string {
+  return `Ask the operator for one-time consent: agent-env-mcp --paid-consent grant --tool ${tool} --amount ${price.maxAmount} --currency ${price.currency} --params ${paramsHash} --caller <caller-id> --ttl 10m --by operator. Nothing is paid automatically.`
+}
+
+/**
+ * Price, limits and consent before the handler runs. When the switch is off
+ * or the tool is not in the catalog, the call is an ordinary unpaid call.
+ */
+export async function preflightPaidCall(input: {
+  config: Config
+  tool: string
+  args: Record<string, unknown>
+  caller: string
+  taskId?: string | null
+  agent?: string | null
+  taskClass?: string | null
+  now?: number
+}): Promise<PaidPreflightResult> {
+  const { config, tool, args } = input
+  if (!config.paidToolsEnabled) return { allowed: true, paid: false }
+  const catalog = await loadPaidToolCatalog(config.paidToolsFile)
+  const price = catalog.prices.get(tool)
+  if (!price) return { allowed: true, paid: false }
+
+  const now = input.now ?? Date.now()
+  const taskId = input.taskId?.trim() || null
+  const agent = input.agent?.trim() || null
+  const taskClass = input.taskClass?.trim() || null
+  const paramsHash = computeParamsHash(tool, extractToolTarget(tool, args), args)
+  const callerHash = hashPaidCaller(publicCaller(input.caller))
+  const store = new PaidReceiptStore(config.paidReceiptsFile)
+  const base = { paramsHash, callerHash, taskId, agent, now }
+
+  const priceValidUntil = Date.parse(price.validUntil)
+  if (!Number.isFinite(priceValidUntil)) {
+    return refusal(
+      price,
+      base,
+      'PAID_PRICE_INVALID',
+      `The price metadata for paid tool "${tool}" has no valid validity date. The call was not started.`,
+      'Fix the price metadata (maxAmount, currency, validUntil) in the paid tools catalog.',
+      'price_invalid',
+      store,
+    )
+  }
+  if (price.validFrom) {
+    const from = Date.parse(price.validFrom)
+    if (Number.isFinite(from) && now < from) {
+      return refusal(
+        price,
+        base,
+        'PAID_PRICE_NOT_YET_VALID',
+        `The price for paid tool "${tool}" is not valid before ${price.validFrom}. The call was not started.`,
+        'Wait for the price validity period to start or update the paid tools catalog.',
+        'price_not_yet_valid',
+        store,
+      )
+    }
+  }
+  if (now >= priceValidUntil) {
+    return refusal(
+      price,
+      base,
+      'PAID_PRICE_EXPIRED',
+      `The price metadata for paid tool "${tool}" expired at ${price.validUntil}. The call was not started.`,
+      'Update the price and validity period in the paid tools catalog before calling the tool.',
+      'price_expired',
+      store,
+    )
+  }
+  const wantedCurrency = config.paidCurrency.toUpperCase()
+  if (price.currency !== wantedCurrency) {
+    return refusal(
+      price,
+      base,
+      'PAID_CURRENCY_MISMATCH',
+      `Paid tool "${tool}" is priced in ${price.currency}, but the limit is set in ${wantedCurrency}. The call was not started.`,
+      `Set AGENT_ENV_PAID_CURRENCY=${price.currency} or use a tool priced in ${wantedCurrency}.`,
+      'currency_mismatch',
+      store,
+    )
+  }
+  if (price.maxAmount > config.paidMaxAmount) {
+    return refusal(
+      price,
+      base,
+      'PAID_LIMIT_EXCEEDED',
+      `Paid tool "${tool}" costs up to ${price.maxAmount} ${price.currency} per call, above the limit of ${config.paidMaxAmount} ${price.currency} (AGENT_ENV_PAID_MAX_AMOUNT). The call was not started.`,
+      `Raise AGENT_ENV_PAID_MAX_AMOUNT above ${price.maxAmount} or use a cheaper tool.`,
+      'limit_exceeded',
+      store,
+    )
+  }
+
+  // Budget envelopes: spend is C6 receipts plus the paid calls already charged,
+  // never a 402 challenge.
+  const budgets = new BudgetStore(config.budgetsFile, config.budgetsJournalFile)
+  const receiptsStore = new ReceiptStore(config.receiptsFile)
+  const paidStore = new PaidReceiptStore(config.paidReceiptsFile)
+  const [catalogBudgets, receipts, paidReceipts] = await Promise.all([
+    budgets.read(),
+    receiptsStore.all(),
+    paidStore.all(),
+  ])
+  const envelopes = matchingEnvelopes(Object.values(catalogBudgets.envelopes), { taskId, agent, taskClass })
+  const statuses = envelopeStatuses(envelopes, receipts, paidReceipts.receipts, wantedCurrency)
+  const decision: GuardDecision = guardCall({
+    statuses,
+    estimateUsd: price.maxAmount,
+    estimateTokens: 0,
+    taskId,
+    agent,
+  })
+  if (!decision.allowed) {
+    return refusal(
+      price,
+      base,
+      'PAID_BUDGET_EXCEEDED',
+      `Paid tool "${tool}" costs up to ${price.maxAmount} ${price.currency}; ${decision.reason ?? 'the budget hard stop was reached'}. The call was not started and no request was sent.`,
+      'Raise the envelope with budget_set, lower the price or use a cheaper tool; the call will be refused again until the hard stop clears.',
+      'budget_exceeded',
+      store,
+    )
+  }
+
+  const consents = new PaidConsentStore(config.paidConsentsFile)
+  const consentDecision = await consents.consume({
+    tool,
+    amount: price.maxAmount,
+    currency: price.currency,
+    paramsHash,
+    caller: publicCaller(input.caller),
+    now,
+  })
+  if (!consentDecision.ok || !consentDecision.consent) {
+    const reason: PaidConsentRefusalReason = consentDecision.reason ?? 'no_consent'
+    return refusal(
+      price,
+      base,
+      'PAID_CONSENT_REQUIRED',
+      `Paid tool "${tool}" (up to ${price.maxAmount} ${price.currency}) needs a one-time operator consent; reason: ${reason}. The call was not started and no request was sent.`,
+      consentGrantHint(tool, price, paramsHash),
+      reason,
+      store,
+    )
+  }
+
+  return {
+    allowed: true,
+    paid: true,
+    context: {
+      price,
+      consentId: consentDecision.consent.id,
+      consentGrantedBy: consentDecision.consent.grantedBy,
+      paramsHash,
+      callerHash,
+      taskId,
+      agent,
+      now,
+    },
+  }
+}
+
+function sanitizeText(value: unknown, limit = 200): string | null {
+  if (typeof value !== 'string') return null
+  const clean = redactText(value)
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return clean ? clean.slice(0, limit) : null
+}
+
+function sanitizeAmount(value: unknown): number | null {
+  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+  if (!Number.isFinite(number) || number < 0 || number > 1_000_000) return null
+  return number
+}
+
+function sanitizeTerms(raw: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(raw)) return []
+  const out: Array<Record<string, unknown>> = []
+  for (const entry of raw.slice(0, 10)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item = entry as Record<string, unknown>
+    const clean: Record<string, unknown> = {}
+    for (const key of [
+      'scheme',
+      'network',
+      'asset',
+      'currency',
+      'amount',
+      'maxAmountRequired',
+      'payTo',
+      'resource',
+      'description',
+      'maxTimeoutSeconds',
+      'validUntil',
+      'expiresAt',
+    ]) {
+      const value = item[key]
+      if (typeof value === 'number' && Number.isFinite(value)) clean[key] = value
+      else if (typeof value === 'string') {
+        const text = sanitizeText(value)
+        if (text) clean[key] = text
+      }
+    }
+    if (Object.keys(clean).length > 0) out.push(clean)
+  }
+  return out
+}
+
+interface RawChallenge {
+  scheme: string
+  amount: number | null
+  currency: string | null
+  network: string | null
+  resource: string | null
+  description: string | null
+  expiresAt: string | null
+  terms: Array<Record<string, unknown>>
+}
+
+function schemeFromHeaders(headers: Record<string, unknown> | undefined): string {
+  if (!headers) return ''
+  const found: string[] = []
+  for (const [key, value] of Object.entries(headers)) {
+    if (!/^(www-authenticate|payment-required|mpp|x402)$/i.test(key)) continue
+    const text = typeof value === 'string' ? value.toLowerCase() : Array.isArray(value) ? value.join(' ').toLowerCase() : ''
+    if (text.includes('x402')) found.push('x402')
+    else if (text.includes('mpp')) found.push('mpp')
+    else if (text.includes('l402')) found.push('l402')
+    else if (text) found.push('http_402')
+  }
+  return found[0] ?? ''
+}
+
+function extractChallenge(source: Record<string, unknown>, headers?: Record<string, unknown>): RawChallenge | null {
+  const body =
+    source.body && typeof source.body === 'object' && !Array.isArray(source.body)
+      ? (source.body as Record<string, unknown>)
+      : source.json && typeof source.json === 'object' && !Array.isArray(source.json)
+        ? (source.json as Record<string, unknown>)
+        : source
+  const statusRaw = source.status ?? source.statusCode ?? source.httpStatus
+  const status = typeof statusRaw === 'number' ? statusRaw : typeof statusRaw === 'string' ? Number(statusRaw) : Number.NaN
+  const explicit = source.code === 'PAYMENT_REQUIRED' || source.payment_required !== undefined || body.payment_required !== undefined
+  if (status !== 402 && !explicit) return null
+  const accepts = Array.isArray(body.accepts) ? (body.accepts as unknown[]) : []
+  const first =
+    accepts[0] && typeof accepts[0] === 'object' && !Array.isArray(accepts[0])
+      ? (accepts[0] as Record<string, unknown>)
+      : ({} as Record<string, unknown>)
+  const terms = sanitizeTerms(accepts.length > 0 ? accepts : body.terms)
+  const headerScheme = schemeFromHeaders(headers)
+  const scheme =
+    headerScheme ||
+    (body.x402Version !== undefined || accepts.length > 0 ? 'x402' : body.mpp !== undefined ? 'mpp' : 'http_402')
+  const amount =
+    sanitizeAmount(body.amount ?? body.maxAmountRequired ?? first.amount ?? first.maxAmountRequired) ?? null
+  const currencyRaw =
+    sanitizeText(body.currency ?? first.currency ?? first.asset, 12)?.toUpperCase() ?? null
+  const network = sanitizeText(body.network ?? first.network, 80)
+  const resource = sanitizeText(body.resource ?? first.resource, 200)
+  const description = sanitizeText(body.description ?? first.description, 200)
+  const expiresAt =
+    sanitizeText(body.expiresAt ?? body.validUntil ?? first.expiresAt ?? first.validUntil, 40) ?? null
+  return { scheme, amount, currency: currencyRaw, network, resource, description, expiresAt, terms }
+}
+
+/**
+ * Find a 402/MPP/x402 challenge in a provider answer. Headers are used only to
+ * name the scheme; they are never copied into the answer or the audit receipt.
+ */
+export function detectPaymentChallenge(value: unknown): RawChallenge | null {
+  if (!value || typeof value !== 'object') return null
+  const obj = value as Record<string, unknown>
+  if (Array.isArray(obj.content)) {
+    const text = obj.content
+      .filter((item): item is { type?: string; text?: string } => Boolean(item) && typeof item === 'object')
+      .filter((item) => item.type === 'text' && typeof item.text === 'string')
+      .map((item) => item.text as string)
+      .join('\n')
+    let parsed: unknown = null
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      parsed = null
+    }
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const fromContent = detectPaymentChallenge(parsed)
+      if (fromContent) return fromContent
+    }
+    if (obj.structuredContent !== undefined) return detectPaymentChallenge(obj.structuredContent)
+    return null
+  }
+  if (obj.payment_required && typeof obj.payment_required === 'object' && !Array.isArray(obj.payment_required)) {
+    const nested = obj.payment_required as Record<string, unknown>
+    const extracted = extractChallenge({ ...nested, status: 402 }, undefined)
+    if (extracted) return extracted
+  }
+  const headers =
+    obj.headers && typeof obj.headers === 'object' && !Array.isArray(obj.headers)
+      ? (obj.headers as Record<string, unknown>)
+      : undefined
+  return extractChallenge(obj, headers)
+}
+
+export function paymentRequiredResult(
+  tool: string,
+  price: PaidToolPrice,
+  challenge: RawChallenge,
+): { result: ToolTextResult; payload: PaymentRequiredPayload } {
+  const amount = challenge.amount !== null && challenge.amount > 0 ? challenge.amount : price.maxAmount
+  const currency = challenge.currency && /^[A-Z]{3}$/.test(challenge.currency) ? challenge.currency : price.currency
+  const payload: PaymentRequiredPayload = {
+    ok: false,
+    code: 'PAYMENT_REQUIRED',
+    message: `The provider returned a payment challenge (402) for "${tool}". The server does not pay automatically.`,
+    hint: 'Ask the operator to grant one-time consent for this tool, amount, currency and parameter fingerprint, then call the tool again if you want to pay through the provider.',
+    payment_required: {
+      tool,
+      scheme: challenge.scheme,
+      amount,
+      currency,
+      maxAmount: price.maxAmount,
+      network: challenge.network,
+      resource: challenge.resource,
+      description: challenge.description,
+      expiresAt: challenge.expiresAt ?? price.validUntil,
+      terms: challenge.terms,
+      provider: price.provider ?? null,
+      autoPay: false,
+      paid: false,
+      budgetCharged: false,
+    },
+  }
+  const result = okJson(payload)
+  result.isError = true
+  return { result, payload }
+}
+
+function normalizeProviderResult(value: unknown): ToolTextResult {
+  if (value && typeof value === 'object' && Array.isArray((value as { content?: unknown }).content)) {
+    return value as ToolTextResult
+  }
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    const statusRaw = obj.status ?? obj.statusCode ?? obj.httpStatus
+    const status = typeof statusRaw === 'number' ? statusRaw : typeof statusRaw === 'string' ? Number(statusRaw) : Number.NaN
+    if (Number.isFinite(status) && (status < 200 || status >= 300)) {
+      return failCode(
+        'PAID_PROVIDER_ERROR',
+        `The paid provider answered HTTP ${status}. The call did not succeed.`,
+        'Check the provider response and try again; a failed paid call is not charged to the budget.',
+      )
+    }
+    if (obj.body !== undefined) return okJson(obj.body)
+    return okJson(obj)
+  }
+  return okJson(value ?? {})
+}
+
+/**
+ * Finish an allowed paid call: a 402 becomes `payment_required` and is not
+ * charged; a successful answer is recorded as a charged receipt; an error is
+ * recorded without charging the budget. One audit receipt is written for each.
+ */
+export async function completePaidCall(input: {
+  config: Config
+  context: PaidAllowedContext
+  result: unknown
+}): Promise<{ result: ToolTextResult; receipt: PaidReceipt }> {
+  const { config, context } = input
+  const store = new PaidReceiptStore(config.paidReceiptsFile)
+  const challenge = detectPaymentChallenge(input.result)
+  if (challenge) {
+    const { result } = paymentRequiredResult(context.price.tool, context.price, challenge)
+    const receipt = store.append({
+      tool: context.price.tool,
+      amount: context.price.maxAmount,
+      currency: context.price.currency,
+      consentId: context.consentId,
+      consentGrantedBy: context.consentGrantedBy,
+      paramsHash: context.paramsHash,
+      callerHash: context.callerHash,
+      taskId: context.taskId,
+      agent: context.agent,
+      provider: context.price.provider ?? null,
+      result: 'payment_required',
+      reason: `payment_required:${challenge.scheme}`,
+      budgetCharged: false,
+      at: new Date(context.now).toISOString(),
+    })
+    await store.waitForPending()
+    return { result, receipt }
+  }
+  const normalized = normalizeProviderResult(input.result)
+  const failed = Boolean(normalized.isError)
+  const receipt = store.append({
+    tool: context.price.tool,
+    amount: context.price.maxAmount,
+    currency: context.price.currency,
+    consentId: context.consentId,
+    consentGrantedBy: context.consentGrantedBy,
+    paramsHash: context.paramsHash,
+    callerHash: context.callerHash,
+    taskId: context.taskId,
+    agent: context.agent,
+    provider: context.price.provider ?? null,
+    result: failed ? 'error' : 'paid',
+    reason: failed ? 'provider_error' : null,
+    budgetCharged: !failed,
+    at: new Date(context.now).toISOString(),
+  })
+  await store.waitForPending()
+  return { result: normalized, receipt }
+}
+
+/**
+ * One-call helper used by tests and embedders: preflight, optional execute,
+ * challenge handling and the receipt in one step. `execute` is called only
+ * when the preflight allows the call.
+ */
+export async function executePaidCall(input: {
+  config: Config
+  tool: string
+  args: Record<string, unknown>
+  caller: string
+  taskId?: string | null
+  agent?: string | null
+  taskClass?: string | null
+  now?: number
+  execute: () => Promise<unknown>
+}): Promise<{ result: ToolTextResult; receipt: PaidReceipt | null; requested: boolean; preflight: PaidPreflightResult }> {
+  const preflight = await preflightPaidCall({
+    config: input.config,
+    tool: input.tool,
+    args: input.args,
+    caller: input.caller,
+    taskId: input.taskId,
+    agent: input.agent,
+    taskClass: input.taskClass,
+    now: input.now,
+  })
+  if (!preflight.allowed) {
+    return { result: preflight.response, receipt: preflight.receipt, requested: false, preflight }
+  }
+  if (!preflight.paid) {
+    const value = await input.execute()
+    return { result: normalizeProviderResult(value), receipt: null, requested: true, preflight }
+  }
+  const value = await input.execute()
+  const done = await completePaidCall({ config: input.config, context: preflight.context, result: value })
+  return { result: done.result, receipt: done.receipt, requested: true, preflight }
+}
+
+export { priceMetadata }

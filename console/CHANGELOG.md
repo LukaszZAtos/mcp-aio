@@ -93,6 +93,51 @@ out-of-band flow) and section 38 (OAuth/security), README paragraph and env
 table, and this entry. Version stays 0.1.72; tools (378/52) and ranking are
 unchanged. Fresh `dependency-scan.md` from `security:scan` is included.
 
+### Paid tool preflight: price, limit, one-time consent and 402 as payment_required (R116, L5)
+
+Implemented gap L5 from `docs/research/round12-2026-12.md` as an optional
+contract for paid tools: no wallet, no payment key and no automatic payment.
+The switch `AGENT_ENV_PAID_TOOLS_ENABLED` defaults to `0`, so existing tools
+and tool metadata are unchanged; no tool is added (378 tools in 52 groups;
+gateway five entries, 2,443 measured tokens). A price catalog
+(`AGENT_ENV_PAID_TOOLS_FILE`, default `$AGENT_ENV_HOME/paid-tools.json`) gives
+`maxAmount`, `currency`, `validUntil` and optional `validFrom` / `provider`;
+when enabled, `tools/list` adds `_meta.paid` to a catalogued tool before the
+call. The guard refuses a call before the handler and before any network
+request when the price passes `AGENT_ENV_PAID_MAX_AMOUNT` (default `1`),
+the currency differs from `AGENT_ENV_PAID_CURRENCY` (default `USD`), the price
+validity period has expired or not started, or a matching budget envelope hard
+stop refuses it (`PAID_LIMIT_EXCEEDED`, `PAID_CURRENCY_MISMATCH`,
+`PAID_PRICE_EXPIRED`, `PAID_PRICE_NOT_YET_VALID`, `PAID_BUDGET_EXCEEDED`).
+Envelope spend is the C6 receipts plus paid calls already charged; existing
+`budget_*` tools and thresholds are unchanged. A provider 402/MPP/x402 answer
+becomes an MCP error `PAYMENT_REQUIRED` whose `payment_required` object holds
+the allowlisted challenge terms and amount with `autoPay: false`, `paid:
+false` and `budgetCharged: false`; the server never pays automatically, a 402
+never charges the budget, and only a successful paid call is charged. Every
+paid call needs a one-time operator consent bound to tool, maximum amount,
+currency, exact parameter fingerprint and hashed caller, with a TTL
+(`AGENT_ENV_PAID_CONSENT_TTL_MS`, default `600000`, clamped 1 s to 7 days);
+consent is consumed once, so a replay, an expired consent, a different
+parameter fingerprint and token A/B separation are refused with
+`PAID_CONSENT_REQUIRED` and a reason (`no_consent`, `params_mismatch`,
+`amount_mismatch`, `currency_mismatch`, `expired`, `consumed`). Operator CLI:
+`--paid-consent list|grant` with
+`AGENT_ENV_PAID_CONSENTS_FILE` (`$AGENT_ENV_HOME/paid/consents.jsonl`) and
+`AGENT_ENV_PAID_RECEIPTS_FILE` (`$AGENT_ENV_HOME/paid/receipts.jsonl`). Every
+attempt appends a receipt (tool, amount, currency, consent id/grantor, hashed
+caller, parameter fingerprint, task/agent, provider, result, reason,
+`budgetCharged`) and copies it to trace `meta.paid.receipt`, with no tool
+arguments, raw tokens, provider keys or header names/values. The existing
+`console/tests/token-budget.test.ts` suite (still 88 all-in-one suites, no new
+file) covers a simulated provider with no real network or keys: metadata and
+unchanged tool count, over-limit sends no request, 402 as
+`payment_required`, consent missing/retry/one-time/TTL/mismatch/token A-B,
+budget not charged on 402, trace receipt, key/header redaction and switch-off
+compatibility. Docs: `console/docs/paid-tools.md`, README paragraph and env
+table. Full settlement, invoices and an AP2-style signed mandate are left to a
+product decision. Version stays 0.1.72.
+
 ### OAuth 2.1 login card on the product page: DCR and CIMD (R113)
 
 Added one OAuth 2.1 login card to the lazy `#start` section
