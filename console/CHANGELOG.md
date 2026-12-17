@@ -53,6 +53,28 @@ caller, LRU eviction, per-space cap, restart persistence, per-caller hints and
 no-raw-token checks. Version stays 0.1.72, tools 378/52; `eval:agent-ux` and
 control1–12 are unchanged.
 
+### Transport hardening and DPoP card on the product page (R129)
+
+Added a compact card next to the R121 authorization card in the `#security`
+section of the root site. It documents the R124 checks (`POST /mcp` accepts
+only `application/json`, otherwise `415 UNSUPPORTED_MEDIA_TYPE`; `Host` is
+validated before `Origin` and authentication with `421 HOST_REQUIRED` or
+`HOST_NOT_ALLOWED`, loopback and configured hosts only, `X-Forwarded-Host`
+not trusted, extra hosts from `AGENT_ENV_HTTP_ALLOWED_HOSTS`) and the R122
+DPoP binding for ID-JAG tokens (`cnf.jkt`, `token_type: "DPoP"`, 401
+`WWW-Authenticate: DPoP`, `oauth_dpop`; off by default with
+`AGENT_ENV_OAUTH_DPOP_ENABLED=0` and `AGENT_ENV_OAUTH_DPOP_REQUIRED=0`; Bearer
+tokens keep working). The card shows five error rows and a six-row DPoP
+environment table with defaults `0`, `0`, `300`, `30`, `300`, `4096` from the
+runbook and hosts README. Copy is in `src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts`,
+facts in `src/transport-data.ts`, rendering in `src/sections/Control.tsx`.
+`console/tests/site-start-data.test.ts` was extended (no new suite, still 88)
+to tie every row to the repository docs and source and render the card in all
+six languages; screenshots are `console/docs/proof/transport-security-pl-1440.png`
+and `-375.png` with notes in `console/docs/proof/transport-security-a11y.md`.
+Version stays 0.1.72; no server or console application source changed, tools
+stay at 378 in 52 groups, and no budget or gate threshold changed.
+
 ### Host header and JSON Content-Type validation on `/mcp` (R124)
 
 `/mcp` now validates the `Host` header before `Origin`, authentication and
