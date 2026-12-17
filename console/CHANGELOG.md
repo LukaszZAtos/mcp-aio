@@ -5,7 +5,6 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
-<<<<<<< Updated upstream
 ### Zero-config agent setup in `#start` (R141)
 
 `#start` now opens with a zero-configuration block (`#zero-config` inside the
@@ -36,7 +35,7 @@ block, copy buttons and keyboard access. Version stays 0.1.72, 378 tools and
 52 groups, budgets and gates were not raised, and there was no publish, tag,
 force push or nightly change. Browser proof is in
 `console/docs/proof/zero-config.md`.
-=======
+
 ### Tokenless OAuth entry with a narrow scope and one consent screen (R140)
 
 `console/server.ts` now sends `WWW-Authenticate: Bearer
@@ -64,7 +63,6 @@ as the fallback for hosts without OAuth. Tests extend the existing
 approve/deny/wrong passcode/admin checkbox, 401 after deny/revocation and the
 read-only `mcp:call` token on `gateway`. Version stays 0.1.72, 378 tools in 52
 groups, no `MCP_SCOPES` or token-name change, no publish, tag or force push.
->>>>>>> Stashed changes
 
 ### Hermes Agent host instructions and start card (R134)
 
