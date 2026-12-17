@@ -48,7 +48,7 @@ export function formatNumber(value: number, lang: Lang, digits = 0): string {
     const body = fraction ? `${grouped},${fraction}` : grouped
     return value < 0 ? `-${body}` : body
   }
-  const locale = lang === 'de' ? 'de-DE' : lang === 'fr' ? 'fr-FR' : lang === 'uk' ? 'uk-UA' : lang === 'pl' ? 'pl-PL' : 'en-US'
+  const locale = `${lang}-${lang === 'uk' ? 'UA' : lang.toUpperCase()}`
   return value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true })
 }
 

@@ -30,6 +30,7 @@ export type LazyCopy = {
   learning: (typeof lazyEn)['learning']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
+  start: (typeof lazyEn)['start']
   cta: (typeof lazyEn)['cta']
   groupBodies: (typeof lazyEn)['groupBodies']
   catalogSearchPanel: (typeof lazyEn)['catalogSearchPanel']
@@ -932,6 +933,22 @@ export const lazyEn = {
       caption: 'The consent gate and the receipts log, as the server runs them; the rules behind step 02 are listed beside this figure in the six rules.',
     },
   },
-
-
+  start: {
+    heading: {
+      eyebrow: 'Start in 2 minutes',
+      title: 'Add the server, choose a profile, check tools/list',
+      sub: 'One remote MCP endpoint and a token with the mcp:call scope. Copy the config for your host, keep the token in AENV_TOKEN, and check the server with tools/list.',
+    },
+    stepsTitle: 'Three steps',
+    steps: [
+      { title: 'Add the server', body: 'Create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens). Use https://mcp.zielu.uk/mcp?profile=gateway with the Authorization: Bearer header; the configs below read AENV_TOKEN from the environment.' },
+      { title: 'Choose a profile or the gateway', body: 'The default is the gateway profile in the URL (?profile=gateway), with its meta-tools in context. Change the query parameter to coding (40 tools) or full when a task needs more.' },
+      { title: 'Check tools/list', body: 'After you save the config, the host shows mcp-aio and answers tools/list. A gateway response also carries X-MCP-Profile: gateway and X-MCP-Tool-Count with the number of tools in the active profile.' },
+    ],
+    hostsTitle: 'Host configs to copy',
+    hostsNote: 'Every block uses an environment variable only: no token is stored in the file. Export AENV_TOKEN in the shell that starts the host; the token is shown once.',
+    copyAria: (host: string, file: string) => `Copy config for ${host} (${file})`,
+    blockAria: (host: string, file: string) => `${host} configuration for ${file}`,
+    readmeLabel: 'Host configurations',
+  },
 }

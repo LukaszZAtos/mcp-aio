@@ -51,6 +51,9 @@ const LazyFaq = deferred('faq', 'scroll-mt-24 band-page rhythm-mid', () =>
 const LazyCta = deferred('cta', 'band-panel rhythm-short', () =>
   import('../sections/Cta').then((m) => ({ default: m.Cta })),
 )
+const LazyStart = deferred('start', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Start').then((m) => ({ default: m.Start })),
+)
 const LazyInstall = deferred('install', 'scroll-mt-24 band-panel rhythm-tall', () =>
   import('../sections/Install').then((m) => ({ default: m.Install })),
 )
@@ -93,6 +96,7 @@ const RENDER: Record<string, () => ReactElement> = {
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
   'whats-new': Releases,
+  start: LazyStart,
   install: LazyInstall,
   connect: LazyConnect,
   profiles: LazyProfileGuide,

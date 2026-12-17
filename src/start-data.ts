@@ -1,0 +1,104 @@
+/*
+  Exact host configs for the "Start in 2 minutes" section. The endpoint,
+  env variable names and file paths come from console/docs/hosts/*.md and
+  console/README.md. No token value appears in any block: only placeholders
+  and environment variable names.
+*/
+export type StartBlock = {
+  id: string
+  file: string
+  doc: string
+  code: string
+}
+
+export type StartHost = {
+  id: 'claude-code' | 'cursor-vscode' | 'codex'
+  label: string
+  blocks: StartBlock[]
+}
+
+export const START_ENDPOINT = 'https://mcp.zielu.uk/mcp?profile=gateway'
+
+export const START_HOSTS: StartHost[] = [
+  {
+    id: 'claude-code',
+    label: 'Claude Code',
+    blocks: [
+      {
+        id: 'claude-code-project',
+        file: '.mcp.json',
+        doc: 'claude-code.md',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "type": "http",',
+          `      "url": "${START_ENDPOINT}",`,
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'cursor-vscode',
+    label: 'Cursor / VS Code',
+    blocks: [
+      {
+        id: 'cursor',
+        file: '.cursor/mcp.json',
+        doc: 'cursor.md',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          `      "url": "${START_ENDPOINT}",`,
+          '      "headers": {',
+          '        "Authorization": "Bearer ${env:AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+      {
+        id: 'vscode',
+        file: '.mcp.json',
+        doc: 'vscode.md',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "type": "http",',
+          `      "url": "${START_ENDPOINT}",`,
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'codex',
+    label: 'Codex',
+    blocks: [
+      {
+        id: 'codex-config',
+        file: '~/.codex/config.toml',
+        doc: 'codex.md',
+        code: [
+          '[mcp_servers.mcp-aio]',
+          `url = "${START_ENDPOINT}"`,
+          'bearer_token_env_var = "AENV_TOKEN"',
+        ].join('\n'),
+      },
+    ],
+  },
+]

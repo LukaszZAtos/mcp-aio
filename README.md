@@ -29,10 +29,10 @@ bun run build       # dist/client (assets) + dist/agent_env/index.js (Worker)
 
 | Route | What it is |
 | --- | --- |
-| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the quality section (`#quality`, alias `#accuracy`) with nine frozen measurement sets through control12, its baseline vs after-fix panel and the informational combined row, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the questions list and the closing call to action |
+| `/` | The whole page: hero with a sample session and a console capture, the four numbers, why it pays, the drawn numbers (group distribution, manifest cost, caps, suites and CI), all 47 tool groups with a search box and a client-profile filter, a measured three-profile comparison, memory and coordination, the context and cost budget, AI, Docker and Cloudflare hosting plus the audit bundle, security and the consent gate, the console and its captures, the quality section (`#quality`, alias `#accuracy`) with nine frozen measurement sets through control12, its baseline vs after-fix panel and the informational combined row, the local usage-learning section with its simulated top-1 growth, the proof and the honest limits, the release notes with the English and error-shape guarantee, a three-step quickstart, the `#start` section with three short steps and copyable host configs for Claude Code, Cursor/VS Code and Codex, the questions list and the closing call to action |
 | anything else | 404 |
 
-Section links use hashes: `/#savings`, `/#charts`, `/#tools`, `/#compare`,
+Section links use hashes: `/#start`, `/#savings`, `/#charts`, `/#tools`, `/#compare`,
 `/#budget`, `/#console`, `/#quality`, `/#learning`, `/#security`, `/#whats-new`, `/#install`, `/#faq`. The quality section also answers to its old anchor `/#accuracy`.
 The four sections that describe the product (`/#agents`, `/#themes`,
 `/#languages`, `/#distribution`) sit behind the header's **Product** menu, so
@@ -206,6 +206,7 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   come from `console/docs/feedback.md`, `large-results.md`, `events.md` and
   `console/CHANGELOG.md`; `console/tests/site-accuracy-data.test.ts` checks the
   markers in all six language copies.
+- Start section: `#start` (`src/sections/Start.tsx`) is a lazy chunk on `src/start-data.ts` with three short steps (add the server with the `mcp:call` scope, choose `?profile=gateway` or switch to `coding`/`full`, check `tools/list`) and copyable host configs for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), VS Code (`.mcp.json`) and Codex (`~/.codex/config.toml`), copied byte-for-byte from `console/docs/hosts/*.md` with `AENV_TOKEN` placeholders only and no token values. Each `CopyButton` is keyboard reachable, names its block and announces the copied state through `aria-live`; each code block is a focusable `role="region"` with a localized label and `overflow-x: auto`. `console/tests/site-start-data.test.ts` checks the snippets against the host docs, all six language copies, the rendered markup, the copy action and focus; `qa-r105.mjs` checks the same in the browser at 1440 and 390 px. The nav link is present in all six base catalogues, and the `layouts.ts` tells were shortened to keep the initial main JS under its 100 kB gzip budget after adding one nav item.
 - Usage-learning section: `#learning` (`src/sections/Learning.tsx`, chart
   `src/components/charts/LearningChart.tsx`) follows `#accuracy` as a lazy
   chunk and shows the R54 local usage-learning simulation: first-result

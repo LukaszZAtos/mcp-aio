@@ -911,6 +911,22 @@ export const lazyFr: LazyCopy = {
       caption: 'Le portail de consentement et le journal des reçus, tels que le serveur les exécute\u00A0; les règles derrière l’étape 02 sont listées à côté de cette figure dans les six règles.',
     },
   },
-
-
+  start: {
+    heading: {
+      eyebrow: 'Démarrer en 2 minutes',
+      title: 'Ajoutez le serveur, choisissez un profil, vérifiez tools/list',
+      sub: 'Un point MCP distant et un jeton avec la portée mcp:call. Copiez la configuration de votre hôte, gardez le jeton dans AENV_TOKEN et vérifiez le serveur avec tools/list.',
+    },
+    stepsTitle: 'Trois étapes',
+    steps: [
+      { title: 'Ajoutez le serveur', body: 'Créez un jeton aenv_ avec la portée mcp:call dans la console (Agents / Tokens ou POST /api/tokens). Utilisez https://mcp.zielu.uk/mcp?profile=gateway avec l’en-tête Authorization: Bearer ; les configurations ci-dessous lisent AENV_TOKEN dans l’environnement.' },
+      { title: 'Choisissez un profil ou la gateway', body: 'Par défaut, le profil gateway est dans l’URL (?profile=gateway), avec ses méta-outils en contexte. Remplacez le paramètre de requête par coding (40 outils) ou full lorsqu’une tâche demande davantage.' },
+      { title: 'Vérifiez tools/list', body: 'Après l’enregistrement de la configuration, l’hôte affiche mcp-aio et répond à tools/list. Une réponse gateway porte aussi X-MCP-Profile: gateway et X-MCP-Tool-Count avec le nombre d’outils du profil actif.' },
+    ],
+    hostsTitle: 'Configurations d’hôte à copier',
+    hostsNote: 'Chaque bloc n’utilise qu’une variable d’environnement : aucun jeton n’est stocké dans le fichier. Exportez AENV_TOKEN dans le shell qui lance l’hôte ; le jeton s’affiche une fois.',
+    copyAria: (host: string, file: string) => `Copier la configuration de ${host} (${file})`,
+    blockAria: (host: string, file: string) => `Configuration de ${host} pour ${file}`,
+    readmeLabel: 'Configurations d’hôte',
+  },
 }

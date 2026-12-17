@@ -909,6 +909,22 @@ export const lazyDe: LazyCopy = {
       caption: 'Zustimmungsgate und Beleg-Log, wie der Server sie ausführt; die Regeln hinter Schritt 02 stehen neben dieser Zeichnung in den sechs Regeln.',
     },
   },
-
-
+  start: {
+    heading: {
+      eyebrow: 'Start in 2 Minuten',
+      title: 'Server hinzufügen, Profil wählen, tools/list prüfen',
+      sub: 'Ein entfernter MCP-Endpunkt und ein Token mit dem Bereich mcp:call. Kopieren Sie die Konfiguration für Ihren Host, halten Sie das Token in AENV_TOKEN und prüfen Sie den Server mit tools/list.',
+    },
+    stepsTitle: 'Drei Schritte',
+    steps: [
+      { title: 'Server hinzufügen', body: 'Erstellen Sie ein aenv_-Token mit dem Bereich mcp:call in der Konsole (Agenten / Token oder POST /api/tokens). Verwenden Sie https://mcp.zielu.uk/mcp?profile=gateway mit dem Header Authorization: Bearer; die Konfigurationen unten lesen AENV_TOKEN aus der Umgebung.' },
+      { title: 'Profil oder Gateway wählen', body: 'Standard ist das Gateway-Profil in der URL (?profile=gateway) mit seinen Meta-Werkzeugen im Kontext. Ändern Sie den Abfrageparameter auf coding (40 Werkzeuge) oder full, wenn eine Aufgabe mehr braucht.' },
+      { title: 'tools/list prüfen', body: 'Nach dem Speichern der Konfiguration zeigt der Host mcp-aio und beantwortet tools/list. Eine Gateway-Antwort trägt außerdem X-MCP-Profile: gateway und X-MCP-Tool-Count mit der Zahl der Werkzeuge im aktiven Profil.' },
+    ],
+    hostsTitle: 'Host-Konfigurationen zum Kopieren',
+    hostsNote: 'Jeder Block nutzt nur eine Umgebungsvariable: Das Token steht nicht in der Datei. Exportieren Sie AENV_TOKEN in der Shell, die den Host startet; das Token wird einmal angezeigt.',
+    copyAria: (host: string, file: string) => `Konfiguration für ${host} kopieren (${file})`,
+    blockAria: (host: string, file: string) => `Konfiguration von ${host} für ${file}`,
+    readmeLabel: 'Host-Konfigurationen',
+  },
 }

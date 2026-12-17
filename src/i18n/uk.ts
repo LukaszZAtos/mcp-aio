@@ -62,6 +62,7 @@ export const uk: Copy = {
   },
   nav: {
     items: [
+      { id: 'start', label: 'Старт' },
       { id: 'savings', label: 'Чому це вигідно' },
       { id: 'tools', label: 'Каталог' },
       { id: 'security', label: 'Безпека' },

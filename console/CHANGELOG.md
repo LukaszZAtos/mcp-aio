@@ -5,6 +5,41 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Start in 2 minutes section with copyable host configs (R105)
+
+Added the lazy `#start` section in all six site languages (EN, PL, DE, ES, FR,
+UK) and a **Start** / **Inicio** / **Démarrer** / **Старт** link in the header
+navigation. The section shows three short steps — add the server with a token
+that has the `mcp:call` scope, choose the default `?profile=gateway` or switch
+to `coding` (40 tools) / `full`, and check `tools/list` with the documented
+`X-MCP-Profile` and `X-MCP-Tool-Count` headers — then three host cards with four
+copyable config blocks: Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`),
+VS Code (`.mcp.json`) and Codex (`~/.codex/config.toml`). The endpoint
+`https://mcp.zielu.uk/mcp?profile=gateway`, file paths, headers and environment
+variable names come from `console/docs/hosts/*.md`, `console/README.md` and
+`src/start-data.ts`; blocks use only `${AENV_TOKEN}` / `${env:AENV_TOKEN}` /
+`bearer_token_env_var = "AENV_TOKEN"` placeholders and contain no token or
+secret values.
+
+Every block has a keyboard-reachable **Copy/Copiuj/Kopieren/Copiar/Copier/
+Копіювати** button (`type="button"`) whose accessible name includes the host
+and file, and whose `aria-live="polite"` message reports the copied state in the
+active language. Each `<pre>` has `tabIndex={0}`, `role="region"`, a localized
+`aria-label` and `overflow-x: auto`; at 390 px both the blocks and the page have
+zero horizontal overflow. New copy keys live in `lazy-*.ts` (six languages) and
+the nav label in the six base catalogues. `console/tests/site-start-data.test.ts`
+checks the four blocks against `console/docs/hosts/*.md`, placeholder-only
+content, source attributes, the six language copies and a real JSDOM render with
+copy, `aria-live` and focus checks; it is part of the console `npm test` chain.
+`qa-r105.mjs` verifies all six languages at 1440 and 390 px: three steps, three
+host cards, four blocks, click and keyboard (Enter/Space/Tab) copy, 0 axe
+violations, 0 overflow, console errors 0, and 200 WebP responses for the eight
+lazy gallery screenshot URLs per language. Version stays 0.1.72; budgets and
+Lighthouse thresholds are unchanged. The unused `layouts.ts` tells strings were
+shortened slightly to keep the initial main JS under its 100 kB gzip limit after
+adding the new nav item (final: main JS 99.9 kB, EN page 111.8 kB; ES lazy
+gallery set 1797.6/1800 kB unchanged; gallery untouched, no new tile).
+
 ### Events capability notes updated for delivery log, replay and list_changed (R102)
 
 The `#learning` capability notes in all six site languages (EN, PL, DE, ES, FR,

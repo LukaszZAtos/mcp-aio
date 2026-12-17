@@ -917,4 +917,22 @@ export const lazyPl: LazyCopy = {
       caption: 'Brama zgody i dziennik pokwitowań, tak jak uruchamia je serwer; reguły za krokiem 02 są wymienione obok tego rysunku w sześciu regułach.',
     },
   },
+  start: {
+    heading: {
+      eyebrow: 'Zacznij w 2 minuty',
+      title: 'Dodaj serwer, wybierz profil, sprawdź tools/list',
+      sub: 'Jeden zdalny punkt MCP i token z zakresem mcp:call. Skopiuj konfigurację hosta, trzymaj token w AENV_TOKEN i sprawdź serwer przez tools/list.',
+    },
+    stepsTitle: 'Trzy kroki',
+    steps: [
+      { title: 'Dodaj serwer', body: 'Utwórz token aenv_ z zakresem mcp:call w konsoli (Agenci / Tokeny albo POST /api/tokens). Użyj https://mcp.zielu.uk/mcp?profile=gateway z nagłówkiem Authorization: Bearer; konfiguracje poniżej czytają AENV_TOKEN ze środowiska.' },
+      { title: 'Wybierz profil albo gateway', body: 'Domyślny jest profil gateway w adresie (?profile=gateway), z meta-narzędziami w kontekście. Zmień parametr zapytania na coding (40 narzędzi) albo full, gdy zadanie potrzebuje więcej.' },
+      { title: 'Sprawdź tools/list', body: 'Po zapisaniu konfiguracji host pokazuje mcp-aio i odpowiada na tools/list. Odpowiedź gateway niesie też X-MCP-Profile: gateway i X-MCP-Tool-Count z liczbą narzędzi aktywnego profilu.' },
+    ],
+    hostsTitle: 'Konfiguracje hostów do skopiowania',
+    hostsNote: 'Każdy blok używa tylko zmiennej środowiskowej: token nie jest zapisany w pliku. Wyeksportuj AENV_TOKEN w powłoce, która uruchamia hosta; token pokazuje się raz.',
+    copyAria: (host: string, file: string) => `Skopiuj konfigurację ${host} (${file})`,
+    blockAria: (host: string, file: string) => `Konfiguracja ${host} dla ${file}`,
+    readmeLabel: 'Konfiguracje hostów',
+  },
 }
