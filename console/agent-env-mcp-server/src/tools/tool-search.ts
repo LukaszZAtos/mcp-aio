@@ -1581,6 +1581,9 @@ const EXTRA_EXPANSIONS: Record<string, string[]> = {
   // R84: general feedback reporting, recurring schedules, typo and
   // multilingual action vocabulary used only for query matching.
   feedback: ['feedback', 'report', 'bug', 'issue', 'problem', 'suggestion'],
+  // R106: French retour/retours is feedback or a report, not an ordinary return.
+  retour: ['feedback', 'report'],
+  retours: ['feedback', 'report'],
   agian: ['again', 'retry', 'rerun', 'repeat'],
   evry: ['every', 'each', 'daily', 'schedule', 'scheduled', 'cron'],
   rihgt: ['right', 'time', 'now'],
@@ -2176,6 +2179,8 @@ function parseQuery(query: string): {
   asksFeedback: boolean
   asksFeedbackRead: boolean
   asksCapability: boolean
+  asksProtocolSurface: boolean
+  asksEventWebhookSurface: boolean
   recurringSchedule: boolean
   targetsFailedTests: boolean
 } {
@@ -2365,6 +2370,13 @@ function parseQuery(query: string): {
     (intents.has('read') || intents.has('list') || intents.has('get')) &&
     !intents.has('send') &&
     !feedbackSubmitCue
+  // R106: server discovery, Server Card, AI Catalog, MCP event surfaces and
+  // event webhook subscription/delivery/replay requests have no catalog tool.
+  // They are protocol endpoints or console surfaces, not ordinary tasks.
+  const asksProtocolSurface = PROTOCOL_SURFACE_PATTERNS.some((pattern) => pattern.test(rawNormalized))
+  const asksEventWebhookSurface =
+    EVENT_WEBHOOK_TERM_PATTERN.test(rawNormalized) &&
+    EVENT_WEBHOOK_SURFACE_PATTERN.test(rawNormalized)
   if (asksFeedback && !primary) {
     intents.add('list')
     primary = 'list'
@@ -2393,6 +2405,8 @@ function parseQuery(query: string): {
     asksFeedback,
     asksFeedbackRead,
     asksCapability,
+    asksProtocolSurface,
+    asksEventWebhookSurface,
     recurringSchedule,
     targetsFailedTests,
   }
@@ -2712,7 +2726,54 @@ const CAPABILITY_QUESTION_PATTERNS = [
   /\bque peut faire (?:ce )?(?:serveur mcp|serveur)\b/,
   /(?:^| )(?:які (?:можливості|функції)|що (?:вміє|може робити)) (?:це[ий] )?(?:mcp[ -])?сервер/,
 ]
-// i18n-data-end
+// R106: explicit MCP protocol-surface documents and event surfaces. Generic
+// "MCP server" wording (capability questions, bridge servers) is not matched;
+// only the surface names themselves and the event type/stream/delivery wording.
+// i18n-data: protocol-surface nouns used only for no-tool detection.
+const PROTOCOL_SURFACE_PATTERNS = [
+  /\bserver[ -]?card\b/,
+  /\bserverkarte\b/,
+  /\bkart[a-z]*\s+serwera\b/,
+  /\btarjeta\s+del\s+servidor\b/,
+  /\bcarte\s+du\s+serveur\b/,
+  /картк[а-яіїєґ]*\s+(?:mcp[ -]*)?сервер[а-яіїєґ]*/u,
+  /\b(?:ai|ki)[ -]?catalog\b/,
+  /\bkatalog\s+(?:ai|ki)\b/,
+  /\b(?:catalogo|catalogue)\s+(?:ai|ki|ia)\b/,
+  /каталог\s+(?:ai|ші)/u,
+  /\bserver\s*\/\s*discover\b/,
+  /\bserver[ -]+discover\b/,
+  /\bodkrywania\s+serwera\b/,
+  /\b(?:decouverte|descubrimiento|erkennung)\s+(?:du\s+|del\s+|des\s+)?(?:serveur|servidor|servers?)\b/,
+  /(?:відкриття|виявлення)\s+(?:mcp[ -]*)?сервер[а-яіїєґ]*/u,
+  /\bevent\s+types?\b/,
+  /\btypes?\s+(?:of\s+)?events?\b/,
+  /\b(?:delivery\s+modes?|zustellmodi|modes?\s+de\s+livraison|modos?\s+de\s+entrega|tryby\s+dostawy)\b/,
+  /\bevent[ -]?stream\b/,
+  /\b(?:ereignis[ -]?stream|fluss\s+der\s+ereignisse)\b/,
+  /\bstream\s+(?:of\s+)?events?\b/,
+  /\b(?:flux|flujo|strumien)\s+(?:d['’]?|de\s+|des\s+)?(?:evenements?|eventos?|zdarzen)\b/,
+  /(?:потік|стрім)\s+(?:mcp[ -]*)?подій/u,
+]
+// R106: event webhook subscriptions, delivery logs and replay are MCP event
+// surfaces; automation webhook CRUD requests do not use these words.
+// i18n-data: webhook-surface nouns used only for no-tool detection.
+const EVENT_WEBHOOK_TERM_PATTERN = /webhook[а-яіїєґa-z]*|вебхук[а-яіїєґ]*/u
+const EVENT_WEBHOOK_SURFACE_PATTERN = new RegExp(
+  [
+    '(?:un)?subscrib[a-z]*|subscriptions?',
+    'subskrypc[a-z]*|zasubskrybuj[a-z]*|wypisz sie',
+    'abonn[a-z]*|abonnement[a-z]*',
+    'suscrib[a-z]*|suscripcion[a-z]*|suscripciones',
+    'підпис[а-яіїєґ]*|підписа[а-яіїєґ]*',
+    'deliver(?:y|ies)|replay[s]?|replayed',
+    'livraison[s]?|rejou[a-z]*',
+    'zustellung[a-z]*|lieferung[a-z]*|wiedergabe',
+    'entrega[s]?|reproduci[a-z]*|repetir|reenviar',
+    'dostaw[a-z]*|dostarczen[a-z]*|odtworz[a-z]*',
+    'доставк[а-яіїєґ]*|доставок|відтвор[а-яіїєґ]*|повтор[а-яіїєґ]*',
+  ].join('|'),
+)
 // i18n-data-end
 const READ_ONLY_DESCRIPTION = /Side effects:\s*read-only/i
 
@@ -3114,9 +3175,13 @@ export function searchToolCatalog(
     ),
   )
   if (hasWeatherConcept && !hasToolOperation && !hasWeatherTool) return emptyResult(options.query)
-  // R91: on this catalog feedback reports are read only through the console API,
-  // not through submit_feedback; a read/list question about feedback has no tool.
+  // R91/R106: on this catalog feedback reports and statistics are read only
+  // through the console API, not through submit_feedback; a read/list question
+  // about feedback (including French retour/retours) has no tool.
   if (query.asksFeedbackRead) return emptyResult(options.query)
+  // R106: the server's own discovery/card/catalog and event surfaces, plus
+  // event webhook subscriptions/deliveries/replay, are not catalog tasks.
+  if (query.asksProtocolSurface || query.asksEventWebhookSurface) return emptyResult(options.query)
 
   // R13: rank with the same capability categories and keywords as capability_lookup.
   const capabilityBoost = new Map<string, number>()

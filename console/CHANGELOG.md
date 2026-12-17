@@ -5,6 +5,47 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### R106 collision probes for feedback reads, events/webhooks and discovery surfaces
+
+Added 24 frozen collision probes in `console/scripts/agent-ux-r106-probes.json`
+(4 each in EN, PL, DE, ES, FR and UK; SHA-256
+`56d6f14e2f91dc9bfddf0f803da42822fba371ac48dd41ff984d3e6a27b7ba5a`, sidecar
+`.sha256`, runner `agent-ux-r106-probes.mts`), written with a new method and
+frozen before the first run; 10 probes carry a realistic typo or missing
+diacritics. The probes expect no tool and cover: 12 feedback report/statistics
+reads vs `submit_feedback` and audit/report tools (R90/R95/R99), 6 event,
+event-stream, webhook subscription/delivery/replay/unsubscribe requests vs
+ordinary tools (R89/R92/R94/R97), and 6 server discovery, Server Card and AI
+Catalog document requests vs tools (R82/R93). Not in `controlSets`, not used to
+tune control1–control12 and not gating CI.
+
+Blind first run: top-1 0.542 (13/24), top-3 0.542, MRR 0.542, no-tool 13/24,
+11 misses. By language (top-1): EN 0.500, PL 0.750, DE 0.500, ES 0.500, FR
+0.250, UK 0.750. Three miss classes: French feedback statistics (`retours`)
+was absent from feedback vocabulary, so the feedback read guard missed it;
+Server Card/AI Catalog/`server/discover`/event types/delivery modes/event
+stream queries pulled `mcp_bridge_*`/`mcp_apps_*` tools through the generic
+MCP token; and event webhook subscription/delivery/replay queries pulled
+automation `webhook_*` CRUD tools. General fixes only (no query id, exact
+query or tool name): `retour`/`retours` joined the feedback vocabulary and the
+feedback read guard now covers those reads; a protocol-surface no-tool guard
+matches explicit Server Card, AI Catalog, server discovery, event type/delivery
+mode and event stream wording in six languages; an event-webhook no-tool guard
+matches subscription/unsubscription and delivery/replay wording with webhook in
+six languages. Generic capability/bridge questions and ordinary automation
+webhook CRUD requests stay unguarded.
+
+After-fix probe rerun: top-1 1.000 (24/24), top-3 1.000, MRR 1.000, no-tool
+24/24, 0 misses. No regression: control1–control3 0.950/0.988/0.967,
+0.917/1.000/0.953, 0.975/1.000/0.983; control4–control12 all 1.000/1.000/1.000
+(no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10, 12/12); combined 755
+queries 0.987/0.999/0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965,
+x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark
+x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 28/28,
+R80 24/24, R88 24/24, R91 24/24. Version stays 0.1.72; no tool added
+(378 tools in 52 groups). Reports in `docs/proof-agent-ux/r106-probes.{md,json}`
+and docs in `console/docs/agent-ux.md`; fresh `dependency-scan.md` included.
+
 ### Start in 2 minutes section with copyable host configs (R105)
 
 Added the lazy `#start` section in all six site languages (EN, PL, DE, ES, FR,

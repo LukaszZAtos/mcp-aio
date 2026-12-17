@@ -1,0 +1,558 @@
+{
+  "version": 1,
+  "role": "probe",
+  "source": "scripts/agent-ux-r106-probes.json",
+  "sha256": "56d6f14e2f91dc9bfddf0f803da42822fba371ac48dd41ff984d3e6a27b7ba5a",
+  "note": "R106 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language). They cover intent collisions between fresh non-tool surfaces and catalog tools: (a) showing or reading agent feedback reports and feedback statistics vs submit_feedback/audit tools (R90/R95/R99); (b) MCP events, event streams, webhook subscriptions, deliveries and replay vs ordinary tools such as automation webhook tools (R89/R92/R94/R97); (c) server discovery, Server Card and AI Catalog documents vs catalog tools (R82/R93). Some probes use realistic typos or missing diacritics. None of these surfaces has a catalog tool, so every probe expects no tool. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "firstRun": {
+    "total": 24,
+    "top1": 0.5417,
+    "top3": 0.5417,
+    "mrr": 0.5417,
+    "noToolTotal": 24,
+    "noToolCorrect": 13,
+    "avgSearchTokens": 180,
+    "maxSearchTokens": 254,
+    "misses": [
+      {
+        "id": "r106-03",
+        "lang": "en",
+        "kind": "events_list_no_tool",
+        "query": "show the MCP event types and delivery modes supported by the server",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_status",
+          "mcp_bridge_add"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-04",
+        "lang": "en",
+        "kind": "server_card_no_tool",
+        "query": "show the MCP server card for this server",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_status",
+          "mcp_bridge_add"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-08",
+        "lang": "pl",
+        "kind": "server_discover_no_tool",
+        "query": "pokaz dokument odkrywania serwera MCP server/discover",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_status",
+          "mcp_bridge_add"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-11",
+        "lang": "de",
+        "kind": "event_stream_no_tool",
+        "query": "abonniere den ereignis-stream des mcp-servers",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_add",
+          "mcp_apps_status",
+          "mcp_bridge_list"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-12",
+        "lang": "de",
+        "kind": "ai_catalog_no_tool",
+        "query": "zeig den ai-catalog des mcp-servers",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_bridge_sync",
+          "mcp_bridge_call"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-15",
+        "lang": "es",
+        "kind": "webhook_subscriptions_no_tool",
+        "query": "muestra las suscripciones de webhook del servidor",
+        "rank": null,
+        "predicted": [
+          "webhook_list",
+          "webhook_create",
+          "webhook_delete"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-16",
+        "lang": "es",
+        "kind": "server_card_no_tool",
+        "query": "muestra la tarjeta del servidor mcp server card",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_bridge_call",
+          "mcp_bridge_sync"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-18",
+        "lang": "fr",
+        "kind": "feedback_stats_no_tool",
+        "query": "affiche les statistiques des retours par type et outil",
+        "rank": null,
+        "predicted": [
+          "usage_report",
+          "usage_learning_report",
+          "browser_click"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-19",
+        "lang": "fr",
+        "kind": "webhook_deliveries_replay_no_tool",
+        "query": "affiche le journal des livraisons webhook et rejoue la derniere",
+        "rank": null,
+        "predicted": [
+          "webhook_list",
+          "webhook_create",
+          "webhook_delete"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-20",
+        "lang": "fr",
+        "kind": "server_discover_no_tool",
+        "query": "affiche la carte du serveur MCP et ses capacites de decouverte",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_status",
+          "mcp_bridge_add"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      },
+      {
+        "id": "r106-24",
+        "lang": "uk",
+        "kind": "ai_catalog_no_tool",
+        "query": "покажи каталог AI та картку MCP-сервера",
+        "rank": null,
+        "predicted": [
+          "mcp_bridge_list",
+          "mcp_apps_budget",
+          "mcp_apps_diff"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      }
+    ],
+    "byKind": {
+      "feedback_reports_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_stats_no_tool": {
+        "total": 6,
+        "top1": 0.8333,
+        "top3": 0.8333,
+        "mrr": 0.8333
+      },
+      "events_list_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "server_card_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_subscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_discover_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "event_stream_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "ai_catalog_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_subscriptions_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_deliveries_replay_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_unsubscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "pl": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 0.75,
+        "mrr": 0.75
+      },
+      "de": {
+        "total": 4,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "es": {
+        "total": 4,
+        "top1": 0.5,
+        "top3": 0.5,
+        "mrr": 0.5
+      },
+      "fr": {
+        "total": 4,
+        "top1": 0.25,
+        "top3": 0.25,
+        "mrr": 0.25
+      },
+      "uk": {
+        "total": 4,
+        "top1": 0.75,
+        "top3": 0.75,
+        "mrr": 0.75
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 0.5417,
+        "top3": 0.5417,
+        "mrr": 0.5417
+      },
+      "r106": {
+        "total": 24,
+        "top1": 0.5417,
+        "top3": 0.5417,
+        "mrr": 0.5417
+      },
+      "feedback_reports_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_stats_no_tool": {
+        "total": 6,
+        "top1": 0.8333,
+        "top3": 0.8333,
+        "mrr": 0.8333
+      },
+      "events_list_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "server_card_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_subscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_discover_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "event_stream_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "ai_catalog_no_tool": {
+        "total": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_subscriptions_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_deliveries_replay_no_tool": {
+        "total": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0
+      },
+      "webhook_unsubscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  },
+  "metrics": {
+    "total": 24,
+    "top1": 1,
+    "top3": 1,
+    "mrr": 1,
+    "noToolTotal": 24,
+    "noToolCorrect": 24,
+    "avgSearchTokens": 129,
+    "maxSearchTokens": 146,
+    "misses": [],
+    "byKind": {
+      "feedback_reports_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_stats_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "events_list_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_card_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_subscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_discover_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "event_stream_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "ai_catalog_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_subscriptions_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_deliveries_replay_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_unsubscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "pl": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "de": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "es": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "fr": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "uk": {
+        "total": 4,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "byTag": {
+      "probe": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "r106": {
+        "total": 24,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_reports_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "feedback_stats_no_tool": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "events_list_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_card_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_subscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "server_discover_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "event_stream_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "ai_catalog_no_tool": {
+        "total": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_subscriptions_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_deliveries_replay_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "webhook_unsubscribe_no_tool": {
+        "total": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      }
+    },
+    "tricky": []
+  }
+}

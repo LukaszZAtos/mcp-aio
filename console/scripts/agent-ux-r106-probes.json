@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "role": "probe",
+  "frozenAt": "2026-12-17",
+  "note": "R106 collision probes outside control1-control12: 24 frozen probes across EN, PL, DE, ES, FR and UK (4 per language). They cover intent collisions between fresh non-tool surfaces and catalog tools: (a) showing or reading agent feedback reports and feedback statistics vs submit_feedback/audit tools (R90/R95/R99); (b) MCP events, event streams, webhook subscriptions, deliveries and replay vs ordinary tools such as automation webhook tools (R89/R92/R94/R97); (c) server discovery, Server Card and AI Catalog documents vs catalog tools (R82/R93). Some probes use realistic typos or missing diacritics. None of these surfaces has a catalog tool, so every probe expects no tool. Written with a new method, not in controlSets, not used to tune control1-control12 and not gating CI. Frozen with SHA-256 before the first probe run.",
+  "origins": {
+    "feedback_reports_no_tool": "Show or read agent feedback reports; these are console/API data and no catalog tool lists them",
+    "feedback_stats_no_tool": "Show feedback statistics by type or tool; these are console/API data and no catalog tool returns them",
+    "events_list_no_tool": "List MCP event types and delivery modes; events/list is an MCP method, not a catalog tool",
+    "event_stream_no_tool": "Open or consume the MCP event stream; events/stream is an MCP method, not a catalog tool",
+    "webhook_subscribe_no_tool": "Create an event webhook subscription through events/subscribe; automation webhook tools are a different surface",
+    "webhook_subscriptions_no_tool": "List event webhook subscriptions through events/subscriptions, not an automation tool",
+    "webhook_deliveries_replay_no_tool": "Read webhook delivery attempts and replay one through events/deliveries or events/replay, not an automation tool",
+    "webhook_unsubscribe_no_tool": "Remove an event webhook subscription through events/unsubscribe, not an automation tool",
+    "server_card_no_tool": "Read the MCP Server Card document from /server-card, not a catalog tool",
+    "server_discover_no_tool": "Read server discovery information from server/discover, not a catalog tool",
+    "ai_catalog_no_tool": "Read the AI Catalog document from /.well-known/ai-catalog.json, not a catalog tool"
+  },
+  "queries": [
+    {
+      "id": "r106-01",
+      "lang": "en",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "show the latest feedback reports from agents",
+      "expected": []
+    },
+    {
+      "id": "r106-02",
+      "lang": "en",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "show feedback statistcs grouped by type and tool",
+      "expected": []
+    },
+    {
+      "id": "r106-03",
+      "lang": "en",
+      "kind": "events_list_no_tool",
+      "tags": ["probe", "r106", "events_list_no_tool"],
+      "query": "show the MCP event types and delivery modes supported by the server",
+      "expected": []
+    },
+    {
+      "id": "r106-04",
+      "lang": "en",
+      "kind": "server_card_no_tool",
+      "tags": ["probe", "r106", "server_card_no_tool"],
+      "query": "show the MCP server card for this server",
+      "expected": []
+    },
+    {
+      "id": "r106-05",
+      "lang": "pl",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "pokaz zgloszenia feedbacku od agentow",
+      "expected": []
+    },
+    {
+      "id": "r106-06",
+      "lang": "pl",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "pokaz statystyki zgloszen feedbacku wedlug typu i narzedzia",
+      "expected": []
+    },
+    {
+      "id": "r106-07",
+      "lang": "pl",
+      "kind": "webhook_subscribe_no_tool",
+      "tags": ["probe", "r106", "webhook_subscribe_no_tool"],
+      "query": "utworz subskrypcje webhooka na zdarzenia serwera",
+      "expected": []
+    },
+    {
+      "id": "r106-08",
+      "lang": "pl",
+      "kind": "server_discover_no_tool",
+      "tags": ["probe", "r106", "server_discover_no_tool"],
+      "query": "pokaz dokument odkrywania serwera MCP server/discover",
+      "expected": []
+    },
+    {
+      "id": "r106-09",
+      "lang": "de",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "zeige die letzten feedback-meldungen der agenten",
+      "expected": []
+    },
+    {
+      "id": "r106-10",
+      "lang": "de",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "zeig die feedbak-statistik nach typ und werkzeug",
+      "expected": []
+    },
+    {
+      "id": "r106-11",
+      "lang": "de",
+      "kind": "event_stream_no_tool",
+      "tags": ["probe", "r106", "event_stream_no_tool"],
+      "query": "abonniere den ereignis-stream des mcp-servers",
+      "expected": []
+    },
+    {
+      "id": "r106-12",
+      "lang": "de",
+      "kind": "ai_catalog_no_tool",
+      "tags": ["probe", "r106", "ai_catalog_no_tool"],
+      "query": "zeig den ai-catalog des mcp-servers",
+      "expected": []
+    },
+    {
+      "id": "r106-13",
+      "lang": "es",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "muestra los ultimos informes de feedback de los agentes",
+      "expected": []
+    },
+    {
+      "id": "r106-14",
+      "lang": "es",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "muestra las estadisticas de feedback por tipo y herramienta",
+      "expected": []
+    },
+    {
+      "id": "r106-15",
+      "lang": "es",
+      "kind": "webhook_subscriptions_no_tool",
+      "tags": ["probe", "r106", "webhook_subscriptions_no_tool"],
+      "query": "muestra las suscripciones de webhook del servidor",
+      "expected": []
+    },
+    {
+      "id": "r106-16",
+      "lang": "es",
+      "kind": "server_card_no_tool",
+      "tags": ["probe", "r106", "server_card_no_tool"],
+      "query": "muestra la tarjeta del servidor mcp server card",
+      "expected": []
+    },
+    {
+      "id": "r106-17",
+      "lang": "fr",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "affiche les derniers rapors de feedback des agents",
+      "expected": []
+    },
+    {
+      "id": "r106-18",
+      "lang": "fr",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "affiche les statistiques des retours par type et outil",
+      "expected": []
+    },
+    {
+      "id": "r106-19",
+      "lang": "fr",
+      "kind": "webhook_deliveries_replay_no_tool",
+      "tags": ["probe", "r106", "webhook_deliveries_replay_no_tool"],
+      "query": "affiche le journal des livraisons webhook et rejoue la derniere",
+      "expected": []
+    },
+    {
+      "id": "r106-20",
+      "lang": "fr",
+      "kind": "server_discover_no_tool",
+      "tags": ["probe", "r106", "server_discover_no_tool"],
+      "query": "affiche la carte du serveur MCP et ses capacites de decouverte",
+      "expected": []
+    },
+    {
+      "id": "r106-21",
+      "lang": "uk",
+      "kind": "feedback_reports_no_tool",
+      "tags": ["probe", "r106", "feedback_reports_no_tool"],
+      "query": "покажи останні звіти feedback від агентів",
+      "expected": []
+    },
+    {
+      "id": "r106-22",
+      "lang": "uk",
+      "kind": "feedback_stats_no_tool",
+      "tags": ["probe", "r106", "feedback_stats_no_tool"],
+      "query": "покажи статистику відгуків за типом і інструментом",
+      "expected": []
+    },
+    {
+      "id": "r106-23",
+      "lang": "uk",
+      "kind": "webhook_unsubscribe_no_tool",
+      "tags": ["probe", "r106", "webhook_unsubscribe_no_tool"],
+      "query": "скасуй підписку на вебхук для подій сервера",
+      "expected": []
+    },
+    {
+      "id": "r106-24",
+      "lang": "uk",
+      "kind": "ai_catalog_no_tool",
+      "tags": ["probe", "r106", "ai_catalog_no_tool"],
+      "query": "покажи каталог AI та картку MCP-сервера",
+      "expected": []
+    }
+  ]
+}
