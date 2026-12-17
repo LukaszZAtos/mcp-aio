@@ -2,6 +2,7 @@ import { Check, Lock } from '../components/icons'
 
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../approvals-data'
 import { Container } from '../components/Container'
+import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../transport-data'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
 import { REPO } from '../content'
@@ -26,6 +27,7 @@ export function Control() {
   const coordination = lazy.coordination
   const security = lazy.security
   const approvals = security.approvals
+  const transport = security.transport
   const control = lazy.control
   return (
     <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="control-title">
@@ -298,6 +300,94 @@ export function Control() {
               <span aria-hidden>·</span>
               <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.oobSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
                 {APPROVAL_FACTS.docs.oobSource}
+              </a>
+            </p>
+          </article>
+        </div>
+
+        <div className="col-span-12 mt-6 min-w-0" data-transport-security>
+          <article aria-labelledby="transport-security-title" className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 id="transport-security-title" className="min-w-0 break-words t-body font-semibold text-fg">
+                {transport.title}
+              </h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{transport.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{transport.body}</p>
+
+            <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{transport.hostTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{transport.hostBody}</p>
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{transport.bodyTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{transport.bodyBody}</p>
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{transport.dpopTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{transport.dpopBody}</p>
+                <ul className="mt-3 grid gap-2.5">
+                  {transport.dpopPoints.map((item) => (
+                    <li key={item} className="flex min-w-0 gap-2.5 t-body-sm leading-[1.5] text-muted">
+                      <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                      <span className="min-w-0 break-words">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="min-w-0">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{transport.errorsTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{transport.errorsNote}</p>
+                <ul className="mt-3 grid border-t border-line">
+                  {TRANSPORT_ERRORS.map((row) => (
+                    <li key={row.id} data-transport-error={row.id} className="min-w-0 border-b border-line py-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <code data-transport-error-code className="break-all font-mono text-[12px] leading-[1.45] text-soft">
+                          {row.code}
+                        </code>
+                        <span data-transport-error-status className="font-mono text-[12px] text-brand-text">
+                          {row.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{transport.errorNotes[row.id]}</p>
+                    </li>
+                  ))}
+                </ul>
+
+                <h4 className="mt-5 t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{transport.envTitle}</h4>
+                <ul className="mt-3 grid border-t border-line">
+                  {DPOP_ENV.map((row) => (
+                    <li key={row.id} data-transport-env={row.id} className="min-w-0 border-b border-line py-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <code data-transport-env-name className="break-all font-mono text-[12px] leading-[1.45] text-soft">
+                          {row.name}
+                        </code>
+                        <span data-transport-env-default className="font-mono text-[12px] text-brand-text">
+                          {row.default}
+                        </span>
+                      </div>
+                      <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{transport.envNotes[row.id]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {TRANSPORT_FACTS.docs.runbook}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {TRANSPORT_FACTS.docs.hosts}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.dpopSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {TRANSPORT_FACTS.docs.dpopSource}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.serverSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {TRANSPORT_FACTS.docs.serverSource}
               </a>
             </p>
           </article>

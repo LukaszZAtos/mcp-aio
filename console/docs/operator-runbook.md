@@ -3432,6 +3432,7 @@ limit 10 000 wpisów (najstarsze są usuwane). Restart procesu zeruje liczniki.
   false`, `approvable: false`, `retryAfterMs` i `retryAfterSeconds`. Ta sama
   koperta jest w `structuredContent` i w `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]`;
   tekst wyniku ma `code: "RATE_LIMITED"`.
+- Benchmark `scripts/bench-server.mts` (bramki `Server speed and memory` i `Server startup and memory gate`) wyłącza limiter przez `AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED=0`, bo wykonuje ponad 900 wywołań `memory_list` jednym tokenem w kilka sekund.
 - Odmowa nie zużywa żetonu z koszyka, nie uruchamia handlera i nie tworzy
   pokwitowania płatnego wywołania. Komunikat nie zawiera surowego tokenu ani
   listy dozwolonych wartości.

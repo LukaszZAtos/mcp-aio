@@ -283,6 +283,10 @@ async function startServer(home: string, port: number): Promise<ServerHandle> {
       AGENT_ENV_UI_TOKEN: TOKEN,
       AGENT_ENV_OTEL: '',
       AGENT_ENV_OTEL_ENDPOINT: '',
+      // The benchmark sends over 900 memory_list calls in seconds with one
+      // token. Turn the tools/call rate limiter off so it measures latency and
+      // memory instead of RATE_LIMITED refusals.
+      AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })

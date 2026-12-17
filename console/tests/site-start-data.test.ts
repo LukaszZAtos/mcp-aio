@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../../src/approvals-data.ts'
 import { OAUTH_CIMD_ENV, OAUTH_DCR_ENV, OAUTH_ENV, OAUTH_FACTS } from '../../src/oauth-data.ts'
 import { START_ENDPOINT, START_HOSTS } from '../../src/start-data.ts'
+import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../../src/transport-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -74,6 +75,29 @@ const APPROVAL_TITLES: Record<string, string> = {
   fr: 'Refus lisibles et approbation hors bande',
   uk: 'Зрозумілі відмови й затвердження поза смугою',
 }
+const TRANSPORT_TITLES: Record<string, string> = {
+  en: 'Connection hardening and token binding',
+  pl: 'Twardnienie połączenia i wiązanie tokenów',
+  de: 'Verbindungshärtung und Token-Bindung',
+  es: 'Endurecimiento de la conexión y vinculación de tokens',
+  fr: 'Durcissement de la connexion et liaison des jetons',
+  uk: 'Зміцнення з’єднання та прив’язка токенів',
+}
+const DPOP_ENV_EXPECTED: Array<[string, string]> = [
+  ['AGENT_ENV_OAUTH_DPOP_ENABLED', '0'],
+  ['AGENT_ENV_OAUTH_DPOP_REQUIRED', '0'],
+  ['AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS', '300'],
+  ['AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS', '30'],
+  ['AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS', '300'],
+  ['AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES', '4096'],
+]
+const TRANSPORT_ERROR_EXPECTED: Array<[string, string, string]> = [
+  ['hostRequired', '421', 'HOST_REQUIRED'],
+  ['hostNotAllowed', '421', 'HOST_NOT_ALLOWED'],
+  ['unsupportedMediaType', '415', 'UNSUPPORTED_MEDIA_TYPE'],
+  ['invalidDpopProof', '400 / 401', 'invalid_dpop_proof'],
+  ['invalidToken', '401', 'invalid_token'],
+]
 const APPROVAL_DENIAL_KEYS = [
   'authTokenMissing',
   'authTokenInvalid',
@@ -394,16 +418,85 @@ async function main(): Promise<void> {
     'overflow-auto',
     'whitespace-pre-wrap',
     'break-words',
+    'data-transport-security',
+    'TRANSPORT_ERRORS.map',
+    'DPOP_ENV.map',
+    'transport.errorNotes[row.id]',
+    'transport.envNotes[row.id]',
+    'TRANSPORT_FACTS.docs.dpopSource',
+    'TRANSPORT_FACTS.docs.serverSource',
   ]) {
     assert.ok(control.includes(marker), `Control.tsx has ${marker}`)
   }
   const startSection = await readFile(join(root, 'src', 'sections', 'Start.tsx'), 'utf8')
   const learningSection = await readFile(join(root, 'src', 'sections', 'Learning.tsx'), 'utf8')
   assert.ok(!startSection.includes('data-auth-denials'), 'Start.tsx does not duplicate the R114 card')
+  assert.ok(!startSection.includes('data-transport-security'), 'Start.tsx does not duplicate the R129 card')
   assert.ok(!learningSection.includes('data-auth-denials'), 'Learning.tsx does not duplicate the R114 card')
+  assert.ok(!learningSection.includes('data-transport-security'), 'Learning.tsx does not duplicate the R129 card')
   const approvalsData = await readFile(join(root, 'src', 'approvals-data.ts'), 'utf8')
   for (const marker of ['AUTHORIZATION_DENIALS', 'APPROVAL_ENV', 'APPROVAL_FACTS', 'oob_...', 'apr_...', '--consent list --all', 'GET /api/consents/oob']) {
     assert.ok(approvalsData.includes(marker), `approvals-data.ts has ${marker}`)
+  }
+
+  // R129 transport hardening and DPoP facts come from the docs and server source.
+  const r129 = {
+    runbook: await readFile(join(root, 'console', 'docs', 'operator-runbook.md'), 'utf8'),
+    hosts: await readFile(join(root, 'console', 'docs', 'hosts', 'README.md'), 'utf8'),
+    readme: await readFile(join(root, 'console', 'README.md'), 'utf8'),
+    changelog: await readFile(join(root, 'console', 'CHANGELOG.md'), 'utf8'),
+    dpopSource: await readFile(join(root, 'console', 'src', 'server', 'oauth-dpop.ts'), 'utf8'),
+    oauth: await readFile(join(root, 'console', 'src', 'server', 'oauth.ts'), 'utf8'),
+    server: await readFile(join(root, 'console', 'server.ts'), 'utf8'),
+    data: await readFile(join(root, 'src', 'transport-data.ts'), 'utf8'),
+  }
+  assert.equal(TRANSPORT_FACTS.allowedHostsEnv, 'AGENT_ENV_HTTP_ALLOWED_HOSTS')
+  assert.equal(TRANSPORT_FACTS.hostStatus, 421)
+  assert.equal(TRANSPORT_FACTS.mediaTypeStatus, 415)
+  assert.equal(TRANSPORT_FACTS.dpopTokenErrorStatus, 400)
+  assert.equal(TRANSPORT_FACTS.dpopResourceErrorStatus, 401)
+  assert.deepEqual([...TRANSPORT_FACTS.dpopAlgorithms], ['ES256', 'RS256', 'PS256', 'EdDSA'])
+  assert.equal(TRANSPORT_FACTS.dpopProofType, 'dpop+jwt')
+  assert.equal(TRANSPORT_FACTS.dpopReplayCategory, 'dpopReplay')
+  assert.equal(TRANSPORT_FACTS.dpopReplayCap, 2000)
+  assert.equal(TRANSPORT_FACTS.dpopAuditEvent, 'oauth_dpop')
+  assert.equal(TRANSPORT_FACTS.jktHashLength, 16)
+  assert.deepEqual(DPOP_ENV.map((row) => [row.name, row.default]), DPOP_ENV_EXPECTED, 'DPoP env rows match the docs')
+  assert.deepEqual(DPOP_ENV.map((row) => row.id), ['enabled', 'required', 'proofMaxAge', 'clockSkew', 'jtiTtl', 'maxJwkBytes'])
+  assert.deepEqual(TRANSPORT_ERRORS.map((row) => [row.id, row.status, row.code]), TRANSPORT_ERROR_EXPECTED, 'transport error rows match the docs')
+  for (const [name, value] of DPOP_ENV_EXPECTED) {
+    assert.ok(r129.runbook.includes(`| \`${name}\` | \`${value}\` |`), `runbook DPoP table has ${name}=${value}`)
+    assert.ok(r129.hosts.includes(`| \`${name}\` | \`${value}\` |`), `hosts README table has ${name}=${value}`)
+    const readmeRow = r129.readme.split('\n').find((line) => line.startsWith(`| \`${name}\` |`))
+    assert.ok(readmeRow?.endsWith(`| \`${value}\` |`), `console README table has ${name}=${value}`)
+    assert.ok(r129.dpopSource.includes(name), `oauth-dpop.ts reads ${name}`)
+  }
+  assert.ok(r129.runbook.includes('`AGENT_ENV_HTTP_ALLOWED_HOSTS`') && r129.server.includes('AGENT_ENV_HTTP_ALLOWED_HOSTS'), 'runbook and server name the allowed hosts variable')
+  assert.ok(r129.runbook.includes('X-Forwarded-Host') && r129.runbook.includes('nie rozszerza listy'), 'runbook says X-Forwarded-Host does not extend the allowlist')
+  assert.ok(r129.runbook.includes('HOST_REQUIRED') && r129.server.includes("'HOST_REQUIRED'"), 'server emits HOST_REQUIRED')
+  assert.ok(r129.runbook.includes('HOST_NOT_ALLOWED') && r129.server.includes("'HOST_NOT_ALLOWED'"), 'server emits HOST_NOT_ALLOWED')
+  assert.ok(r129.runbook.includes('UNSUPPORTED_MEDIA_TYPE') && r129.server.includes("'UNSUPPORTED_MEDIA_TYPE'"), 'server emits UNSUPPORTED_MEDIA_TYPE')
+  assert.ok(r129.runbook.includes('invalid_dpop_proof') && r129.oauth.includes("'invalid_dpop_proof'"), 'oauth emits invalid_dpop_proof')
+  assert.ok(r129.runbook.includes('invalid_token') && r129.oauth.includes("'invalid_token'") && r129.server.includes('invalid_token'), 'oauth and server emit invalid_token')
+  assert.ok(r129.runbook.includes('WWW-Authenticate: DPoP') || r129.runbook.includes('WWW-Authenticate` z DPoP'), 'runbook documents the DPoP challenge')
+  assert.ok(r129.runbook.includes('cnf.jkt') && r129.runbook.includes('token_type: "DPoP"'), 'runbook documents cnf.jkt and token_type DPoP')
+  assert.ok(r129.runbook.includes('dpopReplay') && r129.oauth.includes('dpopReplay') && r129.oauth.includes('MAX_DPOP_REPLAY = 2_000'), 'oauth keeps a capped dpopReplay store')
+  assert.ok(r129.dpopSource.includes("DPOP_SIGNING_ALGORITHMS = ['ES256', 'RS256', 'PS256', 'EdDSA']"), 'oauth-dpop.ts limits the algorithms')
+  assert.ok(r129.dpopSource.includes('AGENT_ENV_OAUTH_DPOP_ENABLED') && r129.dpopSource.includes('envFlag'), 'DPoP is behind a flag')
+  assert.ok(r129.server.includes("tool: 'oauth_dpop'") && r129.server.includes('slice(0, 16)'), 'server records oauth_dpop with a 16-hex jkt hash')
+  assert.ok(r129.oauth.includes('dpop_signing_alg_values_supported') && r129.oauth.includes('DPOP_SIGNING_ALGORITHMS'), 'discovery advertises DPoP only through the guarded metadata')
+  const r124Entry = r129.changelog.split('### Host header and JSON Content-Type validation on `/mcp` (R124)')[1]
+  assert.ok(r124Entry, 'R124 changelog section exists')
+  for (const marker of ['HOST_REQUIRED', 'HOST_NOT_ALLOWED', 'UNSUPPORTED_MEDIA_TYPE', 'AGENT_ENV_HTTP_ALLOWED_HOSTS', 'X-Forwarded-Host']) {
+    assert.ok(r124Entry!.includes(marker), `R124 changelog mentions ${marker}`)
+  }
+  const r122Entry = r129.changelog.split('### DPoP-bound ID-JAG tokens (R122, L1 phase 3)')[1]
+  assert.ok(r122Entry, 'R122 changelog section exists')
+  for (const marker of ['AGENT_ENV_OAUTH_DPOP_ENABLED', 'AGENT_ENV_OAUTH_DPOP_REQUIRED', 'invalid_dpop_proof', 'invalid_token', 'WWW-Authenticate: DPoP', 'oauth_dpop', 'dpopReplay', 'cnf.jkt']) {
+    assert.ok(r122Entry!.includes(marker), `R122 changelog mentions ${marker}`)
+  }
+  for (const marker of ['TRANSPORT_ERRORS', 'DPOP_ENV', 'TRANSPORT_FACTS', 'AGENT_ENV_HTTP_ALLOWED_HOSTS', 'HOST_REQUIRED', 'HOST_NOT_ALLOWED', 'UNSUPPORTED_MEDIA_TYPE', 'invalid_dpop_proof', 'invalid_token']) {
+    assert.ok(r129.data.includes(marker), `transport-data.ts has ${marker}`)
   }
   for (const lang of LANGS) {
     const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
@@ -412,6 +505,43 @@ async function main(): Promise<void> {
     assert.ok(start >= 0 && end > start, `${lang} lazy copy has the approvals block`)
     const block = copy.slice(start, end)
     assert.ok(block.includes(`title: '${APPROVAL_TITLES[lang]}'`), `${lang} approvals title is localized`)
+    const transportStart = copy.indexOf('    transport: {', start)
+    const transportEnd = copy.indexOf('\n    },\n  },\n  control: {', transportStart)
+    assert.ok(transportStart >= 0 && transportEnd > transportStart, `${lang} lazy copy has the transport block`)
+    const transportBlock = copy.slice(transportStart, transportEnd)
+    assert.ok(transportBlock.includes(`title: '${TRANSPORT_TITLES[lang]}'`), `${lang} transport title is localized`)
+    for (const key of DPOP_ENV.map((row) => row.id)) assert.ok(transportBlock.includes(`${key}:`), `${lang} transport env note has ${key}`)
+    for (const key of TRANSPORT_ERRORS.map((row) => row.id)) assert.ok(transportBlock.includes(`${key}:`), `${lang} transport error note has ${key}`)
+    for (const marker of [
+      'HOST_REQUIRED',
+      'HOST_NOT_ALLOWED',
+      'UNSUPPORTED_MEDIA_TYPE',
+      '421',
+      '415',
+      '400',
+      '401',
+      'AGENT_ENV_HTTP_ALLOWED_HOSTS',
+      'AGENT_ENV_OAUTH_DPOP_ENABLED=0',
+      'AGENT_ENV_OAUTH_DPOP_REQUIRED=0',
+      'WWW-Authenticate: DPoP',
+      'cnf.jkt',
+      'token_type: "DPoP"',
+      'dpopReplay',
+      'oauth_dpop',
+      '2000',
+      'invalid_dpop_proof',
+      'invalid_token',
+      'X-Forwarded-Host',
+      'dpop_signing_alg_values_supported',
+      'ES256',
+      'RS256',
+      'PS256',
+      'EdDSA',
+      'RFC 9449',
+      'RFC 7638',
+    ]) {
+      assert.ok(transportBlock.includes(marker), `${lang} transport copy mentions ${marker}`)
+    }
     for (const key of APPROVAL_DENIAL_KEYS) assert.ok(block.includes(`${key}:`), `${lang} approvals next step has ${key}`)
     for (const marker of [
       'AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=0',
@@ -447,6 +577,8 @@ async function main(): Promise<void> {
     if (lang !== 'pl') {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(block), `${lang} approvals copy has no Polish diacritics`)
       assert.ok(!block.includes(APPROVAL_TITLES.pl), `${lang} approvals copy has no Polish title`)
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(transportBlock), `${lang} transport copy has no Polish diacritics`)
+      assert.ok(!transportBlock.includes(TRANSPORT_TITLES.pl), `${lang} transport copy has no Polish title`)
     }
   }
 
@@ -600,6 +732,7 @@ async function main(): Promise<void> {
     })
     assert.ok(container.querySelector('#start'), `${lang}: start section renders`)
     assert.equal(container.querySelector('[data-auth-denials]'), null, `${lang}: R114 card is not in #start`)
+    assert.equal(container.querySelector('[data-transport-security]'), null, `${lang}: R129 card is not in #start`)
     assert.ok(container.textContent?.includes(EYEBROWS[lang]), `${lang}: localized eyebrow renders`)
     assert.equal(container.querySelectorAll('[data-start-step]').length, 3, `${lang}: three steps`)
     const oauth = container.querySelector('[data-start-oauth]') as HTMLElement | null
@@ -791,10 +924,73 @@ async function main(): Promise<void> {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(cardText), `${lang}: R114 card has no Polish text`)
       assert.ok(!cardText.includes(APPROVAL_TITLES.pl), `${lang}: R114 card has no Polish title`)
     }
+    assert.equal(card.querySelector('[data-transport-security]'), null, `${lang}: R129 card is not nested in R114 card`)
+    assert.equal(container.querySelectorAll('[data-transport-security]').length, 1, `${lang}: R129 card renders once`)
+    const transportCard = container.querySelector('[data-transport-security]') as HTMLElement | null
+    assert.ok(transportCard, `${lang}: R129 transport card renders`)
+    const transportText = transportCard.textContent ?? ''
+    assert.ok(transportText.includes(TRANSPORT_TITLES[lang]), `${lang}: R129 card title is localized`)
+    for (const marker of [
+      'HOST_REQUIRED',
+      'HOST_NOT_ALLOWED',
+      'UNSUPPORTED_MEDIA_TYPE',
+      'invalid_dpop_proof',
+      'invalid_token',
+      'AGENT_ENV_HTTP_ALLOWED_HOSTS',
+      'AGENT_ENV_OAUTH_DPOP_ENABLED=0',
+      'AGENT_ENV_OAUTH_DPOP_REQUIRED=0',
+      'WWW-Authenticate: DPoP',
+      'cnf.jkt',
+      'token_type: "DPoP"',
+      'dpopReplay',
+      '2000',
+      'oauth_dpop',
+      '16',
+      'dpop_signing_alg_values_supported',
+      'ES256',
+      'RS256',
+      'PS256',
+      'EdDSA',
+      'X-Forwarded-Host',
+      'application/json',
+      '421',
+      '415',
+      '400',
+      '401',
+      'RFC 9449',
+      'RFC 7638',
+    ]) {
+      assert.ok(transportText.includes(marker), `${lang}: R129 card mentions ${marker}`)
+    }
+    const transportErrors = Array.from(transportCard.querySelectorAll('[data-transport-error]')) as HTMLElement[]
+    assert.equal(transportErrors.length, TRANSPORT_ERRORS.length, `${lang}: R129 card lists all error codes`)
+    for (const row of TRANSPORT_ERRORS) {
+      const el = transportCard.querySelector(`[data-transport-error="${row.id}"]`) as HTMLElement | null
+      assert.ok(el, `${lang}: transport error row ${row.id} renders`)
+      assert.equal(el.querySelector('[data-transport-error-code]')?.textContent?.trim(), row.code, `${lang}: ${row.id} code`)
+      assert.equal(el.querySelector('[data-transport-error-status]')?.textContent?.trim(), row.status, `${lang}: ${row.id} status`)
+      assert.ok((el.textContent ?? '').trim().length > row.code.length + row.status.length, `${lang}: ${row.id} has a description`)
+    }
+    const transportEnv = Array.from(transportCard.querySelectorAll('[data-transport-env]')) as HTMLElement[]
+    assert.equal(transportEnv.length, DPOP_ENV.length, `${lang}: R129 card lists all DPoP environment variables`)
+    for (const row of DPOP_ENV) {
+      const el = transportCard.querySelector(`[data-transport-env="${row.id}"]`) as HTMLElement | null
+      assert.ok(el, `${lang}: transport env row ${row.id} renders`)
+      assert.equal(el.querySelector('[data-transport-env-name]')?.textContent?.trim(), row.name, `${lang}: ${row.id} name`)
+      assert.equal(el.querySelector('[data-transport-env-default]')?.textContent?.trim(), row.default, `${lang}: ${row.id} default`)
+      assert.ok((el.textContent ?? '').trim().length > row.name.length + row.default.length, `${lang}: ${row.id} has a description`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(transportText), `${lang}: R129 card has no secret values`)
+    if (lang === 'pl') {
+      assert.match(transportText, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl: R129 card has Polish text')
+    } else {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(transportText), `${lang}: R129 card has no Polish text`)
+      assert.ok(!transportText.includes(TRANSPORT_TITLES.pl), `${lang}: R129 card has no Polish title`)
+    }
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card in #security with 16 codes and 2 env rows in 6 languages, copy and keyboard checks')
+  console.log('site start data tests passed: 3 host cards, 4 blocks match docs, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {
