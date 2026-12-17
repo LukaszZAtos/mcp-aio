@@ -76,6 +76,19 @@ jednostkowy sprawdza, że wywołanie `searchOverheadHint()` nie zmienia boostu
 ani kolejności `searchToolCatalog`, a test gateway sprawdza, że `_meta.next_step`
 nie trafia do treści JSON ani do `tools/list`.
 
+## CI (stan na 2026-12-17 23:05 UTC)
+
+Commit `8a68de8c` (R152 + odświeżony `dependency-scan.md`): checki
+`Composite action`, `Container image`, `npm tarball`, `Page against the
+repository` — zielone. `Server startup and memory gate` czerwony przez
+`coldStartMs=678.67` przy limicie `675`; ten sam check był czerwony także na
+poprzedzającym commicie `76cfbb1f` (`coldStartMs=691.86`, bez zmian R152).
+`Server memory load` na `4a01fc1b`: `growthFinalVs100Pct=17.13` przy limicie
+`15` (ten sam znany flake opisany w `r149-hosts-setup-doctor.md`).
+`Dependency and surface scan` był czerwony tylko z powodu
+`dependency-scan.md` (154474 vs 154468 linii) i został odświeżony w `8a68de8c`.
+Żaden z tych błędów nie pochodzi z kodu R152; progów ani bramek nie zmieniano.
+
 ## Ryzyko i uwagi
 
 - `schemaSavedTokens` to oszacowanie z metryki profili (nie faktura
