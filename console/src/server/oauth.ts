@@ -5,7 +5,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-se
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-server/src/store/schema.js'
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
-import { cimdCachePolicy, cimdEnabled, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
+import { cimdCachePolicy, cimdEnabled, envFlag, envPositiveInt, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
 import {
   DPOP_SIGNING_ALGORITHMS,
   DpopError,
@@ -98,6 +98,20 @@ interface RateBucket {
   resetAt: number
 }
 
+/** R131: refresh token metadata; the record key is sha256(raw refresh token). */
+interface RefreshTokenRecord {
+  familyId: string
+  clientId: string
+  resource: string
+  scopes: Scope[]
+  operator: string
+  accessTokenId: string | null
+  createdAt: number
+  expiresAt: number
+  usedAt: number | null
+  revokedAt: number | null
+}
+
 interface OAuthState {
   schemaVersion: number
   version: 1
@@ -108,6 +122,7 @@ interface OAuthState {
   rateBuckets: Record<string, RateBucket>
   idjagReplay: Record<string, number>
   dpopReplay: Record<string, number>
+  refreshTokens: Record<string, RefreshTokenRecord>
 }
 
 export interface OAuthResult {
@@ -144,7 +159,11 @@ export interface OAuthServiceOptions {
   home: string
   maxClients: number
   verifyOperatorCredential: (credential: string) => Promise<{ label: string; role: string } | null>
-  issueToken: (input: { label: string; scopes: Scope[]; expiresAt?: string; dpopJkt?: string }) => Promise<{ token: string; record: { expiresAt: string | null } }>
+  issueToken: (input: { label: string; scopes: Scope[]; expiresAt?: string; dpopJkt?: string }) => Promise<{ token: string; record: { id?: string; expiresAt: string | null } }>
+  /** R131: revoke a TokenStore record when a refresh family is revoked or a token is revoked. */
+  revokeToken?: (tokenId: string) => Promise<void> | void
+  /** R131: look up an access token by its raw value for RFC 7009 revocation. */
+  verifyAccessToken?: (rawToken: string) => Promise<{ id: string } | null>
   audit?: (event: IdjagAuditEvent) => Promise<void> | void
   auditDpop?: (event: DpopAuditEvent) => Promise<void> | void
   now?: () => number
@@ -160,6 +179,7 @@ const MAX_SESSIONS = 200
 const MAX_RATE_BUCKETS = 2_000
 const MAX_IDJAG_REPLAY = 2_000
 const MAX_DPOP_REPLAY = 2_000
+const MAX_REFRESH_TOKENS = 2_000
 /** Max serialized size of oauth-state.json; oldest entries are dropped first. */
 const MAX_STATE_BYTES = 1_000_000
 const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
@@ -174,6 +194,20 @@ const RATE_WINDOWS = {
 
 function nowMs(options: { now?: () => number }): number {
   return options.now ? options.now() : Date.now()
+}
+
+/** R131: authorization_code access token TTL; operator tokens stay unchanged. */
+export function accessTokenTtlSeconds(): number {
+  return envPositiveInt('AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS', 3_600)
+}
+
+/** R131: refresh grant is opt-in so existing OAuth clients keep their old metadata. */
+export function refreshEnabled(): boolean {
+  return envFlag('AGENT_ENV_OAUTH_REFRESH_ENABLED', false)
+}
+
+export function refreshTokenTtlSeconds(): number {
+  return envPositiveInt('AGENT_ENV_OAUTH_REFRESH_TOKEN_TTL_SECONDS', 30 * 24 * 3_600)
 }
 
 function sha256(value: string): string {
@@ -282,6 +316,7 @@ function emptyState(now: number): OAuthState {
     rateBuckets: {},
     idjagReplay: {},
     dpopReplay: {},
+    refreshTokens: {},
   }
 }
 
@@ -355,6 +390,34 @@ function normalizeCode(raw: unknown): AuthorizationCode | null {
   }
 }
 
+function normalizeRefreshToken(raw: unknown): RefreshTokenRecord | null {
+  if (!isRecord(raw)) return null
+  const scopes = normalizeScopes(raw.scopes)
+  if (
+    typeof raw.familyId !== 'string' ||
+    typeof raw.clientId !== 'string' ||
+    typeof raw.resource !== 'string' ||
+    typeof raw.operator !== 'string' ||
+    typeof raw.expiresAt !== 'number' ||
+    !Number.isFinite(raw.expiresAt) ||
+    scopes === null
+  ) {
+    return null
+  }
+  return {
+    familyId: raw.familyId,
+    clientId: raw.clientId,
+    resource: raw.resource,
+    scopes,
+    operator: raw.operator,
+    accessTokenId: typeof raw.accessTokenId === 'string' && raw.accessTokenId ? raw.accessTokenId : null,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : raw.expiresAt,
+    expiresAt: raw.expiresAt,
+    usedAt: typeof raw.usedAt === 'number' && Number.isFinite(raw.usedAt) ? raw.usedAt : null,
+    revokedAt: typeof raw.revokedAt === 'number' && Number.isFinite(raw.revokedAt) ? raw.revokedAt : null,
+  }
+}
+
 function normalizeSession(raw: unknown): PersistedSession | null {
   if (!isRecord(raw)) return null
   if (typeof raw.label !== 'string' || typeof raw.role !== 'string') return null
@@ -413,12 +476,16 @@ export class OAuthService {
     for (const [key, expiresAt] of Object.entries(state.dpopReplay)) {
       if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.dpopReplay[key]
     }
+    for (const [key, refresh] of Object.entries(state.refreshTokens)) {
+      if (!refresh || refresh.expiresAt <= now) delete state.refreshTokens[key]
+    }
     trimRecord(state.pending, MAX_PENDING, (value) => value.expiresAt)
     trimRecord(state.codes, MAX_CODES, (value) => value.expiresAt)
     trimRecord(state.sessions, MAX_SESSIONS, (value) => value.expiresAt)
     trimRecord(state.rateBuckets, MAX_RATE_BUCKETS, (value) => value.resetAt)
     trimRecord(state.idjagReplay, MAX_IDJAG_REPLAY, (value) => value)
     trimRecord(state.dpopReplay, MAX_DPOP_REPLAY, (value) => value)
+    trimRecord(state.refreshTokens, MAX_REFRESH_TOKENS, (value) => value.expiresAt)
   }
 
   private async readState(): Promise<OAuthState> {
@@ -468,6 +535,13 @@ export class OAuthService {
             if (typeof item === 'number' && Number.isFinite(item)) state.dpopReplay[key] = item
           }
         }
+        if (isRecord(parsed.refreshTokens)) {
+          for (const [hash, item] of Object.entries(parsed.refreshTokens)) {
+            if (!/^[a-f0-9]{64}$/.test(hash)) continue
+            const refresh = normalizeRefreshToken(item)
+            if (refresh) state.refreshTokens[hash] = refresh
+          }
+        }
       }
     }
     this.sanitizeState(state, now)
@@ -480,7 +554,7 @@ export class OAuthService {
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
-    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay'; key: string; age: number }
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay' | 'refreshTokens'; key: string; age: number }
     const candidates: Drop[] = []
     for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
@@ -488,6 +562,7 @@ export class OAuthService {
     for (const [key, value] of Object.entries(state.rateBuckets)) candidates.push({ category: 'rateBuckets', key, age: value.resetAt })
     for (const [key, value] of Object.entries(state.idjagReplay)) candidates.push({ category: 'idjagReplay', key, age: value })
     for (const [key, value] of Object.entries(state.dpopReplay)) candidates.push({ category: 'dpopReplay', key, age: value })
+    for (const [key, value] of Object.entries(state.refreshTokens)) candidates.push({ category: 'refreshTokens', key, age: value.expiresAt })
     candidates.sort((a, b) => a.age - b.age)
     let index = 0
     while (Buffer.byteLength(text, 'utf8') > MAX_STATE_BYTES && index < candidates.length) {
@@ -613,11 +688,16 @@ export class OAuthService {
       issuer: base,
       authorization_endpoint: `${base}/authorize`,
       token_endpoint: `${base}/token`,
+      revocation_endpoint: `${base}/oauth/revoke`,
       registration_endpoint: `${base}/oauth/register`,
       client_id_metadata_document_supported: cimdEnabled(),
       scopes_supported: [...MCP_SCOPES],
       response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code', ...(idjag ? [IDJAG_GRANT_TYPE, IDJAG_GRANT_TYPE_JWT_BEARER] : [])],
+      grant_types_supported: [
+        'authorization_code',
+        ...(refreshEnabled() ? ['refresh_token'] : []),
+        ...(idjag ? [IDJAG_GRANT_TYPE, IDJAG_GRANT_TYPE_JWT_BEARER] : []),
+      ],
       ...(idjag ? { authorization_grant_profiles_supported: [IDJAG_GRANT_PROFILE] } : {}),
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
@@ -1120,6 +1200,12 @@ ${adminWarning}
       }
       return this.exchangeIdjagToken(input, grantType, invalid, noStore)
     }
+    if (grantType === 'refresh_token') {
+      if (!refreshEnabled()) {
+        return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
+      }
+      return this.exchangeRefreshToken(input, invalid, noStore)
+    }
     if (grantType !== 'authorization_code') {
       return invalid('unsupported_grant_type', 'Only grant_type authorization_code is supported.')
     }
@@ -1160,10 +1246,36 @@ ${adminWarning}
       return invalid('invalid_grant', 'PKCE verification failed.')
     }
     const label = `oauth:${client.client_name}`.slice(0, 80)
-    const issued = await this.options.issueToken({ label, scopes: consumed.code.scopes })
+    const accessTtlMs = accessTokenTtlSeconds() * 1000
+    const issued = await this.options.issueToken({
+      label,
+      scopes: consumed.code.scopes,
+      expiresAt: new Date(this.now() + accessTtlMs).toISOString(),
+    })
+    let refreshToken: string | null = null
+    if (refreshEnabled()) {
+      const rawRefresh = `rt_${randomBytes(32).toString('base64url')}`
+      const refreshHash = sha256(rawRefresh)
+      const refreshTtlMs = refreshTokenTtlSeconds() * 1000
+      await this.withState((state, now) => {
+        state.refreshTokens[refreshHash] = {
+          familyId: `fam_${randomBytes(12).toString('hex')}`,
+          clientId: consumed.code.clientId,
+          resource: consumed.code.resource,
+          scopes: consumed.code.scopes,
+          operator: consumed.code.operator,
+          accessTokenId: issued.record.id ?? null,
+          createdAt: now,
+          expiresAt: now + refreshTtlMs,
+          usedAt: null,
+          revokedAt: null,
+        }
+      })
+      refreshToken = rawRefresh
+    }
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
-      : undefined
+      : Math.round(accessTtlMs / 1000)
     return {
       status: 200,
       headers: noStore,
@@ -1171,9 +1283,199 @@ ${adminWarning}
         access_token: issued.token,
         token_type: 'Bearer',
         scope: consumed.code.scopes.join(' '),
-        ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
+        expires_in: expiresIn,
+        ...(refreshToken ? { refresh_token: refreshToken } : {}),
       },
     }
+  }
+
+  private async exchangeRefreshToken(
+    input: { body: Record<string, unknown>; baseUrl?: string },
+    invalid: (error: string, description: string, status?: number) => OAuthResult,
+    noStore: Record<string, string>,
+  ): Promise<OAuthResult> {
+    const refreshText = typeof input.body.refresh_token === 'string' ? input.body.refresh_token : ''
+    const clientId = typeof input.body.client_id === 'string' ? input.body.client_id : ''
+    if (!refreshText || !clientId) {
+      return invalid('invalid_request', 'The request must include refresh_token and client_id.')
+    }
+    const client = await this.findClient(clientId)
+    if (!client) {
+      return invalid('invalid_grant', 'The refresh token is invalid, expired or revoked.')
+    }
+    const resourceRaw = typeof input.body.resource === 'string' && input.body.resource.trim() !== ''
+      ? input.body.resource.trim()
+      : null
+    const scopeRaw = typeof input.body.scope === 'string' && input.body.scope.trim() !== ''
+      ? input.body.scope.trim()
+      : null
+    const refreshHash = sha256(refreshText)
+    const newRefresh = `rt_${randomBytes(32).toString('base64url')}`
+    const newHash = sha256(newRefresh)
+    const accessTtlMs = accessTokenTtlSeconds() * 1000
+    const refreshTtlMs = refreshTokenTtlSeconds() * 1000
+    type RefreshOutcome =
+      | { ok: false; error: string; description: string; revokeIds?: string[] }
+      | { ok: true; issued: { token: string; record: { id?: string; expiresAt: string | null } }; scopes: Scope[] }
+    const outcome = await this.withState(async (state, now): Promise<RefreshOutcome> => {
+      const record = state.refreshTokens[refreshHash]
+      if (!record || record.expiresAt <= now || record.revokedAt) {
+        return { ok: false, error: 'invalid_grant', description: 'The refresh token is invalid, expired or revoked.' }
+      }
+      if (record.usedAt !== null) {
+        const revokeIds = this.revokeFamilyInState(state, record.familyId, now)
+        return {
+          ok: false,
+          error: 'invalid_grant',
+          description: 'The refresh token is invalid, expired or revoked.',
+          revokeIds,
+        }
+      }
+      if (record.clientId !== clientId) {
+        return { ok: false, error: 'invalid_grant', description: 'The refresh token is invalid, expired or revoked.' }
+      }
+      if (resourceRaw !== null && resourceRaw !== record.resource) {
+        return { ok: false, error: 'invalid_target', description: `The resource must be ${record.resource}.` }
+      }
+      let granted = record.scopes
+      if (scopeRaw !== null) {
+        const requested = scopeRaw.split(/\s+/).filter(Boolean)
+        if (requested.length === 0 || requested.some((scope) => !isMcpScope(scope) || !record.scopes.includes(scope))) {
+          return {
+            ok: false,
+            error: 'invalid_scope',
+            description: 'The requested scope is not allowed for this refresh token.',
+          }
+        }
+        granted = this.orderedScopes(requested)
+      }
+      const nextRecord: RefreshTokenRecord = {
+        ...record,
+        accessTokenId: null,
+        createdAt: now,
+        expiresAt: now + refreshTtlMs,
+        usedAt: null,
+        revokedAt: null,
+      }
+      record.usedAt = now
+      state.refreshTokens[newHash] = nextRecord
+      let issued: { token: string; record: { id?: string; expiresAt: string | null } }
+      try {
+        issued = await this.options.issueToken({
+          label: `oauth:${client.client_name}`.slice(0, 80),
+          scopes: granted,
+          expiresAt: new Date(now + accessTtlMs).toISOString(),
+        })
+      } catch (error) {
+        delete state.refreshTokens[newHash]
+        record.usedAt = null
+        throw error
+      }
+      nextRecord.accessTokenId = issued.record.id ?? null
+      return { ok: true, issued, scopes: granted }
+    })
+    if (!outcome.ok) {
+      if (outcome.revokeIds?.length) await this.revokeTokenIds(outcome.revokeIds)
+      return invalid(outcome.error, outcome.description)
+    }
+    const expiresIn = outcome.issued.record.expiresAt
+      ? Math.max(0, Math.floor((Date.parse(outcome.issued.record.expiresAt) - this.now()) / 1000))
+      : Math.round(accessTtlMs / 1000)
+    return {
+      status: 200,
+      headers: noStore,
+      json: {
+        access_token: outcome.issued.token,
+        token_type: 'Bearer',
+        refresh_token: newRefresh,
+        scope: outcome.scopes.join(' '),
+        expires_in: expiresIn,
+      },
+    }
+  }
+
+  private revokeFamilyInState(state: OAuthState, familyId: string, now: number): string[] {
+    const ids = new Set<string>()
+    for (const record of Object.values(state.refreshTokens)) {
+      if (record.familyId !== familyId) continue
+      if (!record.revokedAt) record.revokedAt = now
+      if (record.accessTokenId) ids.add(record.accessTokenId)
+    }
+    return [...ids]
+  }
+
+  private async revokeTokenIds(ids: string[]): Promise<void> {
+    if (!this.options.revokeToken) return
+    for (const id of new Set(ids)) {
+      try {
+        await this.options.revokeToken(id)
+      } catch {
+        // Revocation stays best effort; the record is already unusable.
+      }
+    }
+  }
+
+  /** Revoke every refresh family linked to an access token (console revoke or logout). */
+  async revokeByAccessTokenId(accessTokenId: string): Promise<void> {
+    if (!accessTokenId) return
+    const now = this.now()
+    const revokeIds = await this.withState((state) => {
+      const families = new Set<string>()
+      for (const record of Object.values(state.refreshTokens)) {
+        if (record.accessTokenId === accessTokenId) families.add(record.familyId)
+      }
+      const ids: string[] = []
+      for (const familyId of families) ids.push(...this.revokeFamilyInState(state, familyId, now))
+      return ids
+    })
+    await this.revokeTokenIds(revokeIds)
+  }
+
+  /** RFC 7009 revocation: unknown tokens always return 200 and no token leaks in errors. */
+  async revokeTokenRequest(input: { body: Record<string, unknown>; clientKey: string }): Promise<OAuthResult> {
+    const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
+    const token = typeof input.body.token === 'string' ? input.body.token : ''
+    const clientId = typeof input.body.client_id === 'string' ? input.body.client_id : ''
+    if (!token || !clientId) {
+      return {
+        status: 400,
+        headers: noStore,
+        json: { error: 'invalid_request', error_description: 'The request must include client_id and token.' },
+      }
+    }
+    const client = await this.findClient(clientId)
+    if (!client) return { status: 200, headers: noStore, json: {} }
+    const refreshHash = sha256(token)
+    type RevokeOutcome = { handled: boolean; revokeIds: string[] }
+    const outcome = await this.withState((state, now): RevokeOutcome => {
+      const record = state.refreshTokens[refreshHash]
+      if (!record) return { handled: false, revokeIds: [] }
+      if (record.clientId !== clientId) return { handled: true, revokeIds: [] }
+      return { handled: true, revokeIds: this.revokeFamilyInState(state, record.familyId, now) }
+    })
+    if (outcome.handled) {
+      if (outcome.revokeIds.length) await this.revokeTokenIds(outcome.revokeIds)
+      return { status: 200, headers: noStore, json: {} }
+    }
+    const access = await this.options.verifyAccessToken?.(token).catch(() => null)
+    if (access?.id) {
+      const now = this.now()
+      const accessOutcome = await this.withState((state): { allowed: boolean; revokeIds: string[] } => {
+        const linked = Object.values(state.refreshTokens).filter((record) => record.accessTokenId === access.id)
+        if (linked.length > 0 && linked.some((record) => record.clientId !== clientId)) {
+          return { allowed: false, revokeIds: [] }
+        }
+        const families = new Set(linked.map((record) => record.familyId))
+        const ids: string[] = []
+        for (const familyId of families) ids.push(...this.revokeFamilyInState(state, familyId, now))
+        return { allowed: true, revokeIds: ids }
+      })
+      if (accessOutcome.allowed) {
+        if (accessOutcome.revokeIds.length) await this.revokeTokenIds(accessOutcome.revokeIds)
+        await this.revokeTokenIds([access.id])
+      }
+    }
+    return { status: 200, headers: noStore, json: {} }
   }
 
   private async exchangeIdjagToken(

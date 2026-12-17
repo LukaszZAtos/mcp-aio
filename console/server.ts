@@ -192,6 +192,8 @@ interface ActiveSessionGrant {
   label: string
   scopes: Scope[]
   expiresAt: number
+  /** R131: TokenStore record behind a login with an OAuth access token, for logout cleanup. */
+  tokenId?: string | null
 }
 
 interface SseStreamTicket {
@@ -645,7 +647,12 @@ export async function createMcpAioApp(
     }
   }
 
-  function mintMemorySession(role: 'admin' | 'agent', label: string, scopes: Scope[]): ActiveSessionGrant {
+  function mintMemorySession(
+    role: 'admin' | 'agent',
+    label: string,
+    scopes: Scope[],
+    tokenId?: string | null,
+  ): ActiveSessionGrant {
     // Prune expired sessions, then evict the oldest if the cap is reached.
     const now = Date.now()
     for (const [k, v] of memorySessions.entries()) {
@@ -664,6 +671,7 @@ export async function createMcpAioApp(
       label,
       scopes,
       expiresAt: now + 12 * 3600_000,
+      ...(tokenId ? { tokenId } : {}),
     }
     memorySessions.set(token, grant)
     return grant
@@ -884,7 +892,14 @@ export async function createMcpAioApp(
         ...(expiresAt ? { expiresAt } : {}),
         ...(dpopJkt ? { dpopJkt } : {}),
       })
-      return { token: created.token, record: { expiresAt: created.record.expiresAt } }
+      return { token: created.token, record: { id: created.record.id, expiresAt: created.record.expiresAt } }
+    },
+    revokeToken: async (tokenId) => {
+      await stores.tokens.revoke(tokenId)
+    },
+    verifyAccessToken: async (rawToken) => {
+      const record = await stores.tokens.verify(rawToken)
+      return record ? { id: record.id } : null
     },
     audit: async (event) => {
       stores.traces.record({
@@ -1038,7 +1053,7 @@ export async function createMcpAioApp(
     const directCaller = await authenticateTokenString(input)
     if (directCaller && !directCaller.dpopJkt) {
       clearAuthFailures(req)
-      const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes)
+      const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes, directCaller.tokenId)
       sendRedactedJson(res, 200, {
         sessionToken: session.token,
         role: session.role,
@@ -1074,7 +1089,15 @@ export async function createMcpAioApp(
   app.post('/api/auth/logout', async (req, res) => {
     const header = req.headers.authorization
     if (header && header.toLowerCase().startsWith('bearer ')) {
-      memorySessions.delete(header.slice(7).trim())
+      const raw = header.slice(7).trim()
+      const grant = memorySessions.get(raw)
+      if (grant) {
+        memorySessions.delete(raw)
+        if (grant.tokenId) await oauthService.revokeByAccessTokenId(grant.tokenId).catch(() => null)
+      } else {
+        const caller = await authenticateTokenString(raw).catch(() => null)
+        if (caller?.tokenId) await oauthService.revokeByAccessTokenId(caller.tokenId).catch(() => null)
+      }
     }
     sendRedactedJson(res, 200, { ok: true })
   })
@@ -1370,6 +1393,22 @@ export async function createMcpAioApp(
       )
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
+    }
+  })
+  app.post('/oauth/revoke', oauthFormMiddleware, async (req, res) => {
+    try {
+      sendOAuthResult(
+        res,
+        await oauthService.revokeTokenRequest({
+          body: oauthFormBody(req),
+          clientKey: oauthClientKey(req),
+        }),
+      )
+    } catch {
+      sendOAuthResult(res, {
+        status: 500,
+        json: { error: 'server_error', error_description: 'The revocation request could not be processed.' },
+      })
     }
   })
   app.get(SERVER_CARD_PATH, (req, res) =>
@@ -6066,6 +6105,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: 'Nie znaleziono tokenu.' })
       return
     }
+    await oauthService.revokeByAccessTokenId(req.params.id!).catch(() => null)
     sendRedactedJson(res, 200, { token: revoked })
   })
 
@@ -6485,7 +6525,10 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { error: 'Agent not found.' })
         return
       }
-      if (agent.tokenId) await stores.tokens.revoke(agent.tokenId).catch(() => null)
+      if (agent.tokenId) {
+        await stores.tokens.revoke(agent.tokenId).catch(() => null)
+        await oauthService.revokeByAccessTokenId(agent.tokenId).catch(() => null)
+      }
       const expiresInDays =
         typeof req.body?.expiresInDays === 'number' && req.body.expiresInDays > 0 ? req.body.expiresInDays : null
       const issued = await mintAgentToken(agent, expiresInDays)
@@ -6509,7 +6552,10 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { error: 'Agent not found.' })
         return
       }
-      if (agent.tokenId) await stores.tokens.revoke(agent.tokenId).catch(() => null)
+      if (agent.tokenId) {
+        await stores.tokens.revoke(agent.tokenId).catch(() => null)
+        await oauthService.revokeByAccessTokenId(agent.tokenId).catch(() => null)
+      }
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const updated = await stores.agentControl.clearToken(
         agent.id,

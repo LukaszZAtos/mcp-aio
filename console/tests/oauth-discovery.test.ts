@@ -2070,10 +2070,438 @@ async function runDpopSuite(): Promise<void> {
   }
 }
 
+async function runLifecycleSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-lifecycle-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const envKeys = [
+    'AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS',
+    'AGENT_ENV_OAUTH_REFRESH_ENABLED',
+    'AGENT_ENV_OAUTH_REFRESH_TOKEN_TTL_SECONDS',
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_REQUIRED',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  let replicaA: ChildReplica | null = null
+  let replicaB: ChildReplica | null = null
+  try {
+    for (const key of envKeys) delete process.env[key]
+
+    const tokenReq = async (body: Record<string, string>) => {
+      const res = await exchange(base, body)
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep the raw text for leak assertions.
+      }
+      return { res, text, json }
+    }
+    const postRevoke = async (body: Record<string, string>) => fetch(`${base}/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(body).toString(),
+      redirect: 'manual',
+    })
+
+    // (1) Defaults: refresh is off, TTL and revocation metadata are present.
+    const metaRes = await fetch(`${base}/.well-known/oauth-authorization-server`)
+    const meta = (await metaRes.json()) as Record<string, any>
+    assert.equal(meta.revocation_endpoint, `${base}/oauth/revoke`)
+    assert.deepEqual(meta.grant_types_supported, ['authorization_code'])
+
+    const adminSession = await claimOn(base, 'lifecycle-passcode')
+    const redirectUri = 'https://lifecycle.example/callback'
+    const clientA = (await registerOn(base, 'Lifecycle Client A', [redirectUri])).client_id
+    const clientB = (await registerOn(base, 'Lifecycle Client B', [redirectUri])).client_id
+    const flow = async (clientId: string, scope = 'mcp:call') => {
+      const pkce = makePkce()
+      const auth = await startAuthorize(base, {
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope,
+        state: `state-lifecycle-${randomBytes(4).toString('hex')}`,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${base}/mcp`,
+      })
+      assert.equal(auth.status, 200)
+      const login = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(await auth.text()), passcode: 'lifecycle-passcode' }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303)
+      const cookie = cookieFrom(login)
+      const consent = await fetch(`${base}${login.headers.get('location') ?? ''}`, { headers: { Cookie: cookie } })
+      assert.equal(consent.status, 200)
+      const approve = await fetch(`${base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({ request_id: extractRequestId(await consent.text()), decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const code = oauthRedirectUrl(approve).searchParams.get('code') ?? ''
+      assert.ok(code)
+      const token = await tokenReq({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        code_verifier: pkce.verifier,
+      })
+      assert.equal(token.res.status, 200, `authorization_code exchange failed: ${token.text}`)
+      return token
+    }
+
+    const defaultFlow = await flow(clientA)
+    assert.match(String(defaultFlow.json.access_token), /^aenv_/)
+    assert.equal(defaultFlow.json.refresh_token, undefined, 'refresh must stay off by default')
+    assert.ok(
+      Number(defaultFlow.json.expires_in) >= 3_598 && Number(defaultFlow.json.expires_in) <= 3_600,
+      'authorization_code tokens must default to a 3600 s TTL',
+    )
+    const disabledRefresh = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: `rt_${randomBytes(12).toString('base64url')}`,
+      client_id: clientA,
+    })
+    assert.equal(disabledRefresh.res.status, 400)
+    assert.equal(disabledRefresh.json.error, 'unsupported_grant_type')
+
+    // (2) Access token TTL rejects expired OAuth tokens while operator tokens are unchanged.
+    process.env.AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS = '2'
+    const ttlFlow = await flow(clientA)
+    const ttlAccess = String(ttlFlow.json.access_token)
+    assert.ok(Number(ttlFlow.json.expires_in) >= 0 && Number(ttlFlow.json.expires_in) <= 2)
+    assert.equal((await rpcToolsList(base, ttlAccess)).status, 200)
+    const operatorRes = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminSession}` },
+      body: JSON.stringify({ label: 'TTL Operator Token', scopes: ['mcp:call'] }),
+    })
+    assert.equal(operatorRes.status, 201)
+    const operatorToken = String(((await operatorRes.json()) as { token?: string }).token)
+    await new Promise((resolve) => setTimeout(resolve, 2_200))
+    assert.equal((await rpcToolsList(base, ttlAccess)).status, 401, 'OAuth token must expire after its TTL')
+    assert.equal((await rpcToolsList(base, operatorToken)).status, 200, 'operator token must not expire by OAuth TTL')
+    delete process.env.AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS
+
+    // (3) Refresh grant: opt-in metadata, rotation, binding and family replay revocation.
+    process.env.AGENT_ENV_OAUTH_REFRESH_ENABLED = '1'
+    const metaRefresh = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.deepEqual(metaRefresh.grant_types_supported, ['authorization_code', 'refresh_token'])
+    assert.equal(metaRefresh.revocation_endpoint, `${base}/oauth/revoke`)
+
+    const refreshFlow = await flow(clientA)
+    const access1 = String(refreshFlow.json.access_token)
+    const refresh1 = String(refreshFlow.json.refresh_token)
+    assert.match(refresh1, /^rt_/)
+    assert.ok(refresh1.length >= 32, 'refresh token must be high entropy')
+    assert.ok(Number(refreshFlow.json.expires_in) > 0)
+    const stateText = await readFile(join(home, 'oauth-state.json'), 'utf8')
+    const state = JSON.parse(stateText) as { refreshTokens: Record<string, any> }
+    const hash1 = createHash('sha256').update(refresh1, 'utf8').digest('hex')
+    assert.ok(state.refreshTokens[hash1], 'only the sha256 hash of the refresh token may be the state key')
+    assert.equal(state.refreshTokens[hash1].clientId, clientA)
+    assert.equal(state.refreshTokens[hash1].resource, `${base}/mcp`)
+    assert.deepEqual(state.refreshTokens[hash1].scopes, ['mcp:call'])
+    assert.ok(!stateText.includes(refresh1), 'raw refresh token must not be stored')
+    assert.ok(!stateText.includes(access1), 'raw access token must not be stored')
+
+    const rotated1 = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh1,
+      client_id: clientA,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(rotated1.res.status, 200, `refresh failed: ${rotated1.text}`)
+    const access2 = String(rotated1.json.access_token)
+    const refresh2 = String(rotated1.json.refresh_token)
+    assert.match(access2, /^aenv_/)
+    assert.match(refresh2, /^rt_/)
+    assert.notEqual(access2, access1)
+    assert.notEqual(refresh2, refresh1)
+    assert.equal(rotated1.json.scope, 'mcp:call')
+    assert.ok(Number(rotated1.json.expires_in) > 0)
+    assert.equal((await rpcToolsList(base, access2)).status, 200)
+
+    const wrongClient = await tokenReq({ grant_type: 'refresh_token', refresh_token: refresh2, client_id: clientB })
+    assert.equal(wrongClient.res.status, 400)
+    assert.equal(wrongClient.json.error, 'invalid_grant')
+    const wrongResource = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh2,
+      client_id: clientA,
+      resource: 'https://other.example/mcp',
+    })
+    assert.equal(wrongResource.res.status, 400)
+    assert.equal(wrongResource.json.error, 'invalid_target')
+    const wrongScope = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh2,
+      client_id: clientA,
+      resource: `${base}/mcp`,
+      scope: 'mcp:write',
+    })
+    assert.equal(wrongScope.res.status, 400)
+    assert.equal(wrongScope.json.error, 'invalid_scope')
+    const missingClient = await tokenReq({ grant_type: 'refresh_token', refresh_token: refresh2 })
+    assert.equal(missingClient.res.status, 400)
+    assert.equal(missingClient.json.error, 'invalid_request')
+
+    const rotated2 = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh2,
+      client_id: clientA,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(rotated2.res.status, 200, 'binding rejections must not consume the active refresh token')
+    const access3 = String(rotated2.json.access_token)
+    const refresh3 = String(rotated2.json.refresh_token)
+
+    const replay = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh1,
+      client_id: clientA,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(replay.res.status, 400)
+    assert.equal(replay.json.error, 'invalid_grant')
+    const afterReplay = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh3,
+      client_id: clientA,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(afterReplay.res.status, 400, 'replaying an old refresh token must revoke the whole family')
+    assert.equal(afterReplay.json.error, 'invalid_grant')
+    assert.equal((await rpcToolsList(base, access3)).status, 401, 'family revocation must revoke rotated access tokens')
+    for (const response of [wrongClient, wrongResource, wrongScope, replay, afterReplay]) {
+      for (const secret of [refresh1, refresh2, refresh3, access1, access2, access3]) {
+        assert.ok(!response.text.includes(secret), 'token values must not leak in OAuth errors')
+      }
+    }
+
+    // (4) RFC 7009 revocation: refresh, access token, unknown token and client binding.
+    const revokeFlow = await flow(clientA)
+    const revokeAccess = String(revokeFlow.json.access_token)
+    const revokeRefresh = String(revokeFlow.json.refresh_token)
+    const wrongRevokeClient = await postRevoke({ token: revokeRefresh, client_id: clientB })
+    assert.equal(wrongRevokeClient.status, 200, 'revocation is always 200 even for a mismatched client')
+    assert.equal((await rpcToolsList(base, revokeAccess)).status, 200, 'mismatched client must not revoke the token')
+    const unknownRevoke = await postRevoke({ token: `rt_${randomBytes(12).toString('base64url')}`, client_id: clientA })
+    assert.equal(unknownRevoke.status, 200, 'unknown token must return 200')
+    const missingRevoke = await postRevoke({ client_id: clientA })
+    assert.equal(missingRevoke.status, 400)
+    assert.equal(((await missingRevoke.json()) as { error?: string }).error, 'invalid_request')
+    const revokeRefreshRes = await postRevoke({ token: revokeRefresh, client_id: clientA })
+    assert.equal(revokeRefreshRes.status, 200)
+    assert.equal(revokeRefreshRes.headers.get('cache-control'), 'no-store')
+    const revokedRefreshUse = await tokenReq({ grant_type: 'refresh_token', refresh_token: revokeRefresh, client_id: clientA })
+    assert.equal(revokedRefreshUse.res.status, 400)
+    assert.equal(revokedRefreshUse.json.error, 'invalid_grant')
+    assert.equal((await rpcToolsList(base, revokeAccess)).status, 401, 'revoking refresh must revoke access tokens in the family')
+    assert.ok(!revokedRefreshUse.text.includes(revokeRefresh))
+    assert.ok(!revokedRefreshUse.text.includes(revokeAccess))
+
+    const accessRevokeFlow = await flow(clientA)
+    const accessRevokeAccess = String(accessRevokeFlow.json.access_token)
+    const accessRevokeRefresh = String(accessRevokeFlow.json.refresh_token)
+    const wrongAccessRevoke = await postRevoke({ token: accessRevokeAccess, client_id: clientB })
+    assert.equal(wrongAccessRevoke.status, 200)
+    assert.equal((await rpcToolsList(base, accessRevokeAccess)).status, 200, 'mismatched client must not revoke an access token')
+    const accessRevokeRes = await postRevoke({ token: accessRevokeAccess, client_id: clientA })
+    assert.equal(accessRevokeRes.status, 200)
+    assert.equal((await rpcToolsList(base, accessRevokeAccess)).status, 401, 'RFC 7009 must revoke access tokens')
+    const afterAccessRevoke = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: accessRevokeRefresh,
+      client_id: clientA,
+    })
+    assert.equal(afterAccessRevoke.res.status, 400, 'revoking access token must revoke its refresh family')
+
+    // TokenStore revocation and console logout also invalidate refresh families.
+    const storeFlow = await flow(clientA)
+    const storeAccess = String(storeFlow.json.access_token)
+    const storeRefresh = String(storeFlow.json.refresh_token)
+    const accessList = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+    assert.equal(accessList.status, 200)
+    const tokens = ((await accessList.json()) as { tokens: Array<{ id: string; prefix: string }> }).tokens
+    const storeRecord = tokens.find((record) => storeAccess.startsWith(record.prefix))
+    assert.ok(storeRecord, 'OAuth access token must be listed in TokenStore')
+    const deleteRes = await fetch(`${base}/api/tokens/${storeRecord!.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminSession}` },
+    })
+    assert.equal(deleteRes.status, 200)
+    assert.equal((await rpcToolsList(base, storeAccess)).status, 401)
+    const afterStoreRevoke = await tokenReq({ grant_type: 'refresh_token', refresh_token: storeRefresh, client_id: clientA })
+    assert.equal(afterStoreRevoke.res.status, 400, 'TokenStore revoke must invalidate the refresh family')
+
+    const logoutFlow = await flow(clientA)
+    const logoutAccess = String(logoutFlow.json.access_token)
+    const logoutRefresh = String(logoutFlow.json.refresh_token)
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: logoutAccess }),
+    })
+    assert.equal(loginRes.status, 200)
+    const consoleSession = String(((await loginRes.json()) as { sessionToken?: string }).sessionToken)
+    const logoutRes = await fetch(`${base}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${consoleSession}` },
+    })
+    assert.equal(logoutRes.status, 200)
+    const afterLogout = await tokenReq({ grant_type: 'refresh_token', refresh_token: logoutRefresh, client_id: clientA })
+    assert.equal(afterLogout.res.status, 400, 'console logout must invalidate the refresh family')
+
+    // Audit/trace must not contain refresh or access tokens.
+    const tracePath = join(home, 'traces', 'events.jsonl')
+    let traceText = ''
+    try {
+      traceText = await readFile(tracePath, 'utf8')
+    } catch {
+      traceText = ''
+    }
+    for (const secret of [refresh1, refresh2, refresh3, access1, access2, access3, revokeRefresh, storeRefresh, logoutRefresh]) {
+      assert.ok(!traceText.includes(secret), 'token values must not appear in audit traces')
+    }
+    await stopBackground()
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+
+    // (5) Two replica processes on one AGENT_ENV_HOME: cross-replica rotation, replay and race.
+    const replicaHome = join(home, 'replica-home')
+    await mkdir(replicaHome, { recursive: true })
+    replicaA = await startReplica(replicaHome, workspace, 'lifecycle-replica-A')
+    replicaB = await startReplica(replicaHome, workspace, 'lifecycle-replica-B')
+    const replicaRedirect = 'https://lifecycle-replica.example/callback'
+    const replicaClient = (await registerOn(replicaA.base, 'Lifecycle Replica Client', [replicaRedirect])).client_id
+    await claimOn(replicaA.base, 'lifecycle-replica-passcode')
+    const replicaFlow = async (stateLabel: string) => {
+      const pkce = makePkce()
+      const auth = await startAuthorize(replicaA!.base, {
+        response_type: 'code',
+        client_id: replicaClient,
+        redirect_uri: replicaRedirect,
+        scope: 'mcp:call',
+        state: `state-lifecycle-replica-${stateLabel}`,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${replicaA!.base}/mcp`,
+      })
+      assert.equal(auth.status, 200)
+      const login = await fetch(`${replicaA!.base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(await auth.text()), passcode: 'lifecycle-replica-passcode' }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303)
+      const cookie = cookieFrom(login)
+      const consentRes = await fetch(`${replicaA!.base}${login.headers.get('location') ?? ''}`, { headers: { Cookie: cookie } })
+      assert.equal(consentRes.status, 200)
+      const approve = await fetch(`${replicaA!.base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({ request_id: extractRequestId(await consentRes.text()), decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const code = oauthRedirectUrl(approve).searchParams.get('code') ?? ''
+      const tokenRes = await exchange(replicaA!.base, {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: replicaRedirect,
+        client_id: replicaClient,
+        code_verifier: pkce.verifier,
+      })
+      assert.equal(tokenRes.status, 200)
+      const body = (await tokenRes.json()) as Record<string, any>
+      return { access: String(body.access_token), refresh: String(body.refresh_token) }
+    }
+    const refreshOn = async (replica: ChildReplica, refresh: string) => {
+      const res = await exchange(replica.base, {
+        grant_type: 'refresh_token',
+        refresh_token: refresh,
+        client_id: replicaClient,
+        resource: `${replicaA!.base}/mcp`,
+      })
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep raw text for leak checks.
+      }
+      return { res, text, json }
+    }
+
+    const cross = await replicaFlow('cross')
+    const crossRefresh = await refreshOn(replicaB, cross.refresh)
+    assert.equal(crossRefresh.res.status, 200, `cross-replica refresh failed: ${crossRefresh.text}`)
+    const crossAccess2 = String(crossRefresh.json.access_token)
+    const crossRefresh2 = String(crossRefresh.json.refresh_token)
+    assert.notEqual(crossRefresh2, cross.refresh)
+    assert.equal((await rpcToolsList(replicaB.base, crossAccess2)).status, 200)
+    const crossReplay = await refreshOn(replicaA, cross.refresh)
+    assert.equal(crossReplay.res.status, 400)
+    assert.equal(crossReplay.json.error, 'invalid_grant')
+    const crossAfterReplay = await refreshOn(replicaB, crossRefresh2)
+    assert.equal(crossAfterReplay.res.status, 400, 'replay detected on one replica must revoke the family for both')
+    assert.equal((await rpcToolsList(replicaB.base, crossAccess2)).status, 401)
+    for (const response of [crossReplay, crossAfterReplay]) {
+      for (const secret of [cross.access, cross.refresh, crossAccess2, crossRefresh2]) {
+        assert.ok(!response.text.includes(secret), 'replica errors must not leak tokens')
+      }
+    }
+
+    const race = await replicaFlow('race')
+    const [raceA, raceB] = await Promise.all([refreshOn(replicaA, race.refresh), refreshOn(replicaB, race.refresh)])
+    assert.deepEqual([raceA.res.status, raceB.res.status].sort(), [200, 400], 'one concurrent refresh must rotate and the other must be rejected')
+    const raceSuccess = raceA.res.status === 200 ? raceA : raceB
+    const raceFailure = raceA.res.status === 400 ? raceA : raceB
+    assert.equal(raceFailure.json.error, 'invalid_grant')
+    const raceRefresh2 = String(raceSuccess.json.refresh_token)
+    const raceAccess2 = String(raceSuccess.json.access_token)
+    const raceAfter = await refreshOn(replicaB, raceRefresh2)
+    assert.equal(raceAfter.res.status, 400, 'concurrent replay must revoke the rotated family too')
+    assert.equal((await rpcToolsList(replicaA.base, raceAccess2)).status, 401)
+
+    console.log('PASS OAuth token lifecycle: access TTL, opt-in refresh rotation/replay, client/resource/scope binding, RFC 7009 revoke, console logout, two replicas')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await replicaA?.kill().catch(() => null)
+    await replicaB?.kill().catch(() => null)
+    await stopBackground().catch(() => null)
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve())).catch(() => null)
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runPersistenceSuite()
 await runStateLimitsSuite()
 await runCimdSuite()
 await runIdjagSuite()
 await runDpopSuite()
+await runLifecycleSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

@@ -52,6 +52,30 @@ limits are untouched. Covered by the limiter unit test and HTTP test in
 `tests/token-budget.test.ts`; no new suite (88). Version stays 0.1.72, tools
 378/52, ranking and R78 limits unchanged. `/api/health` has no counters, so no
 health field was added.
+### OAuth token lifecycle: TTL, rotating refresh and revocation (R131)
+
+Added an explicit access token TTL for `authorization_code` exchange:
+`AGENT_ENV_OAUTH_ACCESS_TOKEN_TTL_SECONDS` (default 3600 s) sets `expires_in`
+and expired tokens are rejected; operator tokens created with `POST /api/tokens`
+stay unchanged. Added opt-in `grant_type=refresh_token` behind
+`AGENT_ENV_OAUTH_REFRESH_ENABLED` (default `0`, so existing metadata and clients
+are unchanged); when enabled, metadata advertises `refresh_token` and the code
+exchange returns a high-entropy `rt_` token. Refresh is bound to `client_id`,
+`resource` and a subset of the original scopes, rotates on every use, and
+replaying an old token revokes the whole family and its TokenStore access
+tokens. Only `sha256(refresh_token)` plus family metadata is stored in
+`oauth-state.json` (`refreshTokens` category, TTL
+`AGENT_ENV_OAUTH_REFRESH_TOKEN_TTL_SECONDS`, default 30 days, cap 2000, same
+`withLock`/atomic write as R115). Added RFC 7009 `POST /oauth/revoke`
+(`client_id` + `token`; unknown or mismatched tokens always 200, missing fields
+400 `invalid_request`, `Cache-Control: no-store`) and `revocation_endpoint` in
+AS metadata. Revoking a token in `TokenStore`, rotating/revoking agent tokens
+and console logout also revoke linked refresh families; OAuth errors and traces
+never contain raw tokens. `tests/oauth-discovery.test.ts` was extended (same
+suite count) with TTL, refresh happy path/rotation/replay, client/resource/scope
+binding, two replica processes sharing one home (sequential and racing), RFC
+7009 revoke, TokenStore revoke, console logout and token-leak checks. Version
+stays 0.1.72, tools 378/52; ranking is unchanged.
 
 ### Per-caller usage learning and ranking stability (R127)
 
