@@ -5,11 +5,28 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Feedback console view (R85)
+
+Added the read-only `?view=feedback` console route for R78 agent feedback. It
+reads `GET /api/feedback` (`traces:read`) through the defensive view model in
+`console/src/lib/feedback.ts` and shows totals, all seven type counters, tool
+counters, the shortened message (240 characters), tool name and timestamp for
+each report, plus **Show more** cursor paging. Missing endpoint (`404`/`405`),
+disabled token or missing scope (`401`/`403`), unreadable data and other
+failures render separate localized states with retry; malformed rows are
+skipped, and raw `feedback.jsonl` lines, agent/session identifiers, extra
+fields and secrets never reach the screen. The route is in the sidebar,
+command palette, width proof and axe scan. New catalog keys: `nav.feedback`,
+`navShort.feedback` and `feedback.*` (title, badge, subtitle, loading, refresh,
+note, summary, counts, list, item, more, empty, error and seven type labels) in
+EN, PL, DE, ES, FR and UK; the i18n gate stays at zero hardcoded UI text and no
+version bump. `console/tests/feedback-view.test.ts` covers parsing, all states,
+paging, route registration and catalog coverage. Documentation is in
+`console/docs/feedback.md`; version stays 0.1.72.
+
 ### Control12 independent measurement set and R84 after-fix rerun
 
 Added a new frozen 72-query measurement set `control12` in `console/scripts/agent-ux-control12-queries.json` (SHA-256 `dafc5fe10bc0e5d1b6741664924c154595a40e0d4539d85db9131f4292627852`, sidecar `.sha256`, config `sha256`, role `measurement`, never in ranking code and never blocking CI) written with a new method after R80: project and life context plus new-feature requests (reporting a bug or missing feature to the agent, asking about feedback, and discovering what the MCP server can do). It has 60 task queries (10 each in EN, PL, DE, ES, FR, UK; 27 with a realistic typo or missing diacritics), 6 consumer no-tool requests (including 2 weather) and 6 out-of-catalog concept requests (one per language). The file was frozen before its first run. First run on `main` commit `6f7ac87` (R78/R82/R83 included, 378 tools in 52 groups): top-1 0.583 (42/72), top-3 0.722, MRR 0.641, no-tool 12/12 (6/6 consumer including 2/2 weather and 6/6 out-of-catalog), 30 misses; all three thresholds missed (margins -0.267 / -0.198 / -0.209), status `POMIAR — poniżej progu`. The 30 misses were grouped into nine general classes: feedback/bug/feature reporting (10), server capability discovery (6), recurring reminder/schedule creation (5), whole-suite rerun in failure context (3), git working-tree check without `if` (1), failed-test read with typo (1), shared-task add with `API docs`/German separable verb (2), context time question with typo (1), French note phrase (1). In a separate R84 after-fix round they were fixed with general vocabulary, phrase and intent changes only (multilingual feedback reporting and capability-question aliases, capability keywords, recurring-weekday aliases, whole-suite rerun preference only for failure context, git check presence fallback, French failure/typo vocabulary, API documentation and German separable add aliases, English time pattern and French note phrase); control12 was rerun unchanged as `control12-after-fix`: top-1 1.000 (72/72), top-3 1.000, MRR 1.000, no-tool 12/12, 0 misses, margins +0.150 / +0.080 / +0.150, status `POMIAR`; the first run stays recorded in `docs/agent-ux.md`, `control12.*` and the quality table. Regressions unchanged: control1–control3 0.950/0.988/0.967, 0.917/1.000/0.953, 0.975/1.000/0.983; control4–control11 1.000/1.000/1.000 with no-tool 6/6, 5/5, 6/6, 6/6, 6/6, 6/6, 10/10, 10/10; combined 755 queries 0.987 / 0.999 / 0.992, no-tool 97/97; hard base/x1 0.939/1.000/0.965, x3 0.939/0.970/0.958, x5 0.939/0.970/0.961; scale scenarios 1.000, benchmark x1 0.850/0.950/0.892, x3 0.867/0.933/0.902, x5 0.867/0.933/0.903; R68 probes 28/28 and R80 probes 24/24. Reports updated: `control.{md,json,svg}`, `control12.{md,json}`, `docs/agent-ux.md`, `docs/tool-search-quality.md`, `eval.*`, `src/lib/tool-search-quality.ts`, `capability-map.md`, and the quality-data test coverage through the generated module. Version stays 0.1.72.
-
-### Large results: complete or artifact, never a silent preview (R86)
 
 ### Large results: complete or artifact, never a silent preview (R86)
 

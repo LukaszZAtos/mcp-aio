@@ -151,6 +151,33 @@ control sets (`control1`-`control10`, hard, scale) are unchanged.
 | `AGENT_ENV_FEEDBACK_MAX_BYTES` | `1048576` | file size cap in bytes; the oldest lines are trimmed first (minimum 4096) |
 | `AGENT_ENV_FEEDBACK_MAX_PER_HOUR` | `20` | accepted reports per caller in one hour (minimum 1) |
 
+## Console view
+
+The read-only console route `?view=feedback` (navigation label **Agent feedback**,
+catalog keys `nav.feedback`, `navShort.feedback` and `feedback.*`) shows the same
+`GET /api/feedback` data in all six console languages (EN, PL, DE, ES, FR, UK).
+It requests `GET /api/feedback?limit=50` with the `traces:read` scope and renders:
+
+- totals for all reports, the number shown on the current pages, the server
+  generation time and counts per type (all seven protocol types) and per tool
+  (the API's `unspecified` bucket has its own localized label);
+- a list with the type, tool name, shortened message (240 characters, collapsed
+  whitespace) and timestamp of every report, newest first;
+- a **Show more** button that sends the API's opaque `nextCursor` as `cursor`
+  and appends the next page, with a readable error if that request fails.
+
+The view is defensive through `console/src/lib/feedback.ts`: missing endpoint
+(`404`/`405`), disabled token or missing scope (`401`/`403`), unreadable data and
+other failures render separate localized states with a retry button; malformed
+rows are skipped and a missing `counts` object falls back to the visible page.
+Only `id`, `ts`, `type`, `tool` and the shortened `message` are kept for display.
+Raw `feedback.jsonl` lines, agent/session identifiers, extra fields and secrets
+are never shown. The route is registered in the sidebar, command palette, width
+proof (`scripts/i18n-widths.mts`) and axe scan (`scripts/axe-scan.mts`); the
+i18n gate covers the view source and catalog keys. The browser proof (48 axe
+scans, 24 width measurements and screenshots) is in
+`console/docs/proof/feedback-a11y.md`.
+
 ## Tests
 
 `console/tests/feedback.test.ts` covers type validation, the message length
@@ -160,3 +187,10 @@ byte cap trimming the oldest entries, the `Link` header, the well-known
 document, profile availability, the trace event without the message, the API
 filters, counters and cursor paging, and the `feedback` section in
 `usage_learning_report`.
+
+`console/tests/feedback-view.test.ts` (part of `npm test`) covers the defensive
+parser (full page, bad rows, missing counts, message shortening, discarded
+extra fields), error classification, request/cursor paths, route registration,
+all six catalogs for the new keys, and the real view in jsdom for the full
+list, cursor paging, empty state, disabled/403 state, missing endpoint, invalid
+data and retry.

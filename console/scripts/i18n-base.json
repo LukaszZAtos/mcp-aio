@@ -4418,5 +4418,215 @@
     "key": "search.intent.schedule",
     "pl": "harmonogram",
     "en": "schedule"
+  },
+  {
+    "key": "nav.feedback",
+    "pl": "Zgłoszenia agenta",
+    "en": "Agent feedback"
+  },
+  {
+    "key": "navShort.feedback",
+    "pl": "Zgłoszenia",
+    "en": "Feedback"
+  },
+  {
+    "key": "feedback.title",
+    "pl": "Zgłoszenia agenta",
+    "en": "Agent feedback"
+  },
+  {
+    "key": "feedback.badge",
+    "pl": "tylko odczyt · traces:read",
+    "en": "read-only · traces:read"
+  },
+  {
+    "key": "feedback.subtitle",
+    "pl": "Zgłoszenia zapisane przez submit_feedback w feedback.jsonl: typ, narzędzie, skrócony komunikat, czas i liczniki. Sekrety usuwa serwer przed zapisem.",
+    "en": "Reports written by submit_feedback to feedback.jsonl: type, tool, shortened message, time and counts. The server removes secrets before saving."
+  },
+  {
+    "key": "feedback.loading",
+    "pl": "Wczytywanie zgłoszeń…",
+    "en": "Loading feedback…"
+  },
+  {
+    "key": "feedback.refresh",
+    "pl": "Odśwież zgłoszenia",
+    "en": "Refresh feedback"
+  },
+  {
+    "key": "feedback.note",
+    "pl": "Komunikaty na liście są skrócone. Pełnych wartości feedback.jsonl i sekretów widok nie pokazuje.",
+    "en": "Messages in the list are shortened. The view never shows raw feedback.jsonl values or secrets."
+  },
+  {
+    "key": "feedback.summary.title",
+    "pl": "Podsumowanie zgłoszeń",
+    "en": "Feedback summary"
+  },
+  {
+    "key": "feedback.summary.totalLabel",
+    "pl": "Łącznie zgłoszeń",
+    "en": "Total reports"
+  },
+  {
+    "key": "feedback.summary.shownLabel",
+    "pl": "Na liście",
+    "en": "Shown"
+  },
+  {
+    "key": "feedback.summary.generatedLabel",
+    "pl": "Wygenerowano",
+    "en": "Generated"
+  },
+  {
+    "key": "feedback.summary.unknown",
+    "pl": "nieznany czas",
+    "en": "unknown time"
+  },
+  {
+    "key": "feedback.summary.shown",
+    "pl": "Na liście: {shown} z {total}",
+    "en": "Showing {shown} of {total}"
+  },
+  {
+    "key": "feedback.counts.byType",
+    "pl": "Liczby według typu",
+    "en": "Counts by type"
+  },
+  {
+    "key": "feedback.counts.byTool",
+    "pl": "Liczby według narzędzia",
+    "en": "Counts by tool"
+  },
+  {
+    "key": "feedback.counts.toolsNone",
+    "pl": "Brak narzędzi w tych zgłoszeniach.",
+    "en": "No tools in these reports."
+  },
+  {
+    "key": "feedback.counts.unspecified",
+    "pl": "bez narzędzia",
+    "en": "unspecified"
+  },
+  {
+    "key": "feedback.list.title",
+    "pl": "Lista zgłoszeń",
+    "en": "Feedback list"
+  },
+  {
+    "key": "feedback.type.missing_capability",
+    "pl": "Brakująca możliwość",
+    "en": "Missing capability"
+  },
+  {
+    "key": "feedback.type.bug",
+    "pl": "Błąd",
+    "en": "Bug"
+  },
+  {
+    "key": "feedback.type.unclear_documentation",
+    "pl": "Niejasna dokumentacja",
+    "en": "Unclear documentation"
+  },
+  {
+    "key": "feedback.type.unexpected_response",
+    "pl": "Nieoczekiwana odpowiedź",
+    "en": "Unexpected response"
+  },
+  {
+    "key": "feedback.type.unhelpful_error",
+    "pl": "Niepomocny błąd",
+    "en": "Unhelpful error"
+  },
+  {
+    "key": "feedback.type.performance",
+    "pl": "Wydajność",
+    "en": "Performance"
+  },
+  {
+    "key": "feedback.type.other",
+    "pl": "Inne",
+    "en": "Other"
+  },
+  {
+    "key": "feedback.item.tool",
+    "pl": "Narzędzie: {tool}",
+    "en": "Tool: {tool}"
+  },
+  {
+    "key": "feedback.item.noTool",
+    "pl": "Bez narzędzia",
+    "en": "No tool"
+  },
+  {
+    "key": "feedback.more",
+    "pl": "Pokaż więcej",
+    "en": "Show more"
+  },
+  {
+    "key": "feedback.more.loading",
+    "pl": "Wczytywanie kolejnej strony…",
+    "en": "Loading the next page…"
+  },
+  {
+    "key": "feedback.more.failed",
+    "pl": "Nie udało się wczytać kolejnej strony zgłoszeń.",
+    "en": "Could not load the next feedback page."
+  },
+  {
+    "key": "feedback.empty.title",
+    "pl": "Brak zgłoszeń",
+    "en": "No feedback yet"
+  },
+  {
+    "key": "feedback.empty.help",
+    "pl": "Agenci nie wysłali jeszcze zgłoszeń przez submit_feedback.",
+    "en": "Agents have not sent any feedback with submit_feedback yet."
+  },
+  {
+    "key": "feedback.error.forbidden.title",
+    "pl": "Brak dostępu do zgłoszeń",
+    "en": "Feedback access is not available"
+  },
+  {
+    "key": "feedback.error.forbidden.help",
+    "pl": "Feedback jest wyłączony dla tego tokenu albo brakuje zakresu traces:read.",
+    "en": "Feedback is disabled for this token or the traces:read scope is missing."
+  },
+  {
+    "key": "feedback.error.missing.title",
+    "pl": "Brak endpointu zgłoszeń",
+    "en": "Feedback endpoint is missing"
+  },
+  {
+    "key": "feedback.error.missing.help",
+    "pl": "Ten serwer nie udostępnia GET /api/feedback.",
+    "en": "This server does not provide GET /api/feedback."
+  },
+  {
+    "key": "feedback.error.invalid.title",
+    "pl": "Nieczytelne dane zgłoszeń",
+    "en": "Feedback data cannot be read"
+  },
+  {
+    "key": "feedback.error.invalid.help",
+    "pl": "Serwer zwrócił odpowiedź, której nie da się bezpiecznie odczytać.",
+    "en": "The server returned a response that cannot be read safely."
+  },
+  {
+    "key": "feedback.error.failed.title",
+    "pl": "Nie udało się wczytać zgłoszeń",
+    "en": "Could not load feedback"
+  },
+  {
+    "key": "feedback.error.failed.help",
+    "pl": "Sprawdź połączenie z serwerem i spróbuj ponownie.",
+    "en": "Check the server connection and try again."
+  },
+  {
+    "key": "feedback.error.retry",
+    "pl": "Spróbuj ponownie",
+    "en": "Try again"
   }
 ]

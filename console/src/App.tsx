@@ -201,6 +201,9 @@ const LearningView = lazy(() =>
 const SearchProbeView = lazy(() =>
   import('./views/SearchProbeView').then((m) => ({ default: m.SearchProbeView })),
 )
+const FeedbackView = lazy(() =>
+  import('./views/FeedbackView').then((m) => ({ default: m.FeedbackView })),
+)
 const CallHealthView = lazy(() =>
   import('./views/CallHealthView').then((m) => ({ default: m.CallHealthView })),
 )
@@ -279,6 +282,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'quality', labelKey: 'nav.quality', icon: Search, actionKey: 'nav.action.efficiency-audit' },
   { id: 'learning', labelKey: 'nav.learning', icon: GraduationCap, actionKey: 'nav.action.efficiency-audit' },
   { id: 'search', labelKey: 'nav.search', icon: Search, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'feedback', labelKey: 'nav.feedback', icon: MessageSquareText, actionKey: 'nav.action.efficiency-audit' },
   { id: 'call-health', labelKey: 'nav.call-health', icon: HeartPulse, actionKey: 'nav.action.efficiency-audit' },
   { id: 'costs', labelKey: 'nav.costs', icon: Coins, actionKey: 'nav.action.efficiency-audit' },
   { id: 'skills', labelKey: 'nav.skills', icon: ListChecks, actionKey: 'nav.action.efficiency-audit' },
@@ -1092,6 +1096,7 @@ export default function App() {
           {section === 'quality' && <QualityView />}
           {section === 'learning' && <LearningView refreshSignal={refreshSignal} />}
           {section === 'search' && <SearchProbeView />}
+          {section === 'feedback' && <FeedbackView refreshSignal={refreshSignal} />}
           {section === 'call-health' && <CallHealthView refreshSignal={refreshSignal} />}
           {section === 'costs' && <CostsView refreshSignal={refreshSignal} />}
           {section === 'skills' && <SkillsGateView refreshSignal={refreshSignal} />}

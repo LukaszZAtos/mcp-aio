@@ -75,6 +75,7 @@ const ROUTES: Route[] = [
   { id: 'quality', file: 'src/views/QualityView.tsx' },
   { id: 'learning', file: 'src/views/LearningView.tsx' },
   { id: 'search', file: 'src/views/SearchProbeView.tsx' },
+  { id: 'feedback', file: 'src/views/FeedbackView.tsx' },
   { id: 'call-health', file: 'src/views/CallHealthView.tsx' },
   { id: 'costs', file: 'src/views/CostsView.tsx' },
   { id: 'skills', file: 'src/views/SkillsGateView.tsx' },
