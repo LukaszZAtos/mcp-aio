@@ -52,7 +52,7 @@ export const de: Copy = {
   },
   nav: {
     items: [
-      { id: 'start', label: 'Start' },
+      { id: 'start', label: 'Start in 2 Min' },
       { id: 'savings', label: 'Vorteile' },
       { id: 'tools', label: 'Katalog' },
       { id: 'security', label: 'Sicherheit' },

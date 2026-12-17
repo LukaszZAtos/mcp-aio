@@ -51,7 +51,7 @@ export const en = {
   },
   nav: {
     items: [
-      { id: 'start', label: 'Start' },
+      { id: 'start', label: 'Start in 2 min' },
       { id: 'savings', label: 'Why it pays' },
       { id: 'tools', label: 'Catalogue' },
       { id: 'security', label: 'Security' },

@@ -58,7 +58,7 @@ export const es: Copy = {
   },
   nav: {
     items: [
-      { id: 'start', label: 'Inicio' },
+      { id: 'start', label: 'Inicio en 2 min' },
       { id: 'savings', label: 'Por qué compensa' },
       { id: 'tools', label: 'Catálogo' },
       { id: 'security', label: 'Seguridad' },
