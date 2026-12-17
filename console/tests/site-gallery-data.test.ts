@@ -8,7 +8,10 @@
  * discovery, deliveries and feedback-review tile copy is checked against the
  * R101, R109 and R117 evidence in the repository, and the real ConsoleGallery
  * component is rendered in all six languages to verify the lazy image markup,
- * localized title, description and alt text, srcset and dimensions.
+ * localized title, description and alt text, srcset and dimensions. The same
+ * suite checks the six localized hero captures (manifest, PNG checksums and
+ * dimensions), the Hero component render per language, the preload swap in
+ * applyMeta and the Worker's ?lang= preload localization.
  *
  * Run from console/:
  *   npx tsx tests/site-gallery-data.test.ts
@@ -668,7 +671,7 @@ async function main(): Promise<void> {
   }
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
   const { createRoot } = requireRoot('react-dom/client') as typeof import('react-dom/client')
-  const { I18nProvider } = await import('../../src/i18n/index.tsx')
+  const { I18nProvider, applyMeta } = await import('../../src/i18n/index.tsx')
   const { ConsoleGallery } = await import('../../src/components/ConsoleGallery.tsx')
   const baseCopy = {
     en: (await import('../../src/i18n/en.ts')).en,
@@ -810,8 +813,141 @@ async function main(): Promise<void> {
     container.remove()
   }
 
+  // Localized hero: manifest and PNG sources, content entries, active-language
+  // render, preload swap in applyMeta and the Worker's ?lang= localization.
+  const heroManifest = JSON.parse(await readFile(join(root, 'src', 'hero.generated.json'), 'utf8'))
+  const consolePkg = JSON.parse(await readFile(join(root, 'console', 'package.json'), 'utf8'))
+  assert.equal(heroManifest.version, consolePkg.version, 'hero manifest matches the console version')
+  assert.equal(heroManifest.version, '0.1.72', 'hero manifest stays on 0.1.72')
+  assert.equal(heroManifest.toolCount, 378, 'hero manifest keeps 378 distinct tools')
+  assert.equal(heroManifest.groupCount, 52, 'hero manifest keeps 52 groups')
+  assert.equal(heroManifest.theme, 'phosphor')
+  assert.equal(heroManifest.route, 'overview')
+  assert.deepEqual(heroManifest.viewport, { width: 1440, height: 900, deviceScaleFactor: 2 })
+  assert.deepEqual([...heroManifest.langs].sort(), [...LANGS].sort(), 'hero manifest covers all six languages')
+  assert.equal(heroManifest.shots.length, 6)
+  const heroHashes = new Set<string>()
+  for (const lang of LANGS) {
+    const shot = heroManifest.shots.find(
+      (entry: { lang: string; file: string; bytes: number; sha256: string; width: number; height: number }) => entry.lang === lang,
+    )
+    assert.ok(shot, `${lang}: hero manifest shot exists`)
+    assert.equal(shot.file, `console-overview-${lang}.png`)
+    assert.equal(shot.width, 2880)
+    assert.equal(shot.height, 1800)
+    const source = await readFile(join(root, 'public', 'images', 'hero', shot.file))
+    assert.equal(source.length, shot.bytes, `${lang}: hero source bytes match the manifest`)
+    assert.equal(source.readUInt32BE(16), 2880, `${lang}: hero source width is 2880`)
+    assert.equal(source.readUInt32BE(20), 1800, `${lang}: hero source height is 1800`)
+    assert.equal(createHash('sha256').update(source).digest('hex'), shot.sha256, `${lang}: hero source checksum matches the manifest`)
+    assert.ok(!heroHashes.has(shot.sha256), `${lang}: hero source is unique`)
+    heroHashes.add(shot.sha256)
+  }
+
+  const contentSource = await readFile(join(root, 'src', 'content.ts'), 'utf8')
+  const { CONSOLE_SHOTS, SHOT_LANGS } = await import('../../src/content.ts')
+  const heroSource = await readFile(join(root, 'src', 'sections', 'Hero.tsx'), 'utf8')
+  assert.ok(heroSource.includes('CONSOLE_SHOTS[SHOT_LANGS.indexOf(lang)]'), 'Hero picks the capture for the active language')
+  assert.ok(!heroSource.includes('CONSOLE_SHOTS[0]'), 'Hero never falls back to the first capture')
+  assert.equal(CONSOLE_SHOTS.length, 6, 'CONSOLE_SHOTS has six language captures')
+  for (const lang of LANGS) {
+    const shot = CONSOLE_SHOTS[SHOT_LANGS.indexOf(lang)]
+    assert.ok(shot, `${lang}: CONSOLE_SHOTS has its own entry`)
+    assert.equal(shot.key, 'overview')
+    assert.equal(shot.file, `console-overview-${lang}.png`, `${lang}: CONSOLE_SHOTS uses its own language file`)
+    assert.equal(shot.w, 2880)
+    assert.equal(shot.h, 1800)
+  }
+  assert.ok(contentSource.includes('file: `${HERO_BASE}${lang}.png`'), 'content builds language-specific file names')
+  assert.ok(!contentSource.includes('console-overview.png'), 'no shared hero capture remains in content')
+
+  const expectedAvif = (lang: string) =>
+    [640, 960, 1280, 1920].map((w) => `/images/resp/console-overview-${lang}-${w}.avif ${w}w`).join(', ')
+  const preloadSrcset = (tag: string) => tag.match(/\bimagesrcset="([^"]*)"/i)?.[1] ?? ''
+  const indexSource = await readFile(join(root, 'index.html'), 'utf8')
+  const sourcePreload = indexSource.match(/<link\b[^>]*\bid="hero-preload"[^>]*>/i)?.[0] ?? ''
+  assert.ok(sourcePreload, 'index.html has a dedicated hero preload link')
+  assert.equal(preloadSrcset(sourcePreload), expectedAvif('en'), 'index.html preloads the English AVIF set')
+  for (const lang of LANGS) {
+    if (lang === 'en') continue
+    assert.ok(!sourcePreload.includes(`console-overview-${lang}-`), `index.html preload does not name ${lang}`)
+  }
+
+  const { renderToStaticMarkup } = requireRoot('react-dom/server') as typeof import('react-dom/server')
+  const { Hero } = await import('../../src/sections/Hero.tsx')
+  for (const lang of LANGS) {
+    const markup = renderToStaticMarkup(
+      createElement(I18nProvider, {
+        initial: { lang, t: baseCopy[lang] },
+        children: createElement(Hero),
+      }),
+    )
+    const holder = win.document.createElement('div')
+    holder.innerHTML = markup
+    const image = holder.querySelector('figure img') as HTMLImageElement | null
+    const avif = holder.querySelector('figure picture source') as HTMLSourceElement | null
+    const caption = holder.querySelector('figcaption')?.textContent ?? ''
+    assert.ok(image, `${lang}: hero renders its screenshot`)
+    assert.equal(image!.getAttribute('src'), `/images/resp/console-overview-${lang}-1280.webp`, `${lang}: hero WebP source uses the active language`)
+    assert.equal(
+      image!.getAttribute('srcset'),
+      [640, 1280].map((w) => `/images/resp/console-overview-${lang}-${w}.webp ${w}w`).join(', '),
+      `${lang}: hero WebP srcset uses the active language`,
+    )
+    assert.ok(avif, `${lang}: hero renders AVIF source`)
+    assert.equal(avif!.getAttribute('type'), 'image/avif')
+    assert.equal(avif!.getAttribute('srcset'), expectedAvif(lang), `${lang}: hero AVIF srcset uses the active language`)
+    assert.equal(image!.getAttribute('alt'), baseCopy[lang]!.shots.overview.alt, `${lang}: hero alt comes from the catalog`)
+    assert.equal(caption, baseCopy[lang]!.shots.overview.caption, `${lang}: hero caption comes from the catalog`)
+    assert.equal(image!.getAttribute('width'), '2880')
+    assert.equal(image!.getAttribute('height'), '1800')
+    assert.equal(image!.getAttribute('loading'), 'eager')
+    assert.equal(image!.getAttribute('fetchpriority'), 'high')
+    assert.ok(!markup.includes('console-overview-640.'), `${lang}: hero has no shared capture fallback`)
+    for (const other of LANGS) {
+      if (other === lang) continue
+      assert.ok(!markup.includes(`console-overview-${other}-`), `${lang}: hero does not reference ${other}`)
+    }
+    const visible = `${holder.textContent ?? ''} ${image!.getAttribute('alt') ?? ''} ${caption}`
+    if (lang !== 'pl') assert.ok(!/[ąćęłńśźż]/i.test(visible), `${lang}: hero copy contains no Polish diacritics`)
+  }
+
+  const preloadLink = win.document.createElement('link')
+  preloadLink.id = 'hero-preload'
+  preloadLink.setAttribute('rel', 'preload')
+  preloadLink.setAttribute('imagesrcset', expectedAvif('en'))
+  win.document.head.appendChild(preloadLink)
+  for (const lang of LANGS) {
+    applyMeta(lang, baseCopy[lang]!)
+    assert.equal(win.document.documentElement.lang, lang, `${lang}: applyMeta updates the document language`)
+    const srcset = preloadLink.getAttribute('imagesrcset') ?? ''
+    assert.equal(srcset, expectedAvif(lang), `${lang}: applyMeta swaps the hero preload`)
+    for (const other of LANGS) {
+      if (other !== lang) assert.ok(!srcset.includes(`console-overview-${other}-`), `${lang}: preload does not name ${other}`)
+    }
+  }
+
+  const worker = (await import('../../src/worker/index.ts')).default
+  const workerEnv = {
+    ASSETS: {
+      fetch: async () => new Response(indexSource, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+    },
+  }
+  for (const lang of LANGS) {
+    const url = lang === 'en' ? 'https://example.test/' : `https://example.test/?lang=${lang}`
+    const response = await worker.fetch(new Request(url), workerEnv as never)
+    assert.equal(response.status, 200, `${lang}: Worker returns 200`)
+    const html = await response.text()
+    const tag = html.match(/<link\b[^>]*\bid="hero-preload"[^>]*>/i)?.[0] ?? ''
+    assert.equal(preloadSrcset(tag), expectedAvif(lang), `${lang}: Worker localizes the hero preload`)
+    if (lang !== 'en') assert.equal(response.headers.get('content-language'), lang, `${lang}: Worker sets Content-Language`)
+    for (const other of LANGS) {
+      if (other !== lang) assert.ok(!tag.includes(`console-overview-${other}-`), `${lang}: Worker preload does not name ${other}`)
+    }
+  }
+
   console.log(
-    'site gallery data tests passed: 144 theme shots + 42 new views (6 languages), 372 WebP files, six localized copies, discovery, deliveries and feedback-review evidence and rendered lazy tiles',
+    'site gallery data tests passed: 144 theme shots + 42 new views (6 languages), 372 WebP files, six localized copies, discovery, deliveries and feedback-review evidence, rendered lazy tiles and six localized hero captures with preload and Worker localization',
   )
 }
 

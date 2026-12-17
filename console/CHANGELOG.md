@@ -5,6 +5,66 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Localized hero console captures in six languages (R133)
+
+The hero screenshot under the heading now comes from a capture in the active
+page language (EN, PL, DE, ES, FR, UK) instead of one shared Polish image.
+`scripts/capture-hero.mjs` builds the local console client, starts
+`console/server.ts` in demo mode on a loopback port, signs in, opens
+`?lang=<lang>&view=overview` in the phosphor theme at 1440x900 with device
+scale 2 (2880x1800 PNG) and checks the rendered console before every shot:
+`html lang`, the localized overview navigation label, heading, group table
+headers and rows, the current console version 0.1.72, 378 distinct tools in
+52 groups (the overview KPI counts 381 group entries because three tools sit
+in two groups), phosphor theme, and no Polish diacritics outside PL. The six
+sources live in `public/images/hero/console-overview-<lang>.png`; a manifest
+with checksums, bytes, dimensions, version, facts and languages is generated
+in `src/hero.generated.json`. The old shared `public/images/console-overview.png`
+and the shared `resp/console-overview-<width>.*` steps are removed; there is
+no fallback to Polish or any other language.
+
+`scripts/responsive-images.mjs` now writes the six language sets to
+`public/images/resp/`: WebP at 640/1280 and AVIF at 640/960/1280/1920 for each
+language, with parallel AVIF encoding and cleanup of stale files.
+`scripts/copy-images.mjs` keeps only the six hero sources, `scripts/postbuild.mjs`
+removes PNGs recursively (including `images/hero/`), and `scripts/og-image.mjs`
+builds the 1200x630 sharing card from the English capture for the default root.
+`src/content.ts` lists the six `CONSOLE_SHOTS` entries with `SHOT_LANGS`,
+`HERO_AVIF_WIDTHS` and `HERO_BASE`; `src/sections/Hero.tsx` renders only the
+capture for the active language and remounts the `Shot` with `key={lang}`, so
+switching language never leaves the previous language's image in place. Alt
+text and captions stay in the existing six i18n catalogs.
+
+`index.html` preloads the English AVIF set through `id="hero-preload"`;
+the Worker's `localizeHtml` swaps that `imagesrcset` for `?lang=de|es|fr|uk|pl`,
+and `applyMeta` in `src/i18n/index.tsx` swaps it when the header/switcher changes
+language. Boot still waits for the selected locale chunk before React renders,
+so no wrong-language hero flashes; the page requests only its own language's
+hero files. `scripts/check-images.mjs` verifies the hero manifest against
+`console/package.json` and `src/facts.ts`, each source PNG's SHA-256, byte size
+and 2880x1800 dimensions, all six languages in `src/content.ts`, every WebP and
+AVIF step in `dist/client/images/resp`, the absence of any shared fallback
+file, and that the built `index.html` preload names only English. It still
+checks all 186 gallery shots and 372 WebP files. `scripts/check-budget.mjs`
+counts the page image budget per language (that language's hero set + OG image)
+instead of summing all six languages; thresholds are unchanged. Final page
+images are EN 481.2, PL 485.0, DE 485.3, ES 491.3, FR 490.8, UK 490.9 kB of
+1200 kB; main JS is 100.0/100 kB gzip (102386 of 102400 bytes), EN page
+112.2/120 kB, PL page 126.7/155 kB, and the gallery budgets are unchanged.
+
+`console/tests/site-gallery-data.test.ts` was extended (same 88 suites, no new
+suite): it reads the hero manifest and the six source PNGs (dimensions, bytes,
+checksum uniqueness), checks `CONSOLE_SHOTS`, renders `Hero` in JSDOM for all
+six languages (language-specific WebP/AVIF srcsets, no cross-language file,
+localized alt/caption, no Polish diacritics outside PL), verifies `applyMeta`
+swaps the preload srcset, and calls the real Worker for every language to check
+localized HTML preload and `Content-Language`. Browser proof: 18/18 language
+and width cases (1440/390/320), axe-core 0 violations, 0 px overflow and 0
+console errors, plus EN/DE/UK hero screenshots in `console/docs/proof/`; details
+in `console/docs/proof/hero-i18n-a11y.md`. Version stays 0.1.72, tools 378/52,
+no server or console application source changed, no budget or gate threshold
+was raised, and there was no publish, tag or force push.
+
 ### Research round 14: self-installation and host self-configuration plan (R132)
 
 Added `console/docs/research/round14-2026-12.md`, a Polish research document

@@ -4,7 +4,7 @@ import { ButtonLink } from '../components/Button'
 import { Container } from '../components/Container'
 import { StatText } from '../components/CountUp'
 import { Shot } from '../components/Shot'
-import { CONSOLE_SHOTS } from '../content'
+import { CONSOLE_SHOTS, HERO_AVIF_WIDTHS, SHOT_LANGS } from '../content'
 import { FACTS } from '../facts'
 import { useI18n } from '../i18n'
 import { cx } from '../lib/cx'
@@ -17,8 +17,10 @@ import { cx } from '../lib/cx'
   a phone, so nothing may stand between it and the network.
 */
 export function Hero() {
-  const { t } = useI18n()
-  const overview = CONSOLE_SHOTS[0]
+  const { lang, t } = useI18n()
+  /* Only the active language's capture is rendered, so the browser never asks
+     for another language's hero; there is no shared or Polish fallback. */
+  const overview = CONSOLE_SHOTS[SHOT_LANGS.indexOf(lang)]
   const shot = overview ? t.shots[overview.key] : null
   return (
     <section className="band-page rhythm-tall" aria-labelledby="hero-title">
@@ -77,6 +79,7 @@ export function Hero() {
 
         {overview && shot && (
           <Shot
+            key={lang}
             file={overview.file}
             alt={shot.alt}
             caption={shot.caption}
@@ -84,7 +87,7 @@ export function Hero() {
             h={overview.h}
             widths={[640, 1280]}
             /* AVIF carries the large steps the retina screens ask for. */
-            avifWidths={[640, 960, 1280, 1920]}
+            avifWidths={HERO_AVIF_WIDTHS}
             sizes="(min-width: 1280px) 1216px, calc(100vw - 48px)"
             className="col-span-12 mt-16"
             eager

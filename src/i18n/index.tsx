@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 
+import { HERO_AVIF_WIDTHS, HERO_BASE } from '../content'
 import { en, type Copy } from './en'
 import { canonicalUrl, jsonLdText, structuredDataEntries, type StructuredDataId } from './seo'
 
@@ -96,6 +97,11 @@ function setJsonLd(id: StructuredDataId, value: unknown) {
 export function applyMeta(lang: Lang, t: Copy) {
   document.documentElement.lang = lang
   document.title = t.meta.title
+  setAttr(
+    '#hero-preload',
+    'imagesrcset',
+    HERO_AVIF_WIDTHS.map((width) => `/images/resp/${HERO_BASE}${lang}-${width}.avif ${width}w`).join(', '),
+  )
   setAttr('meta[name="description"]', 'content', t.meta.description)
   setAttr('meta[property="og:locale"]', 'content', t.meta.locale)
   setAttr('meta[property="og:title"]', 'content', t.meta.title)

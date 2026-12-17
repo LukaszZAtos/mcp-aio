@@ -14,7 +14,9 @@
   - the gallery component chunk (Console-*.js): 12 kB gzip
   - one lazy gallery manifest slice per language (gallery-<lang>-*.js): 12 kB gzip each
   - every image file: 250 kB
-  - page images (hero + og image, everything outside the lazy gallery): 1.2 MB
+  - page images for one language (its hero WebP/AVIF set + og image): 1.2 MB
+    (each language has its own hero set; the page loads only the active language's
+    files, so the six-language catalogue is never charged to one page)
   - gallery start payload for one page: the selected 1280px image for the default
     theme and view plus the Console chunk and that language's manifest slice: 150 kB
   - gallery theme switch: the largest 1280px image a switch can request: 250 kB
@@ -150,11 +152,22 @@ for (const { code, label } of LOCALES) {
   console.log(`check-budget: ${label} page ${kb(bytes)} kB gzip of ${LANG_KB} kB (EN + ${kb(bytes - enBytes)} kB)`)
 }
 const galleryImages = images.filter(([name]) => name.startsWith('images/gallery/'))
-const pageImages = images.filter(([name]) => !name.startsWith('images/gallery/'))
-const pageImageBytes = pageImages.reduce((sum, [, size]) => sum + size, 0)
+const heroOwner = (name) => name.match(/^images\/resp\/console-overview-([a-z]{2})-(?:640|960|1280|1920)\.(?:webp|avif)$/)?.[1] ?? null
+const pageImagesFor = (code) =>
+  images.filter(([name]) => !name.startsWith('images/gallery/') && (heroOwner(name) === null || heroOwner(name) === code))
+const pageImageBytesByLang = Object.fromEntries(
+  ALL_LANGS.map(({ code }) => [code, pageImagesFor(code).reduce((sum, [, size]) => sum + size, 0)]),
+)
+const allPageImages = images.filter(([name]) => !name.startsWith('images/gallery/'))
+const allPageImageBytes = allPageImages.reduce((sum, [, size]) => sum + size, 0)
 const galleryImageBytes = galleryImages.reduce((sum, [, size]) => sum + size, 0)
 for (const [name, size] of images.sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`check-budget: ${name} ${kb(size)} kB`)
-console.log(`check-budget: ${pageImages.length} page images, ${kb(pageImageBytes)} kB of ${IMAGES_KB} kB`)
+console.log('check-budget: page image payloads (per language; a page loads only its own hero set + og image)')
+for (const { code, label } of ALL_LANGS) {
+  const list = pageImagesFor(code)
+  console.log(`check-budget: ${label} page images ${list.length} files, ${kb(pageImageBytesByLang[code])} kB of ${IMAGES_KB} kB`)
+}
+console.log(`check-budget: ${allPageImages.length} page image files across ${ALL_LANGS.length} languages, ${kb(allPageImageBytes)} kB total catalogue (one page loads only its own language)`)
 console.log(`check-budget: ${galleryImages.length} lazy gallery images across ${ALL_LANGS.length} languages, ${kb(galleryImageBytes)} kB total catalogue (never loaded by one page)`)
 
 const manifestNewViews = Array.isArray(galleryManifest.newViews) ? galleryManifest.newViews : []
@@ -206,7 +219,10 @@ if (enBytes > EN_KB * 1024) problems.push(`EN page is ${kb(enBytes)} kB gzip, ov
 for (const [name, size] of images) {
   if (size > IMAGE_KB * 1024) problems.push(`${name} is ${kb(size)} kB, over ${IMAGE_KB} kB`)
 }
-if (pageImageBytes > IMAGES_KB * 1024) problems.push(`page images are ${kb(pageImageBytes)} kB, over ${IMAGES_KB} kB`)
+for (const { code, label } of ALL_LANGS) {
+  const bytes = pageImageBytesByLang[code]
+  if (bytes > IMAGES_KB * 1024) problems.push(`${label} page images are ${kb(bytes)} kB, over ${IMAGES_KB} kB`)
+}
 for (const { code, label } of ALL_LANGS) {
   const g = galleryByLang[code]
   if (g.shots.length !== 24) problems.push(`${label} gallery manifest has ${g.shots.length} shots, expected 24`)

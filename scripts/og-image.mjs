@@ -3,14 +3,14 @@
   picture in a link preview is the same console the page shows and nobody
   assembles it by hand.
 
-  Input:  public/images/console-overview.png (2880×1800)
+  Input:  public/images/hero/console-overview-en.png (2880×1800)
   Output: public/og-image.png, 1200×630, cropped from the top so the header and
-          the numbers stay in frame.
+          the numbers stay in frame. The root page and link preview are English.
 */
 import { mkdir, stat } from 'node:fs/promises'
 import sharp from 'sharp'
 
-const SRC = 'public/images/console-overview.png'
+const SRC = 'public/images/hero/console-overview-en.png'
 const OUT = 'public/og-image.png'
 
 try {

@@ -19,11 +19,23 @@ function clean(dir) {
 
 clean(DIST)
 
+function stripPngs(dir) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) {
+      stripPngs(path)
+      if (readdirSync(path).length === 0) rmSync(path, { recursive: true, force: true })
+      continue
+    }
+    if (name.endsWith('.png')) rmSync(path, { force: true })
+  }
+}
+
+/* Source captures live in public/images/hero/ and are inputs for the
+   responsive steps; no PNG is requested by the page. */
 const images = join(DIST, 'client', 'images')
 try {
-  for (const name of readdirSync(images)) {
-    if (name.endsWith('.png')) rmSync(join(images, name))
-  }
+  stripPngs(images)
 } catch {
   /* no images in this build */
 }

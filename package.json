@@ -12,6 +12,7 @@
     "check:repo": "node scripts/check-facts.mjs --against-repo",
     "check:images": "node scripts/check-images.mjs",
     "check:budget": "node scripts/check-budget.mjs",
+    "capture:hero": "node scripts/capture-hero.mjs",
     "seo:generate": "bun scripts/generate-structured-data.ts"
   },
   "dependencies": {

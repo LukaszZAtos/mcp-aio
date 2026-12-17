@@ -1,0 +1,73 @@
+{
+  "generatedBy": "scripts/capture-hero.mjs",
+  "capturedAt": "2026-12-17T15:00:58.795Z",
+  "version": "0.1.72",
+  "toolCount": 378,
+  "groupCount": 52,
+  "overviewEntryCount": 381,
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 2
+  },
+  "theme": "phosphor",
+  "route": "overview",
+  "langs": [
+    "en",
+    "pl",
+    "de",
+    "es",
+    "fr",
+    "uk"
+  ],
+  "shots": [
+    {
+      "lang": "en",
+      "file": "console-overview-en.png",
+      "bytes": 799958,
+      "sha256": "4f4ffcc0296e88d826193925b1231798a6835752d841190cd651ea1b37d1ad77",
+      "width": 2880,
+      "height": 1800
+    },
+    {
+      "lang": "pl",
+      "file": "console-overview-pl.png",
+      "bytes": 818681,
+      "sha256": "60bab8d3cbb064a80486dc68de2c72b68224ef7fc6c9c8dc88bd44ab31b08801",
+      "width": 2880,
+      "height": 1800
+    },
+    {
+      "lang": "de",
+      "file": "console-overview-de.png",
+      "bytes": 803507,
+      "sha256": "fe4603476f0b813e6299499d01424be74956cc0233a3fc05f1c98d7f66ba589e",
+      "width": 2880,
+      "height": 1800
+    },
+    {
+      "lang": "es",
+      "file": "console-overview-es.png",
+      "bytes": 813237,
+      "sha256": "2d2b8a84397d4fa2dbefc163d134d06379a5931145874b8235782740a3f59e71",
+      "width": 2880,
+      "height": 1800
+    },
+    {
+      "lang": "fr",
+      "file": "console-overview-fr.png",
+      "bytes": 804339,
+      "sha256": "1c9bb1d692ea44b8d89db2404f32e743c9cf9a09f5d43ef6e9a7fe929508b8ec",
+      "width": 2880,
+      "height": 1800
+    },
+    {
+      "lang": "uk",
+      "file": "console-overview-uk.png",
+      "bytes": 780755,
+      "sha256": "76e1b8ec21639fbc73d33a3253a48a80fac6cb81f64f3ca5d4d45acdf7e72ab1",
+      "width": 2880,
+      "height": 1800
+    }
+  ]
+}

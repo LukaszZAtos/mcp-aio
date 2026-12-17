@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { HERO_AVIF_WIDTHS, HERO_BASE } from '../content'
 import { de } from '../i18n/de'
 import { en, type Copy } from '../i18n/en'
 import { es } from '../i18n/es'
@@ -17,7 +18,7 @@ import { uk } from '../i18n/uk'
   JSON-LD in the HTML before sending it to a crawler or a first paint; the
   browser still hydrates the same page and keeps the switcher working.
 */
-type Env = { ASSETS: Fetcher }
+type Env = { ASSETS: { fetch: (request: Request) => Promise<Response> } }
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -31,6 +32,14 @@ const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\
 function setMeta(html: string, attr: 'name' | 'property', key: string, value: string): string {
   const pattern = new RegExp(`<meta ${attr}="${escapeRegExp(key)}" content="[^"]*"\\s*/?>`)
   return html.replace(pattern, `<meta ${attr}="${key}" content="${escapeHtml(value)}" />`)
+}
+
+function localizeHeroPreload(html: string, lang: SeoLang): string {
+  const srcset = HERO_AVIF_WIDTHS.map((width) => `/images/resp/${HERO_BASE}${lang}-${width}.avif ${width}w`).join(', ')
+  return html.replace(/<link\b[^>]*\bid=(?:"hero-preload"|'hero-preload'|hero-preload)(?=[\s/>])[^>]*>/i, (tag) => {
+    if (!/\bimagesrcset=(?:"[^"]*"|'[^']*')/i.test(tag)) return tag
+    return tag.replace(/\bimagesrcset=(?:"[^"]*"|'[^']*')/i, `imagesrcset="${escapeHtml(srcset)}"`)
+  })
 }
 
 function localizeHtml(html: string, lang: Exclude<SeoLang, 'en'>, t: Copy, path: string): string {
@@ -49,6 +58,7 @@ function localizeHtml(html: string, lang: Exclude<SeoLang, 'en'>, t: Copy, path:
   out = setMeta(out, 'name', 'twitter:title', t.meta.title)
   out = setMeta(out, 'name', 'twitter:description', t.meta.description)
   out = setMeta(out, 'name', 'twitter:image:alt', t.meta.imageAlt)
+  out = localizeHeroPreload(out, lang)
   return injectStructuredDataHtml(out, STRUCTURED_DATA[lang])
 }
 

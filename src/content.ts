@@ -83,10 +83,24 @@ export const LANGUAGE_CATALOGS: LanguageCatalog[] = [
   { id: 'fr', keys: LANGUAGE_KEYS, display: '6 030', tone: 'amber' },
 ]
 
-/* Real console captures; alt text and captions live in the catalogs under `shots`. */
+/* Real console captures; alt text and captions live in the catalogs under `shots`.
+   Each language has its own source capture and responsive set: there is no
+   shared or Polish fallback. `src/hero.generated.json` records the capture
+   version, facts, checksums and dimensions checked by scripts/check-images.mjs. */
+export type ShotLang = 'en' | 'pl' | 'de' | 'es' | 'fr' | 'uk'
 export type ShotKey = 'overview'
 export type ShotDatum = { key: ShotKey; file: string; w: number; h: number }
 
-export const CONSOLE_SHOTS: ShotDatum[] = [
-  { key: 'overview', file: 'console-overview.png', w: 2880, h: 1800 },
-]
+export const SHOT_LANGS: ShotLang[] = ['en', 'pl', 'de', 'es', 'fr', 'uk']
+export const HERO_AVIF_WIDTHS = [640, 960, 1280, 1920]
+export const HERO_BASE = 'console-overview-'
+
+export const CONSOLE_SHOTS: ShotDatum[] = SHOT_LANGS.map((lang) => ({
+  key: 'overview',
+  file: `${HERO_BASE}${lang}.png`,
+  w: 2880,
+  h: 1800,
+}))
+
+/* The AVIF steps are preloaded in index.html for English by default and the
+   srcset is swapped for ?lang=xx by the Worker and by applyMeta on a switch. */

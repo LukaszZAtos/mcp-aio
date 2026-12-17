@@ -92,15 +92,20 @@ Tool discovery on the `gateway` profile: `tool_search` accepts a natural-languag
   renders lazily with localized copy in all six languages; `console/tests/site-calculator-data.test.ts`
   checks the numbers, arithmetic and rendered interaction.
 - Every other string, command and link: `src/content.ts`. Change it first.
-- Console hero capture: `public/images/console-overview.png` is a 2880×1800 PNG
-  of console 0.1.49, captured from the built console at 1440×900 with
-  `deviceScaleFactor: 2`, in the phosphor theme, with demo data and no instance
-  token; the interface is Polish because that is the console's default language.
-  `scripts/responsive-images.mjs` writes its WebP steps (640, 1280) and AVIF
-  steps (640, 960, 1280, 1920) during the build. `Shot` renders them as `srcset`
-  + `sizes`, and `scripts/postbuild.mjs` drops the PNG from `dist`. Its alt text
-  and caption live under `shots.overview` in the locale files, and
-  `scripts/copy-images.mjs` keeps that one PNG.
+- Console hero capture: `public/images/hero/console-overview-<lang>.png` (EN,
+  PL, DE, ES, FR, UK) are 2880×1800 PNGs of console 0.1.72 (378 tools in 52
+  groups), captured by `npm run capture:hero` (`scripts/capture-hero.mjs`) from
+  the built console at 1440×900 with `deviceScaleFactor: 2`, in the phosphor
+  theme, with demo data and no instance token, each in its own interface
+  language. The script writes checksums, bytes, dimensions and facts to
+  `src/hero.generated.json`. `scripts/responsive-images.mjs` writes each
+  language's WebP steps (640, 1280) and AVIF steps (640, 960, 1280, 1920)
+  during the build into `public/images/resp/`; there is no shared fallback.
+  `Hero` renders only the active language's set as `srcset` + `sizes`, the
+  preload is swapped by the Worker and `applyMeta`, and `scripts/postbuild.mjs`
+  drops the PNGs from `dist`. Alt text and captions live under `shots.overview`
+  in the locale files, `scripts/copy-images.mjs` keeps the six PNGs, and
+  `scripts/og-image.mjs` builds the sharing card from the English capture.
 - Console gallery: `node scripts/capture-console-gallery.mjs` builds the console
   client once, starts `console/server.ts` locally in demo mode, signs in once and
   captures all 8 themes × 3 routes (Przegląd, Koszty, Dziennik) at 1440×900 with
