@@ -63,6 +63,48 @@ text outside PL, and render the real `Control` section in JSDOM in six languages
 (16 codes, 2 env rows, wrapping scrollable key regions). Version stays 0.1.72;
 no tool, dependency, budget or gate threshold changed.
 
+### DPoP-bound ID-JAG tokens (R122, L1 phase 3)
+
+Added optional RFC 9449 DPoP key binding for OAuth 2.1 ID-JAG tokens, disabled
+by default (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When disabled, the `DPoP`
+request header is ignored, ID-JAG exchanges still issue Bearer tokens, all
+earlier Bearer tokens (DCR, CIMD, admin, ID-JAG without DPoP) and revocation
+behave as before, and discovery advertises no DPoP fields. When enabled,
+`POST /token` accepts a `DPoP` proof JWT (`typ: dpop+jwt`; only ES256, RS256,
+PS256 and EdDSA, never `none` or `HS*`) with a public `jwk` header, checks the
+signature, `htm`, full `htu` without query/fragment, `iat` within the
+configured age/skew window, single-use `jti` in a separate `dpopReplay`
+category of the shared `oauth-state.json` replay store (TTL, cap 2000) and
+optional `ath`, and binds the issued token to the RFC 7638 SHA-256 `jkt`
+thumbprint (`cnf.jkt`). The token response uses `token_type: "DPoP"`;
+invalid, expired or replayed proofs return 400 `invalid_dpop_proof` with a
+safe description. Without a proof the exchange still issues Bearer unless
+`AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. Bound non-admin tokens must send a fresh
+proof with `ath` (base64url SHA-256 of the access token), `htm` and `htu` on
+every `/mcp`, `/api/mcp/elevate` and console API request; missing proof or a
+foreign key returns 401 `WWW-Authenticate: DPoP` with `invalid_token`, while a
+bad signature, algorithm, method, URL, hash, expiry or replayed `jti` returns
+401 `invalid_dpop_proof`. Discovery adds
+`dpop_signing_alg_values_supported: ["ES256", "RS256", "PS256", "EdDSA"]`
+only while enabled. Each validation writes an existing trace event
+`oauth_dpop` with a 16-hex `jkt` hash, result and reason, never the token,
+proof, jkt or secrets. Extra env variables with safe defaults:
+`AGENT_ENV_OAUTH_DPOP_REQUIRED=0`,
+`AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS=300`,
+`AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS=30`,
+`AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS=300` and
+`AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES=4096`. RAR/`authorization_details` stays
+out of scope. `console/tests/oauth-discovery.test.ts` (same file, no new
+suite, still 88 suites) covers the full ID-JAG + DPoP ES256 flow and tool
+call, bad signature/algorithm/`htm`/`htu`/`ath`, fresh and replayed `jti`,
+foreign key, expired proof, `REQUIRED=1`, disabled switch, unchanged Bearer,
+DCR/CIMD beside DPoP and in the same file, revocation, console API
+enforcement and audit without secrets. Docs are in
+`console/docs/operator-runbook.md` section 38,
+`console/docs/hosts/README.md`, `console/README.md`, root `README.md` and this
+entry. Version stays 0.1.72; no tools added (378 tools in 52 groups, gateway
+2,443 tokens), ranking unchanged, no `npm publish`, tag or force push.
+
 ### Gallery tile for the event deliveries view (R118)
 
 Added the `?view=deliveries` tile ("Dostarczenia zdarzeń" / "Event deliveries")

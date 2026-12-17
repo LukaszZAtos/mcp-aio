@@ -58,6 +58,7 @@ import {
 import { encodeEventCursor } from './agent-env-mcp-server/src/store/events.js'
 import { webhooksEnabled } from './agent-env-mcp-server/src/store/webhooks.js'
 import { OAuthService, type OAuthResult, type OAuthSession } from './src/server/oauth.js'
+import { dpopRequestUrl } from './src/server/oauth-dpop.js'
 import {
   DEFAULT_LEGACY_MCP_LIMITS,
   LegacyEventBuffer,
@@ -216,6 +217,7 @@ interface AuthenticatedCaller {
   mcpProfile?: McpProfileId | null
   mcpAllowedGroups?: string[] | null
   defaultSessionId?: string | null
+  dpopJkt?: string | null
 }
 
 interface McpExchangeState {
@@ -696,25 +698,71 @@ export async function createMcpAioApp(
         mcpProfile: record.mcpProfile,
         mcpAllowedGroups: record.mcpAllowedGroups,
         defaultSessionId: record.defaultSessionId,
+        dpopJkt: record.dpopJkt,
       }
     }
 
     return null
   }
 
-  async function extractCaller(req: Request): Promise<AuthenticatedCaller | null> {
+  interface CallerAuthFailure {
+    error: 'invalid_token' | 'invalid_dpop_proof'
+    reason: string
+  }
+
+  function firstHeaderValue(value: string | string[] | undefined): string | null {
+    if (typeof value === 'string') return value
+    if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+    return null
+  }
+
+  function dpopFailureDescription(failure: CallerAuthFailure): string {
+    if (failure.error === 'invalid_token') {
+      return failure.reason === 'missing_proof'
+        ? 'A DPoP proof is required for this token.'
+        : 'The DPoP proof key does not match the token binding.'
+    }
+    return 'The DPoP proof is invalid, expired or already used.'
+  }
+
+  function dpopChallenge(failure: CallerAuthFailure): string {
+    return `DPoP error="${failure.error}", error_description="${dpopFailureDescription(failure)}"`
+  }
+
+  async function extractCallerResult(req: Request): Promise<{ caller: AuthenticatedCaller | null; dpopError?: CallerAuthFailure }> {
     const header = req.headers.authorization
-    if (!header || !header.toLowerCase().startsWith('bearer ')) return null
-    return authenticateTokenString(header.slice(7))
+    if (!header || !header.toLowerCase().startsWith('bearer ')) return { caller: null }
+    const rawToken = header.slice(7).trim()
+    const caller = await authenticateTokenString(rawToken)
+    if (!caller) return { caller: null }
+    if (caller.dpopJkt && caller.role !== 'admin') {
+      const result = await oauthService.verifyDpopForResource({
+        proof: firstHeaderValue(req.headers.dpop),
+        method: req.method,
+        url: dpopRequestUrl(req, requestBaseUrl(req)),
+        accessToken: rawToken,
+        jkt: caller.dpopJkt,
+      })
+      if (!result.ok) {
+        return { caller: null, dpopError: { error: result.error, reason: result.reason } }
+      }
+    }
+    return { caller }
+  }
+
+  async function extractCaller(req: Request): Promise<AuthenticatedCaller | null> {
+    return (await extractCallerResult(req)).caller
   }
 
   function requireScope(scope: Scope) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const caller = await extractCaller(req)
+        const auth = await extractCallerResult(req)
+        const caller = auth.caller
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
         if (!caller) {
           res.setHeader('Link', AGENT_FEEDBACK_LINK)
+          if (auth.dpopError) res.setHeader('WWW-Authenticate', dpopChallenge(auth.dpopError))
           const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
           const denial = authDenial({
             code: hasHeader ? 'AUTH_TOKEN_INVALID' : 'AUTH_TOKEN_MISSING',
@@ -724,6 +772,7 @@ export async function createMcpAioApp(
           res.status(401).json({
             error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang),
             denial,
+            ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}),
           })
           return
         }
@@ -825,8 +874,14 @@ export async function createMcpAioApp(
       }
       return null
     },
-    issueToken: async ({ label, scopes, expiresAt }) => {
-      const created = await stores.tokens.create({ label, role: 'agent', scopes, ...(expiresAt ? { expiresAt } : {}) })
+    issueToken: async ({ label, scopes, expiresAt, dpopJkt }) => {
+      const created = await stores.tokens.create({
+        label,
+        role: 'agent',
+        scopes,
+        ...(expiresAt ? { expiresAt } : {}),
+        ...(dpopJkt ? { dpopJkt } : {}),
+      })
       return { token: created.token, record: { expiresAt: created.record.expiresAt } }
     },
     audit: async (event) => {
@@ -845,6 +900,22 @@ export async function createMcpAioApp(
           ...(event.jti ? { jti: event.jti } : {}),
           ...(event.scopes ? { scopes: event.scopes } : {}),
           ...(event.clientId ? { clientId: event.clientId } : {}),
+        },
+      })
+      await stores.traces.waitForPending()
+    },
+    auditDpop: async (event) => {
+      stores.traces.record({
+        sessionId: 'oauth-dpop',
+        agent: 'oauth',
+        kind: 'custom',
+        tool: 'oauth_dpop',
+        status: event.result === 'ok' ? 'ok' : 'error',
+        ...(event.reason ? { error: event.reason.slice(0, 200) } : {}),
+        meta: {
+          result: event.result,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.jkt ? { jkt: event.jkt } : {}),
         },
       })
       await stores.traces.waitForPending()
@@ -963,7 +1034,7 @@ export async function createMcpAioApp(
 
     // 1. Check if credential is a valid TokenStore token (aenv_...) or AGENT_ENV_UI_TOKEN
     const directCaller = await authenticateTokenString(input)
-    if (directCaller) {
+    if (directCaller && !directCaller.dpopJkt) {
       clearAuthFailures(req)
       const session = mintMemorySession(directCaller.role, directCaller.label, directCaller.scopes)
       sendRedactedJson(res, 200, {
@@ -1288,7 +1359,12 @@ export async function createMcpAioApp(
     try {
       sendOAuthResult(
         res,
-        await oauthService.exchangeToken({ body: oauthFormBody(req), clientKey: oauthClientKey(req), baseUrl: requestBaseUrl(req) }),
+        await oauthService.exchangeToken({
+          body: oauthFormBody(req),
+          clientKey: oauthClientKey(req),
+          baseUrl: requestBaseUrl(req),
+          dpopHeader: firstHeaderValue(req.headers.dpop),
+        }),
       )
     } catch (error) {
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
@@ -1345,11 +1421,14 @@ export async function createMcpAioApp(
   // R5 part 2: explicit escalation endpoint for progressive authorization.
   app.post('/api/mcp/elevate', async (req, res) => {
     try {
-      const caller = await extractCaller(req)
+      const auth = await extractCallerResult(req)
+      const caller = auth.caller
       if (!caller) {
         res.setHeader(
           'WWW-Authenticate',
-          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+          auth.dpopError
+            ? dpopChallenge(auth.dpopError)
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
         const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
         const denial = authDenial({
@@ -1357,7 +1436,12 @@ export async function createMcpAioApp(
           requiredScopes: ['mcp:call'],
           remediationHint: 'Send Authorization: Bearer <aenv_token> with a valid mcp:call token.',
         })
-        res.status(401).json({ ok: false, error: 'Provide Authorization: Bearer <aenv_token>.', denial })
+        res.status(401).json({
+          ok: false,
+          error: 'Provide Authorization: Bearer <aenv_token>.',
+          denial,
+          ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}),
+        })
         return
       }
       if (!hasScope(caller, 'mcp:call')) {
@@ -1541,11 +1625,14 @@ export async function createMcpAioApp(
           return
         }
       }
-      const caller = await extractCaller(req)
+      const auth = await extractCallerResult(req)
+      const caller = auth.caller
       if (!caller) {
         res.setHeader(
           'WWW-Authenticate',
-          `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
+          auth.dpopError
+            ? dpopChallenge(auth.dpopError)
+            : `Bearer resource_metadata="${protectedResourceMetadataUrl(requestBaseUrl(req))}"`,
         )
         const hasHeader = Boolean(req.headers.authorization && req.headers.authorization.toLowerCase().startsWith('bearer '))
         const denial = authDenial({
@@ -1558,7 +1645,7 @@ export async function createMcpAioApp(
           error: {
             code: -32001,
             message: 'Unauthorized: Provide Authorization: Bearer <aenv_token>',
-            data: { authorizationDenial: denial, ...denial },
+            data: { authorizationDenial: denial, ...denial, ...(auth.dpopError ? { dpopError: auth.dpopError.error } : {}) },
           },
           id: null,
         })

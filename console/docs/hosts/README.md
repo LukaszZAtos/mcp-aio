@@ -97,6 +97,21 @@ Clients that support OAuth discovery connect without pasting a token:
    types only while the feature is enabled; disabling it returns
    `unsupported_grant_type` for both grants and removes those metadata fields.
 
+   **DPoP for ID-JAG tokens (R122)** is off by default
+   (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`). When enabled, an ID-JAG exchange with a
+   valid `DPoP` proof header (`typ: dpop+jwt`; ES256/RS256/PS256/EdDSA only;
+   `htm`, `htu`, `iat` and single-use `jti` checked) binds the issued token to
+   the RFC 7638 `jkt` thumbprint of the proof's public `jwk` and answers with
+   `token_type: "DPoP"`. Without a proof the exchange still returns a Bearer
+   token unless `AGENT_ENV_OAUTH_DPOP_REQUIRED=1`. A bound non-admin token
+   must send a fresh `DPoP` proof with `ath` (base64url SHA-256 of the token),
+   `htm` and `htu` on every `/mcp` and console API request; failures return 401
+   with `WWW-Authenticate: DPoP` and `invalid_token` or `invalid_dpop_proof`.
+   Ordinary Bearer tokens (DCR, CIMD, admin, ID-JAG without DPoP) are
+   unchanged, revocation still works, and the trace records `oauth_dpop` with
+   a short `jkt` hash, result and reason without tokens, proofs or secrets.
+   Discovery adds `dpop_signing_alg_values_supported` only while enabled.
+
    OAuth variables and defaults (same values as `console/docs/operator-runbook.md`
    section 38 and the product page `#start` card):
 
@@ -122,6 +137,12 @@ Clients that support OAuth discovery connect without pasting a token:
    | `AGENT_ENV_OAUTH_IDJAG_MAX_BYTES` | `65536` | Maximum JWKS document size in bytes. |
    | `AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP` | `0` | Test only: allow a JWKS fetch over `http://` instead of HTTPS. |
    | `AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE` | `0` | Test only: allow loopback and private-network JWKS fetches; link-local, cloud metadata and redirects stay blocked. |
+   | `AGENT_ENV_OAUTH_DPOP_ENABLED` | `0` | Enable RFC 9449 DPoP binding for ID-JAG tokens; `0` ignores the `DPoP` header, issues Bearer and hides DPoP metadata. |
+   | `AGENT_ENV_OAUTH_DPOP_REQUIRED` | `0` | When DPoP is enabled, `1` rejects an ID-JAG exchange without a valid proof; `0` still allows Bearer without a proof. |
+   | `AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS` | `300` | Maximum `iat` age of a DPoP proof in seconds (1–86400). |
+   | `AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS` | `30` | Future clock tolerance for `iat` in seconds (0–3600). |
+   | `AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS` | `300` | Replay-cache TTL for a proof `jti` in seconds (1–86400). |
+   | `AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES` | `4096` | Maximum serialized public `jwk` size in the proof header in bytes (128–65536). |
 3. The client opens `/authorize` with `response_type=code`, `client_id`, its
    registered `redirect_uri`, `scope`, `state`, `code_challenge` with
    `code_challenge_method=S256`, and optionally `resource=https://mcp.zielu.uk/mcp`.

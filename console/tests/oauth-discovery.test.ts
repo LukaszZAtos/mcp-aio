@@ -132,13 +132,14 @@ function oauthRedirectUrl(res: Response): URL {
   return new URL(location, 'https://client.example')
 }
 
-async function rpcToolsList(base: string, token: string) {
+async function rpcToolsList(base: string, token: string, extraHeaders: Record<string, string> = {}) {
   const res = await fetch(`${base}/mcp?profile=gateway`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       Authorization: `Bearer ${token}`,
+      ...extraHeaders,
       'MCP-Protocol-Version': MODERN,
       'Mcp-Method': 'tools/list',
       'Mcp-Name': 'tools/list',
@@ -1694,9 +1695,385 @@ async function runIdjagSuite(): Promise<void> {
   }
 }
 
+async function runDpopSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-dpop-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ISSUERS',
+    'AGENT_ENV_OAUTH_IDJAG_JWKS_URL',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_DPOP_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_REQUIRED',
+    'AGENT_ENV_OAUTH_DPOP_PROOF_MAX_AGE_SECONDS',
+    'AGENT_ENV_OAUTH_DPOP_CLOCK_SKEW_SECONDS',
+    'AGENT_ENV_OAUTH_DPOP_JTI_TTL_SECONDS',
+    'AGENT_ENV_OAUTH_DPOP_MAX_JWK_BYTES',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  const signedIdjags: string[] = []
+  const proofs: string[] = []
+  const issuedTokens: string[] = []
+  try {
+    for (const key of envKeys) delete process.env[key]
+    const issuer = 'https://idp.example'
+    const passcode = 'dpop-suite-passcode'
+    const adminSession = await claimOn(base, passcode)
+    const client = await registerOn(base, 'DPoP Test Client', ['https://dpop.example/cb'])
+    const clientId = client.client_id
+    const idpRsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const idpJwk = { ...(idpRsa.publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'idp-1', use: 'sig', alg: 'RS256' }
+    metadata.routes.set('/jwks.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ keys: [idpJwk] }))
+    })
+    metadata.routes.set('/cimd.json', (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          client_id: `${metadata.base}/cimd.json`,
+          client_name: 'CIMD Beside DPoP',
+          redirect_uris: ['https://cimd.example/cb'],
+          grant_types: ['authorization_code'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        }),
+      )
+    })
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ISSUERS = issuer
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks.json`
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE = '1'
+
+    const nowSec = () => Math.floor(Date.now() / 1000)
+    const makeIdjag = (scope = 'mcp:call') => {
+      const payload: Record<string, unknown> = {
+        iss: issuer,
+        sub: 'dpop-user',
+        aud: base,
+        jti: `idjag-${randomBytes(6).toString('hex')}`,
+        iat: nowSec(),
+        exp: nowSec() + 300,
+        scope,
+      }
+      const token = signJwt('RS256', idpRsa.privateKey, { kid: 'idp-1' }, payload)
+      signedIdjags.push(token)
+      return token
+    }
+    const exchangeIdjag = async (token: string, proof?: string, overrides: Record<string, string> = {}) => {
+      const body = new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+        subject_token: token,
+        subject_token_type: 'urn:ietf:params:oauth:token-type:id-jag',
+        client_id: clientId,
+        ...overrides,
+      }).toString()
+      return fetch(`${base}/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          ...(proof !== undefined ? { DPoP: proof } : {}),
+        },
+        body,
+        redirect: 'manual',
+      })
+    }
+
+    const dpopKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const dpopJwk = dpopKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>
+    const otherKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const otherJwk = otherKey.publicKey.export({ format: 'jwk' }) as Record<string, unknown>
+    const thumbprint = (jwk: Record<string, unknown>): string => {
+      const canonical = JSON.stringify({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y })
+      return createHash('sha256').update(canonical, 'utf8').digest('base64url')
+    }
+    const expectedJkt = thumbprint(dpopJwk)
+    const makeProof = (options: {
+      key?: KeyObject | string
+      jwk?: Record<string, unknown>
+      alg?: 'ES256' | 'RS256' | 'HS256' | 'none'
+      typ?: string
+      method?: string
+      url?: string
+      accessToken?: string
+      iat?: number
+      jti?: string
+      headerOverrides?: Record<string, unknown>
+      payloadOverrides?: Record<string, unknown>
+    } = {}): string => {
+      const alg = options.alg ?? 'ES256'
+      const header = {
+        typ: options.typ ?? 'dpop+jwt',
+        alg,
+        jwk: options.jwk ?? dpopJwk,
+        ...options.headerOverrides,
+      }
+      const payload: Record<string, unknown> = {
+        jti: options.jti ?? `dpop-${randomBytes(6).toString('hex')}`,
+        htm: options.method ?? 'POST',
+        htu: options.url ?? `${base}/token`,
+        iat: options.iat ?? nowSec(),
+        ...(options.accessToken
+          ? { ath: createHash('sha256').update(options.accessToken, 'utf8').digest('base64url') }
+          : {}),
+        ...options.payloadOverrides,
+      }
+      const signingInput = `${b64urlJson(header)}.${b64urlJson(payload)}`
+      const data = Buffer.from(signingInput, 'utf8')
+      let signature: Buffer
+      if (alg === 'ES256') signature = cryptoSign('sha256', data, { key: options.key ?? dpopKey.privateKey, dsaEncoding: 'ieee-p1363' } as any)
+      else if (alg === 'RS256') signature = cryptoSign('RSA-SHA256', data, (options.key ?? idpRsa.privateKey) as KeyObject)
+      else if (alg === 'HS256') signature = createHmac('sha256', 'shared-secret').update(data).digest()
+      else signature = Buffer.alloc(0)
+      const proof = `${signingInput}.${signature.toString('base64url')}`
+      proofs.push(proof)
+      return proof
+    }
+    const expectTokenDpopError = async (res: Response, label: string) => {
+      assert.equal(res.status, 400, `${label} must be 400`)
+      const body = (await res.json()) as { error?: string; error_description?: string }
+      assert.equal(body.error, 'invalid_dpop_proof', `${label} error code`)
+      assert.ok(!String(body.error_description).includes('127.0.0.1'), `${label} must not leak addresses`)
+      assert.ok(!String(body.error_description).includes('dpop-'), `${label} must not leak proof details`)
+    }
+    const expectResourceDpopError = async (
+      res: Response | { status: number; headers: Headers; payload: Record<string, any>; text: string },
+      expected: 'invalid_token' | 'invalid_dpop_proof',
+      label: string,
+    ) => {
+      assert.equal(res.status, 401, `${label} must be 401`)
+      const challenge = res.headers.get('www-authenticate') ?? ''
+      assert.ok(challenge.startsWith('DPoP '), `${label} must send a DPoP challenge: ${challenge}`)
+      assert.ok(challenge.includes(`error="${expected}"`), `${label} challenge must carry ${expected}: ${challenge}`)
+      const body = 'payload' in res ? res.payload : ((await res.json()) as Record<string, any>)
+      const code = body.dpopError ?? body.error?.data?.dpopError
+      assert.equal(code, expected, `${label} body error code`)
+      assert.ok(!/aenv_[A-Za-z0-9_-]{20,}/.test(JSON.stringify(body)), `${label} must not echo the access token`)
+    }
+    const rpcProof = (token: string, method: string, url: string, options: Parameters<typeof makeProof>[0] = {}) =>
+      makeProof({ ...options, method, url, accessToken: token })
+
+    // Disabled by default: no metadata, DPoP header ignored, ordinary Bearer token.
+    const disabledMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(disabledMeta.dpop_signing_alg_values_supported, undefined)
+    const disabledRes = await exchangeIdjag(makeIdjag(), makeProof({ url: `${base}/token` }))
+    assert.equal(disabledRes.status, 200, `disabled DPoP exchange failed: ${await disabledRes.clone().text()}`)
+    const disabledBody = (await disabledRes.json()) as Record<string, any>
+    issuedTokens.push(String(disabledBody.access_token))
+    assert.equal(disabledBody.token_type, 'Bearer', 'DPoP switch off must ignore the proof header')
+    assert.equal((await rpcToolsList(base, String(disabledBody.access_token))).status, 200, 'Bearer token must work without DPoP when off')
+
+    // Enabled: metadata advertises the algorithms; DPoP is optional unless REQUIRED=1 and Bearer stays the default.
+    process.env.AGENT_ENV_OAUTH_DPOP_ENABLED = '1'
+    const enabledMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.deepEqual(enabledMeta.dpop_signing_alg_values_supported, ['ES256', 'RS256', 'PS256', 'EdDSA'])
+    const bearerRes = await exchangeIdjag(makeIdjag())
+    assert.equal(bearerRes.status, 200)
+    const bearerBody = (await bearerRes.json()) as Record<string, any>
+    issuedTokens.push(String(bearerBody.access_token))
+    assert.equal(bearerBody.token_type, 'Bearer')
+    assert.equal((await rpcToolsList(base, String(bearerBody.access_token))).status, 200, 'Bearer without DPoP must still work when DPoP is optional')
+
+    // Full ID-JAG + DPoP ES256 flow: bound token fails without proof, works with a fresh proof.
+    const boundRes = await exchangeIdjag(makeIdjag(), makeProof({ url: `${base}/token` }))
+    assert.equal(boundRes.status, 200, `DPoP exchange failed: ${await boundRes.clone().text()}`)
+    const boundBody = (await boundRes.json()) as Record<string, any>
+    const boundToken = String(boundBody.access_token)
+    issuedTokens.push(boundToken)
+    assert.equal(boundBody.token_type, 'DPoP')
+    assert.match(boundToken, /^aenv_/)
+    await expectResourceDpopError(await rpcToolsList(base, boundToken), 'invalid_token', 'MCP without DPoP proof')
+    const okProof = rpcProof(boundToken, 'POST', `${base}/mcp`)
+    const okCall = await rpcToolsList(base, boundToken, { DPoP: okProof })
+    assert.equal(okCall.status, 200, `tools/list with DPoP failed: ${okCall.text}`)
+    assert.ok(Array.isArray((okCall.payload.result as any)?.tools), 'tools/list with DPoP must return tools')
+
+    // Replay of the same proof jti is refused at the resource.
+    await expectResourceDpopError(await rpcToolsList(base, boundToken, { DPoP: okProof }), 'invalid_dpop_proof', 'replayed resource jti')
+
+    // Bad signature, algorithms, method, URL, ath, expiry and foreign key.
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { key: otherKey.privateKey }) }),
+      'invalid_dpop_proof',
+      'bad proof signature',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { alg: 'HS256' }) }),
+      'invalid_dpop_proof',
+      'HS256 proof',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { alg: 'none' }) }),
+      'invalid_dpop_proof',
+      'none proof',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'GET', `${base}/mcp`) }),
+      'invalid_dpop_proof',
+      'wrong htm',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'POST', `${base}/other`) }),
+      'invalid_dpop_proof',
+      'wrong htu',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, {
+        DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { payloadOverrides: { ath: 'AAAA' } }),
+      }),
+      'invalid_dpop_proof',
+      'wrong ath',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, {
+        DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { iat: nowSec() - 900 }),
+      }),
+      'invalid_dpop_proof',
+      'expired proof',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, {
+        DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { iat: nowSec() + 900 }),
+      }),
+      'invalid_dpop_proof',
+      'future-dated proof',
+    )
+    await expectResourceDpopError(
+      await rpcToolsList(base, boundToken, {
+        DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`, { key: otherKey.privateKey, jwk: otherJwk }),
+      }),
+      'invalid_token',
+      'foreign key',
+    )
+
+    // Console API enforcement uses the same proof check with htm/htu of the API request.
+    const consoleRes = await exchangeIdjag(makeIdjag('console:memory:read'), makeProof({ url: `${base}/token` }))
+    assert.equal(consoleRes.status, 200, `console DPoP exchange failed: ${await consoleRes.clone().text()}`)
+    const consoleBody = (await consoleRes.json()) as Record<string, any>
+    const consoleToken = String(consoleBody.access_token)
+    issuedTokens.push(consoleToken)
+    assert.equal(consoleBody.token_type, 'DPoP')
+    const noProofApi = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${consoleToken}` } })
+    await expectResourceDpopError(noProofApi, 'invalid_token', 'console API without DPoP proof')
+    const badMethodApi = await fetch(`${base}/api/access`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${consoleToken}`, DPoP: rpcProof(consoleToken, 'POST', `${base}/api/access`) },
+    })
+    await expectResourceDpopError(badMethodApi, 'invalid_dpop_proof', 'console API wrong htm')
+    const apiOk = await fetch(`${base}/api/access`, {
+      headers: { Authorization: `Bearer ${consoleToken}`, DPoP: rpcProof(consoleToken, 'GET', `${base}/api/access`) },
+    })
+    assert.equal(apiOk.status, 200, `console API with DPoP failed: ${await apiOk.clone().text()}`)
+
+    // Token endpoint proof validation rejects bad typ/alg/signature/htm/htu/iat and replayed jti.
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ typ: 'JWT' })), 'token typ')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ alg: 'HS256' })), 'token HS256')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ alg: 'none' })), 'token none')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ key: otherKey.privateKey })), 'token bad signature')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ method: 'GET' })), 'token wrong htm')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ url: `${base}/other` })), 'token wrong htu')
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), makeProof({ iat: nowSec() - 900 })), 'token expired proof')
+    const replayProof = makeProof()
+    const firstReplay = await exchangeIdjag(makeIdjag(), replayProof)
+    assert.equal(firstReplay.status, 200)
+    const firstReplayBody = (await firstReplay.json()) as Record<string, any>
+    issuedTokens.push(String(firstReplayBody.access_token))
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag(), replayProof), 'token replayed jti')
+
+    // REQUIRED=1 rejects an exchange without proof; a valid proof still works.
+    process.env.AGENT_ENV_OAUTH_DPOP_REQUIRED = '1'
+    await expectTokenDpopError(await exchangeIdjag(makeIdjag()), 'required missing proof')
+    assert.equal((await exchangeIdjag(makeIdjag(), makeProof())).status, 200, 'DPoP proof works when required')
+    process.env.AGENT_ENV_OAUTH_DPOP_REQUIRED = '0'
+
+    // DCR and CIMD still work while DPoP is enabled.
+    const dcr = await registerOn(base, 'DCR Beside DPoP', ['https://dcr.example/cb'])
+    assert.match(dcr.client_id, /^mcp_/)
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    const cimdPkce = makePkce()
+    const cimdUrl = new URL(`${base}/authorize`)
+    cimdUrl.searchParams.set('response_type', 'code')
+    cimdUrl.searchParams.set('client_id', `${metadata.base}/cimd.json`)
+    cimdUrl.searchParams.set('redirect_uri', 'https://cimd.example/cb')
+    cimdUrl.searchParams.set('scope', 'mcp:call')
+    cimdUrl.searchParams.set('state', 'state-dpop-cimd')
+    cimdUrl.searchParams.set('code_challenge', cimdPkce.challenge)
+    cimdUrl.searchParams.set('code_challenge_method', 'S256')
+    const cimdRes = await fetch(cimdUrl)
+    assert.equal(cimdRes.status, 200, `CIMD authorize beside DPoP failed: ${await cimdRes.clone().text()}`)
+
+    // Revocation of a DPoP-bound token keeps working.
+    const accessRes = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+    assert.equal(accessRes.status, 200)
+    const access = (await accessRes.json()) as { tokens: Array<{ id: string; label: string; prefix: string; dpopJkt?: string | null }> }
+    const boundRecord = access.tokens.find((record) => record.label === 'idjag:DPoP Test Client' && boundToken.startsWith(record.prefix))
+    assert.ok(boundRecord, 'DPoP-bound token must be listed')
+    assert.equal(boundRecord!.dpopJkt, expectedJkt, 'DPoP-bound token must be listed with its jkt binding')
+    const revoke = await fetch(`${base}/api/tokens/${boundRecord!.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminSession}` },
+    })
+    assert.equal(revoke.status, 200)
+    assert.equal(
+      (await rpcToolsList(base, boundToken, { DPoP: rpcProof(boundToken, 'POST', `${base}/mcp`) })).status,
+      401,
+      'revoked DPoP-bound token must stop working',
+    )
+
+    // Audit: oauth_dpop has a short jkt hash, result and reason; no tokens, proofs or secrets.
+    const tracePath = join(home, 'traces', 'events.jsonl')
+    const traceText = await readFile(tracePath, 'utf8')
+    const events = traceText
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, any>)
+      .filter((event) => event.tool === 'oauth_dpop')
+    const okEvent = events.find((event) => event.meta?.result === 'ok' && event.meta?.reason === 'issued' && event.meta?.jkt === createHash('sha256').update(expectedJkt, 'utf8').digest('hex').slice(0, 16))
+    assert.ok(okEvent, 'successful DPoP issuance must be audited with a short jkt hash')
+    assert.ok(events.some((event) => event.meta?.result === 'ok' && event.meta?.reason === 'verified'), 'resource verification must be audited')
+    assert.ok(events.some((event) => event.meta?.result === 'rejected' && event.meta?.reason === 'replay'), 'replay must be audited')
+    assert.ok(events.every((event) => !event.meta?.jkt || /^[0-9a-f]{16}$/.test(String(event.meta.jkt))), 'audit jkt must be a short hash')
+    assert.ok(!traceText.includes(expectedJkt), 'raw jkt must not appear in the trace')
+    for (const token of issuedTokens) assert.ok(!traceText.includes(token), 'issued access tokens must not appear in the trace')
+    for (const token of signedIdjags) assert.ok(!traceText.includes(token), 'ID-JAG tokens must not appear in the trace')
+    for (const proof of proofs) assert.ok(!traceText.includes(proof), 'DPoP proofs must not appear in the trace')
+    assert.ok(!traceText.includes('shared-secret'), 'HMAC secret must not appear in the trace')
+    assert.ok(!traceText.includes('idjag-'), 'raw ID-JAG jti must not appear in the trace')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await stopBackground?.()
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runPersistenceSuite()
 await runStateLimitsSuite()
 await runCimdSuite()
 await runIdjagSuite()
+await runDpopSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

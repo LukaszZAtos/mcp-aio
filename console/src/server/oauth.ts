@@ -7,6 +7,14 @@ import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-ser
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
 import { cimdCachePolicy, cimdEnabled, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
 import {
+  DPOP_SIGNING_ALGORITHMS,
+  DpopError,
+  dpopEnabled,
+  dpopJtiTtlSeconds,
+  dpopRequired,
+  validateDpopProof,
+} from './oauth-dpop.js'
+import {
   IDJAG_ACCESS_TOKEN_TYPE,
   IDJAG_GRANT_PROFILE,
   IDJAG_GRANT_TYPE,
@@ -99,6 +107,7 @@ interface OAuthState {
   sessions: Record<string, PersistedSession>
   rateBuckets: Record<string, RateBucket>
   idjagReplay: Record<string, number>
+  dpopReplay: Record<string, number>
 }
 
 export interface OAuthResult {
@@ -124,12 +133,20 @@ export interface IdjagAuditEvent {
   clientId?: string
 }
 
+export interface DpopAuditEvent {
+  result: 'ok' | 'rejected'
+  reason?: string
+  /** Short (16 hex chars) SHA-256 hash of the key thumbprint; never the raw jkt. */
+  jkt?: string
+}
+
 export interface OAuthServiceOptions {
   home: string
   maxClients: number
   verifyOperatorCredential: (credential: string) => Promise<{ label: string; role: string } | null>
-  issueToken: (input: { label: string; scopes: Scope[]; expiresAt?: string }) => Promise<{ token: string; record: { expiresAt: string | null } }>
+  issueToken: (input: { label: string; scopes: Scope[]; expiresAt?: string; dpopJkt?: string }) => Promise<{ token: string; record: { expiresAt: string | null } }>
   audit?: (event: IdjagAuditEvent) => Promise<void> | void
+  auditDpop?: (event: DpopAuditEvent) => Promise<void> | void
   now?: () => number
 }
 
@@ -142,6 +159,7 @@ const MAX_CODES = 500
 const MAX_SESSIONS = 200
 const MAX_RATE_BUCKETS = 2_000
 const MAX_IDJAG_REPLAY = 2_000
+const MAX_DPOP_REPLAY = 2_000
 /** Max serialized size of oauth-state.json; oldest entries are dropped first. */
 const MAX_STATE_BYTES = 1_000_000
 const PKCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/
@@ -263,6 +281,7 @@ function emptyState(now: number): OAuthState {
     sessions: {},
     rateBuckets: {},
     idjagReplay: {},
+    dpopReplay: {},
   }
 }
 
@@ -391,11 +410,15 @@ export class OAuthService {
     for (const [key, expiresAt] of Object.entries(state.idjagReplay)) {
       if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.idjagReplay[key]
     }
+    for (const [key, expiresAt] of Object.entries(state.dpopReplay)) {
+      if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.dpopReplay[key]
+    }
     trimRecord(state.pending, MAX_PENDING, (value) => value.expiresAt)
     trimRecord(state.codes, MAX_CODES, (value) => value.expiresAt)
     trimRecord(state.sessions, MAX_SESSIONS, (value) => value.expiresAt)
     trimRecord(state.rateBuckets, MAX_RATE_BUCKETS, (value) => value.resetAt)
     trimRecord(state.idjagReplay, MAX_IDJAG_REPLAY, (value) => value)
+    trimRecord(state.dpopReplay, MAX_DPOP_REPLAY, (value) => value)
   }
 
   private async readState(): Promise<OAuthState> {
@@ -440,6 +463,11 @@ export class OAuthService {
             if (typeof item === 'number' && Number.isFinite(item)) state.idjagReplay[key] = item
           }
         }
+        if (isRecord(parsed.dpopReplay)) {
+          for (const [key, item] of Object.entries(parsed.dpopReplay)) {
+            if (typeof item === 'number' && Number.isFinite(item)) state.dpopReplay[key] = item
+          }
+        }
       }
     }
     this.sanitizeState(state, now)
@@ -452,13 +480,14 @@ export class OAuthService {
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
-    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay'; key: string; age: number }
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay'; key: string; age: number }
     const candidates: Drop[] = []
     for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.sessions)) candidates.push({ category: 'sessions', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.rateBuckets)) candidates.push({ category: 'rateBuckets', key, age: value.resetAt })
     for (const [key, value] of Object.entries(state.idjagReplay)) candidates.push({ category: 'idjagReplay', key, age: value })
+    for (const [key, value] of Object.entries(state.dpopReplay)) candidates.push({ category: 'dpopReplay', key, age: value })
     candidates.sort((a, b) => a.age - b.age)
     let index = 0
     while (Buffer.byteLength(text, 'utf8') > MAX_STATE_BYTES && index < candidates.length) {
@@ -515,6 +544,68 @@ export class OAuthService {
     }
   }
 
+  /**
+   * Enforce DPoP on a resource request for a token bound to `input.jkt`.
+   * The proof `jti` is consumed once and kept in the shared replay cache for
+   * the configured TTL. Errors carry only a safe code and machine reason.
+   */
+  async verifyDpopForResource(input: {
+    proof: string | null
+    method: string
+    url: string
+    accessToken: string
+    jkt: string
+  }): Promise<{ ok: true; jkt: string } | { ok: false; error: 'invalid_token' | 'invalid_dpop_proof'; reason: string }> {
+    const auditDpop = async (result: 'ok' | 'rejected', reason: string, jkt?: string): Promise<void> => {
+      try {
+        await this.options.auditDpop?.({
+          result,
+          reason,
+          ...(jkt ? { jkt: sha256(jkt).slice(0, 16) } : {}),
+        })
+      } catch {
+        // Auditing must never change the response.
+      }
+    }
+    const proof = typeof input.proof === 'string' ? input.proof.trim() : ''
+    if (!proof) {
+      await auditDpop('rejected', 'missing_proof', input.jkt)
+      return { ok: false, error: 'invalid_token', reason: 'missing_proof' }
+    }
+    let validated: { jkt: string; jti: string; iat: number }
+    try {
+      validated = validateDpopProof(proof, {
+        method: input.method,
+        url: input.url,
+        accessToken: input.accessToken,
+        nowMs: this.now(),
+      })
+    } catch (error) {
+      const reason = error instanceof DpopError ? error.reason : 'invalid_proof'
+      const jkt = error instanceof DpopError ? error.jkt : undefined
+      await auditDpop('rejected', reason, jkt ?? input.jkt)
+      return { ok: false, error: 'invalid_dpop_proof', reason }
+    }
+    if (validated.jkt !== input.jkt) {
+      await auditDpop('rejected', 'jkt_mismatch', validated.jkt)
+      return { ok: false, error: 'invalid_token', reason: 'jkt_mismatch' }
+    }
+    const replayKey = sha256(`${validated.jkt}\n${validated.jti}`)
+    const replayUntil = this.now() + dpopJtiTtlSeconds() * 1000
+    const accepted = await this.withState((state, stateNow) => {
+      const existing = state.dpopReplay[replayKey]
+      if (existing !== undefined && existing > stateNow) return false
+      state.dpopReplay[replayKey] = Math.max(stateNow, replayUntil)
+      return true
+    })
+    if (!accepted) {
+      await auditDpop('rejected', 'replay', validated.jkt)
+      return { ok: false, error: 'invalid_dpop_proof', reason: 'replay' }
+    }
+    await auditDpop('ok', 'verified', validated.jkt)
+    return { ok: true, jkt: validated.jkt }
+  }
+
   authorizationServerMetadata(baseUrl: string): Record<string, unknown> {
     const base = stripTrailingSlash(baseUrl)
     const idjag = idjagEnabled()
@@ -530,6 +621,7 @@ export class OAuthService {
       ...(idjag ? { authorization_grant_profiles_supported: [IDJAG_GRANT_PROFILE] } : {}),
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
+      ...(dpopEnabled() ? { dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS] } : {}),
       oauth_supported: true,
     }
   }
@@ -1012,7 +1104,7 @@ ${adminWarning}
     return this.redirectWith(pending.redirectUri, { code, state: pending.state })
   }
 
-  async exchangeToken(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string }): Promise<OAuthResult> {
+  async exchangeToken(input: { body: Record<string, unknown>; clientKey: string; baseUrl?: string; dpopHeader?: string | null }): Promise<OAuthResult> {
     const rate = await this.allow('token', input.clientKey)
     if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
@@ -1085,7 +1177,7 @@ ${adminWarning}
   }
 
   private async exchangeIdjagToken(
-    input: { body: Record<string, unknown>; baseUrl?: string },
+    input: { body: Record<string, unknown>; baseUrl?: string; dpopHeader?: string | null },
     grantType: string,
     invalid: (error: string, description: string, status?: number) => OAuthResult,
     noStore: Record<string, string>,
@@ -1115,6 +1207,43 @@ ${adminWarning}
     ): Promise<OAuthResult> => {
       await audit({ result: 'rejected', reason, ...info, scopes: info.scopes ?? mappedScopes, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
       return invalid(error, description)
+    }
+    const auditDpop = async (result: 'ok' | 'rejected', reason: string, jkt?: string): Promise<void> => {
+      try {
+        await this.options.auditDpop?.({
+          result,
+          reason,
+          ...(jkt ? { jkt: sha256(jkt).slice(0, 16) } : {}),
+        })
+      } catch {
+        // Auditing must never change the OAuth response.
+      }
+    }
+
+    let dpop: { jkt: string; jti: string } | null = null
+    if (dpopEnabled()) {
+      const dpopBase = stripTrailingSlash(input.baseUrl ?? '')
+      const proofHeader = typeof input.dpopHeader === 'string' ? input.dpopHeader.trim() : ''
+      if (!proofHeader) {
+        if (dpopRequired()) {
+          await auditDpop('rejected', 'missing_proof')
+          return invalid('invalid_dpop_proof', 'A DPoP proof is required for this token request.')
+        }
+      } else {
+        try {
+          const validated = validateDpopProof(proofHeader, {
+            method: 'POST',
+            url: `${dpopBase}/token`,
+            nowMs: this.now(),
+          })
+          dpop = { jkt: validated.jkt, jti: validated.jti }
+        } catch (error) {
+          const reason = error instanceof DpopError ? error.reason : 'invalid_proof'
+          const jkt = error instanceof DpopError ? error.jkt : undefined
+          await auditDpop('rejected', reason, jkt)
+          return invalid('invalid_dpop_proof', 'The DPoP proof is invalid, expired or already used.')
+        }
+      }
     }
 
     const isTokenExchange = grantType === IDJAG_GRANT_TYPE
@@ -1189,13 +1318,24 @@ ${adminWarning}
     }
     const replayKey = sha256(`${validated.iss}\n${validated.jti}`)
     const replayUntil = validated.exp * 1000 + idjagClockSkewSeconds() * 1000 + 1_000
-    const accepted = await this.withState((state, stateNow) => {
+    const dpopReplayKey = dpop ? sha256(`${dpop.jkt}\n${dpop.jti}`) : ''
+    const dpopReplayUntil = this.now() + dpopJtiTtlSeconds() * 1000
+    const acceptance = await this.withState((state, stateNow) => {
       const existing = state.idjagReplay[replayKey]
-      if (existing !== undefined && existing > stateNow) return false
+      if (existing !== undefined && existing > stateNow) return 'idjag_replay' as const
+      if (dpop) {
+        const existingDpop = state.dpopReplay[dpopReplayKey]
+        if (existingDpop !== undefined && existingDpop > stateNow) return 'dpop_replay' as const
+      }
       state.idjagReplay[replayKey] = Math.max(stateNow, replayUntil)
-      return true
+      if (dpop) state.dpopReplay[dpopReplayKey] = Math.max(stateNow, dpopReplayUntil)
+      return 'ok' as const
     })
-    if (!accepted) {
+    if (acceptance === 'dpop_replay') {
+      await auditDpop('rejected', 'replay', dpop?.jkt)
+      return invalid('invalid_dpop_proof', 'The DPoP proof is invalid, expired or already used.')
+    }
+    if (acceptance !== 'ok') {
       return reject('invalid_grant', 'replay', 'The ID-JAG assertion has already been used.')
     }
 
@@ -1205,14 +1345,17 @@ ${adminWarning}
         label: `idjag:${client.client_name}`.slice(0, 80),
         scopes: granted,
         expiresAt: new Date(expiresAtMs).toISOString(),
+        ...(dpop ? { dpopJkt: dpop.jkt } : {}),
       })
     } catch (error) {
+      if (dpop) await auditDpop('rejected', 'issuance_failed', dpop.jkt)
       await audit({ result: 'rejected', reason: 'issuance_failed', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
       throw error
     }
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
       : undefined
+    if (dpop) await auditDpop('ok', 'issued', dpop.jkt)
     await audit({ result: 'ok', ...info, scopes: granted, ...(clientIdForAudit ? { clientId: clientIdForAudit } : {}) })
     return {
       status: 200,
@@ -1220,7 +1363,7 @@ ${adminWarning}
       json: {
         ...(isTokenExchange ? { issued_token_type: IDJAG_ACCESS_TOKEN_TYPE } : {}),
         access_token: issued.token,
-        token_type: 'Bearer',
+        token_type: dpop ? 'DPoP' : 'Bearer',
         scope: granted.join(' '),
         ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
       },
