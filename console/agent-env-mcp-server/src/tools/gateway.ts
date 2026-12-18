@@ -83,6 +83,101 @@ function safeCloneJson(value: unknown): unknown {
   }
 }
 
+// R229 / T24: mcp.callProjected(tool, args, fields) selects only the requested
+// fields from a tool's JSON data. A path uses dots for objects and [] for
+// arrays (for example "count" or "items[].key"); a missing field is omitted.
+interface ProjectionNode {
+  terminal: boolean
+  props: Map<string, ProjectionNode>
+  wildcard?: ProjectionNode
+}
+
+type ProjectionToken = { kind: 'prop'; key: string } | { kind: 'wildcard' }
+
+function newProjectionNode(): ProjectionNode {
+  return { terminal: false, props: new Map() }
+}
+
+function parseProjectionPath(field: string): ProjectionToken[] {
+  const trimmed = field.trim()
+  if (!trimmed) {
+    throw new Error('mcp.callProjected: each field path must be a non-empty string.')
+  }
+  const tokens: ProjectionToken[] = []
+  for (const segment of trimmed.split('.')) {
+    const match = /^([A-Za-z0-9_$-]+)((?:\[\])*)$/.exec(segment)
+    if (!match) {
+      throw new Error(
+        `mcp.callProjected: invalid field path "${field}". Use dot paths and [] for arrays, for example "items[].key".`,
+      )
+    }
+    tokens.push({ kind: 'prop', key: match[1] })
+    for (let i = 0; i < match[2].length / 2; i += 1) tokens.push({ kind: 'wildcard' })
+  }
+  return tokens
+}
+
+function buildProjectionTree(fields: unknown): ProjectionNode {
+  if (!Array.isArray(fields) || fields.length === 0) {
+    throw new Error('mcp.callProjected: fields must be a non-empty array of field paths (strings).')
+  }
+  const root = newProjectionNode()
+  for (const field of fields) {
+    if (typeof field !== 'string') {
+      throw new Error('mcp.callProjected: fields must be a non-empty array of field paths (strings).')
+    }
+    let node = root
+    for (const token of parseProjectionPath(field)) {
+      if (token.kind === 'wildcard') {
+        node.wildcard = node.wildcard ?? newProjectionNode()
+        node = node.wildcard
+      } else {
+        let child = node.props.get(token.key)
+        if (!child) {
+          child = newProjectionNode()
+          node.props.set(token.key, child)
+        }
+        node = child
+      }
+    }
+    node.terminal = true
+  }
+  return root
+}
+
+function projectValue(source: unknown, node: ProjectionNode): { found: boolean; value: unknown } {
+  if (node.terminal) return { found: true, value: safeCloneJson(source) }
+  if (Array.isArray(source)) {
+    if (!node.wildcard) return { found: false, value: undefined }
+    const projectedItems = source.map((item) => {
+      const projected = projectValue(item, node.wildcard!)
+      if (projected.found) return projected.value
+      return item !== null && typeof item === 'object' && !Array.isArray(item) ? {} : null
+    })
+    return { found: true, value: projectedItems }
+  }
+  if (source !== null && typeof source === 'object') {
+    const record = source as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    let found = false
+    for (const [key, child] of node.props) {
+      if (!Object.prototype.hasOwnProperty.call(record, key)) continue
+      const projected = projectValue(record[key], child)
+      if (!projected.found) continue
+      out[key] = projected.value
+      found = true
+    }
+    return found ? { found: true, value: out } : { found: false, value: undefined }
+  }
+  return { found: false, value: undefined }
+}
+
+function projectFields(data: unknown, tree: ProjectionNode): unknown {
+  if (data === null || data === undefined) return {}
+  const projected = projectValue(data, tree)
+  return projected.found ? projected.value : {}
+}
+
 export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps): void {
   server.registerTool(
     'tool_dispatch',
@@ -299,8 +394,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         logs.push(level === 'log' ? safeLine : `[${level}] ${safeLine}`)
       }
 
-      const mcpBridge = Object.freeze({
-        call: async (toolName: unknown, toolArgs?: unknown) => {
+      const runCall = async (toolName: unknown, toolArgs?: unknown) => {
           if (aborted || Date.now() > deadline) {
             throw new Error(`CODE_MODE_TIMEOUT: Przekroczono limit czasu wykonania (${timeoutMs} ms).`)
           }
@@ -352,6 +446,17 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             data: tryParseJson(redactedText),
             text: redactedText,
           }
+      }
+
+      const mcpBridge = Object.freeze({
+        call: runCall,
+        callProjected: async (toolName: unknown, toolArgs: unknown, fields: unknown) => {
+          const tree = buildProjectionTree(fields)
+          const outcome = await runCall(toolName, toolArgs)
+          // Keep the normal error envelope so a script can read ok/code/hint;
+          // a successful call returns only the projected fields.
+          if (outcome.isError) return outcome
+          return projectFields(outcome.data, tree)
         },
         search: (query = '', opts?: { limit?: number }) => {
           const limit = Math.min(Math.max(Number(opts?.limit) || 8, 1), 8)

@@ -77,6 +77,26 @@ demo in `console/scripts/continuous-improvement-demo.mts`; tests in
 381 in 52 groups; all measured facts, schema-token and pin artifacts were
 regenerated (`full` 381 tools / 190,017 schema tokens), version stays 0.1.72.
 
+### Code Mode projections: `mcp.callProjected` and guidance tests (R229 / R32, T24 + T26)
+
+`code_mode_exec` now exposes `mcp.callProjected(tool, args, fields)` inside the
+Zero-I/O sandbox. It uses the same guarded call path as `mcp.call` and returns
+only the selected fields of the tool's JSON data. Paths use dots for nested
+objects and `[]` for arrays (`total`, `hits[].key`, `record.tags[]`); a missing
+field is omitted instead of throwing. A tool error returns the normal
+`{ ok: false, isError: true, data, text }` envelope, unknown or blocked tools
+throw the same errors as `mcp.call`, and the projected result still passes
+through the existing `code_mode_exec` inline limit and artifact path. This work
+adds no MCP tool, profile, description or schema change; repository totals stay
+as on the merged tree (R226 brought them to 381 tools in 52 groups, 88 suites,
+7 profiles). The manual and start instructions keep the single-call
+(`tool_dispatch`) versus chains/fan-out (`code_mode_exec`) guidance and add a
+worked `callProjected` example; `console/docs/agent-ux.md` has a short Code Mode
+projections section. `console/tests/agent-ux-gateway.test.ts` checks the manual
+guidance and the helper: selected fields, nested objects, nested arrays, missing
+fields, unknown tool, tool error, a large payload projected to a small result
+and a projected result above `maxOutputChars` spilling to an artifact link.
+
 ### Site connect copy: all fourteen hosts and measured gateway cost (R222)
 
 The site connect section showed only eight host cards, while `setup` and

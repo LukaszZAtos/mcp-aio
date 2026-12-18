@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { MANUAL, MANUAL_SUMMARY } from '../agent-env-mcp-server/src/manual.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -158,8 +159,9 @@ async function main(): Promise<void> {
       params: Record<string, unknown> = {},
       toolName?: string,
       extraHeaders: Record<string, string> = {},
+      query = 'profile=gateway',
     ): Promise<{ status: number; payload: Record<string, unknown> }> => {
-      const response = await fetch(`${base}/mcp?profile=gateway`, {
+      const response = await fetch(`${base}/mcp?${query}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -192,11 +194,12 @@ async function main(): Promise<void> {
       name: string,
       args: Record<string, unknown>,
       extraHeaders: Record<string, string> = {},
+      query = 'profile=gateway',
     ): Promise<{ isError: boolean; text: string; json: Record<string, any>; meta?: Record<string, any> }> => {
       const headers: Record<string, string> = { ...extraHeaders }
       if (typeof args.group === 'string') headers['Mcp-Param-Group'] = args.group
       if (typeof args.tool === 'string') headers['Mcp-Param-Tool'] = args.tool
-      const response = await rpc('tools/call', { name, arguments: args }, name, headers)
+      const response = await rpc('tools/call', { name, arguments: args }, name, headers, query)
       assert.equal(response.status, 200, `${name} must answer HTTP 200`)
       const result = (response.payload.result ?? {}) as {
         isError?: boolean
@@ -427,6 +430,143 @@ async function main(): Promise<void> {
     assert.equal(codeGatePayload.result.ok, false, 'code mode must not report an unapproved call as ok')
     assert.equal(codeGatePayload.result.code, 'APPROVAL_REQUIRED')
     assert.match(String(codeGatePayload.result.hint ?? ''), /awaits a decision|approval/i)
+
+    // 11. T26 guidance: the manual and start instructions name single-call vs
+    // chains/fan-out and the projection helper, with one worked example.
+    assert.ok(MANUAL.includes('mcp.callProjected'), 'manual documents mcp.callProjected')
+    assert.match(MANUAL, /tool_dispatch[\s\S]{0,20}for a single call/i, 'manual keeps tool_dispatch for a single call')
+    assert.match(MANUAL, /code_mode_exec[\s\S]{0,20}for chains and fan-out/i, 'manual keeps code_mode_exec for chains and fan-out')
+    assert.ok(MANUAL.includes('mcp.callProjected("memory_search"'), 'manual has a worked callProjected example')
+    assert.ok(MANUAL.includes('hits[].key'), 'manual example shows a nested array path')
+    assert.ok(MANUAL_SUMMARY.includes('tool_dispatch for one call'), 'start instructions keep tool_dispatch for one call')
+    assert.ok(MANUAL_SUMMARY.includes('code_mode_exec for chains and fan-out'), 'start instructions keep code_mode_exec for chains and fan-out')
+    assert.ok(MANUAL_SUMMARY.includes('callProjected'), 'start instructions name the projection helper')
+
+    // 12. T24/T26 projection helper: selected fields, nested objects, nested
+    // arrays, missing fields, unknown tool, tool error and large results.
+    const seeded = await call('code_mode_exec', {
+      code: `
+        await mcp.call('memory_set', { key: 'gateway/r229/a', value: 'alpha', tags: ['r229'] });
+        await mcp.call('memory_set', { key: 'gateway/r229/b', value: 'beta', tags: ['r229'] });
+        return true;
+      `,
+    })
+    assert.equal(seeded.isError, false, seeded.text)
+
+    const selected = await call('code_mode_exec', {
+      code: `
+        return await mcp.callProjected('memory_get', { key: 'gateway/r229/a' }, ['record.key']);
+      `,
+    })
+    assert.equal(selected.isError, false, selected.text)
+    assert.deepEqual(selected.json.result, { record: { key: 'gateway/r229/a' } })
+    assert.equal('value' in (selected.json.result.record ?? {}), false, 'projection omits unselected fields')
+
+    const nested = await call('code_mode_exec', {
+      code: `
+        return await mcp.callProjected('memory_search', { query: 'gateway/r229', detail: 'full' }, ['total', 'hits[].key', 'hits[].tags[]']);
+      `,
+    })
+    assert.equal(nested.isError, false, nested.text)
+    const nestedResult = nested.json.result as { total?: number; hits?: Array<{ key?: string; tags?: string[] }> }
+    assert.equal(typeof nestedResult.total, 'number')
+    assert.ok((nestedResult.hits ?? []).length >= 2)
+    for (const hit of nestedResult.hits ?? []) {
+      assert.deepEqual(Object.keys(hit).sort(), ['key', 'tags'])
+      assert.ok(hit.key?.startsWith('gateway/r229/'))
+      assert.deepEqual(hit.tags, ['r229'])
+    }
+
+    const missing = await call('code_mode_exec', {
+      code: `
+        return await mcp.callProjected('memory_get', { key: 'gateway/r229/a' }, ['record.key', 'record.missing.deep', 'nope']);
+      `,
+    })
+    assert.equal(missing.isError, false, missing.text)
+    assert.deepEqual(missing.json.result, { record: { key: 'gateway/r229/a' } })
+
+    const unknownProjected = await call('code_mode_exec', {
+      code: `
+        try {
+          await mcp.callProjected('no_such_projected_tool', {}, ['x']);
+          return { caught: false };
+        } catch (error) {
+          return { caught: true, message: String(error.message || error) };
+        }
+      `,
+    })
+    assert.equal(unknownProjected.isError, false, unknownProjected.text)
+    assert.equal(unknownProjected.json.result.caught, true)
+    assert.match(String(unknownProjected.json.result.message), /TOKEN_POLICY_DENIED|no_such_projected_tool/)
+
+    const toolError = await call('code_mode_exec', {
+      code: `
+        return await mcp.callProjected('memory_get', { key: 'gateway/r229/missing' }, ['record.key']);
+      `,
+    })
+    assert.equal(toolError.isError, false, toolError.text)
+    assert.equal(toolError.json.result.ok, false)
+    assert.equal(toolError.json.result.isError, true)
+    assert.match(String(toolError.json.result.text ?? ''), /not found/i)
+    assert.ok(toolError.json.result.data?.code, 'tool error keeps its structured code')
+
+    const bigValue = 'x'.repeat(15_000)
+    const bigSeed = await call('tool_dispatch', {
+      tool: 'memory_set',
+      args: { key: 'gateway/r229/big', value: bigValue },
+    })
+    assert.equal(bigSeed.isError, false, bigSeed.text)
+    const bigProjected = await call('code_mode_exec', {
+      code: `
+        return await mcp.callProjected('memory_get', { key: 'gateway/r229/big' }, ['record.key']);
+      `,
+    })
+    assert.equal(bigProjected.isError, false, bigProjected.text)
+    assert.deepEqual(bigProjected.json.result, { record: { key: 'gateway/r229/big' } })
+    assert.ok(bigProjected.text.length < 2_000, 'a large tool payload projected to one small field stays small')
+
+    const spillKeys = ['s1', 's2', 's3', 's4', 's5', 's6']
+    for (const suffix of spillKeys) {
+      const seededMedium = await call('tool_dispatch', {
+        tool: 'memory_set',
+        args: { key: `gateway/r229/${suffix}`, value: 'y'.repeat(250) },
+      })
+      assert.equal(seededMedium.isError, false, seededMedium.text)
+    }
+    const spilled = await rpc(
+      'tools/call',
+      {
+        name: 'code_mode_exec',
+        arguments: {
+          code: `
+            const values = [];
+            for (const suffix of ${JSON.stringify(spillKeys)}) {
+              const projected = await mcp.callProjected('memory_get', { key: 'gateway/r229/' + suffix }, ['record.value']);
+              values.push(projected);
+            }
+            return values;
+          `,
+        },
+      },
+      'code_mode_exec',
+      {},
+      'profile=gateway&maxOutputChars=1000',
+    )
+    assert.equal(spilled.status, 200)
+    const spilledResult = (spilled.payload.result ?? {}) as {
+      isError?: boolean
+      content?: Array<{ type?: string; text?: string }>
+    }
+    assert.equal(Boolean(spilledResult.isError), false)
+
+    assert.ok(
+      (spilledResult.content ?? []).some((block) => block.type === 'resource_link'),
+      'a projected result above maxOutputChars spills to an artifact link like code_mode_exec',
+    )
+    const spilledEnvelope = JSON.parse(
+      (spilledResult.content ?? []).find((block) => block.type === 'text')?.text ?? '{}',
+    ) as { spilledToArtifact?: boolean }
+    assert.equal(spilledEnvelope.spilledToArtifact, true)
 
     console.log('ALL GATEWAY 2.0 TESTS PASSED')
   } finally {

@@ -1194,6 +1194,30 @@ tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
 contract, covered tools, limits and protocol checks:
 [large-results.md](large-results.md).
 
+## Code Mode projections (R229 / T24)
+
+Inside `code_mode_exec`, `mcp.callProjected(tool, args, fields)` calls a tool and
+returns only the selected fields of its JSON data. Paths use dots for nested
+objects and `[]` for arrays: `["total", "hits[].key"]`. A field that is absent
+from the result is omitted instead of throwing. Example:
+
+```js
+const hits = await mcp.callProjected(
+  'memory_search',
+  { query: 'release' },
+  ['total', 'hits[].key'],
+);
+return hits; // { total: 2, hits: [{ key: 'release/notes' }, ...] }
+```
+
+On success the helper returns the projected object. A tool error returns the
+same `{ ok: false, isError: true, data, text }` envelope as `mcp.call`, and an
+unknown, blocked or approval-gated tool throws the same error as `mcp.call`.
+The helper does not add an MCP tool, change `tool_dispatch` or take a new
+profile; the projected result still passes through the existing
+`code_mode_exec` inline result limit (above it the complete text is stored as an
+artifact with a `resource_link`, as in [large-results.md](large-results.md)).
+
 ## Events: poll with a cursor (R89)
 
 R89 closes gap L2 from the round 11 research. `server/discover` and
