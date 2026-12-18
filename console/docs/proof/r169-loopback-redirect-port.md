@@ -8,7 +8,7 @@ dla `http://` na loopback, więc natywny klient (RFC 8252 §7.3) z losowym
 portem dostawał 400. Bez zmian: wersja 0.1.72, 88 suit, 378 narzędzi w 52
 grupach, zero nowych zależności, CIMD cache i `private_key_jwt` z R166,
 `validRedirectUri` dla HTTPS, `iss`, DPoP, progi/bramki/pomiary oraz
-`lib/tasks-extension.ts`, `runtime.ts`, `console/server.ts` (R168 w innym
+`src/lib/tasks-extension.ts`, `runtime.ts`, `console/server.ts` (R168 w innym
 czacie).
 
 ## Co zmieniono
