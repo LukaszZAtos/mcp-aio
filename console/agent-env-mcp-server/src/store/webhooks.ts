@@ -14,7 +14,7 @@
  * DNS before connecting, rejects private/loopback/link-local/metadata
  * addresses, refuses redirects and bounds request and response sizes.
  */
-import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
@@ -40,6 +40,7 @@ export const WEBHOOK_DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024
 export const WEBHOOK_DEFAULT_POLL_MS = 200
 export const WEBHOOK_DEFAULT_REPLAY_PER_MINUTE = 10
 export const WEBHOOK_DEFAULT_DELIVERIES_MAX_ENTRIES = 500
+export const WEBHOOK_REFRESH_BEFORE_RATIO = 0.8
 
 function isWebhookFile(value: unknown): boolean {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
@@ -184,6 +185,33 @@ function keyFromDigest(digest: string): Buffer {
   return Buffer.from(digest, 'hex')
 }
 
+/** Draft ChatGPT secret: `whsec_` + standard base64 of a 24-64 byte key. */
+function parseDraftSecret(secret: string): Buffer {
+  const fail = (): WebhookError => new WebhookError(-32602, 'Webhook delivery.secret must be "whsec_" followed by base64 of a 24-64 byte signing key.', {
+    reason: 'invalid_secret',
+  })
+  if (!secret.startsWith(WEBHOOK_SECRET_PREFIX)) throw fail()
+  const encoded = secret.slice(WEBHOOK_SECRET_PREFIX.length)
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) throw fail()
+  const key = Buffer.from(encoded, 'base64')
+  if (key.length < 24 || key.length > 64 || key.toString('base64') !== encoded) throw fail()
+  return key
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    return `{${Object.keys(obj).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(obj[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+function draftSubscriptionId(ownerId: string, name: EventName, args: Record<string, unknown>, url: string): string {
+  const digest = createHash('sha256').update(canonicalJson({ ownerId, name, arguments: args, url })).digest('hex')
+  return `wsub_${digest.slice(0, 32)}`
+}
+
 interface StoredWebhookSubscription {
   id: string
   ownerId: string
@@ -192,8 +220,11 @@ interface StoredWebhookSubscription {
   name: EventName
   url: string
   arguments: Record<string, unknown>
+  protocol: 'legacy' | 'draft'
   createdAt: string
   expiresAt: string
+  refreshBefore: string
+  truncated: boolean
   /** R183: null after a no-secrets state import; such a subscription is listed but sends nothing until recreated. */
   secretDigest: string | null
   cursor: string
@@ -213,8 +244,11 @@ export interface PublicWebhookSubscription {
   name: EventName
   url: string
   arguments: Record<string, unknown>
+  protocol: 'legacy' | 'draft'
   createdAt: string
   expiresAt: string
+  refreshBefore: string
+  truncated: boolean
   status: 'active' | 'expired' | 'needs_secret'
   lastAttemptAt: string | null
   lastDeliveredAt: string | null
@@ -266,8 +300,11 @@ function publicView(sub: StoredWebhookSubscription, now: number): PublicWebhookS
     name: sub.name,
     url: sub.url,
     arguments: sub.arguments,
+    protocol: sub.protocol,
     createdAt: sub.createdAt,
     expiresAt: sub.expiresAt,
+    refreshBefore: sub.refreshBefore,
+    truncated: sub.truncated,
     status: Date.parse(sub.expiresAt) <= now ? 'expired' : sub.secretDigest ? 'active' : 'needs_secret',
     lastAttemptAt: sub.lastAttemptAt,
     lastDeliveredAt: sub.lastDeliveredAt,
@@ -317,8 +354,12 @@ export class WebhookService {
           typeof sub.createdAt === 'string' && typeof sub.expiresAt === 'string' &&
           digestOk && typeof sub.cursor === 'string'
       })
-      .map((sub) => ({
+      .map((sub): StoredWebhookSubscription => ({
         ...sub,
+        arguments: sub.arguments && typeof sub.arguments === 'object' && !Array.isArray(sub.arguments) ? sub.arguments : {},
+        protocol: sub.protocol === 'draft' ? 'draft' : 'legacy',
+        refreshBefore: typeof sub.refreshBefore === 'string' ? sub.refreshBefore : sub.expiresAt,
+        truncated: Boolean(sub.truncated),
         secretDigest: typeof sub.secretDigest === 'string' && sub.secretDigest.length > 0 ? sub.secretDigest : null,
       }))
     return { version: 1, subscriptions }
@@ -526,22 +567,11 @@ export class WebhookService {
     if (!input.access.ownerId) {
       throw new WebhookError(-32000, 'Webhook subscriptions need a token-owned caller.', { hint: 'Call events/subscribe with an API token.' })
     }
-    const args = { ...(input.arguments ?? {}) }
-    if (input.name === 'file.changed') {
-      const path = typeof args.path === 'string' ? args.path.trim() : ''
-      const scope = typeof args.scope === 'string' && args.scope.trim() !== '' ? args.scope.trim() : 'workspace'
-      if (!path || path.startsWith('/') || path.split(/[\\/]/).includes('..')) {
-        throw new WebhookError(-32602, 'file.changed webhook needs arguments.path: a relative path without "..".', { hint: 'Pass arguments: { path, scope } with scope "workspace" or "sandbox".' })
-      }
-      if (scope !== 'workspace' && scope !== 'sandbox') {
-        throw new WebhookError(-32602, 'file.changed arguments.scope must be "workspace" or "sandbox".')
-      }
-      args.path = path
-      args.scope = scope
-    }
+    const args = this.normalizeArguments(input.name, input.arguments)
     const target = await validateWebhookTarget(input.url)
     const ttlMs = Math.min(Math.max(input.ttlMs ?? envInt('AGENT_ENV_EVENTS_WEBHOOK_TTL_MS', WEBHOOK_DEFAULT_TTL_MS), 100), 7 * 24 * 3600_000)
     const expiresAt = new Date(this.now + ttlMs).toISOString()
+    const refreshBefore = new Date(this.now + Math.floor(ttlMs * WEBHOOK_REFRESH_BEFORE_RATIO)).toISOString()
     const { secret, digest, key } = newSecret()
     if (input.verify) {
       await this.sendChallenge(target.url.toString(), key)
@@ -566,8 +596,11 @@ export class WebhookService {
         name: input.name,
         url: target.url.toString(),
         arguments: args,
+        protocol: 'legacy',
         createdAt: new Date(this.now).toISOString(),
         expiresAt,
+        refreshBefore,
+        truncated: false,
         secretDigest: digest,
         cursor,
         lastAttemptAt: null,
@@ -583,6 +616,113 @@ export class WebhookService {
     this.events.emitListChanged(created.ownerId, { reason: 'created', subscriptionId: created.id, name: created.name })
     this.kick()
     return { subscription: publicView(created, this.now), secret }
+  }
+
+  /** Draft ChatGPT/OpenAI Events contract: client-supplied secret, deterministic ID, callback verification. */
+  async subscribeDraft(input: {
+    access: EventAccess
+    name: EventName
+    url: string
+    secret: string
+    arguments?: Record<string, unknown>
+    cursor?: string | null
+    ttlMs?: number
+  }): Promise<{ id: string; refreshBefore: string; cursor: string; truncated: boolean }> {
+    if (!webhooksEnabled()) {
+      throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/subscribe.', {
+        hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+      })
+    }
+    if (!input.access.ownerId) {
+      throw new WebhookError(-32000, 'Webhook subscriptions need a token-owned caller.', { hint: 'Call events/subscribe with an API token.' })
+    }
+    const ownerId = input.access.ownerId
+    const args = this.normalizeArguments(input.name, input.arguments)
+    const key = parseDraftSecret(input.secret)
+    const target = await validateWebhookTarget(input.url)
+    const url = target.url.toString()
+    const id = draftSubscriptionId(ownerId, input.name, args, url)
+    if (typeof input.cursor === 'string' && decodeEventCursor(input.cursor) === null) {
+      throw new WebhookError(-32602, 'Invalid events/subscribe cursor. Pass a cursor returned by this server.')
+    }
+    const existingFile = await this.readFile()
+    const existing = existingFile.subscriptions.find((sub) => sub.id === id && sub.ownerId === ownerId)
+    const requestedCursor = typeof input.cursor === 'string' ? input.cursor : undefined
+    const chosenCursor = requestedCursor ?? existing?.cursor ?? await this.events.latestCursor()
+    const page = await this.events.list({
+      access: input.access,
+      name: input.name,
+      cursor: chosenCursor,
+      limit: 1,
+      filter: this.filterForArgs(input.name, args),
+    })
+    const truncated = page.truncated
+    await this.sendDraftChallenge(url, key, id)
+    const ttlMs = Math.min(Math.max(input.ttlMs ?? envInt('AGENT_ENV_EVENTS_WEBHOOK_TTL_MS', WEBHOOK_DEFAULT_TTL_MS), 100), 7 * 24 * 3600_000)
+    const expiresAt = new Date(this.now + ttlMs).toISOString()
+    const refreshBefore = new Date(this.now + Math.floor(ttlMs * WEBHOOK_REFRESH_BEFORE_RATIO)).toISOString()
+    const digest = key.toString('hex')
+    const removed: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
+    let created = false
+    await withLock(this.lockDir, 'webhooks', async () => {
+      const file = await this.prune(await this.readFile(), removed)
+      const index = file.subscriptions.findIndex((sub) => sub.id === id)
+      if (index >= 0) {
+        const current = file.subscriptions[index]!
+        if (current.ownerId !== ownerId) {
+          throw new WebhookError(-32602, 'Unknown webhook subscription.', { hint: 'Call events/subscriptions to list subscriptions visible to this token.' })
+        }
+        file.subscriptions[index] = {
+          ...current,
+          name: input.name,
+          url,
+          arguments: args,
+          protocol: 'draft',
+          expiresAt,
+          refreshBefore,
+          truncated,
+          secretDigest: digest,
+          cursor: chosenCursor,
+        }
+        await this.writeFile(file)
+        return
+      }
+      const maxPerToken = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_PER_TOKEN', WEBHOOK_DEFAULT_MAX_PER_TOKEN)
+      const maxTotal = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_TOTAL', WEBHOOK_DEFAULT_MAX_TOTAL)
+      const owned = file.subscriptions.filter((sub) => sub.ownerId === ownerId).length
+      if (owned >= maxPerToken) {
+        throw new WebhookError(-32000, `Too many webhook subscriptions for this token (limit ${maxPerToken}).`, { limit: maxPerToken, reason: 'token', hint: 'Remove one with events/unsubscribe.' })
+      }
+      if (file.subscriptions.length >= maxTotal) {
+        throw new WebhookError(-32000, `Too many webhook subscriptions on this server (limit ${maxTotal}).`, { limit: maxTotal, reason: 'total', hint: 'Remove one with events/unsubscribe.' })
+      }
+      const sub: StoredWebhookSubscription = {
+        id,
+        ownerId,
+        operator: Boolean(input.access.operator),
+        name: input.name,
+        url,
+        arguments: args,
+        protocol: 'draft',
+        createdAt: new Date(this.now).toISOString(),
+        expiresAt,
+        refreshBefore,
+        truncated,
+        secretDigest: digest,
+        cursor: chosenCursor,
+        lastAttemptAt: null,
+        lastDeliveredAt: null,
+        lastStatus: null,
+        lastError: null,
+      }
+      const next: WebhookFile = { ...file, subscriptions: [...file.subscriptions, sub] }
+      await this.writeFile(next)
+      created = true
+    })
+    this.announce(removed)
+    if (created) this.events.emitListChanged(ownerId, { reason: 'created', subscriptionId: id, name: input.name })
+    this.kick()
+    return { id, refreshBefore, cursor: chosenCursor, truncated }
   }
 
   async list(access: EventAccess): Promise<PublicWebhookSubscription[]> {
@@ -628,6 +768,82 @@ export class WebhookService {
     return removed
   }
 
+  /** Draft unsubscribe by selector: owner-scoped deterministic ID, idempotent (missing = false). */
+  async unsubscribeBySelector(access: EventAccess, input: {
+    name: EventName
+    arguments?: Record<string, unknown>
+    url: string
+  }): Promise<{ removed: boolean; id?: string }> {
+    if (!webhooksEnabled()) {
+      throw new WebhookError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/unsubscribe.', {
+        hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
+      })
+    }
+    if (!access.ownerId) return { removed: false }
+    const ownerId = access.ownerId
+    const args = this.normalizeArguments(input.name, input.arguments)
+    let url: string
+    try {
+      url = new URL(input.url).toString()
+    } catch {
+      throw new WebhookError(-32602, 'Webhook URL is not a valid URL.', { hint: 'Use the callback URL from events/subscribe.' })
+    }
+    const id = draftSubscriptionId(ownerId, input.name, args, url)
+    let removedSub: StoredWebhookSubscription | null = null
+    const removedPruned: Array<{ sub: StoredWebhookSubscription; reason: 'expired' | 'deleted' }> = []
+    const removed = await withLock(this.lockDir, 'webhooks', async () => {
+      const file = await this.prune(await this.readFile(), removedPruned)
+      const index = file.subscriptions.findIndex((sub) => sub.id === id && sub.ownerId === ownerId)
+      if (index < 0) return false
+      const sub = file.subscriptions[index]!
+      removedSub = sub
+      file.subscriptions.splice(index, 1)
+      await this.writeFile(file)
+      return true
+    })
+    this.announce(removedPruned)
+    if (removed && removedSub) {
+      const sub = removedSub as StoredWebhookSubscription
+      this.events.emitListChanged(sub.ownerId, { reason: 'deleted', subscriptionId: sub.id, name: sub.name })
+      return { removed: true, id: sub.id }
+    }
+    return { removed: false }
+  }
+
+  private draftCallbackError(reason: string): WebhookError {
+    return new WebhookError(-32015, `CallbackEndpointError: webhook callback verification failed (${reason}).`, { reason })
+  }
+
+  /** Draft callback verification: POST verification challenge, require 2xx and a constant-time challenge echo. */
+  private async sendDraftChallenge(rawUrl: string, key: Buffer, subscriptionId: string): Promise<void> {
+    const challenge = randomBytes(24).toString('base64url')
+    const body = JSON.stringify({ type: 'verification', challenge })
+    const webhookId = `msg_verification_${randomBytes(6).toString('hex')}`
+    const timestamp = Math.floor(this.now / 1000)
+    const result = await this.post(rawUrl, body, {
+      'webhook-id': webhookId,
+      'webhook-timestamp': String(timestamp),
+      'webhook-signature': signWebhook(key, webhookId, timestamp, body),
+      'X-MCP-Subscription-Id': subscriptionId,
+    })
+    if (!result.ok) {
+      throw this.draftCallbackError(result.kind === 'timeout' ? 'timeout' : 'challenge_failed')
+    }
+    let echoed: unknown
+    try {
+      const parsed = JSON.parse(result.body ?? '') as Record<string, unknown>
+      echoed = parsed && typeof parsed === 'object' ? parsed.challenge : undefined
+    } catch {
+      echoed = undefined
+    }
+    if (typeof echoed !== 'string') throw this.draftCallbackError('challenge_failed')
+    const expectedBytes = Buffer.from(challenge, 'utf8')
+    const actualBytes = Buffer.from(echoed, 'utf8')
+    if (expectedBytes.length !== actualBytes.length || !timingSafeEqual(expectedBytes, actualBytes)) {
+      throw this.draftCallbackError('challenge_failed')
+    }
+  }
+
   private async sendChallenge(rawUrl: string, key: Buffer): Promise<void> {
     const challenge = randomBytes(16).toString('base64url')
     const body = JSON.stringify({ type: 'webhook.verification', challenge })
@@ -645,7 +861,7 @@ export class WebhookService {
     }
   }
 
-  private async post(rawUrl: string, body: string, extraHeaders: Record<string, string>): Promise<{ ok: boolean; status: number | null; error?: string; kind?: string }> {
+  private async post(rawUrl: string, body: string, extraHeaders: Record<string, string>): Promise<{ ok: boolean; status: number | null; error?: string; kind?: string; body?: string }> {
     const maxBodyBytes = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_BODY_BYTES', WEBHOOK_DEFAULT_MAX_BODY_BYTES)
     if (Buffer.byteLength(body, 'utf8') > maxBodyBytes) return { ok: false, status: null, error: 'request body too large', kind: 'request_too_large' }
     let target: WebhookTarget
@@ -664,7 +880,7 @@ export class WebhookService {
     }
     return new Promise((resolvePost) => {
       let settled = false
-      const finish = (result: { ok: boolean; status: number | null; error?: string; kind?: string }): void => {
+      const finish = (result: { ok: boolean; status: number | null; error?: string; kind?: string; body?: string }): void => {
         if (settled) return
         settled = true
         resolvePost(result)
@@ -693,16 +909,20 @@ export class WebhookService {
             return
           }
           let bytes = 0
+          const chunks: Buffer[] = []
           response.on('data', (chunk: Buffer) => {
             bytes += chunk.length
             if (bytes > maxResponseBytes) {
               request.destroy()
               finish({ ok: false, status, error: 'response body too large', kind: 'response_too_large' })
+              return
             }
+            chunks.push(chunk)
           })
           response.on('end', () => {
-            if (status >= 200 && status < 300) finish({ ok: true, status, kind: 'delivered' })
-            else finish({ ok: false, status, error: `HTTP ${status}`, kind: 'http_error' })
+            const responseBody = Buffer.concat(chunks).toString('utf8')
+            if (status >= 200 && status < 300) finish({ ok: true, status, kind: 'delivered', body: responseBody })
+            else finish({ ok: false, status, error: `HTTP ${status}`, kind: 'http_error', body: responseBody })
           })
           response.on('error', (error) => finish({ ok: false, status, error: error.message, kind: 'network_error' }))
         },
@@ -726,21 +946,34 @@ export class WebhookService {
         hint: 'Call events/subscribe to get a new secret, then events/unsubscribe the old subscription.',
       })
     }
-    const webhookId = replay
-      ? `msg_replay_${sub.id}_${event.seq}_${randomBytes(4).toString('hex')}`
-      : `msg_${sub.id}_${event.seq}`
+    const digest = sub.secretDigest
+    const draft = sub.protocol === 'draft'
+    const webhookId = draft
+      ? event.id
+      : (replay
+        ? `msg_replay_${sub.id}_${event.seq}_${randomBytes(4).toString('hex')}`
+        : `msg_${sub.id}_${event.seq}`)
     const timestamp = Math.floor(this.now / 1000)
-    const payload = {
-      id: event.id,
-      type: event.name,
-      timestamp: event.ts,
-      description: event.description,
-      data: event.data,
-      cursor: Buffer.from(JSON.stringify({ v: 1, seq: event.seq }), 'utf8').toString('base64url'),
-      subscriptionId: sub.id,
-    }
+    const cursor = encodeEventCursor(event.seq)
+    const payload = draft
+      ? {
+          eventId: event.id,
+          name: event.name,
+          timestamp: event.ts,
+          data: event.data,
+          cursor,
+        }
+      : {
+          id: event.id,
+          type: event.name,
+          timestamp: event.ts,
+          description: event.description,
+          data: event.data,
+          cursor,
+          subscriptionId: sub.id,
+        }
     const body = JSON.stringify(payload)
-    const signature = signWebhook(keyFromDigest(sub.secretDigest), webhookId, timestamp, body)
+    const signature = signWebhook(keyFromDigest(digest), webhookId, timestamp, body)
     const startedAt = new Date(this.now).toISOString()
     const started = Date.now()
     const result = await this.post(sub.url, body, {
@@ -748,6 +981,7 @@ export class WebhookService {
       'webhook-timestamp': String(timestamp),
       'webhook-signature': signature,
       'webhook-attempt': String(attempt),
+      ...(draft ? { 'X-MCP-Subscription-Id': sub.id } : {}),
     })
     const record = await this.recordDelivery({
       subscriptionId: sub.id,
@@ -780,13 +1014,34 @@ export class WebhookService {
     return updated
   }
 
-  private filterFor(sub: StoredWebhookSubscription): (event: EventRecord) => boolean {
-    if (sub.name === 'file.changed') {
-      const path = typeof sub.arguments.path === 'string' ? sub.arguments.path : ''
-      const scope = typeof sub.arguments.scope === 'string' ? sub.arguments.scope : 'workspace'
+  private normalizeArguments(name: EventName, raw?: Record<string, unknown>): Record<string, unknown> {
+    const args = { ...(raw ?? {}) }
+    if (name === 'file.changed') {
+      const path = typeof args.path === 'string' ? args.path.trim() : ''
+      const scope = typeof args.scope === 'string' && args.scope.trim() !== '' ? args.scope.trim() : 'workspace'
+      if (!path || path.startsWith('/') || path.split(/[\\/]/).includes('..')) {
+        throw new WebhookError(-32602, 'file.changed webhook needs arguments.path: a relative path without "..".', { hint: 'Pass arguments: { path, scope } with scope "workspace" or "sandbox".' })
+      }
+      if (scope !== 'workspace' && scope !== 'sandbox') {
+        throw new WebhookError(-32602, 'file.changed arguments.scope must be "workspace" or "sandbox".')
+      }
+      args.path = path
+      args.scope = scope
+    }
+    return args
+  }
+
+  private filterForArgs(name: EventName, args: Record<string, unknown>): (event: EventRecord) => boolean {
+    if (name === 'file.changed') {
+      const path = typeof args.path === 'string' ? args.path : ''
+      const scope = typeof args.scope === 'string' ? args.scope : 'workspace'
       return (event) => event.data.path === path && event.data.scope === scope
     }
-    return eventArgumentsFilter(sub.name, sub.arguments)
+    return eventArgumentsFilter(name, args)
+  }
+
+  private filterFor(sub: StoredWebhookSubscription): (event: EventRecord) => boolean {
+    return this.filterForArgs(sub.name, sub.arguments)
   }
 
   private async processSubscription(sub: StoredWebhookSubscription): Promise<void> {

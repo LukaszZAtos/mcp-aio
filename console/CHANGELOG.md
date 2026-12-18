@@ -53,6 +53,33 @@ default-profile text), `console/docs/hosts/README.md`,
 `console/docs/proof/r187-docs-kiro-gateway-counts.md`. This is a docs-only
 change: version stays 0.1.72, 378 tools in 52 groups, 88 suites, no product
 code, tests or website changes, no new dependency.
+### ChatGPT draft webhooks for Events (R184, L2 round 20)
+
+`events/subscribe` now accepts two variants: the unchanged legacy contract
+`{ name, url, arguments?, ttlMs?, verify? }` returning `{ subscription, secret }`,
+and the draft ChatGPT/OpenAI MCP Events contract
+`{ name, arguments?, cursor?, ttlMs?, delivery: { mode: "webhook", url, secret } }`
+returning the flat `{ id, refreshBefore, cursor, truncated }` result. Draft
+secrets must be `whsec_` plus base64 of a 24–64 byte key; only the decoded HMAC
+key digest is stored and the secret is never logged or echoed in errors. Draft
+IDs are deterministic (SHA-256 of owner, name, canonical arguments and URL),
+so a repeated subscribe or a refresh updates the same record and replaces the
+signing key, while another token gets a different ID. Draft verification POSTs
+`{ type: "verification", challenge }` through the SSRF-guarded transport with
+Standard Webhooks headers, requires a 2xx answer and a constant-time challenge
+echo, and otherwise returns `-32015 CallbackEndpointError` with a safe reason
+(`challenge_failed` or `timeout`). Draft deliveries use body
+`{ eventId, name, timestamp, data, cursor }` and headers
+`X-MCP-Subscription-Id`, `webhook-id = eventId`, `webhook-timestamp` and
+`webhook-signature`; legacy deliveries are unchanged. `events/unsubscribe`
+accepts `{ id }` or `{ name, arguments?, delivery }`; selector unsubscribe is
+owner-scoped and idempotent for drafts. Subscription records carry `protocol`,
+`refreshBefore` (80% of the TTL) and `truncated`; records from older files read
+as `legacy`. Tests extend `console/tests/events-extension.test.ts` section 9b;
+docs updated in `console/docs/events.md` and `console/docs/operator-runbook.md`
+section 53, L2 marked closed in `console/docs/research/round20-2026-12.md`;
+proof in `console/docs/proof/r184-events-webhooks-draft.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
 
 ### OAuth Client Credentials metadata and extension advertisement (R185, L3 round 20)
 

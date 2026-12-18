@@ -3928,3 +3928,42 @@ nadal wymaga `admin`. Kształt odpowiedzi dla właściciela i admina bez zmian;
 `console/tests/large-results.test.ts` (sekcja 4b: tokeny `traces:read` A i B,
 listy, `GET`/`grep` cudzego 404, właściciel 200, admin widzi oba, `DELETE`
 agenta 403). Proof: `console/docs/proof/r182-artifacts-isolation.md`.
+
+## 53. Webhooki Events zgodne z draftem ChatGPT (R184, L2 rundy 20)
+
+`events/subscribe` przyjmuje teraz dwa warianty. Legacy bez zmian:
+`{ name, url, arguments?, ttlMs?, verify? }` zwraca `{ subscription, secret }`.
+Draft ChatGPT/OpenAI MCP Events:
+`{ name, arguments?, cursor?, ttlMs?, delivery: { mode: "webhook", url, secret } }`
+zwraca płaskie `{ resultType: "complete", id, refreshBefore, cursor, truncated }`
+i nie generuje własnego sekretu. `delivery.secret` musi mieć postać `whsec_` +
+base64 klucza o zdekodowanej długości 24–64 B; zły sekret to `-32602`, a błąd
+nie powtarza sekretu. W subskrypcji zapisuje się tylko skrót klucza HMAC.
+ID draftu jest deterministyczne: SHA-256 z `(ownerId, name, canonical(arguments),
+url)`, prefiks `wsub_` i 32 znaki hex. Ponowne `subscribe` z tymi samymi
+parametrami (także przy innej kolejności kluczy `arguments`) daje to samo ID,
+aktualizuje rekord i podmienia klucz podpisu; inny właściciel dostaje inne ID.
+`refreshBefore` to 80% TTL, `truncated` odzwierciedla niedostępny już kursor,
+a rekord ma `protocol: "legacy" | "draft"` (stare pliki `webhooks.json` czytają
+się jako `legacy`).
+
+Weryfikacja draftu wysyła POST `{ type: "verification", challenge }` przez
+`validateWebhookTarget` (SSRF, limity, bez redirectów) z unikalnym
+`webhook-id`, `webhook-timestamp`, `webhook-signature` i
+`X-MCP-Subscription-Id`. Wymaga odpowiedzi 2xx i tego samego `challenge`
+w JSON (porównanie w stałym czasie). Błąd, zły lub brak echa albo timeout daje
+`-32015 CallbackEndpointError` z bezpiecznym `data.reason`
+(`challenge_failed` albo `timeout`), bez sekretu i challenge. Legacy
+`verify: true` działa po staremu.
+
+Dostawa draftu ma body `{ eventId, name, timestamp, data, cursor }` i nagłówki
+`X-MCP-Subscription-Id`, `webhook-id` równe `eventId`, `webhook-timestamp`,
+`webhook-signature` (Standard Webhooks, klucz klienta) oraz opcjonalny
+`webhook-attempt`. Legacy body i nagłówki bez zmian. `events/unsubscribe`
+przyjmuje `{ id }` albo selektor draftu
+`{ name, arguments?, delivery: { mode: "webhook", url } }`. Selektor liczy ID
+dla właściciela wywołującego, jest idempotentny dla draftu (brak rekordu to
+`removed: false`) i nie anuluje subskrypcji innego tokenu. Testy: sekcja 9b
+`console/tests/events-extension.test.ts`; docs: `console/docs/events.md`;
+proof: `console/docs/proof/r184-events-webhooks-draft.md`. Wersja 0.1.72,
+378 narzędzi w 52 grupach, 88 suit, bez nowej zależności.
