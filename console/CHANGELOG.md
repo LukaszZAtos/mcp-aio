@@ -27,6 +27,24 @@ the set was not edited after the first result. Report in
 `console/docs/proof/r221-blind-set.md`. No existing set, threshold or ranking
 rule changed; version stays 0.1.72, 378 tools in 52 groups, 88 suites,
 7 profiles.
+### Full product research and next-stage plan (R224)
+
+Added `console/docs/research/round24-2026-12.md` in English: a full state
+review of MCP-AIO at `55abb43e` (R218), strengths with proofs, gaps G1-G8 with
+priority, decision, acceptance criteria and files, December 2026 research with
+dated sources (spec 2026-07-28, next 2027-03-30; MCP Apps/Tasks/Events/Skills
+statuses; registry ~96-98k servers and AI Catalog v1.8.30; zotero-mcp release
+hijack with valid provenance; Kong, Cloudflare, ContextForge, Bifrost, Docker
+Gateway, ToolHive, Obot; x402 v2 and MPP; Code Mode typed-output benchmarks),
+a KPI baseline and target table, and a task plan T8-T31 for rounds 28-33 plus
+backlog (hosts, enforced signed manifest and SBOM, npm/Registry/AI Catalog,
+budget forecast and Prometheus metrics, Code Mode projection helper and
+two-entry profile, real-model task-success KPI, x402 v2 shape, MCP Apps third
+wave). Added the "Next stage plan - rounds 28+ (R224)" section to
+`console/docs/roadmap-2026-12-next.md` and decisions D10-D12 beside D3-D9.
+Proof in `console/docs/proof/r224-research-round24.md`. No code, test,
+ranking, threshold, version, publication or site change; version stays 0.1.72,
+378 tools in 52 groups, 88 suites, 7 profiles.
 
 ### Code Mode measurement on a frozen chain/fan-out set (R218 / G2)
 

@@ -236,3 +236,55 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 - `console/docs/proof/r199-cost-attribution.md`; `console/docs/proof/r202-aggregate-routes.md`; `console/docs/proof/r203-operator-config-routes.md`; `console/docs/proof/r204-bounded-reads.md`; `console/docs/proof/r206-l5-l6-l7.md`
 - `console/server.ts`; `console/agent-env-mcp-server/src/lib/token-budget.ts`; `console/agent-env-mcp-server/src/lib/tool-rate-limit.ts`; `console/agent-env-mcp-server/src/lib/host-matrix.ts`; `agent-env-mcp-server/src/lib/host-matrix.ts`; `console/agent-env-mcp-server/src/tools/gateway.ts`; `console/agent-env-mcp-server/src/lib/lock.ts`; `console/agent-env-mcp-server/src/store/budgets.ts`; `console/agent-env-mcp-server/src/store/consents.ts`; `console/agent-env-mcp-server/src/store/routing.ts`; `console/agent-env-mcp-server/src/store/outcomes.ts`; `console/agent-env-mcp-server/src/store/grounded-reflections.ts`
 - `console/src/views/CostsView.tsx`; `console/src/views/ApprovalsPoliciesView.tsx`; `console/src/views/McpFleetOverviewView.tsx`; `console/src/views/AgentHealthView.tsx`; `console/src/views/DeliveriesView.tsx`; `console/src/views/OverviewView.tsx`
+
+---
+
+# Next stage plan — rounds 28+ (R224, December 2026)
+
+**Date:** 2026-12-18 (R224). **Baseline:** `main` at `55abb43e` (R218); R219–R223 run in parallel chats (description scanner, MCP Apps, frozen blind set, bug review, alerts/OTel) and are assumed merged before round 28. Full research, proofs, sources, acceptance criteria and KPI table: `console/docs/research/round24-2026-12.md`. This section continues the Polish plan above (rounds 23–27) with the next stage in English.
+
+## Summary
+
+What we have: version 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
+
+| # | Gap / opportunity | Priority | Decision | Round |
+| --- | --- | --- | --- | --- |
+| G1 | Distribution: npm, MCP Registry, AI Catalog, version line, install smoke, OCI/MCPB | P1 | D4, D10 | 30 |
+| G2 | Code Mode v2: projection helper, two-entry profile, single-call guidance | P2/P3 | D11 for profile | 32 |
+| G3 | Supply-chain trust: enforced signed manifest, SBOM, RFC 8707 check, digest pin | P1/P2 | D3 for enforcement | 29 |
+| G4 | Cost observability: budget forecast, Prometheus `/metrics`, optional alert forwarder | P2 | D8 optional | 31 |
+| G5 | MCP Apps third wave after R220: approvals/tasks, memory explorer, test inspector | P3 | no | 34+ |
+| G6 | Hosts: 7 `unknown` cells + 6 new 2026 hosts + refresh rows | P1/P2 | D9 optional | 28 |
+| G7 | Evaluation realism: real-model task-success KPI, per-stage blind set rule | P2 | no | 33 |
+| G8 | Payments: x402 v2 tool-result challenge/retry shape, MPP quote shape | P3 | D5, D12 | 34+ |
+
+## Rounds and tasks
+
+| Round | Goal | Tasks | Decision | Site + deploy | Changelog |
+| --- | --- | --- | --- | --- | --- |
+| 28 | Hosts complete and current for December 2026 | T8 fill 7 `unknown` cells; T9 add OpenClaw, OpenCode, Antigravity, Grok Build, Postman, Microsoft 365 Copilot and refresh versions (Devin Desktop rename, Claude Code 2.1.352, Codex 0.178, Gemini 0.74.1, Zed 1.33, Kiro 3.10.x); T10 host pages, site connect section, `doctor`/`setup` + host-smoke test | D9 scope only | yes | yes |
+| 29 | Enforced release trust | T11 enforce signed release manifest in auto-update/upgrade + CI gate; T12 CycloneDX SBOM; T13 RFC 8707 audience negative test; T14 description/skill digest pin and warning | D3 for T11 | no | yes |
+| 30 | One-line install and discoverability | T15 version line 0.2.0 (D4/D10); T16 first npm publish (`NPM_TOKEN`) then OIDC; T17 MCP Registry + AI Catalog verify; T18 install smoke in `distribution.yml`; T19 OCI/MCPB only if tested | D4, D10 | yes | yes |
+| 31 | Operator sees cost before overspend | T20 budget forecast in status, warning and `_meta`; T21 Prometheus `/metrics` (calls, errors, duration, tokens, cost, budget state; no content); T22 optional generic alert forwarder; T23 runbook + tests | D8 for T22 | no | yes |
+| 32 | Code Mode usable projections | T24 `mcp.callProjected(tool, args, fields)` + manual example; T25 `profile=code` two-entry profile (7→8); T26 guidance test | D11 for T25 | only if T25 | yes |
+| 33 | Honest new-user quality signal | T27 real-model task-success harness with pinned model/settings; T28 per-stage frozen-set rule and first-run KPI | no | yes (metrics) | yes |
+| 34+ | Backlog after decisions | T29 x402 v2/MPP shape; T30 MCP Apps third wave (approvals/tasks, memory, test inspector) | D5/D12 for T29 | yes | yes |
+| Release | Public 0.2.0 cut | T31 version bump in all packages, fact snapshot, site rebuild + deploy, release notes; tag only when asked | D4/D10 (+D11) | yes (deploy) | yes |
+
+Order: **R28 → R29 (T12–T14 first, T11 when D3 is yes) → R31/R32 can run in parallel → R33 → R34**. With D3 and D4 yes early: **T11 → R30 distribution** first, then R28, R31, R32, R33. No ranking tuning, no gate threshold changes, no version/fact changes before the release decision, no npm publish/tag/force push without D4.
+
+## Decisions needed from Lukasz
+
+| # | Decision | Recommended | Blocks |
+| --- | --- | --- | --- |
+| D3 | Signed release manifest enforcement in auto-update/upgrade and CI | Yes, after T11 tests | T11, public release |
+| D4 | Publish npm, MCP Registry, AI Catalog, OCI/MCPB | Yes, with D10; first publish `NPM_TOKEN`, then OIDC | T15–T19 |
+| D5 | Payments and settlement | Stay preflight or x402 v2 shape only (D12); no wallet until demand | T29 |
+| D6 | MCP File Uploads/Downloads | Wait for beta (SEP-3635 draft, 2026-12-08) | none near-term |
+| D8 | Email/Slack alert delivery | Events webhook only; optional generic forwarder if asked | T22 |
+| D9 | Host scope | 6 new hosts + fill unknown cells | T9 |
+| D10 | Version policy (new) | One line 0.2.0 for server package and console; site reports it | T15, T31 |
+| D11 | Code Mode two-entry profile (new) | Add `profile=code` after T24 if the projection helper shows value | T25 |
+| D12 | x402/MPP rail (new) | x402 v2 challenge/retry shape only | T29 |
+
+Carried: D1 (`traces:read` — close at the next security review; R202/R203 restrict operator routes), D2 (Node in start/memory gate — R215 recommends B: Node 22 + recalibration after a separate decision; threshold 675 ms unchanged), D7 (sampling — stay off).
