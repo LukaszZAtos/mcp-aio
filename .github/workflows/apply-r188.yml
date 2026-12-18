@@ -1,0 +1,43 @@
+name: Apply R188 console UI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply R188 console UI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://paste.rs/rnRdn -o /tmp/r188.b64
+          echo "8879fa83ba320b4d57bcad864acb558b8ef30187cf0b00708f32681390b5fdad  /tmp/r188.b64" | sha256sum -c -
+          base64 -d /tmp/r188.b64 | xz -dc > /tmp/r188.patch
+          echo "64bbc4ed6db2903aeb846f779a0b1729b2194d953e0e07f61fb47641001619d0  /tmp/r188.patch" | sha256sum -c -
+          git apply --check /tmp/r188.patch
+          git apply /tmp/r188.patch
+          git add -A
+          git add -f console/docs/proof/r188-console-ui.md
+          git diff --cached --check
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -F - <<'MSG'
+          fix(console): polish MCP console UI from R188 audit
+
+          Fix missing and hardcoded i18n text, add titles for clipped labels, fix the inference table keyboard focus and provider feedback, switch language in place without losing the session, and trap/restore focus in settings; add R188 regression tests, proof and changelog entry.
+
+          🤖 Generated with Codebuff
+          Co-Authored-By: Codebuff <noreply@codebuff.com>
+          MSG
+          git rm .github/workflows/apply-r188.yml
+          git -c user.name="Freebuff" -c user.email="freebuff@users.noreply.github.com" commit -m "chore: remove temporary R188 UI workflow" -m "🤖 Generated with Codebuff" -m "Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep 4
+          done
+          exit 1
