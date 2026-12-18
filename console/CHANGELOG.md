@@ -40,6 +40,28 @@ This is a docs-only research round: no product code, tests or website changes,
 no new dependency, version stays 0.1.72 with 378 tools in 52 groups and 88
 suites. Round scope and sources are in the report, access date 2026-12-18.
 
+### Catalog 502: bounded trace read, batched policy rules, timeout (R180)
+
+`GET /api/tools/catalog` returned 502 behind Caddy when the trace log grew
+large: `TraceStore.loadAll()` read the whole `events.jsonl` into memory before
+applying retention, and on the 192 MB production heap a 103 MB log ended the
+process with a V8 OOM crash. The handler also called
+`policies.evaluateToolCall` for all 378 tools, re-reading the policies and
+approvals files hundreds of times without a time limit. `TraceStore` now reads
+only the tail of a file larger than `maxReadBytes` (8 MB by default) at a line
+boundary, trims it to retention and shares one in-flight load; the catalog
+loads policy rules once and evaluates each tool with `evaluateRulesPure`, and
+answers 503 with a readable error after `AGENT_ENV_CATALOG_TIMEOUT_MS`
+(default 15 s) instead of hanging. `startServer()` logs unhandled rejections.
+The AI providers view no longer couples the provider list to the latency
+monitor, and its header has an always-visible “Dodaj dostawcę AI” button that
+opens the form even when the list fails to load; provider save still uses
+`POST/PATCH /api/inference/providers` and `POST .../default` with visible
+errors. Tests extend `console/tests/large-results.test.ts` (tail read and trim,
+378-tool catalog with an oversized trace log, provider add/edit/default).
+Proof in `console/docs/proof/r180-console-502-provider.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Prune expired task records on startup (R177, L7)
 
 `TaskJobStore` now removes terminal task files that are past their TTL and

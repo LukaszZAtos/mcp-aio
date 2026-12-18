@@ -93,14 +93,17 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
 
   const loadData = useCallback(async () => {
     try {
-      const [res, monRes] = await Promise.all([
-        apiRequest<InferenceProvidersResponse>('/api/inference/providers'),
-        apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor'),
-      ])
+      // R180: the provider list and the form must not depend on the latency
+      // monitor. A monitor error leaves the previous chart and the provider
+      // panel usable instead of rejecting the whole load.
+      const res = await apiRequest<InferenceProvidersResponse>('/api/inference/providers')
       setData(res)
-      setMonitor(monRes)
       setError(null)
       setPlayProviderId((prev) => prev || res.defaultProviderId || res.providers[0]?.id || '')
+      const monRes = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor').catch(
+        () => null,
+      )
+      if (monRes) setMonitor(monRes)
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
     } finally {
@@ -557,6 +560,23 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" /> {__t('odswiez-rx68qi')}{' '}</button>
+            <button
+              type="button"
+              onClick={() => {
+                // R180: the add form opens even when the provider list failed to
+                // load, so an operator can always enter a provider by hand.
+                const preset = externalPresets[0]
+                if (preset) openPresetForm(preset)
+                else {
+                  setEditingId(null)
+                  setShowForm(true)
+                  setError(null)
+                  setFeedback(null)
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> {__t('dodaj-dostawce-ai-foa3n3')}{' '}</button>
             <button
               type="button"
               onClick={() => onNavigate('access')}

@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { ArtifactSpillStore, ArtifactTooLargeError } from '../agent-env-mcp-server/src/store/artifacts.js'
+import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -694,6 +695,141 @@ async function main(): Promise<void> {
     } finally {
       await rm(unitDir, { recursive: true, force: true })
     }
+
+    // 11. R180: a trace log larger than the read budget is read from the tail
+    // and trimmed, not loaded whole. The catalog still answers 200 with the same
+    // tool shape, and the provider can be saved, edited and made default.
+    const tailDir = join('/tmp', `r180-trace-tail-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+    try {
+      await mkdir(tailDir, { recursive: true })
+      const tailFile = join(tailDir, 'events.jsonl')
+      const lines: string[] = []
+      for (let i = 0; i < 80; i += 1) {
+        lines.push(
+          JSON.stringify({
+            id: `trc_tail_${i}`,
+            ts: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString(),
+            sessionId: 's-tail',
+            agent: 'a',
+            kind: 'tool',
+            tool: 'fs_read',
+            status: 'ok',
+            durationMs: 1,
+            pad: 'y'.repeat(120),
+          }),
+        )
+      }
+      await writeFile(tailFile, `${lines.join('\n')}\n`, 'utf8')
+      // Budget smaller than the file: the store must read the tail at a line boundary
+      // and keep only the retention window (50 events), never the whole 80-line file.
+      const tailStore = new TraceStore(tailDir, 50, { maxReadBytes: 1200 })
+      const tailRead = await tailStore.read({ limit: 3 })
+      assert.equal(tailRead.length, 3)
+      assert.equal(tailRead[0]?.id, 'trc_tail_79', 'read returns the newest event first from the tail')
+      assert.equal(tailRead[2]?.id, 'trc_tail_77')
+      const trimmedRaw = await (await import('node:fs/promises')).readFile(tailFile, 'utf8')
+      const trimmedCount = trimmedRaw.trim().split('\n').length
+      assert.ok(trimmedCount <= 50, `tail read must trim the file to retention, got ${trimmedCount} events`)
+      assert.ok(trimmedRaw.includes('trc_tail_79'), 'the newest events stay after trimming')
+    } finally {
+      await rm(tailDir, { recursive: true, force: true })
+    }
+
+    const bigTracePath = join(home, 'traces', 'events.jsonl')
+    await mkdir(dirname(bigTracePath), { recursive: true })
+    const synthetic: string[] = []
+    const pad = 'x'.repeat(1500)
+    for (let i = 0; i < 6000; i += 1) {
+      synthetic.push(
+        JSON.stringify({
+          id: `trc_r180_${i}`,
+          ts: new Date(Date.now() - 600_000 + i * 10).toISOString(),
+          sessionId: `s-r180-${i % 20}`,
+          agent: 'r180',
+          kind: 'tool',
+          tool: 'fs_read',
+          status: 'ok',
+          durationMs: 5,
+          args: '{"path":"/x"}',
+          outputChars: 1000,
+          tokens: 250,
+          meta: { pad },
+        }),
+      )
+    }
+    await writeFile(bigTracePath, `${synthetic.join('\n')}\n`, 'utf8')
+    const bigTraceSize = (await (await import('node:fs/promises')).stat(bigTracePath)).size
+    assert.ok(bigTraceSize > 8_000_000, 'the R180 trace log must exceed the 8 MB read budget')
+    const catalogRes = await fetch(`${base}/api/tools/catalog`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    assert.equal(catalogRes.status, 200, 'the catalog must answer 200 with an oversized trace log')
+    const catalogBody = (await catalogRes.json()) as {
+      tools: Array<{ name: string; policy: { action: string; riskLevel: string }; stats: unknown }>
+      groups: Array<{ group: string; tools: string[] }>
+    }
+    assert.equal(catalogBody.tools.length, 378, 'the catalog keeps all 378 tools')
+    assert.equal(catalogBody.groups.length, 52, 'the catalog keeps all 52 groups')
+    const sandbox = catalogBody.tools.find((tool) => tool.name === 'sandbox_exec')
+    assert.equal(sandbox?.policy.action, 'require_approval', 'policies are still evaluated for every tool')
+    assert.equal(sandbox?.policy.riskLevel, 'high')
+    assert.ok(catalogBody.tools.find((tool) => tool.name === 'fs_read')?.stats, 'trace stats still attach')
+    const trimmedTraceSize = (await (await import('node:fs/promises')).stat(bigTracePath)).size
+    assert.ok(trimmedTraceSize < bigTraceSize, 'the oversized trace log is trimmed after the tail read')
+    const trimmedTraceText = await (await import('node:fs/promises')).readFile(bigTracePath, 'utf8')
+    assert.ok(trimmedTraceText.includes('trc_r180_5999'), 'the newest trace events survive the trim')
+
+    const providerPayload = {
+      presetId: 'openrouter',
+      name: 'R180 OpenRouter',
+      apiFormat: 'openai-compatible',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      defaultModel: 'anthropic/claude-sonnet-4',
+      secretName: 'r180-provider-key',
+      apiKey: 'sk-r180-test-key-1234567890',
+      envVarName: 'R180_API_KEY',
+      setAsDefault: true,
+    }
+    const addRes = await fetch(`${base}/api/inference/providers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify(providerPayload),
+    })
+    assert.equal(addRes.status, 201, 'the operator API must add a provider with a preset and key')
+    const added = (await addRes.json()) as {
+      provider: { id: string; configured: boolean; isDefault: boolean; credentialSource: string; defaultModel: string }
+    }
+    assert.equal(added.provider.configured, true)
+    assert.equal(added.provider.credentialSource, 'secret_store')
+    assert.equal(added.provider.isDefault, true)
+    const patchRes = await fetch(`${base}/api/inference/providers/${added.provider.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        baseUrl: 'https://openrouter.ai/api/v1',
+        defaultModel: 'openai/gpt-4.1',
+        apiKey: 'sk-r180-updated-key-1234567890',
+      }),
+    })
+    assert.equal(patchRes.status, 200, 'the operator API must edit model, baseUrl and key')
+    const patched = (await patchRes.json()) as { provider: { defaultModel: string; configured: boolean } }
+    assert.equal(patched.provider.defaultModel, 'openai/gpt-4.1')
+    assert.equal(patched.provider.configured, true)
+    const defaultRes = await fetch(`${base}/api/inference/providers/${added.provider.id}/default`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    assert.equal(defaultRes.status, 200, 'the operator API must set the default provider')
+    const listRes = await fetch(`${base}/api/inference/providers`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    assert.equal(listRes.status, 200)
+    const listBody = (await listRes.json()) as {
+      defaultProviderId: string
+      providers: Array<{ id: string; defaultModel: string }>
+    }
+    assert.equal(listBody.defaultProviderId, added.provider.id)
+    assert.equal(listBody.providers.find((p) => p.id === added.provider.id)?.defaultModel, 'openai/gpt-4.1')
   } finally {
     for (const local of localServers) {
       await new Promise<void>((done) => local.close(() => done()))

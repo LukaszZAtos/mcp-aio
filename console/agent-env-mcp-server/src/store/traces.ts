@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile, stat } from 'node:fs/promises'
+import { appendFile, open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
@@ -219,6 +219,8 @@ export interface TraceCacheOptions {
   maxEntries?: number
   maxBytes?: number
   ttlMs?: number
+  /** R180: largest trace file prefix read into memory at once; larger files are read from the tail. */
+  maxReadBytes?: number
 }
 
 interface TraceCache {
@@ -232,6 +234,8 @@ export class TraceStore {
   private writeQueue: Promise<void> = Promise.resolve()
   private readonly cacheOptions: Required<TraceCacheOptions>
   private cache: TraceCache | null = null
+  /** R180: one in-flight read at a time, so two callers do not parse the same file twice. */
+  private loading: Promise<TraceEvent[]> | null = null
 
   constructor(
     private readonly dir: string,
@@ -243,6 +247,7 @@ export class TraceStore {
       maxEntries: Math.max(1, Math.floor(options.maxEntries ?? 5000)),
       maxBytes: Math.max(1, Math.floor(options.maxBytes ?? 8_000_000)),
       ttlMs: Math.max(1_000, Math.floor(options.ttlMs ?? 30_000)),
+      maxReadBytes: Math.max(1, Math.floor(options.maxReadBytes ?? 8_000_000)),
     }
   }
 
@@ -306,6 +311,42 @@ export class TraceStore {
   }
 
   private async loadAll(): Promise<TraceEvent[]> {
+    if (this.loading) return (await this.loading).slice()
+    this.loading = this.loadAllUncached().finally(() => {
+      this.loading = null
+    })
+    return (await this.loading).slice()
+  }
+
+  /**
+   * R180: read the last `bytes` of a file as UTF-8, starting at a line boundary.
+   * A trace log that grew past the read budget is never loaded whole, so one
+   * request cannot exhaust the heap and kill the process behind the proxy.
+   */
+  private async readTail(filePath: string, size: number, bytes: number): Promise<string> {
+    const start = Math.max(0, size - bytes)
+    const length = size - start
+    const handle = await open(filePath, 'r')
+    try {
+      const buffer = Buffer.allocUnsafe(length)
+      let offset = 0
+      while (offset < length) {
+        const { bytesRead } = await handle.read(buffer, offset, length - offset, start + offset)
+        if (bytesRead <= 0) break
+        offset += bytesRead
+      }
+      let text = buffer.subarray(0, offset).toString('utf8')
+      if (start > 0) {
+        const firstBreak = text.indexOf('\n')
+        text = firstBreak >= 0 ? text.slice(firstBreak + 1) : ''
+      }
+      return text
+    } finally {
+      await handle.close().catch(() => undefined)
+    }
+  }
+
+  private async loadAllUncached(): Promise<TraceEvent[]> {
     await this.waitForPending()
     const info = await stat(this.filePath).catch(() => null)
     if (!info) {
@@ -316,7 +357,10 @@ export class TraceStore {
     if (this.cache && this.cache.size === info.size && now - this.cache.loadedAt <= this.cacheOptions.ttlMs) {
       return this.cache.events.slice()
     }
-    const raw = await readTextFile(this.filePath)
+    const truncated = info.size > this.cacheOptions.maxReadBytes
+    const raw = truncated
+      ? await this.readTail(this.filePath, info.size, this.cacheOptions.maxReadBytes)
+      : await readTextFile(this.filePath)
     if (!raw) {
       this.cache = null
       return []
@@ -331,7 +375,7 @@ export class TraceStore {
         // skip malformed line
       }
     }
-    if (events.length > this.retention * 1.25) {
+    if (truncated || events.length > this.retention * 1.25) {
       const kept = events.slice(-this.retention)
       await writeFileAtomic(this.filePath, `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`).catch(() => {})
       this.cache = null

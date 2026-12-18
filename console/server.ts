@@ -3264,103 +3264,129 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/tools/catalog', requireScope('traces:read'), async (_req, res) => {
-    let client: Client | null = null
-    let closeServer: (() => Promise<void>) | null = null
+    const cleanup: { client: Client | null; closeServer: (() => Promise<void>) | null } = {
+      client: null,
+      closeServer: null,
+    }
+    let timedOut = false
+    const timeoutRaw = Number.parseInt(process.env.AGENT_ENV_CATALOG_TIMEOUT_MS ?? '', 10)
+    const limitMs = Number.isFinite(timeoutRaw) && timeoutRaw >= 500 ? timeoutRaw : 15_000
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true
+        reject(new Error(`Katalog narzędzi nie odpowiedział w wyznaczonym czasie (${limitMs} ms).`))
+      }, limitMs)
+      timer.unref?.()
+    })
     try {
-      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
-      await server.connect(serverTransport)
-      closeServer = () => server.close()
-      client = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
-      await client.connect(clientTransport)
-      const [{ tools }, bridgeServers, traceAnalysis, recentTraceEvents] = await Promise.all([
-        client.listTools(),
-        stores.bridge.list(),
-        stores.traces.analyze({ limit: 1000 }),
-        stores.traces.read({ limit: 240 }),
-      ])
-      const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
-      const recentTracesByTool = new Map<string, typeof recentTraceEvents>()
-      for (const ev of recentTraceEvents) {
-        if (!ev.tool) continue
-        const bucket = recentTracesByTool.get(ev.tool) ?? []
-        if (bucket.length < 5) {
-          bucket.push(ev)
-          recentTracesByTool.set(ev.tool, bucket)
-        }
-      }
-      // Roadmap P8: a tool belongs to the first group that lists it.
-      const toolGroupByName = new Map<string, string>()
-      for (const entry of TOOL_GROUPS) {
-        for (const toolName of entry.tools) if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
-      }
-      const policyMap = new Map<string, { action: string; riskLevel: string }>()
-      for (const t of tools) {
-        const evalRes = await stores.policies.evaluateToolCall(t.name, {})
-        policyMap.set(t.name, { action: evalRes.action, riskLevel: evalRes.riskLevel })
-      }
-      // The console search shows which client profiles carry a tool, next to
-      // its group, so the registry stays the one source of truth for both.
-      const profileSelections = MCP_CLIENT_PROFILES.map((profile) => ({
-        id: profile.id,
-        resolved: resolveMcpProfileSelection({ profile: profile.id }),
-      }))
-      const profilesForTool = (name: string, group: string): string[] =>
-        profileSelections
-          .filter(({ resolved }) => {
-            if (!resolved.isFiltered) return true
-            const included = resolved.effectiveGroups.includes(group) || resolved.allowedExtraTools.includes(name)
-            return included && !resolved.excludedTools.includes(name)
-          })
-          .map(({ id }) => id)
-      sendRedactedJson(res, 200, {
-        groups: TOOL_GROUPS,
-        bridgeNativeToolsCount: tools.filter((t) => t.name.startsWith('bridge_')).length,
-        tools: tools.map((t) => {
-          const toolStat = statsByTool.get(t.name)
-          const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(t.name)
-          const descText = t.description ?? ''
-          const schemaText = t.inputSchema ? JSON.stringify(t.inputSchema) : '{}'
-          const estimatedSchemaTokens = Math.max(24, Math.ceil((descText.length + schemaText.length) / 4))
-          const group = toolGroupByName.get(t.name) ?? 'system'
-          return {
-            name: t.name,
-            title: t.title ?? t.name,
-            // Roadmap P8: the catalogue shows the group glyph and the title the
-            // tool advertises, so the console reads the same fields a client does.
-            icons: (t as { icons?: unknown }).icons ?? [],
-            group,
-            profiles: profilesForTool(t.name, group),
-            description: descText,
-            originalDescription: healedDoc?.originalDescription ?? null,
-            isHealed: Boolean(healedDoc),
-            isMacroTool: t.name.startsWith('macro_') && t.name !== 'macro_tool_execute',
-            estimatedSchemaTokens,
-            inputSchema: t.inputSchema,
-            // Roadmap P3: the catalog shows which tools answer with a structured
-            // object, and the detail panel prints the shape it promises.
-            outputSchema: t.outputSchema ?? null,
-            annotations: t.annotations ?? null,
-            policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
-            isBridgedNative: t.name.startsWith('bridge_'),
-            stats: toolStat
-              ? {
-                  calls: toolStat.calls,
-                  errors: toolStat.errors,
-                  p50Ms: toolStat.p50Ms,
-                  averageTokens: toolStat.averageTokens,
-                }
-              : null,
-            recentTraces: recentTracesByTool.get(t.name) ?? [],
+      const payload = await Promise.race([
+        timeout,
+        (async () => {
+          const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+          const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+          await server.connect(serverTransport)
+          cleanup.closeServer = () => server.close()
+          const catalogClient = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
+          cleanup.client = catalogClient
+          await catalogClient.connect(clientTransport)
+          // R180: load policy rules once and evaluate every tool with the pure
+          // matcher. Calling evaluateToolCall 378 times re-read the same files
+          // (policies and approvals) on every tool, which made the catalog a
+          // slow disk-heavy request under the small production heap.
+          const [{ tools }, bridgeServers, traceAnalysis, recentTraceEvents, policyRules] = await Promise.all([
+            catalogClient.listTools(),
+            stores.bridge.list(),
+            stores.traces.analyze({ limit: 1000 }),
+            stores.traces.read({ limit: 240 }),
+            stores.policies.listRules(),
+          ])
+          const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
+          const recentTracesByTool = new Map<string, typeof recentTraceEvents>()
+          for (const ev of recentTraceEvents) {
+            if (!ev.tool) continue
+            const bucket = recentTracesByTool.get(ev.tool) ?? []
+            if (bucket.length < 5) {
+              bucket.push(ev)
+              recentTracesByTool.set(ev.tool, bucket)
+            }
           }
-        }),
-        bridgeServers,
-      })
+          // Roadmap P8: a tool belongs to the first group that lists it.
+          const toolGroupByName = new Map<string, string>()
+          for (const entry of TOOL_GROUPS) {
+            for (const toolName of entry.tools) if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
+          }
+          const policyMap = new Map<string, { action: string; riskLevel: string }>()
+          for (const t of tools) {
+            const evalRes = stores.policies.evaluateRulesPure(policyRules, t.name, {})
+            policyMap.set(t.name, { action: evalRes.action, riskLevel: evalRes.riskLevel })
+          }
+          // The console search shows which client profiles carry a tool, next to
+          // its group, so the registry stays the one source of truth for both.
+          const profileSelections = MCP_CLIENT_PROFILES.map((profile) => ({
+            id: profile.id,
+            resolved: resolveMcpProfileSelection({ profile: profile.id }),
+          }))
+          const profilesForTool = (name: string, group: string): string[] =>
+            profileSelections
+              .filter(({ resolved }) => {
+                if (!resolved.isFiltered) return true
+                const included = resolved.effectiveGroups.includes(group) || resolved.allowedExtraTools.includes(name)
+                return included && !resolved.excludedTools.includes(name)
+              })
+              .map(({ id }) => id)
+          return {
+            groups: TOOL_GROUPS,
+            bridgeNativeToolsCount: tools.filter((t) => t.name.startsWith('bridge_')).length,
+            tools: tools.map((t) => {
+              const toolStat = statsByTool.get(t.name)
+              const healedDoc = stores.mcpValueBooster.getCachedHealedDocstring(t.name)
+              const descText = t.description ?? ''
+              const schemaText = t.inputSchema ? JSON.stringify(t.inputSchema) : '{}'
+              const estimatedSchemaTokens = Math.max(24, Math.ceil((descText.length + schemaText.length) / 4))
+              const group = toolGroupByName.get(t.name) ?? 'system'
+              return {
+                name: t.name,
+                title: t.title ?? t.name,
+                // Roadmap P8: the catalogue shows the group glyph and the title the
+                // tool advertises, so the console reads the same fields a client does.
+                icons: (t as { icons?: unknown }).icons ?? [],
+                group,
+                profiles: profilesForTool(t.name, group),
+                description: descText,
+                originalDescription: healedDoc?.originalDescription ?? null,
+                isHealed: Boolean(healedDoc),
+                isMacroTool: t.name.startsWith('macro_') && t.name !== 'macro_tool_execute',
+                estimatedSchemaTokens,
+                inputSchema: t.inputSchema,
+                // Roadmap P3: the catalog shows which tools answer with a structured
+                // object, and the detail panel prints the shape it promises.
+                outputSchema: t.outputSchema ?? null,
+                annotations: t.annotations ?? null,
+                policy: policyMap.get(t.name) ?? { action: 'allow', riskLevel: 'low' },
+                isBridgedNative: t.name.startsWith('bridge_'),
+                stats: toolStat
+                  ? {
+                      calls: toolStat.calls,
+                      errors: toolStat.errors,
+                      p50Ms: toolStat.p50Ms,
+                      averageTokens: toolStat.averageTokens,
+                    }
+                  : null,
+                recentTraces: recentTracesByTool.get(t.name) ?? [],
+              }
+            }),
+            bridgeServers,
+          }
+        })(),
+      ])
+      sendRedactedJson(res, 200, payload)
     } catch (error) {
-      sendRedactedJson(res, 500, { error: describeError(error) })
+      sendRedactedJson(res, timedOut ? 503 : 500, { error: describeError(error) })
     } finally {
-      await client?.close().catch(() => undefined)
-      await closeServer?.().catch(() => undefined)
+      if (timer) clearTimeout(timer)
+      await cleanup.client?.close().catch(() => undefined)
+      await cleanup.closeServer?.().catch(() => undefined)
     }
   })
 
@@ -14278,6 +14304,11 @@ export async function createMcpAioApp(
 
 async function startServer() {
   startupDiag('server-start')
+  // R180: a rejected promise in a background consumer must not stop the
+  // process. Log it and keep serving the console behind the proxy.
+  process.on('unhandledRejection', (reason) => {
+    process.stderr.write(`[unhandled-rejection] ${describeError(reason)}\n`)
+  })
   const { app, autoUpdate, stopBackground } = await createMcpAioApp()
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
