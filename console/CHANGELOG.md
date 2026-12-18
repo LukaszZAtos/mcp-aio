@@ -25,6 +25,18 @@ count to 381 in 52 groups, this round changed no counts (88 suites, 7 profiles,
 20 hosts, 6 languages, 8 themes); no ranking, threshold, existing-set or
 structured-data changes; no publish or tag.
 
+### CI fix: Packed tarball expects all 20 setup hosts (R234)
+
+The `Packed tarball` job in `ci.yml` failed on `8c74943d` in
+`npm run verify:install` at `setup --print --json without a host lists
+candidates`: the script still asserted 14 candidates while `SETUP_HOSTS` has
+20 hosts after R227 added six (OpenClaw, OpenCode, Google Antigravity, Grok
+Build, Postman, Microsoft 365 Copilot). `doctor-config.test.mjs` was already
+updated to 20 in R227; `verify-install.mjs` was missed. Updated the assertion
+to 20 candidates and checks the six new hosts too. No product code, tool,
+version, ranking or gate threshold changed; `npm run verify:install` passes
+against the packed and installed tarball.
+
 ### Honest quality signal: real-model task-success harness and per-stage frozen sets (R231 / T27, T28)
 
 Added the real-model task-success harness (`console/scripts/real-model-eval.mts`,

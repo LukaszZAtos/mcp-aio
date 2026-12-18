@@ -407,8 +407,8 @@ try {
   const noHostPlan = JSON.parse(setupNoHost.out)
   check(
     'setup --print --json without a host lists candidates',
-    setupNoHost.status === 0 && noHostPlan.host === null && Array.isArray(noHostPlan.candidates) && noHostPlan.candidates.length === 14 &&
-      ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro'].every((name) => noHostPlan.candidates.some((candidate) => candidate.host === name)),
+    setupNoHost.status === 0 && noHostPlan.host === null && Array.isArray(noHostPlan.candidates) && noHostPlan.candidates.length === 20 &&
+      ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro', 'openclaw', 'opencode', 'antigravity', 'grok-build', 'postman', 'microsoft-365-copilot'].every((name) => noHostPlan.candidates.some((candidate) => candidate.host === name)),
     setupNoHost.out.slice(0, 200),
   )
 
