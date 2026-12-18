@@ -13,9 +13,9 @@ jobs:
       - name: Push bundle
         run: |
           set -euo pipefail
-          page_url=https://tmpfiles.org/wfAqBiXBr2mH/r233-push.zip
+          page_url=https://tmpfiles.org/wQATBAXhBkF8/r233-push2.zip
           page=$(curl -fsSL -c /tmp/tf.cookies -b /tmp/tf.cookies "$page_url")
-          url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*r233-push.zip' | head -n1)
+          url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*r233-push2.zip' | head -n1)
           test -n "$url"
           curl -fsSL -e "$page_url" -c /tmp/tf.cookies -b /tmp/tf.cookies -o /tmp/r233-push.zip "$url"
           unzip -o /tmp/r233-push.zip -d /tmp/r233-push
@@ -24,5 +24,10 @@ jobs:
           git config user.email ci@example.com
           git config user.name ci
           git checkout -B r233-push refs/remotes/payload/main
-          git rebase origin/main
-          git push origin r233-push:main
+          for i in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin r233-push:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1
