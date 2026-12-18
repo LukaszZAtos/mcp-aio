@@ -4185,3 +4185,83 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `console/docs/proof/r220-mcp-apps.md` and screenshots in
   `console/docs/proof/r220/`.
 
+
+
+## 58. Operator alerts, token/cost telemetry and budget forecast (R223, G4)
+
+This section is optional operations support. Nothing is enabled by default and
+no new MCP tool, profile or scope is added.
+
+### Event types and delivery
+
+Four optional Events types are added to the existing Events extension:
+
+| Type | When it fires | Data (triage only) |
+| --- | --- | --- |
+| `budget.warning` | a token with a per-token budget crosses its warning percentage, once per budget window | `tokenRef` (`tok_<8 hex>`), period, mode, threshold, state, used/limit tokens and USD, percentages, calls, window start/end, reset time, short `detail`, `forecast` |
+| `budget.exceeded` | a token reaches or passes a budget limit, once per budget window (also on a denied call when a limit was lowered) | same fields as `budget.warning` with `threshold: "exceeded"` |
+| `slo.warning` | product SLO alerts change and the worst changed severity is warning; one aggregated event per change set | `windowDays`, `changed`, `severity`, `codes`, `metrics`, `details`, `active`, `detail` |
+| `slo.critical` | same, with at least one new/changed critical alert | same fields with `severity: "critical"` |
+
+Budget events are owned by the token (`ownerId = tokenId`); SLO events are
+shared (`ownerId: null`). Data never carries prompts, tool arguments, result
+content, secrets or raw token ids. Threshold markers are stored in the durable
+budget counter and reset when the window rolls, so a restart does not repeat a
+threshold. SLO state is kept in `$AGENT_ENV_HOME/slo-alert-state.json`; an
+identical re-evaluation emits nothing.
+
+Delivery uses the existing Events paths. For webhooks, turn on
+`AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1` and the existing SSRF/HTTP switches
+(`AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP`, `AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE`
+only in tests) and subscribe with `events/subscribe`; signatures, retry policy
+and rate limits are unchanged. No email or Slack sender is added. For clients
+without Events, subscribe to the new read-only resource `agentenv://alerts`;
+the server sends `notifications/resources/updated` (URI only) when an alert is
+recorded. The resource lists the last 7 days of alert events and every
+per-token budget snapshot with its forecast. Resource, event poll and read are
+operator/admin-only; a non-admin token cannot read, list or subscribe.
+
+### Admin read endpoints
+
+- `GET /api/operator-alerts` (scope `admin`): recent budget/SLO alert events
+  and `tokenBudgets` with the same rows as `/api/token-budgets`, including the
+  snapshot `forecast`. Non-admin callers get 403.
+- `/api/token-budgets`, `/api/costs` and `/api/product/metrics` keep their
+  admin-only guards. `/api/product/metrics` and the `product_metrics` tool now
+  also evaluate SLO changes; a background timer (5 minutes, off with
+  `disableScheduler`) does the same so alerts do not depend on an open screen.
+- Console UI for alerts/forecast is deferred because R220 was editing the
+  console views, i18n and site at the same time; the API and resource above
+  are the read path for it.
+
+### Forecast
+
+Each budget snapshot also has `forecast` with `basis: "current_rate"`,
+`windowStart`, `windowEnd`, `elapsedMs`, `remainingMs`, burn rates per day,
+projected tokens and USD for the window, `daysToLimit` (0 when already at the
+limit, rounded up otherwise, `null` without a limit) and `projectedExceeded`.
+The warning/exceeded message and alert event add a short forecast sentence
+(projected usage, or days to the limit). The forecast uses the same pricing
+and window math as the budget charge. The row-level `forecast` added by R220
+(`basis: "linear_window"`) stays on `/api/token-budgets` and `/api/costs`; the
+snapshot/alert forecast here is the current-rate view with `daysToLimit`.
+
+### OpenTelemetry
+
+With `AGENT_ENV_OTEL=1`, each tool call span also carries `mcp.profile`,
+`token.label` (`tok_<8 hex>` or `operator`), `gen_ai.usage.input_tokens`,
+`gen_ai.usage.output_tokens` and `mcp.cost.usd_estimated`. The metrics request
+adds cumulative sums `mcp.tokens.used` and `mcp.cost.usd` with attributes
+`gen_ai.tool.name`, `mcp.profile` and `token.label`, and `mcp.budget.state`
+gauge (attributes `budget.state`, `budget.period`, `mcp.profile`,
+`token.label`; value is used percent) on budget charge and denial. The existing
+`mcp.server.operation.duration` histogram stays the first metric. No argument,
+prompt, result content or secret is exported.
+
+Tests: `console/tests/token-budget.test.ts` (R223 section: one signed webhook
+delivery per threshold per period with HMAC verification, payload redaction,
+forecast in `_meta` and status/event, SLO aggregation, admin-only read,
+resource access, OTel names/attributes), plus updated Events list counts in
+`events-extension.test.ts` and `host-smoke.test.ts`. Proof:
+`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (378 tools,
+52 groups, 88 suites, 7 profiles).

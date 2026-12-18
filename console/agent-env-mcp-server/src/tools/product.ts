@@ -5,6 +5,8 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, okJson } from '../lib/result.js'
 import { collectProductReport, type ProductSources } from '../product/metrics.js'
+import { evaluateSloAlertChanges } from '../product/slo-alerts.js'
+import type { EventStore } from '../store/events.js'
 import type { OutcomeStore } from '../store/outcomes.js'
 import { ReceiptStore } from '../store/routing.js'
 
@@ -13,6 +15,10 @@ export interface ProductToolDeps {
   context?: AgentContext
   outcomes: OutcomeStore
   sources: Omit<ProductSources, 'receipts'> & { receipts?: ReceiptStore }
+  /** R223: when present, SLO alert changes are emitted as aggregated Events. */
+  events?: EventStore
+  sloAlertStateFile?: string
+  onAlertEvent?: () => void | Promise<void>
 }
 
 /**
@@ -43,6 +49,14 @@ export function registerProductTools(server: McpServer, deps: ProductToolDeps): 
       try {
         const receipts = deps.sources.receipts ?? new ReceiptStore(config.receiptsFile)
         const report = await collectProductReport({ ...deps.sources, receipts })
+        if (deps.events) {
+          const evaluation = await evaluateSloAlertChanges({
+            report,
+            stateFile: deps.sloAlertStateFile ?? `${config.home}/slo-alert-state.json`,
+            events: deps.events,
+          }).catch(() => null)
+          if (evaluation?.emitted) await Promise.resolve(deps.onAlertEvent?.()).catch(() => undefined)
+        }
         const windows = chosen === 'both' ? report.windows : report.windows.filter((window) => window.days === chosen)
         return okJson({
           ok: true,

@@ -26,7 +26,7 @@ the server and the real client.
    `skills/get` returns the same entry as `skills/list` and refuses a candidate;
    `resources/read` on the skill URI matches the manifest `sha256:` digest and
    byte size.
-4. **Events list (R89, R92, R94)**: `events/list` returns the six event types,
+4. **Events list (R89, R92, R94)**: `events/list` returns the ten event types,
    each with `delivery: ["poll", "stream"]`, `inputSchema` and `payloadSchema`;
    `deliveryModes` is `["poll", "stream"]`; `bufferTtlMs` and `maxEvents` are
    positive; `limit` plus `nextCursor` pages through every type once; an invalid

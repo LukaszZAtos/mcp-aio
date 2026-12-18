@@ -332,6 +332,10 @@ nothing changes Tasks or the automation scheduler.
 | `artifact.deleted` | `artifact_delete` removes an artifact | `artifactId` |
 | `file.changed` | a watched workspace or sandbox file changes between two polls with the same `path` and `scope`; `created`, `modified` or `deleted` | `path`, `scope`, `change`, `sizeBytes`, `sha256Prefix` |
 | `skill.promoted` | the skill gate promotes a skill | `slug` |
+| `budget.warning` | a token crosses its per-token budget warning percentage (once per window; R223) | `tokenRef`, `period`, `threshold`, `state`, usage/limits, `detail`, `forecast` |
+| `budget.exceeded` | a token reaches its per-token budget limit (once per window; R223) | same as `budget.warning` with `threshold: "exceeded"` |
+| `slo.warning` | product SLO alert changes, worst severity warning (one aggregated event; R223) | `windowDays`, `changed`, `severity`, `codes`, `metrics`, `details`, `active`, `detail` |
+| `slo.critical` | product SLO alert changes with a new/changed critical alert (R223) | same as `slo.warning` with `severity: "critical"` |
 
 `file.changed` needs no new tool: poll it with `arguments: { path, scope }`.
 The first poll (`cursor: null`) stores a hash baseline per token and returns no

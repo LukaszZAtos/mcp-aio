@@ -232,7 +232,8 @@ async function main(): Promise<void> {
     assert.equal(listed.result.resultType, 'complete')
     const types = listed.result.events as Array<Record<string, any>>
     assert.deepEqual(types.map((type) => type.name).sort(), [
-      'artifact.created', 'artifact.deleted', 'feedback.created', 'file.changed', 'skill.promoted', 'task.finished',
+      'artifact.created', 'artifact.deleted', 'budget.exceeded', 'budget.warning', 'feedback.created',
+      'file.changed', 'skill.promoted', 'slo.critical', 'slo.warning', 'task.finished',
     ])
     for (const type of types) {
       assert.equal(typeof type.description, 'string')
@@ -245,11 +246,17 @@ async function main(): Promise<void> {
     const page1 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2 })
     assert.equal((page1.result.events as unknown[]).length, 2)
     assert.equal(typeof page1.result.nextCursor, 'string')
-    const page2 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2, cursor: page1.result.nextCursor })
-    const page3 = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2, cursor: page2.result.nextCursor })
-    const pagedNames = [...page1.result.events, ...page2.result.events, ...page3.result.events].map((type: any) => type.name)
-    assert.equal(new Set(pagedNames).size, 6, 'events/list pages cover every type once')
-    assert.equal(page3.result.nextCursor, undefined)
+    const allPaged: Array<Record<string, any>> = [...(page1.result.events as Array<Record<string, any>>)]
+    let cursor = page1.result.nextCursor as string | undefined
+    let lastPage = page1
+    while (typeof cursor === 'string') {
+      lastPage = await rpc(adminToken, 'profile=full', 'events/list', { limit: 2, cursor })
+      allPaged.push(...(lastPage.result.events as Array<Record<string, any>>))
+      cursor = lastPage.result.nextCursor as string | undefined
+    }
+    const pagedNames = allPaged.map((type) => type.name)
+    assert.equal(new Set(pagedNames).size, 10, 'events/list pages cover every type once')
+    assert.equal(lastPage.result.nextCursor, undefined)
 
     // 3. Feedback: real source, no message and no secret in the event.
     let cursorFeedbackA = await start(agentA, 'feedback.created')

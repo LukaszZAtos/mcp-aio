@@ -48,6 +48,23 @@ export interface TokenBudgetCounters {
   updatedAt: string
 }
 
+export interface TokenBudgetRateForecast {
+  /** `current_rate` extrapolates usage so far to the end of the window. */
+  basis: 'current_rate'
+  windowStart: string
+  windowEnd: string
+  elapsedMs: number
+  remainingMs: number
+  burnRateTokensPerDay: number
+  burnRateUsdPerDay: number
+  projectedTokens: number
+  projectedUsd: number
+  /** Days until the first configured limit is reached at the current rate; 0 when already exceeded. */
+  daysToLimit: number | null
+  projectedExceeded: boolean
+  note: string
+}
+
 export interface TokenBudgetSnapshot {
   configured: true
   scope: 'token'
@@ -72,6 +89,8 @@ export interface TokenBudgetSnapshot {
   exceeded: boolean
   exceededBy: TokenBudgetDimension | null
   blocked: boolean
+  /** R223: forecast at the current burn rate, also embedded in warning/exceeded alerts. */
+  forecast: TokenBudgetRateForecast
   message: string
   hint: string
 }
@@ -280,6 +299,81 @@ function roundPct(value: number): number {
   return Number(value.toFixed(1))
 }
 
+function roundTo(value: number, digits: number): number {
+  if (!Number.isFinite(value)) return 0
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+/**
+ * R223: forecast the period from the current burn rate. The window start and
+ * end come from the same UTC window the counter uses; with no usage yet the
+ * forecast says so and leaves daysToLimit null instead of inventing a rate.
+ */
+export function buildTokenBudgetForecast(input: {
+  usedTokens: number
+  usedUsd: number
+  limitTokens: number | null
+  limitUsd: number | null
+  remainingTokens: number | null
+  remainingUsd: number | null
+  exceeded: boolean
+  calls: number
+  windowStartMs: number
+  windowEndMs: number
+  nowMs: number
+}): TokenBudgetRateForecast {
+  const windowStartMs = input.windowStartMs
+  const windowEndMs = Math.max(windowStartMs, input.windowEndMs)
+  const windowMs = Math.max(1, windowEndMs - windowStartMs)
+  const elapsedMs = Math.min(windowMs, Math.max(1, input.nowMs - windowStartMs))
+  const remainingMs = Math.max(0, windowEndMs - input.nowMs)
+  const hasUsage = input.calls > 0 || input.usedTokens > 0 || input.usedUsd > 0
+  const burnRateTokensPerMs = hasUsage ? input.usedTokens / elapsedMs : 0
+  const burnRateUsdPerMs = hasUsage ? input.usedUsd / elapsedMs : 0
+  const projectedTokens = Math.max(input.usedTokens, Math.round(input.usedTokens + burnRateTokensPerMs * remainingMs))
+  const projectedUsd = roundUsd(Math.max(input.usedUsd, input.usedUsd + burnRateUsdPerMs * remainingMs))
+  let daysToLimit: number | null = null
+  if (input.exceeded) {
+    daysToLimit = 0
+  } else if (hasUsage) {
+    const candidates: number[] = []
+    const dayMs = 86_400_000
+    if (input.limitTokens !== null && input.remainingTokens !== null && burnRateTokensPerMs > 0) {
+      candidates.push(input.remainingTokens / (burnRateTokensPerMs * dayMs))
+    }
+    if (input.limitUsd !== null && input.remainingUsd !== null && burnRateUsdPerMs > 0) {
+      candidates.push(input.remainingUsd / (burnRateUsdPerMs * dayMs))
+    }
+    if (candidates.length > 0) daysToLimit = roundTo(Math.max(0, Math.min(...candidates)), 2)
+  }
+  const projectedExceeded =
+    input.exceeded ||
+    (input.limitTokens !== null && projectedTokens > input.limitTokens) ||
+    (input.limitUsd !== null && projectedUsd + 1e-12 >= input.limitUsd)
+  const note = !hasUsage
+    ? 'No usage in this window yet; the forecast shows no burn rate.'
+    : input.exceeded
+      ? 'The limit is already reached in this window.'
+      : daysToLimit !== null
+        ? `At the current rate the next limit is reached in ${daysToLimit} day(s).`
+        : 'At the current rate the window limit is not reached before the reset.'
+  return {
+    basis: 'current_rate',
+    windowStart: new Date(windowStartMs).toISOString(),
+    windowEnd: new Date(windowEndMs).toISOString(),
+    elapsedMs,
+    remainingMs,
+    burnRateTokensPerDay: roundTo(burnRateTokensPerMs * 86_400_000, 2),
+    burnRateUsdPerDay: roundTo(burnRateUsdPerMs * 86_400_000, 6),
+    projectedTokens,
+    projectedUsd,
+    daysToLimit,
+    projectedExceeded,
+    note,
+  }
+}
+
 export function buildTokenBudgetSnapshot(input: {
   config: TokenBudgetConfig
   counters: Pick<TokenBudgetCounters, 'windowStart' | 'windowEnd' | 'tokens' | 'usd' | 'calls'>
@@ -302,9 +396,31 @@ export function buildTokenBudgetSnapshot(input: {
   const maxPct = Math.max(usedTokensPct ?? 0, usedUsdPct ?? 0)
   const state: TokenBudgetState = exceeded ? 'stop' : maxPct >= config.warningPct ? 'warning' : 'ok'
   const window = tokenBudgetWindow(config.period, nowMs)
+  const windowStartMs = Date.parse(input.counters.windowStart) || window.windowStartMs
   const windowEndMs = Date.parse(input.counters.windowEnd) || window.windowEndMs
   const retryAfterSeconds = Math.max(1, Math.ceil(Math.max(0, windowEndMs - nowMs) / 1000))
   const blocked = config.mode === 'enforce' && exceeded
+  const forecast = buildTokenBudgetForecast({
+    usedTokens,
+    usedUsd,
+    limitTokens,
+    limitUsd,
+    remainingTokens,
+    remainingUsd,
+    exceeded,
+    calls: Math.max(0, Math.round(input.counters.calls)),
+    windowStartMs,
+    windowEndMs,
+    nowMs,
+  })
+  const forecastText =
+    state === 'ok'
+      ? ''
+      : forecast.daysToLimit === null
+        ? ` Forecast: ${forecast.projectedTokens} tokens / ${forecast.projectedUsd} USD by window end at the current rate.`
+        : forecast.daysToLimit === 0
+          ? ` Forecast: limit already reached; ${forecast.projectedTokens} tokens / ${forecast.projectedUsd} USD projected by window end at the current rate.`
+          : ` Forecast: ${forecast.projectedTokens} tokens / ${forecast.projectedUsd} USD by window end; limit in ${forecast.daysToLimit} day(s) at the current rate.`
   const limitText = [
     limitTokens !== null ? `${usedTokens} / ${limitTokens} tokens` : null,
     limitUsd !== null ? `${usedUsd} / ${limitUsd} USD` : null,
@@ -312,9 +428,9 @@ export function buildTokenBudgetSnapshot(input: {
     .filter(Boolean)
     .join(', ')
   const message = exceeded
-    ? `Token ${config.period} budget exceeded (${limitText}).`
+    ? `Token ${config.period} budget exceeded (${limitText}).${forecastText}`
     : state === 'warning'
-      ? `Token ${config.period} budget warning: ${maxPct}% used (${limitText}; warning at ${config.warningPct}%).`
+      ? `Token ${config.period} budget warning: ${maxPct}% used (${limitText}; warning at ${config.warningPct}%).${forecastText}`
       : `Token ${config.period} budget OK (${limitText}).`
   const hint = exceeded
     ? `Wait until ${new Date(windowEndMs).toISOString()} (Retry-After ${retryAfterSeconds} s), or ask the operator to raise the token budget.`
@@ -343,6 +459,7 @@ export function buildTokenBudgetSnapshot(input: {
     exceeded,
     exceededBy,
     blocked,
+    forecast,
     message,
     hint,
   }

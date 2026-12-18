@@ -93,6 +93,7 @@ import { describeError } from './agent-env-mcp-server/src/lib/result.js'
 import { formatSafeError, logSafeError } from './agent-env-mcp-server/src/lib/safe-log.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
+import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
 import { resolveServerLang } from './src/server/i18n-server.js'
 import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
@@ -598,6 +599,23 @@ export async function createMcpAioApp(
     }
     for (const session of legacySessions.values()) {
       void session.sendToolListChanged().catch(() => undefined)
+    }
+  }
+  // R223 (G4): alert resource notifications for clients without Events. The
+  // modern bus filters by subscription; a legacy session is notified only when
+  // it subscribed to agentenv://alerts. The frame carries the URI only.
+  async function notifyAlertResourceUpdated(): Promise<void> {
+    const uri = 'agentenv://alerts'
+    for (const bus of modernBuses.values()) {
+      try {
+        bus.publish({ kind: 'resource_updated', uri })
+      } catch {
+        // One closed bus must not stop the others.
+      }
+    }
+    for (const session of legacySessions.values()) {
+      if (!session.subscribedResourceUris.has(uri)) continue
+      void session.sendResourceUpdated(uri).catch(() => undefined)
     }
   }
   const legacyInFlight = new Map<string, LegacyInFlightEntry>()
@@ -2223,6 +2241,7 @@ export async function createMcpAioApp(
           onResourceUpdated: (uri) => {
             modernBusFor(ownerKey).publish({ kind: 'resource_updated', uri })
           },
+          onAlertResourceUpdated: notifyAlertResourceUpdated,
           onResourceListChanged: () => {
             modernBusFor(ownerKey).publish({ kind: 'resources_list_changed' })
           },
@@ -3788,19 +3807,33 @@ export async function createMcpAioApp(
   // --- Optimization Journal & Agent Insight Engine ---
   // D6: the product view and the product_metrics tool answer from the same module,
   // so the screen cannot show a number the files do not hold.
+  // R223 (G4): one helper for the route, the tool path and the background
+  // timer: compute the product report and emit aggregated SLO alert changes.
+  const sloAlertStateFile = join(stores.config.home, 'slo-alert-state.json')
+  async function collectProductReportWithAlerts(lang: 'pl' | 'en'): Promise<Awaited<ReturnType<typeof collectProductReport>>> {
+    const outcomes = new OutcomeStore(stores.config.outcomesFile)
+    const report = await collectProductReport({
+      traces: stores.traces,
+      outcomes,
+      receipts: new ReceiptStore(stores.config.receiptsFile),
+      policies: stores.policies,
+      reflections: new GroundedReflectionStore(stores.config.groundedReflectionsFile, outcomes, stores.traces),
+      promotions: new PromotionStore(stores.config.promotionsFile),
+    }, new Date(), lang)
+    const evaluation = await evaluateSloAlertChanges({
+      report,
+      stateFile: sloAlertStateFile,
+      events: stores.events,
+    }).catch(() => null)
+    if (evaluation?.emitted) await notifyAlertResourceUpdated().catch(() => undefined)
+    return report
+  }
+
   app.get('/api/product/metrics', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     // The console sends Accept-Language; the notes come back in that language.
     const lang = (req.header('accept-language') ?? '').toLowerCase().startsWith('en') ? 'en' : 'pl'
     try {
-      const outcomes = new OutcomeStore(stores.config.outcomesFile)
-      const report = await collectProductReport({
-        traces: stores.traces,
-        outcomes,
-        receipts: new ReceiptStore(stores.config.receiptsFile),
-        policies: stores.policies,
-        reflections: new GroundedReflectionStore(stores.config.groundedReflectionsFile, outcomes, stores.traces),
-        promotions: new PromotionStore(stores.config.promotionsFile),
-      }, new Date(), lang)
+      const report = await collectProductReportWithAlerts(lang)
       sendRedactedJson(res, 200, report)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error), code: 'PRODUCT_METRICS_UNAVAILABLE' })
@@ -5325,6 +5358,32 @@ export async function createMcpAioApp(
         lastCall,
         report,
         ...(tokenBudgets ? { tokenBudgets } : {}),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R223 (G4): admin-only operator alerts read: recent budget/SLO alert events
+  // plus per-token budgets with the current-rate forecast in each snapshot.
+  // Non-admin callers get 403 from requireScope('admin').
+  app.get('/api/operator-alerts', requireScope('admin'), async (_req, res) => {
+    try {
+      const page = await stores.events.list({
+        access: { operator: true },
+        since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+        limit: 50,
+        filter: (event) =>
+          event.name === 'budget.warning' ||
+          event.name === 'budget.exceeded' ||
+          event.name === 'slo.warning' ||
+          event.name === 'slo.critical',
+      })
+      sendRedactedJson(res, 200, {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        tokenBudgets: tokenBudgetsPayload(await buildTokenBudgetRows()),
+        alerts: page.events,
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
@@ -8085,6 +8144,27 @@ export async function createMcpAioApp(
         })()
       }, 45_000)
   agentBehaviorAuditTimer?.unref()
+
+  // R223 (G4): periodic SLO alert evaluation so a change is delivered even
+  // when nobody opens the metrics screen. Repeating an unchanged evaluation
+  // emits nothing.
+  let sloAlertTimerBusy = false
+  const sloAlertTimer = options?.disableScheduler
+    ? null
+    : setInterval(() => {
+        if (sloAlertTimerBusy) return
+        sloAlertTimerBusy = true
+        void (async () => {
+          try {
+            await collectProductReportWithAlerts('en')
+          } catch {
+            // Keep the alert loop resilient.
+          } finally {
+            sloAlertTimerBusy = false
+          }
+        })()
+      }, 300_000)
+  sloAlertTimer?.unref()
 
   // --- Automations REST API ---
   app.get('/api/automations', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
@@ -14551,6 +14631,7 @@ export async function createMcpAioApp(
     if (goldenEvalTimer) clearInterval(goldenEvalTimer)
     if (complianceAuditorTimer) clearInterval(complianceAuditorTimer)
     if (agentBehaviorAuditTimer) clearInterval(agentBehaviorAuditTimer)
+    if (sloAlertTimer) clearInterval(sloAlertTimer)
     clearInterval(legacyMcpCleanupTimer)
     for (const sessionId of [...legacySessions.keys()]) closeLegacySession(sessionId)
     legacyEventBuffer.clear()

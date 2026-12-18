@@ -33,6 +33,8 @@ const SUBSCRIBABLE_PREFIXES = [
 
 export function isSubscribableResourceUri(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false
+  // R223: operator alert resource; access is checked by the subscriber handler.
+  if (uri === 'agentenv://alerts') return true
   if (STABLE_RESOURCE_URIS.has(uri)) return false
   if (uri.startsWith('agentenv://playbooks/')) return false
   if (uri.startsWith('ui://')) return false

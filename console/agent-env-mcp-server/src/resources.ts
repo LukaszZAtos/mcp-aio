@@ -10,8 +10,12 @@ import {
 import { MANUAL } from './manual.js'
 import { PLAYBOOKS, playbookById, playbookMarkdown, playbooksIndex } from './lib/playbooks.js'
 import { buildSetupRecipe } from './lib/setup-recipe.js'
+import { shortTokenLabel } from './lib/operator-alerts.js'
 import type { ArtifactSpillStore } from './store/artifacts.js'
 import type { ContextGuardService } from './store/context-guard.js'
+import type { EventStore } from './store/events.js'
+import type { TokenBudgetStore } from './store/token-budgets.js'
+import type { TokenStore } from './store/tokens.js'
 import type { EvalStore } from './store/evals.js'
 import type { GoalStore } from './store/goals.js'
 import type { HandoverStore } from './store/handovers.js'
@@ -130,6 +134,11 @@ export function registerResources(
     contextGuard?: ContextGuardService
     /** R86: the current caller; artifacts are visible only to their owner or the operator. */
     artifactAccess?: { ownerId?: string | null; operator?: boolean }
+    /** R223: operator alert events and per-token budget forecasts for clients without Events. */
+    events?: EventStore
+    tokens?: TokenStore
+    tokenBudgets?: TokenBudgetStore
+    alertAccess?: { ownerId?: string | null; operator?: boolean }
   },
 ): void {
   configureUntrustedBoundary({
@@ -893,6 +902,84 @@ export function registerResources(
               mimeType: 'text/plain',
               text: full.content,
               _meta: { artifactId: full.artifact.id, sha256: full.artifact.sha256, size: full.artifact.totalBytes },
+            },
+          ],
+        }
+      },
+    )
+  }
+
+  // R223 (G4): read-only operator alerts and budget forecasts for clients that
+  // do not implement the Events extension. Only an operator (admin) caller or
+  // a stdio session without a token sees it; other tokens neither list nor
+  // read or subscribe to it.
+  if (extra?.events && (extra.alertAccess?.operator === true || !extra.alertAccess?.ownerId)) {
+    const eventsStore = extra.events
+    const tokensStore = extra.tokens
+    const tokenBudgetsStore = extra.tokenBudgets
+    registerResource(
+      'operator-alerts',
+      'agentenv://alerts',
+      {
+        title: 'Operator alerts and budget forecasts',
+        description:
+          'Recent per-token budget warning/exceeded and SLO change events plus the current per-token budget forecast at the current burn rate. Read-only and admin-only; subscribe to receive notifications/resources/updated when a new alert is recorded.',
+        mimeType: 'application/json',
+      },
+      async (uri) => {
+        const page = await eventsStore.list({
+          access: { operator: true },
+          since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+          limit: 50,
+          filter: (event) =>
+            event.name === 'budget.warning' ||
+            event.name === 'budget.exceeded' ||
+            event.name === 'slo.warning' ||
+            event.name === 'slo.critical',
+        })
+        const tokenBudgets: Array<Record<string, unknown>> = []
+        if (tokensStore && tokenBudgetsStore) {
+          for (const row of await tokensStore.listWithBudgets()) {
+            let snapshot: unknown = null
+            if (row.budget) {
+              try {
+                snapshot = (await tokenBudgetsStore.inspect(row.record.id, row.budget)).snapshot
+              } catch {
+                snapshot = null
+              }
+            }
+            tokenBudgets.push({
+              tokenRef: shortTokenLabel(row.record.id),
+              label: row.record.label,
+              role: row.record.role,
+              active: row.record.active,
+              configured: row.budget !== null,
+              budget: row.budget,
+              snapshot,
+            })
+          }
+        }
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json',
+              text: JSON.stringify(
+                {
+                  generatedAt: new Date().toISOString(),
+                  resource: 'agentenv://alerts',
+                  alerts: page.events.map((event) => ({
+                    id: event.id,
+                    name: event.name,
+                    ts: event.ts,
+                    description: event.description,
+                    data: event.data,
+                  })),
+                  tokenBudgets,
+                },
+                null,
+                2,
+              ),
             },
           ],
         }

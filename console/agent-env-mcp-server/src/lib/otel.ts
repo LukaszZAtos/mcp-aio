@@ -39,6 +39,18 @@ export interface OtelSpanInput {
   outputChars?: number
   sessionId: string
   agent: string
+  /** R223: low-cardinality profile label (gateway, full, ...), never content. */
+  profile?: string
+  /** R223: short derived token label (tok_<8 hex>), never the raw token id. */
+  tokenLabel?: string
+  /** R223: measured token usage and estimated cost of this call; no content. */
+  usage?: {
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+    costUsd: number
+    measured: boolean
+  }
   /** Kept for callers; the message is never exported (no result content). */
   error?: string
 }
@@ -98,7 +110,11 @@ function hexId(bytes: number, fallback?: string): string {
 function attr(key: string, value: string | number | boolean): Record<string, unknown> {
   if (typeof value === 'string') return { key, value: { stringValue: value } }
   if (typeof value === 'boolean') return { key, value: { boolValue: value } }
-  return { key, value: { intValue: String(value) } }
+  return { key, value: { intValue: String(Math.round(value)) } }
+}
+
+function attrDouble(key: string, value: number): Record<string, unknown> {
+  return { key, value: { doubleValue: Number.isFinite(value) ? value : 0 } }
 }
 
 function resourceAttributes(config: OtelConfig): Array<Record<string, unknown>> {
@@ -150,6 +166,14 @@ export function buildOtelPayload(input: OtelSpanInput, config: OtelConfig): Reco
   ]
   if (input.outputChars !== undefined) attributes.push(attr('mcp.tool.output_chars', Math.round(input.outputChars)))
   if (input.status === 'error') attributes.push(attr('mcp.tool.error', 'tool_error'))
+  // R223: usage and cost labels stay low-cardinality; never prompts, arguments or secrets.
+  if (input.profile) attributes.push(attr('mcp.profile', input.profile))
+  if (input.tokenLabel) attributes.push(attr('token.label', input.tokenLabel))
+  if (input.usage) {
+    attributes.push(attr('gen_ai.usage.input_tokens', Math.max(0, Math.round(input.usage.inputTokens))))
+    attributes.push(attr('gen_ai.usage.output_tokens', Math.max(0, Math.round(input.usage.outputTokens))))
+    attributes.push(attrDouble('mcp.cost.usd_estimated', Math.max(0, input.usage.costUsd)))
+  }
   return {
     resourceSpans: [
       {
@@ -188,11 +212,56 @@ interface MetricPoint {
   startMs: number
 }
 
-const metricStates = new Map<string, Map<string, MetricPoint>>()
+interface UsagePoint {
+  attributes: Array<[string, string]>
+  count: number
+  sumTokens: number
+  sumInputTokens: number
+  sumOutputTokens: number
+  sumCostUsd: number
+  startMs: number
+}
 
-/** Test helper: clear the cumulative histogram state. */
+interface BudgetPoint {
+  attributes: Array<[string, string]>
+  usedPct: number
+  startMs: number
+  updatedMs: number
+}
+
+const metricStates = new Map<string, Map<string, MetricPoint>>()
+const usageStates = new Map<string, Map<string, UsagePoint>>()
+const budgetStates = new Map<string, Map<string, BudgetPoint>>()
+
+/** Test helper: clear the cumulative histogram, usage and budget state. */
 export function resetOtelMetrics(): void {
   metricStates.clear()
+  usageStates.clear()
+  budgetStates.clear()
+}
+
+function stateKey(config: OtelConfig): string {
+  return `${otelMetricsUrl(config.endpoint)}|${config.serviceName}`
+}
+
+function usageStateFor(config: OtelConfig): Map<string, UsagePoint> {
+  const key = stateKey(config)
+  let state = usageStates.get(key)
+  if (!state) {
+    state = new Map()
+    usageStates.set(key, state)
+  }
+  return state
+}
+
+function budgetStateFor(config: OtelConfig): Map<string, BudgetPoint> {
+  const key = stateKey(config)
+  let state = budgetStates.get(key)
+  if (!state) {
+    state = new Map()
+    budgetStates.set(key, state)
+  }
+  return state
 }
 
 function metricStateFor(config: OtelConfig): Map<string, MetricPoint> {
@@ -254,6 +323,133 @@ export function buildOtelMetricsPayload(input: OtelSpanInput, config: OtelConfig
       bucketCounts: item.bucketCounts.map((count) => String(count)),
       explicitBounds: [...OTEL_DURATION_BUCKETS],
     }))
+  const metrics: Array<Record<string, any>> = [
+    {
+      name: 'mcp.server.operation.duration',
+      description:
+        'MCP request or notification duration as observed on the receiver from the time it was received until the result or ack is sent.',
+      unit: 's',
+      histogram: {
+        aggregationTemporality: 2,
+        dataPoints,
+      },
+    },
+  ]
+  // R223: token and estimated-cost counters per tool, profile and short token
+  // label. Attributes carry names and numbers only; arguments, content,
+  // prompts and secrets never enter a metric.
+  if (input.usage) {
+    const usage = input.usage
+    const usageAttributes: Array<[string, string]> = [
+      ['gen_ai.tool.name', input.tool],
+      ['mcp.profile', input.profile ?? 'unknown'],
+      ['token.label', input.tokenLabel ?? 'operator'],
+    ]
+    const usageState = usageStateFor(config)
+    const usageKey = JSON.stringify(usageAttributes)
+    let usagePoint = usageState.get(usageKey)
+    if (!usagePoint) {
+      usagePoint = {
+        attributes: usageAttributes,
+        count: 0,
+        sumTokens: 0,
+        sumInputTokens: 0,
+        sumOutputTokens: 0,
+        sumCostUsd: 0,
+        startMs,
+      }
+      usageState.set(usageKey, usagePoint)
+    }
+    usagePoint.count += 1
+    usagePoint.sumTokens += Math.max(0, usage.totalTokens)
+    usagePoint.sumInputTokens += Math.max(0, usage.inputTokens)
+    usagePoint.sumOutputTokens += Math.max(0, usage.outputTokens)
+    usagePoint.sumCostUsd += Math.max(0, usage.costUsd)
+    const usagePoints = [...usageState.values()]
+      .sort((a, b) => JSON.stringify(a.attributes).localeCompare(JSON.stringify(b.attributes)))
+      .map((item) => ({
+        attributes: item.attributes.map(([key, value]) => attr(key, value)),
+        startTimeUnixNano: `${BigInt(item.startMs) * 1_000_000n}`,
+        timeUnixNano: nowNano,
+        asInt: String(Math.round(item.sumTokens)),
+        isMonotonic: true,
+        aggregationTemporality: 2,
+      }))
+    const costPoints = [...usageState.values()]
+      .sort((a, b) => JSON.stringify(a.attributes).localeCompare(JSON.stringify(b.attributes)))
+      .map((item) => ({
+        attributes: item.attributes.map(([key, value]) => attr(key, value)),
+        startTimeUnixNano: `${BigInt(item.startMs) * 1_000_000n}`,
+        timeUnixNano: nowNano,
+        asDouble: item.sumCostUsd,
+        isMonotonic: true,
+        aggregationTemporality: 2,
+      }))
+    metrics.push(
+      {
+        name: 'mcp.tokens.used',
+        description: 'Measured or estimated model-visible tokens used by tool calls, per tool, profile and short token label.',
+        unit: '{token}',
+        sum: { aggregationTemporality: 2, isMonotonic: true, dataPoints: usagePoints },
+      },
+      {
+        name: 'mcp.cost.usd',
+        description: 'Estimated USD cost of token usage from the shipped pricing catalog, per tool, profile and short token label.',
+        unit: 'USD',
+        sum: { aggregationTemporality: 2, isMonotonic: true, dataPoints: costPoints },
+      },
+    )
+  }
+  return {
+    resourceMetrics: [
+      {
+        resource: { attributes: resourceAttributes(config) },
+        scopeMetrics: [
+          {
+            scope: { name: 'mcp-aio', version: '0.1' },
+            metrics,
+          },
+        ],
+      },
+    ],
+  }
+}
+
+export interface OtelBudgetStateInput {
+  state: 'ok' | 'warning' | 'stop'
+  period: string
+  usedPct: number
+  profile: string
+  tokenLabel: string
+  atMs?: number
+}
+
+/** R223: gauge payload for the current per-token budget state; no content. */
+export function buildOtelBudgetMetricsPayload(input: OtelBudgetStateInput, config: OtelConfig): Record<string, any> {
+  const atMs = Math.max(0, Math.floor(input.atMs ?? Date.now()))
+  const attributes: Array<[string, string]> = [
+    ['budget.state', input.state],
+    ['budget.period', input.period],
+    ['mcp.profile', input.profile],
+    ['token.label', input.tokenLabel],
+  ]
+  const state = budgetStateFor(config)
+  const key = JSON.stringify(attributes)
+  let point = state.get(key)
+  if (!point) {
+    point = { attributes, usedPct: 0, startMs: atMs, updatedMs: atMs }
+    state.set(key, point)
+  }
+  point.usedPct = Number.isFinite(input.usedPct) ? input.usedPct : 0
+  point.updatedMs = atMs
+  const dataPoints = [...state.values()]
+    .sort((a, b) => JSON.stringify(a.attributes).localeCompare(JSON.stringify(b.attributes)))
+    .map((item) => ({
+      attributes: item.attributes.map(([key, value]) => attr(key, value)),
+      startTimeUnixNano: `${BigInt(item.startMs) * 1_000_000n}`,
+      timeUnixNano: `${BigInt(item.updatedMs) * 1_000_000n}`,
+      asDouble: item.usedPct,
+    }))
   return {
     resourceMetrics: [
       {
@@ -263,14 +459,10 @@ export function buildOtelMetricsPayload(input: OtelSpanInput, config: OtelConfig
             scope: { name: 'mcp-aio', version: '0.1' },
             metrics: [
               {
-                name: 'mcp.server.operation.duration',
-                description:
-                  'MCP request or notification duration as observed on the receiver from the time it was received until the result or ack is sent.',
-                unit: 's',
-                histogram: {
-                  aggregationTemporality: 2,
-                  dataPoints,
-                },
+                name: 'mcp.budget.state',
+                description: 'Current per-token period budget state (ok, warning, stop) with used percent as the gauge value.',
+                unit: '1',
+                gauge: { dataPoints },
               },
             ],
           },
@@ -278,6 +470,12 @@ export function buildOtelMetricsPayload(input: OtelSpanInput, config: OtelConfig
       },
     ],
   }
+}
+
+export async function emitOtelBudgetState(input: OtelBudgetStateInput, config: OtelConfig): Promise<void> {
+  if (!config.enabled) return
+  const payload = buildOtelBudgetMetricsPayload(input, config)
+  await postOtlp(otelMetricsUrl(config.endpoint), payload, config)
 }
 
 function safeOtlpEndpoint(url: string): string {

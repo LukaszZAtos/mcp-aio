@@ -5,6 +5,8 @@ import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
+import { shortTokenLabel } from './operator-alerts.js'
+import { roundUsd, tokenBudgetCallCostUsd } from './token-period-budget.js'
 import { measurementFields, measureTokens } from './token-count.js'
 import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
 import { failCode } from './result.js'
@@ -176,6 +178,7 @@ export function wrapToolHandlerWithTracing(
     const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
     const currentAgent = typeof agent === 'function' ? agent() : agent
     const currentTokenId = (typeof tokenId === 'function' ? tokenId() : tokenId) ?? null
+    const otelTokenLabel = shortTokenLabel(currentTokenId)
     const ctx = callArgs[1] as ServerContext | undefined
     // Roadmap P7: one trace per request, taken from `_meta` or generated here.
     // A malformed value is a warning on stderr; the call goes on.
@@ -265,6 +268,8 @@ export function wrapToolHandlerWithTracing(
                 outputChars: refusalText.length,
                 sessionId: currentSessionId,
                 agent: currentAgent,
+                profile,
+                tokenLabel: otelTokenLabel,
                 error: refusalText.slice(0, 500),
               },
               otel,
@@ -410,6 +415,17 @@ export function wrapToolHandlerWithTracing(
               outputChars,
               sessionId: currentSessionId,
               agent: currentAgent,
+              profile,
+              tokenLabel: otelTokenLabel,
+              usage: {
+                inputTokens: inputCount.tokens,
+                outputTokens: outputCount.tokens,
+                totalTokens: tokens,
+                costUsd: roundUsd(
+                  tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
+                ),
+                measured,
+              },
               error: errorText,
             },
             otel,
@@ -532,6 +548,17 @@ export function wrapToolHandlerWithTracing(
               outputChars: msg.length,
               sessionId: currentSessionId,
               agent: currentAgent,
+              profile,
+              tokenLabel: otelTokenLabel,
+              usage: {
+                inputTokens: inputCount.tokens,
+                outputTokens: outputCount.tokens,
+                totalTokens: tokens,
+                costUsd: roundUsd(
+                  tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
+                ),
+                measured,
+              },
               error: msg.slice(0, 500),
             },
             otel,

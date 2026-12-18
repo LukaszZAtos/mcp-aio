@@ -587,9 +587,13 @@ async function main(): Promise<void> {
       assert.deepEqual(typeNames, [
         'artifact.created',
         'artifact.deleted',
+        'budget.exceeded',
+        'budget.warning',
         'feedback.created',
         'file.changed',
         'skill.promoted',
+        'slo.critical',
+        'slo.warning',
         'task.finished',
       ])
       for (const type of eventTypes) {
@@ -612,7 +616,7 @@ async function main(): Promise<void> {
       }
       const pagedNames = pages.flatMap((page) => (page.events as Array<Record<string, any>>).map((type) => type.name as string))
       assert.deepEqual([...pagedNames].sort(), typeNames, 'events/list cursor pages cover each type once')
-      assert.equal(new Set(pagedNames).size, 6)
+      assert.equal(new Set(pagedNames).size, 10)
       await assert.rejects(
         () => customRequest(modernClient!, 'events/list', { cursor: 'not-a-cursor' }),
         'events/list must refuse an invalid cursor',
@@ -851,7 +855,7 @@ async function main(): Promise<void> {
         'token B must not see token A feedback event through events/poll since',
       )
       const bListed = await customRequest(agentBClient!, 'events/list')
-      assert.equal((bListed.events as unknown[]).length, 6, 'token B events/list still lists event types only')
+      assert.equal((bListed.events as unknown[]).length, 10, 'token B events/list still lists event types only')
       assert.deepEqual(bListed.deliveryModes, ['poll', 'stream'])
       const bListedJson = JSON.stringify(bListed)
       assert.equal(bListedJson.includes(String(aArtifactId)), false, 'events/list must not expose occurrence ids')

@@ -14,8 +14,14 @@
  *   npx tsx tests/token-budget.test.ts
  */
 import assert from 'node:assert/strict'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
+
+import { buildOtelBudgetMetricsPayload, buildOtelMetricsPayload, buildOtelPayload, resetOtelMetrics } from '../agent-env-mcp-server/src/lib/otel.js'
+import { shortTokenLabel } from '../agent-env-mcp-server/src/lib/operator-alerts.js'
+import { evaluateSloAlertChanges } from '../agent-env-mcp-server/src/product/slo-alerts.js'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
@@ -982,6 +988,7 @@ async function main(): Promise<void> {
     }
 
     await runTokenPeriodBudgetTests()
+    await runOperatorAlertTests()
 
     console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement, paid preflight')
     console.log('paid tests passed: metadata, limit before request, consent one-time/TTL/caller, 402 payment_required, budget and audit')
@@ -1354,6 +1361,310 @@ async function runTokenPeriodBudgetTests(): Promise<void> {
   } finally {
     await new Promise<void>((resolve) => app.httpServer.close(() => resolve()))
     await app.stopBackground().catch(() => undefined)
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+/**
+ * R223 (G4): operator alerts, OTel usage metrics and the budget forecast.
+ * Covers: one signed webhook delivery per threshold per period (HMAC verified,
+ * no prompt/argument/secret), forecast in _meta, warning event and budget
+ * status, SLO change aggregation once, OTel names/attributes without content,
+ * admin-only read endpoints/resource and resource subscribe access.
+ */
+async function runOperatorAlertTests(): Promise<void> {
+  const { createMcpAioApp } = await import('../server.js')
+  const home = join('/tmp', `operator-alerts-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(join(home, 'workspace'), { recursive: true })
+  const homeCfg = testConfig(home, {
+    workspaceDir: join(home, 'workspace'),
+    tokenBudgetStateFile: join(home, 'token-budget-state.json'),
+  })
+  const webhookEnvKeys = [
+    'AGENT_ENV_EVENTS_WEBHOOK_ENABLED', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP', 'AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE',
+    'AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', 'AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', 'AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS',
+    'AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS',
+  ]
+  interface Received { headers: Record<string, string>; body: string }
+  const received: Received[] = []
+  const receiver = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => { body += chunk })
+    req.on('end', () => {
+      const headers: Record<string, string> = {}
+      for (const [key, value] of Object.entries(req.headers)) {
+        headers[key.toLowerCase()] = Array.isArray(value) ? value.join(',') : String(value ?? '')
+      }
+      received.push({ headers, body })
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('{"ok":true}')
+    })
+  })
+  await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', () => resolve()))
+  const receiverAddress = receiver.address()
+  if (!receiverAddress || typeof receiverAddress !== 'object') throw new Error('alert webhook receiver did not bind a port')
+  const receiverBase = `http://127.0.0.1:${receiverAddress.port}`
+  let app: Awaited<ReturnType<typeof createMcpAioApp>> & { httpServer: ReturnType<typeof import('node:http').createServer>; base: string } | null = null
+  try {
+    const created = await createMcpAioApp(homeCfg, { disableScheduler: true })
+    const httpServer = created.app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve, reject) => {
+      httpServer.once('listening', () => resolve())
+      httpServer.once('error', reject)
+    })
+    const address = httpServer.address()
+    if (!address || typeof address !== 'object') throw new Error('operator alert app did not bind a port')
+    app = { ...created, httpServer, base: `http://127.0.0.1:${address.port}` }
+    const base = app.base
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'r223-alert-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }
+    const mint = async (body: Record<string, unknown>) => {
+      const res = await fetch(`${base}/api/tokens`, {
+        method: 'POST', headers: adminHeaders, body: JSON.stringify(body),
+      })
+      const payload = (await res.json()) as { token?: string; record?: Record<string, any>; error?: string }
+      assert.equal(res.status, 201, `token mint failed: ${payload.error ?? res.status}`)
+      return { token: payload.token!, id: payload.record!.id as string, record: payload.record! }
+    }
+    const baseScopes = ['mcp:call', 'mcp:write', 'memory:read', 'memory:write', 'traces:read']
+    const adminToken = await mint({ label: 'r223-admin', role: 'admin', scopes: ['mcp:call', 'mcp:write', 'traces:read', 'admin'] })
+    const agentA = await mint({
+      label: 'r223-agent-a', role: 'agent', scopes: baseScopes,
+      budget: { period: 'day', limitTokens: 1, limitUsd: 100, warningPct: 50, mode: 'enforce' },
+    })
+    const agentB = await mint({ label: 'r223-agent-b', role: 'agent', scopes: baseScopes })
+    const rpc = async (token: string, query: string, method: string, params: Record<string, unknown>) => {
+      const name =
+        method === 'resources/read' || method === 'resources/subscribe'
+          ? String(params.uri ?? '')
+          : method === 'tools/call' || method === 'events/poll' || method === 'events/subscribe'
+            ? String(params.name ?? '')
+            : ''
+      const response = await fetch(`${base}/mcp?${query}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`, 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method,
+          ...(name ? { 'Mcp-Name': name } : {}),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1, method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientInfo': { name: 'r223-alert-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const payload = responsePayload(response.headers.get('content-type') ?? '', await response.text())
+      return {
+        status: response.status,
+        result: (payload.result ?? {}) as Record<string, any>,
+        error: payload.error as Record<string, any> | undefined,
+      }
+    }
+    const callTool = (token: string, query: string, name: string, args: Record<string, unknown> = {}) =>
+      rpc(token, query, 'tools/call', { name, arguments: args })
+    const verifySignature = (secret: string, headers: Record<string, string>, body: string): boolean => {
+      const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
+      const expected = `v1,${createHmac('sha256', key).update(`${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`).digest('base64')}`
+      const actual = Buffer.from(headers['webhook-signature'] ?? '', 'utf8')
+      const want = Buffer.from(expected, 'utf8')
+      return actual.length === want.length && timingSafeEqual(actual, want)
+    }
+    const waitFor = async (predicate: (entry: Received) => boolean, timeoutMs = 5_000): Promise<Received> => {
+      const started = Date.now()
+      for (;;) {
+        const found = received.find(predicate)
+        if (found) return found
+        if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for alert webhook: ${JSON.stringify(received.map((entry) => entry.body))}`)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+    }
+    for (const key of webhookEnvKeys) delete process.env[key]
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_ALLOW_PRIVATE = '1'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_POLL_MS = '30'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS = '30'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '2'
+    process.env.AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS = '500'
+    const secrets: Record<string, string> = {}
+    for (const name of ['budget.warning', 'budget.exceeded', 'slo.warning', 'slo.critical']) {
+      const sub = await rpc(adminToken.token, 'profile=full', 'events/subscribe', {
+        name, url: `${receiverBase}/alerts`, ttlMs: 30_000,
+      })
+      assert.equal(sub.error, undefined, `subscribe ${name}: ${JSON.stringify(sub.error)}`)
+      assert.match(String(sub.result.secret ?? ''), /^whsec_/)
+      secrets[name] = sub.result.secret as string
+    }
+
+    // 1. First call crosses warning and exceeded in one charge: one event and
+    //    one signed webhook delivery per threshold, never a prompt or secret.
+    const first = await callTool(agentA.token, 'profile=full&session=r223-a-1', 'env_overview')
+    assert.equal(first.status, 200, JSON.stringify(first.error))
+    const budgetMeta = first.result._meta?.tokenBudget as Record<string, any>
+    assert.ok(budgetMeta?.forecast, 'budget status carries the forecast')
+    assert.equal(budgetMeta.forecast.basis, 'current_rate')
+    assert.equal(typeof budgetMeta.forecast.projectedExceeded, 'boolean')
+    assert.equal(budgetMeta.state, 'stop')
+
+    const warnDelivery = await waitFor((entry) => {
+      try { return (JSON.parse(entry.body) as Record<string, any>).type === 'budget.warning' } catch { return false }
+    })
+    const overDelivery = await waitFor((entry) => {
+      try { return (JSON.parse(entry.body) as Record<string, any>).type === 'budget.exceeded' } catch { return false }
+    })
+    const warnBody = JSON.parse(warnDelivery.body) as Record<string, any>
+    const overBody = JSON.parse(overDelivery.body) as Record<string, any>
+    assert.equal(verifySignature(secrets['budget.warning'], warnDelivery.headers, warnDelivery.body), true, 'budget.warning HMAC is valid')
+    assert.equal(verifySignature(secrets['budget.exceeded'], overDelivery.headers, overDelivery.body), true, 'budget.exceeded HMAC is valid')
+    for (const body of [warnBody, overBody]) {
+      assert.match(String(body.data.tokenRef), /^tok_[0-9a-f]{8}$/)
+      assert.equal(body.data.tokenRef, shortTokenLabel(agentA.id))
+      assert.ok(body.data.forecast && body.data.forecast.basis === 'current_rate', 'alert event carries the forecast')
+      const json = JSON.stringify(body)
+      assert.equal(json.includes(agentA.token), false, 'event carries no raw token')
+      assert.equal(json.includes(agentA.id), false, 'event carries no raw token id')
+      for (const forbidden of ['arguments', 'prompt', 'content', 'secret']) {
+        assert.equal(json.includes(`"${forbidden}"`) || json.includes(forbidden + '='), false, `event carries no ${forbidden}`)
+      }
+    }
+    assert.equal(warnBody.type, 'budget.warning')
+    assert.equal(overBody.type, 'budget.exceeded')
+
+    // 2. A refused call does not duplicate alert events for the same window.
+    const second = await callTool(agentA.token, 'profile=full&session=r223-a-2', 'env_overview')
+    assert.equal(second.status, 429)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const countDeliveries = (name: string): number =>
+      received.filter((entry) => {
+        try { return (JSON.parse(entry.body) as Record<string, any>).type === name } catch { return false }
+      }).length
+    assert.equal(countDeliveries('budget.warning'), 1, 'budget.warning is delivered once per threshold per period')
+    assert.equal(countDeliveries('budget.exceeded'), 1, 'budget.exceeded is delivered once per threshold per period')
+    const alertEvents = await app.stores.events.list({
+      access: { operator: true }, since: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(), limit: 50,
+      filter: (event) => event.name === 'budget.warning' || event.name === 'budget.exceeded',
+    })
+    const warnStored = alertEvents.events.filter((event) => event.name === 'budget.warning')
+    const overStored = alertEvents.events.filter((event) => event.name === 'budget.exceeded')
+    assert.equal(warnStored.length, 1)
+    assert.equal(overStored.length, 1)
+    assert.equal(warnStored[0]!.ownerId, agentA.id, 'budget event is owned by the token')
+    assert.equal(overStored[0]!.ownerId, agentA.id)
+
+    // 3. Admin-only read: /api/operator-alerts and the resource return forecast
+    //    and alerts; a non-admin token is refused both.
+    const forbidden = await fetch(`${base}/api/operator-alerts`, {
+      headers: { Authorization: `Bearer ${agentB.token}` },
+    })
+    assert.equal(forbidden.status, 403, '/api/operator-alerts is admin-only')
+    const allowed = await fetch(`${base}/api/operator-alerts`, {
+      headers: { Authorization: `Bearer ${adminToken.token}` },
+    })
+    assert.equal(allowed.status, 200)
+    const allowedBody = (await allowed.json()) as Record<string, any>
+    const rowA = (allowedBody.tokenBudgets.items as Array<Record<string, any>>).find((row) => row.tokenId === agentA.id)
+    assert.ok(rowA?.snapshot?.forecast, '/api/operator-alerts includes the forecast')
+    assert.equal(rowA!.snapshot.forecast.basis, 'current_rate')
+    assert.ok((allowedBody.alerts as Array<Record<string, any>>).some((event) => event.name === 'budget.warning'))
+    assert.ok((allowedBody.alerts as Array<Record<string, any>>).some((event) => event.name === 'budget.exceeded'))
+    const operatorSession = await fetch(`${base}/api/operator-alerts`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    })
+    assert.equal(operatorSession.status, 200)
+
+    const agentRead = await rpc(agentB.token, 'profile=full', 'resources/read', { uri: 'agentenv://alerts' })
+    assert.ok(agentRead.error, 'non-admin cannot read agentenv://alerts')
+    const adminRead = await rpc(adminToken.token, 'profile=full', 'resources/read', { uri: 'agentenv://alerts' })
+    assert.equal(adminRead.error, undefined, JSON.stringify(adminRead.error))
+    const resourceText = String((adminRead.result.contents as Array<{ text?: string }>)[0]?.text ?? '')
+    const resourceJson = JSON.parse(resourceText) as Record<string, any>
+    assert.ok((resourceJson.alerts as Array<Record<string, any>>).some((event) => event.name === 'budget.exceeded'))
+    const resourceRow = (resourceJson.tokenBudgets as Array<Record<string, any>>).find((row) => row.tokenRef === warnBody.data.tokenRef)
+    assert.ok(resourceRow?.snapshot?.forecast, 'agentenv://alerts includes the budget forecast')
+    assert.equal(resourceText.includes(agentA.token), false, 'alerts resource carries no raw token')
+    assert.equal(resourceText.includes(agentA.id), false, 'alerts resource carries no raw token id')
+
+    // 4. SLO alerts: aggregate changes into one event, worst severity first,
+    //    no duplicate on identical re-evaluation.
+    resetOtelMetrics()
+    const sloStateFile = join(home, 'slo-alert-state.json')
+    const reportWith = (alerts: Array<Record<string, unknown>>) => ({ windows: [{ days: 7, alerts }] }) as any
+    const warningAlert = { code: 'SLO_TTFS_WARNING', metric: 'ttfs', severity: 'warning', observed: 10, target: 8, message: 'slow' }
+    const criticalAlert = { code: 'SLO_TTFS_CRITICAL', metric: 'ttfs', severity: 'critical', observed: 20, target: 15, message: 'very slow' }
+    const sloWarn = await evaluateSloAlertChanges({ report: reportWith([warningAlert]), stateFile: sloStateFile, events: app.stores.events })
+    assert.equal(sloWarn.emitted?.name, 'slo.warning')
+    assert.equal(sloWarn.emitted?.ownerId, null, 'SLO events are shared operator events')
+    assert.equal(sloWarn.emitted?.data.changed, 1)
+    assert.deepEqual(sloWarn.emitted?.data.codes, ['SLO_TTFS_WARNING'])
+    const sloRepeat = await evaluateSloAlertChanges({ report: reportWith([warningAlert]), stateFile: sloStateFile, events: app.stores.events })
+    assert.equal(sloRepeat.emitted, null, 'an unchanged SLO evaluation emits nothing')
+    const sloCrit = await evaluateSloAlertChanges({ report: reportWith([criticalAlert]), stateFile: sloStateFile, events: app.stores.events })
+    assert.equal(sloCrit.emitted?.name, 'slo.critical', 'severity escalation emits slo.critical')
+    assert.equal(sloCrit.emitted?.data.changed, 1)
+    assert.deepEqual(sloCrit.emitted?.data.codes, ['SLO_TTFS_CRITICAL'])
+    assert.equal(sloCrit.emitted?.data.previousSeverity, undefined)
+    const sloResolved = await evaluateSloAlertChanges({ report: reportWith([]), stateFile: sloStateFile, events: app.stores.events })
+    assert.equal(sloResolved.emitted?.name, 'slo.warning', 'resolution is a warning change')
+    assert.equal(sloResolved.emitted?.data.changed, 1)
+    const sloJson = JSON.stringify(sloCrit.emitted)
+    assert.equal(sloJson.includes('very slow'), false, 'SLO event carries codes and values, not free text')
+
+    // 5. OTel: token and cost counters plus budget gauge, attributes without
+    //    content; duration stays metrics[0] and no extra request when disabled.
+    resetOtelMetrics()
+    const otelConfig = { enabled: true, endpoint: 'http://127.0.0.1:9/otlp', serviceName: 'r223-test' } as any
+    const spanInput = {
+      traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), tool: 'env_overview',
+      startedAtMs: 1_000, endedAtMs: 1_050, durationMs: 50, status: 'ok' as const,
+      outputBytes: 10, outputChars: 10, sessionId: 's1', agent: 'a1',
+      profile: 'gateway', tokenLabel: 'tok_abcdef12',
+      usage: { inputTokens: 120, outputTokens: 30, totalTokens: 150, costUsd: 0.0012, measured: true },
+    }
+    const otelSpanPayload = buildOtelPayload(spanInput, otelConfig) as Record<string, any>
+    const otelPayload = buildOtelMetricsPayload(spanInput, otelConfig) as Record<string, any>
+    const otelMetrics = otelPayload.resourceMetrics[0].scopeMetrics[0].metrics as Array<Record<string, any>>
+    assert.equal(otelMetrics[0].name, 'mcp.server.operation.duration', 'duration stays the first metric')
+    const tokensMetric = otelMetrics.find((metric) => metric.name === 'mcp.tokens.used')
+    const costMetric = otelMetrics.find((metric) => metric.name === 'mcp.cost.usd')
+    assert.ok(tokensMetric && costMetric, 'token and cost counters are exported')
+    const tokenPoint = tokensMetric!.sum.dataPoints[0] as Record<string, any>
+    const tokenAttrs = Object.fromEntries((tokenPoint.attributes as Array<{ key: string; value: Record<string, any> }>).map((a) => [a.key, a.value.stringValue]))
+    assert.deepEqual(tokenAttrs, { 'gen_ai.tool.name': 'env_overview', 'mcp.profile': 'gateway', 'token.label': 'tok_abcdef12' })
+    assert.equal(tokenPoint.asInt, '150')
+    assert.equal(String((costMetric!.sum.dataPoints[0] as Record<string, any>).asDouble), '0.0012')
+    const spanAttrs = (otelSpanPayload.resourceSpans[0].scopeSpans[0].spans[0].attributes as Array<{ key: string; value: Record<string, any> }>)
+    assert.ok(spanAttrs.some((a) => a.key === 'gen_ai.usage.input_tokens' && a.value.intValue === '120'))
+    assert.ok(spanAttrs.some((a) => a.key === 'gen_ai.usage.output_tokens' && a.value.intValue === '30'))
+    assert.ok(spanAttrs.some((a) => a.key === 'mcp.cost.usd_estimated' && a.value.doubleValue === 0.0012))
+    assert.ok(spanAttrs.some((a) => a.key === 'token.label' && a.value.stringValue === 'tok_abcdef12'))
+    const otelJson = JSON.stringify(otelPayload)
+    assert.equal(otelJson.includes('PROMPT_SECRET'), false)
+    const gaugePayload = buildOtelBudgetMetricsPayload({
+      state: 'warning', period: 'day', usedPct: 42.5, profile: 'gateway', tokenLabel: 'tok_abcdef12',
+    }, otelConfig) as Record<string, any>
+    const gauge = gaugePayload.resourceMetrics[0].scopeMetrics[0].metrics[0] as Record<string, any>
+    assert.equal(gauge.name, 'mcp.budget.state')
+    assert.equal(gauge.gauge.dataPoints[0].asDouble, 42.5)
+    const gaugeAttrs = Object.fromEntries((gauge.gauge.dataPoints[0].attributes as Array<{ key: string; value: Record<string, any> }>).map((a) => [a.key, a.value.stringValue]))
+    assert.deepEqual(gaugeAttrs, { 'budget.state': 'warning', 'budget.period': 'day', 'mcp.profile': 'gateway', 'token.label': 'tok_abcdef12' })
+  } finally {
+    for (const key of webhookEnvKeys) delete process.env[key]
+    await new Promise<void>((resolve) => receiver.close(() => resolve()))
+    if (app) {
+      await new Promise<void>((resolve) => app!.httpServer.close(() => resolve()))
+      await app.stopBackground().catch(() => undefined)
+    }
     await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }
 }

@@ -28,7 +28,8 @@ import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-ra
 import { writeLog } from './lib/structured-log.js'
 import { nearestFieldName } from './lib/tool-name-match.js'
 import { usageQueryClass } from './tools/tool-search.js'
-import { otelConfigFrom } from './lib/otel.js'
+import { emitOtelBudgetState, otelConfigFrom } from './lib/otel.js'
+import { buildBudgetAlertData, shortTokenLabel } from './lib/operator-alerts.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
@@ -2711,6 +2712,8 @@ export function buildMcpServerInstance(
       period: TokenBudgetConfig['period']
       resetsAt: string
     }) => void
+    /** R223: called when a budget/SLO alert event is recorded; sends notifications/resources/updated for alert subscribers. */
+    onAlertResourceUpdated?: () => void | Promise<void>
     /** Reuse the registered tool catalog across HTTP requests (console path). */
     cacheRegistrations?: boolean
     /** R12: a tools/call only needs the requested tool registered on the SDK server. */
@@ -2938,6 +2941,7 @@ export function buildMcpServerInstance(
   }
 
   const traceProfile = options?.profile ?? options?.mrtr?.profileId ?? 'stdio'
+  const otel = otelConfigFrom(stores.config)
   const traceTokenId = (): string | null =>
     mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
   const tokenBudget = tokenBudgetFromConfig(stores.config)
@@ -3273,6 +3277,9 @@ export function buildMcpServerInstance(
       reflections: groundedReflections,
       promotions: promotionStore,
     },
+    events: stores.events,
+    sloAlertStateFile: join(stores.config.home, 'slo-alert-state.json'),
+    onAlertEvent: notifyAlertResource,
   })
   const candidateStore = new CandidateStore(stores.config.candidatesFile)
   registerTrajectoryTools(server, {
@@ -3548,6 +3555,10 @@ export function buildMcpServerInstance(
         return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
       },
     },
+    events: stores.events,
+    tokens: stores.tokens,
+    tokenBudgets: stores.tokenBudgets,
+    alertAccess: eventsAccess,
   })
   // R159: resource subscriptions. Stable resources such as agentenv://setup
   // never change and are rejected; dynamic resources are subscribable.
@@ -3559,6 +3570,15 @@ export function buildMcpServerInstance(
         -32602,
         `Resource "${typeof uri === 'string' ? uri : ''}" is not subscribable. Stable resources such as agentenv://setup never change; subscribe to a dynamic resource such as agentenv://tasks.`,
       )
+    }
+    // R223: operator alerts are admin-only; a token without the operator flag
+    // cannot subscribe to them (stdio sessions without a token stay allowed).
+    if (uri === 'agentenv://alerts') {
+      const operator = mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+      const owner = mcpRequestStateStorage.getStore()?.callerId ?? options?.callerId ?? null
+      if (!operator && owner !== null) {
+        throw new ProtocolError(-32602, 'Resource "agentenv://alerts" requires an operator (admin) caller.')
+      }
     }
     const subscribed = mcpRequestStateStorage.getStore()?.subscribedResourceUris ?? localSubscribedResourceUris
     subscribed.add(uri)
@@ -3648,6 +3668,58 @@ export function buildMcpServerInstance(
     if (!registry) return true
     const entry = registry[directCallCandidate(toolName)]
     return Boolean(entry && entry.enabled !== false)
+  }
+
+  // R223 (G4): alert helpers. A budget crossing records one event per threshold
+  // per window; SLO changes are recorded by the product metrics path. Both send
+  // notifications/resources/updated for subscribers of agentenv://alerts.
+  async function notifyAlertResource(): Promise<void> {
+    const uri = 'agentenv://alerts'
+    try {
+      if (options?.onAlertResourceUpdated) await options.onAlertResourceUpdated()
+      else if (localSubscribedResourceUris.has(uri)) await server.server.sendResourceUpdated({ uri })
+    } catch {
+      // Resource notifications are best-effort and never fail a tool call.
+    }
+  }
+
+  async function recordBudgetAlert(
+    threshold: 'warning' | 'exceeded',
+    snapshot: TokenBudgetSnapshot,
+    tokenId: string,
+  ): Promise<boolean> {
+    try {
+      await stores.events.record({
+        name: threshold === 'exceeded' ? 'budget.exceeded' : 'budget.warning',
+        ownerId: tokenId,
+        data: buildBudgetAlertData({ snapshot, tokenId, threshold }) as unknown as Record<string, unknown>,
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function applyBudgetChargeAlerts(
+    result: { snapshot: TokenBudgetSnapshot; alerts: { warning: boolean; exceeded: boolean } },
+    tokenId: string,
+  ): Promise<void> {
+    let recorded = false
+    if (result.alerts.warning) recorded = (await recordBudgetAlert('warning', result.snapshot, tokenId)) || recorded
+    if (result.alerts.exceeded) recorded = (await recordBudgetAlert('exceeded', result.snapshot, tokenId)) || recorded
+    if (recorded) await notifyAlertResource()
+    if (otel?.enabled) {
+      void emitOtelBudgetState(
+        {
+          state: result.snapshot.state,
+          period: result.snapshot.period,
+          usedPct: result.snapshot.usedPct,
+          profile: traceProfile,
+          tokenLabel: shortTokenLabel(tokenId),
+        },
+        otel,
+      )
+    }
   }
 
   // R5 part 2: one middleware guards every `tools/call`:
@@ -3743,6 +3815,31 @@ export function buildMcpServerInstance(
               period: snapshot.period,
               resetsAt: snapshot.windowEnd,
             })
+            // R223: a budget lowered below current usage can deny before any
+            // charge; claim the exceeded alert once per window here too.
+            const alertClaim = await stores.tokenBudgets
+              .claimAlert(budgetTokenId, budgetConfig, snapshot.exceeded ? 'exceeded' : 'warning')
+              .catch(() => null)
+            if (alertClaim?.claimed) {
+              const recorded = await recordBudgetAlert(
+                alertClaim.snapshot.exceeded ? 'exceeded' : 'warning',
+                alertClaim.snapshot,
+                budgetTokenId,
+              )
+              if (recorded) await notifyAlertResource()
+            }
+            if (otel?.enabled) {
+              void emitOtelBudgetState(
+                {
+                  state: snapshot.state,
+                  period: snapshot.period,
+                  usedPct: snapshot.usedPct,
+                  profile: traceProfile,
+                  tokenLabel: shortTokenLabel(budgetTokenId),
+                },
+                otel,
+              )
+            }
             return refusal
           }
           pendingTokenBudget = { tokenId: budgetTokenId, config: budgetConfig, precheck: snapshot }
@@ -4023,11 +4120,12 @@ export function buildMcpServerInstance(
           const inputText = JSON.stringify(params.arguments ?? {})
           const inputTokens = Math.max(1, Math.ceil(inputText.length / 4))
           const outputTokens = Math.max(0, Math.ceil(text.length / 4))
-          await stores.tokenBudgets.charge(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
+          const charged = await stores.tokenBudgets.chargeWithAlerts(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
             tokens: inputTokens + outputTokens,
             inputTokens,
             outputTokens,
           })
+          await applyBudgetChargeAlerts(charged, pendingTokenBudget.tokenId)
         } catch {
           // Budget accounting must never hide the original tool error.
         }
@@ -4055,11 +4153,17 @@ export function buildMcpServerInstance(
           outputTokens = Math.max(0, Math.ceil(resultText.length / 4))
           tokens = Math.max(1, inputTokens + outputTokens)
         }
-        snapshot = await stores.tokenBudgets.charge(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
-          tokens: tokens ?? 0,
-          inputTokens: inputTokens ?? 0,
-          outputTokens: outputTokens ?? 0,
-        })
+        const charged = await stores.tokenBudgets.chargeWithAlerts(
+          pendingTokenBudget.tokenId,
+          pendingTokenBudget.config,
+          {
+            tokens: tokens ?? 0,
+            inputTokens: inputTokens ?? 0,
+            outputTokens: outputTokens ?? 0,
+          },
+        )
+        snapshot = charged.snapshot
+        await applyBudgetChargeAlerts(charged, pendingTokenBudget.tokenId)
       }
       return withTokenBudgetMeta(budgetedResult, snapshot) as typeof budgetedResult
     } catch (error) {

@@ -24,6 +24,12 @@ export const EVENT_NAMES = [
   'artifact.deleted',
   'file.changed',
   'skill.promoted',
+  // R223 (G4): optional operator alert types. They fire only for tokens with
+  // a per-token budget or when an SLO alert changes severity.
+  'budget.warning',
+  'budget.exceeded',
+  'slo.warning',
+  'slo.critical',
 ] as const
 
 export type EventName = (typeof EVENT_NAMES)[number]
@@ -173,6 +179,20 @@ export function eventArgumentsFilter(name: EventName, args: Record<string, unkno
   if (name === 'artifact.created' || name === 'artifact.deleted') {
     return (event) => !tool || event.data.tool === tool
   }
+  if (name === 'budget.warning' || name === 'budget.exceeded') {
+    const tokenRef = str('tokenRef')
+    const period = str('period')
+    return (event) =>
+      (!tokenRef || event.data.tokenRef === tokenRef) && (!period || event.data.period === period)
+  }
+  if (name === 'slo.warning' || name === 'slo.critical') {
+    const metric = str('metric')
+    const code = str('code')
+    const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
+    return (event) =>
+      (!metric || list(event.data.metrics).includes(metric)) &&
+      (!code || list(event.data.codes).includes(code))
+  }
   return () => true
 }
 
@@ -191,6 +211,13 @@ export function describeEvent(name: EventName, data: Record<string, unknown>): s
       return `Watched file${text('path') ? ` ${text('path')}` : ''} was ${text('change') || 'changed'}.`
     case 'skill.promoted':
       return `Skill${text('slug') ? ` ${text('slug')}` : ''} was promoted.`
+    case 'budget.warning':
+      return `Token budget warning for ${text('tokenRef') || 'a token'} (${text('period') || 'day'}): ${text('state') || 'warning'} at ${typeof data.usedPct === 'number' ? data.usedPct : 0}%${text('detail') ? `; ${text('detail')}` : ''}.`
+    case 'budget.exceeded':
+      return `Token budget exceeded for ${text('tokenRef') || 'a token'} (${text('period') || 'day'})${text('detail') ? `: ${text('detail')}` : '.'}`
+    case 'slo.warning':
+    case 'slo.critical':
+      return `SLO alert change (${name === 'slo.critical' ? 'critical' : 'warning'}): ${typeof data.changed === 'number' ? data.changed : 0} change(s)${text('detail') ? `; ${text('detail')}` : ''}.`
     default:
       return 'Event.'
   }

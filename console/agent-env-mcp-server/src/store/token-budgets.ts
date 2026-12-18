@@ -26,6 +26,15 @@ import {
 interface StoredCounter extends TokenBudgetCounters {
   tokenId: string
   period: TokenBudgetConfig['period']
+  /** R223: threshold markers so each crossing fires one event per window. */
+  alertedWarning?: boolean
+  alertedExceeded?: boolean
+}
+
+export interface TokenBudgetChargeResult {
+  snapshot: TokenBudgetSnapshot
+  /** Thresholds crossed by this charge (never repeated inside one window). */
+  alerts: { warning: boolean; exceeded: boolean }
 }
 
 interface TokenBudgetStateFile {
@@ -42,6 +51,12 @@ export interface TokenBudgetUsageCharge {
 
 export interface TokenBudgetInspectResult {
   allowed: boolean
+  snapshot: TokenBudgetSnapshot
+}
+
+/** R223: claim one threshold once per window (used on the pre-call denial path). */
+export interface TokenBudgetAlertClaim {
+  claimed: boolean
   snapshot: TokenBudgetSnapshot
 }
 
@@ -86,6 +101,8 @@ export class TokenBudgetStore {
             usd: roundUsd(Number(row.usd) || 0),
             calls: Math.max(0, Math.round(Number(row.calls) || 0)),
             updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : new Date(0).toISOString(),
+            alertedWarning: row.alertedWarning === true,
+            alertedExceeded: row.alertedExceeded === true,
           }
         }
       }
@@ -124,6 +141,8 @@ export class TokenBudgetStore {
       usd: 0,
       calls: 0,
       updatedAt: new Date(nowMs).toISOString(),
+      alertedWarning: false,
+      alertedExceeded: false,
     } satisfies StoredCounter
   }
 
@@ -152,10 +171,27 @@ export class TokenBudgetStore {
     usage: TokenBudgetUsageCharge,
     nowMs = Date.now(),
   ): Promise<TokenBudgetSnapshot> {
+    return (await this.chargeWithAlerts(tokenId, config, usage, nowMs)).snapshot
+  }
+
+  /**
+   * R223: charge one call and report which budget thresholds were crossed for
+   * the first time in this window. The markers are stored with the counter, so
+   * one warning and one exceeded alert fire per threshold per period and the
+   * next window starts clean.
+   */
+  async chargeWithAlerts(
+    tokenId: string,
+    config: TokenBudgetConfig,
+    usage: TokenBudgetUsageCharge,
+    nowMs = Date.now(),
+  ): Promise<TokenBudgetChargeResult> {
     return this.lock(async () => {
       const state = await this.loadState()
       const existing = state.counters[tokenId]
       const counter = { ...this.rollCounter(tokenId, config, existing, nowMs) }
+      const warnedBefore = counter.alertedWarning === true
+      const exceededBefore = counter.alertedExceeded === true
       const tokens = Math.max(0, Math.round(Number(usage.tokens) || 0))
       const inputTokens =
         usage.inputTokens !== undefined ? Math.max(0, Math.round(Number(usage.inputTokens) || 0)) : 0
@@ -169,9 +205,41 @@ export class TokenBudgetStore {
       counter.usd = roundUsd(counter.usd + usd)
       counter.calls = Math.max(0, counter.calls) + 1
       counter.updatedAt = new Date(nowMs).toISOString()
+      const snapshot = buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      const warning = !warnedBefore && (snapshot.state === 'warning' || snapshot.exceeded)
+      const exceeded = !exceededBefore && snapshot.exceeded
+      if (warning || snapshot.exceeded) counter.alertedWarning = true
+      if (exceeded || snapshot.exceeded) counter.alertedExceeded = true
       state.counters[tokenId] = counter
       await this.persistState(state)
-      return buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      return { snapshot, alerts: { warning, exceeded } }
+    })
+  }
+
+  /**
+   * R223: on a pre-call refusal claim the exceeded (and, if needed, warning)
+   * threshold once for this window without charging any usage.
+   */
+  async claimAlert(
+    tokenId: string,
+    config: TokenBudgetConfig,
+    kind: 'warning' | 'exceeded',
+    nowMs = Date.now(),
+  ): Promise<TokenBudgetAlertClaim> {
+    return this.lock(async () => {
+      const state = await this.loadState()
+      const existing = state.counters[tokenId]
+      const counter = { ...this.rollCounter(tokenId, config, existing, nowMs) }
+      const snapshot = buildTokenBudgetSnapshot({ config, counters: counter, nowMs })
+      const already = kind === 'warning' ? counter.alertedWarning === true : counter.alertedExceeded === true
+      if (already) return { claimed: false, snapshot }
+      const eligible = kind === 'warning' ? snapshot.state === 'warning' || snapshot.exceeded : snapshot.exceeded
+      if (!eligible) return { claimed: false, snapshot }
+      if (kind === 'warning') counter.alertedWarning = true
+      else counter.alertedExceeded = true
+      state.counters[tokenId] = counter
+      await this.persistState(state)
+      return { claimed: true, snapshot }
     })
   }
 

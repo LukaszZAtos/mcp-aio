@@ -82,6 +82,29 @@ Proof in `console/docs/proof/r224-research-round24.md`. No code, test,
 ranking, threshold, version, publication or site change; version stays 0.1.72,
 378 tools in 52 groups, 88 suites, 7 profiles.
 
+
+### Operator alerts, token/cost telemetry and budget forecast (R223, G4)
+
+Added four optional Events types (`budget.warning`, `budget.exceeded`,
+`slo.warning`, `slo.critical`) delivered through the existing signed webhook
+path (disabled by default, SSRF and redaction unchanged) and the admin-only
+read-only resource `agentenv://alerts` with `notifications/resources/updated`
+for clients without Events. Budget alerts fire once per threshold per budget
+window and survive restarts; SLO alert changes are aggregated into one event
+per evaluation and stored in `slo-alert-state.json`. Alert data carries only a
+short derived token label (`tok_<8 hex>`), numbers, stable SLO codes and the
+forecast; never prompts, arguments, content, secrets or raw token ids.
+Per-token budget snapshots, messages and alert events now carry a
+`forecast` (current burn rate, projected tokens/USD, days to limit). With
+`AGENT_ENV_OTEL=1`, spans add `mcp.profile`, `token.label` and usage/cost
+attributes and metrics add `mcp.tokens.used`, `mcp.cost.usd` and the
+`mcp.budget.state` gauge; the duration histogram stays first. Added admin-only
+`GET /api/operator-alerts`, SLO evaluation on `/api/product/metrics`, the
+`product_metrics` tool and a 5-minute background timer. Console UI is deferred
+to avoid conflict with R220; read path is the API/resource. Runbook section 58
+(English), tests in `token-budget.test.ts`, `events-extension.test.ts` and
+`host-smoke.test.ts`, proof in `console/docs/proof/r223-operator-alerts.md`.
+Version 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles unchanged.
 ### Code Mode measurement on a frozen chain/fan-out set (R218 / G2)
 
 Added `console/scripts/code-mode-tasks.mts` (ten frozen chain, fan-out and
