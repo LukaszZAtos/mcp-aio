@@ -315,6 +315,8 @@ export interface McpRequestState {
   onResourceUpdated?: (uri: string) => void | Promise<void>
   /** R164: per-request sender for notifications/resources/list_changed. */
   onResourceListChanged?: () => void | Promise<void>
+  /** R170: per-request sender for notifications/tools/list_changed. */
+  onToolsListChanged?: () => void | Promise<void>
   /** R159: per-session set of subscribed URIs (legacy). */
   subscribedResourceUris?: Set<string>
   /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
@@ -337,6 +339,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'resourceSubscriptionMode',
   'onResourceUpdated',
   'onResourceListChanged',
+  'onToolsListChanged',
   'subscribedResourceUris',
 ])
 
@@ -1572,6 +1575,8 @@ function installPolicyGuardAndFilter(
     subscribedResourceUris?: Set<string>
     /** R164: sender for notifications/resources/list_changed on this server. */
     onResourceListChanged?: () => void | Promise<void>
+    /** R170: sender for notifications/tools/list_changed on this server. */
+    onToolsListChanged?: () => void | Promise<void>
     /** Canonical definitions of the registered tools, hashed into toolsDigest. */
     toolDefinitionRegistry?: ToolDefinitionForDigest[]
     /**
@@ -2204,6 +2209,28 @@ function installPolicyGuardAndFilter(
               // A notification is best-effort and never fails the tool result.
             }
           }
+          // R170: a promoted macro or a bridge change can change the dynamic
+          // tool list. Modern clients get it only when their listen filter
+          // asks for toolsListChanged; legacy sends it on the connected session.
+          const changesToolList =
+            name === 'pattern_analyzer_promote_macro' ||
+            name === 'mcp_bridge_sync' ||
+            name === 'mcp_bridge_toggle' ||
+            name === 'mcp_bridge_remove'
+          if (changesToolList) {
+            try {
+              const onToolsChanged = requestState?.onToolsListChanged ?? options.onToolsListChanged
+              if (mode === 'modern') {
+                await onToolsChanged?.()
+              } else if (onToolsChanged) {
+                await onToolsChanged()
+              } else {
+                await server.server.sendToolListChanged()
+              }
+            } catch {
+              // A notification is best-effort and never fails the tool result.
+            }
+          }
         }
         return marked
       }
@@ -2662,6 +2689,8 @@ export function buildMcpServerInstance(
     onResourceUpdated?: (uri: string) => void | Promise<void>
     /** R164: called after a successful write that changes the dynamic resource list. */
     onResourceListChanged?: () => void | Promise<void>
+    /** R170: called after a successful write that changes the dynamic tool list. */
+    onToolsListChanged?: () => void | Promise<void>
     /** R159: legacy uses resources/subscribe per session; modern uses subscriptions/listen on the shared bus. */
     resourceSubscriptionMode?: 'legacy' | 'modern'
     /** R159: local subscription set for direct/stdio servers without a console request state. */
@@ -2919,6 +2948,7 @@ export function buildMcpServerInstance(
       catalogPrepopulated: Boolean(options?.lazyArtifactBuild),
       subscribedResourceUris: localSubscribedResourceUris,
       onResourceListChanged: options?.onResourceListChanged,
+      onToolsListChanged: options?.onToolsListChanged,
       tokenBudget,
       traceProfile,
     })
@@ -3815,6 +3845,15 @@ export function buildMcpServerInstance(
     }
     return next(request, ctx)
   })
+
+  // R170 (L6): the SDK registers `completions: {}` because resource
+  // templates carry completion callbacks. No prompt or resource exposes a
+  // usable completion surface, so do not advertise the capability; the SDK
+  // returns its capability error for a direct `completion/complete` call.
+  const advertisedCapabilities = server.server.getCapabilities() as Record<string, unknown>
+  if (advertisedCapabilities && typeof advertisedCapabilities === 'object') {
+    delete advertisedCapabilities.completions
+  }
 
   let ensureTools: (() => number) | undefined
   if (deferredLazy && lazyState && catalogMeta && cacheKey) {

@@ -102,6 +102,18 @@ without changing `tools/list` (378 tools in 52 groups) or adding a dependency.
   through `sendResourceListChanged()`. A content-only update sends
   `resources/updated` without `list_changed`; another token receives nothing,
   and the list `ttlMs` is unchanged.
+- **Tool list changes (R170)** - a successful macro save/delete or bridge
+  change (`mcp_bridge_sync`, `mcp_bridge_toggle`, `mcp_bridge_remove`) sends
+  `notifications/tools/list_changed`. On 2026-07-28 it is published on the
+  caller token's bus and delivered only to `subscriptions/listen` streams with
+  `toolsListChanged: true` (same `subscriptionId`, no tool details); legacy
+  sessions receive `sendToolListChanged()`. A normal `memory_set`, a read or
+  another token triggers nothing. `promptsListChanged` is acknowledged, but the
+  native prompt list is fixed to five built-in prompts, so no empty
+  `notifications/prompts/list_changed` is sent; saved Prompt Studio templates
+  are available through `prompt_list`/`prompt_get` and the native `template`
+  prompt (`slug`, `variables_json`), not through `prompts/list`. The server
+  does not advertise `completions` in `server/discover` or `initialize`.
 - **Sampling (`sampling/createMessage`)** - off by default; set
   `AGENT_ENV_SAMPLING_ENABLED=1` to allow `ai_complete` to fall back to the
   client model when no AI provider is configured. The client shows its own

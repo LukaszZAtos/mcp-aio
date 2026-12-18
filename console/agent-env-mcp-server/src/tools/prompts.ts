@@ -13,7 +13,8 @@ export function registerPromptTools(
     'prompt_list',
     {
       title: 'List reusable MCP prompt templates',
-      description: 'List all reusable prompt templates stored in MCP-AIO (also exposed via native MCP prompts/list).',
+      description:
+        'List all reusable prompt templates stored in MCP-AIO. Read one with prompt_get, render it with prompt_render, or render it by slug through the native MCP prompt "template"; native prompts/list lists only the fixed built-in prompts.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -52,7 +53,8 @@ export function registerPromptTools(
     'prompt_save',
     {
       title: 'Create or update a reusable MCP prompt template',
-      description: 'Save a prompt template using {{variable}} placeholders. Variables are auto-detected and exposed to MCP clients.',
+      description:
+        'Save a prompt template using {{variable}} placeholders. Variables are auto-detected and returned on the saved record; read them with prompt_get or pass variables_json to the native MCP prompt "template".',
       inputSchema: z.object({
         slug: z.string().min(2).max(64),
         title: z.string().min(1).max(120),

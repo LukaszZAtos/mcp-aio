@@ -5,6 +5,28 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Dynamic tools list notifications, prompt descriptions and capabilities (R170, L1/L5/L6)
+
+The server now publishes `notifications/tools/list_changed` when the dynamic
+tool catalog changes. On the 2026-07-28 era a successful macro save/delete or
+bridge change publishes `{ kind: 'tools_list_changed' }` on the caller token's
+bus; a `subscriptions/listen` stream receives it only with
+`toolsListChanged: true`. On the legacy era the connected session receives
+`sendToolListChanged()`. A normal `memory_set` or a read sends nothing, and
+another token receives nothing. Fixed native prompts emit no
+`notifications/prompts/list_changed` (`promptsListChanged` stays acknowledged
+without empty notifications). The `prompt_list` and `prompt_save` descriptions
+now match behavior: saved templates are read with `prompt_list`/`prompt_get`
+and rendered through the native `template` prompt (`slug`, `variables_json`),
+while native `prompts/list` lists only the fixed built-in prompts. The server
+no longer advertises the SDK-added `completions: {}` capability in
+`server/discover` or `initialize`; direct `completion/complete` is not a
+supported capability. Tests extend `console/tests/capability-gaps.test.ts`
+(R170 modern and legacy); docs updated in `console/docs/operator-runbook.md`
+and `console/docs/client-compatibility.md`; proof in
+`console/docs/proof/r170-list-changed-descriptions.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Loopback redirect_uri with any port (R169, L2 round 18)
 
 Native OAuth clients can now use any port for an `http://` loopback

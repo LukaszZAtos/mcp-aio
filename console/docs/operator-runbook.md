@@ -2210,7 +2210,7 @@ curl -s -X POST "$BASE/mcp?profile=full" -H "Authorization: Bearer $T" \
 | Lista | `ttlMs` | `cacheScope` | Dlaczego |
 | --- | --- | --- | --- |
 | `tools/list` | 600 000 | `private` | Zestaw narzędzi jest stały od startu procesu. |
-| `prompts/list` | 300 000 | `private` | Lista stała, ale treść promptu czyta store przy wywołaniu. |
+| `prompts/list` | 300 000 | `private` | Lista stała (5 wbudowanych promptów); szablony Prompt Studio są przez `prompt_list`/`prompt_get` i natywny prompt `template`, nie przez `prompts/list`. |
 | `resources/list` | 30 000 | `private` | Notatki i skille pojawiają się jako zasoby w trakcie życia procesu. |
 | `resources/templates/list` | 30 000 | `private` | Jak wyżej; szablony czyta ten sam store. |
 
@@ -3835,6 +3835,20 @@ zmian `nightly` i strony.
   Stabilne zasoby (`agentenv://setup`, `manual`, `playbooks*`, `profiles`,
   `ui://*`) są odrzucane z `-32602`; subskrybuj zmienne, np.
   `agentenv://tasks`, `agentenv://memory/<key>`, `agentenv://skills/<slug>`.
+- **Zmiany listy narzędzi (R170):** udane `pattern_analyzer_promote_macro`,
+  zapis lub usunięcie makra w `/api/pattern-analyzer/macros` oraz udane
+  `mcp_bridge_sync`, `mcp_bridge_toggle` i `mcp_bridge_remove` wysyłają
+  `notifications/tools/list_changed`. Modern: publikacja na busie tokenu, który
+  zmienił katalog; dostaje ją tylko `subscriptions/listen` z
+  `toolsListChanged: true` (z tym samym `subscriptionId`, bez treści narzędzi).
+  Legacy: `sendToolListChanged()` tylko na połączonej sesji. `memory_set`,
+  odczyty i inny token nie wysyłają ani nie dostają powiadomienia.
+  `promptsListChanged: true` jest potwierdzane w ack, ale lista promptów jest
+  stała (5 wbudowanych promptów), więc serwer nie wysyła pustych
+  `notifications/prompts/list_changed`; szablony Prompt Studio czyta się przez
+  `prompt_list`/`prompt_get` i natywny prompt `template` (`slug`,
+  `variables_json`). Serwer nie reklamuje też `completions: {}` w
+  `server/discover` ani `initialize`.
 - **Zmiany listy zasobów (R164):** udany zapis, który dodaje, zmienia nazwę
   lub usuwa dynamiczny zasób (`memory_set` nowego klucza, `memory_delete`,
   `skill_create`/`skill_delete`, `task_add`/`task_remove`,

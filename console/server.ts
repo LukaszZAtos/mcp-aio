@@ -265,6 +265,8 @@ interface LegacyMcpSession {
   sendResourceUpdated: (uri: string) => Promise<void>
   /** R164: send notifications/resources/list_changed to this session only. */
   sendResourceListChanged: () => Promise<void>
+  /** R170: send notifications/tools/list_changed to this session only. */
+  sendToolListChanged: () => Promise<void>
   ensureTools?: () => number
   eventView: ReturnType<LegacyEventBuffer['view']>
   createdAt: number
@@ -562,6 +564,18 @@ export async function createMcpAioApp(
       }
     }
     return bus
+  }
+  const notifyToolsListChanged = (ownerKey: string): void => {
+    modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
+    for (const session of legacySessions.values()) {
+      if (session.ownerKey === ownerKey) {
+        void session.sendToolListChanged().catch(() => undefined)
+      }
+    }
+  }
+  const ownerKeyForRequest = (req: Request): string => {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    return caller?.tokenId ?? `tok_${bearerHash(req)}`
   }
   const legacyInFlight = new Map<string, LegacyInFlightEntry>()
   const legacyInFlightKey = (sessionId: string, requestId: unknown): string =>
@@ -2058,6 +2072,14 @@ export async function createMcpAioApp(
           if (presentedLegacySession) return presentedLegacySession.sendResourceListChanged()
           return undefined
         },
+        onToolsListChanged: () => {
+          if (requestIsModern) {
+            modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
+            return
+          }
+          if (presentedLegacySession) return presentedLegacySession.sendToolListChanged()
+          return undefined
+        },
         subscribedResourceUris: presentedLegacySession?.subscribedResourceUris,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
@@ -2104,6 +2126,9 @@ export async function createMcpAioApp(
           },
           onResourceListChanged: () => {
             modernBusFor(ownerKey).publish({ kind: 'resources_list_changed' })
+          },
+          onToolsListChanged: () => {
+            modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
           },
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
@@ -2314,6 +2339,10 @@ export async function createMcpAioApp(
           sendResourceListChanged: async () => {
             const raw = (server as unknown as { server?: { sendResourceListChanged?: () => Promise<void> } }).server
             if (raw?.sendResourceListChanged) await raw.sendResourceListChanged()
+          },
+          sendToolListChanged: async () => {
+            const raw = (server as unknown as { server?: { sendToolListChanged?: () => Promise<void> } }).server
+            if (raw?.sendToolListChanged) await raw.sendToolListChanged()
           },
           ...(ensureLegacyTools ? { ensureTools: ensureLegacyTools } : {}),
           eventView,
@@ -3706,6 +3735,7 @@ export async function createMcpAioApp(
         macroId: macro.id,
         macroName: macro.macroName,
       })
+      notifyToolsListChanged(ownerKeyForRequest(req))
       sendRedactedJson(res, 201, { macro })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -3770,6 +3800,7 @@ export async function createMcpAioApp(
   app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), async (req, res) => {
     try {
       const removed = await stores.patternAnalyzer.deleteMacro(req.params.id!)
+      if (removed) notifyToolsListChanged(ownerKeyForRequest(req))
       sendRedactedJson(res, removed ? 200 : 404, { removed })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

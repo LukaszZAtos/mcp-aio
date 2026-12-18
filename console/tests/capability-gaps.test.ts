@@ -487,7 +487,10 @@ async function main(): Promise<void> {
 
     await runR159Tests()
     await runR164Tests()
-    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol, R164 resources list_changed')
+    await runR170Tests()
+    console.log(
+      'PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol, R164 resources list_changed, R170 tools list_changed/descriptions/capabilities',
+    )
   } finally {
     await server.close()
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
@@ -827,6 +830,311 @@ async function runR164Tests(): Promise<void> {
     httpServer.closeAllConnections?.()
     await new Promise<void>((done) => httpServer.close(() => done()))
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+/** R170: toolsListChanged per token, prompt descriptions and no completions capability. */
+async function runR170Tests(): Promise<void> {
+  const root = join('/tmp', `r170-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
+  const { app, stores, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const httpServer = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => httpServer.once('listening', () => done()))
+  const address = httpServer.address()
+  if (!address || typeof address !== 'object') throw new Error('R170 app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  const clients: Array<{ client: any; transport: any }> = []
+  const openModern = async (name: string, token: string) => {
+    const transport = new StreamableHTTPClientTransport(
+      new URL(`${base}/mcp?profile=full&session=${encodeURIComponent(name)}`),
+      { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+    )
+    const client = new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+    await client.connect(transport)
+    const entry = { client, transport }
+    clients.push(entry)
+    return entry
+  }
+  const parseReply = async (res: Response): Promise<Record<string, any>> => {
+    const text = await res.text()
+    if ((res.headers.get('content-type') ?? '').includes('event-stream')) {
+      const lines = text.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).filter(Boolean)
+      return JSON.parse(lines[lines.length - 1]!) as Record<string, any>
+    }
+    return JSON.parse(text) as Record<string, any>
+  }
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'r170-capability-gaps-password' }),
+    })
+    assert.equal(claim.status, 201, 'R170 auth claim must succeed')
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const mint = async (label: string): Promise<string> => {
+      const res = await fetch(`${base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ label, role: 'admin' }),
+      })
+      assert.equal(res.status, 201, 'R170 token must be minted')
+      return ((await res.json()) as { token: string }).token
+    }
+    const token = await mint('r170-list-changed')
+    const otherToken = await mint('r170-other-token')
+
+    const listener = await openModern('r170-listen', token)
+    const toolsChanged: Array<Record<string, any>> = []
+    const promptsChanged: Array<Record<string, any>> = []
+    listener.client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
+      toolsChanged.push(notification as Record<string, any>)
+    })
+    listener.client.setNotificationHandler('notifications/prompts/list_changed', (notification: any) => {
+      promptsChanged.push(notification as Record<string, any>)
+    })
+    const subscription = await listener.client.listen({ toolsListChanged: true, promptsListChanged: true })
+    assert.equal(subscription.honoredFilter.toolsListChanged, true, 'ack must honor toolsListChanged')
+    assert.equal(subscription.honoredFilter.promptsListChanged, true, 'ack must honor promptsListChanged')
+    const writer = await openModern('r170-writer', token)
+    const callGated = async (name: string, args: Record<string, unknown>) => {
+      let reply = await callClient(writer.client, name, args)
+      const match = /APPROVAL_REQUIRED:(apr_[A-Za-z0-9_-]+)/.exec(reply.text)
+      if (match) {
+        await stores.policies.decideApproval(match[1]!, 'approved', 'r170-test')
+        reply = await callClient(writer.client, name, args)
+      }
+      assert.equal(reply.isError, false, `${name} must succeed after approval: ${reply.text}`)
+      return reply
+    }
+
+    // L5: descriptions match behavior; saved templates are not in prompts/list.
+    const listed = await writer.client.listTools()
+    const tools = listed.tools as Array<{ name: string; description?: string }>
+    const promptList = tools.find((tool) => tool.name === 'prompt_list')?.description ?? ''
+    const promptSave = tools.find((tool) => tool.name === 'prompt_save')?.description ?? ''
+    assert.equal(/prompts\/list/.test(promptList), false, 'prompt_list must not promise native prompts/list exposure')
+    assert.equal(/exposed to MCP clients/i.test(promptSave), false, 'prompt_save must not promise client-exposed variables')
+    assert.match(promptList, /prompt_get/)
+    assert.match(promptSave, /prompt_get/)
+    const savedPrompt = await callGated('prompt_save', {
+      slug: 'r170-saved-template',
+      title: 'R170 saved template',
+      template: 'Hello {{name}}',
+    })
+    assert.equal(savedPrompt.isError, false)
+    const nativePrompts = await writer.client.listPrompts()
+    const nativeNames = (nativePrompts.prompts as Array<{ name: string }>).map((prompt) => prompt.name)
+    assert.equal(nativeNames.includes('r170-saved-template'), false, 'saved templates stay out of native prompts/list')
+    assert.ok(nativeNames.includes('template'), 'the generic native template prompt stays')
+
+    // A normal memory write changes resources but not the tool list, and fixed
+    // prompts emit no prompts/list_changed.
+    const memoryWrite = await callGated('memory_set', { key: 'r170-note', value: 'v' })
+    assert.equal(memoryWrite.isError, false)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert.equal(toolsChanged.length, 0, 'memory_set must not send tools/list_changed')
+    assert.equal(promptsChanged.length, 0, 'prompt_save must not send prompts/list_changed')
+
+    // Macro REST save and delete change the tool catalog and publish on this token's bus.
+    const macroBody = {
+      macroName: 'r170_rest_macro',
+      title: 'R170 REST macro',
+      description: 'Macro created by R170 REST test.',
+      sequence: ['memory_set', 'memory_get'],
+      steps: [
+        { stepIndex: 1, toolName: 'memory_set', argsTemplate: { key: 'r170', value: 'v' } },
+        { stepIndex: 2, toolName: 'memory_get', argsTemplate: { key: 'r170' } },
+      ],
+    }
+    const saveMacro = await fetch(`${base}/api/pattern-analyzer/macros`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(macroBody),
+    })
+    const saveMacroText = await saveMacro.text()
+    assert.equal(saveMacro.status, 201, `macro save must succeed: ${saveMacroText}`)
+    const savedMacro = JSON.parse(saveMacroText) as { macro: { id: string } }
+    await waitFor(() => toolsChanged.length >= 1)
+    const firstNotification = toolsChanged[0]!
+    assert.equal(firstNotification.method, 'notifications/tools/list_changed')
+    const subscriptionIdKey = 'io.modelcontextprotocol/subscriptionId'
+    assert.ok(firstNotification.params?._meta?.[subscriptionIdKey] !== undefined, 'tools list_changed carries subscriptionId')
+    assert.equal(JSON.stringify(firstNotification).includes('r170_rest_macro'), false, 'notification carries no tool details')
+    const deleteMacro = await fetch(`${base}/api/pattern-analyzer/macros/${encodeURIComponent(savedMacro.macro.id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(deleteMacro.status, 200)
+    await waitFor(() => toolsChanged.length >= 2)
+
+    // MCP tool path: pattern_analyzer_promote_macro publishes after the write.
+    const beforeToolPromote = toolsChanged.length
+    const promoted = await callGated('pattern_analyzer_promote_macro', {
+      ...macroBody,
+      macroName: 'r170_tool_macro',
+    })
+    assert.equal(promoted.isError, false, promoted.text)
+    await waitFor(() => toolsChanged.length >= beforeToolPromote + 1)
+
+    // MCP bridge tools: toggle and remove publish; a bridge add in the store is not a tool call.
+    const bridge = await stores.bridge.add({
+      name: 'r170-bridge',
+      transport: 'streamable-http',
+      url: 'https://93.184.216.34/mcp',
+      exposeNativeTools: true,
+    })
+    const beforeToggle = toolsChanged.length
+    await callGated('mcp_bridge_toggle', { serverId: bridge.id, exposeNativeTools: false })
+    await waitFor(() => toolsChanged.length >= beforeToggle + 1)
+    const beforeRemove = toolsChanged.length
+    await callGated('mcp_bridge_remove', { serverId: bridge.id })
+    await waitFor(() => toolsChanged.length >= beforeRemove + 1)
+
+    // A listener without the filter gets nothing, even for the same token.
+    const noFlag = await openModern('r170-no-flag', token)
+    const noFlagTools: unknown[] = []
+    noFlag.client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
+      noFlagTools.push(notification)
+    })
+    const noFlagSub = await noFlag.client.listen({ resourceSubscriptions: ['agentenv://memory/r170-other'] })
+    assert.equal(noFlagSub.honoredFilter.toolsListChanged, undefined)
+    const other = await openModern('r170-other-listener', otherToken)
+    const otherTools: unknown[] = []
+    other.client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
+      otherTools.push(notification)
+    })
+    const otherSub = await other.client.listen({ toolsListChanged: true })
+    assert.equal(otherSub.honoredFilter.toolsListChanged, true)
+    const beforeThird = toolsChanged.length
+    const thirdSave = await fetch(`${base}/api/pattern-analyzer/macros`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...macroBody, macroName: 'r170_third_macro' }),
+    })
+    assert.equal(thirdSave.status, 201)
+    await waitFor(() => toolsChanged.length >= beforeThird + 1)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(noFlagTools.length, 0, 'listen without toolsListChanged must get no tools list_changed')
+    assert.equal(otherTools.length, 0, 'tools list_changed must not leak to another token')
+    assert.equal(promptsChanged.length, 0, 'fixed prompt list never sends prompts/list_changed')
+
+    // L6: the server does not advertise a completions capability.
+    const discoverHeaders = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'server/discover',
+    }
+    const discoverRes = await fetch(`${base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: discoverHeaders,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 170,
+        method: 'server/discover',
+        params: {
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientInfo': { name: 'r170-test', version: '1.0.0' },
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    })
+    assert.equal(discoverRes.status, 200)
+    const discover = await parseReply(discoverRes)
+    const discoverCaps = discover.result?.capabilities as Record<string, unknown>
+    assert.equal('completions' in discoverCaps, false, 'server/discover must not advertise completions')
+    assert.equal((discoverCaps.tools as { listChanged?: boolean } | undefined)?.listChanged, true)
+    const initRes = await fetch(`${base}/mcp?profile=full`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 171,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'r170-legacy', version: '1.0.0' } },
+      }),
+    })
+    assert.equal(initRes.status, 200)
+    const init = await parseReply(initRes)
+    const initCaps = init.result?.capabilities as Record<string, unknown>
+    assert.equal('completions' in initCaps, false, 'initialize must not advertise completions')
+    await noFlagSub.close()
+    await otherSub.close()
+    await subscription.close()
+  } finally {
+    for (const entry of clients) {
+      await entry.client.close().catch(() => undefined)
+    }
+    await stopBackground().catch(() => undefined)
+    httpServer.closeAllConnections?.()
+    await new Promise<void>((done) => httpServer.close(() => done()))
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+
+  // Legacy session: a successful macro write sends notifications/tools/list_changed
+  // through sendToolListChanged(); prompt_save sends no prompts/list_changed.
+  const legacyRoot = join('/tmp', `r170-legacy-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const legacyHome = join(legacyRoot, 'home')
+  const legacyWorkspace = join(legacyRoot, 'workspace')
+  await mkdir(legacyWorkspace, { recursive: true })
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const legacyStores = await createUnifiedStores(testConfig(legacyHome, legacyWorkspace))
+  const { server } = buildMcpServerInstance(legacyStores, {
+    sessionId: 'r170-legacy',
+    agent: 'r170-test',
+    profile: 'full',
+    enforcePolicyGates: false,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'r170-legacy-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+  try {
+    const legacyTools: unknown[] = []
+    const legacyPrompts: unknown[] = []
+    client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
+      legacyTools.push(notification)
+    })
+    client.setNotificationHandler('notifications/prompts/list_changed', (notification: any) => {
+      legacyPrompts.push(notification)
+    })
+    const write = await callClient(client, 'memory_set', { key: 'r170-legacy-note', value: 'v' })
+    assert.equal(write.isError, false, write.text)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(legacyTools.length, 0, 'memory_set must not send tools/list_changed on legacy')
+    const prompt = await callClient(client, 'prompt_save', {
+      slug: 'r170-legacy-template',
+      title: 'R170 legacy template',
+      template: 'Hi {{name}}',
+    })
+    assert.equal(prompt.isError, false, prompt.text)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(legacyPrompts.length, 0, 'fixed prompt list sends no prompts/list_changed')
+    const promote = await callClient(client, 'pattern_analyzer_promote_macro', {
+      macroName: 'r170_legacy_macro',
+      title: 'R170 legacy macro',
+      description: 'Macro created by R170 legacy test.',
+      sequence: ['memory_set', 'memory_get'],
+      steps: [
+        { stepIndex: 1, toolName: 'memory_set', argsTemplate: { key: 'r170', value: 'v' } },
+        { stepIndex: 2, toolName: 'memory_get', argsTemplate: { key: 'r170' } },
+      ],
+    })
+    assert.equal(promote.isError, false, promote.text)
+    await waitFor(() => legacyTools.length >= 1)
+    assert.equal((legacyTools[0] as { method?: string }).method, 'notifications/tools/list_changed')
+  } finally {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
+    await rm(legacyRoot, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 
