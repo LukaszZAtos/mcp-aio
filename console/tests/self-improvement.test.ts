@@ -5583,6 +5583,12 @@ async function runTests(): Promise<void> {
         }
         const provBody = (await provRes.json()) as { provider: { id: string } }
 
+        await stores.skills.save({
+          name: 'workspace-audit-protocol',
+          description: 'Workflow sub-agent test procedure',
+          instructions: 'Report the requested audit status.',
+          overwrite: true,
+        })
         // 2. Test Workflow REST persistence (skillSlug, maxSteps, waitForCompletion) + in-place edit + execution
         const wfSaveRes = await fetch(`${base}/api/workflows`, {
           method: 'POST',
