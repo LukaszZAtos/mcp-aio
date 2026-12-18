@@ -2184,7 +2184,14 @@ function parseQuery(query: string): {
   recurringSchedule: boolean
   targetsFailedTests: boolean
 } {
-  const rawNormalized = normalizeText(query)
+  // A file name or search needle is an argument, not a competing domain
+  // (e.g. "edit billing.py" does not request the billing tools).
+  const command = query.trim().replace(/^(?:please|proszę)\s+/iu, '')
+  const editPath = /^(?:edit|modify|patch|edytuj|zmień)\s+(?:(?:the\s+)?file\s+|plik\s+)?[`"']?[\w./-]+\.[a-z0-9]{1,10}(?=[`"'\s]|$)/iu
+  const grepText = /^(?:(?:find|search for) files (?:mentioning|containing)|(?:znajdź|wyszukaj) pliki zawierające)\s+\S/iu
+  const rawNormalized = editPath.test(command) ? 'edit workspace file'
+    : grepText.test(command) ? 'grep text in workspace files'
+    : normalizeText(query)
   const normalized = applyPhraseAliases(rawNormalized)
   const terms: QueryTerm[] = []
   const expanded = new Set<string>()

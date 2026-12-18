@@ -11,6 +11,7 @@
  *
  * Run from `console/`:
  *   npx tsx scripts/agent-ux-bench.mts
+ *   npx tsx scripts/agent-ux-bench.mts --catalog-only
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -169,6 +170,37 @@ async function main(): Promise<void> {
     if (!mintBody.token) throw new Error(`token mint failed: ${mintBody.error ?? minted.status}`)
     const token = mintBody.token
 
+    if (process.argv.includes('--catalog-only')) {
+      // Keep the first request separate. No calls to the production service.
+      const timings: number[] = []
+      let reference = ''
+      let count = 0
+      for (let i = 0; i <= 30; i++) {
+        const start = performance.now()
+        const response = await fetch(`${base}/api/tools/catalog`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(30_000),
+        })
+        if (!response.ok) throw new Error(`catalog sample ${i} returned HTTP ${response.status}`)
+        const { tools } = await response.json() as { tools: { name: string }[] }
+        timings.push(performance.now() - start)
+        const names = tools.map(tool => tool.name).sort()
+        if (!names.length || names.some(name => !name) || new Set(names).size !== names.length) {
+          throw new Error(`invalid catalog in sample ${i}`)
+        }
+        count = names.length
+        if (!i) reference = JSON.stringify(names)
+        if (reference !== JSON.stringify(names)) throw new Error(`catalog changed in sample ${i}`)
+      }
+      const warm = timings.slice(1).sort((a, b) => a - b)
+      const percentile = (fraction: number) => round(warm[Math.ceil(fraction * warm.length) - 1]!, 1)
+      console.log(JSON.stringify({
+        count, coldMs: round(timings[0]!, 1), warmSamples: warm.length,
+        p50Ms: percentile(0.5), p95Ms: percentile(0.95), maxMs: percentile(1),
+      }))
+      return
+    }
+
     const rpc = async (
       profile: string,
       method: string,
@@ -285,11 +317,16 @@ async function main(): Promise<void> {
           .join('\n')
         const parsed = JSON.parse(text) as {
           total?: number
-          returned?: number
-          matches?: Array<{ tool?: string }>
+          count?: number
+          matches?: Array<{ name?: string; tool?: string }>
         }
-        const names = (parsed.matches ?? []).map((match) => String(match.tool ?? ''))
-        total = parsed.total ?? names.length
+        if (result.isError || !Array.isArray(parsed.matches)) throw new Error('Invalid tool_search response')
+        const names = parsed.matches.map(match => {
+          const name = match.name ?? match.tool
+          if (typeof name !== 'string' || !name.trim()) throw new Error('Missing tool_search match name')
+          return name
+        })
+        total = parsed.total ?? parsed.count ?? names.length
         matched = names.length
         topTools = names.slice(0, 5)
         const index = names.findIndex((name) => entry.expected.includes(name))
@@ -311,6 +348,9 @@ async function main(): Promise<void> {
         ...(error ? { error } : {}),
       })
     }
+
+    const failed = results.filter(row => row.error)
+    if (failed.length) throw new Error(`Invalid benchmark: ${failed.length} failed queries, first ${failed[0]?.id}: ${failed[0]?.error}`)
 
     const summarize = (rows: QueryResult[]) => ({
       queries: rows.length,

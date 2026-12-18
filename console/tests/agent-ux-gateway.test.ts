@@ -258,6 +258,17 @@ async function main(): Promise<void> {
     )
 
     // 3. Compact hits carry only name, description and whenToUse; tool_describe adds the schema and example call.
+    for (const [query, expected] of [
+      ['modify billing.py to correct a typo', 'fs_edit'],
+      ['edytuj plik src/metrics.ts', 'fs_edit'],
+      ['find files containing deployment settings', 'fs_grep'],
+      ['znajdź pliki zawierające nazwę modelu', 'fs_grep'],
+    ]) {
+      const lookup = await call('tool_search', { query, limit: 3 })
+      const hits = (lookup.json as unknown as SearchPayload).matches ?? []
+      assert.ok(hits.some(hit => hit.name === expected), JSON.stringify({ query, hits }))
+    }
+
     const search = await call('tool_search', {
       query: 'zapisz notatkę do pamięci o konwencji commitów',
       limit: 5,
