@@ -176,6 +176,18 @@ The archive is one JSON file:
   records keep only prefixes and hashes, and raw token strings in any file are
   replaced with `sha256:<hash>`. `secrets.json` and `secrets.json.key` are
   excluded by default.
+- **Webhook signing secrets (R183, L4):** without `--with-secrets`,
+  `$AGENT_ENV_HOME/events/webhooks.json` stays in the archive, but every top-level secret field
+  of each subscription is removed: `secretDigest` (the raw hex HMAC key that
+  signs deliveries), `secret`, `secretHash`, `secretPrefix`, `token`,
+  `password`, `key` and other `secret*`/`*Digest` fields. The subscription
+  settings stay: `id`, `ownerId`, `operator`, `name`, `url`, `arguments`,
+  `cursor`, `createdAt`, `expiresAt` and the last delivery fields. The export
+  result adds a warning with the removed field count. With `--with-secrets`
+  `$AGENT_ENV_HOME/events/webhooks.json` is exported as is (the secret digest is kept).
+  `$AGENT_ENV_HOME/events/events.json`, `$AGENT_ENV_HOME/events/events.jsonl` and
+  `$AGENT_ENV_HOME/events/webhook-deliveries.json` contain no signing secrets and are exported
+  unchanged.
 - **`excludedDirs` (R161):** every export result, `state verify` and archive
   JSON name the directories that are not in the archive: `.git`, `.import-*`,
   `.locks`, `.quarantine`, `apps`, `artifacts`, `browser`, `databases`,
@@ -199,7 +211,14 @@ The archive is one JSON file:
   `state-backup-2026-12-16T10-05-00-000Z/`), then replaces the state and runs
   migration. Existing secrets files are kept when the archive was exported
   without `--with-secrets`. `events/` history files are replaced with the
-  archive like every other state file. **Backup manifest (R165):** the copy is
+  archive like every other state file. A `$AGENT_ENV_HOME/events/webhooks.json` from a
+  no-secrets archive has subscriptions without `secretDigest`: after import
+  `events/subscriptions` lists them with status `needs_secret`, they do not
+  send deliveries and `events/replay` refuses them until you create a new
+  subscription with `events/subscribe` (which returns a new `whsec_` secret)
+  and remove the old one with `events/unsubscribe`. Import an archive made
+  with `--with-secrets`, or restore a local backup, to keep the old signing
+  keys. **Backup manifest (R165):** the copy is
   written to `state-backup-<time>.tmp-*`, checked against
   `backup-manifest.json` (relative paths, sizes, SHA-256, schema versions,
   `createdAt`, `source` and a manifest checksum) and only then renamed to

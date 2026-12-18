@@ -208,6 +208,49 @@ function redactRawTokens(text: string): string {
   return text.replace(/aenv_[A-Za-z0-9_-]{24,}/g, (match) => `sha256:${sha256Hex(match)}`)
 }
 
+/** R183 L4: top-level subscription fields that can hold a webhook signing secret. */
+function isWebhookSecretField(key: string): boolean {
+  return /secret|digest|password|passwd|token|api[_-]?key|private[_-]?key|^key$/i.test(key)
+}
+
+/**
+ * R183 L4: `events/webhooks.json` carries `secretDigest`, the raw hex HMAC key
+ * that signs webhook deliveries. Without `--with-secrets` the archive keeps the
+ * subscription settings (id, ownerId, name, url, arguments, cursor, dates) but
+ * removes every secret field, so the digest never leaves the home.
+ */
+function sanitizeWebhooksContent(content: string): { content: string; removed: number } {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(content)
+  } catch {
+    let removed = 0
+    const cleaned = content.replace(/"((?:[^"\\]|\\.)*)"(\s*:\s*)"((?:[^"\\]|\\.)*)"/g, (match, key: string, separator: string) => {
+      if (!isWebhookSecretField(key)) return match
+      removed += 1
+      return `"${key}"${separator}""`
+    })
+    return { content: cleaned, removed }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { content, removed: 0 }
+  const document = parsed as Record<string, unknown>
+  if (!Array.isArray(document.subscriptions)) return { content, removed: 0 }
+  let removed = 0
+  const subscriptions = document.subscriptions.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+    const record = { ...(item as Record<string, unknown>) }
+    for (const key of Object.keys(record)) {
+      if (isWebhookSecretField(key)) {
+        delete record[key]
+        removed += 1
+      }
+    }
+    return record
+  })
+  if (removed === 0) return { content, removed: 0 }
+  return { content: `${JSON.stringify({ ...document, subscriptions }, null, 2)}\n`, removed }
+}
+
 function sanitizeTokensContent(content: string): {
   content: string
   tokens: Array<{ id: string; label: string; prefix: string; sha256: string }>
@@ -478,6 +521,7 @@ export async function exportState(
   const payload: { files: Record<string, StateArchiveFile> } = { files: {} }
   const allExcluded: string[] = []
   const tokenMap = new Map<string, { id: string; label: string; prefix: string; sha256: string }>()
+  let redactedWebhookSecrets = 0
   for (const rel of files.sort()) {
     const full = join(target, rel)
     let content: string
@@ -490,10 +534,19 @@ export async function exportState(
       const sanitized = sanitizeTokensContent(content)
       content = sanitized.content
       for (const token of sanitized.tokens) tokenMap.set(`${token.id}:${token.sha256}`, token)
+    } else if (!withSecrets && rel === 'events/webhooks.json') {
+      const sanitized = sanitizeWebhooksContent(content)
+      content = redactRawTokens(sanitized.content)
+      redactedWebhookSecrets += sanitized.removed
     } else {
       content = redactRawTokens(content)
     }
     payload.files[rel] = { content, sha256: sha256Hex(content) }
+  }
+  if (redactedWebhookSecrets > 0) {
+    warnings.push(
+      `events/webhooks.json: removed ${redactedWebhookSecrets} secret field(s) from the archive; subscriptions keep their settings but have no signing secret until you create a new one with events/subscribe.`,
+    )
   }
   const excludedEntries = (await readdir(target, { withFileTypes: true }).catch(() => []))
     .filter((entry) => entry.isFile() && !withSecrets && isSecretFile(entry.name))

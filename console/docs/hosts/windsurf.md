@@ -47,7 +47,7 @@ reads. A remote HTTP server uses `serverUrl` (or `url`) and `headers`.
    Config** / **Open MCP config file**) and add the entry above under
    `mcpServers`.
 4. Save the file and press the **refresh** button in the MCP panel.
-5. Open the `mcp-aio` server; it should expose three tools.
+5. Open the `mcp-aio` server; it should expose five tools.
 
 Keep `${env:AENV_TOKEN}` in the header. If the variable is unset, Windsurf
 substitutes an empty string and the server answers 401.

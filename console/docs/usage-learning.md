@@ -40,7 +40,8 @@ query-class picks/rejects and pinned list come from the caller space. Each space
 pins at most 5 entries. `AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` caps the number of
 spaces (default 32); adding a new space evicts the least recently used one. Each
 space keeps the same 30-day TTL and 256 KB byte cap as the global file. The
-gateway `tools/list` (4 meta-tools) and the prompt prefix are unchanged; only
+gateway `tools/list` (five tools: four meta-tools plus `submit_feedback`, 2,443
+measured tokens) and the prompt prefix are unchanged; only
 `tool_search` ranking and `_meta.next_likely` use the caller state. Callers
 without a token (for example local stdio) use the global state.
 
@@ -65,7 +66,8 @@ On the `gateway` profile, up to 5 pinned entries with the highest decayed usage
 (`AGENT_ENV_USAGE_PIN_LIMIT`). A pinned tool that is a strong match (its score is
 at least 70% of the best score) moves to the front of `tool_search` results in
 usage order. Weak keyword overlap never displaces a clearly better tool. The
-`tools/list` of the gateway profile stays unchanged: 4 meta-tools.
+`tools/list` of the gateway profile stays unchanged: five tools (four
+meta-tools plus `submit_feedback`, 2,443 measured tokens).
 
 ## Next-step hints from tool pairs (R63)
 

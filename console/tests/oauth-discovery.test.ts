@@ -162,6 +162,34 @@ async function rpcToolsList(base: string, token: string, extraHeaders: Record<st
   return { status: res.status, headers: res.headers, payload, text }
 }
 
+async function rpcDiscover(base: string, token: string) {
+  const res = await fetch(`${base}/mcp?profile=gateway`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'MCP-Protocol-Version': MODERN,
+      'Mcp-Method': 'server/discover',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'server/discover',
+      params: {
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': MODERN,
+          'io.modelcontextprotocol/clientInfo': { name: 'oauth-flow-test', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  })
+  const text = await res.text()
+  const payload = payloadOf(res.headers.get('content-type') ?? '', text)
+  return { status: res.status, payload, text }
+}
+
 async function rpcMemorySet(base: string, token: string, key: string) {
   const res = await fetch(`${base}/mcp?profile=gateway`, {
     method: 'POST',
@@ -3510,6 +3538,17 @@ async function runClientCredentialsSuite(): Promise<void> {
     assert.equal(offMeta.revocation_endpoint, `${base}/oauth/revoke`)
     assert.deepEqual(offMeta.grant_types_supported, ['authorization_code'])
     assert.deepEqual(offMeta.token_endpoint_auth_methods_supported, ['none'])
+    assert.equal(
+      'token_endpoint_auth_signing_alg_values_supported' in offMeta,
+      false,
+      'R185: no signing algorithm list while the grant is off',
+    )
+    const offCard = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
+    assert.equal(
+      'io.modelcontextprotocol/oauth-client-credentials' in offCard.remotes[0].extensionsInfo,
+      false,
+      'R185: server card must not advertise client_credentials while the grant is off',
+    )
     await expectError(
       ccReq(base, { grant_type: 'client_credentials', resource: `${base}/mcp` }, { basic: { id: 'svc_basic', secret: secretBasic } }),
       400,
@@ -3526,6 +3565,11 @@ async function runClientCredentialsSuite(): Promise<void> {
       'client_secret_post',
       'private_key_jwt',
     ])
+    assert.deepEqual(
+      onMeta.token_endpoint_auth_signing_alg_values_supported,
+      ['ES256', 'RS256'],
+      'R185: metadata must list exactly the private_key_jwt signing algorithms',
+    )
 
     // (3) client_secret_basic success: scoped token, TTL, no refresh token, usable on /mcp.
     const basicToken = await ccReq(
@@ -3542,6 +3586,20 @@ async function runClientCredentialsSuite(): Promise<void> {
     assert.ok(Number(basicToken.json.expires_in) > 0 && Number(basicToken.json.expires_in) <= 3_600)
     const basicAccess = String(basicToken.json.access_token)
     assert.equal((await rpcToolsList(base, basicAccess)).status, 200, 'client_credentials token must open /mcp')
+
+    // R185: while the grant is on, server/discover and the Server Card advertise
+    // the oauth-client-credentials extension with an empty capability object.
+    const enabledDiscover = await rpcDiscover(base, basicAccess)
+    assert.equal(enabledDiscover.status, 200, 'server/discover must answer for a client_credentials token')
+    const enabledExtensions = enabledDiscover.payload.result?.capabilities?.extensions as Record<string, any>
+    assert.deepEqual(enabledExtensions?.['io.modelcontextprotocol/oauth-client-credentials'], {})
+    const enabledCard = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
+    assert.deepEqual(
+      enabledCard.remotes[0].extensionsInfo,
+      enabledExtensions,
+      'R185: enabled Server Card extensionsInfo must equal server/discover',
+    )
+    assert.deepEqual(enabledCard.remotes[0].extensionsInfo['io.modelcontextprotocol/oauth-client-credentials'], {})
 
     const adminSession = await claimOn(base, 'cc-flow-passcode')
     const accessList = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
@@ -3958,6 +4016,32 @@ async function runClientCredentialsSuite(): Promise<void> {
     for (const secret of [...allSecrets, ...allAssertions, ...allIssuedTokens]) {
       assert.ok(!traceText.includes(secret), 'audit traces must not contain secrets, assertions or tokens')
     }
+
+    // (9b) R185: flag off again removes the algorithm list and the extension from
+    // metadata, server/discover and the Server Card (same running app).
+    delete process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED
+    const offAgainMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal('token_endpoint_auth_signing_alg_values_supported' in offAgainMeta, false)
+    assert.deepEqual(offAgainMeta.grant_types_supported, ['authorization_code'])
+    assert.deepEqual(offAgainMeta.token_endpoint_auth_methods_supported, ['none'])
+    const offAgainDiscover = await rpcDiscover(base, basicAccess)
+    assert.equal(offAgainDiscover.status, 200)
+    const offAgainExtensions = offAgainDiscover.payload.result?.capabilities?.extensions as Record<string, any>
+    assert.equal(
+      'io.modelcontextprotocol/oauth-client-credentials' in offAgainExtensions,
+      false,
+      'R185: server/discover must not advertise the extension while the grant is off',
+    )
+    const offAgainCard = (await (await fetch(`${base}/server-card`)).json()) as Record<string, any>
+    assert.equal(
+      'io.modelcontextprotocol/oauth-client-credentials' in offAgainCard.remotes[0].extensionsInfo,
+      false,
+      'R185: disabled Server Card must not advertise the extension',
+    )
+    assert.deepEqual(offAgainCard.remotes[0].extensionsInfo, offAgainExtensions)
+    // The replica step below starts fresh processes with this env, so turn the
+    // grant back on for them.
+    process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED = '1'
 
     await stopBackground()
     server.closeAllConnections?.()

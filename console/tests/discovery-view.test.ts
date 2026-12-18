@@ -64,6 +64,7 @@ function fullResponse(overrides: Record<string, unknown> = {}): Record<string, a
                   delivery: ['poll', 'stream'],
                   methods: ['events/list', 'events/poll', 'events/stream'],
                 },
+                'io.modelcontextprotocol/oauth-client-credentials': {},
               },
             },
           ],
@@ -137,8 +138,13 @@ assert.deepEqual(
     'io.modelcontextprotocol/tasks',
     'io.modelcontextprotocol/skills',
     'io.modelcontextprotocol/events',
+    'io.modelcontextprotocol/oauth-client-credentials',
   ],
 )
+// R185: an extension with no delivery/methods still parses as empty lists.
+const oauthExtension = full.extensions.find((extension) => extension.id.endsWith('/oauth-client-credentials'))
+assert.deepEqual(oauthExtension?.delivery, [])
+assert.deepEqual(oauthExtension?.methods, [])
 const eventsExtension = full.extensions.find((extension) => extension.id.endsWith('/events'))
 assert.deepEqual(eventsExtension?.delivery, ['poll', 'stream'])
 assert.deepEqual(eventsExtension?.methods, ['events/list', 'events/poll', 'events/stream'])

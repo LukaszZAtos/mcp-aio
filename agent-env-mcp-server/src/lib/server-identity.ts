@@ -76,13 +76,26 @@ export const MCP_PROTOCOL_ERAS = {
 export const TASKS_EXTENSION_ID = 'io.modelcontextprotocol/tasks'
 export const SKILLS_EXTENSION_ID = 'io.modelcontextprotocol/skills'
 export const EVENTS_EXTENSION_ID = 'io.modelcontextprotocol/events'
+export const OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID = 'io.modelcontextprotocol/oauth-client-credentials'
 
 /**
  * Extensions the live server advertises in `server/discover` and the card
  * describes in `remotes[].extensionsInfo`. Tasks, Skills and Events (R89)
- * are live now.
+ * are live now; OAuth Client Credentials (R185) is advertised only while the
+ * `client_credentials` grant is enabled.
  */
-export const DECLARED_EXTENSIONS = [TASKS_EXTENSION_ID, SKILLS_EXTENSION_ID, EVENTS_EXTENSION_ID] as const
+export const DECLARED_EXTENSIONS = [
+  TASKS_EXTENSION_ID,
+  SKILLS_EXTENSION_ID,
+  EVENTS_EXTENSION_ID,
+  OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID,
+] as const
+
+/** R185: same truth table as envFlag(AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED, false). */
+export function oauthClientCredentialsEnabled(): boolean {
+  const raw = (process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED ?? '').trim().toLowerCase()
+  return ['1', 'true', 'on', 'yes'].includes(raw)
+}
 
 export function webhookDeliveryEnabled(): boolean {
   return process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED === '1'
@@ -103,7 +116,9 @@ export const EVENTS_CAPABILITY = eventsCapability()
 
 export function declaredExtensionsInfo(): Record<string, Record<string, unknown>> {
   return Object.fromEntries(
-    DECLARED_EXTENSIONS.map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
+    DECLARED_EXTENSIONS.filter(
+      (id) => id !== OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID || oauthClientCredentialsEnabled(),
+    ).map((id) => [id, id === EVENTS_EXTENSION_ID ? eventsCapability() : {}]),
   )
 }
 

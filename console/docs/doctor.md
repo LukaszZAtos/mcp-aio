@@ -149,7 +149,7 @@ ok   state files: 2 valid (tokens.json, apps.json)
 warn port: 3000 is already in use (the server may already be running)
 ok   token: "doctor-test" active (role=agent, scopes=mcp:call)
 ok   mcp endpoint: http://127.0.0.1:3000/mcp reachable (HTTP 200, 14 ms)
-ok   tools/list: 3 tools in 14 ms
+ok   tools/list: 5 tools in 14 ms
 ok   timing: doctor finished in 24 ms
 Next: add the server to your host with "npx agent-env-mcp-server config <host>".
 ```
@@ -221,8 +221,9 @@ The server name is `agent-env`; the command is `node` with the absolute path to 
 built entry point (`agent-env-mcp-server/dist/index.js` in a checkout, or
 `dist-server/stdio.mjs` in the console container, which bundles the same CLI),
 and the environment sets `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` to the
-resolved paths. Every host starts with `--profile gateway` (4 meta-tools, the
-lowest token cost); the snippet carries a `_comment` that explains how to widen
+resolved paths. Every host starts with `--profile gateway` (five tools: four
+meta-tools plus `submit_feedback`, 2,443 measured tokens, the lowest token
+cost); the snippet carries a `_comment` that explains how to widen
 to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work or
 `--profile full` when a task needs them. Stdout is pure JSON; the
 render time is printed to stderr.

@@ -70,7 +70,7 @@ current build.
 3. Save the config as `.mcp.json` (Option A) or `.vscode/mcp.json` (Option B).
 4. Trust the workspace if VS Code asks, then start/reload the MCP server from
    the MCP view or **MCP: List Servers**.
-5. Check the tool list: the gateway profile has three tools.
+5. Check the tool list: the gateway profile has five tools.
 
 Source: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> and
 <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>
