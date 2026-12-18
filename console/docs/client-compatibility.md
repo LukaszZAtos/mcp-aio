@@ -62,6 +62,49 @@ create a second resource. Every tool in `tools/list` now carries a
 `Retry safety:` field (`safe_read_only`, `safe_idempotent`, `never_retry`).
 The full client-visible table is in [failure-recovery.md](failure-recovery.md).
 
+## Client-side MCP features (R159, L7)
+
+The server now uses the client side of the 2025/2026 protocol where it helps,
+without changing `tools/list` (378 tools in 52 groups) or adding a dependency.
+
+- **Client roots (`roots/list`)** - on a 2025-era session the server asks once
+  after `initialize` and refreshes on `notifications/roots/list_changed`. Only
+  absolute `file://` directories that exist are kept (maximum 20, de-duplicated);
+  other entries are ignored. Client roots are an **additional** allowlist next
+  to `AGENT_ENV_WORKSPACE_DIR`, never a replacement: workspace tools try the
+  configured workspace first and then the client roots, while `sandbox` stays
+  sandbox-only. A client without the `roots` capability, a failed `roots/list`
+  or an empty list falls back to the configured workspace. The cache is per
+  MCP session and is removed when the legacy session closes. The 2026-07-28 era
+  has no server-to-client `roots/list`; there the configured workspace is used.
+- **Resource subscriptions (`resources/subscribe` / `resources/unsubscribe`)** -
+  the server advertises `resources.subscribe: true` and `resources.listChanged: true`.
+  Legacy sessions keep a per-session set of subscribed URIs and receive
+  `notifications/resources/updated` after a successful write tool only for
+  those URIs. Modern sessions use the SDK `subscriptions/listen` stream on a
+  shared in-memory event bus keyed by caller token; a tool call in one POST
+  notifies a listener opened by another GET with the same token, and no other
+  token or session. The notification carries only the URI, never resource
+  content. Stable resources (`agentenv://setup`, `agentenv://manual`,
+  `agentenv://playbooks*`, `agentenv://profiles`, `ui://*`) are rejected with
+  `-32602`; subscribe to changing resources such as `agentenv://tasks`,
+  `agentenv://memory/<key>`, `agentenv://skills/<slug>`, goals, handovers,
+  prompts, workflows, RAG collections, orchestrator projects, governance
+  policies, resume and artifacts.
+- **Sampling (`sampling/createMessage`)** - off by default; set
+  `AGENT_ENV_SAMPLING_ENABLED=1` to allow `ai_complete` to fall back to the
+  client model when no AI provider is configured. The client shows its own
+  consent prompt. The request carries no `tools`, so it cannot loop back into
+  server tools; prompt and system text are redacted first (`sk-...`, tokens,
+  bearer values and other secret patterns become `[REDACTED]`), output is
+  redacted too, and size/time are capped (24k prompt, 4k system, 1024 max
+  tokens, 30 s timeout, one request). A client without the `sampling`
+  capability, a declined request, a timeout or the disabled flag keeps the
+  existing provider error. On 2026-07-28 the server returns an `input_required`
+  result with an embedded `sampling/createMessage` and reads the retry's
+  `inputResponses`; on the 2025 era it calls the push API. Sampling is a client
+  capability, so the server advertises no sampling capability of its own.
+
 ## Run it yourself
 
 ```sh

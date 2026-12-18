@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 282 |
-| Source lines scanned | 155522 |
+| Source files scanned | 285 |
+| Source lines scanned | 156135 |
 | `server.registerTool(` registrations | 262 |
 | `fetch(` call sites | 77 |
 | `shell: false` occurrences | 12 |
@@ -68,7 +68,7 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:431` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:388` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:57,65,72` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |

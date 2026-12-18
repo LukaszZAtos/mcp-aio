@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import type { Client } from '@modelcontextprotocol/client'
-import { createMcpHandler, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
+import { createMcpHandler, InMemoryServerEventBus, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 
@@ -100,6 +100,7 @@ import { localizeServerErrorPayload, localizeServerText } from './src/server/err
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
+import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
@@ -258,6 +259,10 @@ interface LegacyMcpSession {
   estimatedSchemaTokens: number
   transport: WebStandardStreamableHTTPServerTransport
   server: { close: () => Promise<void>; connect: (transport: WebStandardStreamableHTTPServerTransport) => Promise<void> }
+  /** R159: URIs this session subscribed to with resources/subscribe. */
+  subscribedResourceUris: Set<string>
+  /** R159: send notifications/resources/updated to this session only. */
+  sendResourceUpdated: (uri: string) => Promise<void>
   ensureTools?: () => number
   eventView: ReturnType<LegacyEventBuffer['view']>
   createdAt: number
@@ -536,6 +541,26 @@ export async function createMcpAioApp(
   }
   const legacyEventBuffer = new LegacyEventBuffer(legacyLimits)
   const legacySessions = new Map<string, LegacyMcpSession>()
+  // R159: client roots per legacy session; removed when the session closes.
+  const clientRootsRegistry = new ClientRootsRegistry()
+  // R159: modern subscriptions/listen streams listen on a bus shared by all
+  // requests with the same caller token, so a tool call in one POST notifies
+  // a listener opened by another GET. Bounded so tokens cannot grow memory.
+  const modernBuses = new Map<string, InMemoryServerEventBus>()
+  const modernBusFor = (ownerKey: string): InMemoryServerEventBus => {
+    let bus = modernBuses.get(ownerKey)
+    if (!bus) {
+      bus = new InMemoryServerEventBus((error) => {
+        console.warn(`[mcp] resource event error: ${describeError(error)}`)
+      })
+      modernBuses.set(ownerKey, bus)
+      if (modernBuses.size > 200) {
+        const oldest = modernBuses.keys().next().value
+        if (oldest !== undefined) modernBuses.delete(oldest)
+      }
+    }
+    return bus
+  }
   const legacyInFlight = new Map<string, LegacyInFlightEntry>()
   const legacyInFlightKey = (sessionId: string, requestId: unknown): string =>
     `${sessionId}\u0000${typeof requestId}:${String(requestId)}`
@@ -555,6 +580,7 @@ export async function createMcpAioApp(
       }
     }
     legacyEventBuffer.removeSession(sessionId)
+    clientRootsRegistry.delete(sessionId)
     Promise.resolve(session.transport.close()).catch(() => undefined)
     Promise.resolve(session.server.close()).catch(() => undefined)
   }
@@ -2011,6 +2037,18 @@ export async function createMcpAioApp(
         callerId: resilienceCallerId,
         tokenId: caller.tokenId ?? null,
         agentId: caller.agentId ?? null,
+        resourceSubscriptionMode: (requestIsModern ? 'modern' : 'legacy') as 'legacy' | 'modern',
+        onResourceUpdated: (uri: string) => {
+          if (requestIsModern) {
+            modernBusFor(ownerKey).publish({ kind: 'resource_updated', uri })
+            return
+          }
+          if (presentedLegacySession?.subscribedResourceUris.has(uri)) {
+            return presentedLegacySession.sendResourceUpdated(uri)
+          }
+          return undefined
+        },
+        subscribedResourceUris: presentedLegacySession?.subscribedResourceUris,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
       })
@@ -2049,6 +2087,11 @@ export async function createMcpAioApp(
             current.rateLimitRetryAfterSec = Math.max(current.rateLimitRetryAfterSec ?? 0, info.retryAfterSeconds)
           },
           skipToolsDigest,
+          clientRootsRegistry,
+          resourceSubscriptionMode: requestIsModern ? 'modern' : 'legacy',
+          onResourceUpdated: (uri) => {
+            modernBusFor(ownerKey).publish({ kind: 'resource_updated', uri })
+          },
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
           onlyTool: requestMethod === 'tools/call' && typeof toolCallName === 'string' ? toolCallName : null,
@@ -2085,6 +2128,7 @@ export async function createMcpAioApp(
         : createMcpHandler(buildServer, {
             legacy: 'stateless',
             responseMode: 'auto',
+            bus: modernBusFor(ownerKey),
             onerror: (error) => {
               console.warn(`[mcp] handler error: ${describeError(error)}`)
             },
@@ -2249,6 +2293,11 @@ export async function createMcpAioApp(
           estimatedSchemaTokens: registeredToolsCount * ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
           transport,
           server: server as unknown as LegacyMcpSession['server'],
+          subscribedResourceUris: new Set<string>(),
+          sendResourceUpdated: async (uri: string) => {
+            const raw = (server as unknown as { server?: { sendResourceUpdated?: (params: { uri: string }) => Promise<void> } }).server
+            if (raw?.sendResourceUpdated) await raw.sendResourceUpdated({ uri })
+          },
           ...(ensureLegacyTools ? { ensureTools: ensureLegacyTools } : {}),
           eventView,
           createdAt: Date.now(),

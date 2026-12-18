@@ -88,6 +88,31 @@ and `agent-env-mcp-server/scripts/state-cli.test.mjs` in the existing suites;
 docs updated in `console/docs/state.md` and `console/docs/operator-runbook.md`;
 proof in `console/docs/proof/r157-lock-heartbeat-import-events.md`. Version
 stays 0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+### Client sampling, roots and resource subscriptions (R159, L7)
+
+The server now handles the client side of MCP without changing `tools/list`
+(378 tools in 52 groups) or adding a dependency. `console/agent-env-mcp-server/src/lib/client-roots.ts`
+stores per-session client roots from `roots/list` (2025-era sessions ask after
+`initialize` and on `notifications/roots/list_changed`; only existing absolute
+`file://` directories, max 20); `tools/workspace.ts` tries `AGENT_ENV_WORKSPACE_DIR`
+first and then client roots, with the configured workspace as fallback.
+`lib/resource-subscriptions.ts` maps successful write tools to dynamic resource
+URIs; `resources.ts`/`runtime.ts` advertise `resources.subscribe: true` and
+answer legacy `resources/subscribe`/`resources/unsubscribe` with
+`notifications/resources/updated` per session, while `console/server.ts` shares
+an `InMemoryServerEventBus` per caller token for modern `subscriptions/listen`;
+stable `agentenv://setup`, `manual`, `playbooks*`, `profiles` and `ui://*` are
+rejected with `-32602` and notifications carry only the URI. `lib/client-sampling.ts`
+adds opt-in `ai_complete` fallback to `sampling/createMessage` only with
+`AGENT_ENV_SAMPLING_ENABLED=1`: client consent, no tools (no loop), redacted
+prompt/system/output, 24k/4k/1024 caps and a 30 s timeout; legacy uses the push
+API and 2026-07-28 returns `input_required` with an embedded sampling request;
+without the capability or with the flag off the existing provider error stays.
+Tests extend `console/tests/capability-gaps.test.ts`; docs updated in
+`console/docs/client-compatibility.md`, `console/README.md` and
+`console/docs/operator-runbook.md` section 50; proof in
+`console/docs/proof/r159-sampling-roots-subscriptions.md`. Version stays
+0.1.72.
 
 ### Standalone package setup recipe and resource (R156)
 

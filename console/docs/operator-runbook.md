@@ -3759,3 +3759,41 @@ przyjęcia, odrzucenia, timeoutu i braku wsparcia klienta; proof:
 `console/docs/proof/r158-elicitation-complete.md`.
 Wersja 0.1.72, 378 narzędzi w 52 grupach, bez publikacji, tagu, force push,
 zmian `nightly` i strony.
+
+## 50. Sampling, roots i subskrypcje zasobów klienta (R159, luka L7)
+
+- **Roots:** legacy session pyta klienta o `roots/list` po `initialize` i po
+  `notifications/roots/list_changed`. Przyjmuje tylko istniejące katalogi
+  `file://` (maks. 20, bez duplikatów). To **dodatkowa** allowlista obok
+  `AGENT_ENV_WORKSPACE_DIR` (najpierw workspace, potem roots; sandbox bez zmian).
+  Brak capability, błąd `roots/list` lub pusty wynik = dawny workspace. Cache
+  jest per sesja i znika przy zamknięciu sesji; era 2026-07-28 nie ma
+  push `roots/list`.
+- **Subskrypcje:** serwer reklamuje `resources.subscribe: true` i
+  `resources.listChanged: true`. Legacy: `resources/subscribe` /
+  `resources/unsubscribe` plus `notifications/resources/updated` tylko dla
+  subskrybujących sesji po udanym zapisie. Modern: `subscriptions/listen` na
+  wspólnym busie per token (POST z zapisem powiadamia GET tego samego tokenu,
+  bez wycieku między tokenami/sesjami). Powiadomienie niesie tylko URI.
+  Stabilne zasoby (`agentenv://setup`, `manual`, `playbooks*`, `profiles`,
+  `ui://*`) są odrzucane z `-32602`; subskrybuj zmienne, np.
+  `agentenv://tasks`, `agentenv://memory/<key>`, `agentenv://skills/<slug>`.
+- **Sampling:** domyślnie wyłączony. `AGENT_ENV_SAMPLING_ENABLED=1` pozwala
+  `ai_complete` na fallback do modelu klienta, gdy brak skonfigurowanego
+  providera. Zgoda jest po stronie klienta; żądanie nie zawiera narzędzi
+  (brak pętli), prompt/system są redagowane, wynik też, limity: 24k promptu,
+  4k systemu, 1024 tokeny, 30 s, jedno żądanie. Brak capability, odmowa,
+  timeout lub wyłączony flag utrzymuje dotychczasowy błąd providera. Modern:
+  `input_required` z `sampling/createMessage`; legacy: push API. Sampling to
+  capability klienta, więc serwer nie reklamuje własnego.
+
+Kod: `console/agent-env-mcp-server/src/lib/client-roots.ts`,
+`console/agent-env-mcp-server/src/lib/resource-subscriptions.ts`,
+`console/agent-env-mcp-server/src/lib/client-sampling.ts`,
+`console/agent-env-mcp-server/src/tools/workspace.ts`,
+`console/agent-env-mcp-server/src/tools/inference.ts`,
+`console/agent-env-mcp-server/src/runtime.ts`,
+`console/agent-env-mcp-server/src/resources.ts`, `console/server.ts`.
+Testy: `console/tests/capability-gaps.test.ts` (istniejąca suita). Proof:
+`console/docs/proof/r159-sampling-roots-subscriptions.md`. Wersja 0.1.72,
+378 narzędzi w 52 grupach, bez nowych zależności.

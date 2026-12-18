@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { deflateRawSync, gzipSync } from 'node:zlib'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -484,9 +485,203 @@ async function main(): Promise<void> {
       assert.equal(escape.isError, true, 'path traversal must fail')
     }
 
-    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read')
+    await runR159Tests()
+    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol')
   } finally {
     await server.close()
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function waitFor(check: () => boolean | Promise<boolean>, timeoutMs = 4000): Promise<void> {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error('Timed out waiting for R159 condition')
+}
+
+async function callClient(client: { callTool: (input: { name: string; arguments: Record<string, unknown> }) => Promise<unknown> }, name: string, args: Record<string, unknown>) {
+  const raw = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content?: Array<{ type?: string; text?: string }>; structuredContent?: Record<string, unknown> }
+  const text = (raw.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n')
+  let json: Record<string, any> = raw.structuredContent ?? {}
+  if (!json || Object.keys(json).length === 0) {
+    try {
+      json = JSON.parse(text) as Record<string, any>
+    } catch {
+      json = {}
+    }
+  }
+  return { isError: Boolean(raw.isError), text, json }
+}
+
+/** R159: client roots, resource subscriptions and sampling over the legacy SDK path. */
+async function runR159Tests(): Promise<void> {
+  const root = join('/tmp', `r159-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  const clientRoot1 = join(root, 'client-root-1')
+  const clientRoot2 = join(root, 'client-root-2')
+  await mkdir(workspace, { recursive: true })
+  await mkdir(clientRoot1, { recursive: true })
+  await mkdir(clientRoot2, { recursive: true })
+  await writeFile(join(workspace, 'workspace-note.txt'), 'workspace file')
+  await writeFile(join(clientRoot1, 'root1-note.txt'), 'client root one')
+  await writeFile(join(clientRoot2, 'root2-note.txt'), 'client root two')
+  await writeFile(join(root, 'outside.txt'), 'outside all roots')
+
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const openPair = async (
+    name: string,
+    cfg: Config,
+    capabilities: Record<string, unknown>,
+    beforeConnect?: (client: any) => void,
+  ) => {
+    const stores = await createUnifiedStores(cfg)
+    const { server } = buildMcpServerInstance(stores, {
+      sessionId: `r159-${name}`,
+      agent: 'r159-test',
+      profile: 'full',
+      enforcePolicyGates: false,
+    })
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: `r159-${name}`, version: '1.0.0' }, { capabilities })
+    beforeConnect?.(client)
+    await client.connect(clientTransport)
+    return {
+      client,
+      close: async () => {
+        await client.close().catch(() => undefined)
+        await server.close().catch(() => undefined)
+      },
+    }
+  }
+
+  const cfg = { ...testConfig(home, workspace), samplingEnabled: true }
+  let rootUris = [pathToFileURL(clientRoot1).href]
+  let rootsCalls = 0
+  let samplingRequests = 0
+  let sampledParams: any = null
+  const pair = await openPair('main', cfg, { roots: { listChanged: true }, sampling: {}, resources: { subscribe: true } }, (client) => {
+    client.setRequestHandler('roots/list', async () => {
+      rootsCalls += 1
+      return { roots: rootUris.map((uri) => ({ uri })) }
+    })
+    client.setRequestHandler('sampling/createMessage', async (request: any) => {
+      samplingRequests += 1
+      sampledParams = request.params as Record<string, any>
+      return {
+        model: 'host-selected-model',
+        role: 'assistant',
+        content: { type: 'text', text: 'sampled answer from host' },
+        stopReason: 'endTurn',
+      }
+    })
+  })
+  try {
+    // Roots: client root is an additional allowlist, not a replacement; non-file and unknown paths fail.
+    const { normalizeClientRootUris } = await import('../agent-env-mcp-server/src/lib/client-roots.js')
+    const normalized = normalizeClientRootUris([
+      { uri: pathToFileURL(clientRoot1).href },
+      { uri: 'https://example.com/not-a-file-root' },
+      { uri: 'relative/path' },
+    ])
+    assert.deepEqual(normalized.roots, [clientRoot1])
+    assert.equal(normalized.rejected, 2)
+    await waitFor(() => rootsCalls >= 1)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const root1Read = await callClient(pair.client, 'fs_read', { path: join(clientRoot1, 'root1-note.txt') })
+    assert.equal(root1Read.isError, false, root1Read.text)
+    assert.equal(root1Read.json.content, 'client root one')
+    const outside = await callClient(pair.client, 'fs_read', { path: join(root, 'outside.txt') })
+    assert.equal(outside.isError, true, 'a path outside workspace and client roots must fail')
+    const workspaceRead = await callClient(pair.client, 'fs_read', { path: 'workspace-note.txt' })
+    assert.equal(workspaceRead.isError, false)
+    assert.equal(workspaceRead.json.content, 'workspace file')
+
+    rootUris = [pathToFileURL(clientRoot2).href]
+    await pair.client.sendRootsListChanged()
+    await waitFor(() => rootsCalls >= 2)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const root2Read = await callClient(pair.client, 'fs_read', { path: join(clientRoot2, 'root2-note.txt') })
+    assert.equal(root2Read.isError, false, root2Read.text)
+    assert.equal(root2Read.json.content, 'client root two')
+
+    // Resource subscriptions: subscribe, receive updated, unsubscribe, no updates after.
+    const updated: string[] = []
+    pair.client.setNotificationHandler('notifications/resources/updated', (notification: any) => {
+      updated.push(String(notification?.params?.uri ?? ''))
+    })
+    await assert.rejects(() => pair.client.subscribeResource({ uri: 'agentenv://setup' }), /not subscribable/i)
+    await pair.client.subscribeResource({ uri: 'agentenv://tasks' })
+    const addTask = await callClient(pair.client, 'task_add', { title: 'R159 subscription task' })
+    assert.equal(addTask.isError, false)
+    await waitFor(() => updated.includes('agentenv://tasks'))
+    await pair.client.unsubscribeResource({ uri: 'agentenv://tasks' })
+    const beforeUnsubscribe = updated.length
+    const addTask2 = await callClient(pair.client, 'task_add', { title: 'R159 task after unsubscribe' })
+    assert.equal(addTask2.isError, false)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(updated.length, beforeUnsubscribe, 'no update after resources/unsubscribe')
+
+    // No cross-session leak: another session writing tasks must not notify this subscriber.
+    await pair.client.subscribeResource({ uri: 'agentenv://tasks' })
+    const beforeOther = updated.length
+    const other = await openPair('other', cfg, {})
+    try {
+      const otherAdd = await callClient(other.client, 'task_add', { title: 'R159 other session task' })
+      assert.equal(otherAdd.isError, false)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      assert.equal(updated.length, beforeOther, 'a session must not get another session notification')
+    } finally {
+      await other.close()
+    }
+
+    // Sampling: opt-in fallback, redacted prompt, no tools, one request, no loop.
+    const secret = 'sk-1234567890abcdefghijklmnop'
+    const sampled = await callClient(pair.client, 'ai_complete', { prompt: `Explain this key ${secret} please` })
+    assert.equal(sampled.isError, false, sampled.text)
+    assert.equal(sampled.json.providerId, 'client-sampling')
+    assert.match(String(sampled.json.text), /sampled answer from host/)
+    assert.equal(samplingRequests, 1)
+    const params = sampledParams as Record<string, any> | null
+    assert.ok(params, 'client must receive sampling/createMessage')
+    const sentPrompt = String(params.messages?.[0]?.content?.text ?? '')
+    assert.ok(!sentPrompt.includes(secret), 'sampling prompt must not contain the raw API key')
+    assert.match(sentPrompt, /\[REDACTED:api_key\]/)
+    assert.equal(params.tools, undefined, 'sampling requests must not offer tools (no loop)')
+    assert.ok(Number(params.maxTokens) <= 1024)
+
+    // A client without the sampling capability keeps the existing provider error.
+    const noSampling = await openPair('no-sampling', cfg, {})
+    try {
+      const unsupported = await callClient(noSampling.client, 'ai_complete', { prompt: 'hello' })
+      assert.equal(unsupported.isError, true)
+    } finally {
+      await noSampling.close()
+    }
+
+    // Disabled by default: even a capable client gets no sampling request.
+    let disabledSamplingCalls = 0
+    const disabledPair = await openPair('disabled', { ...testConfig(home, workspace), samplingEnabled: false }, { sampling: {} }, (client) => {
+      client.setRequestHandler('sampling/createMessage', async () => {
+        disabledSamplingCalls += 1
+        return { model: 'm', role: 'assistant', content: { type: 'text', text: 'never' }, stopReason: 'endTurn' }
+      })
+    })
+    try {
+      const disabled = await callClient(disabledPair.client, 'ai_complete', { prompt: 'hello' })
+      assert.equal(disabled.isError, true)
+      assert.equal(disabledSamplingCalls, 0, 'sampling must stay off without AGENT_ENV_SAMPLING_ENABLED=1')
+    } finally {
+      await disabledPair.close()
+    }
+  } finally {
+    await pair.close()
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
 }

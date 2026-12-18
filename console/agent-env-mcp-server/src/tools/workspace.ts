@@ -8,11 +8,34 @@ import type { Config } from '../config.js'
 import { readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 
-function rootFor(config: Config, scope: 'workspace' | 'sandbox'): string {
-  return scope === 'sandbox' ? config.sandboxDir : config.workspaceDir
+export interface WorkspaceToolOptions {
+  /** R159: client roots from `roots/list`, an additional allowlist next to the workspace. */
+  clientRoots?: () => string[]
 }
 
-export function registerWorkspaceTools(server: McpServer, config: Config): void {
+/** Resolve a path inside the configured root first, then any client root. */
+function resolveWorkspaceTarget(
+  config: Config,
+  scope: 'workspace' | 'sandbox',
+  targetPath: string,
+  options?: WorkspaceToolOptions,
+): { root: string; target: string } {
+  const roots =
+    scope === 'sandbox'
+      ? [config.sandboxDir]
+      : [config.workspaceDir, ...(options?.clientRoots?.() ?? [])]
+  let firstError: unknown
+  for (const root of roots) {
+    try {
+      return { root, target: resolveInside(root, targetPath) }
+    } catch (error) {
+      if (firstError === undefined) firstError = error
+    }
+  }
+  throw firstError instanceof Error ? firstError : new Error('Path is outside the allowed roots.')
+}
+
+export function registerWorkspaceTools(server: McpServer, config: Config, options?: WorkspaceToolOptions): void {
   server.registerTool(
     'fs_list',
     {
@@ -29,7 +52,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         const entries = await walk(target, { depth: args.depth, limit: args.limit })
         return okJson({ scope: args.scope, path: args.path, count: entries.length, entries })
       } catch (error) {
@@ -53,7 +76,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         const content = await readTextFile(target)
         if (content === null) return fail(`File "${args.path}" not found.`)
         const lines = content.split('\n')
@@ -95,7 +118,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         await writeFileAtomic(target, args.content)
         return okJson({
           scope: args.scope,
@@ -124,7 +147,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         const existing = await readTextFile(target)
         if (existing === null) return fail(`File "${args.path}" not found.`)
         if (!existing.includes(args.oldText)) {
@@ -166,7 +189,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         const entries = await walk(target, { depth: 6, limit: 600 })
         const matcher = args.regex
           ? new RegExp(args.pattern, args.caseSensitive ? 'g' : 'gi')
@@ -213,8 +236,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config): void 
     },
     async (args) => {
       try {
-        const root = rootFor(config, args.scope)
-        const target = resolveInside(root, args.path)
+        const { root, target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
         if (target === root) {
           return fail('Cannot delete the root directory itself.')
         }

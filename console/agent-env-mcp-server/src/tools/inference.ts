@@ -1,8 +1,9 @@
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { fetchProviderModels, runInferenceChatTurn, testInferenceProvider } from '../ai/router.js'
 import type { Config } from '../config.js'
+import { samplingFallback } from '../lib/client-sampling.js'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { InferenceProviderStore } from '../store/inference.js'
@@ -101,11 +102,11 @@ export function registerInferenceTools(
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    async (args) => {
+    async (args, ctx?: ServerContext) => {
+      const started = Date.now()
       try {
         const resolved = await inference.resolveActiveProvider(args.providerId)
         const chosenModel = args.model?.trim() || resolved.provider.defaultModel
-        const started = Date.now()
         const turn = await runInferenceChatTurn({
           provider: resolved.provider,
           apiKey: resolved.apiKey,
@@ -124,6 +125,16 @@ export function registerInferenceTools(
           text: redactText(turn.text),
         })
       } catch (error) {
+        if (config.samplingEnabled && !args.providerId) {
+          const sampled = await samplingFallback({
+            server: server as unknown as Parameters<typeof samplingFallback>[0]['server'],
+            ctx,
+            prompt: args.prompt,
+            system: args.system,
+            startedAt: started,
+          })
+          if (sampled) return sampled
+        }
         return fail(describeError(error))
       }
     },

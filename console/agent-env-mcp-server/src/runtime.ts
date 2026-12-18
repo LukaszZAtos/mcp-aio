@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { McpServer, type ServerContext } from '@modelcontextprotocol/server'
+import { McpServer, ProtocolError, type ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
@@ -46,6 +46,8 @@ import {
   SURFACE_OUTPUT_TOOLS,
 } from './lib/tool-surface.js'
 import { completeUrlElicitationOnRetry, maybeElicitMissingField } from './lib/elicitation.js'
+import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
+import { isSubscribableResourceUri, resourceUrisForToolCall } from './lib/resource-subscriptions.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -309,6 +311,12 @@ export interface McpRequestState {
   /** R155: Agent Control Center agent bound to the caller token, if any. */
   agentId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
+  /** R159: modern publishes to the shared bus; legacy notifies subscribed URIs per session. */
+  resourceSubscriptionMode?: 'legacy' | 'modern'
+  /** R159: per-request notification sender (modern bus or legacy session). */
+  onResourceUpdated?: (uri: string) => void | Promise<void>
+  /** R159: per-session set of subscribed URIs (legacy). */
+  subscribedResourceUris?: Set<string>
   /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
   cancelSignal?: AbortSignal
 }
@@ -326,6 +334,9 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'tokenId',
   'agentId',
   'onApprovalRequired',
+  'resourceSubscriptionMode',
+  'onResourceUpdated',
+  'subscribedResourceUris',
 ])
 
 /** Makes the per-request auth/session values visible to cached tool handlers. */
@@ -1556,6 +1567,8 @@ function installPolicyGuardAndFilter(
     readOnlyRefusals?: Map<string, string>
     /** readOnlyHint of every known tool; the progressive-auth gate reads it. */
     toolReadOnlyRegistry?: Map<string, boolean>
+    /** R159: per-session subscribed URIs when no console request state is present. */
+    subscribedResourceUris?: Set<string>
     /** Canonical definitions of the registered tools, hashed into toolsDigest. */
     toolDefinitionRegistry?: ToolDefinitionForDigest[]
     /**
@@ -2161,7 +2174,29 @@ function installPolicyGuardAndFilter(
           clientSupportsResources: clientSupportsResources(ctx),
           largeResultMode: options.largeResultsMode === 'complete' ? 'complete' : 'artifact',
         })
-        return markUntrustedResult(name, post.result)
+        const marked = markUntrustedResult(name, post.result)
+        // R159: a successful write notifies only subscribed sessions on the
+        // legacy era; on the modern era the shared bus filters by URI. The
+        // notification carries the URI only, never resource content.
+        if ((post.result as { isError?: unknown } | undefined)?.isError !== true) {
+          const requestState = mcpRequestStateStorage.getStore()
+          const mode = requestState?.resourceSubscriptionMode ?? 'legacy'
+          const onUpdated = requestState?.onResourceUpdated
+          const subscribed = requestState?.subscribedResourceUris ?? options.subscribedResourceUris
+          for (const uri of resourceUrisForToolCall(name, rawArgs, marked)) {
+            try {
+              if (mode === 'modern') {
+                await onUpdated?.(uri)
+              } else if (subscribed?.has(uri)) {
+                if (onUpdated) await onUpdated(uri)
+                else await server.server.sendResourceUpdated({ uri })
+              }
+            } catch {
+              // A notification is best-effort and never fails the tool result.
+            }
+          }
+        }
+        return marked
       }
 
       // Roadmap P5: only a client that opted in, on the modern era, and only a
@@ -2612,6 +2647,14 @@ export function buildMcpServerInstance(
     lazyArtifactBuild?: { state: LazyToolState; sink: CachedRegistration[] }
     /** R14: delay the lazy catalogue parse and tool registration until tools/list or tools/call. */
     deferLazyTools?: boolean
+    /** R159: per-session cache for client roots from `roots/list`. */
+    clientRootsRegistry?: ClientRootsRegistry
+    /** R159: called after a successful tool call on the modern era; the bus filters by subscription. */
+    onResourceUpdated?: (uri: string) => void | Promise<void>
+    /** R159: legacy uses resources/subscribe per session; modern uses subscriptions/listen on the shared bus. */
+    resourceSubscriptionMode?: 'legacy' | 'modern'
+    /** R159: local subscription set for direct/stdio servers without a console request state. */
+    subscribedResourceUris?: Set<string>
   },
 ): {
   server: McpServer
@@ -2698,6 +2741,7 @@ export function buildMcpServerInstance(
       return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
     },
   }
+  const localSubscribedResourceUris = new Set<string>()
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
     {
@@ -2731,6 +2775,18 @@ export function buildMcpServerInstance(
     },
   )
   installElicitationCompleteNotify(server)
+
+  // R159: client roots. On the 2025 era, ask for roots once after initialize
+  // and refresh on notifications/roots/list_changed. A client without the
+  // capability or a failed request keeps the configured workspace only.
+  const clientRootsRegistry = options?.clientRootsRegistry ?? new ClientRootsRegistry()
+  const clientRootsSessionId = sessionId
+  server.server.oninitialized = () => {
+    void refreshClientRoots(server.server, clientRootsSessionId, clientRootsRegistry).catch(() => undefined)
+  }
+  server.server.setNotificationHandler('notifications/roots/list_changed', () => {
+    void refreshClientRoots(server.server, clientRootsSessionId, clientRootsRegistry).catch(() => undefined)
+  })
 
   // Roadmap P8: an old tool name still reaches its tool through `tools/call`.
   // The map is empty unless a deployment names a rename, so today nothing
@@ -2842,6 +2898,7 @@ export function buildMcpServerInstance(
       cacheRegistrations: cacheable,
       registrationSink,
       catalogPrepopulated: Boolean(options?.lazyArtifactBuild),
+      subscribedResourceUris: localSubscribedResourceUris,
       tokenBudget,
       traceProfile,
     })
@@ -3079,7 +3136,9 @@ export function buildMcpServerInstance(
   registerSecretTools(server, stores.secrets, stores.traces, context)
   registerHttpTools(server, stores.secrets, stores.config)
   registerWebTools(server, stores.config)
-  registerWorkspaceTools(server, stores.config)
+  registerWorkspaceTools(server, stores.config, {
+    clientRoots: () => clientRootsRegistry.roots(clientRootsSessionId),
+  })
   registerSymbolTools(server, stores.config)
   registerTimeTools(server)
   registerDocumentTools(server, stores.config)
@@ -3372,6 +3431,29 @@ export function buildMcpServerInstance(
       },
     },
   })
+  // R159: resource subscriptions. Stable resources such as agentenv://setup
+  // never change and are rejected; dynamic resources are subscribable.
+  server.server.registerCapabilities({ resources: { subscribe: true, listChanged: true } })
+  server.server.setRequestHandler('resources/subscribe', async (request) => {
+    const uri = request.params?.uri
+    if (typeof uri !== 'string' || !isSubscribableResourceUri(uri)) {
+      throw new ProtocolError(
+        -32602,
+        `Resource "${typeof uri === 'string' ? uri : ''}" is not subscribable. Stable resources such as agentenv://setup never change; subscribe to a dynamic resource such as agentenv://tasks.`,
+      )
+    }
+    const subscribed = mcpRequestStateStorage.getStore()?.subscribedResourceUris ?? localSubscribedResourceUris
+    subscribed.add(uri)
+    return {}
+  })
+  server.server.setRequestHandler('resources/unsubscribe', async (request) => {
+    const uri = request.params?.uri
+    if (typeof uri !== 'string') throw new ProtocolError(-32602, 'Invalid resource URI.')
+    const subscribed = mcpRequestStateStorage.getStore()?.subscribedResourceUris ?? localSubscribedResourceUris
+    subscribed.delete(uri)
+    return {}
+  })
+
   registerPrompts(
     server,
     stores.config,

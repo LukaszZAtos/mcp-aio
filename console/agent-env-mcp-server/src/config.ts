@@ -86,6 +86,8 @@ export interface Config {
   automationsFile: string
   inferenceProvidersFile: string
   inferenceTimeoutMs: number
+  /** R159: allow `ai_complete` to fall back to client sampling (`sampling/createMessage`). */
+  samplingEnabled?: boolean
   ragIndexFile: string
   testRunsDir: string
   outcomesFile: string
@@ -304,6 +306,7 @@ export const config: Config = {
   automationsFile: resolve(process.env.AGENT_ENV_AUTOMATIONS_FILE?.trim() || join(home, 'automations.json')),
   inferenceProvidersFile: resolve(process.env.AGENT_ENV_INFERENCE_FILE?.trim() || join(home, 'inference-providers.json')),
   inferenceTimeoutMs: intEnv('AGENT_ENV_INFERENCE_TIMEOUT_MS', 90_000),
+  samplingEnabled: boolEnv('AGENT_ENV_SAMPLING_ENABLED', false),
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   testRunsDir: resolve(process.env.AGENT_ENV_TEST_RUNS_DIR?.trim() || join(home, 'test-runs')),
   outcomesFile: resolve(process.env.AGENT_ENV_OUTCOMES_FILE?.trim() || join(home, 'outcomes', 'outcomes.jsonl')),
