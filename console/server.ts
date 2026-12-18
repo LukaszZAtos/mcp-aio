@@ -3256,7 +3256,7 @@ export async function createMcpAioApp(
     let closeServer: (() => Promise<void>) | null = null
     try {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, internalCatalog: true })
       await server.connect(serverTransport)
       closeServer = () => server.close()
       client = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
@@ -3371,6 +3371,7 @@ export async function createMcpAioApp(
         : null
       const { server } = buildMcpServerInstance(stores, {
         enforcePolicyGates: false,
+        internalCatalog: true,
         callerId,
         artifactOperator,
       })

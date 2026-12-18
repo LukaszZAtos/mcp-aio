@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
 import type { SecretStore } from '../store/secrets.js'
@@ -483,6 +484,22 @@ export function wrapToolHandlerWithTracing(
   }
 }
 
+// Keep measurements, never schema text. Share identical concurrent tokenizations
+// across stateless HTTP requests while still recording every external listing.
+const listingMeasurements = new Map<string, ReturnType<typeof measureTokens>>()
+
+async function measureListing(text: string) {
+  const key = createHash('sha256').update(text).digest('hex')
+  const cached = listingMeasurements.get(key)
+  if (cached) return cached
+  if (listingMeasurements.size >= 16) listingMeasurements.delete(listingMeasurements.keys().next().value!)
+  const pending = measureTokens(text)
+  listingMeasurements.set(key, pending)
+  const result = await pending
+  if (!result.measured && listingMeasurements.get(key) === pending) listingMeasurements.delete(key)
+  return result
+}
+
 /**
  * R15: measure every tools/list result with the same tokenizer the trace uses
  * for tool input/output, and record it as a custom trace event (`tools/list`).
@@ -508,7 +525,7 @@ export function installToolsListTracing(
     const result = await (previous as (r: unknown, c: unknown) => Promise<unknown>)(request, context)
     try {
       const text = JSON.stringify(result ?? {})
-      const measured = await measureTokens(text)
+      const measured = await measureListing(text)
       const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
       const currentAgent = typeof agent === 'function' ? agent() : agent
       traces.record({

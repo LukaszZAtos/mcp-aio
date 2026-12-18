@@ -28,6 +28,7 @@ export interface RagDocumentRecord {
   tags: string[]
   contentHash: string
   chunkCount: number
+  chunkSize?: number
   charCount: number
   createdAt: string
   updatedAt: string
@@ -181,13 +182,26 @@ function chunkTextWithLines(
   let i = 0
 
   while (i < lines.length) {
+    const longLine = lines[i]!
+    if (longLine.length > maxChars) {
+      // Keep original line references and never split a UTF-16 surrogate pair.
+      for (let offset = 0; offset < longLine.length;) {
+        let end = Math.min(offset + maxChars, longLine.length)
+        if (end < longLine.length && /[\uD800-\uDBFF]/.test(longLine[end - 1]!)) end--
+        const part = longLine.slice(offset, end)
+        if (part.trim()) chunks.push({ text: part, startLine: i + 1, endLine: i + 1, tokenCount: Math.ceil(part.length / 4) })
+        offset = end
+      }
+      i++
+      continue
+    }
     let charCount = 0
     const startIdx = i
     const buf: string[] = []
 
     while (i < lines.length) {
       const line = lines[i]!
-      if (buf.length > 0 && charCount + line.length + 1 > maxChars) {
+      if (buf.length > 0 && charCount + line.length > maxChars) {
         break
       }
       buf.push(line)
@@ -206,7 +220,14 @@ function chunkTextWithLines(
     }
 
     if (i >= lines.length) break
-    const nextStart = Math.max(startIdx + 1, i - overlapLines)
+    // Only overlap when the next chunk can include at least one new line.
+    let nextStart = i
+    let size = lines[i]!.length
+    while (nextStart > startIdx + 1 && i - nextStart < overlapLines) {
+      size += lines[nextStart - 1]!.length + 1
+      if (size > maxChars) break
+      nextStart--
+    }
     i = nextStart
   }
 
@@ -301,7 +322,7 @@ export class RagStore {
     sourcePath?: string | null
     tags?: string[]
     chunkSize?: number
-  }): Promise<{ document: RagDocumentRecord; replaced: boolean }> {
+  }): Promise<{ document: RagDocumentRecord; replaced: boolean; chunksAdded: number }> {
     const collection = normalizeCollection(input.collection)
     const title = input.title.trim().slice(0, 180)
     if (!title) throw new Error('A document title is required for indexing.')
@@ -327,12 +348,14 @@ export class RagStore {
         (d) =>
           d.collection === collection &&
           ((sourcePath && d.sourcePath === sourcePath) ||
-            (!sourcePath && d.title.toLowerCase() === title.toLowerCase())),
+            (!sourcePath && !d.sourcePath && d.title.toLowerCase() === title.toLowerCase())),
       )
 
       const existing = existingIdx >= 0 ? data.documents[existingIdx]! : null
-      if (existing && existing.contentHash === contentHash && existing.title === title) {
-        return { document: existing, replaced: false }
+      if (existing && existing.contentHash === contentHash && existing.title === title &&
+          (input.chunkSize === undefined || existing.chunkSize === chunkSize) &&
+          (input.tags === undefined || JSON.stringify(existing.tags) === JSON.stringify(tags))) {
+        return { document: existing, replaced: false, chunksAdded: 0 }
       }
 
       const docId = existing?.id ?? `doc_${randomBytes(5).toString('hex')}`
@@ -355,7 +378,8 @@ export class RagStore {
         collection,
         title,
         sourcePath,
-        tags,
+        tags: input.tags === undefined && existing ? existing.tags : tags,
+        chunkSize,
         contentHash,
         chunkCount: builtChunks.length,
         charCount: content.length,
@@ -379,7 +403,7 @@ export class RagStore {
       }
 
       await this.writeFile(data)
-      return { document: docRecord, replaced: existingIdx >= 0 }
+      return { document: docRecord, replaced: existingIdx >= 0, chunksAdded: Math.max(0, builtChunks.length - (existing?.chunkCount ?? 0)) }
     })
   }
 
@@ -450,7 +474,7 @@ export class RagStore {
           tags: ['workspace', extname(relPath).replace('.', '') || 'file'],
         })
         indexedFiles += 1
-        totalChunksAdded += res.document.chunkCount
+        totalChunksAdded += res.chunksAdded
         indexedList.push(relPath)
       } catch {
         skippedFiles += 1
@@ -538,7 +562,9 @@ export class RagStore {
       }
 
       const triScore = cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
-      const exactBonus = chunk.text.toLowerCase().includes(lowerQuery) ? 1.25 : 0
+      const match = chunk.text.toLowerCase().indexOf(lowerQuery)
+      const excerptStart = Math.max(0, match - 160)
+      const exactBonus = match >= 0 ? 1.25 : 0
       const titleBonus = chunk.title.toLowerCase().includes(lowerQuery) ? 0.9 : 0
 
       const hybridScore = bm25 * 0.65 + triScore * 3.0 + exactBonus + titleBonus
@@ -554,7 +580,7 @@ export class RagStore {
         chunkIndex: chunk.chunkIndex,
         startLine: chunk.startLine,
         endLine: chunk.endLine,
-        excerpt: chunk.text.slice(0, 700),
+        excerpt: chunk.text.slice(excerptStart, excerptStart + 700),
         tags: doc?.tags ?? [],
       })
     }
