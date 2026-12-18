@@ -97,3 +97,7 @@ sekretów ani zmiennych środowiskowych.
   polityka `restart: unless-stopped` dotyczy tylko wyjścia procesu.
 - Testy w `console/tests/restart-continuity.test.ts` używają zamockowanego
   GitHuba i budowy, bez sieci.
+- Podpisany manifest wydania (`release-manifest.json`, SHA-256 plików, podpis
+  Ed25519) jest na razie tylko zaprojektowany; format, weryfikacja na atrapie i
+  plan wdrożenia po decyzji D3 są w `console/docs/release-manifest.md`. Dziś
+  auto-update nie wymusza weryfikacji manifestu.

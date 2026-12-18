@@ -1,0 +1,357 @@
+/**
+ * R211 release manifest fixture suite (G7, part without decision D3).
+ *
+ * Proves the designed release-manifest.json format on a dummy directory:
+ * generates an Ed25519 key pair in memory, signs the canonical manifest,
+ * verifies the good manifest, and rejects a tampered file, a wrong version,
+ * a missing file, a bad signature, an unknown key, an unlisted file and a
+ * non-canonical manifest. Nothing in auto-update or upgrade is switched on;
+ * this suite only runs the format against the canonical JSON helper.
+ *
+ * Run from console/:
+ *   npx tsx tests/release-manifest.test.ts
+ */
+import assert from 'node:assert/strict'
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign as cryptoSign,
+  verify as cryptoVerify,
+  type KeyObject,
+} from 'node:crypto'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import { canonicalJson, sha256Hex } from '../agent-env-mcp-server/src/lib/canonical.js'
+
+interface ReleaseFileEntry {
+  path: string
+  sha256: string
+  size: number
+}
+
+interface ReleaseManifest {
+  schemaVersion: 1
+  product: 'mcp-aio'
+  version: string
+  tag: string
+  commit: string
+  createdAt: string
+  algorithm: 'Ed25519'
+  hashAlgorithm: 'SHA-256'
+  keyId: string
+  treeDigest: string
+  files: ReleaseFileEntry[]
+}
+
+interface TrustedKey {
+  keyId: string
+  publicKey: KeyObject
+}
+
+type VerifyCode =
+  | 'OK'
+  | 'MANIFEST_PARSE'
+  | 'MANIFEST_NOT_CANONICAL'
+  | 'MANIFEST_SIGNATURE_INVALID'
+  | 'MANIFEST_KEY_UNKNOWN'
+  | 'MANIFEST_VERSION_MISMATCH'
+  | 'MANIFEST_FILE_MISSING'
+  | 'MANIFEST_FILE_SIZE_MISMATCH'
+  | 'MANIFEST_FILE_DIGEST_MISMATCH'
+  | 'MANIFEST_FILE_UNLISTED'
+  | 'MANIFEST_TREE_DIGEST_MISMATCH'
+
+function keyIdFor(publicKey: KeyObject): string {
+  const spkiDer = publicKey.export({ type: 'spki', format: 'der' })
+  return `ed25519:${createHash('sha256').update(spkiDer).digest('hex').slice(0, 24)}`
+}
+
+function manifestBytes(manifest: ReleaseManifest): string {
+  return canonicalJson(manifest)
+}
+
+function signManifest(manifest: ReleaseManifest, privateKey: KeyObject): string {
+  return cryptoSign(null, Buffer.from(manifestBytes(manifest), 'utf8'), privateKey).toString('base64url')
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function safeRelativePath(path: string): boolean {
+  if (!path || path.startsWith('/') || path.includes('\\')) return false
+  return !path.split('/').slice(0, -1).some((part) => part === '..' || part === '.' || part === '')
+}
+
+function parseManifest(parsed: unknown): ReleaseManifest | null {
+  if (!isRecord(parsed)) return null
+  if (
+    parsed.schemaVersion !== 1 ||
+    parsed.product !== 'mcp-aio' ||
+    typeof parsed.version !== 'string' ||
+    typeof parsed.tag !== 'string' ||
+    typeof parsed.commit !== 'string' ||
+    typeof parsed.createdAt !== 'string' ||
+    parsed.algorithm !== 'Ed25519' ||
+    parsed.hashAlgorithm !== 'SHA-256' ||
+    typeof parsed.keyId !== 'string' ||
+    typeof parsed.treeDigest !== 'string' ||
+    !Array.isArray(parsed.files) ||
+    parsed.files.length === 0
+  ) {
+    return null
+  }
+  const files: ReleaseFileEntry[] = []
+  for (const entry of parsed.files) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.path !== 'string' ||
+      !safeRelativePath(entry.path) ||
+      typeof entry.sha256 !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(entry.sha256) ||
+      typeof entry.size !== 'number' ||
+      !Number.isInteger(entry.size) ||
+      entry.size < 0
+    ) {
+      return null
+    }
+    files.push({ path: entry.path, sha256: entry.sha256, size: entry.size })
+  }
+  return { ...(parsed as unknown as ReleaseManifest), files }
+}
+
+async function listDir(root: string, dir = ''): Promise<string[]> {
+  const out: string[] = []
+  for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
+    const rel = dir ? `${dir}/${entry.name}` : entry.name
+    if (entry.isDirectory()) out.push(...(await listDir(root, rel)))
+    else out.push(rel)
+  }
+  return out
+}
+
+async function verifyRelease(
+  root: string,
+  expectedVersion: string,
+  trustedKeys: TrustedKey[],
+): Promise<{ code: VerifyCode; reason: string }> {
+  let raw: string
+  let signature: string
+  try {
+    raw = await readFile(join(root, 'release-manifest.json'), 'utf8')
+    signature = (await readFile(join(root, 'release-manifest.json.sig'), 'utf8')).trim()
+  } catch {
+    return { code: 'MANIFEST_PARSE', reason: 'manifest or signature file is missing or unreadable' }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return { code: 'MANIFEST_PARSE', reason: 'manifest is not valid JSON' }
+  }
+  const manifest = parseManifest(parsed)
+  if (!manifest) return { code: 'MANIFEST_PARSE', reason: 'manifest shape is invalid' }
+  if (!raw.startsWith('{') || canonicalJson(parsed) !== raw) {
+    return { code: 'MANIFEST_NOT_CANONICAL', reason: 'manifest bytes are not the canonical JSON text' }
+  }
+  if (sha256Hex(canonicalJson(manifest.files)) !== manifest.treeDigest) {
+    return { code: 'MANIFEST_TREE_DIGEST_MISMATCH', reason: 'treeDigest does not match the file list' }
+  }
+  const key = trustedKeys.find((candidate) => candidate.keyId === manifest.keyId)
+  if (!key || key.keyId !== keyIdFor(key.publicKey)) {
+    return { code: 'MANIFEST_KEY_UNKNOWN', reason: `keyId ${manifest.keyId} is not trusted` }
+  }
+  let signatureValid = false
+  try {
+    signatureValid = cryptoVerify(
+      null,
+      Buffer.from(raw, 'utf8'),
+      key.publicKey,
+      Buffer.from(signature, 'base64url'),
+    )
+  } catch {
+    signatureValid = false
+  }
+  if (!signatureValid) {
+    return { code: 'MANIFEST_SIGNATURE_INVALID', reason: 'the Ed25519 signature does not verify' }
+  }
+  if (manifest.version !== expectedVersion || manifest.tag !== `v${manifest.version}`) {
+    return {
+      code: 'MANIFEST_VERSION_MISMATCH',
+      reason: `manifest version ${manifest.version} does not match expected ${expectedVersion}`,
+    }
+  }
+  const listed = new Set(manifest.files.map((file) => file.path))
+  for (const file of manifest.files) {
+    let bytes: Buffer
+    try {
+      bytes = await readFile(join(root, file.path))
+    } catch {
+      return { code: 'MANIFEST_FILE_MISSING', reason: `${file.path} is missing from the release tree` }
+    }
+    if (bytes.length !== file.size) {
+      return {
+        code: 'MANIFEST_FILE_SIZE_MISMATCH',
+        reason: `${file.path} is ${bytes.length} bytes, manifest says ${file.size}`,
+      }
+    }
+    if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) {
+      return { code: 'MANIFEST_FILE_DIGEST_MISMATCH', reason: `${file.path} SHA-256 differs from the manifest` }
+    }
+  }
+  for (const path of await listDir(root)) {
+    if (path === 'release-manifest.json' || path === 'release-manifest.json.sig') continue
+    if (!listed.has(path)) {
+      return { code: 'MANIFEST_FILE_UNLISTED', reason: `${path} is not listed in the manifest` }
+    }
+  }
+  return { code: 'OK', reason: 'signature, version and every file digest match the manifest' }
+}
+
+async function buildFixture(): Promise<{
+  root: string
+  manifest: ReleaseManifest
+  privateKey: KeyObject
+  trusted: TrustedKey[]
+}> {
+  const root = await mkdtemp(join(tmpdir(), 'mcp-release-manifest-'))
+  const contents: Record<string, string> = {
+    'package.json': '{"name":"mcp-aio","version":"0.1.72"}\n',
+    'console/package.json': '{"name":"mcp-aio-console","version":"0.1.72"}\n',
+  }
+  const files: ReleaseFileEntry[] = []
+  for (const path of Object.keys(contents).sort()) {
+    const full = join(root, path)
+    await mkdir(dirname(full), { recursive: true })
+    const bytes = Buffer.from(contents[path], 'utf8')
+    await writeFile(full, bytes)
+    files.push({ path, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length })
+  }
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const keyId = keyIdFor(createPublicKey(publicPem))
+  const manifest: ReleaseManifest = {
+    schemaVersion: 1,
+    product: 'mcp-aio',
+    version: '0.1.72',
+    tag: 'v0.1.72',
+    commit: '0123456789abcdef0123456789abcdef01234567',
+    createdAt: '2026-12-18T12:00:00Z',
+    algorithm: 'Ed25519',
+    hashAlgorithm: 'SHA-256',
+    keyId,
+    treeDigest: sha256Hex(canonicalJson(files)),
+    files,
+  }
+  await writeManifest(root, manifest, signManifest(manifest, privateKey))
+  return {
+    root,
+    manifest,
+    privateKey,
+    trusted: [{ keyId, publicKey }],
+  }
+}
+
+async function writeManifest(root: string, manifest: ReleaseManifest, signature: string): Promise<void> {
+  await writeFile(join(root, 'release-manifest.json'), manifestBytes(manifest), 'utf8')
+  await writeFile(join(root, 'release-manifest.json.sig'), signature, 'utf8')
+}
+
+async function main(): Promise<void> {
+  const dirs: string[] = []
+  try {
+    // 1. Good manifest verifies, and the signature verifies over canonical bytes.
+    const good = await buildFixture()
+    dirs.push(good.root)
+    const ok = await verifyRelease(good.root, '0.1.72', good.trusted)
+    assert.equal(ok.code, 'OK', `good manifest must verify: ${ok.reason}`)
+    const raw = await readFile(join(good.root, 'release-manifest.json'), 'utf8')
+    assert.equal(raw, canonicalJson(JSON.parse(raw)), 'manifest must be stored as canonical JSON')
+    assert.equal(
+      canonicalJson(JSON.parse(raw)),
+      canonicalJson(good.manifest),
+      'canonical round trip must preserve the manifest',
+    )
+
+    // 2. Tampered file (SHA-256) is rejected.
+    const tampered = await buildFixture()
+    dirs.push(tampered.root)
+    // Same byte length as the signed file, different content: SHA-256 must catch it.
+    await writeFile(join(tampered.root, 'package.json'), '{"name":"mcp-ai0","version":"0.1.72"}\n')
+    const tamperedResult = await verifyRelease(tampered.root, '0.1.72', tampered.trusted)
+    assert.equal(tamperedResult.code, 'MANIFEST_FILE_DIGEST_MISMATCH')
+
+    // 3. Wrong version is rejected.
+    const wrongVersion = await verifyRelease(good.root, '0.1.73', good.trusted)
+    assert.equal(wrongVersion.code, 'MANIFEST_VERSION_MISMATCH')
+
+    // 4. Missing file is rejected.
+    const missing = await buildFixture()
+    dirs.push(missing.root)
+    await rm(join(missing.root, 'console/package.json'))
+    const missingResult = await verifyRelease(missing.root, '0.1.72', missing.trusted)
+    assert.equal(missingResult.code, 'MANIFEST_FILE_MISSING')
+
+    // 5. Bad signature is rejected (signed by another Ed25519 key).
+    const badSig = await buildFixture()
+    dirs.push(badSig.root)
+    const other = generateKeyPairSync('ed25519')
+    await writeFile(join(badSig.root, 'release-manifest.json.sig'), signManifest(badSig.manifest, other.privateKey))
+    const badSigResult = await verifyRelease(badSig.root, '0.1.72', badSig.trusted)
+    assert.equal(badSigResult.code, 'MANIFEST_SIGNATURE_INVALID')
+
+    // 6. Unknown key is rejected (manifest keyId not in the trusted registry).
+    const otherPub = other.publicKey
+    const unknownKeyResult = await verifyRelease(badSig.root, '0.1.72', [
+      { keyId: keyIdFor(otherPub), publicKey: otherPub },
+    ])
+    // Signature is valid for the other key, so the unknown keyId must be rejected first.
+    assert.equal(unknownKeyResult.code, 'MANIFEST_KEY_UNKNOWN')
+
+    // 7. Unlisted file is rejected.
+    const unlisted = await buildFixture()
+    dirs.push(unlisted.root)
+    await writeFile(join(unlisted.root, 'console/extra.ts'), 'process.exit(0)\n')
+    const unlistedResult = await verifyRelease(unlisted.root, '0.1.72', unlisted.trusted)
+    assert.equal(unlistedResult.code, 'MANIFEST_FILE_UNLISTED')
+
+    // 8. Non-canonical manifest bytes are rejected even with a valid signature.
+    const pretty = await buildFixture()
+    dirs.push(pretty.root)
+    const prettyText = `${JSON.stringify(pretty.manifest, null, 2)}\n`
+    await writeFile(join(pretty.root, 'release-manifest.json'), prettyText)
+    await writeFile(
+      join(pretty.root, 'release-manifest.json.sig'),
+      cryptoSign(null, Buffer.from(prettyText, 'utf8'), pretty.privateKey).toString('base64url'),
+    )
+    const prettyResult = await verifyRelease(pretty.root, '0.1.72', pretty.trusted)
+    assert.equal(prettyResult.code, 'MANIFEST_NOT_CANONICAL')
+
+    // 9. Size mismatch is reported before the digest check.
+    const size = await buildFixture()
+    dirs.push(size.root)
+    await writeFile(join(size.root, 'package.json'), '{"name":"mcp-aio","version":"0.1.720"}\n')
+    const sizeResult = await verifyRelease(size.root, '0.1.72', size.trusted)
+    assert.equal(sizeResult.code, 'MANIFEST_FILE_SIZE_MISMATCH')
+
+    // The fixture paths are relative, safe and sorted in the manifest.
+    assert.deepEqual(
+      good.manifest.files.map((file) => file.path),
+      [...good.manifest.files.map((file) => file.path)].sort(),
+    )
+    for (const file of good.manifest.files) assert.equal(safeRelativePath(file.path), true)
+
+    console.log('PASS R211 release manifest fixture')
+  } finally {
+    for (const dir of dirs) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+main().catch((error) => {
+  console.error(`FAIL R211 release manifest fixture: ${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = 1
+})

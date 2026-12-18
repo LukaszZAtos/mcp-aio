@@ -5,6 +5,33 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Signed release manifest design and fixture test (R211, Z7 part without D3)
+
+Designed `release-manifest.json` for release `v<version>`: schema 1 with
+`schemaVersion`, `product`, `version`, `tag`, `commit`, `createdAt`,
+`algorithm` (`Ed25519`), `hashAlgorithm` (`SHA-256`), `keyId`
+(`ed25519:` + first 24 hex of SHA-256 SPKI DER), `treeDigest` and sorted
+`files[]` with relative `path`, `sha256` and `size`. The manifest is stored
+as canonical JSON (same `canonicalJson` as the audit bundle: sorted keys, no
+whitespace, UTF-8, no trailing newline); the detached Ed25519 signature in
+`release-manifest.json.sig` (base64url) covers the exact manifest bytes.
+Public keys live in `release-public-keys.json` shipped inside the package (no
+key from the fetched tarball), with `active`/`previous`/`retired` rotation;
+the private key stays only in CI secrets. Verification codes cover parse,
+canonical bytes, tree digest, unknown key, bad signature, wrong version,
+missing file, size and SHA-256 mismatch, and unlisted files. Design in
+`console/docs/release-manifest.md`, linked from
+`console/docs/auto-update.md` and `console/docs/upgrade.md`. The dummy test
+`console/tests/release-manifest.test.ts` generates an Ed25519 key pair, signs
+a manifest, verifies the good one and rejects a tampered file, wrong version,
+missing file, bad signature, unknown key, unlisted file, non-canonical bytes
+and size mismatch; it reuses `canonicalJson` and `node:crypto`, adds no
+package and does not touch auto-update or `upgrade`. Enforcement before build
+and before switching `current`, the explicit test-only env switch and the CI
+signing key are described as the plan after decision D3 only. Proof in
+`console/docs/proof/r211-release-manifest-design.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites.
+
 ### Host matrix without `unknown` for eight hosts (R209, Z1 round 23)
 
 The eight rows in `host-matrix.ts` that had `unknown` now have versions, the

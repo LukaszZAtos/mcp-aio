@@ -111,6 +111,14 @@ Every step writes one line to stderr with a timestamp prefix
 `[HH:MM:SS.mmm]`. The result is one final sentence on stdout. No command prints
 a stack trace for expected failures.
 
+## Signed release manifest
+
+A signed `release-manifest.json` (SHA-256 of every file, version, date,
+Ed25519 signature) is designed but not enforced yet: `upgrade` still trusts
+npm registry version and integrity. Format, signature verification on a dummy
+fixture and the rollout plan after decision D3 are in
+[release-manifest.md](release-manifest.md) (`console/docs/release-manifest.md`).
+
 ## Mirrors and offline tests
 
 - `AGENT_ENV_UPGRADE_REGISTRY` — registry base URL (default `https://registry.npmjs.org`).
