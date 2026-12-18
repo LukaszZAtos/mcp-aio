@@ -57,3 +57,21 @@ servers and top-level keys, makes a 0600 backup and writes mode 0600. It
 writes no token value and rejects `--token`, `--oauth-client-secret`,
 `--header` and similar secret arguments. `doctor --host continue` reports the
 entry, URL and auth kind without printing header values.
+
+## Host support (2026-12-18)
+
+- Versions: min 2.0.0, verified 2.0.0 (probe `cn` 1.5.47 on 2026-10-30;
+  repository read-only and no longer maintained since 2026-12-14).
+- Extensions: Apps partial (the IDE GUI renders MCP App UI from
+  `_meta.ui.resourceUri`, but the client declares `capabilities: {}` and never
+  advertises the `ui` extension); Client Credentials unknown (DCR only in
+  `MCPOauth.ts`); EMA no; Skills no; Tasks no; Events no.
+- Default protocol era: legacy. Continue sends `initialize` on 2025-11-25 and
+  has no `server/discover`.
+- Known limits: no new extension support is expected; tools are listed only on
+  connect (no `notifications/tools/list_changed` handler), so restart the
+  session after a catalog or bridge change.
+- Sources: [Continue MCP support](https://mcpclients.dev/clients/continue/),
+  [MCPService.ts](https://github.com/continuedev/continue/blob/5522c6f44ca0ac3528b37244818fbfa39b5af470/extensions/cli/src/services/MCPService.ts).
+
+Run `doctor --host continue --json` for the same row and advice.

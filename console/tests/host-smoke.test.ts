@@ -228,11 +228,68 @@ interface StreamHandle {
 }
 
 async function main(): Promise<void> {
-  // R206 (L6): the root package and console copies of the host matrix must stay
-  // identical; a change in one copy alone fails this check.
+  // R206 (L6) + R209: the root package and console copies of the host matrix
+  // must stay identical; a change in one copy alone fails this check. The
+  // matrix keys must match SETUP_HOSTS, and the docs table and host pages must
+  // agree with the code.
   const rootMatrix = await readFile(join(process.cwd(), '..', 'agent-env-mcp-server', 'src', 'lib', 'host-matrix.ts'), 'utf8')
   const consoleMatrix = await readFile(join(process.cwd(), 'agent-env-mcp-server', 'src', 'lib', 'host-matrix.ts'), 'utf8')
   assert.equal(consoleMatrix, rootMatrix, 'host-matrix.ts copies must stay identical (R197/R206 L6)')
+  const matrixModule = await import('../agent-env-mcp-server/src/lib/host-matrix.js')
+  const setupModule = await import('../agent-env-mcp-server/src/setup-installer.js')
+  const { HOST_MATRIX, hostMatrixEntry, hostMatrixReport } = matrixModule
+  const { SETUP_HOSTS } = setupModule
+  assert.deepEqual(
+    Object.keys(HOST_MATRIX).sort(),
+    [...SETUP_HOSTS].sort(),
+    'HOST_MATRIX keys must match SETUP_HOSTS (R209)',
+  )
+  const matrixDoc = await readFile(join(process.cwd(), 'docs', 'host-matrix.md'), 'utf8')
+  const matrixRows = new Map<string, string[]>()
+  for (const line of matrixDoc.split('\n')) {
+    const match = /^\|\s*[^|]+\(`([a-z-]+)`\)\s*\|/.exec(line)
+    if (!match) continue
+    matrixRows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
+  }
+  const supportLabel = (value: string, delivery?: string): string =>
+    value === 'partial' && delivery ? `partial (${delivery})` : value
+  const validSupport = new Set(['yes', 'partial', 'no', 'unknown'])
+  for (const host of SETUP_HOSTS) {
+    const entry = hostMatrixEntry(host)
+    assert.equal(entry.host, host, `HOST_MATRIX entry for ${host} must name its host`)
+    assert.ok(entry.sources.length > 0, `${host} must list at least one source`)
+    const report = hostMatrixReport(entry)
+    assert.equal(report.host, host, `hostMatrixReport host for ${host}`)
+    assert.ok(report.recommendations.length > 0, `${host} must give at least one recommendation`)
+    const values = [entry.apps, entry.clientCredentials, entry.enterpriseAuth, entry.skills, entry.tasks, entry.events]
+    for (const value of values) {
+      assert.ok(validSupport.has(value), `${host}: invalid support value ${value}`)
+    }
+    if (values.includes('unknown')) {
+      assert.match(entry.protocolNote, /unknown/i, `${host}: unknown cells must have a reason in protocolNote`)
+    }
+    assert.ok(entry.minVersion, `${host} must have a minimum version or an explicit unknown reason`)
+    assert.ok(entry.verifiedVersion, `${host} must have a verified version`)
+    const row = matrixRows.get(host)
+    assert.ok(row, `docs/host-matrix.md must have a table row for ${host}`)
+    assert.equal(row![1], entry.minVersion, `${host}: docs min version must match the code`)
+    assert.equal(row![2], entry.verifiedVersion, `${host}: docs verified version must match the code`)
+    assert.equal(row![3], entry.apps, `${host}: docs Apps must match the code`)
+    assert.equal(row![4], entry.clientCredentials, `${host}: docs Client Credentials must match the code`)
+    assert.equal(row![5], entry.enterpriseAuth, `${host}: docs EMA must match the code`)
+    assert.equal(row![6], entry.skills, `${host}: docs Skills must match the code`)
+    assert.equal(row![7], entry.tasks, `${host}: docs Tasks must match the code`)
+    assert.equal(row![8], supportLabel(entry.events, entry.eventsDelivery), `${host}: docs Events must match the code`)
+    assert.ok(row![9].startsWith(entry.defaultProtocolEra), `${host}: docs default era must match the code`)
+    const hostDoc = await readFile(join(process.cwd(), 'docs', 'hosts', `${host}.md`), 'utf8')
+    assert.ok(hostDoc.startsWith('# ') && hostDoc.length > 100, `docs/hosts/${host}.md must be a host page`)
+    if (
+      ['claude-desktop', 'goose', 'hermes', 'windsurf', 'gemini-cli', 'copilot-cli', 'zed', 'continue'].includes(host)
+    ) {
+      assert.ok(hostDoc.includes('## Host support (2026-12-18)'), `docs/hosts/${host}.md must have the Host support section`)
+      assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
+    }
+  }
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR

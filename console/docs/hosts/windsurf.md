@@ -53,3 +53,21 @@ Keep `${env:AENV_TOKEN}` in the header. If the variable is unset, Windsurf
 substitutes an empty string and the server answers 401.
 
 Source: <https://docs.windsurf.com/plugins/cascade/mcp>
+
+## Host support (2026-12-18)
+
+- Versions: min 3.16.16, verified 3.16.16 (Desktop 3.16.16 / Devin CLI
+  3000.16.16, shipped 2026-12-03).
+- Extensions: Apps no (declared in 3000.11.234, removed in 3000.16.16); Client
+  Credentials unknown (no source: docs show dynamic registration or a
+  pre-registered `oauthClientId` only; no `client_credentials` grant); EMA no;
+  Skills no; Tasks no; Events no.
+- Default protocol era: auto. Windsurf 3000.16.16 opens with `server/discover`
+  on 2026-07-28; Desktop 3.10.67 added 2026-07-28 support, and a legacy
+  fallback is not documented.
+- Known limit: the tool list refreshes only with the manual refresh button;
+  `notifications/tools/list_changed` is not documented.
+- Sources: [Windsurf MCP support](https://mcpclients.dev/clients/windsurf/),
+  [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp).
+
+Run `doctor --host windsurf --json` for the same row and advice.

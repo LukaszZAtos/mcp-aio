@@ -57,3 +57,29 @@ gemini mcp add --transport http \
 ```
 
 Source: <https://geminicli.com/docs/reference/configuration>
+
+## Host support (2026-12-18)
+
+- Versions: min 0.74.0, verified 0.74.1 (2026-12-17).
+- Extensions: Apps no (no `ui` extension; tools, resources and prompts only);
+  Client Credentials unknown (the OAuth docs describe `dynamic_discovery`
+  (DCR) and `google_credentials` only); EMA unknown; Skills no (local Agent
+  Skills and extension bundles only); Tasks unknown; Events unknown.
+- Default protocol era: legacy. Gemini CLI connects with `initialize` (issue
+  #30500 reports a negotiated 2025-11-25 connection); no `server/discover`
+  probe was found in the docs or changelog through 0.74.1.
+- Known bugs: #30500 (Streamable HTTP requests after `initialize` omit
+  `MCP-Protocol-Version`), #30522 (`initialize.instructions` dropped in
+  interactive mode and after a refresh), #30745 (OAuth authorization asks for
+  the authorization server `scopes_supported` instead of the challenge scope).
+  Keep a sessionful legacy connection, put guidance in tool descriptions and
+  check the requested scopes on the consent screen.
+- Sources: [Gemini CLI MCP docs](https://geminicli.com/docs/tools/mcp-server/),
+  [changelog](https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md),
+  [v0.74.0](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.0),
+  [v0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1),
+  [#30500](https://github.com/google-gemini/gemini-cli/issues/30500),
+  [#30522](https://github.com/google-gemini/gemini-cli/issues/30522),
+  [#30745](https://github.com/google-gemini/gemini-cli/issues/30745).
+
+Run `doctor --host gemini-cli --json` for the same row and advice.

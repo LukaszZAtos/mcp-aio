@@ -5,6 +5,31 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Host matrix without `unknown` for eight hosts (R209, Z1 round 23)
+
+The eight rows in `host-matrix.ts` that had `unknown` now have versions, the
+six extension columns, a default protocol era and known bugs from December
+2026 releases, the MCP extension client matrix, host docs and the
+mcpclients.dev audit. Claude Desktop (18.35363.2): Apps yes, CC no, EMA yes,
+Skills partial, Tasks yes, Events no, era auto. Goose (1.62.0): Apps partial
+(Desktop only), CC/EMA/Skills/Tasks/Events no, era auto. Hermes Agent (1.0.0):
+Events partial (webhook), rest no, era auto. Windsurf (3.16.16): all six no
+except CC unknown, era auto. Gemini CLI (0.74.0/0.74.1): Apps and Skills no,
+CC/EMA/Tasks/Events unknown, era legacy. Copilot CLI (min 1.0.124, verified
+1.0.128): CC yes, Skills and Tasks partial (experimental mode), Apps/EMA/Events
+no, era modern. Zed (1.31.0): all no except CC unknown, era legacy. Continue
+(2.0.0): Apps partial (IDE renders MCP App UI without declaring the `ui`
+extension), rest no except CC unknown, era legacy. Every unknown cell has its
+reason in the protocol note; no version or capability is guessed. Recommendations
+now state the audit basis for hosts outside the official matrix, print the
+unknown cells, list unsupported features for every host (not only listed ones)
+and add host-specific advice (Claude Desktop connectors vs Code tab, Goose
+Desktop vs CLI, Hermes `events: true` and `protocol: stateless`, Gemini CLI
+legacy handshake, Copilot CLI `--experimental`, Windsurf manual refresh, Zed
+legacy era, Continue unmaintained). Proof in
+`console/docs/proof/r209-host-matrix.md`. Version stays 0.1.72, 378 tools in 52
+groups, 88 suites.
+
 ### Language audit: no Polish product text in the other five languages (R208)
 
 Audited the console UI, server-seeded product/demo data and API payloads for
