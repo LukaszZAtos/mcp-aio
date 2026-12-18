@@ -15,6 +15,27 @@ import {
 
 export const STATE_ARCHIVE_FORMAT = 'agent-env-state'
 export const STATE_ARCHIVE_VERSION = 1
+export const BACKUP_MANIFEST_FILE = 'backup-manifest.json'
+export const BACKUP_MANIFEST_FORMAT = 'agent-env-state-backup'
+export const BACKUP_MANIFEST_VERSION = 1
+export const DEFAULT_BACKUP_RETENTION = 5
+
+export interface BackupManifestEntry {
+  path: string
+  size: number
+  sha256: string
+  schemaVersion: number | null
+}
+
+export interface BackupManifest {
+  format: typeof BACKUP_MANIFEST_FORMAT
+  version: number
+  createdAt: string
+  source: 'state import' | 'state restore'
+  files: BackupManifestEntry[]
+  excludedDirs: string[]
+  checksum: { algorithm: 'sha256'; value: string }
+}
 
 export class StateArchiveError extends Error {
   constructor(message: string) {
@@ -101,6 +122,7 @@ export interface ImportStateResult {
   checksum: string
   excludedDirs: string[]
   schemaVersion: number
+  prunedBackups: string[]
   migration: { adopted: number; migrated: number; unchanged: number; skipped: number }
 }
 
@@ -119,6 +141,8 @@ export interface RestoreStateResult {
   checksum: string | null
   excludedDirs: string[]
   schemaVersion: number
+  warnings: string[]
+  prunedBackups: string[]
   migration: { adopted: number; migrated: number; unchanged: number; skipped: number }
 }
 
@@ -549,7 +573,7 @@ async function copyTree(source: string, destination: string, skipNames: Set<stri
   const entries = await readdir(source, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     if (skipNames.has(entry.name) || isBackupName(entry.name) || isQuarantineCopy(entry.name)) continue
-    if (entry.name === '.locks' || isImportStaging(entry.name)) continue
+    if (entry.name === '.locks' || isImportStaging(entry.name) || entry.name === BACKUP_MANIFEST_FILE) continue
     const from = join(source, entry.name)
     const to = join(destination, entry.name)
     if (entry.isSymbolicLink()) continue
@@ -564,6 +588,298 @@ async function copyTree(source: string, destination: string, skipNames: Set<stri
 
 function backupDirName(): string {
   return `state-backup-${new Date().toISOString().replace(/[:.]/g, '-')}`
+}
+
+function isTempBackupName(name: string): boolean {
+  return isBackupName(name) && name.includes('.tmp-')
+}
+
+function sha256Bytes(value: Buffer): string {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function schemaVersionForBackupContent(rel: string, bytes: Buffer): number | null {
+  const content = bytes.toString('utf8')
+  try {
+    if (rel.endsWith('.json')) {
+      return documentSchemaVersion(JSON.parse(content))
+    }
+    if (rel.endsWith('/SKILL.md') || rel === 'SKILL.md') {
+      return skillSchemaVersion(content)
+    }
+    if (rel.endsWith('.jsonl')) {
+      let highest: number | null = null
+      for (const line of content.split('\n')) {
+        if (!line.trim()) continue
+        let record: unknown
+        try {
+          record = JSON.parse(line)
+        } catch {
+          continue
+        }
+        const version = documentSchemaVersion(record)
+        if (version === null) continue
+        highest = highest === null ? version : Math.max(highest, version)
+      }
+      return highest
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+async function collectBackupFiles(root: string, relativeDir = ''): Promise<string[]> {
+  const dir = relativeDir ? join(root, relativeDir) : root
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  const out: string[] = []
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isSymbolicLink()) continue
+    const rel = relativeDir ? `${relativeDir}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      out.push(...(await collectBackupFiles(root, rel)))
+    } else if (entry.isFile()) {
+      if (rel === BACKUP_MANIFEST_FILE) continue
+      out.push(toPosix(rel))
+    }
+  }
+  return out
+}
+
+function backupManifestChecksum(manifest: Omit<BackupManifest, 'checksum'>): string {
+  return sha256Hex(
+    canonicalJson({
+      format: manifest.format,
+      version: manifest.version,
+      createdAt: manifest.createdAt,
+      source: manifest.source,
+      files: manifest.files,
+      excludedDirs: manifest.excludedDirs,
+    }),
+  )
+}
+
+async function buildBackupManifest(dir: string, source: BackupManifest['source']): Promise<BackupManifest> {
+  const rels = (await collectBackupFiles(dir)).sort()
+  const files: BackupManifestEntry[] = []
+  for (const rel of rels) {
+    const bytes = await readFile(join(dir, rel))
+    files.push({
+      path: rel,
+      size: bytes.length,
+      sha256: sha256Bytes(bytes),
+      schemaVersion: schemaVersionForBackupContent(rel, bytes),
+    })
+  }
+  const base: Omit<BackupManifest, 'checksum'> = {
+    format: BACKUP_MANIFEST_FORMAT,
+    version: BACKUP_MANIFEST_VERSION,
+    createdAt: new Date().toISOString(),
+    source,
+    files,
+    excludedDirs: [...EXPORT_EXCLUDED_DIRS],
+  }
+  return { ...base, checksum: { algorithm: 'sha256', value: backupManifestChecksum(base) } }
+}
+
+function parseBackupManifest(raw: string): BackupManifest {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" is not valid JSON; nothing was restored.`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" is malformed; nothing was restored.`)
+  }
+  const manifest = parsed as Partial<BackupManifest>
+  if (manifest.format !== BACKUP_MANIFEST_FORMAT || manifest.version !== BACKUP_MANIFEST_VERSION) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has an unknown format or version; nothing was restored.`)
+  }
+  if (typeof manifest.createdAt !== 'string' || (manifest.source !== 'state import' && manifest.source !== 'state restore')) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" is missing createdAt or source; nothing was restored.`)
+  }
+  if (!Array.isArray(manifest.excludedDirs) || !manifest.excludedDirs.every((item) => typeof item === 'string')) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has malformed excludedDirs; nothing was restored.`)
+  }
+  if (
+    !manifest.checksum ||
+    manifest.checksum.algorithm !== 'sha256' ||
+    typeof manifest.checksum.value !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(manifest.checksum.value)
+  ) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has no valid sha256 checksum; nothing was restored.`)
+  }
+  if (!Array.isArray(manifest.files)) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has no files list; nothing was restored.`)
+  }
+  const seen = new Set<string>()
+  const files: BackupManifestEntry[] = []
+  for (const item of manifest.files) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has a malformed file entry; nothing was restored.`)
+    }
+    const entry = item as Partial<BackupManifestEntry>
+    if (typeof entry.path !== 'string' || !entry.path || entry.path.startsWith('/') || entry.path.includes('\\') || entry.path.split('/').includes('..')) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has an unsafe file path; nothing was restored.`)
+    }
+    if (entry.path === BACKUP_MANIFEST_FILE || seen.has(entry.path)) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" lists "${entry.path}" twice or lists itself; nothing was restored.`)
+    }
+    if (typeof entry.size !== 'number' || !Number.isInteger(entry.size) || entry.size < 0) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has a bad size for "${entry.path}"; nothing was restored.`)
+    }
+    if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has a bad sha256 for "${entry.path}"; nothing was restored.`)
+    }
+    if (entry.schemaVersion !== null && (typeof entry.schemaVersion !== 'number' || !Number.isInteger(entry.schemaVersion) || entry.schemaVersion < 0)) {
+      throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" has a bad schemaVersion for "${entry.path}"; nothing was restored.`)
+    }
+    seen.add(entry.path)
+    files.push({
+      path: entry.path,
+      size: entry.size,
+      sha256: entry.sha256,
+      schemaVersion: entry.schemaVersion as number | null,
+    })
+  }
+  if (files.length === 0) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" lists no files; nothing was restored.`)
+  }
+  const normalized: BackupManifest = {
+    format: BACKUP_MANIFEST_FORMAT,
+    version: BACKUP_MANIFEST_VERSION,
+    createdAt: manifest.createdAt,
+    source: manifest.source,
+    files,
+    excludedDirs: [...manifest.excludedDirs],
+    checksum: { algorithm: 'sha256', value: manifest.checksum.value },
+  }
+  const actual = backupManifestChecksum(normalized)
+  if (actual !== normalized.checksum.value) {
+    throw new StateArchiveError(
+      `Backup manifest checksum mismatch: manifest says ${normalized.checksum.value}, content is ${actual}. Nothing was restored.`,
+    )
+  }
+  return normalized
+}
+
+async function verifyBackupAgainstManifest(
+  dir: string,
+  manifest: BackupManifest,
+  sourceDir?: string,
+): Promise<void> {
+  const actualRels = (await collectBackupFiles(dir)).sort()
+  const manifestRels = manifest.files.map((entry) => entry.path).sort()
+  if (actualRels.length !== manifestRels.length || actualRels.some((rel, index) => rel !== manifestRels[index])) {
+    const missing = manifestRels.find((rel) => !actualRels.includes(rel))
+    const extra = actualRels.find((rel) => !manifestRels.includes(rel))
+    if (missing) {
+      throw new StateArchiveError(`Backup manifest lists "${missing}" but the file is missing; nothing was restored.`)
+    }
+    if (extra) {
+      throw new StateArchiveError(`Backup directory contains "${extra}" which is not listed in ${BACKUP_MANIFEST_FILE}; nothing was restored.`)
+    }
+    throw new StateArchiveError('Backup files do not match the backup manifest; nothing was restored.')
+  }
+  for (const entry of manifest.files) {
+    const bytes = await readFile(join(dir, entry.path)).catch(() => null)
+    if (!bytes) {
+      throw new StateArchiveError(`Backup manifest lists "${entry.path}" but the file is missing; nothing was restored.`)
+    }
+    const actualHash = sha256Bytes(bytes)
+    if (bytes.length !== entry.size || actualHash !== entry.sha256) {
+      throw new StateArchiveError(
+        `Backup manifest checksum mismatch for "${entry.path}": manifest says ${entry.sha256} (${entry.size} bytes), file is ${actualHash} (${bytes.length} bytes). The backup is corrupt; nothing was restored.`,
+      )
+    }
+    const schemaVersion = schemaVersionForBackupContent(entry.path, bytes)
+    if (schemaVersion !== entry.schemaVersion) {
+      throw new StateArchiveError(
+        `Backup manifest schema version mismatch for "${entry.path}": manifest says ${String(entry.schemaVersion)}, file is ${String(schemaVersion)}. Nothing was restored.`,
+      )
+    }
+    if (sourceDir) {
+      const sourceBytes = await readFile(join(sourceDir, entry.path)).catch(() => null)
+      if (!sourceBytes || sourceBytes.length !== entry.size || sha256Bytes(sourceBytes) !== entry.sha256) {
+        throw new StateArchiveError(`Backup verification failed for "${entry.path}": the copied file does not match the source; no backup was kept.`)
+      }
+    }
+  }
+}
+
+async function loadBackupManifest(dir: string): Promise<BackupManifest | null> {
+  const manifestPath = join(dir, BACKUP_MANIFEST_FILE)
+  const info = await stat(manifestPath).catch(() => null)
+  if (!info) return null
+  if (!info.isFile()) {
+    throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" is not a file; nothing was restored.`)
+  }
+  let raw: string
+  try {
+    raw = await readFile(manifestPath, 'utf8')
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : String(error)
+    throw new StateArchiveError(`Cannot read backup manifest "${manifestPath}": ${code}. Nothing was restored.`)
+  }
+  return parseBackupManifest(raw)
+}
+
+async function createBackup(
+  target: string,
+  skipNames: Set<string>,
+  source: BackupManifest['source'],
+  onCopied?: (tempPath: string) => void | Promise<void>,
+): Promise<string> {
+  let name = backupDirName()
+  let suffix = 1
+  const existingNames = await readdir(target).catch(() => [] as string[])
+  while (existingNames.some((entry) => entry === name)) {
+    name = `${backupDirName()}-${suffix++}`
+  }
+  const tempPath = join(target, `${name}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`)
+  try {
+    await copyTree(target, tempPath, new Set([...skipNames, BACKUP_MANIFEST_FILE]))
+    await onCopied?.(tempPath)
+    const manifest = await buildBackupManifest(tempPath, source)
+    await verifyBackupAgainstManifest(tempPath, manifest)
+    await verifyBackupAgainstManifest(tempPath, manifest, target)
+    await writePrivate(join(tempPath, BACKUP_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`, 0o600)
+    const finalPath = join(target, name)
+    await rename(tempPath, finalPath)
+    return finalPath
+  } catch (error) {
+    await rm(tempPath, { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
+}
+
+function normalizeKeepBackups(value: number | undefined): number {
+  if (value === undefined) return DEFAULT_BACKUP_RETENTION
+  if (!Number.isInteger(value) || value < 1) {
+    throw new StateArchiveError('--keep-backups must be a positive integer. Nothing was changed.')
+  }
+  return value
+}
+
+/** Removes older `state-backup-*` folders after a successful import/restore. */
+async function pruneOldBackups(target: string, keep: number, protectedPaths: string[]): Promise<string[]> {
+  const entries = await readdir(target, { withFileTypes: true }).catch(() => [])
+  const names = entries
+    .filter((entry) => entry.isDirectory() && isBackupName(entry.name) && !isTempBackupName(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse()
+  const protectedResolved = protectedPaths.map((item) => resolve(item))
+  const removed: string[] = []
+  for (const name of names.slice(keep)) {
+    const full = join(target, name)
+    const resolved = resolve(full)
+    if (protectedResolved.some((item) => item === resolved || item.startsWith(`${resolved}${sep}`))) continue
+    await rm(full, { recursive: true, force: true }).catch(() => {})
+    removed.push(full)
+  }
+  return removed
 }
 
 function archiveModeFor(rel: string): number {
@@ -586,11 +902,14 @@ interface ApplyStateFilesInput {
   withSecrets: boolean
   exact: boolean
   backup: boolean
+  source: BackupManifest['source']
   /** Names never copied into the backup (the source archive or backup folder). */
   skipBackupNames: Set<string>
   /** Absolute paths never rewritten or removed by the swap (the source file). */
   skipSwapPaths: Set<string>
   onBeforeSwap?: () => void | Promise<void>
+  /** Test hook: runs after copying into the backup temp dir, before manifest verification. */
+  onBackupCopied?: (tempPath: string) => void | Promise<void>
 }
 
 interface ApplyStateFilesResult {
@@ -640,16 +959,11 @@ async function applyStateFilesLocked(input: ApplyStateFilesInput): Promise<Apply
     }
     await input.onBeforeSwap?.()
 
-    // 2. Backup the existing home before any file in it changes.
+    // 2. Backup the existing home before any file in it changes. The backup is
+    // written to state-backup-<time>.tmp-*, verified against the manifest, and
+    // only then renamed to state-backup-<time>/; a failure removes the temp dir.
     if (nonEmpty && input.backup) {
-      let name = backupDirName()
-      let suffix = 1
-      const existingNames = await readdir(target).catch(() => [] as string[])
-      while (existingNames.some((entry) => entry === name)) {
-        name = `${backupDirName()}-${suffix++}`
-      }
-      backupPath = join(target, name)
-      await copyTree(target, backupPath, input.skipBackupNames)
+      backupPath = await createBackup(target, input.skipBackupNames, input.source, input.onBackupCopied)
     }
 
     // 3. Swap: remove state files that the source does not contain (secrets
@@ -696,10 +1010,14 @@ export async function importState(
     force?: boolean
     backup?: boolean
     exact?: boolean
+    keepBackups?: number
     /** Test hook: runs after staging and migration, before the home is touched. */
     onBeforeSwap?: () => void | Promise<void>
+    /** Test hook: runs after copying into the backup temp dir, before manifest verification. */
+    onBackupCopied?: (tempPath: string) => void | Promise<void>
   } = {},
 ): Promise<ImportStateResult> {
+  const keepBackups = normalizeKeepBackups(options.keepBackups)
   const file = resolve(archiveFile)
   const { archive } = await readArchiveFile(file)
   verifyArchiveIntegrity(archive)
@@ -712,6 +1030,7 @@ export async function importState(
   }
 
   let applied: ApplyStateFilesResult | null = null
+  let prunedBackups: string[] = []
   const runImport = async (): Promise<void> => {
     if ((await stateEntryNames(target)).length > 0 && options.force !== true) throw new StateArchiveError(nonEmptyMessage)
     const files: Record<string, { content: string; mode: number }> = {}
@@ -727,10 +1046,13 @@ export async function importState(
       withSecrets: archive.withSecrets,
       exact: options.exact === true,
       backup: options.backup !== false,
+      source: 'state import',
       skipBackupNames,
       skipSwapPaths: new Set([file]),
       onBeforeSwap: options.onBeforeSwap,
+      onBackupCopied: options.onBackupCopied,
     })
+    prunedBackups = await pruneOldBackups(target, keepBackups, [file, ...(applied.backupPath ? [applied.backupPath] : [])])
   }
 
   // The state lock covers read-check-swap, so another process cannot write a
@@ -752,6 +1074,7 @@ export async function importState(
     checksum: archive.checksum.value,
     excludedDirs: archive.excludedDirs ? [...archive.excludedDirs] : [...EXPORT_EXCLUDED_DIRS],
     schemaVersion: STORE_SCHEMA_VERSION,
+    prunedBackups,
     migration: {
       adopted: finalApplied.report.adopted,
       migrated: finalApplied.report.migrated,
@@ -768,6 +1091,7 @@ interface RestoreSource {
   withSecrets: boolean
   checksum: string | null
   excludedDirs: string[]
+  warnings: string[]
 }
 
 function validateRestoreFiles(files: Record<string, { content: string }>): void {
@@ -832,6 +1156,7 @@ async function archiveRestoreSource(abs: string, kind: 'archive' | 'backup'): Pr
     withSecrets: archive.withSecrets,
     checksum: archive.checksum.value,
     excludedDirs: archive.excludedDirs ? [...archive.excludedDirs] : [...EXPORT_EXCLUDED_DIRS],
+    warnings: [],
   }
 }
 
@@ -861,7 +1186,17 @@ async function loadRestoreSource(sourcePath: string): Promise<RestoreSource> {
       )
     }
   }
-  const rels = await walkFiles(abs, '', true, new Set())
+  const manifest = await loadBackupManifest(abs)
+  const warnings: string[] = []
+  if (manifest) {
+    await verifyBackupAgainstManifest(abs, manifest)
+  } else {
+    warnings.push(
+      `WARNING: backup directory "${abs}" has no ${BACKUP_MANIFEST_FILE}; file checksums were not verified. ` +
+        'Restore will continue for compatibility with older backups.',
+    )
+  }
+  const rels = (await walkFiles(abs, '', true, new Set())).filter((rel) => rel !== BACKUP_MANIFEST_FILE)
   if (rels.length === 0) {
     throw new StateArchiveError(
       `Restore source directory "${abs}" has no state files (only excluded or quarantine files were found). Nothing was changed.`,
@@ -878,7 +1213,7 @@ async function loadRestoreSource(sourcePath: string): Promise<RestoreSource> {
   }
   validateRestoreFiles(files)
   const withSecrets = Object.keys(files).some((rel) => isSecretFile(basename(rel)))
-  return { abs, kind: 'backup', files, withSecrets, checksum: null, excludedDirs: [...EXPORT_EXCLUDED_DIRS] }
+  return { abs, kind: 'backup', files, withSecrets, checksum: null, excludedDirs: [...EXPORT_EXCLUDED_DIRS], warnings }
 }
 
 async function plannedRestoreRemoval(
@@ -907,10 +1242,14 @@ export async function restoreState(
     dryRun?: boolean
     backup?: boolean
     exact?: boolean
+    keepBackups?: number
     /** Test hook: runs after staging and migration, before the home is touched. */
     onBeforeSwap?: () => void | Promise<void>
+    /** Test hook: runs after copying into the backup temp dir, before manifest verification. */
+    onBackupCopied?: (tempPath: string) => void | Promise<void>
   } = {},
 ): Promise<RestoreStateResult> {
+  const keepBackups = normalizeKeepBackups(options.keepBackups)
   const source = await loadRestoreSource(sourcePath)
   const target = resolve(home)
   const dryRun = options.dryRun === true
@@ -931,11 +1270,14 @@ export async function restoreState(
       checksum: source.checksum,
       excludedDirs: source.excludedDirs,
       schemaVersion: STORE_SCHEMA_VERSION,
+      warnings: [...source.warnings],
+      prunedBackups: [],
       migration: { adopted: 0, migrated: 0, unchanged: 0, skipped: 0 },
     }
   }
 
   let applied: ApplyStateFilesResult | null = null
+  let prunedBackups: string[] = []
   const runRestore = async (): Promise<void> => {
     const skipBackupNames = new Set<string>([basename(source.abs)])
     applied = await applyStateFilesLocked({
@@ -944,10 +1286,16 @@ export async function restoreState(
       withSecrets: source.withSecrets,
       exact: options.exact === true,
       backup: options.backup !== false,
+      source: 'state restore',
       skipBackupNames,
       skipSwapPaths: new Set([source.abs]),
       onBeforeSwap: options.onBeforeSwap,
+      onBackupCopied: options.onBackupCopied,
     })
+    prunedBackups = await pruneOldBackups(target, keepBackups, [
+      source.abs,
+      ...(applied.backupPath ? [applied.backupPath] : []),
+    ])
   }
   await withLock(join(target, '.locks'), 'state', runRestore)
   const finalApplied = applied as ApplyStateFilesResult | null
@@ -967,6 +1315,8 @@ export async function restoreState(
     checksum: source.checksum,
     excludedDirs: source.excludedDirs,
     schemaVersion: STORE_SCHEMA_VERSION,
+    warnings: [...source.warnings],
+    prunedBackups,
     migration: {
       adopted: finalApplied.report.adopted,
       migrated: finalApplied.report.migrated,
@@ -978,18 +1328,50 @@ export async function restoreState(
 
 function usage(): string {
   return (
-    'Usage: agent-env-mcp-server state export <file> [--with-secrets] | state import <file> [--force] | ' +
-    'state verify <file> | state restore <backupDir|archiveFile> [--dry-run]'
+    'Usage: agent-env-mcp-server state export <file> [--with-secrets] | state import <file> [--force] [--keep-backups N] | ' +
+    'state verify <file> | state restore <backupDir|archiveFile> [--dry-run] [--keep-backups N]'
   )
+}
+
+function parseKeepBackupsOption(args: string[]): { rest: string[]; keepBackups?: number; error?: string } {
+  const rest: string[] = []
+  let keepBackups: number | undefined
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? ''
+    let value: string | undefined
+    if (arg === '--keep-backups') {
+      value = args[index + 1]
+      if (value === undefined || value.startsWith('--')) {
+        return { rest, error: '--keep-backups requires a positive integer. Nothing was changed.' }
+      }
+      index += 1
+    } else if (arg.startsWith('--keep-backups=')) {
+      value = arg.slice('--keep-backups='.length)
+    } else {
+      rest.push(arg)
+      continue
+    }
+    if (!/^\d+$/.test(value) || Number.parseInt(value, 10) < 1) {
+      return { rest, error: '--keep-backups must be a positive integer. Nothing was changed.' }
+    }
+    keepBackups = Number.parseInt(value, 10)
+  }
+  return { rest, keepBackups }
 }
 
 export async function runStateCommand(args: string[], home: string): Promise<number> {
   const command = args[0]?.trim().toLowerCase() ?? ''
-  const rest = args.slice(1)
+  const parsed = parseKeepBackupsOption(args.slice(1))
+  const rest = parsed.rest
   const fileArg = rest.find((arg) => !arg.startsWith('--'))
   const flags = new Set(rest.filter((arg) => arg.startsWith('--')).map((arg) => arg.toLowerCase()))
   const print = (value: unknown): void => {
     process.stdout.write(`${JSON.stringify(value, null, 2)}\n`)
+  }
+  if (parsed.error) {
+    print({ ok: false, command: `state ${command || 'state'}`, error: parsed.error })
+    process.stderr.write(`${parsed.error}\n`)
+    return 1
   }
   if (!['export', 'import', 'verify', 'restore'].includes(command) || !fileArg) {
     print({ ok: false, command: command || 'state', error: usage() })
@@ -1009,7 +1391,8 @@ export async function runStateCommand(args: string[], home: string): Promise<num
       return 0
     }
     if (command === 'restore') {
-      const result = await restoreState(fileArg, home, { dryRun: flags.has('--dry-run') })
+      const result = await restoreState(fileArg, home, { dryRun: flags.has('--dry-run'), keepBackups: parsed.keepBackups })
+      for (const warning of result.warnings) process.stderr.write(`${warning}\n`)
       if (result.dryRun) {
         process.stderr.write(
           `Dry run: would restore ${result.files.length} state file(s) from ${result.source} (${result.sourceKind}) ` +
@@ -1024,7 +1407,7 @@ export async function runStateCommand(args: string[], home: string): Promise<num
       print(result)
       return 0
     }
-    const result = await importState(fileArg, home, { force: flags.has('--force') })
+    const result = await importState(fileArg, home, { force: flags.has('--force'), keepBackups: parsed.keepBackups })
     print(result)
     return 0
   } catch (error) {

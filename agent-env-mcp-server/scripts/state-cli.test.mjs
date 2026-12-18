@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
@@ -119,6 +119,15 @@ test('CLI state export/verify/import and doctor --json work offline', async () =
     const backups = (await readdir(target)).filter((name) => name.startsWith('state-backup-'))
     assert.equal(backups.length, 1)
     assert.equal(await readFile(join(target, backups[0], 'old.txt'), 'utf8'), 'keep')
+    const backupManifest = JSON.parse(await readFile(join(target, backups[0], 'backup-manifest.json'), 'utf8'))
+    assert.equal(backupManifest.format, 'agent-env-state-backup')
+    assert.equal(backupManifest.source, 'state import')
+    const oldEntry = backupManifest.files.find((entry) => entry.path === 'old.txt')
+    assert.ok(oldEntry)
+    assert.equal(oldEntry.size, 4)
+    assert.equal(oldEntry.sha256, createHash('sha256').update('keep').digest('hex'))
+    assert.equal(oldEntry.schemaVersion, null)
+    assert.ok(!backupManifest.files.some((entry) => entry.path === 'backup-manifest.json'))
     const restoredTokens = JSON.parse(await readFile(join(target, 'tokens.json'), 'utf8'))
     assert.equal(restoredTokens.schemaVersion, 1)
     assert.equal(restoredTokens.tokens[0].hash, tokenHash)
@@ -162,6 +171,46 @@ test('CLI state export/verify/import and doctor --json work offline', async () =
     const badRestore = run(['state', 'restore', join(root, 'missing-backup')], target)
     assert.equal(badRestore.status, 1)
     assert.match(badRestore.stderr, /does not exist/)
+
+    const badManifestDir = join(root, 'cli-bad-manifest')
+    await cp(targetBackup, badManifestDir, { recursive: true })
+    const badManifest = JSON.parse(await readFile(join(badManifestDir, 'backup-manifest.json'), 'utf8'))
+    badManifest.checksum.value = '0'.repeat(64)
+    await writeFile(join(badManifestDir, 'backup-manifest.json'), JSON.stringify(badManifest, null, 2), 'utf8')
+    const badManifestRestore = run(['state', 'restore', badManifestDir], target)
+    assert.equal(badManifestRestore.status, 1)
+    assert.match(badManifestRestore.stderr, /Backup manifest checksum mismatch/i)
+    assert.equal(JSON.parse(badManifestRestore.stdout).ok, false)
+    assert.equal(await readFile(join(target, 'tokens.json'), 'utf8').then(() => true, () => false), true)
+
+    const unverifiedDir = join(root, 'cli-unverified-backup')
+    await cp(targetBackup, unverifiedDir, { recursive: true })
+    await rm(join(unverifiedDir, 'backup-manifest.json'))
+    const unverifiedTarget = join(root, 'cli-unverified-target')
+    await put(unverifiedTarget, 'existing.txt', 'replace me')
+    const unverifiedRestore = run(['state', 'restore', unverifiedDir], unverifiedTarget)
+    assert.equal(unverifiedRestore.status, 0, unverifiedRestore.stderr)
+    assert.match(unverifiedRestore.stderr, /no backup-manifest\.json/i)
+    const unverifiedJson = JSON.parse(unverifiedRestore.stdout)
+    assert.ok(unverifiedJson.warnings.some((warning) => /no backup-manifest\.json/i.test(warning)))
+    assert.equal(await readFile(join(unverifiedTarget, 'old.txt'), 'utf8'), 'keep')
+
+    const retentionTarget = join(root, 'cli-retention-target')
+    await put(retentionTarget, 'notes.txt', 'keep me')
+    for (let index = 0; index < 3; index += 1) {
+      const retentionImport = run(['state', 'import', archive, '--force', '--keep-backups', '2'], retentionTarget)
+      assert.equal(retentionImport.status, 0, retentionImport.stderr)
+    }
+    const retentionBackups = (await readdir(retentionTarget)).filter((name) => name.startsWith('state-backup-'))
+    assert.equal(retentionBackups.length, 2)
+    const invalidRetention = run(['state', 'import', archive, '--force', '--keep-backups', '0'], retentionTarget)
+    assert.equal(invalidRetention.status, 1)
+    assert.match(invalidRetention.stderr, /positive integer/i)
+    assert.equal(
+      (await readdir(retentionTarget)).filter((name) => name.startsWith('state-backup-')).length,
+      2,
+      'invalid retention option changes nothing',
+    )
 
     const corrupt = archiveText.replace(/"value": "([0-9a-f]{63})[0-9a-f]"/, (_all, prefix) => `"value": "${prefix}${archiveText.includes(`"value": "${prefix}0"`) ? '1' : '0'}"`)
     const corruptPath = join(root, 'corrupt.json')

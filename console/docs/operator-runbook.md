@@ -1444,6 +1444,22 @@ bez treści pliku, tokenów ani sekretów.
   usunięcia bez zapisu; po sukcesie CLI pisze na stderr `State restored from`.
   Błąd źródła (brak ścieżki, zły JSON, nowszy schemat, pusty katalog kopii) nic
   nie zmienia i kończy się kodem 1.
+- Backup z manifestem i retencja (R165): `state import --force` i `state
+  restore` zapisują kopię najpierw w `state-backup-<czas>.tmp-*`, tworzą
+  `backup-manifest.json` (ścieżki względne, rozmiary, SHA-256, wersje
+  schematu, czas, źródło, suma manifestu), weryfikują kopię względem źródła i
+  manifestu, a potem atomowo zmieniają nazwę na `state-backup-<czas>/`. Błąd
+  kopiowania usuwa katalog tymczasowy, więc nie zostaje częściowy backup.
+  `state restore` katalogu z manifestem sprawdza sumę manifestu i wszystkie
+  pliki (rozmiar, SHA-256, wersja schematu, brak brakujących lub
+  nadmiarowych plików) przed stagingiem; uszkodzony manifest lub niezgodna
+  suma kończą się błędem i nic nie zmieniają. Starszy backup bez manifestu
+  nadal działa, ale wynik ma `warnings` i CLI wypisuje ostrzeżenie na stderr.
+  Po udanym imporcie/restore zostaje 5 najnowszych backupów (albo
+  `--keep-backups N`, N >= 1); starsze są usuwane tylko wtedy. Nieudany
+  import/restore i `--dry-run` nie usuwają backupów, a źródło bieżącego
+  restore nigdy nie jest usuwane. `state export` i backup nadal pomijają
+  `state-backup-*` przez `excludedDirs`.
 - Zapis plików jest atomowy (`writeFileAtomic`); kwarantanna nie zmienia
   formatu plików ani wersji schematu.
 
@@ -1462,7 +1478,12 @@ bez treści pliku, tokenów ani sekretów.
    eksport bez kopii), `tests/execution-security.test.ts` (R155 limity agenta;
    R163 kwarantanna czterech magazynów i eksport bez kopii),
    `tests/agent-control-suite.ts` (stan limitu, próg `used >= limit`, reset
-   00:00 UTC, dzienne źródła).
+   00:00 UTC, dzienne źródła), R165: `tests/state.test.ts` (manifest zgodny z
+   plikami, nieudany backup bez katalogu tymczasowego, zły checksum manifestu i
+   zmieniony plik odrzucone, stary backup z ostrzeżeniem, retencja N najnowszych,
+   brak retencji po błędzie i w `--dry-run`, źródło restore chronione) oraz
+   `agent-env-mcp-server/scripts/state-cli.test.mjs` (`--keep-backups N` i zła
+   wartość, uszkodzony manifest, ostrzeżenie dla backupu bez manifestu).
 
 Dowód z 0.1.26 leży w `console/docs/proof-agent-control/`:
 `agent-control-375.png`, `agent-control-768.png`, `agent-control-1440.png`,

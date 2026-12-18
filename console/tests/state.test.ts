@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
 import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-control.js'
@@ -18,7 +18,14 @@ import {
   SchemaTooNewError,
   STORE_SCHEMA_VERSION,
 } from '../agent-env-mcp-server/src/store/schema.js'
-import { exportState, importState, restoreState, verifyState } from '../agent-env-mcp-server/src/store/state-archive.js'
+import {
+  BACKUP_MANIFEST_FILE,
+  DEFAULT_BACKUP_RETENTION,
+  exportState,
+  importState,
+  restoreState,
+  verifyState,
+} from '../agent-env-mcp-server/src/store/state-archive.js'
 
 const root = await mkdtemp(join(tmpdir(), 'aenv-state-test-'))
 const sha = (value: string): string => createHash('sha256').update(value).digest('hex')
@@ -29,6 +36,16 @@ async function put(home: string, relative: string, content: string): Promise<voi
   const target = join(home, relative)
   await mkdir(dirname(target), { recursive: true })
   await writeFile(target, content, 'utf8')
+}
+
+async function collectBackupFileNames(dir: string, prefix = ''): Promise<string[]> {
+  const out: string[] = []
+  for (const entry of await readdir(join(dir, prefix), { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) out.push(...(await collectBackupFileNames(dir, rel)))
+    else if (entry.isFile() && rel !== BACKUP_MANIFEST_FILE) out.push(rel)
+  }
+  return out
 }
 
 const currentTokens = (extra: Record<string, unknown> = {}): string =>
@@ -950,6 +967,158 @@ let sourceHome = ''
   assert.deepEqual(await snapshotBefore(), stateBefore, 'bad or failed restore leaves the home unchanged')
   assert.equal((await readdir(restoreHome)).some((name) => name.startsWith('.import-')), false)
   assert.equal(await readFile(join(restoreHome, quarantineCopy), 'utf8'), '{"tokens":[')
+}
+
+// 13. R165: backups are written to state-backup-<time>.tmp-*, verified against
+// backup-manifest.json and renamed atomically; a failed copy leaves no partial
+// backup. Restore verifies the manifest, warns for old backups without one, and
+// retention removes older backups only after a successful import/restore.
+{
+  assert.equal(DEFAULT_BACKUP_RETENTION, 5)
+  const manifestArchive = join(root, 'r165-source.json')
+  const manifestSource = join(root, 'r165-source')
+  await put(manifestSource, 'tokens.json', currentTokens({ label: 'r165-incoming' }))
+  await put(manifestSource, 'events/events.json', JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, nextSeq: 2, events: [] }))
+  await exportState(manifestSource, manifestArchive)
+
+  const bh = join(root, 'r165-home')
+  const bhTokens = currentTokens({ label: 'r165-before' })
+  await put(bh, 'tokens.json', bhTokens)
+  await put(bh, 'notes.txt', 'before backup')
+  const first = await importState(manifestArchive, bh, { force: true })
+  assert.ok(first.backup)
+  assert.match(bhTokens, /r165-before/)
+  const firstBackup = first.backup
+  assert.ok(!basename(firstBackup).includes('.tmp-'), 'final backup has no temp suffix')
+  const manifestRaw = await readFile(join(firstBackup, BACKUP_MANIFEST_FILE), 'utf8')
+  const manifest = JSON.parse(manifestRaw) as {
+    format: string
+    version: number
+    createdAt: string
+    source: string
+    files: Array<{ path: string; size: number; sha256: string; schemaVersion: number | null }>
+    excludedDirs: string[]
+    checksum: { algorithm: string; value: string }
+  }
+  assert.equal(manifest.format, 'agent-env-state-backup')
+  assert.equal(manifest.version, 1)
+  assert.equal(manifest.source, 'state import')
+  assert.ok(!Number.isNaN(Date.parse(manifest.createdAt)))
+  assert.equal(manifest.checksum.algorithm, 'sha256')
+  assert.match(manifest.checksum.value, /^[0-9a-f]{64}$/)
+  assert.ok(manifest.excludedDirs.includes('state-backup-*'))
+  const notesEntry = manifest.files.find((entry) => entry.path === 'notes.txt')
+  assert.ok(notesEntry)
+  assert.equal(notesEntry.size, Buffer.byteLength('before backup'))
+  assert.equal(notesEntry.sha256, sha('before backup'))
+  assert.equal(notesEntry.schemaVersion, null)
+  const tokensEntry = manifest.files.find((entry) => entry.path === 'tokens.json')
+  assert.ok(tokensEntry)
+  assert.equal(tokensEntry.sha256, sha(bhTokens))
+  assert.equal(tokensEntry.schemaVersion, STORE_SCHEMA_VERSION)
+  assert.ok(!manifest.files.some((entry) => entry.path === BACKUP_MANIFEST_FILE))
+  assert.deepEqual((await collectBackupFileNames(firstBackup)).sort(), manifest.files.map((entry) => entry.path).sort())
+
+  // A failure while copying into the temp backup removes the partial directory
+  // and changes nothing in the home.
+  const namesBeforeFailedBackup = (await readdir(bh)).sort()
+  await assert.rejects(
+    () =>
+      importState(manifestArchive, bh, {
+        force: true,
+        onBackupCopied: async (tempPath) => {
+          await writeFile(join(tempPath, 'partial.txt'), 'partial copy', 'utf8')
+          throw new Error('simulated backup copy failure')
+        },
+      }),
+    /simulated backup copy failure/,
+  )
+  assert.deepEqual((await readdir(bh)).sort(), namesBeforeFailedBackup, 'failed backup leaves no temp or final directory')
+  assert.equal(await readFile(join(bh, 'tokens.json'), 'utf8'), currentTokens({ label: 'r165-incoming' }))
+  assert.equal(
+    (await readdir(bh)).some((name) => name.startsWith('state-backup-') && name.includes('.tmp-')),
+    false,
+  )
+
+  // Restore rejects a bad manifest checksum, a changed file and invalid manifest JSON.
+  const badManifestDir = join(root, 'r165-bad-manifest')
+  await cp(firstBackup, badManifestDir, { recursive: true })
+  const badManifestPath = join(badManifestDir, BACKUP_MANIFEST_FILE)
+  const badManifest = JSON.parse(await readFile(badManifestPath, 'utf8')) as { checksum: { value: string } }
+  badManifest.checksum.value = '0'.repeat(64)
+  await writeFile(badManifestPath, JSON.stringify(badManifest, null, 2), 'utf8')
+  const namesBeforeBadRestore = (await readdir(bh)).sort()
+  await assert.rejects(() => restoreState(badManifestDir, bh), /Backup manifest checksum mismatch/i)
+  assert.deepEqual((await readdir(bh)).sort(), namesBeforeBadRestore, 'bad manifest changed nothing')
+  const badFileDir = join(root, 'r165-bad-file')
+  await cp(firstBackup, badFileDir, { recursive: true })
+  await writeFile(join(badFileDir, 'notes.txt'), 'changed after backup', 'utf8')
+  await assert.rejects(() => restoreState(badFileDir, bh), /Backup manifest checksum mismatch for "notes\.txt"/i)
+  const badJsonDir = join(root, 'r165-bad-manifest-json')
+  await cp(firstBackup, badJsonDir, { recursive: true })
+  await writeFile(join(badJsonDir, BACKUP_MANIFEST_FILE), '{not json', 'utf8')
+  await assert.rejects(() => restoreState(badJsonDir, bh), /Backup manifest .*not valid JSON/i)
+  assert.equal(await readFile(join(bh, 'tokens.json'), 'utf8'), currentTokens({ label: 'r165-incoming' }))
+
+  // A backup without a manifest (older backup) still restores, with a warning.
+  const legacyBackup = join(root, 'r165-legacy-backup')
+  const legacyTokens = currentTokens({ label: 'r165-legacy' })
+  await put(legacyBackup, 'tokens.json', legacyTokens)
+  await put(legacyBackup, 'legacy.txt', 'legacy backup')
+  const dryLegacy = await restoreState(legacyBackup, bh, { dryRun: true })
+  assert.equal(dryLegacy.warnings.length, 1)
+  assert.match(dryLegacy.warnings[0] ?? '', /no backup-manifest\.json/i)
+  assert.equal(dryLegacy.prunedBackups.length, 0)
+  const restoredLegacy = await restoreState(legacyBackup, bh)
+  assert.match(restoredLegacy.warnings[0] ?? '', /no backup-manifest\.json/i)
+  assert.equal(await readFile(join(bh, 'tokens.json'), 'utf8'), legacyTokens)
+  assert.equal(await readFile(join(bh, 'legacy.txt'), 'utf8'), 'legacy backup')
+  assert.equal(restoredLegacy.source, legacyBackup)
+
+  // Retention: keepBackups removes older backups after a successful import,
+  // never after a failure, and never removes the restore source.
+  const retentionHome = join(root, 'r165-retention')
+  await put(retentionHome, 'tokens.json', currentTokens({ label: 'retention' }))
+  for (let index = 0; index < 4; index += 1) {
+    await importState(manifestArchive, retentionHome, { force: true, keepBackups: 2 })
+  }
+  const listBackups = async (home: string): Promise<string[]> =>
+    (await readdir(home)).filter((name) => name.startsWith('state-backup-') && !name.includes('.tmp-')).sort()
+  let retentionBackups = await listBackups(retentionHome)
+  assert.equal(retentionBackups.length, 2, 'keepBackups keeps the two newest backups')
+  const beforeFailedRetention = retentionBackups
+  await assert.rejects(
+    () =>
+      importState(manifestArchive, retentionHome, {
+        force: true,
+        keepBackups: 1,
+        onBeforeSwap: () => {
+          throw new Error('simulated import failure before retention')
+        },
+      }),
+    /simulated import failure before retention/,
+  )
+  assert.deepEqual(await listBackups(retentionHome), beforeFailedRetention, 'failed import does not prune backups')
+
+  const restoreSourceDir = join(retentionHome, retentionBackups[0] ?? '')
+  const dryRetention = await restoreState(restoreSourceDir, retentionHome, { dryRun: true, keepBackups: 1 })
+  assert.equal(dryRetention.prunedBackups.length, 0)
+  assert.deepEqual(await listBackups(retentionHome), beforeFailedRetention, 'dry run does not prune backups')
+  const restoredWithRetention = await restoreState(restoreSourceDir, retentionHome, { keepBackups: 1 })
+  assert.ok(restoredWithRetention.backup)
+  const afterRestoreRetention = await listBackups(retentionHome)
+  assert.ok(afterRestoreRetention.includes(basename(restoreSourceDir)), 'restore source backup is never removed')
+  assert.ok(afterRestoreRetention.includes(basename(restoredWithRetention.backup)), 'new backup is kept')
+  assert.equal(afterRestoreRetention.length, 2, 'only the protected source and the newest backup remain')
+  assert.ok(restoredWithRetention.prunedBackups.length >= 1)
+
+  const defaultRetentionHome = join(root, 'r165-default-retention')
+  await put(defaultRetentionHome, 'tokens.json', currentTokens({ label: 'default-retention' }))
+  for (let index = 0; index < 7; index += 1) {
+    await importState(manifestArchive, defaultRetentionHome, { force: true })
+  }
+  const defaultBackups = (await readdir(defaultRetentionHome)).filter((name) => name.startsWith('state-backup-'))
+  assert.equal(defaultBackups.length, DEFAULT_BACKUP_RETENTION, 'default retention keeps 5 newest backups')
 }
 
 await rm(root, { recursive: true, force: true })

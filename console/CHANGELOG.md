@@ -25,6 +25,30 @@ over damage. `state export` and backups still skip `.corrupt-*` and
 `console/docs/proof/r163-quarantine-all-stores.md`. No new suite (88), tool
 (378/52), dependency or version change.
 
+### Backup manifest, atomic rename and retention (R165, L4)
+
+Backups from `state import --force` and `state restore` are now verifiable and
+bounded. The backup is first copied into `state-backup-<time>.tmp-*`, then
+`backup-manifest.json` is written with relative paths, sizes, SHA-256 hashes,
+schema versions, creation time, source command and a manifest checksum. The
+copy is verified against the source and the manifest, and only then renamed
+atomically to `state-backup-<time>/`; a failed copy or verification removes the
+temp folder and leaves no partial backup. `state restore` of a directory with a
+manifest verifies the manifest checksum, every file size/hash/schema version
+and the exact file list before staging, and rejects a corrupt manifest or a
+changed file with a clear error and no change. Old raw backups without a
+manifest still restore, but with a warning in the result and on stderr. After a
+successful import/restore the newest 5 backups are kept by default, or
+`--keep-backups N` (N >= 1); older backups are removed only after success
+(never on a failed command or `--dry-run`), and the current restore source is
+never removed. `state export`/backup still skip `state-backup-*` via
+`excludedDirs`; `--dry-run` and quarantine R155/R163 behavior are unchanged.
+Tests extend `console/tests/state.test.ts` and
+`agent-env-mcp-server/scripts/state-cli.test.mjs` (still 88 suites); docs
+updated in `console/docs/state.md` and `console/docs/operator-runbook.md`;
+proof in `console/docs/proof/r165-backup-manifest-retention.md`. Version stays
+0.1.72, 378 tools in 52 groups, no new dependency.
+
 ### Research round 17 (R160)
 
 `console/docs/research/round17-2026-12.md` lists the prioritized gaps after

@@ -145,6 +145,7 @@ npx agent-env-mcp-server state import state.json
 npx agent-env-mcp-server state import state.json --force
 npx agent-env-mcp-server state restore ~/agent-env/state-backup-2026-12-16T10-05-00-000Z
 npx agent-env-mcp-server state restore state.json --dry-run
+npx agent-env-mcp-server state import state.json --force --keep-backups 3
 ```
 
 The archive is one JSON file:
@@ -192,7 +193,12 @@ The archive is one JSON file:
   `state-backup-2026-12-16T10-05-00-000Z/`), then replaces the state and runs
   migration. Existing secrets files are kept when the archive was exported
   without `--with-secrets`. `events/` history files are replaced with the
-  archive like every other state file.
+  archive like every other state file. **Backup manifest (R165):** the copy is
+  written to `state-backup-<time>.tmp-*`, checked against
+  `backup-manifest.json` (relative paths, sizes, SHA-256, schema versions,
+  `createdAt`, `source` and a manifest checksum) and only then renamed to
+  `state-backup-<time>/`. If copying or verification fails, the temp folder is
+  removed and no partial `state-backup-*` is left.
 - **Atomic import (R157):** the whole import holds the file lock `state` in
   the home `.locks` directory. Every archive file is written and
   migrated in a hidden `.import-<time>/` directory inside the home first; a
@@ -200,24 +206,36 @@ The archive is one JSON file:
   untouched. After the backup, each file moves into place with an atomic
   rename. If a rename fails, moved files are removed and the backup is copied
   back. The staging directory is always removed before the command returns.
-- **`state restore <backupDir|archiveFile>` (R161):** restores state from a
-  `state-backup-<time>/` directory inside the home (the raw copy written by
-  `state import --force`, or the `upgrade` backup whose `state.json` is a
-  checksummed archive) or directly from an export archive file. It uses the same
-  `state` lock, hidden `.import-<time>/` staging, migration of the staged copy,
-  backup `state-backup-<time>/` of the current home and atomic rename swap as
-  `state import`; a failed rename rolls back from the backup. Every source is
-  verified first (checksum and schema for an archive, JSON and schema for a
-  backup directory); a missing path, a file that is not an archive, an empty
-  backup folder, invalid JSON or a newer schema fails with a clear error and
-  changes nothing. `events/` is restored with the other state files; excluded
+- **`state restore <backupDir|archiveFile>` (R161, manifest in R165):** restores
+  state from a `state-backup-<time>/` directory inside the home (the raw copy
+  written by `state import --force`, or the `upgrade` backup whose `state.json`
+  is a checksummed archive) or directly from an export archive file. It uses
+  the same `state` lock, hidden `.import-<time>/` staging, migration of the
+  staged copy, backup `state-backup-<time>/` of the current home and atomic
+  rename swap as `state import`; a failed rename rolls back from the backup.
+  Every source is verified first (checksum and schema for an archive; for a raw
+  backup directory, the R165 manifest checksum, every file size/SHA-256/schema
+  version and the exact file list before staging). A bad manifest, a changed
+  or missing file, an unlisted file, a missing path, a file that is not an
+  archive, an empty backup folder, invalid JSON or a newer schema fails with a
+  clear error and changes nothing. Old raw backups without
+  `backup-manifest.json` still restore for compatibility, but the result has a
+  `warnings` entry and the CLI prints a warning to stderr; no extra flag is
+  needed. `events/` is restored with the other state files; excluded
   directories are not read from a backup directory and stay as they are in the
-  home. R155 quarantine is kept: `.quarantine/` and `*.corrupt-*` files stay in
-  the home and are never replaced or removed. Existing secrets files stay when
-  the source has none. `--dry-run` validates the source and prints the files
-  that would be restored and removed, without writing anything. On success the
-  CLI writes one confirmation line to stderr (`State restored from ...`) next to
-  the JSON result.
+  home. R155/R163 quarantine is kept: `.quarantine/` and `*.corrupt-*` files
+  stay in the home and are never replaced or removed. Existing secrets files
+  stay when the source has none. `--dry-run` validates the source and prints
+  the files that would be restored and removed, without writing anything.
+- **Backup retention (R165):** after a successful `state import` or
+  `state restore` the home keeps the newest 5 `state-backup-*` folders (older
+  ones are removed); `--keep-backups N` sets another positive limit. A failed
+  import/restore never prunes backups. The current restore source is never
+  removed, even when it is older than the limit. `--dry-run` never prunes.
+  `state export` and backup copies still skip `state-backup-*` via
+  `excludedDirs`.
+- On success the restore CLI writes one confirmation line to stderr
+  (`State restored from ...`) next to the JSON result.
 
 ### Backup example
 
@@ -265,4 +283,11 @@ package, both offline:
 - R161: `excludedDirs` matches the directories left out of export and includes
   no `events/`; `state restore` from a `state-backup-*` folder, from an export
   archive and from an upgrade backup (`state.json`), `--dry-run`, rollback on a
-  failed swap, clear errors for bad sources, and R155 quarantine kept in place.
+  failed swap, clear errors for bad sources, and R155 quarantine kept in place;
+- R165: `backup-manifest.json` matches backup files (paths, sizes, SHA-256,
+  schema versions), failed backup copy leaves no temp/final folder, a bad
+  manifest checksum or changed file is rejected, an old backup without a
+  manifest restores with a warning, retention keeps N newest (default 5), does
+  not prune on failure/dry-run and never removes the restore source; the CLI
+  test covers `--keep-backups N`, an invalid value, a tampered manifest and the
+  old-backup warning.
