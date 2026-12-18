@@ -59,7 +59,7 @@ interface InferenceProvidersFile {
 export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
   {
     presetId: 'gemini',
-    name: 'Google Gemini (wbudowany)',
+    name: 'Google Gemini (built-in)',
     apiFormat: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com',
     defaultModel: 'gemini-4-hydrogen',
@@ -128,7 +128,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     ],
     defaultEnvVar: 'MISTRAL_API_KEY',
     defaultSecretName: 'mistral-api-key',
-    description: 'Oficjalne API Mistral AI (Mistral Large, Codestral, Devstral) z natywnym function calling.',
+    description: 'Official Mistral AI API (Mistral Large, Codestral, Devstral) with native function calling.',
     docsHint: 'https://console.mistral.ai/api-keys',
   },
   {
@@ -174,7 +174,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     ],
     defaultEnvVar: 'GROQ_API_KEY',
     defaultSecretName: 'groq-api-key',
-    description: 'Ultra-szybka inferencja LPU zgodna z OpenAI API.',
+    description: 'Ultra-fast LPU inference compatible with the OpenAI API.',
     docsHint: 'https://console.groq.com/keys',
   },
   {
@@ -202,7 +202,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     ],
     defaultEnvVar: 'TOGETHER_API_KEY',
     defaultSecretName: 'together-api-key',
-    description: 'Hosting modeli open-weights zgodny z OpenAI API.',
+    description: 'Open-weights model hosting compatible with the OpenAI API.',
     docsHint: 'https://api.together.ai/settings/api-keys',
   },
   {
@@ -214,7 +214,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: ['grok-3', 'grok-3-mini'],
     defaultEnvVar: 'XAI_API_KEY',
     defaultSecretName: 'xai-api-key',
-    description: 'API modeli Grok od xAI.',
+    description: 'xAI Grok model API.',
     docsHint: 'https://console.x.ai',
   },
   {
@@ -226,7 +226,7 @@ export const INFERENCE_PROVIDER_PRESETS: InferenceProviderPreset[] = [
     suggestedModels: [],
     defaultEnvVar: '',
     defaultSecretName: 'custom-ai-api-key',
-    description: 'Dowolne API zgodne z OpenAI Chat Completions (Fireworks, Cerebras, DeepInfra, LiteLLM, vLLM).',
+    description: 'Any API compatible with OpenAI Chat Completions (Fireworks, Cerebras, DeepInfra, LiteLLM, vLLM).',
     docsHint: 'Give the base URL, for example ending in /v1.',
   },
 ]
@@ -323,11 +323,11 @@ export async function validateInferenceBaseUrl(rawUrl: string, allowLoopback = f
     const records = await lookup(host, { all: true })
     for (const rec of records) {
       if (isPrivateOrMetadataIp(rec.address) && !(allowLoopback && isLoopbackIp(rec.address))) {
-        throw new Error(`Host "${host}" wskazuje na zablokowany adres prywatny (${rec.address}).`)
+        throw new Error(`Host "${host}" resolves to a blocked private address (${rec.address}).`)
       }
     }
   } catch (err) {
-    if (err instanceof Error && err.message.includes('zablokowany')) {
+    if (err instanceof Error && (err.message.includes('blocked private address') || err.message.includes('zablokowany'))) {
       throw err
     }
     // Allow saving when DNS lookup temporarily unavailable offline; re-validated at request time

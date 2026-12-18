@@ -4435,7 +4435,7 @@ export function registerOptimizationJournalTools(
     {
       title: 'Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template',
       description:
-        'Generuje kompletny szkielet serwera MCP w TypeScript (src/index.ts z @modelcontextprotocol/server i Zod, package.json, tsconfig.json, mcp-bridge-config.json, README.md) na bazie wybranego szablonu.',
+        'Generates a complete MCP server scaffold in TypeScript (src/index.ts with @modelcontextprotocol/server and Zod, package.json, tsconfig.json, mcp-bridge-config.json, README.md) from the selected template.',
       inputSchema: z.object({
         templateId: z.enum([
           'stdio-tool-server',

@@ -167,7 +167,7 @@ export function assertSafeBrowserUrl(raw: string, options?: { allowLoopback?: bo
   const allowLoopback = options?.allowLoopback ?? process.env.AGENT_ENV_BROWSER_ALLOW_LOOPBACK === '1'
   const reason = isPrivateOrRestrictedHost(parsed.hostname, allowLoopback)
   if (reason) {
-    throw new BrowserError(reason, 'Podaj publiczny adres http:// lub https://.')
+    throw new BrowserError(reason, 'Provide a public http:// or https:// URL.')
   }
   return normalized
 }

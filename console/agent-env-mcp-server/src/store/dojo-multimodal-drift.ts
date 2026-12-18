@@ -189,9 +189,9 @@ function extractStructuredFacts(
 
   if (facts.size === 0) {
     if (modality === 'image') {
-      facts.add(`Wizualny zrzut referencyjny (${fileName}): ${title}`)
+      facts.add(`Visual reference capture (${fileName}): ${title}`)
     } else if (modality === 'pdf') {
-      facts.add(`Specyfikacja PDF (${fileName}): ${title}`)
+      facts.add(`PDF specification (${fileName}): ${title}`)
     } else {
       facts.add(`Code snippets (${fileName}): ${title}`)
     }
@@ -244,7 +244,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
   return [
     {
       id: 'mmg_seed_code_clipboard',
-      title: 'Kontrakt blokady zapisu Write-Path Lease (ze schowka)',
+      title: 'Write-Path Lease write-lock contract (from clipboard)',
       modality: 'code_snippet',
       sourceChannel: 'clipboard_paste',
       mimeType: 'text/typescript',
@@ -283,7 +283,7 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
         'Contract/Tool: knowledge_vault_commit',
         'Prohibited: never reference nonexistent files outside the workspace',
       ],
-      languageOrFormat: 'PDF Document (1 strona)',
+      languageOrFormat: 'PDF Document (1 page)',
       estimatedTokenCount: estimateTokens(pdfSpecText) + 32,
       pinnedToActiveContext: true,
       linkedRunIds: [],
@@ -446,9 +446,9 @@ export class DojoMultimodalDriftStore {
     const languageOrFormat =
       (input.languageOrFormat ?? '').trim() ||
       (modality === 'image'
-        ? `Obraz (${mimeType})`
+        ? `Image (${mimeType})`
         : modality === 'pdf'
-          ? 'Dokument PDF'
+          ? 'PDF Document'
           : fileName.endsWith('.ts') || fileName.endsWith('.tsx')
             ? 'TypeScript'
             : fileName.endsWith('.json')
@@ -527,10 +527,10 @@ export class DojoMultimodalDriftStore {
     ]
     for (const [idx, g] of selected.entries()) {
       lines.push(
-        `${idx + 1}. [${g.modality.toUpperCase()} / ${g.sourceChannel}] "${g.title}" (plik: ${g.fileName}, sha256: ${g.sha256Hash.slice(0, 12)})`,
+        `${idx + 1}. [${g.modality.toUpperCase()} / ${g.sourceChannel}] "${g.title}" (file: ${g.fileName}, sha256: ${g.sha256Hash.slice(0, 12)})`,
       )
       if (g.structuredFacts.length > 0) {
-        lines.push(`   Kluczowe fakty: ${g.structuredFacts.join(' | ')}`)
+        lines.push(`   Key facts: ${g.structuredFacts.join(' | ')}`)
       }
       lines.push(`   Grounding content: ${g.extractedGroundingText.slice(0, 500)}`)
     }

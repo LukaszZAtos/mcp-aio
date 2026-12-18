@@ -88,8 +88,8 @@ export function registerGoalTools(
         if (args.createTasksFromCriteria && args.criteria.length > 0) {
           for (const crit of args.criteria.slice(0, 15)) {
             const task = await deps.tasks.add({
-              title: `[Cel: ${args.title.slice(0, 40)}] ${crit.title}`,
-              note: crit.target ? `Kryterium ${crit.kind}: ${crit.target}` : `Kryterium ${crit.kind}`,
+              title: `[Goal: ${args.title.slice(0, 40)}] ${crit.title}`,
+              note: crit.target ? `Criterion ${crit.kind}: ${crit.target}` : `Criterion ${crit.kind}`,
               agent: context.agent,
             })
             linkedTaskIds.push(task.id)

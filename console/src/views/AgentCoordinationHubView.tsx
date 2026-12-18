@@ -1537,7 +1537,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
           >
             <PackagePlus className="w-3.5 h-3.5" />
             <span>
-              7. MCP Universal Registry ({(data.universalRegistry ?? []).length}{__t('zaleznosci-dag-pomoc-swarm-9mosk6')}{' '}</span>
+              {__t('coordination.registryTabPrefix')}{(data.universalRegistry ?? []).length}{__t('zaleznosci-dag-pomoc-swarm-9mosk6')}{' '}</span>
           </button>
         </div>
       </section>
@@ -1582,7 +1582,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                   </span>
                 </div>
                 <p className="text-xs text-muted-ink mt-0.5">
-                  {__t('weryfikuje-spojnosc-wszystkich-pakietow-rol-udlwf7')}{doctorReport.bundlesAuditedCount}{__t('wielokrokowych-playbookow-qwq7x2')}{doctorReport.playbooksAuditedCount}{__t('oraz-plikow-skill-md-w-g10skx')}{doctorReport.installedSkillsCount} zainstalowanych).
+                  {__t('weryfikuje-spojnosc-wszystkich-pakietow-rol-udlwf7')}{doctorReport.bundlesAuditedCount}{__t('wielokrokowych-playbookow-qwq7x2')}{doctorReport.playbooksAuditedCount}{__t('oraz-plikow-skill-md-w-g10skx')}{__t('coordination.doctorInstalledCount', { 0: doctorReport.installedSkillsCount })}
                 </p>
               </div>
 
@@ -1635,7 +1635,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                             : 'bg-warn/15 text-warn'
                         }`}
                       >
-                        {issue.status === 'provisioned' ? 'AUTO-PROVISIONED' : issue.kind}
+                        {issue.status === 'provisioned' ? __t('coordination.autoProvisioned') : issue.kind}
                       </span>
                     </div>
                     <p className="text-ink">{issue.description}</p>
@@ -3629,7 +3629,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                         {pb.slug}
                       </code>
                       <span className="px-2 py-0.5 rounded text-micro font-mono uppercase bg-raised">
-                        {pb.category}
+                        {pb.category === 'fullstack_delivery'
+                          ? __t('coordination.playbookCategoryFullstack')
+                          : pb.category === 'security_audit'
+                            ? __t('coordination.playbookCategorySecurity')
+                            : pb.category}
                       </span>
                       <span className="px-2 py-0.5 rounded text-micro font-mono bg-ok/10 text-ink">
                         {__t('oszczednosc-qopjmm')}{pb.estimatedTokensSaved} {__t('tokenow-l705yk')}{' '}</span>
@@ -3803,11 +3807,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       onChange={(e) => setUregCat(e.target.value as UniversalSkillCategory)}
                       className="w-full px-2.5 py-1.5 rounded border border-line bg-surface"
                     >
-                      <option value="coordination">coordination</option>
-                      <option value="security_governance">security_governance</option>
-                      <option value="code_synthesis">code_synthesis</option>
-                      <option value="memory_rag">memory_rag</option>
-                      <option value="evaluation_qa">evaluation_qa</option>
+                      <option value="coordination">{__t('koordynacja-wieloagentowa-coordination-aqdkz2')}</option>
+                      <option value="security_governance">{__t('bezpieczenstwo-i-policy-gate-security-bx8xe5')}</option>
+                      <option value="code_synthesis">{__t('inzynieria-kodu-i-ast-code-dd5sqw')}</option>
+                      <option value="memory_rag">{__t('pamiec-wspoldzielona-i-rag-memory-qvjfi3')}</option>
+                      <option value="evaluation_qa">{__t('weryfikacja-i-testy-e2e-evaluation-u62qeh')}</option>
                     </select>
                   </label>
                 </div>
@@ -3962,10 +3966,10 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="px-2 py-0.5 rounded bg-accent text-on-accent font-mono text-xs font-bold">
-                            #{rankIdx + 1} · Rank {entry.effectivenessRankScore}/100
+                            {__t('coordination.rankLabel', { 0: rankIdx + 1, 1: entry.effectivenessRankScore })}
                           </span>
                           <span className="px-1.5 py-0.5 rounded bg-raised font-mono text-micro uppercase">
-                            {entry.artifactKind === 'tool_definition' ? 'TOOL DEF' : 'SKILL'}
+                            {entry.artifactKind === 'tool_definition' ? __t('coordination.artifactToolDef') : 'SKILL'}
                           </span>
                           <code className="text-xs font-mono font-bold text-accent">
                             {entry.slug}
@@ -4082,7 +4086,7 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
                           }
                           className="px-2.5 py-1.5 rounded border border-warn/40 bg-warn/10 hover:bg-warn/20 text-ink text-xs font-medium cursor-pointer"
                         >
-                          ★ Peer-Verify
+                          {__t('coordination.peerVerify')}
                         </button>
                         <button
                           type="button"

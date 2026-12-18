@@ -226,7 +226,7 @@ export async function validateBridgeUrl(raw: string, allowLoopback = false): Pro
       }
     }
   } catch (err) {
-    if (err instanceof Error && err.message.includes('wskazuje na prywatny')) throw err
+    if (err instanceof Error && (err.message.includes('private address') || err.message.includes('wskazuje na prywatny'))) throw err
     // Allow DNS lookup errors to surface during actual connection if offline/mocked
   }
   return parsed.toString()

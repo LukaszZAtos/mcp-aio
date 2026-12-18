@@ -5,6 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Language audit: no Polish product text in the other five languages (R208)
+
+Audited the console UI, server-seeded product/demo data and API payloads for
+hardcoded Polish text. Added server-side product localisation keyed by product
+id/slug in `product-i18n.ts`, called from `seed-lang.ts`; role packs, playbooks,
+descriptions and checklists now have translations for `en`, `pl`, `de`, `es`,
+`fr` and `uk`, with English fallback when a translation is missing. Translated
+server seed/demo/product strings to English and localised legacy Polish product
+values for non-Polish languages; agent-owned data (blackboard, consensus, memory,
+logs, eval benchmark queries) is not translated. Fixed hardcoded Polish strings in
+8 console React files and added/restored 34 i18n keys in all six catalogs (7,652
+keys, 0 gaps). Extended `runI18nSuite` in `self-improvement.test.ts` to scan the
+non-Polish catalogs for Polish-only letters and guard words and to test
+`localizeSeed` on legacy Polish product data; refreshed the agent UX tool
+snapshot and two old test assertions. Proof browser run: 6 languages × 8 views
+(Coordination hub bundles plus 7 other views) × 1024/390 px — 0 axe violations,
+0 horizontal overflow, 0 missing keys, 0 console errors, no Polish text in
+`en/de/es/fr/uk`; 60 screenshots in `console/docs/proof/r208/`. Audit in
+`console/docs/proof/r208-language-audit.md`. Version stays 0.1.72, 378 tools in
+52 groups, 88 suites, no new dependency and no gate threshold change.
+
 ### Research and next-stage roadmap after round 22 (R207)
 
 New `console/docs/roadmap-2026-12-next.md` (R207) records the fresh research

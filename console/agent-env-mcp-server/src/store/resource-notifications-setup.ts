@@ -634,7 +634,7 @@ export class ResourceNotificationStore {
         fingerprint: fp,
         agentId: input.agentId.trim(),
         agentName: input.agentName?.trim() || input.agentId.trim(),
-        role: input.role?.trim() || 'Specjalista Wykonawczy MCP',
+        role: input.role?.trim() || 'MCP Execution Specialist',
         taskId,
         taskTitle: input.taskTitle.trim(),
         taskKind: input.taskKind ?? 'orchestrator_workstream',
@@ -1305,7 +1305,7 @@ export class AgentSetupAssistantStore {
           .replace(/[^a-z0-9._-]/g, '-')
           .slice(0, 64) || 'agent-custom-instance'
       const cleanAgentName = input.agentName.trim() || cleanAgentId
-      const cleanRole = input.role?.trim() || 'Specjalista Wykonawczy MCP'
+      const cleanRole = input.role?.trim() || 'MCP Execution Specialist'
       const cleanGoal =
         input.goal?.trim() ||
         `Execute tasks within the configured ${cleanAgentName} profile while keeping the security rules.`
@@ -1525,7 +1525,7 @@ export class AgentSetupAssistantStore {
           allowedToolGroups: [...selectedGroups],
           maxSteps,
           maxTokenBudget,
-          sourceBadge: `Asystent Konfiguracji · ${cleanAgentName}`,
+          sourceBadge: `Setup Assistant · ${cleanAgentName}`,
         },
       }
     })

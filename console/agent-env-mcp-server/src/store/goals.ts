@@ -208,7 +208,7 @@ function deriveNextAction(goal: GoalRecord): string | null {
     case 'task_done':
       return `Complete task "${unmet.target ?? '?'}" (status=done): criterion ${unmet.title}`
     case 'eval_passed':
-      return `Uruchom i zalicz zestaw ewaluacyjny "${unmet.target ?? '?'}" — kryterium: ${unmet.title}`
+      return `Run and pass the evaluation suite "${unmet.target ?? '?'}" — criterion: ${unmet.title}`
     default:
       return `Complete the manual criterion: ${unmet.title}`
   }
@@ -234,7 +234,7 @@ export class GoalStore {
     const criteria: GoalCriterion[] = Array.isArray(raw.criteria)
       ? raw.criteria.map((c) => ({
           id: typeof c.id === 'string' && c.id ? c.id : `crit_${randomBytes(4).toString('hex')}`,
-          title: String(c.title ?? '').trim() || 'Kryterium',
+          title: String(c.title ?? '').trim() || 'Criterion',
           kind: GOAL_CRITERION_KINDS.includes(c.kind) ? c.kind : 'manual',
           target: typeof c.target === 'string' && c.target.trim() ? c.target.trim() : null,
           expectedText: typeof c.expectedText === 'string' && c.expectedText.trim() ? c.expectedText.trim() : null,
@@ -626,7 +626,7 @@ export class GoalStore {
               evaluatedCriteria.push({
                 ...c,
                 status: 'failed',
-                evidence: `plik "${target}" za duzy do sprawdzenia wzorca (${st.size} B > limit ${maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
+                evidence: `File "${target}" is too large for pattern matching (${st.size} B > limit ${maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
                 checkedAt: now,
               })
               continue
@@ -639,7 +639,7 @@ export class GoalStore {
                 evaluatedCriteria.push({
                   ...c,
                   status: 'failed',
-                  evidence: `plik "${target}" za duzy do sprawdzenia wzorca (${error.size} B > limit ${error.maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
+                  evidence: `File "${target}" is too large for pattern matching (${error.size} B > limit ${error.maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
                   checkedAt: now,
                 })
                 continue
@@ -650,7 +650,7 @@ export class GoalStore {
               evaluatedCriteria.push({
                 ...c,
                 status: 'pending',
-                evidence: `Plik "${target}" nie istnieje jeszcze w przestrzeni roboczej.`,
+                evidence: `File "${target}" does not exist in the workspace yet.`,
                 checkedAt: now,
               })
               continue
@@ -659,7 +659,7 @@ export class GoalStore {
               evaluatedCriteria.push({
                 ...c,
                 status: 'passed',
-                evidence: `Plik "${target}" istnieje (${st.size} B) i zawiera wymagany wzorzec.`,
+                evidence: `File "${target}" exists (${st.size} B) and contains the required pattern.`,
                 checkedAt: now,
               })
             } else {
@@ -674,7 +674,7 @@ export class GoalStore {
             evaluatedCriteria.push({
               ...c,
               status: 'passed',
-              evidence: `Plik "${target}" istnieje w przestrzeni roboczej (${st.size} B).`,
+              evidence: `File "${target}" exists in the workspace (${st.size} B).`,
               checkedAt: now,
             })
           }
@@ -682,7 +682,7 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'pending',
-            evidence: `Plik "${target}" nie istnieje jeszcze w przestrzeni roboczej.`,
+            evidence: `File "${target}" does not exist in the workspace yet.`,
             checkedAt: now,
           })
         }
@@ -695,7 +695,7 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'pending',
-            evidence: `Skill "${target}" jeszcze nie istnieje w SkillStore.`,
+            evidence: `Skill "${target}" does not exist in SkillStore yet.`,
             checkedAt: now,
           })
         } else if (c.expectedText && !sk.instructions.includes(c.expectedText)) {
@@ -709,7 +709,7 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'passed',
-            evidence: `Skill "${sk.slug}" zweryfikowany (zaktualizowano ${sk.updatedAt}).`,
+            evidence: `Skill "${sk.slug}" verified (updated ${sk.updatedAt}).`,
             checkedAt: now,
           })
         }
@@ -760,14 +760,14 @@ export class GoalStore {
           evaluatedCriteria.push({
             ...c,
             status: 'passed',
-            evidence: `Zestaw ewaluacyjny "${latest.suiteName}" zaliczony (${latest.passedAssertions}/${latest.totalAssertions} asercji).`,
+            evidence: `Evaluation suite "${latest.suiteName}" passed (${latest.passedAssertions}/${latest.totalAssertions} assertions).`,
             checkedAt: now,
           })
         } else {
           evaluatedCriteria.push({
             ...c,
             status: 'failed',
-            evidence: `Ostatni przebieg ewaluacji "${latest.suiteName}" niezaliczony (${latest.passedAssertions}/${latest.totalAssertions}).`,
+            evidence: `Latest run of evaluation suite "${latest.suiteName}" did not pass (${latest.passedAssertions}/${latest.totalAssertions}).`,
             checkedAt: now,
           })
         }
@@ -962,7 +962,7 @@ export class GoalStore {
       '',
       '## Passed Criteria',
       ...(passedCriteria.length > 0
-        ? passedCriteria.map((c) => `- [PASSED] **${c.title}** — ${c.evidence ?? 'zweryfikowano'}`)
+        ? passedCriteria.map((c) => `- [PASSED] **${c.title}** — ${c.evidence ?? 'verified'}`)
         : ['- No criteria are met yet.']),
     ]
 

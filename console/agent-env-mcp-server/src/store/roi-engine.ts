@@ -738,7 +738,7 @@ export class RoiTelemetryAndCacheStore {
       },
       {
         id: 'macro_tool_consolidation',
-        title: 'Agent Pattern Analyzer & Jednoturowe Macro-Toole (macro_*)',
+        title: 'Agent Pattern Analyzer & single-turn Macro Tools (macro_*)',
         category: 'latency_reduction',
         evidenceSummary: `Compressing repeated multi-turn tool chains (2-grams/3-grams) into a single MCP call removes intermediate LLM turns.`,
         observedEventsCount: Math.max(patternReport.patternsDetected, macroInvocationsCount),
@@ -782,14 +782,14 @@ export class RoiTelemetryAndCacheStore {
     ]
 
     const justificationMarkdown = [
-      `# UZASADNIENIE BIZNESOWE I TECHNICZNE ZAKUPU (EXECUTIVE BUSINESS CASE) — MCP-AIO`,
+      `# BUSINESS AND TECHNICAL PURCHASE JUSTIFICATION (EXECUTIVE BUSINESS CASE) — MCP-AIO`,
       `Generated: ${new Date().toISOString()} | Team: ${cfg.teamSizeSeats} engineers | License cost: $${cfg.monthlyLicenseCostUsd}/month ($${costPerSeatUsd}/seat)`,
       ``,
       `## 1. FINANCIAL SUMMARY (EXECUTIVE SUMMARY FOR THE CTO / PROCUREMENT)`,
       `- **Monthly gross value (saved engineering time plus LLM API cost reduction):** **$${monthlyGrossValueUsd.toLocaleString('en-US')}/month** ($${valuePerSeatUsd}/seat)`,
       `- **Monthly net gain after the license cost ($${cfg.monthlyLicenseCostUsd}):** **+$${monthlyNetValueUsd.toLocaleString('en-US')}/month**`,
       `- **ROI multiple:** **${roiMultiplier}x**`,
-      `- **Okres zwrotu zakupu (Payback Period):** **${paybackPeriodDays} dni roboczych**`,
+      `- **Payback period:** **${paybackPeriodDays} business days**`,
       `- **Engineering hours saved (monthly projection for ${cfg.teamSizeSeats} people):** **${projectedMonthlyEngineeringHoursSaved} h/month** (at $${cfg.engineerHourlyRateUsd}/h = **$${projectedMonthlyEngineeringValueUsd.toLocaleString('en-US')}**)`,
       `- **Reduced LLM token usage (monthly projection):** **${projectedMonthlyTokenSavings.toLocaleString('en-US')} tokens/month** (**$${projectedMonthlyApiSavingsUsd}/month** of direct API savings)`,
       ``,
@@ -809,7 +809,7 @@ export class RoiTelemetryAndCacheStore {
       `- **Signed Ed25519 snapshots:** non-repudiable digest chain of memory, knowledge graph and skill state with on-disk tamper detection and immediate rollback.`,
       `- **Isolated zero-I/O V8 sandboxes and argument separation:** code execution with no network or host secret access (\`shell: false\`, \`process.env\` scrub) and canonical operator approval gates.`,
       ``,
-      `## 5. REKOMENDACJA DECYZYJNA`,
+      `## 5. DECISION RECOMMENDATION`,
       `At **$${costPerSeatUsd}/seat per month** the MCP-AIO platform pays for itself within **${paybackPeriodDays} days** of every month, delivers a **${roiMultiplier}x return on investment** and removes the security risk of working with autonomous AI agents.`,
     ].join('\n')
 

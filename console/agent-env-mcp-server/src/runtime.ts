@@ -2054,7 +2054,7 @@ function installPolicyGuardAndFilter(
               await options.onApprovalRequired(req.id, name, evaluation.rule.description)
             }
             const refusal = fail(
-              `APPROVAL_REQUIRED:${req.id} — Operacja "${name}" wymaga zatwierdzenia operatora (${evaluation.riskLevel} risk).`,
+              `APPROVAL_REQUIRED:${req.id} — Operation "${name}" requires operator approval (${evaluation.riskLevel} risk).`,
               `Request ${req.id} awaits a decision in the approval gate (parameter digest: ${req.paramsHash.slice(0, 12)}).`,
             )
             return attachAuthorizationDenial(
@@ -3172,7 +3172,7 @@ export function buildMcpServerInstance(
       macro.macroName,
       {
         title: `[Macro-Tool] ${macro.title}`,
-        description: `${macro.description} (Skonsolidowana sekwencja: ${macro.sequence.join(' -> ')})`,
+        description: `${macro.description} (Consolidated sequence: ${macro.sequence.join(' -> ')})`,
         inputSchema: z.object(shape),
         annotations: {
           readOnlyHint: false,

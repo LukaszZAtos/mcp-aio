@@ -187,7 +187,7 @@ const SECURITY_PATTERNS: Array<{
     rule: 'inline-style-policy',
     severity: 'low',
     regex: /style=\{\{/,
-    detail: 'Wykryto inline style={{}} zamiast klas Tailwind CSS.',
+    detail: 'Detected inline style={{}} instead of Tailwind CSS classes.',
     excludePaths: /(?:test|spec|verification\.ts)/i,
   },
 ]
@@ -376,13 +376,13 @@ export async function runHttpContractVerification(input: {
   checks.push({
     name: `HTTP Status == ${expectedStatus}`,
     passed: response.status === expectedStatus,
-    detail: `Otrzymano status ${response.status} (${response.statusText || 'OK'})`,
+    detail: `Received status ${response.status} (${response.statusText || 'OK'})`,
   })
 
   checks.push({
     name: `Latency SLA <= ${maxLatencyMs} ms`,
     passed: durationMs <= maxLatencyMs,
-    detail: `Czas odpowiedzi: ${durationMs} ms`,
+    detail: `Response time: ${durationMs} ms`,
   })
 
   if (input.containsText?.trim()) {
@@ -416,9 +416,9 @@ export async function runHttpContractVerification(input: {
         }
       }
       checks.push({
-        name: `Pole JSON "${fieldPath}"`,
+        name: `JSON field "${fieldPath}"`,
         passed: cursor !== undefined,
-        detail: cursor !== undefined ? `Obecne (${typeof cursor})` : 'Brak wymaganego pola w odpowiedzi JSON.',
+        detail: cursor !== undefined ? `Present (${typeof cursor})` : 'Missing required field in the JSON response.',
       })
     }
   }
@@ -511,7 +511,7 @@ export async function runBrowserE2EVerification(
           matched = false
         }
         checks.push({
-          name: `Selektor DOM "${sel}"`,
+          name: `DOM selector "${sel}"`,
           passed: matched,
           detail: matched ? 'Element is present in the DOM.' : 'Element was not found in the DOM.',
         })
@@ -605,7 +605,7 @@ export async function runAccessibilityAudit(
       issues.push({
         severity: 'moderate',
         rule: 'html-has-lang',
-        detail: 'Dokument nie posiada atrybutu lang w elemencie <html>.',
+        detail: 'The document has no lang attribute on the <html> element.',
         selector: 'html',
       })
     }
@@ -640,7 +640,7 @@ export async function runAccessibilityAudit(
       issues.push({
         severity: 'minor',
         rule: 'landmark-one-main',
-        detail: 'Brak semantycznego punktu orientacyjnego <main> / role="main".',
+        detail: 'Missing semantic <main> / role="main" landmark.',
       })
     }
 
@@ -670,7 +670,7 @@ export async function runAccessibilityAudit(
           issues.push({
             severity: 'critical',
             rule: el.tag === 'a' ? 'link-name' : 'button-name',
-            detail: `Interaktywny element <${el.tag}> (${el.ref}) nie posiada tekstu ani aria-label.`,
+                          detail: `Interactive element <${el.tag}> (${el.ref}) has no text or aria-label.`,
             selector: el.selector,
           })
         }
@@ -910,7 +910,7 @@ export async function runMasterWorkGate(
     const bld = await runBuildVerification(deps.config.workspaceDir)
     checks.push({
       id: 'build',
-      name: 'Kompilacja produkcyjna (npm run build)',
+      name: 'Production build (npm run build)',
       status: bld.ok ? 'pass' : 'fail',
       durationMs: bld.durationMs,
       summary: bld.ok ? `Build succeeded in ${bld.durationMs} ms.` : `Build failed (exit code ${bld.exitCode}).`,
@@ -923,10 +923,10 @@ export async function runMasterWorkGate(
     const http = await runHttpContractVerification({ url: input.httpUrl.trim(), expectedStatus: 200 })
     checks.push({
       id: 'http_contract',
-      name: 'Kontrakt HTTP',
+      name: 'HTTP contract',
       status: http.ok ? 'pass' : 'fail',
       durationMs: http.durationMs,
-      summary: `HTTP ${http.status ?? 'ERR'} w ${http.durationMs} ms (${http.finalUrl})`,
+      summary: `HTTP ${http.status ?? 'ERR'} in ${http.durationMs} ms (${http.finalUrl})`,
       details: http,
     })
     if (!http.ok) remediations.push(`Verify endpoint ${http.url} — HTTP contract was not met.`)
@@ -1127,9 +1127,9 @@ export async function runAutoMatchedWorkflowPipeline(
 
   const okSteps = workflowRun.stepResults.filter((s) => s.status === 'ok').length
   const certificateSummary = [
-    `Certyfikat misji: ${overallStatus}`,
-    `Dziedzina: ${tpl.domainLabel} (${tpl.name}, dopasowanie ${topMatch.score}%)`,
-    `Kroki workflow: ${okSteps}/${workflowRun.stepResults.length} OK (${workflowRun.status})`,
+    `Mission certificate: ${overallStatus}`,
+    `Domain: ${tpl.domainLabel} (${tpl.name}, match ${topMatch.score}%)`,
+    `Workflow steps: ${okSteps}/${workflowRun.stepResults.length} OK (${workflowRun.status})`,
     verificationGate
       ? `Quality gate: ${verificationGate.verdict} (${verificationGate.score}/100)`
       : 'Quality gate: skipped',
@@ -1235,9 +1235,9 @@ export async function runRepoSecretsAndHygieneAudit(
   }
   const requiredIgnoreRules: Array<{ label: string; test: RegExp }> = [
     { label: '.env* (environment variable protection)', test: /^\.env\*?$/m },
-    { label: '.agent-env/ (lokalny skarbiec i klucze MCP)', test: /^\.agent-env\/?$/m },
-    { label: '*.pem / *.key (klucze prywatne i certyfikaty)', test: /^\*\.(?:pem|key)$/m },
-    { label: '*.sqlite / *.db (lokalne bazy danych)', test: /^\*\.(?:sqlite|sqlite3|db)$/m },
+    { label: '.agent-env/ (local vault and MCP keys)', test: /^\.agent-env\/?$/m },
+    { label: '*.pem / *.key (private keys and certificates)', test: /^\*\.(?:pem|key)$/m },
+    { label: '*.sqlite / *.db (local databases)', test: /^\*\.(?:sqlite|sqlite3|db)$/m },
     { label: 'node_modules/', test: /^node_modules\/?$/m },
   ]
   if (gitignoreText) {
@@ -1477,7 +1477,7 @@ const GROUP_INTENT_RULES: Array<{
   { group: 'sqlite', keywords: ['sql', 'sqlite', 'database', 'database', 'schema', 'query', 'table', 'migration', 'data', 'data'], reason: 'SQLite schema inspection and parameterized queries', mutating: true },
   { group: 'http', keywords: ['api', 'http', 'rest', 'endpoint', 'webhook', 'contract', 'status', 'json'], reason: 'HTTP requests and API contract verification' },
   { group: 'web', keywords: ['research', 'research', 'documentation', 'docs', 'article', 'source', 'web', 'fetch'], reason: 'Fetch and extract content from web documentation' },
-  { group: 'rag', keywords: ['rag', 'wyszuk', 'indeks', 'semantycz', 'architektur', 'knowledge', 'baz wiedzy'], reason: 'Semantyczne wyszukiwanie po zaindeksowanym kodzie i dokumentacji' },
+  { group: 'rag', keywords: ['rag', 'wyszuk', 'indeks', 'semantycz', 'architektur', 'knowledge', 'baz wiedzy'], reason: 'Semantic search over indexed code and documentation' },
   { group: 'sandbox', keywords: ['sandbox', 'sandbox', 'skrypt', 'script', 'execute', 'run', 'benchmark', 'vm', 'eval'], reason: 'Isolated code and test execution without secret access', mutating: true },
   { group: 'workflows', keywords: ['workflow', 'pipeline', 'proces', 'automatyz', 'domain', 'multi-step'], reason: 'Choose, install and run professional workflows' },
   { group: 'memory', keywords: ['memory', 'memory', 'save', 'note', 'kontekst', 'brief', 'handover', 'findings'], reason: 'Durable cross-session agent memory' },
@@ -1505,7 +1505,7 @@ export function recommendMinimalMcpToolPlan(
     scoredGroups.length > 0
       ? scoredGroups.slice(0, 4)
       : [
-          { group: 'gateway', keywords: [], reason: 'Progresywna brama MCP (tool_search + tool_dispatch)', hits: [], score: 1 },
+          { group: 'gateway', keywords: [], reason: 'Progressive MCP gateway (tool_search + tool_dispatch)', hits: [], score: 1 },
           { group: 'verification', keywords: [], reason: 'Basic work quality verification', hits: [], score: 1 },
         ]
 

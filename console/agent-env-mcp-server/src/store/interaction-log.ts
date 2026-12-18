@@ -396,7 +396,7 @@ export class InteractionLogStore {
           }),
           sharedMemoryKeys: c.memoryKey ? [c.memoryKey] : [],
           partitionPaths: [],
-          content: `[Kontrakt ${c.kind} v${c.version} · ${c.status}] ${c.name}: ${c.summary}`,
+          content: `[Contract ${c.kind} v${c.version} · ${c.status}] ${c.name}: ${c.summary}`,
           tokens: Math.max(1, Math.ceil(c.summary.length / 4)),
           durationMs: null,
           source: 'orchestrator',

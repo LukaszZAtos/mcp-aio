@@ -98,13 +98,13 @@ export function classifyCloudflareDeploymentStatus(
 export function statusLabelPolish(status: NormalizedDeploymentStatus): string {
   switch (status) {
     case 'succeeded':
-      return 'Udane'
+      return 'Succeeded'
     case 'failed':
-      return 'Nieudane'
+      return 'Failed'
     case 'canceled':
-      return 'Anulowane'
+      return 'Canceled'
     case 'in_progress':
-      return 'W toku'
+      return 'In progress'
   }
 }
 
@@ -391,43 +391,43 @@ function compileCloudflarePdf14Buffer(params: {
   const f = params.appliedFilters
 
   addLine('================================================================================', true, 10)
-  addLine('RAPORT STATYSTYK I WDROZEN CLOUDFLARE PAGES (PDF 1.4)', true, 12)
+  addLine('CLOUDFLARE PAGES STATISTICS AND DEPLOYMENTS REPORT (PDF 1.4)', true, 12)
   addLine('================================================================================', true, 10)
-  addLine(`Identyfikator raportu: ${params.exportId}`, true, 9)
-  addLine(`Data wygenerowania:    ${params.generatedAt} (Operator: ${params.generatedBy})`)
+  addLine(`Report ID:             ${params.exportId}`, true, 9)
+  addLine(`Generated at:          ${params.generatedAt} (Operator: ${params.generatedBy})`)
   addLine(
-    `Status integracji:     ${params.status.configured ? 'Skonfigurowano' : 'Tryb lokalny MCP'} | Token: ${params.status.tokenSource} | Account: ${params.status.accountSource}`,
+    `Integration status:    ${params.status.configured ? 'Configured' : 'Local MCP mode'} | Token: ${params.status.tokenSource} | Account: ${params.status.accountSource}`,
   )
   addLine(
-    `Aktywne filtry:        Projekt=${f.projectName ?? 'WSZYSTKIE'} | Status=${f.statusFilter} | Srodowisko=${f.environmentFilter} | Szukaj="${f.searchQuery || '-'}"`,
+    `Active filters:        Project=${f.projectName ?? 'ALL'} | Status=${f.statusFilter} | Environment=${f.environmentFilter} | Search="${f.searchQuery || '-'}"`,
   )
-  addLine(`Pieczec SHA-256:       ${params.reportSha256}`)
+  addLine(`SHA-256 seal:          ${params.reportSha256}`)
   addLine('--------------------------------------------------------------------------------')
 
-  addLine('1. PODSUMOWANIE STATYSTYK WDROZEN CLOUDFLARE PAGES', true, 11)
+  addLine('1. CLOUDFLARE PAGES DEPLOYMENT STATISTICS SUMMARY', true, 11)
   addLine(
-    `Projekty Pages: ${s.totalProjects} (domeny niestandardowe: ${s.customDomainsCount}) | Wdrozenia w raporcie: ${s.matchedDeployments} z ${s.totalDeployments}`,
+    `Pages projects: ${s.totalProjects} (custom domains: ${s.customDomainsCount}) | Deployments in report: ${s.matchedDeployments} of ${s.totalDeployments}`,
     true,
     9,
   )
   addLine(
-    `Skutecznosc wdrozen: ${s.successRatePct}% | Udane: ${s.succeededCount} | Nieudane: ${s.failedCount} | W toku: ${s.inProgressCount} | Anulowane: ${s.canceledCount}`,
+    `Deployment success rate: ${s.successRatePct}% | Succeeded: ${s.succeededCount} | Failed: ${s.failedCount} | In progress: ${s.inProgressCount} | Canceled: ${s.canceledCount}`,
   )
   addLine(
-    `Podzial srodowisk: Production=${s.productionCount} | Preview=${s.previewCount} | Z automatycznym buildem: ${s.buildsExecutedCount}`,
+    `Environment split: Production=${s.productionCount} | Preview=${s.previewCount} | With automatic build: ${s.buildsExecutedCount}`,
   )
   addLine(
-    `Wolumen przeslanych zasobow Direct Upload: ${s.totalFilesUploaded} plikow (${formatBytesCompact(s.totalBytesUploaded)})`,
+    `Direct Upload asset volume: ${s.totalFilesUploaded} files (${formatBytesCompact(s.totalBytesUploaded)})`,
   )
   addLine('--------------------------------------------------------------------------------')
 
-  addLine('2. ZAREJESTROWANE PROJEKTY CLOUDFLARE PAGES', true, 11)
+  addLine('2. REGISTERED CLOUDFLARE PAGES PROJECTS', true, 11)
   if (params.projects.length === 0) {
-    addLine('Brak zdalnych projektow na liscie (lub brak aktywnego polaczenia API Cloudflare).')
+    addLine('No remote projects on the list (or no active Cloudflare API connection).')
   } else {
     params.projects.slice(0, 30).forEach((proj, idx) => {
       addLine(
-        `${idx + 1}. ${proj.name} | galaz: ${proj.productionBranch} | URL: ${proj.productionUrl ?? `${proj.name}.pages.dev`} | ostatni status: ${proj.latestDeploymentStatus ?? 'brak'}`,
+        `${idx + 1}. ${proj.name} | branch: ${proj.productionBranch} | URL: ${proj.productionUrl ?? `${proj.name}.pages.dev`} | latest status: ${proj.latestDeploymentStatus ?? 'none'}`,
         idx === 0,
         9,
       )
@@ -435,22 +435,22 @@ function compileCloudflarePdf14Buffer(params: {
   }
   addLine('--------------------------------------------------------------------------------')
 
-  addLine(`3. REJESTR WDROZEN (${params.rows.length} POZYCJI PO FILTROWANIU)`, true, 11)
+  addLine(`3. DEPLOYMENT REGISTER (${params.rows.length} ROWS AFTER FILTERING)`, true, 11)
   if (params.rows.length === 0) {
-    addLine('Brak wdrozen spelniajacych wybrane kryteria filtrowania.')
+    addLine('No deployments match the selected filter criteria.')
   } else {
     params.rows.slice(0, 120).forEach((row, idx) => {
       addLine(
-        `${idx + 1}. [${statusLabelPolish(row.normalizedStatus).toUpperCase()}] ${row.projectName} (${row.shortId}) | ${row.environment} | galaz: ${row.branch} | ${row.createdAt ?? '-'}`,
+        `${idx + 1}. [${statusLabelPolish(row.normalizedStatus).toUpperCase()}] ${row.projectName} (${row.shortId}) | ${row.environment} | branch: ${row.branch} | ${row.createdAt ?? '-'}`,
         true,
         9,
       )
       const filesInfo =
         row.filesUploaded !== null
-          ? ` | pliki: ${row.filesUploaded} (${formatBytesCompact(row.totalBytes)})`
+          ? ` | files: ${row.filesUploaded} (${formatBytesCompact(row.totalBytes)})`
           : ''
       addLine(
-        `   URL: ${row.url ?? '-'} | build: ${row.buildRan ? 'tak' : 'nie'}${filesInfo} | zrodlo: ${row.commitOrSource.slice(0, 90)}`,
+        `   URL: ${row.url ?? '-'} | build: ${row.buildRan ? 'yes' : 'no'}${filesInfo} | source: ${row.commitOrSource.slice(0, 90)}`,
         false,
         8,
       )
@@ -556,20 +556,20 @@ function compileCloudflareCsvContent(params: {
   // Section 1: Summary KPI metadata rows (prefixed clearly as summary section)
   lines.push(
     [
-      'Sekcja',
-      'Projekt',
-      'ID Wdrozenia',
-      'Srodowisko',
-      'Galaz',
+      'Section',
+      'Project',
+      'Deployment ID',
+      'Environment',
+      'Branch',
       'Status',
-      'Status Surowy',
-      'Publiczny URL',
-      'Build Uruchomiony',
-      'Przeslane Pliki',
-      'Rozmiar (B)',
-      'Autor / Zrodlo',
-      'Commit / Sciezka',
-      'Data Utworzenia',
+      'Raw Status',
+      'Public URL',
+      'Build Run',
+      'Uploaded Files',
+      'Size (B)',
+      'Author / Source',
+      'Commit / Path',
+      'Created At',
     ]
       .map(escapeCsvCell)
       .join(','),
@@ -577,19 +577,19 @@ function compileCloudflareCsvContent(params: {
 
   lines.push(
     [
-      'PODSUMOWANIE_STATYSTYK',
-      f.projectName ?? 'WSZYSTKIE_PROJEKTY',
+      'STATISTICS_SUMMARY',
+      f.projectName ?? 'ALL_PROJECTS',
       params.exportId,
       f.environmentFilter,
-      `szukaj:${f.searchQuery || '-'}`,
-      `Skutecznosc: ${s.successRatePct}%`,
-      `Udane:${s.succeededCount} | Nieudane:${s.failedCount} | W_toku:${s.inProgressCount} | Anulowane:${s.canceledCount}`,
-      `Projekty:${s.totalProjects} | Domeny:${s.customDomainsCount}`,
+      `search:${f.searchQuery || '-'}`,
+      `Success: ${s.successRatePct}%`,
+      `Succeeded:${s.succeededCount} | Failed:${s.failedCount} | In_progress:${s.inProgressCount} | Canceled:${s.canceledCount}`,
+      `Projects:${s.totalProjects} | Domains:${s.customDomainsCount}`,
       s.buildsExecutedCount > 0,
       s.totalFilesUploaded,
       s.totalBytesUploaded,
       `Prod:${s.productionCount} / Preview:${s.previewCount}`,
-      `Dopasowane: ${s.matchedDeployments} z ${s.totalDeployments}`,
+      `Matched: ${s.matchedDeployments} of ${s.totalDeployments}`,
       params.generatedAt,
     ]
       .map(escapeCsvCell)
@@ -685,7 +685,7 @@ export function generateCloudflarePagesStatisticsReport(params: {
       rows: matchedRows,
     })
     pdf = {
-      fileName: `cloudflare-pages-raport-${projSlug}-${dateSlug}.pdf`,
+      fileName: `cloudflare-pages-report-${projSlug}-${dateSlug}.pdf`,
       mimeType: 'application/pdf',
       pdfVersion: '1.4',
       pageCount: compiledPdf.pageCount,
@@ -704,7 +704,7 @@ export function generateCloudflarePagesStatisticsReport(params: {
       rows: matchedRows,
     })
     csv = {
-      fileName: `cloudflare-pages-raport-${projSlug}-${dateSlug}.csv`,
+      fileName: `cloudflare-pages-report-${projSlug}-${dateSlug}.csv`,
       mimeType: 'text/csv;charset=utf-8',
       rowCount: compiledCsv.rowCount,
       byteSize: Buffer.byteLength(compiledCsv.content, 'utf8'),

@@ -2386,7 +2386,7 @@ export function DojoRunsView({
                           {analytics.overallRecoveryEfficacyScore}%
                         </span>
                         <span className="text-xs text-muted-ink">
-                          {analytics.recoveryCycles.filter((c) => c.cycleStatus === 'recovered').length}/{analytics.recoveryCycles.length || 1} odzyskanych
+                          {analytics.recoveryCycles.filter((c) => c.cycleStatus === 'recovered').length}/{analytics.recoveryCycles.length || 1} {__t('dojo.recovery.recoveredSuffix')}
                         </span>
                       </div>
                     </div>
@@ -2396,7 +2396,7 @@ export function DojoRunsView({
                         {__t('zagregowane-zdarzenia-auto-reset-i-8pdugp')}</span>
                       <div className="flex items-baseline justify-between font-mono tabular-nums">
                         <span className="text-lg font-semibold text-ink">
-                          {analytics.totalAutoResetEvents} {__t('resetow-tb6d17')}{' '}{analytics.totalRetryEvents} retry
+                          {analytics.totalAutoResetEvents} {__t('resetow-tb6d17')}{' '}{__t('dojo.recovery.retryCount', { 0: analytics.totalRetryEvents })}
                         </span>
                         <span className="text-xs text-ok">
                           {analytics.successfulRecoveryRatePct}{__t('sukcesu-35jkct')}{' '}</span>

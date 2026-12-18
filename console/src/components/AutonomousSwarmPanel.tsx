@@ -472,7 +472,7 @@ export function AutonomousSwarmPanel({
                           {asg.winningBidScore.toFixed(1)} {__t('pkt-s37xrc')}{' '}</div>
                         {asg.runnerUpAgentId && (
                           <div className="text-micro text-muted-ink">
-                            2. miejsce: {asg.runnerUpAgentId} ({asg.runnerUpBidScore?.toFixed(1)})
+                            {__t('swarm.runnerUpPlace')} {asg.runnerUpAgentId} ({asg.runnerUpBidScore?.toFixed(1)})
                           </div>
                         )}
                       </td>

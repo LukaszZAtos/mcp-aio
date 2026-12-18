@@ -184,12 +184,12 @@ export function validateProgramAndArgs(input: {
   const joinedForGuard = [prog, ...input.args].join(' ')
   const guardHit = checkCommand(joinedForGuard)
   if (guardHit) {
-    return `Zablokowano niebezpieczny wzorzec polecenia (${guardHit}).`
+    return `Blocked a dangerous command pattern (${guardHit}).`
   }
 
   for (const arg of input.args) {
     if (arg.includes('\0')) {
-      return 'Argument zawiera niedozwolony bajt zerowy (NUL).'
+      return 'Argument contains a forbidden null byte (NUL).'
     }
     if (arg.includes('..')) {
       return `Argument "${arg}" contains a parent directory traversal (".."), which breaks the frame isolation.`
@@ -217,7 +217,7 @@ export function validateGuardedShellCommand(input: {
   if (!cmd) return 'The command must not be empty.'
   const guardHit = checkCommand(cmd)
   if (guardHit) {
-    return `Zablokowano niebezpieczne polecenie (${guardHit}).`
+    return `Blocked a dangerous command (${guardHit}).`
   }
   if (cmd.includes('..')) {
     return 'The command contains a parent directory reference (".."), which is blocked in the isolated sandbox.'
@@ -601,7 +601,7 @@ export class SandboxStore {
       const instance: SandboxInstance = {
         id,
         name: input.name.trim(),
-        description: (input.description ?? '').trim() || 'Izolowana klatka wykonawcza MCP-AIO.',
+        description: (input.description ?? '').trim() || 'Isolated MCP-AIO execution frame.',
         profile,
         networkPolicy: input.networkPolicy ?? 'isolated',
         scrubHostEnv: input.scrubHostEnv ?? true,

@@ -85,7 +85,7 @@ export function decodePngRgba(png: Buffer): DecodedRgbaImage {
   }
 
   if (!width || !height || idatParts.length === 0) {
-    throw new Error('Niekompletny obraz PNG (brak IHDR lub IDAT).')
+    throw new Error('Incomplete PNG image (missing IHDR or IDAT).')
   }
 
   const bpp = colorType === 6 ? 4 : 3

@@ -434,7 +434,7 @@ export function computeReport(records: CollectedRecords, now = new Date(), lang:
     firstRecordAt,
     windowIndependent: ['ttfs'],
     deferred: [
-      { id: 'escapeRate', needs: pick(lang, 'benchmark 3.9 (obserwacja poza MCP)', 'benchmark 3.9 (observation outside MCP)') },
+      { id: 'escapeRate', needs: 'benchmark 3.9 (observation outside MCP)' },
       { id: 'retention', needs: 'home_id in traces' },
       { id: 'rollbackRate', needs: 'A6 (deploy history)' },
     ],

@@ -762,7 +762,7 @@ export class InteractiveBrowserManager {
       if (!entry) {
         throw new BrowserError(
           input.direction === 'back'
-            ? 'Brak poprzedniej strony w historii sesji.'
+            ? 'No previous page in the session history.'
             : 'No next page in the session history.',
         )
       }
@@ -1058,7 +1058,7 @@ export class InteractiveBrowserManager {
     const inspected = await this.inspect(sessionId, { includeScreenshot: input.includeScreenshot })
     if (!matched) {
       throw new BrowserError(
-        `Przekroczono czas oczekiwania (${timeoutMs} ms) na ${input.text ? `tekst "${input.text}"` : `selektor "${input.selector}"`}.`,
+        `Timed out after ${timeoutMs} ms waiting for ${input.text ? `text "${input.text}"` : `selector "${input.selector}"`}.`,
       )
     }
     return { ...inspected, matched: true, waitedMs }
@@ -1522,7 +1522,7 @@ export class InteractiveBrowserManager {
         let summary = ''
         let extracted: unknown
         if (step.action === 'navigate') {
-          if (!step.url) throw new BrowserError('Krok navigate wymaga parametru url.')
+          if (!step.url) throw new BrowserError('The navigate step requires the url parameter.')
           const r = await this.navigate(sessionId, { url: step.url, waitMs: step.waitMs })
           summary = `Opened ${r.url} (${r.interactiveElements.length} elements)`
         } else if (step.action === 'click') {
@@ -1530,7 +1530,7 @@ export class InteractiveBrowserManager {
           summary = `Clicked ${step.target ?? step.ref ?? step.selector} -> ${r.url}`
         } else if (step.action === 'hover') {
           await this.hover(sessionId, { target: step.target ?? step.ref ?? step.selector })
-          summary = `Najechano na ${step.target ?? step.ref ?? step.selector}`
+          summary = `Hovered over ${step.target ?? step.ref ?? step.selector}`
         } else if (step.action === 'type') {
           await this.type(sessionId, {
             target: step.target ?? step.ref ?? step.selector,
@@ -1539,7 +1539,7 @@ export class InteractiveBrowserManager {
             submit: step.submit,
             waitMs: step.waitMs,
           })
-          summary = `Wpisano tekst w ${step.target ?? step.ref ?? step.selector}`
+          summary = `Typed text into ${step.target ?? step.ref ?? step.selector}`
         } else if (step.action === 'select') {
           const r = await this.selectOption(sessionId, {
             target: step.target ?? step.ref ?? step.selector,
@@ -1572,17 +1572,17 @@ export class InteractiveBrowserManager {
             selector: step.selector ?? step.target,
           })
           extracted = r.data
-          summary = `Wyekstrahowano dane (tryb: ${r.mode})`
+          summary = `Extracted data (mode: ${r.mode})`
         } else if (step.action === 'viewport') {
           const r = await this.setViewport(sessionId, {
             preset: step.preset,
             width: step.width,
             height: step.height,
           })
-          summary = `Ustawiono viewport ${r.width}x${r.height} (${r.preset})`
+          summary = `Set viewport ${r.width}x${r.height} (${r.preset})`
         } else if (step.action === 'back' || step.action === 'forward' || step.action === 'reload') {
           const r = await this.history(sessionId, { direction: step.action, waitMs: step.waitMs })
-          summary = `Historia: ${step.action} -> ${r.url}`
+          summary = `History: ${step.action} -> ${r.url}`
         }
         const live = this.getLiveSession(sessionId)
         results.push({

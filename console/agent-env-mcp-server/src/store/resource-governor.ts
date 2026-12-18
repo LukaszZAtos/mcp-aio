@@ -515,7 +515,7 @@ export class GlobalResourceGovernor {
         : !autoScaleActive
           ? `Automatic throttling (auto-scale concurrency) is off: using the full ceiling of x${cfg.maxConcurrencyCeiling}.`
           : reasons.length > 0
-            ? `System Load Balancer / Auto-Scale Concurrency: redukcja do ×${effectiveConcurrencyLimit} (critical ×${criticalLimit}, normal ×${normalLimit}, low ×${lowLimit}) — wykryto ${reasons.join(', ')}.`
+            ? `System Load Balancer / Auto-Scale Concurrency: reduced to ×${effectiveConcurrencyLimit} (critical ×${criticalLimit}, normal ×${normalLimit}, low ×${lowLimit}) — detected ${reasons.join(', ')}.`
             : `Load is normal (CPU ${cpuLoadPct}%, free RAM ${memoryAvailableMb} MB, token budget ${tokenBudgetUtilizationPct}%, p95 ${historicalP95LatencyMs} ms, efficacy ${historicalSuccessRatePct}%): full throughput x${effectiveConcurrencyLimit}.`
 
     const now = new Date().toISOString()

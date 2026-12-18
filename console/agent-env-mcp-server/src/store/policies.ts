@@ -199,7 +199,7 @@ export function defaultPolicyRules(): ToolPolicyRule[] {
       riskLevel: 'high',
       action: 'require_approval',
       description:
-        'Zatwierdzanie nowych hashy SHA-256 i zdejmowanie kwarantanny ze zmienionego serwera MCP (Re-pin) wymaga zgody operatora.',
+        'Approving new SHA-256 hashes and lifting quarantine from a changed MCP server (Re-pin) requires operator approval.',
       matchCondition: 'always',
       updatedAt: now,
     },

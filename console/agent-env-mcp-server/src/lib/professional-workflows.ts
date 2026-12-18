@@ -52,7 +52,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'typescript', 'react', 'node', 'refactor', 'refaktor', 'pr', 'pull request', 'commit', 'deliver', 'zadanie',
     ],
     recommendedInputs: [
-      { key: 'featureName', label: 'Nazwa funkcji / zadania', placeholder: 'np. Panel raportowania MCP', required: true },
+      { key: 'featureName', label: 'Feature / task name', placeholder: 'e.g. MCP reporting panel', required: true },
     ],
     verificationGates: ['verify_diff_review', 'verify_typecheck', 'verify_security_static'],
     tags: ['engineering', 'delivery', 'verification', 'pro'],
@@ -89,7 +89,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
         toolArgs: {
           key: 'delivery/latest-verification',
           value:
-            'Zadanie: {{inputs.featureName}}\n\nTypecheck: {{steps.typecheck.status}}\nSecurity: {{steps.security_scan.status}}\n\nDiff:\n{{steps.diff_review.output}}',
+            'Task: {{inputs.featureName}}\n\nTypecheck: {{steps.typecheck.status}}\nSecurity: {{steps.security_scan.status}}\n\nDiff:\n{{steps.diff_review.output}}',
           tags: ['delivery', 'verified'],
         },
         continueOnError: false,
@@ -99,7 +99,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
   {
     id: 'pro_qa_e2e_browser',
     domain: 'qa_e2e',
-    domainLabel: 'QA, Testy i E2E',
+    domainLabel: 'QA, Testing & E2E',
     name: 'End-to-End QA & Browser Verification Suite',
     description:
       'Verify a live app in real Chromium CDP: E2E (zero console/network errors, responsive check), WCAG accessibility audit and HTTP contract check.',
@@ -111,14 +111,14 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
     ],
     recommendedInputs: [
       { key: 'targetUrl', label: 'Target URL for E2E tests', placeholder: 'https://example.com', required: true },
-      { key: 'expectedText', label: 'Oczekiwany tekst na stronie', placeholder: 'np. Example Domain', required: false },
+      { key: 'expectedText', label: 'Expected text on the page', placeholder: 'e.g. Example Domain', required: false },
     ],
     verificationGates: ['verify_http_contract', 'verify_ui_browser_e2e', 'verify_accessibility'],
     tags: ['qa', 'e2e', 'browser', 'testing', 'pro'],
     steps: [
       {
         id: 'http_check',
-        title: 'Weryfikacja kontraktu HTTP i czasu odpowiedzi',
+        title: 'HTTP contract and response-time verification',
         kind: 'mcp_tool',
         toolName: 'verify_http_contract',
         toolArgs: { url: '{{inputs.targetUrl}}', expectedStatus: 200, maxLatencyMs: 5000 },
@@ -156,14 +156,14 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'token', 'secret', 'sekret', 'harden', 'pentest', 'podatnosc', 'vulnerab', 'rbac', 'owasp',
     ],
     recommendedInputs: [
-      { key: 'scopeDir', label: 'Katalog docelowy skanu (opcjonalnie)', placeholder: 'np. src', required: false },
+      { key: 'scopeDir', label: 'Target scan directory (optional)', placeholder: 'e.g. src', required: false },
     ],
     verificationGates: ['verify_security_static', 'verify_diff_review', 'env_overview'],
     tags: ['security', 'hardening', 'audit', 'pro'],
     steps: [
       {
         id: 'static_security',
-        title: 'Skan statyczny (sekrety, XSS, shell exec, CORS, unsafe URLs)',
+        title: 'Static scan (secrets, XSS, shell exec, CORS, unsafe URLs)',
         kind: 'mcp_tool',
         toolName: 'verify_security_static',
         toolArgs: { targetDir: '{{inputs.scopeDir}}' },
@@ -205,7 +205,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'wcag', 'a11y', 'dostepnosc', 'accessibility', 'kontrast', 'widok', 'view', 'komponent', 'component', 'wykres',
     ],
     recommendedInputs: [
-      { key: 'targetUrl', label: 'URL strony UI do audytu', placeholder: 'https://example.com', required: true },
+      { key: 'targetUrl', label: 'UI page URL to audit', placeholder: 'https://example.com', required: true },
     ],
     verificationGates: ['verify_ui_browser_e2e', 'verify_accessibility', 'verify_security_static'],
     tags: ['frontend', 'ui', 'wcag', 'responsive', 'pro'],
@@ -239,7 +239,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
   {
     id: 'pro_backend_api_reliability',
     domain: 'backend_api',
-    domainLabel: 'Backend, API i Kontrakty',
+    domainLabel: 'Backend, API & Contracts',
     name: 'Backend API Contract & Reliability Verification',
     description:
       'Check backend reliability: HTTP contract and SLA latency, backend typecheck and API route security scan.',
@@ -250,7 +250,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'kontrakt', 'contract', 'webhook', 'sla', 'latency', 'route', 'trasa', 'middleware',
     ],
     recommendedInputs: [
-      { key: 'endpointUrl', label: 'URL endpointu API do weryfikacji', placeholder: 'https://httpbin.org/get', required: true },
+      { key: 'endpointUrl', label: 'API endpoint URL to verify', placeholder: 'https://httpbin.org/get', required: true },
     ],
     verificationGates: ['verify_http_contract', 'verify_typecheck', 'verify_security_static'],
     tags: ['backend', 'api', 'reliability', 'pro'],
@@ -295,7 +295,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'publikacj', 'cloudflare', 'ship', 'go/no-go', 'pre-flight', 'wydanie',
     ],
     recommendedInputs: [
-      { key: 'releaseVersion', label: 'Wersja / etykieta wydania', placeholder: 'np. v2.6.0-rc1', required: true },
+      { key: 'releaseVersion', label: 'Release version / label', placeholder: 'e.g. v2.6.0-rc1', required: true },
     ],
     verificationGates: ['verify_work_gate', 'verify_build', 'verify_typecheck', 'verify_security_static'],
     tags: ['devops', 'release', 'build', 'gate', 'pro'],
@@ -315,7 +315,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
         toolName: 'memory_set',
         toolArgs: {
           key: 'release/latest-gate',
-          value: 'Wydanie: {{inputs.releaseVersion}}\n\nWynik bramki:\n{{steps.master_gate.output}}',
+          value: 'Release: {{inputs.releaseVersion}}\n\nGate result:\n{{steps.master_gate.output}}',
           tags: ['release', 'gate'],
         },
         continueOnError: false,
@@ -372,7 +372,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
         toolName: 'memory_set',
         toolArgs: {
           key: 'rca/latest-triage',
-          value: 'Objaw: {{inputs.symptom}}\n\nTypecheck: {{steps.type_diag.status}}\nDiff:\n{{steps.git_changes.output}}',
+          value: 'Symptom: {{inputs.symptom}}\n\nTypecheck: {{steps.type_diag.status}}\nDiff:\n{{steps.git_changes.output}}',
           tags: ['rca', 'debugging'],
         },
         continueOnError: false,
@@ -382,7 +382,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
   {
     id: 'pro_data_analytics_pipeline',
     domain: 'data_sql',
-    domainLabel: 'Dane, SQL i Analityka',
+    domainLabel: 'Data, SQL & Analytics',
     name: 'Data Integrity, SQLite Schema & Analytics Check',
     description:
       'Inspect databases and data pipelines: audit SQLite tables, verify queries and integrity, review environment and save data metrics.',
@@ -439,7 +439,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
     ],
     recommendedInputs: [
       { key: 'sourceUrl', label: 'Source URL for analysis', placeholder: 'https://example.com', required: true },
-      { key: 'topic', label: 'Temat / pytanie badawcze', placeholder: 'np. Analiza dokumentacji MCP 2026', required: true },
+      { key: 'topic', label: 'Research topic / question', placeholder: 'e.g. MCP 2026 documentation review', required: true },
     ],
     verificationGates: ['browser_open', 'memory_search'],
     tags: ['research', 'browser', 'intelligence', 'pro'],
@@ -462,7 +462,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       },
       {
         id: 'store_brief',
-        title: 'Zapisz ustrukturyzowany brief badawczy',
+        title: 'Save the structured research brief',
         kind: 'mcp_tool',
         toolName: 'memory_set',
         toolArgs: {
@@ -477,7 +477,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
   {
     id: 'pro_ai_eval_optimization',
     domain: 'ai_evals',
-    domainLabel: 'AI, Prompty i Ewaluacje',
+    domainLabel: 'AI, Prompts & Evaluations',
     name: 'AI Agent Prompt, Skill & Eval Optimization Loop',
     description:
       'Systematic AI agent quality optimization: review active skills and eval suites, analyze profiler performance and audit costs and traces.',
@@ -533,7 +533,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
       'spec', 'plan', 'projekt', 'struktura', 'przeglad kodu', 'code review', 'onboarding',
     ],
     recommendedInputs: [
-      { key: 'docTopic', label: 'Temat dokumentacji / ADR', placeholder: 'np. Architektura MCP Browser Studio', required: true },
+      { key: 'docTopic', label: 'Documentation / ADR topic', placeholder: 'e.g. MCP Browser Studio architecture', required: true },
     ],
     verificationGates: ['env_overview', 'verify_diff_review', 'verify_typecheck'],
     tags: ['architecture', 'docs', 'review', 'pro'],
@@ -571,7 +571,7 @@ export const PROFESSIONAL_WORKFLOW_CATALOG: ProfessionalWorkflowTemplate[] = [
   {
     id: 'pro_incident_postmortem',
     domain: 'incident_response',
-    domainLabel: 'Incydenty i Post-Mortem',
+    domainLabel: 'Incidents & Post-Mortems',
     name: 'Incident Response, Telemetry Capture & Post-Mortem',
     description:
       'Operational incident response: fetch environment and tool health, collect recent error traces, run a quick security scan and persist the incident timeline.',
@@ -684,7 +684,7 @@ export function matchProfessionalWorkflows(
     const rationale =
       uniqueSignals.length > 0
         ? `Matched domain "${template.domainLabel}" from signals: ${uniqueSignals.join(', ')}. Includes gates: ${template.verificationGates.join(', ')}.`
-        : `Uniwersalny workflow bazowy dla dziedziny „${template.domainLabel}” z bramkami: ${template.verificationGates.join(', ')}.`
+        : `Base universal workflow for the domain "${template.domainLabel}" with gates: ${template.verificationGates.join(', ')}.`
 
     return {
       template,

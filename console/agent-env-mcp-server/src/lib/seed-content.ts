@@ -22,7 +22,7 @@ export const SEED_PL = {
     '2. Use `fs_list` and `fs_grep` instead of reading big files in full.',
     '3. Save the key architecture findings in `memory_set` under the `architecture/` prefix.',
   ],
-  auditV1Reason: 'Wersja bazowa v1 procedury audytu przestrzeni roboczej',
+  auditV1Reason: 'Baseline v1 of the workspace audit procedure',
   auditV2Instructions: [
     '# Workspace Audit Protocol',
     '',
@@ -47,7 +47,7 @@ export const SEED_PL = {
     '',
     '## Safety rules',
     '1. Every `sandbox_exec` call passes an operator approval gate (`require_approval`).',
-    '2. Formułuj polecenia deterministycznie, bez łączenia destrukcyjnych operacji z testami.',
+    '2. Formulate commands deterministically, without combining destructive operations with tests.',
     '3. When the session ends, save the context handover with `handover_save`.',
   ],
   sandboxReason: 'Created the safe sandbox verification procedure',
@@ -62,13 +62,13 @@ export const SEED_PL = {
   taskBenchmarkTitle: 'Run a v1 versus v2 comparison benchmark for workspace-audit-protocol',
   taskBenchmarkNote: 'Check the token use and make sure there are no path errors in the Skills and Evaluations tab.',
   taskClientTitle: 'Connect an external MCP client (Claude Code / Cursor) through the /mcp endpoint',
-  taskClientNote: 'Wygenerować token z zakresem traces:write i memory:read w zakładce Dostęp i Sekrety.',
+  taskClientNote: 'Generate a token with the traces:write and memory:read scopes in the Access and Secrets tab.',
 
   // 4. Handover
-  handoverTitle: 'Inicjalizacja magazynu wiedzy i procedur audytu MCP-AIO',
+  handoverTitle: 'Knowledge vault and MCP-AIO audit procedure initialization',
   handoverSummary:
     'Saved the base architecture, two skill procedures (including the v2 update that tunes the context budget) and the evaluation suite.',
-  handoverDone: ['Utworzono workspace-audit-protocol v1 i v2', 'Saved the context budget rules'],
+  handoverDone: ['Created workspace-audit-protocol v1 and v2', 'Saved the context budget rules'],
   handoverNext: ['Run the skill regression test in the Arena or the Skill Lab'],
 
   // Reflection
@@ -89,14 +89,14 @@ export const SEED_PL = {
   suitePrompt:
     'Check the root structure of the project, read the application name from metadata.json and give a short summary.',
   assertionNoErrors: 'Zero MCP tool call errors during the whole session',
-  assertionFileExists: 'Potwierdzenie obecności pliku metadata.json w przestrzeni roboczej',
+  assertionFileExists: 'Confirmation that metadata.json exists in the workspace',
   assertionOutputContains: 'The final answer carries the real system name from metadata.json',
   assertionMaxTokens: 'Total cost of the tool output under 6000 tokens',
 
   // 6. Graph notes
   graphReflectionTrace: 'Proof from the opening session audit',
-  graphReflectionSkill: 'Zastosowano poprawkę tworzącą wersję v2',
-  graphEvalSkill: 'Zestaw asercji regresyjnych skilla',
+  graphReflectionSkill: 'Applied the fix that created version v2',
+  graphEvalSkill: 'Skill regression assertion set',
   graphMemoryRule: 'The context budget rule enforced in v2',
 } as const
 // i18n-data-end

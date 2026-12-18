@@ -230,7 +230,7 @@ export async function guardIrreversibleCall(input: IrreversibleGuardInput): Prom
     })
     const refusal = fail(
       `IRREVERSIBLE_CONSENT_REQUIRED:${action.id} — ${refusalReasonText(reason, action)}`,
-      `${action.description} Waga: ${action.weight}. ${grantHint(action)}`,
+      `${action.description} Weight: ${action.weight}. ${grantHint(action)}`,
     )
     return {
       allowed: false,

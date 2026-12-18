@@ -157,7 +157,7 @@ function builtinPrompts(): PromptTemplateRecord[] {
           name: 'language',
           description: 'Report language',
           required: false,
-          defaultValue: 'polskim',
+          defaultValue: 'English',
         },
       ],
       builtin: true,
@@ -245,7 +245,7 @@ export class PromptStore {
       const provided = providedMap.get(name)
       return {
         name,
-        description: provided?.description?.trim() || `Parametr ${name}`,
+        description: provided?.description?.trim() || `Parameter ${name}`,
         required: provided?.required ?? !provided?.defaultValue,
         defaultValue: provided?.defaultValue?.trim() || undefined,
       }

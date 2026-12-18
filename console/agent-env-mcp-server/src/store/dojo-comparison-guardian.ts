@@ -393,7 +393,7 @@ const BUILTIN_BASELINE_RUNS: AgentRunRecord[] = [
         index: 4,
         ts: '2026-12-06T19:20:03.100Z',
         kind: 'final_answer',
-        title: 'Podsumowanie zoptymalizowanego audytu v2',
+        title: 'Optimized audit v2 summary',
         outputExcerpt: 'The audit finished in 4 steps (7940 tokens) without excessive tree scanning.',
         durationMs: 380,
         tokens: 1120,
@@ -826,7 +826,7 @@ export class DojoComparisonService {
         latencyDeltaMs < 0
           ? `Run B sped up execution by ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%) with a step standard deviation of ±${stepSpeedStdDevMsB} ms.`
           : latencyDeltaMs > 0
-            ? `Wykryto spowolnienie w Przebiegu B o +${latencyDeltaMs} ms (+${latencyDeltaPct}%, p95: ${runB.p95StepLatencyMs} ms vs ${runA.p95StepLatencyMs} ms).`
+            ? `Detected a slowdown in Run B of +${latencyDeltaMs} ms (+${latencyDeltaPct}%, p95: ${runB.p95StepLatencyMs} ms vs ${runA.p95StepLatencyMs} ms).`
             : `Both runs took exactly the same time (${runA.totalLatencyMs} ms).`,
     }
 
@@ -851,7 +851,7 @@ export class DojoComparisonService {
           summary = `Consistent mutation across both runs (step A:#${eA.stepIndex} vs B:#${eB.stepIndex})`
         } else {
           status = 'diverged_payload'
-          summary = `Zmieniony rozmiar payloadu mutacji (${eA.payloadBytes} B → ${eB.payloadBytes} B)`
+          summary = `Mutation payload size changed (${eA.payloadBytes} B → ${eB.payloadBytes} B)`
         }
       } else if (!eA && eB) {
         status = 'added_in_b'
@@ -930,16 +930,16 @@ export class DojoComparisonService {
         severity: latencyDeltaPct > 25 ? 'regression' : 'warning',
         title: 'Execution speed variance and slowdown',
         detail: `Total latency grew by +${latencyDeltaMs} ms (+${latencyDeltaPct}%) and the step p95 reached ${runB.p95StepLatencyMs} ms.`,
-        metricDeltaLabel: `+${latencyDeltaPct}% czasu`,
+        metricDeltaLabel: `+${latencyDeltaPct}% time`,
       })
     } else if (latencyDeltaPct < -5) {
       regressionFlags.push({
         id: 'opt_exec_speed',
         dimension: 'execution_speed',
         severity: 'info',
-        title: 'Przyspieszenie czasu wykonania',
+        title: 'Execution time speedup',
         detail: `Run B shortened execution time by ${Math.abs(latencyDeltaMs)} ms (${latencyDeltaPct}%).`,
-        metricDeltaLabel: `${latencyDeltaPct}% czasu`,
+        metricDeltaLabel: `${latencyDeltaPct}% time`,
       })
     }
 
@@ -971,7 +971,7 @@ export class DojoComparisonService {
         severity: 'warning',
         title: 'Graph and MCP memory mutation mismatch',
         detail: `${missingMutations} memory keys or graph nodes from Run A were not written in Run B.`,
-        metricDeltaLabel: `-${missingMutations} mutacji`,
+        metricDeltaLabel: `-${missingMutations} mutations`,
       })
     } else {
       regressionFlags.push({
@@ -1088,9 +1088,9 @@ export class DojoComparisonService {
     const winnerRunId = winnerSlot === 'B' ? runB.id : runA.id
     const winnerLabel =
       winnerSlot === 'B'
-        ? `Przebieg B (${runB.title})`
+        ? `Run B (${runB.title})`
         : winnerSlot === 'A'
-          ? `Przebieg A (${runA.title})`
+          ? `Run A (${runA.title})`
           : 'Efficacy tie'
 
     const verdictSummary =
@@ -1342,7 +1342,7 @@ export class DojoComparisonService {
 
     // 3. Code / Sandbox Script & Verification Logic Overlay
     const codeRawA = [
-      `// Przebieg A (${rawRunA.id}) — Strategia Wykonania i Walidacji`,
+      `// Run A (${rawRunA.id}) — Execution and Validation Strategy`,
       `export async function executeAgentWorkflow_RunA(ctx: AgentRuntimeContext) {`,
       `  const allowedGroups = ${JSON.stringify(rawRunA.allowedToolGroups)};`,
       ...(rawRunA.steps ?? [])
@@ -1362,7 +1362,7 @@ export class DojoComparisonService {
     ].join('\n')
 
     const codeRawB = [
-      `// Przebieg B (${rawRunB.id}) — Strategia Wykonania i Walidacji`,
+      `// Run B (${rawRunB.id}) — Execution and Validation Strategy`,
       `export async function executeAgentWorkflow_RunB(ctx: AgentRuntimeContext) {`,
       `  const allowedGroups = ${JSON.stringify(rawRunB.allowedToolGroups)};`,
       ...(rawRunB.steps ?? [])
@@ -1388,7 +1388,7 @@ export class DojoComparisonService {
 
     // 4. Prompt & Recovery Directive Overlay
     const promptRawA = [
-      `# Prompt & Konfiguracja Wykonawcza (${rawRunA.id})`,
+      `# Prompt & Execution Configuration (${rawRunA.id})`,
       `Model: ${rawRunA.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunA.skillSlug ?? 'none'} (${rawRunA.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunA.maxSteps} | MaxTokenBudget: ${rawRunA.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunA.allowedToolGroups.join(', ')}]`,
@@ -1397,7 +1397,7 @@ export class DojoComparisonService {
     ].join('\n')
 
     const promptRawB = [
-      `# Prompt & Konfiguracja Wykonawcza (${rawRunB.id})`,
+      `# Prompt & Execution Configuration (${rawRunB.id})`,
       `Model: ${rawRunB.model ?? 'gemini-2.5-flash'} | Skill: ${rawRunB.skillSlug ?? 'none'} (${rawRunB.skillVersion ?? 'v1'})`,
       `MaxSteps: ${rawRunB.maxSteps} | MaxTokenBudget: ${rawRunB.maxTokenBudget}`,
       `AllowedToolGroups: [${rawRunB.allowedToolGroups.join(', ')}]`,
@@ -1733,7 +1733,7 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     recoverySucceeded: true,
     logMessage:
       '[Stage 2/4 - auto-reset] Interrupted the looping process run_hist_stuck_sec_01, saving 6400 tokens of budget.',
-    promptDiffExcerpt: 'Status procesu: running → cancelled (Auto-Reset Guardian).',
+    promptDiffExcerpt: 'Process status: running → cancelled (Auto-Reset Guardian).',
     ts: '2026-12-06T20:14:10.450Z',
   },
   {
@@ -1776,7 +1776,7 @@ const BASELINE_RECOVERY_LOGS: GuardianRecoveryLogEvent[] = [
     recoverySucceeded: true,
     logMessage:
       '[Stage 4/4 - recovery confirmed] The repair process run_hist_retry_sec_01 skipped the missing file and finished the audit successfully (recovery rate: 94%).',
-    promptDiffExcerpt: 'Wynik: succeeded w 4 krokach (MTTR: 1 180 ms).',
+    promptDiffExcerpt: 'Outcome: succeeded in 4 steps (MTTR: 1 180 ms).',
     ts: '2026-12-06T20:14:11.180Z',
   },
 ]
@@ -1975,13 +1975,13 @@ export class AgentHealthGuardianStore {
         },
         {
           stage: 2,
-          label: 'Auto-Reset Zawieszonego Procesu',
+          label: 'Stuck Process Auto-Reset',
           status: isRetried ? 'completed' : 'active',
           timestamp: inc.retryTriggeredAt ?? inc.detectedAt,
           detail: isRetried
             ? `Stopped the stuck run ${inc.runId} and released the execution lock.`
             : `Waiting for the auto-reset of run ${inc.runId}.`,
-          metricBadge: `Ochrona ~${tokensSaved.toLocaleString('pl-PL')} tok`,
+          metricBadge: `Protected ~${tokensSaved.toLocaleString('en-US')} tok`,
         },
         {
           stage: 3,
@@ -1989,7 +1989,7 @@ export class AgentHealthGuardianStore {
           status: isRetried ? 'completed' : 'pending',
           timestamp: inc.retryTriggeredAt,
           detail: `Steps: ${inc.updatedPromptParameters.originalMaxSteps} -> ${inc.updatedPromptParameters.updatedMaxSteps} · Budget: ${inc.updatedPromptParameters.originalMaxTokenBudget.toLocaleString('en-US')} -> ${inc.updatedPromptParameters.updatedMaxTokenBudget.toLocaleString('en-US')} tok`,
-          metricBadge: `${inc.updatedPromptParameters.parameterAdjustments.length} korekty`,
+          metricBadge: `${inc.updatedPromptParameters.parameterAdjustments.length} adjustments`,
         },
         {
           stage: 4,
@@ -1997,9 +1997,9 @@ export class AgentHealthGuardianStore {
           status: isRetried ? 'completed' : 'pending',
           timestamp: inc.retryTriggeredAt,
           detail: isRetried
-            ? `Uruchomiono przebieg naprawczy ${inc.retryRunId} ze zaktualizowanym promptem.`
-            : 'Oczekuje na wyzwolenie nowego przebiegu naprawczego.',
-          metricBadge: isRetried ? `Efficacy ${efficacyPct}%` : 'W kolejce',
+            ? `Started recovery run ${inc.retryRunId} with the updated prompt.`
+            : 'Waiting to start a new recovery run.',
+          metricBadge: isRetried ? `Efficacy ${efficacyPct}%` : 'Queued',
         },
       ]
 
@@ -2048,11 +2048,11 @@ export class AgentHealthGuardianStore {
           },
           {
             stage: 2,
-            label: 'Auto-Reset Zawieszonego Procesu',
+            label: 'Stuck Process Auto-Reset',
             status: 'completed',
             timestamp: '2026-12-06T20:14:10.450Z',
             detail: 'Reset process run_hist_stuck_sec_01 before the budget ran out.',
-            metricBadge: 'Ochrona 6 400 tok',
+            metricBadge: 'Protected 6 400 tok',
           },
           {
             stage: 3,
@@ -2060,7 +2060,7 @@ export class AgentHealthGuardianStore {
             status: 'completed',
             timestamp: '2026-12-06T20:14:10.780Z',
             detail: 'Injected a missing-path bypass directive and raised maxSteps 6 -> 8.',
-            metricBadge: '3 korekty',
+            metricBadge: '3 adjustments',
           },
           {
             stage: 4,
@@ -2316,7 +2316,7 @@ export class AgentHealthGuardianStore {
           repeatingErrorCount: group.length,
           affectedTool: sample.tool ?? null,
           errorExcerpts: group.map(
-            (s) => `[Krok #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
+            (s) => `[Step #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
           ),
         }
       }
@@ -2332,7 +2332,7 @@ export class AgentHealthGuardianStore {
           repeatingErrorCount: group.length,
           affectedTool: toolKey === 'general_error' ? null : toolKey,
           errorExcerpts: group.map(
-            (s) => `[Krok #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
+            (s) => `[Step #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
           ),
         }
       }
@@ -2346,7 +2346,7 @@ export class AgentHealthGuardianStore {
       repeatingErrorCount: errorSteps.length,
       affectedTool: lastError.tool ?? null,
       errorExcerpts: errorSteps.map(
-        (s) => `[Krok #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
+        (s) => `[Step #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
       ),
     }
   }
@@ -2516,7 +2516,7 @@ export class AgentHealthGuardianStore {
         affectedTool: run.steps[run.steps.length - 1]?.tool ?? null,
         errorExcerpts: run.steps
           .slice(-3)
-          .map((s) => `[Krok #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`),
+          .map((s) => `[Step #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`),
       }
       const updatedParams = this.buildUpdatedPromptParameters(
         run,

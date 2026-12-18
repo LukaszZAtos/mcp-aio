@@ -442,7 +442,7 @@ export class SkillStore {
           description: cleanDescription,
           instructions: cleanInstructions,
           author,
-          reason: input.reason?.trim() || (!existing ? 'Utworzenie skilla' : 'Aktualizacja instrukcji'),
+          reason: input.reason?.trim() || (!existing ? 'Skill creation' : 'Instruction update'),
           reflectionId: input.reflectionId?.trim() || null,
           contentHash: nextHash,
           chars: cleanInstructions.length,

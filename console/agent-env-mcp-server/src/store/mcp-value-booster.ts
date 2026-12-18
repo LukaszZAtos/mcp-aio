@@ -1049,7 +1049,7 @@ export class McpValueBoosterStore {
 
       const verifiedFacts = memoryItems.slice(0, 6).map((m) => {
         const tagText = Array.isArray(m.tags) && m.tags.length > 0 ? m.tags.join(', ') : 'fact'
-        return `[${m.key}] (${m.value?.length ?? 0} B · tagi: ${tagText})`
+        return `[${m.key}] (${m.value?.length ?? 0} B · tags: ${tagText})`
       })
       if (verifiedFacts.length === 0) {
         verifiedFacts.push(
@@ -1070,7 +1070,7 @@ export class McpValueBoosterStore {
       const completedMutations = activeTraceSlice
         .filter((t) => t.status === 'ok' && t.tool && mutationTools.has(t.tool))
         .slice(0, 6)
-        .map((t) => `${t.tool} (${t.durationMs ?? 0} ms) — sesja ${t.sessionId ?? 'default'}`)
+        .map((t) => `${t.tool} (${t.durationMs ?? 0} ms) — session ${t.sessionId ?? 'default'}`)
       if (completedMutations.length === 0) {
         completedMutations.push(
           `Ran ${activeTraceSlice.filter((t) => t.status === 'ok').length} read and inspection calls in the current trace window.`,
@@ -1105,9 +1105,9 @@ export class McpValueBoosterStore {
 
       const compactBriefMarkdown = [
         `# MCP SESSION CONTINUATION PACK (${sessionId})`,
-        input.focusTopic ? `**Temat priorytetowy:** ${input.focusTopic}` : null,
+        input.focusTopic ? `**Priority topic:** ${input.focusTopic}` : null,
         ``,
-        `## 1. Zweryfikowane fakty robocze (${verifiedFacts.length})`,
+        `## 1. Verified working facts (${verifiedFacts.length})`,
         ...verifiedFacts.map((f) => `- ${f}`),
         ``,
         `## 2. Approved mutations in the session (${completedMutations.length})`,
@@ -1616,7 +1616,7 @@ export class McpValueBoosterStore {
         const isVerified = srv.pinStatus !== 'drift_detected'
         findings.push({
           source: 'mcp_bridge_pin',
-          name: `Mostek MCP: ${srv.name}`,
+          name: `MCP bridge: ${srv.name}`,
           status: isVerified ? 'verified' : 'drift_detected',
           detail: isVerified
             ? `Tool schema (${srv.tools.length}) matches the pinned SHA-256 digest (${(srv.pinnedFingerprint ?? 'sha256').slice(0, 12)}).`
@@ -1632,11 +1632,11 @@ export class McpValueBoosterStore {
           const isOk = contract.status === 'published' || contract.status === 'verified'
           findings.push({
             source: 'orchestrator_contract',
-            name: `Kontrakt: ${contract.name} (v${contract.version})`,
+            name: `Contract: ${contract.name} (v${contract.version})`,
             status: isOk ? 'verified' : 'drift_detected',
             detail: `${contract.summary} [owner: ${contract.ownerAgentId}]`,
             remediationHint: isOk
-              ? 'Kontrakt aktualny.'
+              ? 'Contract is current.'
               : 'Update and publish the contract through orchestrator_publish_contract.',
           })
         }
@@ -1647,11 +1647,11 @@ export class McpValueBoosterStore {
           const isOk = crit.status === 'passed'
           findings.push({
             source: 'goal_criterion',
-            name: `Cel: ${goal.title} → ${crit.title}`,
+            name: `Goal: ${goal.title} → ${crit.title}`,
             status: isOk ? 'verified' : 'missing_artifact',
-            detail: crit.evidence ?? `Status kryterium: ${crit.status}`,
+            detail: crit.evidence ?? `Criterion status: ${crit.status}`,
             remediationHint: isOk
-              ? 'Kryterium zweryfikowane.'
+              ? 'Criterion verified.'
               : 'Run goal_verify after delivering the missing artifact.',
           })
         }

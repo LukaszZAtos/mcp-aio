@@ -690,7 +690,7 @@ export class TeamSkillMatrixStore {
           instructions: [
             `# ${titleName} (${input.skillSlug})`,
             ``,
-            `## Cel operacyjny`,
+            `## Operational goal`,
             matchedReq
               ? `Project requirement: **${matchedReq.requirementTitle}** inside the project *${matchedReq.projectTitle}*.`
               : `Execute authorized tasks assigned to the \`${input.skillSlug}\` competency.`,
@@ -698,7 +698,7 @@ export class TeamSkillMatrixStore {
             `## Required MCP tool groups`,
             ...neededToolGroups.map((g) => `- \`${g}\``),
             ``,
-            `## Procedura krok po kroku`,
+            `## Step-by-step procedure`,
             `1. Fetch the task context and verify the active contracts and acceptance criteria.`,
             `2. Use targeted tool calls from the groups: ${neededToolGroups.join(', ')}.`,
             `3. Store the produced result and the execution evidence in the session working memory.`,

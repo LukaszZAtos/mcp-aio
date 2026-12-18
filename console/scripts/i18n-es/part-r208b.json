@@ -1,0 +1,19 @@
+{
+  "costs.section.tokens": "Coste por token",
+  "costs.tokens.hint": "Desglose de costes por token; las entradas sin propietario se marcan como no atribuidas.",
+  "costs.tokens.label": "ID del token",
+  "costs.tokens.sessions": "Sesiones",
+  "costs.tokens.unattributed": "no atribuido",
+  "costs.tokens.empty": "No hay costes por token en el trace.",
+  "skillRouting.approved": "solo habilidades aprobadas",
+  "r192.models.loading": "Cargando modelos…",
+  "r192.models.fromProvider": "Modelos de {0}",
+  "r192.models.fallback": "No hay proveedor de IA configurado: se muestra la lista integrada de respaldo.",
+  "r192.models.loadFailed": "No se pudo cargar la lista de modelos de {0}.",
+  "r192.models.liveFailed": "Falló la actualización en vivo de modelos de {0}: se muestra la lista guardada del proveedor.",
+  "r192.models.empty": "El proveedor {0} no devolvió ningún modelo.",
+  "r192.models.refresh": "Actualizar la lista de modelos",
+  "r192.models.notOnList": "(no está en la lista del proveedor)",
+  "r192.models.notOnListNote": "El modelo seleccionado {0} no está en la lista del proveedor. Sigue seleccionado hasta que elijas otro modelo.",
+  "r192.models.providersFailed": "No se pudo cargar la lista de proveedores de IA."
+}

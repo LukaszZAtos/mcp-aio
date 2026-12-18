@@ -367,7 +367,7 @@ export function McpValueBoosterPanel({ refreshSignal }: McpValueBoosterPanelProp
           <p className="text-lg font-bold font-mono tabular-nums mt-1">
             {sum?.blastRadiusAnalysesCount ?? 0} {__t('analiz-ggde35')}{' '}{sum?.lethalTrifectaClampsCount ?? 0} {__t('odciec-vffyvu')}{' '}</p>
           <p className="text-xs text-muted-ink font-mono tabular-nums mt-1">
-            {__t('wysokie-ryzyko-zmian-wp0omn')}{' '}{sum?.highRiskBlastCount ?? 0} · Trasy: {sum?.semanticRoutesCount ?? 0}
+            {__t('wysokie-ryzyko-zmian-wp0omn')}{' '}{sum?.highRiskBlastCount ?? 0} · {__t('booster.semanticRoutes')} {sum?.semanticRoutesCount ?? 0}
           </p>
         </div>
 

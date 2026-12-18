@@ -1,0 +1,19 @@
+{
+  "coordination.doctorInstalledCount": "({0} instalados).",
+  "coordination.registryTabPrefix": "7. Registro universal de MCP (",
+  "coordination.rankLabel": "#{0} · Puesto {1}/100",
+  "coordination.peerVerify": "★ Verificación por pares",
+  "coordination.autoProvisioned": "APROVISIONADO AUTOMÁTICAMENTE",
+  "coordination.artifactToolDef": "DEF. HERRAM.",
+  "coordination.playbookCategoryFullstack": "Entrega full-stack",
+  "coordination.playbookCategorySecurity": "Auditoría de seguridad",
+  "brainstorm.boardOptionNotes": "{0} notas ·",
+  "dojo.recovery.recoveredSuffix": "recuperados",
+  "dojo.recovery.retryCount": "{0} reintentos",
+  "training.correctionCount": "{0} correcciones",
+  "swarm.runnerUpPlace": "2.º puesto:",
+  "booster.semanticRoutes": "Rutas:",
+  "batch.diamondPipelineName": "Pipeline diamante: análisis y verificación",
+  "sandbox.engineWith": "con el",
+  "sandbox.vmSampleComment": "// Contexto V8 Zero-I/O (sin process, require, fs ni red)"
+}

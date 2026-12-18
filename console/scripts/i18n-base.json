@@ -6808,5 +6808,107 @@
     "key": "r130.providerAdded",
     "pl": "Dodano dostawcę \"{name}\" ({model}).",
     "en": "Added provider \"{name}\" ({model})."
-  }
+  },
+  {
+    "key": "coordination.doctorInstalledCount",
+    "pl": "({0} zainstalowanych).",
+    "en": "({0} installed)."
+  },
+  {
+    "key": "coordination.registryTabPrefix",
+    "pl": "7. Rejestr Uniwersalny MCP (",
+    "en": "7. MCP Universal Registry ("
+  },
+  {
+    "key": "coordination.rankLabel",
+    "pl": "#{0} · Pozycja {1}/100",
+    "en": "#{0} · Rank {1}/100"
+  },
+  {
+    "key": "coordination.peerVerify",
+    "pl": "★ Weryfikacja równoległa",
+    "en": "★ Peer-Verify"
+  },
+  {
+    "key": "coordination.autoProvisioned",
+    "pl": "AUTOMATYCZNIE DOZBRÓJONY",
+    "en": "AUTO-PROVISIONED"
+  },
+  {
+    "key": "coordination.artifactToolDef",
+    "pl": "DEF NARZĘDZIA",
+    "en": "TOOL DEF"
+  },
+  {
+    "key": "coordination.playbookCategoryFullstack",
+    "pl": "Wdrożenie full-stack",
+    "en": "Full-stack delivery"
+  },
+  {
+    "key": "coordination.playbookCategorySecurity",
+    "pl": "Audyt bezpieczeństwa",
+    "en": "Security audit"
+  },
+  {
+    "key": "brainstorm.boardOptionNotes",
+    "pl": "{0} karteczek ·",
+    "en": "{0} notes ·"
+  },
+  {
+    "key": "dojo.recovery.recoveredSuffix",
+    "pl": "odzyskanych",
+    "en": "recovered"
+  },
+  {
+    "key": "dojo.recovery.retryCount",
+    "pl": "{0} ponowień",
+    "en": "{0} retry"
+  },
+  {
+    "key": "training.correctionCount",
+    "pl": "{0} korekt",
+    "en": "{0} corrections"
+  },
+  {
+    "key": "swarm.runnerUpPlace",
+    "pl": "2. miejsce:",
+    "en": "2nd place:"
+  },
+  {
+    "key": "booster.semanticRoutes",
+    "pl": "Trasy:",
+    "en": "Routes:"
+  },
+  {
+    "key": "batch.diamondPipelineName",
+    "pl": "Potok diamentowy: analiza i weryfikacja",
+    "en": "Diamond pipeline: analysis and verification"
+  },
+  {
+    "key": "sandbox.engineWith",
+    "pl": "silnikiem",
+    "en": "with the"
+  },
+  {
+    "key": "sandbox.vmSampleComment",
+    "pl": "// Zero-I/O V8 Context (brak process, require, fs, sieci)",
+    "en": "// Zero-I/O V8 Context (no process, require, fs or network)"
+  },
+  { "key": "costs.section.tokens", "pl": "Koszt per token", "en": "Cost per token" },
+  { "key": "costs.tokens.hint", "pl": "Rozbicie kosztów według tokenu; wpisy bez właściciela są oznaczone jako nieprzypisane.", "en": "Cost breakdown by token; entries without an owner are marked as unattributed." },
+  { "key": "costs.tokens.label", "pl": "Token", "en": "Token" },
+  { "key": "costs.tokens.sessions", "pl": "Sesje", "en": "Sessions" },
+  { "key": "costs.tokens.unattributed", "pl": "nieprzypisane", "en": "unattributed" },
+  { "key": "costs.tokens.empty", "pl": "Brak kosztów per token w trace.", "en": "No per-token cost in the trace." },
+  { "key": "skillRouting.approved", "pl": "tylko zatwierdzone skille", "en": "approved skills only" },
+  { "key": "r192.models.loading", "pl": "Ładowanie modeli…", "en": "Loading models…" },
+  { "key": "r192.models.fromProvider", "pl": "Modele od dostawcy: {0}", "en": "Models from {0}" },
+  { "key": "r192.models.fallback", "pl": "Brak skonfigurowanego dostawcy AI — pokazano wbudowaną listę zastępczą.", "en": "No AI provider configured — showing the built-in fallback list." },
+  { "key": "r192.models.loadFailed", "pl": "Nie udało się pobrać listy modeli od dostawcy {0}.", "en": "Could not load the model list from {0}." },
+  { "key": "r192.models.liveFailed", "pl": "Nie udało się odświeżyć listy na żywo od {0} — pokazano zapisaną listę dostawcy.", "en": "Live model refresh failed for {0} — showing the saved provider list." },
+  { "key": "r192.models.empty", "pl": "Dostawca {0} nie zwrócił żadnych modeli.", "en": "The provider {0} returned no models." },
+  { "key": "r192.models.refresh", "pl": "Odśwież listę modeli", "en": "Refresh model list" },
+  { "key": "r192.models.notOnList", "pl": "(spoza listy dostawcy)", "en": "(not on the provider list)" },
+  { "key": "r192.models.notOnListNote", "pl": "Wybrany model {0} nie jest na liście dostawcy. Zostaje wybrany, dopóki nie wybierzesz innego modelu.", "en": "The selected model {0} is not on the provider list. It stays selected until you pick another model." },
+  { "key": "r192.models.providersFailed", "pl": "Nie udało się pobrać listy dostawców AI.", "en": "Could not load the AI provider list." }
 ]

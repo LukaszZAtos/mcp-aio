@@ -4,7 +4,7 @@
   "profiles": {
     "gateway": {
       "count": 5,
-      "hash": "afb59b128bec1246b0b6d167131e1c9e26df76627b01049b52ad7a1524057f00",
+      "hash": "d4071114a3f84458e80fbb1532b81f680e6930dbaff4dc0844db93a90b9a6182",
       "tools": [
         {
           "name": "code_mode_exec",
@@ -265,7 +265,7 @@
                 "type": "integer"
               },
               "query": {
-                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"uruchom testy w sandboxie\" Minimum length: 1. Maximum length: 500.",
+                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"run tests in the sandbox\" Minimum length: 1. Maximum length: 500.",
                 "maxLength": 500,
                 "minLength": 1,
                 "type": "string"
@@ -375,7 +375,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "3c2f0d3fff6842f7852037139b9cdc648fa934dd8599990ae9d15147b108d7ed",
+      "hash": "57d32b57fb9b40dfb66b32bd5b443d8904638298f90cbd2797f6e42896424b05",
       "tools": [
         {
           "name": "capability_lookup",
@@ -2657,7 +2657,7 @@
                 "type": "integer"
               },
               "query": {
-                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"uruchom testy w sandboxie\" Minimum length: 1. Maximum length: 500.",
+                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"run tests in the sandbox\" Minimum length: 1. Maximum length: 500.",
                 "maxLength": 500,
                 "minLength": 1,
                 "type": "string"
@@ -12914,7 +12914,7 @@
     },
     "research": {
       "count": 176,
-      "hash": "985408c95c4adfb68c45a6de1b6e6f89e51340d7231999c0c720a9c975e5e43e",
+      "hash": "afe70093337718357aabc2c315c98b3bb694144ce49e685cb0d538afd818c39c",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -20542,7 +20542,7 @@
         {
           "name": "mcp_plugin_scaffold_generate",
           "title": "Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template",
-          "description": "Generuje kompletny. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "description": "Generates a complete MCP. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -25743,7 +25743,7 @@
                 "type": "integer"
               },
               "query": {
-                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"uruchom testy w sandboxie\" Minimum length: 1. Maximum length: 500.",
+                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"run tests in the sandbox\" Minimum length: 1. Maximum length: 500.",
                 "maxLength": 500,
                 "minLength": 1,
                 "type": "string"
@@ -25983,7 +25983,7 @@
     },
     "ops": {
       "count": 223,
-      "hash": "46eaa05a45c4116c1c83a5dc321bf020500d4703b0089a9aa6793a41b48275d1",
+      "hash": "9fea6e4c641c14527582c3effa1e09b18642ce888c5e2bd87c3b884959caf1e4",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -35421,7 +35421,7 @@
         {
           "name": "mcp_plugin_scaffold_generate",
           "title": "Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template",
-          "description": "Generuje kompletny. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "description": "Generates a complete MCP. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -42628,7 +42628,7 @@
     },
     "full": {
       "count": 378,
-      "hash": "946e5d95a831ee24ec77145d4e3334ed4d1e35863d2a0adc865cc0252eb231b5",
+      "hash": "ee970a3912631f1e81a760fba732394fdf05fe79d53d8332356b9db13009fc0c",
       "tools": [
         {
           "name": "agent_activity",
@@ -57873,7 +57873,7 @@
         {
           "name": "mcp_plugin_scaffold_generate",
           "title": "Generate standardized TypeScript boilerplate for a new MCP server plugin based on a selected template",
-          "description": "Generuje kompletny. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
+          "description": "Generates a complete MCP. When to use: modify state; not other tasks (use mcp_plugin_scaffold_templates). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
@@ -70079,7 +70079,7 @@
                 "type": "integer"
               },
               "query": {
-                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"uruchom testy w sandboxie\" Minimum length: 1. Maximum length: 500.",
+                "description": "Natural-language task or keywords, e.g. \"save a memory note\" or \"run tests in the sandbox\" Minimum length: 1. Maximum length: 500.",
                 "maxLength": 500,
                 "minLength": 1,
                 "type": "string"

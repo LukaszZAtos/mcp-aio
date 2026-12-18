@@ -376,7 +376,7 @@ export async function promotionGate(
       instructions: candidate.instructions,
       overwrite: true,
       author,
-      reason: `Promocja ${candidate.versionId}: ${windowText(candidateWindow)}`,
+      reason: `Promotion ${candidate.versionId}: ${windowText(candidateWindow)}`,
     })
     activatedVersionId = saved.version.versionId
   }

@@ -168,7 +168,7 @@ const KNOWN_MACRO_BLUEPRINTS: Record<
         name: 'pattern',
         type: 'string',
         required: false,
-        description: 'Szukana fraza w kodzie',
+        description: 'Search phrase in the code',
         defaultValue: 'MCP',
       },
       {
@@ -405,7 +405,7 @@ function synthesizeBlueprintForSequence(sequence: string[]): {
 
   return {
     macroName,
-    title: `Skonsolidowany Macro-Tool: ${sequence.join(' → ')}`,
+    title: `Consolidated Macro-Tool: ${sequence.join(' → ')}`,
     description: `Automatically generated macro that merges the sequence of ${sequence.length} calls (${sequence.join(', ')}) into one MCP execution step.`,
     inefficiencyReason: `Detected the repeated sequence ${sequence.join(' -> ')} run in separate agent turns, which causes repeated communication overhead and context duplication.`,
     parameters,

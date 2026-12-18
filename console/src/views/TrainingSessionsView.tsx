@@ -1017,7 +1017,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                 <div className="md:col-span-1 flex flex-col items-center justify-center py-2 text-accent">
                   <ArrowRight className="w-5 h-5" />
                   <span className="text-micro font-mono font-semibold mt-1">
-                    {selectedCheckpoint.parameterTweaks.length} korekt
+                    {__t('training.correctionCount', { 0: selectedCheckpoint.parameterTweaks.length })}
                   </span>
                 </div>
 

@@ -333,7 +333,7 @@ const DEFAULT_BUILT_IN_TEMPLATES: DojoRunTemplate[] = [
     multiStepWorkflow: [
       {
         stepOrder: 1,
-        phaseTitle: 'Wyszukiwanie hybrydowe i ocena pokrycia wiedzy',
+        phaseTitle: 'Hybrid search and knowledge coverage assessment',
         objective: 'Search memory and the knowledge vault for existing security and architecture patterns.',
         recommendedTool: 'knowledge_vault_search',
         expectedArtifactOrMemoryKey: 'rag:existing_chunks',
@@ -489,11 +489,11 @@ export class DojoTemplateLibraryStore {
 
     const multiStepWorkflow: DojoTemplateWorkflowStep[] = rawSteps.map((s, idx) => ({
       stepOrder: typeof s.stepOrder === 'number' && s.stepOrder > 0 ? s.stepOrder : idx + 1,
-      phaseTitle: (s.phaseTitle || `Krok ${idx + 1}`).trim(),
+      phaseTitle: (s.phaseTitle || `Step ${idx + 1}`).trim(),
       objective: (s.objective || 'Run the operation that matches the flow goal.').trim(),
       recommendedTool: (s.recommendedTool || 'env_status').trim(),
       expectedArtifactOrMemoryKey: (s.expectedArtifactOrMemoryKey || `step_${idx + 1}_output`).trim(),
-      verificationGate: (s.verificationGate || 'Potwierdzono poprawny wynik kroku.').trim(),
+      verificationGate: (s.verificationGate || 'Step result confirmed as valid.').trim(),
     }))
 
     const allowedGroups =
@@ -580,7 +580,7 @@ export class DojoTemplateLibraryStore {
         : (obj as Record<string, unknown>)
 
     const name =
-      typeof candidate.name === 'string' && candidate.name.trim() ? candidate.name.trim() : 'Zaimportowany Szablon Dojo'
+      typeof candidate.name === 'string' && candidate.name.trim() ? candidate.name.trim() : 'Imported Dojo Template'
     const description =
       typeof candidate.description === 'string' && candidate.description.trim()
         ? candidate.description.trim()
@@ -620,15 +620,15 @@ export class DojoTemplateLibraryStore {
     const stepsLines = template.multiStepWorkflow
       .map(
         (step) =>
-          `[Krok ${step.stepOrder}: ${step.phaseTitle}]\n` +
-          `- Cel: ${step.objective}\n` +
+          `[Step ${step.stepOrder}: ${step.phaseTitle}]\n` +
+          `- Goal: ${step.objective}\n` +
           `- Recommended tool: ${step.recommendedTool}\n` +
           `- Expected artifact or memory key: ${step.expectedArtifactOrMemoryKey}\n` +
           `- Verification gate: ${step.verificationGate}`,
       )
       .join('\n\n')
 
-    return `${template.executionConfig.prompt}\n\n--- WIELOKROKOWY PLAN WYKONANIA SZABLONU (${template.name} v${template.version}) ---\n${stepsLines}`
+    return `${template.executionConfig.prompt}\n\n--- MULTI-STEP TEMPLATE EXECUTION PLAN (${template.name} v${template.version}) ---\n${stepsLines}`
   }
 
   async deployTemplate(idOrSlug: string): Promise<DojoTemplateDeployResult> {
@@ -648,7 +648,7 @@ export class DojoTemplateLibraryStore {
       template: cloned,
       synthesizedPrompt,
       prefillDraft: {
-        title: `${target.executionConfig.title} [Szablon v${target.version}]`,
+        title: `${target.executionConfig.title} [Template v${target.version}]`,
         prompt: synthesizedPrompt,
         skillSlug: target.executionConfig.skillSlug,
         skillVersion: target.executionConfig.skillVersion,
@@ -852,7 +852,7 @@ export async function buildAgentExecutiveSummary(deps: {
       estimatedLatencySavingsMs: 780,
       confidenceScore: 0.91,
       dojoDraft: {
-        title: `Cross-Training Skilla: ${gap.requiredSkillName}`,
+        title: `Skill Cross-Training: ${gap.requiredSkillName}`,
         prompt: `Run a calibration session for skill '${gap.requiredSkillSlug}' with agent ${gap.recommendedAgentName}, verifying test coverage and storing the patterns in the knowledge vault.`,
         skillSlug: gap.requiredSkillSlug,
         allowedToolGroups: [...gap.requiredToolGroups],
@@ -897,7 +897,7 @@ export async function buildAgentExecutiveSummary(deps: {
       estimatedLatencySavingsMs: 1180,
       confidenceScore: 0.92,
       dojoDraft: {
-        title: 'Pre-walidacja PolicyGate Dry-Run w gateway-hardening',
+        title: 'PolicyGate Dry-Run pre-validation in gateway-hardening',
         prompt:
           'Test the updated gateway-hardening flow with a mandatory policy_simulate step before write operations.',
         skillSlug: 'gateway-hardening',
@@ -919,7 +919,7 @@ export async function buildAgentExecutiveSummary(deps: {
       estimatedLatencySavingsMs: 1040,
       confidenceScore: 0.89,
       dojoDraft: {
-        title: 'Integracja Knowledge Vault ze skillem incident-triage',
+        title: 'Knowledge Vault integration with the incident-triage skill',
         prompt: 'Add knowledge vault querying to the first incident triage step and verify the shorter diagnosis time.',
         skillSlug: 'incident-triage',
         allowedToolGroups: ['environment', 'memory', 'traces', 'optimization_journal'],

@@ -890,7 +890,7 @@ ${args.prompt.trim()}`,
           matchedMems.length > 0
             ? `\n[MCP MEMORY PRE-INJECTION]:\n${matchedMems.map((m) => `* ${m.key}: ${m.value.slice(0, 160)}`).join('\n')}`
             : '',
-          bestSkill ? `\n[ZALECANY SKILL]: ${bestSkill.slug} (${bestSkill.latestVersion ?? 'v1'})` : '',
+          bestSkill ? `\n[RECOMMENDED SKILL]: ${bestSkill.slug} (${bestSkill.latestVersion ?? 'v1'})` : '',
           `\n[DIRECTIVES FROM TRACES (${traceAnalysis.totals.events} events)]:`,
           `- Start with knowledge_context instead of repeated memory_list/skill_list calls.`,
           `- Do not duplicate idempotent calls (${profilerReport.summary.redundantCalls} duplicates detected in the history).`,

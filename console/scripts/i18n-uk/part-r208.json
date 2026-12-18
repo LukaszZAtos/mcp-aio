@@ -1,0 +1,19 @@
+{
+  "coordination.doctorInstalledCount": "({0} встановлено).",
+  "coordination.registryTabPrefix": "7. Універсальний реєстр MCP (",
+  "coordination.rankLabel": "#{0} · Ранг {1}/100",
+  "coordination.peerVerify": "★ Перевірка колегами",
+  "coordination.autoProvisioned": "АВТОМАТИЧНО ПІДГОТОВЛЕНО",
+  "coordination.artifactToolDef": "ВИЗН. ІНСТР.",
+  "coordination.playbookCategoryFullstack": "Повний цикл розробки",
+  "coordination.playbookCategorySecurity": "Аудит безпеки",
+  "brainstorm.boardOptionNotes": "{0} нотаток ·",
+  "dojo.recovery.recoveredSuffix": "відновлено",
+  "dojo.recovery.retryCount": "{0} повторів",
+  "training.correctionCount": "{0} коригувань",
+  "swarm.runnerUpPlace": "2-ге місце:",
+  "booster.semanticRoutes": "Маршрути:",
+  "batch.diamondPipelineName": "Діамантовий конвеєр: аналіз і перевірка",
+  "sandbox.engineWith": "з рушієм",
+  "sandbox.vmSampleComment": "// Zero-I/O контекст V8 (без process, require, fs і мережі)"
+}

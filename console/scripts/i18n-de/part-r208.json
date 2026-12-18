@@ -1,0 +1,19 @@
+{
+  "coordination.doctorInstalledCount": "({0} installiert).",
+  "coordination.registryTabPrefix": "7. Universelles MCP-Register (",
+  "coordination.rankLabel": "#{0} · Rang {1}/100",
+  "coordination.peerVerify": "★ Peer-Verifizierung",
+  "coordination.autoProvisioned": "AUTOMATISCH BEREITGESTELLT",
+  "coordination.artifactToolDef": "TOOL-DEF",
+  "coordination.playbookCategoryFullstack": "Full-Stack-Lieferung",
+  "coordination.playbookCategorySecurity": "Sicherheitsaudit",
+  "brainstorm.boardOptionNotes": "{0} Notizen ·",
+  "dojo.recovery.recoveredSuffix": "wiederhergestellt",
+  "dojo.recovery.retryCount": "{0} Wiederholungen",
+  "training.correctionCount": "{0} Korrekturen",
+  "swarm.runnerUpPlace": "2. Platz:",
+  "booster.semanticRoutes": "Routen:",
+  "batch.diamondPipelineName": "Diamant-Pipeline: Analyse und Prüfung",
+  "sandbox.engineWith": "mit der",
+  "sandbox.vmSampleComment": "// Zero-I/O V8-Kontext (kein process, require, fs oder Netzwerk)"
+}

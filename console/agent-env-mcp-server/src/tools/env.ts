@@ -543,7 +543,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     name: 'Operations, workflow and the MCP bridge',
     description:
       'Workflow pipelines, automations, processes, SQLite, traces, approval gate, artifacts, optimization, AI and the external MCP bridge.',
-    recommendedFor: 'Operatorzy DevOps, monitorowanie i integracje',
+    recommendedFor: 'DevOps operators, monitoring and integrations',
     groups: [
       'environment',
       'discovery',

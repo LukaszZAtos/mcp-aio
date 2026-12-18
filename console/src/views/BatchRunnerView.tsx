@@ -119,7 +119,7 @@ const BATCH_TEMPLATES: BatchTemplate[] = [
     id: 'diamond-pipeline',
     label: __t('diament-analiza-2-sciezki-weryfikacja-t52cz3'),
     summary: __t('3-fale-1-wejscie-2-45b5g8'),
-    name: 'Potok diamentowy: analiza i weryfikacja',
+    name: __t('batch.diamondPipelineName'),
     description: __t('wieloetapowy-dag-dzielacy-prace-na-4i3k3e'),
     concurrency: 3,
     failurePolicy: 'skip_dependents',

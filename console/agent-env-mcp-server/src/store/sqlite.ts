@@ -211,7 +211,7 @@ export class SqliteStore {
     const { normalized, fullPath } = this.resolveDbPath(name)
     const info = await stat(fullPath).catch(() => null)
     if (!info) {
-      throw new Error(`Baza SQLite "${normalized}" nie istnieje.`)
+      throw new Error(`SQLite database "${normalized}" does not exist.`)
     }
     const db = this.openDb(fullPath)
     try {

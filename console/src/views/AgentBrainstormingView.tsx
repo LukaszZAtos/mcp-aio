@@ -703,7 +703,7 @@ export function AgentBrainstormingView({ refreshSignal, onNavigate }: AgentBrain
             >
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} ({b.stickyNotes.length} karteczek · {b.arrows.length} {__t('strzalek-dtu85s')}{' '}</option>
+                  {b.name} ({__t('brainstorm.boardOptionNotes', { 0: b.stickyNotes.length })} {b.arrows.length} {__t('strzalek-dtu85s')}{' '}</option>
               ))}
             </select>
 

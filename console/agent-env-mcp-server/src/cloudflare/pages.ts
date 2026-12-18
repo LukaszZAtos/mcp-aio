@@ -685,7 +685,7 @@ export class CloudflarePagesService {
         const info = await stat(full)
         if (info.size > MAX_SINGLE_FILE_BYTES) {
           throw new Error(
-            `Plik "${toPosix(relative(outputDir, full))}" przekracza limit 25 MiB pojedynczego zasobu Cloudflare Pages.`,
+            `File "${toPosix(relative(outputDir, full))}" exceeds the Cloudflare Pages 25 MiB single-asset limit.`,
           )
         }
 

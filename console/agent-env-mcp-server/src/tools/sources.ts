@@ -228,7 +228,7 @@ export function registerSourceTools(
       description:
         'Find up to 8 tools that match a natural-language task in any console language. Every hit has only name, a one-sentence description and one sentence on when to use it; no input schemas are returned. Call tool_describe with the chosen names to get their full input schema and an example call, then tool_dispatch (or code_mode_exec) to run them. An empty result states what is missing and names the nearest capability category.',
       inputSchema: z.object({
-        query: z.string().min(1).max(500).describe('Natural-language task or keywords, e.g. "save a memory note" or "uruchom testy w sandboxie"'),
+        query: z.string().min(1).max(500).describe('Natural-language task or keywords, e.g. "save a memory note" or "run tests in the sandbox"'),
         limit: z.number().int().min(1).max(8).default(8).describe('Maximum hits, 1-8'),
         group: z.string().max(60).optional().describe('Optional tool group filter'),
       }),

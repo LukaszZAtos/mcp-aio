@@ -154,7 +154,7 @@ function starterWorkflows(): WorkflowDefinition[] {
           toolName: 'memory_set',
           toolArgs: {
             key: 'audit/workflow-latest',
-            value: 'Cel audytu: {{inputs.focus}}\n\n--- GIT ---\n{{steps.git_check.output}}',
+            value: 'Audit goal: {{inputs.focus}}\n\n--- GIT ---\n{{steps.git_check.output}}',
             tags: ['workflow', 'audit'],
           },
           continueOnError: false,
@@ -248,7 +248,7 @@ export class WorkflowStore {
         throw new Error(`Invalid step id "${s.id}".`)
       }
       if (seenIds.has(id)) {
-        throw new Error(`Duplikat identyfikatora kroku "${id}".`)
+        throw new Error(`Duplicate step id "${id}".`)
       }
       seenIds.add(id)
       const kind: WorkflowStepKind = s.kind === 'ai_prompt' || s.kind === 'agent_run' ? s.kind : 'mcp_tool'

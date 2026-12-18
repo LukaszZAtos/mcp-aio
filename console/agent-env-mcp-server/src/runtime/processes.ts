@@ -142,7 +142,7 @@ export class ProcessManager {
     const absCwd = resolveInside(root, relCwd)
     const info = await stat(absCwd).catch(() => null)
     if (!info || !info.isDirectory()) {
-      throw new Error(`Katalog "${relCwd}" nie istnieje w ${workdir}.`)
+      throw new Error(`Directory "${relCwd}" does not exist in ${workdir}.`)
     }
     await ensureDir(join(this.config.sandboxDir, '.tmp'))
 

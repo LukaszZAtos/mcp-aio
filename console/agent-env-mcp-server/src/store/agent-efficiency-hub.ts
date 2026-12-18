@@ -826,7 +826,7 @@ export class AgentEfficiencyHubStore {
       } else if (requiresExistingFile && fileExistsOnDisk === false) {
         verdict = 'missing_target_file'
         missingPathsCount += 1
-        reason = `Docelowy plik "${safePath}" nie istnieje w przestrzeni roboczej (ryzyko ENOENT).`
+        reason = `Target file "${safePath}" does not exist in the workspace (ENOENT risk).`
       } else if (polEval.action === 'require_approval') {
         verdict = 'requires_approval'
         approvalGatesTriggered += 1

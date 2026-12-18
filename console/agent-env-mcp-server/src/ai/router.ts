@@ -663,7 +663,7 @@ export async function fetchProviderModels(
     providerId: provider.id,
     models: discovered.length > 0 ? discovered : provider.models,
     liveFetched: true,
-    note: `Pobrano ${discovered.length} modeli z ${provider.name}.`,
+    note: `Fetched ${discovered.length} models from ${provider.name}.`,
   }
 }
 

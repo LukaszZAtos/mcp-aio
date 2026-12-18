@@ -100,7 +100,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
     __t('e-console-log-izolowany-proces-4n961e'),
   )
   const [vmCodeInput, setVmCodeInput] = useState(
-    '// Zero-I/O V8 Context (brak process, require, fs, sieci)\nconst items = Array.isArray(input.values) ? input.values : [12, 28, 44, 19];\nconst sum = items.reduce((a, b) => a + b, 0);\nconsole.log("Processed elements:", items.length);\n({ count: items.length, sum, avg: sum / items.length, verifiedAt: new Date().toISOString() });',
+    `${__t('sandbox.vmSampleComment')}\nconst items = Array.isArray(input.values) ? input.values : [12, 28, 44, 19];\nconst sum = items.reduce((a, b) => a + b, 0);\nconsole.log("Processed elements:", items.length);\n({ count: items.length, sum, avg: sum / items.length, verifiedAt: new Date().toISOString() });`,
   )
   const [vmContextJson, setVmContextJson] = useState('{\n  "values": [15, 30, 45, 90]\n}')
   const [shellCommandInput, setShellCommandInput] = useState('ls -la && cat README-SANDBOX.txt')
@@ -405,7 +405,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
             </div>
             <p className="text-xs text-ink max-w-3xl">
               {__t('izolowane-klatki-wykonawcze-z-separacja-ycas34')}<code className="font-mono">shell: false</code>),
-              silnikiem <code className="font-mono">node:vm</code> {__t('zero-i-o-automatycznym-czyszczeniem-qxbdv6')}<code className="font-mono">..</code>).
+              {__t('sandbox.engineWith')} <code className="font-mono">node:vm</code> {__t('zero-i-o-automatycznym-czyszczeniem-qxbdv6')}<code className="font-mono">..</code>).
             </p>
           </div>
 

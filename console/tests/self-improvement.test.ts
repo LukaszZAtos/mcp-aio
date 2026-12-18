@@ -10365,7 +10365,7 @@ async function runTests(): Promise<void> {
               }
             }
             assert.equal(deployTplBody.template.deploymentsCount, 1)
-            assert.ok(deployTplBody.synthesizedPrompt.includes('WIELOKROKOWY PLAN WYKONANIA SZABLONU'))
+            assert.ok(deployTplBody.synthesizedPrompt.includes('MULTI-STEP TEMPLATE EXECUTION PLAN'))
             assert.ok(deployTplBody.prefillDraft.prompt.includes('Verification gate'))
             assert.equal(deployTplBody.prefillDraft.maxSteps, 7)
 
@@ -17661,7 +17661,7 @@ async function runOptimizationAdviceSuite(tempRoot: string): Promise<void> {
       assert.equal(result.failedCount, 1)
       const crit = result.goal.criteria[0]!
       assert.equal(crit.status, 'failed')
-      assert.match(crit.evidence ?? '', /za duzy do sprawdzenia wzorca/)
+      assert.match(crit.evidence ?? '', /is too large for pattern matching/)
       assert.match(crit.evidence ?? '', /AGENT_ENV_GOAL_FILE_MAX_BYTES/)
     } finally {
       if (prev === undefined) delete process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES
@@ -24173,6 +24173,205 @@ async function runI18nSuite(): Promise<void> {
       }
     }
   }
+
+  // The five non-Polish catalogs carry no Polish-only letters or words. `ó`
+  // is excluded from the letter check because Spanish and French use it too;
+  // the guard word list catches Polish words written without diacritics.
+  const guardWords = (
+    JSON.parse(await readFile(join(process.cwd(), 'scripts', 'i18n-pl-guard-words.json'), 'utf8')) as {
+      words: string[]
+    }
+  ).words
+  const guardPattern = new RegExp(`\\b(${guardWords.join('|')})\\b`, 'i')
+  const polishOnlyLetters = /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/
+  for (const [name, catalog] of [
+    ['de', deCatalog],
+    ['es', esCatalog],
+    ['fr', frCatalog],
+    ['uk', ukCatalog],
+  ] as const) {
+    const letterHits = plKeys.filter((key) => polishOnlyLetters.test(catalog[key]!))
+    assert.deepEqual(letterHits, [], `${name} catalog carries no Polish-only letters`)
+    const wordHits = plKeys.filter((key) => guardPattern.test(catalog[key]!))
+    assert.deepEqual(
+      wordHits,
+      [],
+      `${name} catalog carries no Polish words: ${wordHits.slice(0, 5).join(', ')}`,
+    )
+  }
+
+  // Server product records (bundles, playbooks, universal registry, handoff
+  // capsule, multimodal grounder) are translated by id/slug on the API
+  // boundary. A legacy Polish persisted row must never reach en/de/es/fr/uk;
+  // Blackboard/memory/log records are not in this payload and stay untouched.
+  const { localizeSeed } = await import('../agent-env-mcp-server/src/lib/seed-lang.js')
+  const legacyProductPayload = {
+    capabilityBundles: [
+      {
+        id: 'bnd_fullstack_coordinator',
+        slug: 'multi-agent-coordinator-pack',
+        name: 'Pakiet Koordynatora Wieloagentowego & Architekta',
+        targetRole: 'Koordynator Zespołu / Lead Architect',
+        description: 'Kompletny zestaw narzędzi do synchronizacji tablicy Blackboard.',
+        readinessChecklist: ['Sprawdzenie wyniku Auto-Compliance Auditor >= 85%'],
+      },
+      {
+        id: 'bnd_security_compliance_auditor',
+        slug: 'security-auditor-fortress-pack',
+        name: 'Pakiet Audytora Bezpieczeństwa i Zgodności Kontraktów',
+        targetRole: 'Security & Compliance Auditor',
+        description: 'Zestaw narzędzi do audytu reguł PolicyStore.',
+        readinessChecklist: ['Sprawdzenie wyniku Auto-Compliance Auditor >= 85%'],
+      },
+      {
+        id: 'bnd_rapid_builder_ide',
+        slug: 'rapid-code-builder-cursor-pack',
+        name: 'Pakiet Szybkiego Kodowania i UI',
+        targetRole: 'Agent Wdrożeniowy Full-Stack & UI',
+        description: 'Pakiet zoptymalizowany pod limit 40 narzędzi w IDE.',
+        readinessChecklist: ['Uruchom tsc --noEmit oraz testy po zmianie'],
+      },
+      {
+        id: 'bnd_deep_context_researcher',
+        slug: 'deep-context-rag-researcher-pack',
+        name: 'Pakiet Eksploratora Kontekstu, Grafu Pamięci i Skarbca Wiedzy',
+        targetRole: 'Inżynier Kontekstu & Wiedzy RAG',
+        description: 'Narzędzia do multimodalnej ekstrakcji faktów.',
+        readinessChecklist: ['Sprawdź przypięte groundery kontekstu w sesji'],
+      },
+    ],
+    playbooks: [
+      {
+        id: 'pb_contract_first_delivery',
+        slug: 'contract-first-multi-agent-delivery',
+        name: 'Potok wdrożenia contract-first',
+        description: 'Standardowa receptura współpracy wielu agentów.',
+        targetRole: 'Agent Wdrożeniowy Full-Stack & UI',
+        steps: [
+          { stepOrder: 1, title: 'Synchronizacja tablicy Blackboard', purpose: 'Pobierz fakty.' },
+          { stepOrder: 2, title: 'Zarezerwuj zasób blokadą semantyczną', purpose: 'Chroń symbol.' },
+          { stepOrder: 3, title: 'Symulacja Dry-Run i aplikacja zmiany', purpose: 'Sprawdź blast radius.' },
+          { stepOrder: 4, title: 'Opublikuj wynik i zwolnij blokadę', purpose: 'Zapisz dowód.' },
+        ],
+      },
+      {
+        id: 'pb_security_compliance_sweep',
+        slug: 'continuous-security-compliance-and-vault-seal',
+        name: 'Potok audytu bezpieczeństwa',
+        description: 'Automatyczny przepływ dla agenta bezpieczeństwa.',
+        targetRole: 'Specjalista ds. Bezpieczeństwa',
+        steps: [
+          { stepOrder: 1, title: 'Skanuj konfigurację', purpose: 'Wykrywaj ryzykowne reguły.' },
+          { stepOrder: 2, title: 'Automatyczna naprawa naruszeń', purpose: 'Przywróć require_approval.' },
+          { stepOrder: 3, title: 'Pieczętowanie dowodów audytu', purpose: 'Zapisz wynik w łańcuchu SHA-256.' },
+        ],
+      },
+    ],
+    universalRegistry: [
+      {
+        id: 'ureg_multi_agent_orchestration',
+        slug: 'multi-agent-orchestration',
+        name: 'Orkiestracja wieloagentowa',
+        description: 'Podstawowa umiejętność koordynacji zespołu.',
+        versions: [{ versionNumber: 1, versionId: 'v1', changelog: 'Inicjalna rejestracja globalna w MCP Universal Registry' }],
+      },
+      {
+        id: 'ureg_mcp_tool_verification',
+        slug: 'mcp-tool-verification',
+        name: 'Weryfikacja kontraktów narzędzi MCP',
+        description: 'Weryfikacja schematów Zod.',
+        versions: [{ versionNumber: 1, versionId: 'v1', changelog: 'Inicjalna rejestracja globalna w MCP Universal Registry' }],
+      },
+      {
+        id: 'ureg_security_policy_hardening',
+        slug: 'security-policy-hardening',
+        name: 'Audyt bezpieczeństwa',
+        description: 'Audyt granic bezpieczeństwa.',
+        versions: [{ versionNumber: 1, versionId: 'v1', changelog: 'Inicjalna rejestracja globalna w MCP Universal Registry' }],
+      },
+      {
+        id: 'ureg_typescript_strict_refactor',
+        slug: 'typescript-strict-refactor',
+        name: 'Bezpieczny refaktoring TypeScript',
+        description: 'Analiza blast radius.',
+        versions: [{ versionNumber: 1, versionId: 'v1', changelog: 'Inicjalna rejestracja globalna w MCP Universal Registry' }],
+      },
+    ],
+    handoffCapsules: [
+      {
+        id: 'caps_initial_arch_to_builder',
+        taskTitle: 'Przekazanie kontraktu REST',
+        fromAgentRole: 'Główny Architekt Systemu & Koordynator Wieloagentowy',
+        toAgentRole: 'Agent Wdrożeniowy Full-Stack & UI',
+        executiveSummary: 'Warstwa store i narzędzi MCP została zweryfikowana.',
+        completedDeliverables: ['Zdefiniowano interfejsy BlackboardSlot, SemanticIntentLock i ConsensusProposal'],
+        nextStepChecklist: ['Zbuduj widok operacyjny w src/views/AgentCoordinationHubView.tsx'],
+      },
+    ],
+    grounders: [
+      {
+        id: 'mmg_seed_code_clipboard',
+        title: 'Kontrakt blokady zapisu Write-Path Lease (ze schowka)',
+        structuredFacts: ['Code symbol: verifyWorkspaceWriteLease'],
+      },
+    ],
+    doctorReport: {
+      issues: [
+        {
+          id: 'doc_skill_x',
+          referencedBy: 'Role bundle: Pakiet Koordynatora Wieloagentowego & Architekta',
+          description:
+            'Skill "x" required by (Role bundle: Pakiet Koordynatora Wieloagentowego & Architekta) is not installed in SkillStore yet.',
+        },
+      ],
+    },
+    roles: [
+      'Specjalista MCP',
+      'Specjalista Wieloagentowy',
+      'Aktywna Karta Konsoli Operatora (BroadcastChannel Peer)',
+    ],
+    personaPrompt:
+      'Dyrektywy zachowania (Core Directives):\n1. Synchronizuj kluczowe ustalenia architektoniczne na tablicy Blackboard pod jednoznacznym kluczem namespace.\nZachowania zabronione (Behavioral Guardrails):\n- [ZAKAZ] test\nPreferowane procedury skilli: multi-agent-orchestration',
+    grounderPrompt:
+      '1. [CODE_SNIPPET / clipboard_paste] "Kontrakt blokady zapisu Write-Path Lease (ze schowka)" (plik: clipboard-write-lease-guard.ts, sha256: c47471e423d8) Kluczowe fakty: Code symbol: verifyWorkspaceWriteLease',
+    statusLabels: ['pełne', 'częściowe', 'brak'],
+  }
+  const collectStrings = (value: unknown, out: string[] = []): string[] => {
+    if (typeof value === 'string') out.push(value)
+    else if (Array.isArray(value)) for (const item of value) collectStrings(item, out)
+    else if (value && typeof value === 'object') {
+      for (const item of Object.values(value as Record<string, unknown>)) collectStrings(item, out)
+    }
+    return out
+  }
+  for (const lang of ['en', 'de', 'es', 'fr', 'uk'] as const) {
+    const localized = localizeSeed(legacyProductPayload, lang)
+    const text = collectStrings(localized).join('\n')
+    const letters = text.match(polishOnlyLetters) ?? []
+    assert.deepEqual(letters, [], `${lang} product data carries no Polish-only letters`)
+    const words = text.match(guardPattern) ?? []
+    assert.deepEqual(words, [], `${lang} product data carries no Polish words: ${words.slice(0, 5).join(', ')}`)
+    assert.ok(!text.includes('Specjalista MCP'), `${lang} has no legacy Polish role`)
+    assert.ok(!text.includes('[ZAKAZ]'), `${lang} has no legacy Polish prompt marker`)
+    assert.ok(!text.includes('(plik:'), `${lang} has no legacy Polish file label`)
+    assert.ok(!text.includes('Kluczowe fakty:'), `${lang} has no legacy Polish fact label`)
+  }
+  const localizedPl = localizeSeed(legacyProductPayload, 'pl')
+  assert.equal(
+    localizedPl.capabilityBundles[0]!.name,
+    'Pakiet Koordynatora Wieloagentowego & Architekta',
+    'Polish bundle name comes from the product catalogue',
+  )
+  assert.equal(
+    localizedPl.playbooks[0]!.name,
+    'Potok wdrożenia contract-first z blokadą semantyczną i bramką testów',
+    'Polish playbook name comes from the product catalogue',
+  )
+  assert.match(
+    localizedPl.doctorReport.issues[0]!.description,
+    /Pakiet Koordynatora Wieloagentowego & Architekta/,
+    'Polish doctor text keeps the Polish bundle name',
+  )
 
   // Numbers go through Intl, so the separators are the language's own.
   const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ')

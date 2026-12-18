@@ -242,14 +242,14 @@ function createInitialFindings(now: string): ComplianceFinding[] {
       code: 'SEC_LETHAL_TRIFECTA_TOOL_GROUPS',
       severity: 'high',
       status: 'open',
-      title: 'Nadmierne uprawnienia "Lethal Trifecta" w strumieniu roboczym agenta backend-core',
+      title: 'Excessive "Lethal Trifecta" permissions in the backend-core agent workstream',
       summary:
         'The agent stream configuration combines the sandbox, files and http tool groups at once with no enforced read-only restriction for sensitive directories.',
       evidenceSnippet:
         'workstream.allowedToolGroups = ["environment", "files", "memory", "skills", "orchestrator", "sandbox", "http"]',
       sourceKind: 'orchestrator_workstream',
       sourceId: 'ws_backend_core',
-      sourceLabel: 'Agent Workstream: claude-backend (Architekt Backend & MCP)',
+      sourceLabel: 'Agent Workstream: claude-backend (Backend & MCP Architect)',
       relatedPolicyRuleId: 'pol_sandbox_exec',
       agentId: 'claude-backend',
       remediationActionLabel:
@@ -344,7 +344,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['environment', 'files', 'memory', 'traces'],
       skillSlug: 'mcp-security-audit',
       estimatedTokens: 18500,
-      deliverables: ['Endpoint mapping report', 'Kontrakt API Security Schema v1'],
+      deliverables: ['Endpoint mapping report', 'API Security Schema contract v1'],
       updatedAt: now,
     },
     {
@@ -354,7 +354,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
         'Deploy strict require_approval rules for mutating operations, update SDK calls to @google/genai and secure the path locks.',
       agentId: 'claude-backend',
       agentName: 'Claude Backend Architect',
-      role: 'Architekt Backend & MCP',
+      role: 'Backend & MCP Architect',
       priority: 'high',
       color: 'sky',
       x: 410,
@@ -384,7 +384,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['environment', 'files', 'memory'],
       skillSlug: 'react-operational-ui',
       estimatedTokens: 24000,
-      deliverables: ['Widok Auto-Compliance w ApprovalsPoliciesView', 'Interaktywna kanwa Brainstorming'],
+      deliverables: ['Auto-Compliance view in ApprovalsPoliciesView', 'Interactive Brainstorming canvas'],
       updatedAt: now,
     },
     {
@@ -404,7 +404,7 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
       allowedToolGroups: ['environment', 'files', 'traces', 'sandbox'],
       skillSlug: 'e2e-regression-harness',
       estimatedTokens: 16000,
-      deliverables: ['Zielony przebieg Suite 40', 'Zaktualizowany dokument CONTEXT.md'],
+      deliverables: ['Green Suite 40 run', 'Updated CONTEXT.md document'],
       updatedAt: now,
     },
   ]
@@ -781,7 +781,7 @@ export class ComplianceAndBrainstormingStore {
               category: 'security_misconfiguration',
               code: 'SEC_LETHAL_TRIFECTA_TOOL_GROUPS',
               severity: 'high',
-              title: `Kombinacja "Lethal Trifecta" (sandbox + files + http) u agenta ${ws.agentId}`,
+              title: `"Lethal Trifecta" combination (sandbox + files + http) in agent ${ws.agentId}`,
               summary: `Work stream "${ws.role}" in project "${proj.name}" has code execution, file system and network query access at the same time.`,
               evidenceSnippet: `agentId="${ws.agentId}" | allowedToolGroups=${JSON.stringify(ws.allowedToolGroups)}`,
               sourceKind: 'orchestrator_workstream',
@@ -813,7 +813,7 @@ export class ComplianceAndBrainstormingStore {
             sourceLabel: `Skill Playbook: ${skill.name}`,
             relatedPolicyRuleId: 'pol_http_mutating',
             agentId: null,
-            remediationActionLabel: 'Zaktualizuj instrukcje skilla do @google/genai (GoogleGenAI)',
+            remediationActionLabel: 'Update the skill instructions to @google/genai (GoogleGenAI)',
             remediationNote: null,
           })
         }
@@ -1112,7 +1112,7 @@ export class ComplianceAndBrainstormingStore {
         objective: input.objective?.trim() || 'Run the strategy step and publish the output artifacts.',
         agentId: input.agentId?.trim() || `agent-${offsetIdx + 1}`,
         agentName: input.agentName?.trim() || input.agentId?.trim() || `Agent #${offsetIdx + 1}`,
-        role: input.role?.trim() || 'Specjalista Wykonawczy MCP',
+        role: input.role?.trim() || 'MCP Execution Specialist',
         priority: input.priority ?? 'normal',
         color: input.color ?? (['amber', 'sky', 'emerald', 'violet', 'rose'][offsetIdx % 5] as StickyNoteColor),
         x: typeof input.x === 'number' ? Math.max(16, Math.round(input.x)) : 60 + (offsetIdx % 3) * 330,
@@ -1480,7 +1480,7 @@ export class ComplianceAndBrainstormingStore {
           const taskRecord = await deps.tasks.add({
             title: `[Fala ${wave} · #${queueOrder}] ${note.title}`,
             note: `Goal: ${note.objective} | Agent: ${resolvedAgent} (${note.role}) | Dependencies: ${
-              dependsOnAgentIds.join(', ') || 'brak (Fala 1)'
+              dependsOnAgentIds.join(', ') || 'none (Wave 1)'
             } | Paths: ${note.ownedPaths.join(', ')}`,
             status: 'todo',
             agent: resolvedAgent,

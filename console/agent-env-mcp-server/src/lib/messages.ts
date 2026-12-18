@@ -32,7 +32,7 @@ export const MESSAGES = {
   testRerunEmptyNext:
     'No test run has been recorded yet. Call test_run (runner auto works), then call test_rerun_failed again so it can reuse the last failures.',
   orchestratorClaimEmptyNext:
-    'No Orchestrator project exists yet, so there are no write paths to lease. Create a project in the operator console (Koordynacja i Wspolne Srodowisko), then pass claimPaths (for example ["src/views/NewView.tsx"]).',
+    'No Orchestrator project exists yet, so there are no write paths to lease. Create a project in the operator console (Coordination and Shared Environment), then pass claimPaths (for example ["src/views/NewView.tsx"]).',
   orchestratorClaimIdleNext:
     'Nothing was reserved. Pass claimPaths to lease write paths for other agents, or releasePaths to free them.',
 
@@ -40,7 +40,7 @@ export const MESSAGES = {
   noActiveProject:
     'No Orchestrator project is active, so this call has nowhere to write. The projectId argument is optional only when a project exists.',
   noActiveProjectHint:
-    'Create a project in the operator console (Koordynacja i Wspolne Srodowisko), or pass projectId of an existing one; orchestrator_status lists the ids.',
+    'Create a project in the operator console (Coordination and Shared Environment), or pass projectId of an existing one; orchestrator_status lists the ids.',
   projectNotFound: (projectId: string) => `Orchestrator project "${projectId}" does not exist, so nothing was written.`,
   projectNotFoundHint: 'Call orchestrator_status to list the project ids, then pass one of them as projectId.',
 } as const

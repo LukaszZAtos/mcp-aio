@@ -145,7 +145,7 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
       summary:
         'Exposing only tool_search, tool_dispatch and code_mode_exec cuts schema overhead by 98.3% against the full profile.',
       content: [
-        '# Niezmiennik Architektoniczny: Brama Progresywna MCP (`?profile=gateway`)',
+        '# Architectural Invariant: MCP Progressive Gateway (`?profile=gateway`)',
         '',
         '## Rationale and evidence',
         '- The full catalogue of more than 165 tools generates about 11500 schema tokens in every model turn.',
@@ -163,7 +163,7 @@ function buildBaselineKnowledgeVaultEntries(): KnowledgeVaultEntry[] {
         summary:
           'Extended guarantee v2 to exclude quarantined bridges with drift_detected and to enforce X-MCP-Token-Policy-Clamped.',
         content: [
-          '# Niezmiennik Architektoniczny: Brama Progresywna MCP (`?profile=gateway`) — Wersja v2',
+          '# Architectural Invariant: MCP Progressive Gateway (`?profile=gateway`) — Version v2',
           '',
           '## Rationale and evidence',
           '- The full catalogue of more than 165 tools generates about 11500 schema tokens in every model turn.',
@@ -659,7 +659,7 @@ export class KnowledgeVaultStore {
             status: 'verified',
             expectedSha256: ver.contentSha256,
             computedSha256: computed,
-            detail: `Wersja ${ver.versionId} zweryfikowana kryptograficznie (${computed.slice(0, 12)}…).`,
+            detail: `Version ${ver.versionId} cryptographically verified (${computed.slice(0, 12)}…).`,
           })
         }
         prevSha = ver.contentSha256
@@ -1565,7 +1565,7 @@ export class AgentCostAttributionStore {
         'dojo-runner',
         {
           agentName: 'Dojo Autonomous Runner',
-          role: 'Autonomiczny Poligon Wykonawczy',
+          role: 'Autonomous Execution Arena',
         },
       ],
     ])
@@ -1579,7 +1579,7 @@ export class AgentCostAttributionStore {
       for (const ws of proj.workstreams) {
         agentRoleMap.set(ws.agentId, {
           agentName: ws.agentName || ws.agentId,
-          role: ws.role || 'Specjalista Strumienia Roboczego',
+          role: ws.role || 'Workstream Specialist',
         })
         if (ws.boundSessionId) {
           sessionToAgentProject.set(ws.boundSessionId, {
@@ -1622,7 +1622,7 @@ export class AgentCostAttributionStore {
       if (!agentRoleMap.has(item.agentId)) {
         agentRoleMap.set(item.agentId, {
           agentName: item.agentName,
-          role: 'Agent Wykonawczy MCP',
+          role: 'MCP Execution Agent',
         })
       }
       workflowItems.push({
@@ -1703,7 +1703,7 @@ export class AgentCostAttributionStore {
       if (!agentRoleMap.has(agentId)) {
         agentRoleMap.set(agentId, {
           agentName: col.agentAlpha?.name || agentId,
-          role: col.agentAlpha?.role || 'Agent Kooperacyjny',
+          role: col.agentAlpha?.role || 'Cooperative Agent',
         })
       }
       const promptTokens = Math.round(tokens * 0.55)
@@ -2025,7 +2025,7 @@ export class AgentCostAttributionStore {
         projectId: pId,
         projectName: pName,
         agentId: sched.registeredByAgent || 'dojo-runner',
-        taskTitle: `Harmonogram Dojo: ${sched.name}`,
+        taskTitle: `Dojo schedule: ${sched.name}`,
         skillSlug: sched.skillSlug ?? null,
         model,
         plannedRunsCount: rawRunsInHorizon,
@@ -2063,7 +2063,7 @@ export class AgentCostAttributionStore {
           projectId: proj.id,
           projectName: proj.name,
           agentId: ws.agentId,
-          taskTitle: `Workstream Orkiestratora: ${ws.goal || ws.role}`,
+          taskTitle: `Orchestrator workstream: ${ws.goal || ws.role}`,
           skillSlug: null,
           model,
           plannedRunsCount,

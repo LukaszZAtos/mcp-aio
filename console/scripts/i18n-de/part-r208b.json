@@ -1,0 +1,19 @@
+{
+  "costs.section.tokens": "Kosten je Token",
+  "costs.tokens.hint": "Kostenaufteilung nach Token; Einträge ohne Besitzer sind als nicht zugeordnet markiert.",
+  "costs.tokens.label": "Token-ID",
+  "costs.tokens.sessions": "Sitzungen",
+  "costs.tokens.unattributed": "nicht zugeordnet",
+  "costs.tokens.empty": "Keine Kosten pro Token im Trace.",
+  "skillRouting.approved": "nur freigegebene Skills",
+  "r192.models.loading": "Modelle werden geladen…",
+  "r192.models.fromProvider": "Modelle von {0}",
+  "r192.models.fallback": "Kein KI-Anbieter konfiguriert — die integrierte Ersatzliste wird angezeigt.",
+  "r192.models.loadFailed": "Die Modellliste von {0} konnte nicht geladen werden.",
+  "r192.models.liveFailed": "Die Live-Aktualisierung der Modelle für {0} ist fehlgeschlagen — die gespeicherte Anbieterliste wird angezeigt.",
+  "r192.models.empty": "Der Anbieter {0} hat keine Modelle zurückgegeben.",
+  "r192.models.refresh": "Modellliste aktualisieren",
+  "r192.models.notOnList": "(nicht in der Anbieterliste)",
+  "r192.models.notOnListNote": "Das ausgewählte Modell {0} steht nicht in der Anbieterliste. Es bleibt ausgewählt, bis du ein anderes Modell wählst.",
+  "r192.models.providersFailed": "Die Liste der KI-Anbieter konnte nicht geladen werden."
+}
