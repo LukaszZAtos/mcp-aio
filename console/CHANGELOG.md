@@ -5,6 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Production site deploy and live verification (R214)
+
+Built the product site from `main` (`deb8a167`, includes R209, R210 and R211)
+with `bun install --frozen-lockfile` and `bun run build` (exit 0, within
+budget) and deployed it to the production Sites environment of MCP-AIO:
+deploy operation `a76b2147-151f-42ec-82ed-4df781999e50`, state `succeeded`,
+`published: true`, `deployed_at` `2026-12-18T19:16:21.290Z` (previous deploy
+`2026-12-18T14:26:13.809Z`). New entry script index-DFitUidd.js
+(previous index-oA50mE9_.js). Live checks against
+`https://mcp-aio.freebuff.site`: `/` and the new asset HTTP 200, `/api/health`
+HTTP 200 `{"ok":true}`, six languages HTTP 200; Playwright + axe-core on 6
+languages × 1024/1440/390 px (18 loads, one transient 502 on the first 1024 uk
+load rechecked clean): overflow 0, axe violations 0, console errors 0, no
+Polish-only text in `en/de/es/fr/uk`, valid JSON-LD per language with matching
+`inLanguage` and version 0.1.72, language switching works across all six, and
+the Hermes Agent start card links to `console/docs/hosts/hermes.md` in all six
+languages. Gates: console lint, build, i18n gate and security scan (high=0),
+root check:facts and `verify:docs` exit 0. Proof in
+`console/docs/proof/r214-site-deploy.md`. Version stays 0.1.72, 378 tools in 52
+groups, 88 suites.
+
 ### Signed release manifest design and fixture test (R211, Z7 part without D3)
 
 Designed `release-manifest.json` for release `v<version>`: schema 1 with

@@ -1,0 +1,800 @@
+{
+  "generatedAt": "2026-12-18T19:33:26.310Z",
+  "totalLoads": 18,
+  "results": [
+    {
+      "width": 1024,
+      "lang": "en",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/",
+      "htmlLang": "en",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "en"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "en"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/",
+      "h1": "The most complete\nplace to work for your agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1024,
+      "lang": "de",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=de",
+      "htmlLang": "de",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "de"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "de"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=de",
+      "h1": "Der vollständigste\nArbeitsplatz für Ihren Agenten",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1024,
+      "lang": "es",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=es",
+      "htmlLang": "es",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "es"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "es"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=es",
+      "h1": "El lugar más completo\npara que trabaje su agente",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1024,
+      "lang": "fr",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=fr",
+      "htmlLang": "fr",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=fr",
+      "h1": "L’endroit le plus complet\npour faire travailler votre agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1024,
+      "lang": "uk",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=uk",
+      "htmlLang": "uk",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=uk",
+      "h1": "Найповніше\nмісце для роботи вашого агента",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1024,
+      "lang": "pl",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=pl",
+      "htmlLang": "pl",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=pl",
+      "h1": "Najpełniejsze\nmiejsce pracy dla Twojego agenta",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "en",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/",
+      "htmlLang": "en",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "en"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "en"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/",
+      "h1": "The most complete\nplace to work for your agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "de",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=de",
+      "htmlLang": "de",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "de"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "de"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=de",
+      "h1": "Der vollständigste\nArbeitsplatz für Ihren Agenten",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "es",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=es",
+      "htmlLang": "es",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "es"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "es"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=es",
+      "h1": "El lugar más completo\npara que trabaje su agente",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "fr",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=fr",
+      "htmlLang": "fr",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=fr",
+      "h1": "L’endroit le plus complet\npour faire travailler votre agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "uk",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=uk",
+      "htmlLang": "uk",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=uk",
+      "h1": "Найповніше\nмісце для роботи вашого агента",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 1440,
+      "lang": "pl",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=pl",
+      "htmlLang": "pl",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=pl",
+      "h1": "Najpełniejsze\nmiejsce pracy dla Twojego agenta",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "en",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/",
+      "htmlLang": "en",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "en"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "en"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "en",
+          "url": "https://mcp-aio.freebuff.site/"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/",
+      "h1": "The most complete\nplace to work for your agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "de",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=de",
+      "htmlLang": "de",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "de"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "de"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "de",
+          "url": "https://mcp-aio.freebuff.site/?lang=de"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=de",
+      "h1": "Der vollständigste\nArbeitsplatz für Ihren Agenten",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "es",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=es",
+      "htmlLang": "es",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "es"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "es"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "es",
+          "url": "https://mcp-aio.freebuff.site/?lang=es"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=es",
+      "h1": "El lugar más completo\npara que trabaje su agente",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "fr",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=fr",
+      "htmlLang": "fr",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "fr"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "fr",
+          "url": "https://mcp-aio.freebuff.site/?lang=fr"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=fr",
+      "h1": "L’endroit le plus complet\npour faire travailler votre agent",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "uk",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=uk",
+      "htmlLang": "uk",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "uk"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "uk",
+          "url": "https://mcp-aio.freebuff.site/?lang=uk"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=uk",
+      "h1": "Найповніше\nмісце для роботи вашого агента",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    },
+    {
+      "width": 390,
+      "lang": "pl",
+      "status": 200,
+      "url": "https://mcp-aio.freebuff.site/?lang=pl",
+      "htmlLang": "pl",
+      "overflow": 0,
+      "axeViolations": [],
+      "consoleErrors": [],
+      "polishLetters": [],
+      "polishSamples": [],
+      "ld": [
+        {
+          "type": "SoftwareApplication",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl",
+          "softwareVersion": "0.1.72"
+        },
+        {
+          "type": "FAQPage",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "BreadcrumbList",
+          "inLanguage": "pl"
+        },
+        {
+          "type": "WebSite",
+          "inLanguage": "pl",
+          "url": "https://mcp-aio.freebuff.site/?lang=pl"
+        }
+      ],
+      "ldValid": true,
+      "canonical": "https://mcp-aio.freebuff.site/?lang=pl",
+      "h1": "Najpełniejsze\nmiejsce pracy dla Twojego agenta",
+      "hermesPresent": true,
+      "hermesConfigured": true,
+      "hermesLinks": [
+        "https://github.com/LukaszZAtos/mcp-aio/blob/main/console/docs/hosts/hermes.md"
+      ]
+    }
+  ],
+  "switchSteps": [
+    {
+      "code": "de",
+      "htmlLang": "de",
+      "search": "?lang=de",
+      "h1": "Der vollständigste\nArbeitsplatz für Ihren Agenten",
+      "pressed": "de",
+      "ldLang": "de"
+    },
+    {
+      "code": "es",
+      "htmlLang": "es",
+      "search": "?lang=es",
+      "h1": "El lugar más completo\npara que trabaje su agente",
+      "pressed": "es",
+      "ldLang": "es"
+    },
+    {
+      "code": "fr",
+      "htmlLang": "fr",
+      "search": "?lang=fr",
+      "h1": "L’endroit le plus complet\npour faire travailler votre agent",
+      "pressed": "fr",
+      "ldLang": "fr"
+    },
+    {
+      "code": "uk",
+      "htmlLang": "uk",
+      "search": "?lang=uk",
+      "h1": "Найповніше\nмісце для роботи вашого агента",
+      "pressed": "uk",
+      "ldLang": "uk"
+    },
+    {
+      "code": "pl",
+      "htmlLang": "pl",
+      "search": "?lang=pl",
+      "h1": "Najpełniejsze\nmiejsce pracy dla Twojego agenta",
+      "pressed": "pl",
+      "ldLang": "pl"
+    },
+    {
+      "code": "en",
+      "htmlLang": "en",
+      "search": "",
+      "h1": "The most complete\nplace to work for your agent",
+      "pressed": "en",
+      "ldLang": "en"
+    }
+  ],
+  "switchErrors": [],
+  "retry": {
+    "case": "1024 uk",
+    "reason": "first live load returned HTTP 502 error page; rechecked",
+    "at": "2026-12-18T19:35:32.900Z"
+  }
+}
