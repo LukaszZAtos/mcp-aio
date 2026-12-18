@@ -28,6 +28,36 @@ timeout, duplicate, no URL support; still 88 suites). Docs updated in
 proof in `console/docs/proof/r158-elicitation-complete.md`. Version stays
 0.1.72, 378 tools in 52 groups, no new dependency, no `eval:agent-ux` change.
 
+### File lock heartbeat and atomic events import (R157, L3 + L4)
+
+The shared file lock in `console/agent-env-mcp-server/src/lib/lock.ts` no
+longer removes a live lock after 15 s. Each lock file holds its owner (`pid`,
+`ts`, `nonce`, `host`) and a heartbeat refreshes it every 5 s while the holder
+runs. A lock is recovered only when its owner cannot be alive (dead pid, no
+readable owner and old mtime, or an explicit `AGENT_ENV_LOCK_STALE_MS`);
+recovery renames the stale file, checks the same nonce, writes an audit line to
+`.locks/recovery.jsonl` and the log, and never deletes a lock that a new owner
+created in the meantime. Release removes only this process's lock (nonce
+match), so a foreign lock stays. Waiting past `timeoutMs` returns a readable
+`LOCK_TIMEOUT` error with the lock name and owner instead of deleting the
+lock. The standalone package's `withLock` uses the same owner, heartbeat, dead-owner
+recovery and release rules for its `mkdir` lock.
+
+`state import` now keeps all state files, including `events/` history
+(`events.json`, `watches.json`, `webhooks.json`, `events.jsonl`), under the
+`state` file lock. It stages and migrates the archive in a hidden
+`.import-<time>/` directory, writes the backup, and moves files into place
+with atomic renames; a failure before the swap leaves every file in the home
+unchanged and a failed rename rolls back from the backup. Schema migration and
+`state verify` now scan `events/` JSON and JSONL files, so a newer schema in
+`events/` refuses the home with `SchemaTooNewError` and keeps its bytes. R155
+quarantine copies and `.quarantine/` stay out of the archive and stay in the
+home during `state import --force`. Tests extend `console/tests/state.test.ts`
+and `agent-env-mcp-server/scripts/state-cli.test.mjs` in the existing suites;
+docs updated in `console/docs/state.md` and `console/docs/operator-runbook.md`;
+proof in `console/docs/proof/r157-lock-heartbeat-import-events.md`. Version
+stays 0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Standalone package setup recipe and resource (R156)
 
 The canonical `buildSetupRecipe` and server identity now live in the standalone

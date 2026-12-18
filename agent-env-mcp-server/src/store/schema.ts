@@ -394,7 +394,7 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
   const context: PlanContext = { manifestMs }
 
   const jsonFiles = [...(await listRootJsonFiles(home))]
-  for (const dir of ['memory', 'handovers', 'golden']) {
+  for (const dir of ['memory', 'handovers', 'golden', 'events']) {
     jsonFiles.push(...(await listFilesWithSuffix(join(home, dir), '.json', 2)))
   }
   for (const filePath of jsonFiles.sort()) {
@@ -406,7 +406,7 @@ async function planAgentHome(home: string, dryRun: boolean): Promise<{ report: S
   }
 
   const jsonlFiles: string[] = []
-  for (const dir of ['traces', 'outcomes', 'routing', 'optimization', 'golden', 'promotions', 'trajectories', 'reflections']) {
+  for (const dir of ['traces', 'outcomes', 'routing', 'optimization', 'golden', 'promotions', 'trajectories', 'reflections', 'events']) {
     jsonlFiles.push(...(await listFilesWithSuffix(join(home, dir), '.jsonl', 2)))
   }
   for (const filePath of jsonlFiles.sort()) {

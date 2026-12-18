@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
@@ -460,6 +461,248 @@ let sourceHome = ''
   assert.ok(exported.fileList.includes('tokens.json'))
   assert.ok(!exported.fileList.some((name) => name.includes('.corrupt-')), 'quarantine copies stay out of export')
   assert.ok(!exported.fileList.some((name) => name.startsWith('.quarantine/')))
+}
+
+// 10. R157 L3: a live lock is never stolen, the heartbeat keeps a lock fresh,
+// a dead lock is recovered with an audit entry, release removes only its own
+// lock, and two processes writing one store lose no updates.
+{
+  const lockModule = await import('../agent-env-mcp-server/src/lib/lock.js')
+  const { withLock, LockTimeoutError } = lockModule
+  const lockRoot = join(root, 'locks-l3')
+  const lockDir = join(lockRoot, '.locks')
+  const lockPath = join(lockDir, 'shared.lock')
+  await mkdir(lockDir, { recursive: true })
+
+  // Live pid with an old mtime/ts: never stale, never removed, contender times out.
+  await writeFile(
+    lockPath,
+    JSON.stringify({ pid: process.pid, ts: Date.now() - 60_000, nonce: 'live-owner', host: hostname() }),
+    'utf8',
+  )
+  const old = new Date(Date.now() - 60_000)
+  await utimes(lockPath, old, old)
+  const beforeRaw = await readFile(lockPath, 'utf8')
+  let ran = false
+  await assert.rejects(
+    () =>
+      withLock(
+        lockDir,
+        'shared',
+        async () => {
+          ran = true
+        },
+        { timeoutMs: 150, staleMs: 50, heartbeatMs: 1_000 },
+      ),
+    (error: unknown) => {
+      assert.ok(error instanceof LockTimeoutError)
+      assert.equal((error as { code?: string }).code, 'LOCK_TIMEOUT')
+      assert.match((error as Error).message, /shared/)
+      assert.match((error as Error).message, new RegExp(`pid ${process.pid}`))
+      return true
+    },
+  )
+  assert.equal(ran, false, 'the function must not run without the lock')
+  assert.equal(await readFile(lockPath, 'utf8'), beforeRaw, 'a live lock file is not touched')
+  assert.ok(Math.abs((await stat(lockPath)).mtimeMs - old.getTime()) < 2, 'a live lock mtime is not touched')
+  await assert.rejects(() => stat(join(lockDir, 'recovery.jsonl')), /ENOENT/, 'no recovery audit for a live lock')
+  await rm(lockPath, { force: true })
+
+  // Dead pid: recovered with an audit entry, owned by this process, then released.
+  const deadChild = spawn(process.execPath, ['-e', 'process.exit(0)'])
+  const deadPid = deadChild.pid!
+  await new Promise<void>((resolve) => deadChild.on('exit', () => resolve()))
+  await writeFile(lockPath, JSON.stringify({ pid: deadPid, ts: Date.now(), nonce: 'dead-owner', host: hostname() }), 'utf8')
+  const capturedOwners: Array<{ pid?: number; nonce?: string }> = []
+  await withLock(
+    lockDir,
+    'shared',
+    async () => {
+      capturedOwners.push(JSON.parse(await readFile(lockPath, 'utf8')))
+    },
+    { timeoutMs: 1_000, staleMs: 60_000 },
+  )
+  const insideOwner = capturedOwners[0]
+  assert.ok(insideOwner, 'lock was acquired after recovering the dead owner')
+  assert.equal(insideOwner.pid, process.pid)
+  assert.ok(typeof insideOwner.nonce === 'string' && insideOwner.nonce !== 'dead-owner')
+  await assert.rejects(() => stat(lockPath), /ENOENT/, 'release removes our own lock')
+  const audit = (await readFile(join(lockDir, 'recovery.jsonl'), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+  const auditEntry = audit.find((entry) => entry.stalePid === deadPid)
+  assert.ok(auditEntry, 'recovering a dead lock writes an audit entry')
+  assert.equal(auditEntry.staleNonce, 'dead-owner')
+  assert.equal(auditEntry.lock, 'shared.lock')
+  assert.equal(auditEntry.recoveredBy, process.pid)
+  assert.match(String(auditEntry.reason), /not running/)
+
+  // Heartbeat keeps ts and mtime fresh while the holder is alive.
+  let firstTs = 0
+  await withLock(
+    lockDir,
+    'heartbeat',
+    async () => {
+      const heartbeatPath = join(lockDir, 'heartbeat.lock')
+      const first = JSON.parse(await readFile(heartbeatPath, 'utf8')) as { ts: number }
+      firstTs = first.ts
+      const firstMtime = (await stat(heartbeatPath)).mtimeMs
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      const after = JSON.parse(await readFile(heartbeatPath, 'utf8')) as { ts: number }
+      assert.ok(after.ts > firstTs, 'heartbeat refreshes ts')
+      assert.ok((await stat(heartbeatPath)).mtimeMs > firstMtime, 'heartbeat refreshes mtime')
+    },
+    { heartbeatMs: 20, staleMs: 40 },
+  )
+
+  // Release leaves a foreign lock in place (nonce mismatch).
+  await withLock(
+    lockDir,
+    'foreign',
+    async () => {
+      await writeFile(
+        join(lockDir, 'foreign.lock'),
+        JSON.stringify({ pid: process.pid, ts: Date.now(), nonce: 'foreign-owner', host: hostname() }),
+        'utf8',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    },
+    { heartbeatMs: 10 },
+  )
+  const foreign = JSON.parse(await readFile(join(lockDir, 'foreign.lock'), 'utf8')) as { nonce: string }
+  assert.equal(foreign.nonce, 'foreign-owner', 'release must not delete a foreign lock')
+  await rm(join(lockDir, 'foreign.lock'), { force: true })
+
+  // Two processes increment one counter through the same lock: no lost writes.
+  const contentionDir = join(lockRoot, 'contention')
+  const contentionLocks = join(contentionDir, '.locks')
+  await mkdir(contentionDir, { recursive: true })
+  const counterFile = join(contentionDir, 'counter.json')
+  await writeFile(counterFile, JSON.stringify({ count: 0 }), 'utf8')
+  const childScript = join(process.cwd(), 'tests', 'fixtures', 'lock-contention-child.ts')
+  const tsxBin = join(process.cwd(), 'node_modules', '.bin', 'tsx')
+  const startAt = Date.now() + 120
+  const runCounterChild = (): Promise<{ code: number | null; stderr: string }> =>
+    new Promise((resolve, reject) => {
+      const child = spawn(tsxBin, [childScript, contentionLocks, counterFile, '25', String(startAt)], {
+        cwd: process.cwd(),
+        stdio: ['ignore', 'ignore', 'pipe'],
+      })
+      let stderr = ''
+      child.stderr.on('data', (chunk) => {
+        stderr += String(chunk)
+      })
+      child.on('error', reject)
+      child.on('exit', (code) => resolve({ code, stderr }))
+    })
+  const [firstChild, secondChild] = await Promise.all([runCounterChild(), runCounterChild()])
+  assert.equal(firstChild.code, 0, firstChild.stderr)
+  assert.equal(secondChild.code, 0, secondChild.stderr)
+  const counter = JSON.parse(await readFile(counterFile, 'utf8')) as { count: number }
+  assert.equal(counter.count, 50, 'two processes must not lose locked writes')
+}
+
+// 11. R157 L4: events/ history round-trips through export/import and migration
+// scans it; a newer events/ schema stops the home; a failed import leaves every
+// file in the home unchanged; R155 quarantine copies stay out of the archive and
+// stay in the home.
+{
+  const eventsHome = join(root, 'events-source')
+  const eventsJson = JSON.stringify({
+    schemaVersion: STORE_SCHEMA_VERSION,
+    version: 1,
+    nextSeq: 2,
+    events: [{ seq: 1, type: 'task.updated', at: '2026-12-18T00:00:00.000Z' }],
+  })
+  const eventsJsonl = `${JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, type: 'task.updated' })}\n`
+  const webhooksJson = JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, webhooks: [] })
+  await put(eventsHome, 'events/events.json', eventsJson)
+  await put(eventsHome, 'events/events.jsonl', eventsJsonl)
+  await put(eventsHome, 'events/webhooks.json', webhooksJson)
+  await put(eventsHome, 'tokens.json', currentTokens())
+  const eventsArchive = join(root, 'state-events.json')
+  const exportedEvents = await exportState(eventsHome, eventsArchive)
+  assert.ok(exportedEvents.fileList.includes('events/events.json'))
+  assert.ok(exportedEvents.fileList.includes('events/events.jsonl'))
+  assert.ok(exportedEvents.fileList.includes('events/webhooks.json'))
+
+  const importedTarget = join(root, 'events-target')
+  await put(importedTarget, '.quarantine/events/events.keep.json', '{}')
+  const corruptCopy = 'tokens.json.corrupt-2026-12-18T00-00-00-000Z'
+  await put(importedTarget, corruptCopy, '{"tokens":[')
+  await put(importedTarget, 'keep.txt', 'old')
+  const importedEvents = await importState(eventsArchive, importedTarget, { force: true })
+  assert.ok(importedEvents.files.includes('events/events.json'))
+  assert.equal(await readFile(join(importedTarget, 'events/events.json'), 'utf8'), eventsJson)
+  assert.equal(await readFile(join(importedTarget, 'events/events.jsonl'), 'utf8'), eventsJsonl)
+  assert.equal(await readFile(join(importedTarget, 'events/webhooks.json'), 'utf8'), webhooksJson)
+  assert.ok(!exportedEvents.fileList.some((name) => name.includes('.corrupt-') || name.startsWith('.quarantine/')))
+  assert.equal(await readFile(join(importedTarget, corruptCopy), 'utf8'), '{"tokens":[', 'R155 quarantine copy stays in the home')
+  assert.equal(await readFile(join(importedTarget, '.quarantine/events/events.keep.json'), 'utf8'), '{}')
+  const importedNames = await readdir(importedTarget)
+  assert.equal(importedNames.some((name) => name.startsWith('.import-')), false, 'no staging directory is left behind')
+  const inspectedEvents = await inspectAgentHome(importedTarget)
+  assert.equal(inspectedEvents.refused, 0)
+  assert.ok(inspectedEvents.entries.some((entry) => entry.file === 'events/events.json' && entry.action === 'none'))
+  assert.ok(inspectedEvents.entries.some((entry) => entry.file === 'events/webhooks.json' && entry.action === 'none'))
+  assert.ok(inspectedEvents.entries.some((entry) => entry.file === 'events/events.jsonl' && entry.kind === 'jsonl'))
+
+  // Newer schema in events/ (JSON or JSONL) refuses to open the home and keeps bytes.
+  const newerEventsHome = join(root, 'events-newer')
+  const newerEventsJson = JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION + 1, version: 1, events: [] })
+  await put(newerEventsHome, 'events/events.json', newerEventsJson)
+  await assert.rejects(
+    () => migrateAgentHome(newerEventsHome),
+    (error: unknown) => {
+      assert.ok(error instanceof SchemaTooNewError)
+      assert.match((error as Error).message, /events[\\/]events\.json/)
+      return true
+    },
+  )
+  assert.equal(await readFile(join(newerEventsHome, 'events/events.json'), 'utf8'), newerEventsJson)
+  const newerEventsJsonlHome = join(root, 'events-newer-jsonl')
+  await put(newerEventsJsonlHome, 'events/events.jsonl', `${JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION + 1, type: 'x' })}\n`)
+  await assert.rejects(() => migrateAgentHome(newerEventsJsonlHome), SchemaTooNewError)
+  const inspectedNewerJsonl = await inspectAgentHome(newerEventsJsonlHome)
+  assert.ok(inspectedNewerJsonl.refused >= 1)
+  assert.ok(inspectedNewerJsonl.entries.some((entry) => entry.file === 'events/events.jsonl' && entry.action === 'refuse'))
+
+  // A newer schema inside an archive is refused before the target is touched.
+  const newerSource = join(root, 'events-archive-newer')
+  await put(newerSource, 'events/events.json', newerEventsJson)
+  const newerArchive = join(root, 'state-newer-events.json')
+  await exportState(newerSource, newerArchive)
+  const untouchedTarget = join(root, 'untouched-target')
+  await assert.rejects(() => importState(newerArchive, untouchedTarget), /newer than this release supports/i)
+  assert.deepEqual(await readdir(untouchedTarget).catch(() => []), [])
+
+  // A failure between staging and swap changes no file in the home.
+  const atomicTarget = join(root, 'atomic-target')
+  await put(atomicTarget, 'keep.txt', 'keep me')
+  await put(atomicTarget, 'tokens.json', currentTokens({ label: 'before' }))
+  const beforeNames = (await readdir(atomicTarget)).filter((name) => name !== '.locks').sort()
+  const beforeTokens = await readFile(join(atomicTarget, 'tokens.json'), 'utf8')
+  const beforeKeep = await readFile(join(atomicTarget, 'keep.txt'), 'utf8')
+  await assert.rejects(
+    () =>
+      importState(eventsArchive, atomicTarget, {
+        force: true,
+        onBeforeSwap: () => {
+          throw new Error('simulated crash before swap')
+        },
+      }),
+    /simulated crash before swap/,
+  )
+  assert.equal(await readFile(join(atomicTarget, 'tokens.json'), 'utf8'), beforeTokens, 'tokens.json is unchanged')
+  assert.equal(await readFile(join(atomicTarget, 'keep.txt'), 'utf8'), beforeKeep, 'keep.txt is unchanged')
+  const afterNames = (await readdir(atomicTarget)).filter((name) => name !== '.locks').sort()
+  assert.deepEqual(afterNames, beforeNames, 'no file added, removed or replaced after a failed import')
+  assert.deepEqual(
+    afterNames.filter((name) => name.startsWith('state-backup-') || name.startsWith('.import-')),
+    [],
+    'a failed import leaves no backup or staging directory',
+  )
 }
 
 await rm(root, { recursive: true, force: true })

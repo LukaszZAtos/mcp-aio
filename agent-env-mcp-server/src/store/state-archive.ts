@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 
+import { withLock } from '../lib/lock.js'
 import {
   assertKnownSchema,
   documentSchemaVersion,
@@ -138,6 +139,16 @@ function isBackupName(name: string): boolean {
   return name.startsWith('state-backup-')
 }
 
+const IMPORT_STAGING_PREFIX = '.import-'
+
+function isImportStaging(name: string): boolean {
+  return name.startsWith(IMPORT_STAGING_PREFIX)
+}
+
+function isQuarantineCopy(name: string): boolean {
+  return name.includes('.corrupt-')
+}
+
 function redactRawTokens(text: string): string {
   // A raw token is aenv_ plus a long secret. Short prefixes stay readable.
   return text.replace(/aenv_[A-Za-z0-9_-]{24,}/g, (match) => `sha256:${sha256Hex(match)}`)
@@ -212,11 +223,12 @@ async function walkFiles(home: string, relativeDir = '', includeSecrets: boolean
     const full = join(home, rel)
     if (entry.isSymbolicLink()) continue
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name) || isBackupName(entry.name)) continue
+      if (SKIP_DIRS.has(entry.name) || isBackupName(entry.name) || isImportStaging(entry.name)) continue
       out.push(...(await walkFiles(home, rel, includeSecrets, excluded)))
       continue
     }
     if (!entry.isFile()) continue
+    if (isQuarantineCopy(entry.name)) continue
     if (excluded.has(resolve(full))) continue
     if (!includeSecrets && isSecretFile(entry.name)) continue
     out.push(toPosix(rel))
@@ -285,6 +297,9 @@ function verifyArchiveIntegrity(archive: StateArchive): void {
   for (const [path, entry] of Object.entries(files)) {
     if (!entry || typeof entry !== 'object' || typeof entry.content !== 'string' || typeof entry.sha256 !== 'string') {
       throw new StateArchiveError(`State archive entry "${path}" is malformed.`)
+    }
+    if (!path || path.startsWith('/') || path.includes('\\') || path.split('/').includes('..')) {
+      throw new StateArchiveError(`State archive entry "${path}" has an unsafe path; nothing was written.`)
     }
     const actual = sha256Hex(entry.content)
     if (actual !== entry.sha256) {
@@ -499,8 +514,8 @@ async function copyTree(source: string, destination: string, skipNames: Set<stri
   await mkdir(destination, { recursive: true, mode: 0o700 })
   const entries = await readdir(source, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
-    if (skipNames.has(entry.name) || isBackupName(entry.name)) continue
-    if (entry.name === '.locks') continue
+    if (skipNames.has(entry.name) || isBackupName(entry.name) || isQuarantineCopy(entry.name)) continue
+    if (entry.name === '.locks' || isImportStaging(entry.name)) continue
     const from = join(source, entry.name)
     const to = join(destination, entry.name)
     if (entry.isSymbolicLink()) continue
@@ -517,64 +532,133 @@ function backupDirName(): string {
   return `state-backup-${new Date().toISOString().replace(/[:.]/g, '-')}`
 }
 
+function archiveModeFor(rel: string): number {
+  return isSecretFile(basename(rel)) || rel === 'tokens.json' || rel.startsWith('oauth-') ? 0o600 : 0o644
+}
+
+function importStagingDir(target: string): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  return join(target, `${IMPORT_STAGING_PREFIX}${stamp}-${process.pid}-${randomBytes(4).toString('hex')}`)
+}
+
+async function stateEntryNames(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  return entries.map((entry) => entry.name).filter((name) => name !== '.locks' && !isImportStaging(name))
+}
+
 export async function importState(
   archiveFile: string,
   home: string,
-  options: { force?: boolean; backup?: boolean; exact?: boolean } = {},
+  options: {
+    force?: boolean
+    backup?: boolean
+    exact?: boolean
+    /** Test hook: runs after staging and migration, before the home is touched. */
+    onBeforeSwap?: () => void | Promise<void>
+  } = {},
 ): Promise<ImportStateResult> {
   const file = resolve(archiveFile)
   const { archive } = await readArchiveFile(file)
   verifyArchiveIntegrity(archive)
   checkArchiveSchemaVersions(archive)
   const target = resolve(home)
-  const existing = await readdir(target, { withFileTypes: true }).catch(() => [])
-  const nonEmpty = existing.length > 0
-  if (nonEmpty && options.force !== true) {
-    throw new StateArchiveError(
-      `Target directory "${target}" is not empty. Pass --force to overwrite it; a backup is written to state-backup-<time>/ first. Nothing was changed.`,
-    )
-  }
-  let backupPath: string | null = null
-  if (nonEmpty && options.backup !== false) {
-    let name = backupDirName()
-    let suffix = 1
-    while (existing.some((entry) => entry.name === name)) {
-      name = `${backupDirName()}-${suffix++}`
-    }
-    backupPath = join(target, name)
-    const skip = new Set<string>()
-    const archiveInsideHome = resolve(file).startsWith(`${target}${sep}`) ? basename(file) : null
-    if (archiveInsideHome) skip.add(archiveInsideHome)
-    await copyTree(target, backupPath, skip)
-  }
   const archivePaths = new Set(Object.keys(archive.payload.files))
-  const existingState = await walkFiles(target, '', true, new Set([file]))
-  for (const rel of existingState) {
-    if (archivePaths.has(rel)) continue
-    if (!archive.withSecrets && isSecretFile(basename(rel))) continue
-    await rm(join(target, rel), { force: true })
+  const nonEmptyMessage =
+    `Target directory "${target}" is not empty. Pass --force to overwrite it; a backup is written to state-backup-<time>/ first. Nothing was changed.`
+  if ((await stateEntryNames(target)).length > 0 && options.force !== true) {
+    throw new StateArchiveError(nonEmptyMessage)
   }
-  const written: string[] = []
-  for (const rel of [...archivePaths].sort()) {
-    const entry = archive.payload.files[rel]
-    if (!entry) continue
-    const mode = isSecretFile(basename(rel)) || rel === 'tokens.json' || rel.startsWith('oauth-') ? 0o600 : 0o644
-    await writePrivate(join(target, rel), entry.content, mode)
-    written.push(rel)
-  }
-  let report: StoreMigrationReport
-  if (options.exact === true) {
-    // Exact restore is for rollback: bytes on disk must match the archive, so
-    // no migration pass rewrites a file after it is written.
-    report = { home: target, dryRun: false, schemaVersion: STORE_SCHEMA_VERSION, entries: [], migrated: 0, adopted: 0, unchanged: 0, skipped: 0, refused: 0 }
-  } else {
+
+  let backupPath: string | null = null
+  let written: string[] = []
+  let report: StoreMigrationReport | null = null
+
+  const runImport = async (): Promise<void> => {
+    const currentEntries = await stateEntryNames(target)
+    const nonEmpty = currentEntries.length > 0
+    if (nonEmpty && options.force !== true) throw new StateArchiveError(nonEmptyMessage)
+
+    // 1. Write every archive file into a hidden staging directory inside the
+    // home (same filesystem) and run migration on the copy. A failure here
+    // leaves every existing file in the home untouched.
+    const staging = importStagingDir(target)
+    await mkdir(staging, { recursive: true, mode: 0o700 })
     try {
-      report = await migrateAgentHome(target)
-    } catch (error) {
-      if (error instanceof SchemaTooNewError) throw new StateArchiveError(error.message)
-      throw error
+      for (const rel of [...archivePaths].sort()) {
+        const entry = archive.payload.files[rel]
+        if (!entry) continue
+        await writePrivate(join(staging, rel), entry.content, archiveModeFor(rel))
+      }
+      if (options.exact === true) {
+        // Exact restore is for rollback: bytes on disk must match the archive, so
+        // no migration pass rewrites a file after it is written.
+        report = { home: target, dryRun: false, schemaVersion: STORE_SCHEMA_VERSION, entries: [], migrated: 0, adopted: 0, unchanged: 0, skipped: 0, refused: 0 }
+      } else {
+        try {
+          const stagedReport = await migrateAgentHome(staging)
+          report = { ...stagedReport, home: target }
+        } catch (error) {
+          if (error instanceof SchemaTooNewError) throw new StateArchiveError(error.message)
+          throw error
+        }
+      }
+      await options.onBeforeSwap?.()
+
+      // 2. Backup the existing home before any file in it changes.
+      if (nonEmpty && options.backup !== false) {
+        let name = backupDirName()
+        let suffix = 1
+        const existingNames = await readdir(target).catch(() => [] as string[])
+        while (existingNames.some((entry) => entry === name)) {
+          name = `${backupDirName()}-${suffix++}`
+        }
+        backupPath = join(target, name)
+        const skip = new Set<string>()
+        const archiveInsideHome = resolve(file).startsWith(`${target}${sep}`) ? basename(file) : null
+        if (archiveInsideHome) skip.add(archiveInsideHome)
+        await copyTree(target, backupPath, skip)
+      }
+
+      // 3. Swap: remove state files that the archive does not contain (secrets
+      // stay when the archive has none, quarantine copies stay always), then
+      // move each staged file into place with an atomic rename.
+      const existingState = await walkFiles(target, '', true, new Set([file]))
+      for (const rel of existingState) {
+        if (archivePaths.has(rel)) continue
+        if (!archive.withSecrets && isSecretFile(basename(rel))) continue
+        await rm(join(target, rel), { force: true })
+      }
+      const stagedFiles = await walkFiles(staging, '', true, new Set())
+      const moved: string[] = []
+      try {
+        for (const rel of stagedFiles) {
+          await mkdir(dirname(join(target, rel)), { recursive: true })
+          await rename(join(staging, rel), join(target, rel))
+          moved.push(rel)
+        }
+      } catch (error) {
+        // Roll back what moved so far, then restore the backup if one exists.
+        for (const rel of moved) await rm(join(target, rel), { force: true }).catch(() => {})
+        if (backupPath) {
+          const backup = backupPath
+          for (const rel of archivePaths) await rm(join(target, rel), { force: true }).catch(() => {})
+          await copyTree(backup, target, new Set(['.locks']))
+        }
+        throw error
+      }
+      written = [...archivePaths].sort()
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => {})
     }
   }
+
+  // The state lock covers read-check-swap, so another process cannot write a
+  // store while the home is being replaced. staging, backup and swap all live
+  // under it.
+  await withLock(join(target, '.locks'), 'state', runImport)
+  const finalReport = report as StoreMigrationReport | null
+  if (!finalReport) throw new StateArchiveError('State import finished without a migration report; nothing was reported as imported.')
+
   return {
     ok: true,
     command: 'state import',
@@ -587,10 +671,10 @@ export async function importState(
     checksum: archive.checksum.value,
     schemaVersion: STORE_SCHEMA_VERSION,
     migration: {
-      adopted: report.adopted,
-      migrated: report.migrated,
-      unchanged: report.unchanged,
-      skipped: report.skipped,
+      adopted: finalReport.adopted,
+      migrated: finalReport.migrated,
+      unchanged: finalReport.unchanged,
+      skipped: finalReport.skipped,
     },
   }
 }

@@ -58,6 +58,9 @@ test('CLI state export/verify/import and doctor --json work offline', async () =
       'tasks.json',
       JSON.stringify({ version: 0, tasks: [{ id: 't1', title: 'Migrate me', status: 'todo' }] }),
     )
+    const eventsJson = JSON.stringify({ schemaVersion: 1, version: 1, nextSeq: 2, events: [{ seq: 1, type: 'task.updated' }] })
+    await put(home, 'events/events.json', eventsJson)
+    await put(home, 'events/events.jsonl', `${JSON.stringify({ schemaVersion: 1, version: 1, type: 'task.updated' })}\n`)
 
     const before = JSON.parse(run(['doctor', '--json'], home).stdout)
     assert.equal(before.state.schemaVersion, 1)
@@ -85,6 +88,8 @@ test('CLI state export/verify/import and doctor --json work offline', async () =
     assert.equal(exportJson.ok, true)
     assert.equal(exportJson.withSecrets, false)
     assert.equal(exportJson.schemaVersion, 1)
+    assert.ok(exportJson.fileList.includes('events/events.json'))
+    assert.ok(exportJson.fileList.includes('events/events.jsonl'))
     const archiveText = await readFile(archive, 'utf8')
     assert.ok(!archiveText.includes(rawToken), 'default export must not contain raw tokens')
     assert.ok(archiveText.includes(tokenHash))
@@ -115,6 +120,16 @@ test('CLI state export/verify/import and doctor --json work offline', async () =
     assert.equal(restoredTokens.schemaVersion, 1)
     assert.equal(restoredTokens.tokens[0].hash, tokenHash)
     assert.ok(!(await readFile(join(target, 'tokens.json'), 'utf8')).includes(rawToken))
+    assert.equal(await readFile(join(target, 'events/events.json'), 'utf8'), eventsJson)
+    assert.ok((await readdir(target)).every((name) => !name.startsWith('.import-')), 'no import staging directory is left behind')
+
+    const newerEventsHome = join(root, 'newer-events')
+    await put(newerEventsHome, 'events/events.json', JSON.stringify({ schemaVersion: 2, version: 1, events: [] }))
+    const newerEventsDoctor = run(['doctor', '--json'], newerEventsHome)
+    assert.equal(newerEventsDoctor.status, 1)
+    const newerEventsJson = JSON.parse(newerEventsDoctor.stdout)
+    assert.ok(newerEventsJson.state.files.some((file) => file.file === 'events/events.json' && file.action === 'refuse'))
+    assert.match(newerEventsJson.next, /upgrade agent-env-mcp-server/i)
 
     const corrupt = archiveText.replace(/"value": "([0-9a-f]{63})[0-9a-f]"/, (_all, prefix) => `"value": "${prefix}${archiveText.includes(`"value": "${prefix}0"`) ? '1' : '0'}"`)
     const corruptPath = join(root, 'corrupt.json')

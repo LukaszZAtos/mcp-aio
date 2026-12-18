@@ -3477,6 +3477,16 @@ Obwody i wyniki zakończonych akcji idempotentnych są zapisywane w `$AGENT_ENV_
 - Zapisują się tylko wyniki zakończone. Jeśli proces zginie w trakcie pierwszej akcji, wyniku jeszcze nie ma i następne wywołanie z tym kluczem wykona akcję ponownie; gwarancja exactly-once w trakcie awarii wymaga idempotencji po stronie usługi zewnętrznej.
 - Dwie repliki widzą wspólny plik: replika, która skończy pierwsza, zapisuje wynik, a druga go odtwarza. Wywołanie w toku w innym procesie nie jest zablokowane do zakończenia.
 
+### Blokady plikowe i `LOCK_TIMEOUT` (R157)
+
+Każdy magazyn zapisuje przez blokadę `*.lock` w katalogu `.locks` (na przykład `$AGENT_ENV_HOME/.locks/tasks.lock`). Plik blokady zawiera właściciela `{ pid, ts, nonce, host }`. Proces trzymający blokadę odświeża `ts` i czas pliku (heartbeat) co 5 s, więc długa operacja nie jest uznawana za przeterminowaną.
+
+- **Martwa blokada:** blokada jest odzyskiwana tylko wtedy, gdy właściciel nie żyje (`process.kill(pid, 0)` zwraca `ESRCH`; `EPERM` oznacza żywy proces), plik nie ma czytelnego właściciela i jest starszy niż `staleMs`, albo operator ustawi jawny `AGENT_ENV_LOCK_STALE_MS`. Żywa blokada nie jest usuwana nawet po 15 s.
+- **Audyt odzyskania:** odzyskanie martwej blokady przenosi plik blokady pod tymczasową nazwę, sprawdza, czy to nadal ta sama blokada (ten sam `nonce`), usuwa ją i dopisuje linię JSON do `$AGENT_ENV_HOME/.locks/recovery.jsonl` (`at`, `lock`, `stalePid`, `staleNonce`, `staleTs`, `staleHost`, `reason`, `recoveredBy`) oraz log `stale file lock recovered` na stderr. Jeśli w międzyczasie powstała nowa blokada, zostaje przywrócona i nie jest usuwana.
+- **Zwolnienie:** proces usuwa tylko własną blokadę (`nonce` musi się zgadzać). Cudza blokada zostaje nietknięta.
+- **`LOCK_TIMEOUT`:** po 15 s oczekiwania (domyślny `timeoutMs`) nabywca dostaje błąd z kodem `LOCK_TIMEOUT`, nazwą blokady i `pid`/hostem właściciela; plik blokady zostaje nietknięty, a operacja niczego nie zmienia. Sprawdź, czy proces o podanym `pid` nadal żyje. Jeśli tak — poczekaj i ponów. Jeśli proces zginął, usuń plik blokady ręcznie (albo ustaw `AGENT_ENV_LOCK_STALE_MS` na krótki czas) i ponów.
+- **Zakres:** blokada działa między procesami na jednym hoście ze wspólnym `AGENT_ENV_HOME`. Osobny host wymaga zewnętrznego magazynu (jak w OAuth state).
+
 ### Metryki i jak je czytać
 
 Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`console/agent-env-mcp-server/src/store/traces.ts`) z `meta`: `timeoutMs`, `attempts`, `retries`, `failure`, `timeout`, `circuitState`, `circuitOpened`, `circuitBlocked`, `dependency`, `idempotencyKey`, `argsHash`, `idempotentReplay`.

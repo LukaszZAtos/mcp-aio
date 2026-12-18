@@ -16,14 +16,17 @@ are refused with an instruction and are never overwritten.
 | `oauth-clients.json` | `schemaVersion` (JSON) | 1 | Adopt/migrate at startup; written with `schemaVersion: 1` |
 | `resilience.json` | `schemaVersion` (JSON) | 1 | Adopt/migrate at startup; written with `schemaVersion: 1` |
 | `inbox.json`, `sources.json`, `policies.json`, `approvals.json`, `goals.json`, other root JSON stores | `schemaVersion` (JSON) | 1 | Adopt unversioned; migrate older `version`/`schemaVersion` |
-| `memory/*.json`, `handovers/*.json`, `golden/*.json` | `schemaVersion` (JSON) | 1 | Same JSON rules as root files |
+| `memory/*.json`, `handovers/*.json`, `golden/*.json`, `events/*.json` | `schemaVersion` (JSON) | 1 | Same JSON rules as root files |
 | `skills/*/SKILL.md` | `schema_version` (YAML frontmatter) | 1 | Add `schema_version: 1` as the first frontmatter line; rewrite older versions in place |
-| `traces/`, `outcomes/`, `routing/`, `optimization/`, `golden/`, `promotions/`, `trajectories/`, `reflections/` (`*.jsonl`) | `version` on each JSONL record | 1 | Append-only: checked at startup, never rewritten; a newer record refuses the home |
+| `traces/`, `outcomes/`, `routing/`, `optimization/`, `golden/`, `promotions/`, `trajectories/`, `reflections/`, `events/` (`*.jsonl`) | `version` on each JSONL record | 1 | Append-only: checked at startup, never rewritten; a newer record refuses the home |
 | `.schema.json` | `schemaVersion` | 1 | Manifest of the last migration: time, run counters and rewritten files |
 
 Not state (skipped by migration and export): `sandbox/`, `browser/`,
 `snapshots/`, `artifacts/`, `databases/`, `sources-cache/`, `test-runs/`,
-`apps/`, `.locks/`, `.quarantine/`, and `state-backup-*/`.
+`apps/`, `.locks/`, `.quarantine/`, `state-backup-*/`, and the temporary
+`.import-*/` staging directory that `state import` removes before it returns.
+`events/` (`events.json`, `watches.json`, `webhooks.json`, `events.jsonl`) is
+state: export and import include it and migration checks its schema versions.
 
 ## Migration rules
 
@@ -87,7 +90,9 @@ Covered whole-file stores: `tokens.json`, `agents.json`, `sources.json`,
   `[agent-env-mcp] corrupt state file quarantined: store=... file=... copy=...`.
   No token, secret or note content is printed or stored in the registry.
 - **Export/import:** `state export` skips `.quarantine/` and every
-  `*.corrupt-*` copy; `state verify` still works on existing archives.
+  `*.corrupt-*` copy; `state verify` still works on existing archives. During
+  `state import --force` a quarantine copy and `.quarantine/` already in the
+  home stay in place (they are not removed and not written into the backup).
 
 Recover: open the `*.corrupt-*` copy, fix the JSON, move it back over the
 original path (or restore the file with `state import --force`), then restart
@@ -150,7 +155,15 @@ The archive is one JSON file:
   `AGENT_ENV_HOME/state-backup-<timestamp>/` (for example
   `state-backup-2026-12-16T10-05-00-000Z/`), then replaces the state and runs
   migration. Existing secrets files are kept when the archive was exported
-  without `--with-secrets`.
+  without `--with-secrets`. `events/` history files are replaced with the
+  archive like every other state file.
+- **Atomic import (R157):** the whole import holds the file lock `state` in
+  the home `.locks` directory. Every archive file is written and
+  migrated in a hidden `.import-<time>/` directory inside the home first; a
+  failure in verification, staging or migration leaves every existing file
+  untouched. After the backup, each file moves into place with an atomic
+  rename. If a rename fails, moved files are removed and the backup is copied
+  back. The staging directory is always removed before the command returns.
 
 ### Backup example
 
