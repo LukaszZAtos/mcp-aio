@@ -22,7 +22,6 @@ import { guardCall, type GuardDecision } from '../budget/guard.js'
 import { ensureDir } from '../lib/fsx.js'
 import {
   ElicitationUrlError,
-  registerUrlElicitation,
   urlElicitation,
   validateElicitationUrl,
 } from '../lib/elicitation.js'
@@ -33,9 +32,6 @@ import {
   isModernRequest,
   mrtrCodec,
   mrtrDigest,
-  mrtrStateTtlSeconds,
-  newUrlElicitationId,
-  type ElicitationCompleteSender,
 } from '../irreversible/mrtr.js'
 import { statusOf, type BudgetEnvelope, type EnvelopeStatus } from '../store/budgets.js'
 import {
@@ -691,8 +687,6 @@ export interface PaidElicitationContext {
   tokenId: string | null
   args: Record<string, unknown>
   allowedHosts?: readonly string[]
-  /** R158: raw-transport sender for notifications/elicitation/complete. */
-  sender?: ElicitationCompleteSender
 }
 
 export async function completePaidCall(input: {
@@ -731,7 +725,6 @@ export async function completePaidCall(input: {
         } else {
           try {
             const ts = Date.now()
-            const elicitationId = newUrlElicitationId()
             const digest = mrtrDigest({
               tool: context.price.tool,
               args: elicitation.args,
@@ -747,7 +740,6 @@ export async function completePaidCall(input: {
                 profile: elicitation.profileId,
                 token: elicitation.tokenId,
                 ts,
-                eid: elicitationId,
               },
               elicitation.ctx,
             )
@@ -756,17 +748,10 @@ export async function completePaidCall(input: {
               message: `Payment is required for "${context.price.tool}". Check the domain before you open the HTTPS payment page. Nothing is paid automatically.`,
               url: checked.url,
               requestState,
-              elicitationId,
               allowedHosts: elicitation.allowedHosts,
               ...(payload ? { structuredContent: payload } : {}),
               ...(result._meta ? { meta: result._meta } : {}),
             }) as unknown as ToolTextResult
-            registerUrlElicitation({
-              elicitationId,
-              ctx: elicitation.ctx,
-              expiresAt: ts + mrtrStateTtlSeconds() * 1000,
-              sender: elicitation.sender,
-            })
           } catch (error) {
             const reason =
               error instanceof ElicitationUrlError

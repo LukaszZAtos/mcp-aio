@@ -32,11 +32,7 @@ import {
 import {
   ElicitationUrlError,
   URL_ELICITATION_KEY,
-  completeUrlElicitation,
-  completeUrlElicitationOnRetry,
-  registerUrlElicitation,
   urlElicitation,
-  urlElicitationIdFor,
   validateElicitationUrl,
 } from '../agent-env-mcp-server/src/lib/elicitation.js'
 
@@ -372,8 +368,7 @@ async function main(): Promise<void> {
     assert.equal(builtRequest?.params?.mode, 'url')
     assert.equal(builtRequest?.params?.url, safeUrl)
     assert.equal(builtRequest?.params?.message, 'Open the HTTPS payment page.')
-    const expectedElicitationId = urlElicitationIdFor('signed-state-value')
-    assert.equal(builtRequest?.params?.elicitationId, expectedElicitationId)
+    assert.equal('elicitationId' in (builtRequest?.params ?? {}), false, '2026-07-28 URL elicitation has no elicitationId')
     assert.equal(built.requestState, 'signed-state-value')
     assert.equal(built.structuredContent?.payment_required?.autoPay, false)
     assert.equal(built._meta?.paid?.autoPay, false)
@@ -383,113 +378,9 @@ async function main(): Promise<void> {
       'unsafe URL must throw a clear error without echoing credentials',
     )
 
-    // R158: notifications/elicitation/complete once per URL elicitation
-    // (accepted, rejected, timeout), never for a client without URL mode.
-    const notice = (id: string) => ({
-      method: 'notifications/elicitation/complete',
-      params: { elicitationId: id },
-    })
-    const fakeContext = (
-      capabilities: Record<string, unknown>,
-      action?: 'accept' | 'decline' | 'cancel',
-      elicitationId?: string,
-    ) =>
-      ({
-        mcpReq: {
-          envelope: {
-            'io.modelcontextprotocol/protocolVersion': MODERN,
-            'io.modelcontextprotocol/clientCapabilities': capabilities,
-          },
-          ...(action ? { inputResponses: { [URL_ELICITATION_KEY]: { action } } } : {}),
-          requestState: () => ({ eid: elicitationId }),
-        },
-      }) as never
-    const seenNotifications: unknown[] = []
-    const sender = async (id: string): Promise<void> => {
-      seenNotifications.push(notice(id))
-    }
-
-    // No URL capability: not tracked and no notification on retry.
-    assert.equal(
-      registerUrlElicitation({
-        elicitationId: 'el_no_url_support',
-        ctx: fakeContext({ elicitation: { form: {} } }),
-        sender,
-      }),
-      false,
-    )
-    assert.equal(
-      await completeUrlElicitationOnRetry({
-        ctx: fakeContext({ elicitation: { form: {} } }, 'accept', 'el_no_url_support'),
-        sender,
-      }),
-      false,
-    )
-    assert.equal(seenNotifications.length, 0, 'form-only client must not get URL completion')
-
-    // Accepted answer sends exactly one notification and only the id.
-    const acceptedId = 'el_r158_accepted'
-    assert.equal(
-      registerUrlElicitation({ elicitationId: acceptedId, ctx: fakeContext({ elicitation: { url: {} } }), sender }),
-      true,
-    )
-    assert.equal(
-      await completeUrlElicitationOnRetry({
-        ctx: fakeContext({ elicitation: { url: {} } }, 'accept', acceptedId),
-        sender,
-      }),
-      true,
-    )
-    assert.equal(
-      await completeUrlElicitationOnRetry({
-        ctx: fakeContext({ elicitation: { url: {} } }, 'accept', acceptedId),
-        sender,
-      }),
-      false,
-      'a second answer must not send a second completion',
-    )
-
-    // Declined and cancelled answers also complete the elicitation once.
-    for (const action of ['decline', 'cancel'] as const) {
-      const rejectedId = `el_r158_${action}`
-      registerUrlElicitation({ elicitationId: rejectedId, ctx: fakeContext({ elicitation: { url: {} } }), sender })
-      assert.equal(
-        await completeUrlElicitationOnRetry({
-          ctx: fakeContext({ elicitation: { url: {} } }, action, rejectedId),
-          sender,
-        }),
-        true,
-      )
-      assert.equal(
-        await completeUrlElicitation({ elicitationId: rejectedId, outcome: 'timeout', sender }),
-        false,
-        `${action} completion must win over the timeout`,
-      )
-    }
-
-    // Timeout sends the same notification once when the state expires.
-    const timeoutId = 'el_r158_timeout'
-    registerUrlElicitation({
-      elicitationId: timeoutId,
-      ctx: fakeContext({ elicitation: { url: {} } }),
-      expiresAt: Date.now() + 20,
-      sender,
-    })
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    assert.equal(
-      await completeUrlElicitation({ elicitationId: timeoutId, outcome: 'accepted', sender }),
-      false,
-      'a timed-out elicitation must not complete twice',
-    )
-    assert.deepEqual(seenNotifications, [
-      notice(acceptedId),
-      notice('el_r158_decline'),
-      notice('el_r158_cancel'),
-      notice(timeoutId),
-    ])
-    const serializedNotices = JSON.stringify(seenNotifications)
-    assert.equal(serializedNotices.includes('pay.example'), false, 'completion must not carry the URL')
-    assert.equal(serializedNotices.includes('signed-state-value'), false, 'completion must not carry requestState')
+    // R162: MCP 2026-07-28 removed notifications/elicitation/complete and
+    // the elicitationId field; the signed requestState alone binds the answer.
+    assert.deepEqual(Object.keys(builtRequest?.params ?? {}).sort(), ['message', 'mode', 'url'])
 
     // 6. Server-side kill switch keeps every host text-only.
     process.env.AGENT_ENV_MCP_APPS = 'off'

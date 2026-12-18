@@ -1924,8 +1924,9 @@ async function testR150PaidUrlElicitation(): Promise<void> {
     assert.equal(asked.result.structuredContent?.payment_required?.paid, false)
     assert.equal(asked.result.structuredContent?.payment_required?.budgetCharged, false)
     assert.ok(asked.result._meta, 'input_required keeps protocol _meta')
-    const elicitationId = request.params?.elicitationId
-    assert.ok(typeof elicitationId === 'string' && elicitationId.length > 8, 'URL elicitation carries an id')
+    // R162: MCP 2026-07-28 removed elicitationId and the completion
+    // notification; the signed requestState alone binds the answer.
+    assert.equal('elicitationId' in (request.params ?? {}), false, 'URL elicitation has no elicitationId')
     const notificationsOf = (text: string): Array<Record<string, any>> =>
       text
         .split('\n')
@@ -1937,8 +1938,12 @@ async function testR150PaidUrlElicitation(): Promise<void> {
             return {}
           }
         })
-        .filter((message) => message?.method === 'notifications/elicitation/complete')
-    assert.equal(notificationsOf(asked.text).length, 0, 'the request itself is not a completion')
+        .filter(
+          (message) =>
+            message?.method === 'notifications/elicitation/complete' ||
+            message?.method === 'elicitation/complete',
+        )
+    assert.equal(notificationsOf(asked.text).length, 0, 'the request itself sends no completion')
     assert.equal(providerHits, 1, 'the provider is called once for the challenge')
 
     // 2. After the URL is shown, a retry with accept does not pay automatically:
@@ -1952,25 +1957,25 @@ async function testR150PaidUrlElicitation(): Promise<void> {
     assert.equal(retried.result.isError, true)
     assert.equal(retried.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
     assert.equal(providerHits, 1, 'the resumed call must not hit the provider without a fresh consent')
-    const acceptedNotices = notificationsOf(retried.text)
-    assert.equal(acceptedNotices.length, 1, 'accepted URL answer must send one completion notification')
-    assert.equal(acceptedNotices[0]?.params?.elicitationId, elicitationId, 'notification carries the same elicitationId')
-    assert.deepEqual(Object.keys(acceptedNotices[0]?.params ?? {}), ['elicitationId'], 'notification carries only the id')
-    assert.equal(retried.text.includes('pay.example'), false, 'completion must not leak the checkout URL')
+    assert.equal(notificationsOf(retried.text).length, 0, 'no completion notification is sent')
+    assert.equal(retried.text.includes('pay.example'), false, 'retried stream must not leak the checkout URL')
     const retriedAgain = await callPaid({
       capabilities: { elicitation: { url: {} } },
       inputResponses: { payment: { action: 'accept' } },
       requestState: asked.result.requestState,
     })
-    assert.equal(notificationsOf(retriedAgain.text).length, 0, 'one elicitation must complete only once')
+    assert.equal(notificationsOf(retriedAgain.text).length, 0, 'still no completion notification')
 
-    // Declining a URL elicitation also sends one completion notification.
+    // The same signed requestState binds a declined answer to its call.
     providerMode = 'safe'
     await grantConsent()
     const declinedAsk = await callPaid({ capabilities: { elicitation: { url: {} } } })
     assert.equal(declinedAsk.result.resultType, 'input_required')
-    const declinedId = declinedAsk.result.inputRequests?.payment?.params?.elicitationId
-    assert.ok(typeof declinedId === 'string' && declinedId.length > 8, 'declined elicitation has an id')
+    assert.equal(
+      'elicitationId' in (declinedAsk.result.inputRequests?.payment?.params ?? {}),
+      false,
+      'declined elicitation has no elicitationId',
+    )
     const declined = await callPaid({
       capabilities: { elicitation: { url: {} } },
       inputResponses: { payment: { action: 'decline' } },
@@ -1978,9 +1983,7 @@ async function testR150PaidUrlElicitation(): Promise<void> {
     })
     assert.equal(declined.status, 200)
     assert.equal(declined.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
-    const declinedNotices = notificationsOf(declined.text)
-    assert.equal(declinedNotices.length, 1, 'declined URL answer must send one completion notification')
-    assert.equal(declinedNotices[0]?.params?.elicitationId, declinedId, 'declined notification carries the same id')
+    assert.equal(notificationsOf(declined.text).length, 0, 'declined answer sends no completion notification')
 
     // 3. Form-only and no-elicitation clients (Hermes) keep PAYMENT_REQUIRED with next_step.
     for (const [label, capabilities] of [

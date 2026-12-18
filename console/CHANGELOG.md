@@ -56,6 +56,26 @@ in `console/docs/state.md` and `console/docs/operator-runbook.md`; proof in
 `console/docs/proof/r161-state-restore-excluded-dirs.md`. Version stays 0.1.72,
 378 tools in 52 groups, no new dependency.
 
+### URL-mode elicitation aligned with MCP 2026-07-28 (R162, L1)
+
+MCP 2026-07-28 removed the `elicitationId` field from URL-mode
+`elicitation/create` requests and the `notifications/elicitation/complete`
+notification. The server now matches that contract: `urlElicitation` builds
+`elicitation/create` with only `mode`, `message` and `url`; the signed
+`requestState` alone binds a retry (`inputResponses.payment`) to the call.
+The R158 tracker, tombstone, timeout timers, `completeUrlElicitation*`,
+`urlElicitationIdFor`, `newUrlElicitationId`, `MrtrStatePayload.eid`,
+`ELICITATION_COMPLETE_METHOD`, `urlElicitationSender`, the runtime hook and
+the private SDK `_notificationViaCodec` patch are removed, so no private SDK
+API is used. Retry with `inputResponses.payment`, re-call with `requestState`
+and the `PAYMENT_REQUIRED` fallback for form-only, no-elicitation and unsafe
+URLs stay unchanged. Tests in `console/tests/mcp-apps.test.ts` and
+`console/tests/execution-security.test.ts` assert no `elicitationId` and no
+completion notification on the stream; still 88 suites. Docs updated in
+`console/docs/paid-tools.md` and `console/docs/operator-runbook.md` section
+49; proof in `console/docs/proof/r162-elicitation-2026-07-28.md`. Version
+stays 0.1.72, 378 tools in 52 groups, no new dependency.
+
 ### URL-mode elicitation completion notification (R158, L8)
 
 `console/agent-env-mcp-server/src/lib/elicitation.ts` now gives every URL-mode

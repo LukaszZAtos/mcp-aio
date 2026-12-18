@@ -3737,12 +3737,13 @@ sekrety.
 - Po powrocie użytkownika z URL-a ponowny call przechodzi normalny preflight:
   potrzebna jest nowa jednorazowa zgoda operatora (albo odmowa
   `PAID_CONSENT_REQUIRED`), a sukces płatności nie jest zakładany.
-- R158: każde URL-mode `elicitation/create` ma jeden `elicitationId`. Po
-  odpowiedzi `accept`, `decline` lub `cancel` (albo po timeoucie stanu) serwer
-  wysyła klientowi `notifications/elicitation/complete` z tym samym
-  `elicitationId`, raz na elicitation; powiadomienie nie zawiera URL-a,
-  `requestState` ani sekretów. Klient bez `elicitation.url` nie dostaje
-  powiadomienia i nadal widzi `PAYMENT_REQUIRED` bez `mode: "url"`.
+- R162 (MCP 2026-07-28): URL-mode `elicitation/create` ma tylko `mode`,
+  `message` i `url` — bez pola `elicitationId`. Serwer nie wysyła
+  `notifications/elicitation/complete` (usunięte w 2026-07-28) i nie patchuje
+  prywatnego API SDK. Odpowiedź (`accept`, `decline`, `cancel`) wiąże z
+  wywołaniem wyłącznie podpisany `requestState`; ponowny call z
+  `inputResponses.payment` przechodzi normalny preflight. Klient bez
+  `elicitation.url` nadal widzi `PAYMENT_REQUIRED` bez `mode: "url"`.
 - Receipts, trace i pliki stanu nie zawierają URL-a wyzwania, nagłówków
   dostawcy ani sekretów.
 
@@ -3753,10 +3754,12 @@ Kod: `console/agent-env-mcp-server/src/lib/elicitation.ts`,
 `console/agent-env-mcp-server/src/tools/gateway.ts` (`tool_dispatch` przekazuje
 `structuredContent`/`_meta` przy `input_required`). Testy rozszerzają
 `tests/mcp-apps.test.ts` i `tests/execution-security.test.ts` (88 suit bez
-nowej suity). R158: `notifications/elicitation/complete` i testy
-przyjęcia, odrzucenia, timeoutu i braku wsparcia klienta; proof:
-`console/docs/proof/r150-elicitation-url-mode.md` i
-`console/docs/proof/r158-elicitation-complete.md`.
+nowej suity). R162: brak `elicitationId` i brak powiadomienia
+`notifications/elicitation/complete` w nowoczesnym `elicitation/create`, testy
+wiązania odpowiedzi podpisanym `requestState`; proof:
+`console/docs/proof/r150-elicitation-url-mode.md`,
+`console/docs/proof/r158-elicitation-complete.md` i
+`console/docs/proof/r162-elicitation-2026-07-28.md`.
 Wersja 0.1.72, 378 narzędzi w 52 grupach, bez publikacji, tagu, force push,
 zmian `nightly` i strony.
 

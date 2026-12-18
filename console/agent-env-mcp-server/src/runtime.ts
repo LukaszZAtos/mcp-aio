@@ -45,7 +45,7 @@ import {
   surfaceOutputSchemaFor,
   SURFACE_OUTPUT_TOOLS,
 } from './lib/tool-surface.js'
-import { completeUrlElicitationOnRetry, maybeElicitMissingField } from './lib/elicitation.js'
+import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
 import { isSubscribableResourceUri, resourceUrisForToolCall } from './lib/resource-subscriptions.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
@@ -107,11 +107,9 @@ import { guardIrreversibleCall, type AccessMode, type IrreversibleRefusalReason 
 import { paidPriceFor, priceMetadata } from './paid/catalog.js'
 import { completePaidCall, preflightPaidCall, type PaidAllowedContext, type PaidReceipt } from './paid/guard.js'
 import {
-  installElicitationCompleteNotify,
   isModernRequest,
   maybeMrtrConfirmation,
   mrtrCodec,
-  urlElicitationSender,
 } from './irreversible/mrtr.js'
 import {
   approvalsOutOfBandEnabled,
@@ -1909,16 +1907,6 @@ function installPolicyGuardAndFilter(
       const rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
       // The handler context carries the era envelope and the MRTR driver fields.
       const ctx = callArgs[1] as ServerContext | undefined
-      const elicitationSender = urlElicitationSender(ctx)
-      // R158: a URL-mode answer (accept, decline or cancel) completes its
-      // elicitation once, before policy or paid preflight produce the result.
-      if (ctx) {
-        try {
-          await completeUrlElicitationOnRetry({ ctx, sender: elicitationSender })
-        } catch {
-          // A notification failure must never replace the tool result.
-        }
-      }
       // A confirmation already answered by the person at the client is the
       // approval the policy gate would otherwise ask for again.
       let confirmedByMrtr = false
@@ -2129,7 +2117,6 @@ function installPolicyGuardAndFilter(
             tokenId: options.mrtr?.tokenId ?? null,
             args: rawArgs,
             allowedHosts: stores.config.elicitationUrlAllowedHosts,
-            sender: elicitationSender,
           },
         })
         setPaidMeta(done.receipt)
@@ -2774,7 +2761,6 @@ export function buildMcpServerInstance(
       capabilities: { logging: {}, ...(deferredLazy ? { tools: { listChanged: true } } : {}) },
     },
   )
-  installElicitationCompleteNotify(server)
 
   // R159: client roots. On the 2025 era, ask for roots once after initialize
   // and refresh on notifications/roots/list_changed. A client without the

@@ -55,8 +55,6 @@ export interface MrtrStatePayload {
   profile: string
   token: string | null
   ts: number
-  /** R158: URL elicitation id carried by paid URL-mode state. */
-  eid?: string
 }
 
 interface MrtrStateCodec {
@@ -222,73 +220,6 @@ export function clientSupportsElicitationMode(
 /** A client without form `elicitation` cannot answer an embedded form elicitation. */
 export function clientSupportsElicitation(ctx: ServerContext | undefined): boolean {
   return clientSupportsElicitationMode(ctx, 'form')
-}
-
-/** R158: URL-mode completion notification and its per-request sender. */
-export const ELICITATION_COMPLETE_METHOD = 'notifications/elicitation/complete'
-
-export type ElicitationCompleteSender = (elicitationId: string) => void | Promise<void>
-
-interface NotificationLike {
-  method?: string
-  params?: unknown
-}
-
-interface PatchableProtocol {
-  _notificationViaCodec?: (
-    codec: unknown,
-    notification: NotificationLike,
-    options?: unknown,
-  ) => Promise<unknown>
-  _sendNotificationMessage?: (message: unknown, options?: unknown) => Promise<unknown>
-  _envelopeOutbound?: (message: unknown) => unknown
-  [key: symbol]: unknown
-}
-
-const ELICITATION_COMPLETE_PATCH = Symbol.for('mcp-aio.r158.elicitationCompletePatch')
-
-/**
- * R158: the SDK's 2026 era table dropped notifications/elicitation/complete,
- * so its normal notify path rejects the spec method before it reaches the
- * transport. Patch each connected Server instance to pass this one method to
- * the transport; every other notification keeps the SDK path.
- */
-export function installElicitationCompleteNotify(server: unknown): void {
-  const root = server as { server?: unknown } | undefined
-  const protocol = (root && typeof root === 'object' && 'server' in root ? root.server : root) as
-    | PatchableProtocol
-    | undefined
-  if (!protocol || protocol[ELICITATION_COMPLETE_PATCH] === true) return
-  const original = protocol._notificationViaCodec
-  const sendMessage = protocol._sendNotificationMessage
-  if (typeof original !== 'function' || typeof sendMessage !== 'function') return
-  protocol._notificationViaCodec = async function (codec, notification, options) {
-    if (notification?.method === ELICITATION_COMPLETE_METHOD) {
-      const message = { jsonrpc: '2.0', ...notification }
-      const enveloped = typeof protocol._envelopeOutbound === 'function' ? protocol._envelopeOutbound(message) : message
-      await sendMessage.call(protocol, enveloped, options)
-      return
-    }
-    return original.call(protocol, codec, notification, options)
-  }
-  protocol[ELICITATION_COMPLETE_PATCH] = true
-}
-
-/** Sends the completion on the current request exchange through ctx.mcpReq.notify. */
-export function urlElicitationSender(ctx: ServerContext | undefined): ElicitationCompleteSender | undefined {
-  const notify = ctx?.mcpReq?.notify
-  if (typeof notify !== 'function') return undefined
-  return async (elicitationId: string) => {
-    await notify({
-      method: ELICITATION_COMPLETE_METHOD,
-      params: { elicitationId },
-    } as never)
-  }
-}
-
-/** A fresh opaque id for one URL-mode elicitation; no URL or secret enters it. */
-export function newUrlElicitationId(): string {
-  return `el_${randomBytes(12).toString('hex')}`
 }
 
 function reasonText(action: IrreversibleAction): string {

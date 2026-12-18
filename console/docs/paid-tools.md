@@ -58,16 +58,14 @@ existing tool keeps its old behaviour and no tool is added to `tools/list`
   Returning from the URL does not assume payment: the next call runs the
   normal preflight and needs a fresh one-time consent. The challenge URL is
   never written to receipts, traces or state.
-- **Completion notification for URL mode (R158, L8).** Each URL-mode
-  `elicitation/create` carries one `elicitationId` (also stored in the signed
-  `requestState` as `eid`). When the modern URL-capable client answers that
-  elicitation with `accept`, `decline` or `cancel`, or when its state times out,
-  the server sends `notifications/elicitation/complete` with the same
-  `elicitationId` once; the notification has no URL, state or secret. Clients
-  without `elicitation.url` receive no notification and keep the
-  `PAYMENT_REQUIRED` fallback at the URL-filter fallback. The answer still
+- **URL mode on MCP 2026-07-28 (R150, R162).** MCP 2026-07-28 removed the
+  `elicitationId` field and the `notifications/elicitation/complete`
+  notification from URL mode. The URL-mode `elicitation/create` carries only
+  `mode`, `message` and `url`. The signed `requestState` alone binds the
+  answer to the call: a retry with `inputResponses.payment` and that state
   runs the normal preflight, so returning from the URL never pays
-  automatically.
+  automatically. Clients without `elicitation.url` keep the
+  `PAYMENT_REQUIRED` fallback.
 - **One-time operator consent.** A paid call needs a consent bound to the
   tool, the maximum amount, the currency, the exact parameter fingerprint
   (`paramsHash` = SHA-256 of tool, target and arguments) and the caller
@@ -169,13 +167,12 @@ budget while a successful call does; missing consent, retry after grant,
 one-time use, TTL expiry, wrong parameter fingerprint, token A/B separation;
 runtime refusal before the handler, trace receipt and switch-off
 compatibility; and no raw token, key, argument or header data in consents,
-receipts or the payment response. R150 adds URL-mode checks in
+receipts or the payment response. R150/R162 add URL-mode checks in
 `console/tests/execution-security.test.ts` and `console/tests/mcp-apps.test.ts`
-(same 88 suites): URL-only clients get `input_required` with `mode: "url"`
-and one `elicitationId`, accepted/declined answers send one
-`notifications/elicitation/complete` with the same id and no URL, timeout sends
-it once, and clients without `url` get no notification;
-form-only and no-elicitation clients keep `PAYMENT_REQUIRED` with `next_step`,
-HTTP/credential/query-token/allowlist failures fall back without showing the
-URL, a resumed call needs a fresh consent, and audit/state/trace files contain
-no secrets or challenge URLs.
+(same 88 suites): URL-only clients get `input_required` with `mode: "url"` and
+no `elicitationId`, the stream gets no `notifications/elicitation/complete`,
+the signed `requestState` binds the accept and decline answers, and clients
+without `url` get no notification; form-only and no-elicitation clients keep
+`PAYMENT_REQUIRED` with `next_step`, HTTP/credential/query-token/allowlist
+failures fall back without showing the URL, a resumed call needs a fresh
+consent, and audit/state/trace files contain no secrets or challenge URLs.
