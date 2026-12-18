@@ -112,6 +112,19 @@ import type { GitService } from './agent-env-mcp-server/src/git/service.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
 import {
+  buildCycleProposals,
+  renderContinuousImprovementReport,
+  IMPROVEMENT_CATEGORIES,
+  IMPROVEMENT_DECISIONS,
+  type ImprovementCategory,
+  type ImprovementDecision,
+} from './agent-env-mcp-server/src/store/continuous-improvement.js'
+import {
+  collectCycleInput,
+  collectKpiReport,
+  type ContinuousImprovementDeps,
+} from './agent-env-mcp-server/src/tools/continuous-improvement.js'
+import {
   agentLimitState,
   collectAgentActivity,
   collectFleetReport,
@@ -3887,6 +3900,72 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 200, { analyzedAt: new Date().toISOString(), totalFindings: findings.length, findings })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  // R226 Continuous Improvement admin API: one ledger, one cycle, one KPI report.
+  // All routes are admin-only so the experiment ledger is not exposed to read scopes.
+  const continuousImprovementDeps = (): ContinuousImprovementDeps => ({
+    config: stores.config,
+    store: stores.continuousImprovement,
+    outcomes: new OutcomeStore(stores.config.outcomesFile),
+    traces: stores.traces,
+    journal: stores.optimizationJournal,
+    feedback: stores.feedback,
+    context: { sessionId: 'console-api', agent: 'console-admin' },
+  })
+
+  app.get('/api/continuous-improvement/report', requireScope('admin'), async (_req, res) => {
+    try {
+      const deps = continuousImprovementDeps()
+      const report = await collectKpiReport(deps)
+      sendRedactedJson(res, 200, {
+        ...report,
+        markdown: renderContinuousImprovementReport(report),
+        experiments: await stores.continuousImprovement.list({ limit: 100 }),
+      })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error), code: 'CONTINUOUS_IMPROVEMENT_REPORT_UNAVAILABLE' })
+    }
+  })
+
+  app.get('/api/continuous-improvement/experiments', requireScope('admin'), async (req, res) => {
+    try {
+      const rawCategory = typeof req.query.category === 'string' ? req.query.category.trim() : ''
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''
+      if (rawCategory && !(IMPROVEMENT_CATEGORIES as readonly string[]).includes(rawCategory)) {
+        sendRedactedJson(res, 400, { error: `Unknown category: ${rawCategory}` })
+        return
+      }
+      if (rawStatus && !(IMPROVEMENT_DECISIONS as readonly string[]).includes(rawStatus)) {
+        sendRedactedJson(res, 400, { error: `Unknown status: ${rawStatus}` })
+        return
+      }
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 500) : 50
+      const experiments = await stores.continuousImprovement.list({
+        ...(rawCategory ? { category: rawCategory as ImprovementCategory } : {}),
+        ...(rawStatus ? { status: rawStatus as ImprovementDecision } : {}),
+        limit,
+      })
+      sendRedactedJson(res, 200, { count: experiments.length, experiments })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error) })
+    }
+  })
+
+  app.post('/api/continuous-improvement/cycle', requireScope('admin'), async (req, res) => {
+    try {
+      const parsed = z.object({ limit: z.number().int().min(1).max(3).optional() }).safeParse(req.body ?? {})
+      if (!parsed.success) {
+        sendRedactedJson(res, 400, { error: parsed.error.issues.map((issue) => issue.message).join('; ') })
+        return
+      }
+      const input = await collectCycleInput(continuousImprovementDeps())
+      const result = buildCycleProposals(input, parsed.data.limit ?? 3)
+      sendRedactedJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendRedactedJson(res, 500, { error: describeError(error), code: 'CONTINUOUS_IMPROVEMENT_CYCLE_UNAVAILABLE' })
     }
   })
 

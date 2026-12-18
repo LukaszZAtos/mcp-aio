@@ -50,6 +50,33 @@ digest warning, missing entry). No new MCP tools, version stays 0.1.72,
 378 tools in 52 groups, 88 suites, 7 profiles; no signed-manifest
 enforcement (T11 waits for D3).
 
+### Continuous Improvement: experiment ledger, cycle and KPI report (R226)
+
+Added the Continuous Improvement process that joins the existing learning
+blocks: `continuous_improvement_cycle` ranks 1-3 deviations from outcomes,
+traces, the optimization journal, feedback and R225 context records and
+proposes hypotheses with the frozen R221 set SHA-256 and a control mode;
+`continuous_improvement_experiment` records, measures and decides experiments
+(record requires hypothesis, before value, frozen-set SHA-256 and control mode;
+`adopted` needs a met hypothesis, `reverted` needs a rollback, and every
+decision appends a `source: continuous_improvement` outcome line);
+`continuous_improvement_report` returns KPI rows with current, previous,
+change, change percent, trend and improving flags, and exports JSON/Markdown.
+All three tools sit in the existing `optimization_journal` group; the store is
+`$AGENT_ENV_HOME/improvement/experiments.json` with redaction and report files
+under `improvement/reports/`. Admin-only console API:
+`GET /api/continuous-improvement/report`,
+`GET /api/continuous-improvement/experiments`,
+`POST /api/continuous-improvement/cycle`. R225 context packs use category
+`context` and secondary metrics (`tokens_pack`, `relevance_accuracy`,
+`task_success`, `cost`); R225 was not yet on `main` when this round landed, so
+the hooks are ready and tested with a fixture. Documentation in
+`console/docs/continuous-improvement.md` with a link in runbook section 59;
+demo in `console/scripts/continuous-improvement-demo.mts`; tests in
+`console/tests/continuous-improvement.test.ts`. Tool count moves from 378 to
+381 in 52 groups; all measured facts, schema-token and pin artifacts were
+regenerated (`full` 381 tools / 190,017 schema tokens), version stays 0.1.72.
+
 ### Site connect copy: all fourteen hosts and measured gateway cost (R222)
 
 The site connect section showed only eight host cards, while `setup` and

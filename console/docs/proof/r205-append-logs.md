@@ -1,6 +1,6 @@
 # R205 — locked, bounded append-only journals (L4, round 22)
 
-Data: 2026-12-18. Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit bez zmian.
+Data: 2026-12-18. Wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit bez zmian.
 Brak nowych narzędzi MCP, brak `npm publish`, tagów i force push.
 
 ## Co było (luka L4 z rundy 22)
@@ -76,7 +76,7 @@ przycinania; odczyty (`readFile`) wczytywały cały plik.
 - pełne `npm test` (`console/`, 88 suit) → exit 0 (`PASS R103 host smoke`, `state.test.ts: all checks passed`).
 - `npm run security:scan` (`console/`) → exit 0 (`high=0 medium=74 files=290 packages=391`).
 - `npm test` w `agent-env-mcp-server/` → exit 0 (`557 passed, 0 failed`, build + test:gate + verify:registry + verify:docs + smoke).
-- `npm run check:facts` (root) → exit 0 (0.1.72, 378 narzędzi / 52 grupy, 88 suit).
+- `npm run check:facts` (root) → exit 0 (0.1.72, 381 narzędzi / 52 grupy, 88 suit).
 - `npm run verify:docs` (`agent-env-mcp-server/`) → exit 0.
 
 ## Czego nie sprawdzono

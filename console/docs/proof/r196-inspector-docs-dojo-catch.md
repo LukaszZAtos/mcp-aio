@@ -1,6 +1,6 @@
 # R196 — dokumentacja Inspectora i obsługa błędów w timerze `dojo-scheduler` (L5 + L7 rundy 21)
 
-Data: 2026-12-18. Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit, bez nowej
+Data: 2026-12-18. Wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit, bez nowej
 zależności. Luki L5 i L7 z `console/docs/research/round21-2026-12.md`.
 
 ## L5 — Inspector: OAuth/DPoP/EMA, brak `client_credentials`, era protokołu

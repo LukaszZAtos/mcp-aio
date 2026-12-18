@@ -95,7 +95,7 @@ normal text + `structuredContent` (fallback), so the connector still works.
 ## What stays manual
 
 - Run the connector from a real Claude account, complete either the OAuth
-  consent flow or the fixed token header, and confirm `tools/list` (378 tools
+  consent flow or the fixed token header, and confirm `tools/list` (381 tools
   by default; fewer with a profile query or a token pinned to a profile).
 - Revoke the `oauth:...` token in the console token list if the connector is
   removed or a token leaks.

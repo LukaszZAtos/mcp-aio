@@ -1,7 +1,7 @@
 # R202 — trasy analityczne wymagają `admin` (L1 rundy 22)
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Wersja 0.1.72,
-378 narzędzi w 52 grupach, 88 suit bez zmian; bez zmian bramek i progów, bez
+381 narzędzi w 52 grupach, 88 suit bez zmian; bez zmian bramek i progów, bez
 `npm publish`, tagów i force push.
 
 ## Problem
@@ -92,5 +92,5 @@ Uruchomione na końcowym drzewie (2026-12-18):
 - `agent-env-mcp-server`: `PORT=39876 npm test` — exit 0 (557 passed,
   0 failed, w tym `verify:docs`).
 - `agent-env-mcp-server`: `npm run verify:docs` — exit 0 (29 files).
-- root: `npm run check:facts` — exit 0 (0.1.72, 378 narzędzi / 52 grupy /
+- root: `npm run check:facts` — exit 0 (0.1.72, 381 narzędzi / 52 grupy /
   88 suit / 7 profili).

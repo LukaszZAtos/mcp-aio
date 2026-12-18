@@ -106,6 +106,9 @@ export const CATALOG_TOOLS: CatalogTool[] = [
   { name: "budget_status", description: "Read the envelope. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["budget"], profiles: ["ops","full"] },
   { name: "capability_lookup", description: "Answer whether the server can do a task, which tools do it, and what is missing. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["discovery"], profiles: ["minimal","orchestrator","research","ops","full"] },
   { name: "code_mode_exec", description: "Run several MCP tool calls in one code-mode turn and return selected fields. When to use: you need to chain several tool calls in one turn; not other tasks (use tool_dispatch for one call). Returns: status and output. Side effects: write or external call. Retry safety: never_retry (retry only with the same Idempotency-Key).", groups: ["gateway"], profiles: ["gateway","full"] },
+  { name: "continuous_improvement_cycle", description: "Rank the biggest. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
+  { name: "continuous_improvement_experiment", description: "One experiment ledger. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
+  { name: "continuous_improvement_report", description: "KPI rows (current. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
   { name: "cost_attribution_record", description: "Log specific prompt. When to use: modify state; not other tasks (use cost_attribution_report). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
   { name: "cost_attribution_report", description: "Map token consumption. When to use: read data; not other tasks (use cost_attribution_record). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
   { name: "cost_attribution_set_budget", description: "Configure the allocated. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: safe_idempotent (same arguments have no extra effect).", groups: ["optimization_journal"], profiles: ["research","ops","full"] },
@@ -438,7 +441,7 @@ export const CATALOG_GROUPS: CatalogGroup[] = [
   { id: "dojo_scheduler", tools: 5 },
   { id: "gateway", tools: 3 },
   { id: "goals", tools: 8 },
-  { id: "optimization_journal", tools: 131 },
+  { id: "optimization_journal", tools: 134 },
   { id: "mcp_apps", tools: 3 },
   { id: "artifacts", tools: 4 },
 ]

@@ -299,6 +299,9 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
     tools: [
       'optimization_journal_list',
       'optimization_journal_record',
+      'continuous_improvement_cycle',
+      'continuous_improvement_experiment',
+      'continuous_improvement_report',
       'agent_insight_engine_analyze',
       'skill_prune_analyze',
       'skill_prune_consolidate',

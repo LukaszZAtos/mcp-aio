@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Punkt wyjścia: `c352659` (R178, zawiera R176/R177).
 Zakres: luka L1 (P1) z `console/docs/research/round20-2026-12.md`. Wersja
-0.1.72, 378 narzędzi w 52 grupach, 88 suit, bez nowej zależności, bez zmian
+0.1.72, 381 narzędzi w 52 grupach, 88 suit, bez nowej zależności, bez zmian
 rankingu, progów ani zestawów pomiarowych.
 
 ## Co było niezgodne
@@ -75,7 +75,7 @@ Stan na 2026-12-18:
   odświeżony (156 697 linii źródła).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`,
   `verify:registry`, `verify:docs`, smoke; 557 testów).
-- `npm run check:facts` (katalog główny repo) — exit 0 (0.1.72, 378 narzędzi,
+- `npm run check:facts` (katalog główny repo) — exit 0 (0.1.72, 381 narzędzi,
   52 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0 (po dodaniu proof i
   korekcie cytowań w rundzie 20).

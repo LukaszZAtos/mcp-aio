@@ -1,7 +1,7 @@
 # R170 — `notifications/tools/list_changed`, opisy promptów i `completions` (L1/L5/L6, wariant A)
 
 Data: 2026-12-18. Zakres: luki L1 (P2), L5 (P3, wariant A) i L6 (P3, wariant A)
-z `console/docs/research/round18-2026-12.md`. Wersja 0.1.72, 378 narzędzi w 52
+z `console/docs/research/round18-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
 grupach, 88 suit, bez nowej zależności, bez zmian rankingu, nazw/argumentów
 narzędzi, `TASK_TOOLS`, TTL, `tools/list` i zestawów pomiarowych.
 
@@ -97,7 +97,7 @@ Stan na 2026-12-18 (katalog `console/`):
   commicie.
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, 38 testów gate,
   verify:registry, verify:docs: 29 plików/170 linków, smoke: 557/557).
-- `npm run check:facts` — exit 0 (378 narzędzi, 52 grupy, 88 suit, 0.1.72).
+- `npm run check:facts` — exit 0 (381 narzędzi, 52 grupy, 88 suit, 0.1.72).
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,
 bez zmian progów i zestawów pomiarowych, bez `npm publish`, tagu i force push.

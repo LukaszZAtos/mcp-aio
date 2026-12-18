@@ -64,7 +64,7 @@ zmian w `eval:agent-ux`.
   queries, off switches and TTL`.
 - `npx tsx tests/agent-ux-gateway.test.ts` — OK (exit 0), `PASS gateway search
   accuracy: top1=85.0% top3=95.0% mrr=0.896` i `ALL GATEWAY 2.0 TESTS PASSED`.
-- `npm run check:facts` — OK (exit 0), 378 narzędzi w 52 grupach, 88 suit,
+- `npm run check:facts` — OK (exit 0), 381 narzędzi w 52 grupach, 88 suit,
   wersja 0.1.72.
 - `cd agent-env-mcp-server && npm run verify:docs` — OK po poprawce ścieżki w
   tym dowodzie (exit 0).

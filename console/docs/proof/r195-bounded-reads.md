@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Punkt wyjścia: `6a207ffa` (R193, zawiera R190) na `main`.
 Zakres: luka L4 (P2) z `console/docs/research/round21-2026-12.md`. Wersja
-0.1.72, 378 narzędzi / 52 grupy / 88 suit, bez nowej zależności, bez zmian
+0.1.72, 381 narzędzi / 52 grupy / 88 suit, bez nowej zależności, bez zmian
 rankingu, progów ani zestawów pomiarowych.
 
 ## Co było niezgodne
@@ -90,7 +90,7 @@ Stan na 2026-12-18:
 - `npm run security:scan` (console) — exit 0 (`high=0 medium=74 files=287 packages=391`); `docs/proof-security/dependency-scan.md` odświeżony.
 - Pełne `npm test` w `console/` (88 suit) — exit 0 (`CONSOLE_TEST_EXIT=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, `test:gate`, `verify:registry`, `verify:docs`, smoke).
-- `npm run check:facts` w katalogu głównym repo — exit 0 (0.1.72, 378 narzędzi, 52 grupy, 88 suit, 7 profili).
+- `npm run check:facts` w katalogu głównym repo — exit 0 (0.1.72, 381 narzędzi, 52 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 
 ## Uwagi

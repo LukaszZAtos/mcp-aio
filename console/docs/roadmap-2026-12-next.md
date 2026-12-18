@@ -1,7 +1,7 @@
 # Plan rozwoju MCP-AIO — etap po rundzie 22 (grudzień 2026)
 
 **Data:** 2026-12-18 (R207)
-**Punkt wyjścia:** `0ee55f4f` na `main` — R202–R206 domknęły w rundzie 22 wszystkie luki L1–L7 (L4 w R205, `console/docs/proof/r205-append-logs.md`). Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit, 7 profili, 6 języków konsoli i strony, 8 motywów. `/api/health` na żywo zwraca 0.1.72, strona główna i konsola działają.
+**Punkt wyjścia:** `0ee55f4f` na `main` — R202–R206 domknęły w rundzie 22 wszystkie luki L1–L7 (L4 w R205, `console/docs/proof/r205-append-logs.md`). Wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit, 7 profili, 6 języków konsoli i strony, 8 motywów. `/api/health` na żywo zwraca 0.1.72, strona główna i konsola działają.
 **Zakres:** świeży research (MCP 2026-07-28, rozszerzenia, rejestr, release'y hostów, gatewaye, bezpieczeństwo 2026), stan produktu w repo i na żywo oraz duży plan na kolejny etap. To wyłącznie dokument: bez zmian kodu, testów, strony, progów i bez publikacji.
 
 ## Podsumowanie
@@ -35,7 +35,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 - **Dystrybucja:** `agent-env-mcp-server/server.json` deklaruje zdalny remote `https://mcp.zielu.uk/mcp?profile=gateway`; wg `console/docs/discovery.md` katalog rejestru pokaże kartę Server Card dopiero po publikacji wpisu. Wersje pakietów: `console/package.json` 0.1.72, `agent-env-mcp-server/package.json` 0.2.0. Publikacja npm i rejestru nie jest zrobiona.
 - **Auto-update:** `console/docs/auto-update.md` — pobiera tarball `main` po HTTPS, buduje, testuje zdrowie i przełącza `current`; brak podpisu i przypiętej sumy wydania, brak tagów wydań w tym procesie.
 - **Płatności:** `console/docs/paid-tools.md` — preflight cen, limity, jednorazowa zgoda i `payment_required` bez portfela i automatycznej płatności. To stan docelowy do decyzji o rozliczeniach.
-- **Na żywo:** `https://mcp.zielu.uk/api/health` → `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}`; strona `https://mcp-aio.freebuff.site/` odpowiada i pokazuje te same liczby (378 narzędzi, `gateway` 2 443 tokeny).
+- **Na żywo:** `https://mcp.zielu.uk/api/health` → `{"ok":true,"name":"io.github.LukaszZAtos/agent-env","version":"0.1.72",...}`; strona `https://mcp-aio.freebuff.site/` odpowiada i pokazuje te same liczby (381 narzędzi, `gateway` 2 443 tokeny).
 
 ### Protokół, hosty, rynek i bezpieczeństwo (research)
 
@@ -58,7 +58,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Niskie: dane i dokumentacja. Trzeba nie zgadywać: brak źródła = `unknown` z jawnym powodem, nie fałszywe `yes`.
 
-**Kryteria akceptacji:** Każdy z 14 hostów ma w macierzy wersję (albo `unknown` z powodem) i pełny wiersz rozszerzeń; `console/docs/host-matrix.md` i `console/docs/hosts/` zgodne z kodem; `doctor --host <id> --json` zwraca ten sam wiersz; test porównuje kopie; 378 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
+**Kryteria akceptacji:** Każdy z 14 hostów ma w macierzy wersję (albo `unknown` z powodem) i pełny wiersz rozszerzeń; `console/docs/host-matrix.md` i `console/docs/hosts/` zgodne z kodem; `doctor --host <id> --json` zwraca ten sam wiersz; test porównuje kopie; 381 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
 
 ### G2 — Budżety i trwałe limity per token (F1 + F5)
 
@@ -72,7 +72,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Średnie: fałszywe blokady przy zbyt niskim limicie, koszt agregacji, kompatybilność starych trace'ów bez `tokenId`, wyścig dwóch procesów. Domyślnie włączony tylko raport; limity tylko po skonfigurowaniu.
 
-**Kryteria akceptacji:** Token po przekroczeniu budżetu dostaje kontrolowany błąd z kodem, `Retry-After` i hintem; drugi token i operator działają; licznik przeżywa restart; wpisy bez `tokenId` nie są przypisywane tokenowi; test dwóch tokenów; dokumentacja w `console/docs/operator-runbook.md`; 378 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
+**Kryteria akceptacji:** Token po przekroczeniu budżetu dostaje kontrolowany błąd z kodem, `Retry-After` i hintem; drugi token i operator działają; licznik przeżywa restart; wpisy bez `tokenId` nie są przypisywane tokenowi; test dwóch tokenów; dokumentacja w `console/docs/operator-runbook.md`; 381 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
 
 **Zależność od decyzji D1:** czy token `traces:read` widzi własny budżet i własne koszty, a konfiguracja budżetu jest tylko dla `admin`. Wariant bezpieczny (konfiguracja i widok per token tylko dla `admin`) można zrobić od razu.
 
@@ -102,7 +102,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Niskie: tylko odczyt i istniejące akcje; nie ujawniać surowych tokenów ani sekretów; przestrzegać `requireAdminScope`.
 
-**Kryteria akceptacji:** Widok działa dla admina, token bez `admin` dostaje 403 na trasach; pokazuje wyłącznie dane widoczne dla operatora; 0 naruszeń axe i 0 overflow na 1024/1440/390 px w 6 językach; brak nowych narzędzi (378 narzędzi w 52 grupach, 88 suit); proof w `console/docs/proof/`.
+**Kryteria akceptacji:** Widok działa dla admina, token bez `admin` dostaje 403 na trasach; pokazuje wyłącznie dane widoczne dla operatora; 0 naruszeń axe i 0 overflow na 1024/1440/390 px w 6 językach; brak nowych narzędzi (381 narzędzi w 52 grupach, 88 suit); proof w `console/docs/proof/`.
 
 ### G5 — Zdarzenia Events dla zgód OOB i zadań (F3)
 
@@ -116,7 +116,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Średnie: wyciek szczegółów zgód w webhooku, wolumen i pętle zdarzeń. Domyślnie webhooki pozostają wyłączone (`AGENT_ENV_EVENTS_WEBHOOK_ENABLED`), poll i stream bez zmian.
 
-**Kryteria akceptacji:** Zdarzenia zgód i zadań widoczne tylko właścicielowi/operatorowi; brak treści zgód i argumentów w zdarzeniu; test izolacji dwóch tokenów; brak pętli i podwójnej dostawy; dokumentacja w `console/docs/events.md`; 378 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
+**Kryteria akceptacji:** Zdarzenia zgód i zadań widoczne tylko właścicielowi/operatorowi; brak treści zgód i argumentów w zdarzeniu; test izolacji dwóch tokenów; brak pętli i podwójnej dostawy; dokumentacja w `console/docs/events.md`; 381 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
 
 **Zależność od decyzji D1:** kto widzi zdarzenia zgód i zadań innego tokenu (tylko operator czy także token z pewnym zakresem).
 
@@ -132,7 +132,7 @@ Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przyg
 
 **Ryzyko:** Niskie dla Apps (dodatek, nie wymóg); wysokie dla plików (zmiana draftu, streaming, bezpieczeństwo ścieżek, rozmiary).
 
-**Kryteria akceptacji:** Apps: nowe widoki z testami fallbacku i `ui://` (bez CDN, CSP, `prefers-reduced-motion`), `AGENT_ENV_MCP_APPS=off` działa, brak nowych narzędzi bez decyzji. Pliki: feature flag off domyślnie; upload i download bez base64; limity i sandbox; roundtrip z hostem; pomiar tokenów; 378 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
+**Kryteria akceptacji:** Apps: nowe widoki z testami fallbacku i `ui://` (bez CDN, CSP, `prefers-reduced-motion`), `AGENT_ENV_MCP_APPS=off` działa, brak nowych narzędzi bez decyzji. Pliki: feature flag off domyślnie; upload i download bez base64; limity i sandbox; roundtrip z hostem; pomiar tokenów; 381 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian.
 
 ### G7 — Integralność wydań i auto-update (podpis, suma, tagi)
 
@@ -178,7 +178,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 **Z4 (R26) — Agent panel (G4).** „Dodaj widok `AgentPanelView` (albo rozszerz `OverviewView`) w `console/src/views/`: wybór tokenu/hosta, tożsamość (nazwa, rola, zakresy, profil, ostatnia aktywność), zużycie i budżet (R199, po Z2), oczekujące zgody OOB z akcją, aktywne zadania i strumienie Events, ostatnie błędy z kodem, przycisk kopiowania konfiguracji hosta z `console/docs/hosts/` i tworzenia/odwołania tokenu. Tylko `admin`; dane z istniejących tras; teksty przez i18n w 6 językach; 8 motywów; dostępność klawiaturowa; 0 naruszeń axe i 0 overflow na 1024/1440/390 px. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bez nowych narzędzi MCP; bramki jak w Z1 plus `npm run i18n:gate` w `console/`; commit i push `main`."
 
-**Z5 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 378 narzędzi w 52 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
+**Z5 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 381 narzędzi w 52 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
 
 **Z6 (R27) — Dystrybucja (G3).** „Wyrównaj wersje pakietów, przygotuj i wykonaj publikację npm (po decyzji D4), opublikuj wpis `agent-env-mcp-server/server.json` w rejestrze MCP i sprawdź kartę w AI Catalog (`https://mcp.zielu.uk/server-card`, `https://mcp.zielu.uk/.well-known/ai-catalog.json`), dodaj instalację `npx` do `README.md` i `agent-env-mcp-server/README.md`, sprawdź `verify:registry` i CI. Bez tagów i `npm publish` bez decyzji; bez `force push`. Dowód w `console/docs/proof/`, wpis w `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
 
@@ -208,7 +208,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 ## Czego nie robimy
 
-- **Nie zmieniamy wersji 0.1.72 ani licznika 378 narzędzi w 52 grupach, 88 suit, 7 profili** bez osobnej decyzji; nowe funkcje idą w istniejących narzędziach, metodach JSON-RPC albo widokach.
+- **Nie zmieniamy wersji 0.1.72 ani licznika 381 narzędzi w 52 grupach, 88 suit, 7 profili** bez osobnej decyzji; nowe funkcje idą w istniejących narzędziach, metodach JSON-RPC albo widokach.
 - **Nie publikujemy npm, nie tworzymy tagów i nie robimy `force push`** przed decyzją Lukasza.
 - **Nie dodajemy portfela, automatycznych płatności ani rozliczeń** poza `paid-tools.md` bez decyzji D5.
 - **Nie implementujemy File Uploads/Downloads** przed betą i decyzją D6; draft jest eksperymentalny.
@@ -245,7 +245,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 ## Summary
 
-What we have: version 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
+What we have: version 0.1.72, 381 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 14 hosts, per-token budgets, agent panel, Events, Tasks, Skills over MCP, MCP Apps, OAuth 2.1 (CIMD/CC/DPoP/EMA), signed audit/snapshots, bridge schema pinning, Code Mode measured at 91.9% fewer tokens than the gateway dispatch loop on chains and fan-out. Still missing: public distribution, enforced release integrity, new 2026 hosts, forecast/Prometheus metrics, typed Code Mode projections, a real-model task-success KPI and x402 v2 shape.
 
 | # | Gap / opportunity | Priority | Decision | Round |
 | --- | --- | --- | --- | --- |

@@ -81,13 +81,13 @@ async function main(): Promise<void> {
     assert.equal(snapshot.profiles[row.id].count, row.tools, `${row.id}: tools-snapshot count matches`)
   }
   assert.equal(CALCULATOR_FULL.id, 'full')
-  assert.equal(CALCULATOR_FULL.tools, 378)
+  assert.equal(CALCULATOR_FULL.tools, 381)
 
   // Facts and hard-query reference evidence.
-  assert.equal(FACTS.tools, 378)
+  assert.equal(FACTS.tools, 381)
   assert.equal(FACTS.groups, 52)
   assert.equal(FACTS.profiles, 7)
-  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 378, groups: 52, profiles: 7 })
+  assert.deepEqual(CALCULATOR_EVIDENCE.facts, { tools: 381, groups: 52, profiles: 7 })
   const evalJson = JSON.parse(await readFile(join(root, 'console', 'docs', 'proof-agent-ux', 'eval.json'), 'utf8'))
   assert.equal(evalJson.discovery.queries, 48)
   assert.equal(evalJson.discovery.gateway.schemaTokens, 1744)
@@ -122,15 +122,15 @@ async function main(): Promise<void> {
   assert.equal(parseCalls('0'), 1)
   assert.equal(parseCalls('250'), 250)
   assert.equal(parseCalls('10001'), 10000)
-  assert.equal(sessionTokens('gateway', 10), 24430)
-  assert.equal(sessionTokens('gateway', 0), 2443)
-  assert.equal(sessionTokens('minimal', 25), 11435 * 25)
+  assert.equal(sessionTokens('gateway', 10), 25330)
+  assert.equal(sessionTokens('gateway', 0), 2533)
+  assert.equal(sessionTokens('minimal', 25), 11485 * 25)
   assert.equal(sessionTokens('coding', 250), 20666 * 250)
-  assert.equal(sessionTokens('full', 10), 1861010)
-  assert.equal(sessionTokens('full', 99999), 186101 * 10000)
-  assert.equal(sessionTokens('unknown', 10), 24430)
+  assert.equal(sessionTokens('full', 10), 1900170)
+  assert.equal(sessionTokens('full', 99999), 190017 * 10000)
+  assert.equal(sessionTokens('unknown', 10), 25330)
   const gatewaySavings = savingsPercent('gateway')
-  assert.ok(Math.abs(gatewaySavings - ((186101 - 2443) / 186101) * 100) < 1e-9, 'gateway saving formula')
+  assert.ok(Math.abs(gatewaySavings - ((190017 - 2533) / 190017) * 100) < 1e-9, 'gateway saving formula')
   assert.ok(gatewaySavings > 98.6 && gatewaySavings < 98.8, 'gateway saving is about 98.7%')
   assert.equal(savingsPercent('full'), 0)
   assert.ok(savingsPercent('coding') > 88 && savingsPercent('coding') < 90, 'coding saving is about 88.9%')
@@ -261,13 +261,13 @@ async function main(): Promise<void> {
     const result = container.querySelector('[data-calc-result]') as HTMLElement
     assert.equal(result.getAttribute('aria-live'), 'polite', `${lang}: result is polite aria-live`)
     const tokenNode = container.querySelector('[data-calc-session-tokens]') as HTMLElement
-    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '24430', `${lang}: gateway 10 calls = 24,430 tokens`)
-    assert.ok(container.textContent?.includes(formatNumber(24430, lang)), `${lang}: formatted session tokens render`)
+    assert.equal(tokenNode.getAttribute('data-calc-session-tokens'), '25330', `${lang}: gateway 10 calls = 25,330 tokens`)
+    assert.ok(container.textContent?.includes(formatNumber(25330, lang)), `${lang}: formatted session tokens render`)
     const savingNode = container.querySelector('[data-calc-savings]') as HTMLElement
     assert.ok(Number(savingNode.getAttribute('data-calc-savings')) > 98.6, `${lang}: saving vs full shows about 98.7%`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/proof-agent-ux/tasks.json'), `${lang}: source file renders`)
     assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('console/docs/tool-discovery.md'), `${lang}: hard-query source renders`)
-    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('378'), `${lang}: catalogue total renders`)
+    assert.ok(container.querySelector('[data-calc-source]')?.textContent?.includes('381'), `${lang}: catalogue total renders`)
     const profileFill = container.querySelector('[data-calc-fill="profile"]') as HTMLElement
     const fullFill = container.querySelector('[data-calc-fill="full"]') as HTMLElement
     assert.ok(profileFill.style.width.endsWith('%') && parseFloat(profileFill.style.width) > 1, `${lang}: profile bar has a visible width`)

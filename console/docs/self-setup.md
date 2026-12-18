@@ -2,7 +2,7 @@
 
 Cel: człowiek nie musi nic konfigurować ani czytać dokumentacji przed
 pierwszym połączeniem. Serwer sam mówi agentowi, jak się podłączyć, i prowadzi
-go przy pierwszym kontakcie. Bez nowego narzędzia (378 narzędzi w 52 grupach)
+go przy pierwszym kontakcie. Bez nowego narzędzia (381 narzędzi w 52 grupach)
 i bez nowej zależności; wersja zostaje 0.1.72.
 
 ## 1. `instructions` w `initialize` i `server/discover`

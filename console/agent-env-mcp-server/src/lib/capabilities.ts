@@ -67,7 +67,7 @@ const OPT_CODE = [
   'agent_efficiency_fuzzy_patch',
   'agent_efficiency_verify_grounding',
 ]
-const OPT_PLANNING = ['agent_efficiency_hypothesis_ledger']
+const OPT_PLANNING = ['agent_efficiency_hypothesis_ledger', 'continuous_improvement_experiment']
 const OPT_MEMORY = [
   'knowledge_vault_commit',
   'knowledge_vault_list',
@@ -113,6 +113,8 @@ const OPT_MULTI_AGENT = [
 const OPT_OBSERVABILITY = [
   'optimization_journal_list',
   'optimization_journal_record',
+  'continuous_improvement_cycle',
+  'continuous_improvement_report',
   'agent_insight_engine_analyze',
   'cost_attribution_report',
   'cost_attribution_record',

@@ -821,7 +821,7 @@ async function main(): Promise<void> {
   const consolePkg = JSON.parse(await readFile(join(root, 'console', 'package.json'), 'utf8'))
   assert.equal(heroManifest.version, consolePkg.version, 'hero manifest matches the console version')
   assert.equal(heroManifest.version, '0.1.72', 'hero manifest stays on 0.1.72')
-  assert.equal(heroManifest.toolCount, 378, 'hero manifest keeps 378 distinct tools')
+  assert.equal(heroManifest.toolCount, 381, 'hero manifest keeps 378 distinct tools')
   assert.equal(heroManifest.groupCount, 52, 'hero manifest keeps 52 groups')
   assert.equal(heroManifest.theme, 'phosphor')
   assert.equal(heroManifest.route, 'overview')

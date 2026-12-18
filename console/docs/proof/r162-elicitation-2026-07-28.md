@@ -1,7 +1,7 @@
 # R162 — URL-mode elicitation zgodne z MCP 2026-07-28 (L1)
 
 Data: 2026-12-18. Zakres: luka L1 (P1) z
-`console/docs/research/round17-2026-12.md`. Wersja 0.1.72, 378 narzędzi w 52
+`console/docs/research/round17-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
 grupach, 88 suit, bez nowej zależności, bez zmian rankingu, `tools/list` i
 `eval:agent-ux`.
 
@@ -72,7 +72,7 @@ Stan na 2026-12-18 (katalog `console/`):
 - `npm test` — exit 0 (`TEST_EXIT:0`, wszystkie 88 suit, w tym
   `mcp-apps.test.ts` i `execution-security.test.ts`).
 - `npm run verify:docs` (z `agent-env-mcp-server/`) — exit 0 (29 plików,
-  170 linków, 378 narzędzi w 52 grupach, 88 suit).
+  170 linków, 381 narzędzi w 52 grupach, 88 suit).
 - `npm run check:facts` — exit 0.
 - `npm run security:scan` — exit 0 (`high=0 medium=74 files=285 packages=391`);
   `console/docs/proof-security/dependency-scan.md` odświeżony przez skan i w

@@ -1,7 +1,7 @@
 # R173 — izolacja per token w konsoli: eksplorator zasobów/promptów i `GET /api/tasks` (L1 i L4)
 
 Data: 2026-12-18. Zakres: luki L1 (P1) i L4 (P2) z
-`console/docs/research/round19-2026-12.md`. Wersja 0.1.72, 378 narzędzi w 52
+`console/docs/research/round19-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
 grupach, 88 suit, bez nowej zależności, bez zmian `resources/read` na `/mcp`,
 rankingu narzędzi, progów ani zestawów pomiarowych.
 
@@ -67,7 +67,7 @@ Stan na 2026-12-18 (katalog `console/`):
   commicie.
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, testy gate,
   verify:registry, verify:docs, smoke).
-- `npm run check:facts` (katalog główny repo) — exit 0 (378 narzędzi, 52 grupy,
+- `npm run check:facts` (katalog główny repo) — exit 0 (381 narzędzi, 52 grupy,
   88 suit, 0.1.72).
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,

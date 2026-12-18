@@ -12913,8 +12913,8 @@
       ]
     },
     "research": {
-      "count": 176,
-      "hash": "afe70093337718357aabc2c315c98b3bb694144ce49e685cb0d538afd818c39c",
+      "count": 179,
+      "hash": "447851878bd06ba2b0c764e6b043fb2c1cfdb818f2cf8c67e142c4d485259c07",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -17111,6 +17111,505 @@
               "matches",
               "hint"
             ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "continuous_improvement_cycle",
+          "title": "Run the Continuous Improvement cycle and propose 1-3 experiments",
+          "description": "Rank the biggest. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "description": "Only keep deviations of this category",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 3,
+                "description": "How many proposals to return, 1-3 Minimum value: 1. Maximum value: 3.",
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "continuous_improvement_experiment",
+          "title": "Record, measure, decide or list Continuous Improvement experiments",
+          "description": "One experiment ledger. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "Ledger action",
+                "enum": [
+                  "record",
+                  "measure",
+                  "decide",
+                  "list",
+                  "get"
+                ],
+                "type": "string"
+              },
+              "category": {
+                "description": "Category for record or list filter",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "description": {
+                "description": "Minimum length: 4. Maximum length: 4000.",
+                "maxLength": 4000,
+                "minLength": 4,
+                "type": "string"
+              },
+              "id": {
+                "description": "Experiment id for get, measure or decide Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "options": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "author": {
+                    "description": "Maximum length: 80.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "before": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "decision": {
+                    "enum": [
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "hypothesis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "expectedDeltaPct": {
+                        "description": "Minimum value: 0. Maximum value: 10000.",
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "expectedDirection": {
+                        "enum": [
+                          "increase",
+                          "decrease"
+                        ],
+                        "type": "string"
+                      },
+                      "metric": {
+                        "description": "Minimum length: 1. Maximum length: 80.",
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "statement": {
+                        "description": "Minimum length: 4. Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "minLength": 4,
+                        "type": "string"
+                      },
+                      "unit": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "metric",
+                      "expectedDirection"
+                    ],
+                    "type": "object"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "links": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "feedbackIds": {
+                        "description": "Maximum items: 20.",
+                        "items": {
+                          "description": "Maximum length: 80.",
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "hypothesisId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "optimizationJournalId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "outcomeId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "measurement": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "controlDescription": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "controlMode": {
+                        "enum": [
+                          "before_after",
+                          "control_group"
+                        ],
+                        "type": "string"
+                      },
+                      "frozenSetName": {
+                        "description": "Minimum length: 1. Maximum length: 160.",
+                        "maxLength": 160,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "frozenSetPath": {
+                        "description": "Maximum length: 400.",
+                        "maxLength": 400,
+                        "type": "string"
+                      },
+                      "frozenSetSha256": {
+                        "description": "Minimum length: 16. Maximum length: 128.",
+                        "maxLength": 128,
+                        "minLength": 16,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "frozenSetName",
+                      "frozenSetSha256",
+                      "controlMode"
+                    ],
+                    "type": "object"
+                  },
+                  "reason": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollback": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollbackApplied": {
+                    "type": "boolean"
+                  },
+                  "secondaryMetrics": {
+                    "description": "Maximum items: 10.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "higherIsBetter": {
+                          "type": "boolean"
+                        },
+                        "metric": {
+                          "description": "Minimum length: 1. Maximum length: 80.",
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "unit": {
+                          "description": "Maximum length: 40.",
+                          "maxLength": 40,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "metric"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "versions": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "console": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "profile": {
+                        "description": "Maximum length: 60.",
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      "server": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "toolset": {
+                        "description": "Maximum length: 120.",
+                        "maxLength": 120,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "title": {
+                "description": "Minimum length: 2. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "continuous_improvement_report",
+          "title": "Build the Continuous Improvement KPI report with trend and export JSON or Markdown",
+          "description": "KPI rows (current. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "default": "both",
+                "description": "Report format to return",
+                "enum": [
+                  "json",
+                  "markdown",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Maximum experiments included in the KPI calculation Minimum value: 1. Maximum value: 500.",
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "save": {
+                "default": false,
+                "description": "Write the report files under $AGENT_ENV_HOME/improvement/reports",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
             "type": "object"
           },
           "annotations": {
@@ -25982,8 +26481,8 @@
       ]
     },
     "ops": {
-      "count": 223,
-      "hash": "9fea6e4c641c14527582c3effa1e09b18642ce888c5e2bd87c3b884959caf1e4",
+      "count": 226,
+      "hash": "a9d28957fa59684918f02369b4a2424ae8799d1032659a4fc8321ab7ff801ae9",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -31022,6 +31521,505 @@
               "matches",
               "hint"
             ],
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "continuous_improvement_cycle",
+          "title": "Run the Continuous Improvement cycle and propose 1-3 experiments",
+          "description": "Rank the biggest. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "description": "Only keep deviations of this category",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 3,
+                "description": "How many proposals to return, 1-3 Minimum value: 1. Maximum value: 3.",
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "continuous_improvement_experiment",
+          "title": "Record, measure, decide or list Continuous Improvement experiments",
+          "description": "One experiment ledger. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "Ledger action",
+                "enum": [
+                  "record",
+                  "measure",
+                  "decide",
+                  "list",
+                  "get"
+                ],
+                "type": "string"
+              },
+              "category": {
+                "description": "Category for record or list filter",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "description": {
+                "description": "Minimum length: 4. Maximum length: 4000.",
+                "maxLength": 4000,
+                "minLength": 4,
+                "type": "string"
+              },
+              "id": {
+                "description": "Experiment id for get, measure or decide Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "options": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "author": {
+                    "description": "Maximum length: 80.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "before": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "decision": {
+                    "enum": [
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "hypothesis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "expectedDeltaPct": {
+                        "description": "Minimum value: 0. Maximum value: 10000.",
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "expectedDirection": {
+                        "enum": [
+                          "increase",
+                          "decrease"
+                        ],
+                        "type": "string"
+                      },
+                      "metric": {
+                        "description": "Minimum length: 1. Maximum length: 80.",
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "statement": {
+                        "description": "Minimum length: 4. Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "minLength": 4,
+                        "type": "string"
+                      },
+                      "unit": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "metric",
+                      "expectedDirection"
+                    ],
+                    "type": "object"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "links": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "feedbackIds": {
+                        "description": "Maximum items: 20.",
+                        "items": {
+                          "description": "Maximum length: 80.",
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "hypothesisId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "optimizationJournalId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "outcomeId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "measurement": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "controlDescription": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "controlMode": {
+                        "enum": [
+                          "before_after",
+                          "control_group"
+                        ],
+                        "type": "string"
+                      },
+                      "frozenSetName": {
+                        "description": "Minimum length: 1. Maximum length: 160.",
+                        "maxLength": 160,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "frozenSetPath": {
+                        "description": "Maximum length: 400.",
+                        "maxLength": 400,
+                        "type": "string"
+                      },
+                      "frozenSetSha256": {
+                        "description": "Minimum length: 16. Maximum length: 128.",
+                        "maxLength": 128,
+                        "minLength": 16,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "frozenSetName",
+                      "frozenSetSha256",
+                      "controlMode"
+                    ],
+                    "type": "object"
+                  },
+                  "reason": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollback": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollbackApplied": {
+                    "type": "boolean"
+                  },
+                  "secondaryMetrics": {
+                    "description": "Maximum items: 10.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "higherIsBetter": {
+                          "type": "boolean"
+                        },
+                        "metric": {
+                          "description": "Minimum length: 1. Maximum length: 80.",
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "unit": {
+                          "description": "Maximum length: 40.",
+                          "maxLength": 40,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "metric"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "versions": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "console": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "profile": {
+                        "description": "Maximum length: 60.",
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      "server": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "toolset": {
+                        "description": "Maximum length: 120.",
+                        "maxLength": 120,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "title": {
+                "description": "Minimum length: 2. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "continuous_improvement_report",
+          "title": "Build the Continuous Improvement KPI report with trend and export JSON or Markdown",
+          "description": "KPI rows (current. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "default": "both",
+                "description": "Report format to return",
+                "enum": [
+                  "json",
+                  "markdown",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Maximum experiments included in the KPI calculation Minimum value: 1. Maximum value: 500.",
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "save": {
+                "default": false,
+                "description": "Write the report files under $AGENT_ENV_HOME/improvement/reports",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
             "type": "object"
           },
           "annotations": {
@@ -42627,8 +43625,8 @@
       ]
     },
     "full": {
-      "count": 378,
-      "hash": "cbc729e061102d3588bb7f67553f3fbafbfc421f7e291c6c919beb392ef01adf",
+      "count": 381,
+      "hash": "3e2ec656ee7423fd94405fee0ea41075f3b6042f242f656686956001645eaeb1",
       "tools": [
         {
           "name": "agent_activity",
@@ -49746,6 +50744,505 @@
             "idempotentHint": false,
             "openWorldHint": true,
             "readOnlyHint": false
+          }
+        },
+        {
+          "name": "continuous_improvement_cycle",
+          "title": "Run the Continuous Improvement cycle and propose 1-3 experiments",
+          "description": "Rank the biggest. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "description": "Only keep deviations of this category",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 3,
+                "description": "How many proposals to return, 1-3 Minimum value: 1. Maximum value: 3.",
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          }
+        },
+        {
+          "name": "continuous_improvement_experiment",
+          "title": "Record, measure, decide or list Continuous Improvement experiments",
+          "description": "One experiment ledger. When to use: modify state; not other tasks (use optimization_journal_list). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "description": "Ledger action",
+                "enum": [
+                  "record",
+                  "measure",
+                  "decide",
+                  "list",
+                  "get"
+                ],
+                "type": "string"
+              },
+              "category": {
+                "description": "Category for record or list filter",
+                "enum": [
+                  "context",
+                  "tool_search",
+                  "hints",
+                  "cost",
+                  "scanner",
+                  "interface"
+                ],
+                "type": "string"
+              },
+              "description": {
+                "description": "Minimum length: 4. Maximum length: 4000.",
+                "maxLength": 4000,
+                "minLength": 4,
+                "type": "string"
+              },
+              "id": {
+                "description": "Experiment id for get, measure or decide Minimum length: 1. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "options": {
+                "additionalProperties": false,
+                "properties": {
+                  "after": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "author": {
+                    "description": "Maximum length: 80.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "before": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "notes": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "sampleSize": {
+                        "description": "Minimum value: 0. Maximum value: 1000000.",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "decision": {
+                    "enum": [
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "hypothesis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "expectedDeltaPct": {
+                        "description": "Minimum value: 0. Maximum value: 10000.",
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "expectedDirection": {
+                        "enum": [
+                          "increase",
+                          "decrease"
+                        ],
+                        "type": "string"
+                      },
+                      "metric": {
+                        "description": "Minimum length: 1. Maximum length: 80.",
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "statement": {
+                        "description": "Minimum length: 4. Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "minLength": 4,
+                        "type": "string"
+                      },
+                      "unit": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "metric",
+                      "expectedDirection"
+                    ],
+                    "type": "object"
+                  },
+                  "limit": {
+                    "description": "Minimum value: 1. Maximum value: 500.",
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "links": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "feedbackIds": {
+                        "description": "Maximum items: 20.",
+                        "items": {
+                          "description": "Maximum length: 80.",
+                          "maxLength": 80,
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "hypothesisId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "optimizationJournalId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "outcomeId": {
+                        "description": "Maximum length: 80.",
+                        "maxLength": 80,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "measurement": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "controlDescription": {
+                        "description": "Maximum length: 1000.",
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "controlMode": {
+                        "enum": [
+                          "before_after",
+                          "control_group"
+                        ],
+                        "type": "string"
+                      },
+                      "frozenSetName": {
+                        "description": "Minimum length: 1. Maximum length: 160.",
+                        "maxLength": 160,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "frozenSetPath": {
+                        "description": "Maximum length: 400.",
+                        "maxLength": 400,
+                        "type": "string"
+                      },
+                      "frozenSetSha256": {
+                        "description": "Minimum length: 16. Maximum length: 128.",
+                        "maxLength": 128,
+                        "minLength": 16,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "frozenSetName",
+                      "frozenSetSha256",
+                      "controlMode"
+                    ],
+                    "type": "object"
+                  },
+                  "reason": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollback": {
+                    "description": "Maximum length: 1000.",
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "rollbackApplied": {
+                    "type": "boolean"
+                  },
+                  "secondaryMetrics": {
+                    "description": "Maximum items: 10.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "after": {
+                          "type": "number"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "higherIsBetter": {
+                          "type": "boolean"
+                        },
+                        "metric": {
+                          "description": "Minimum length: 1. Maximum length: 80.",
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "unit": {
+                          "description": "Maximum length: 40.",
+                          "maxLength": 40,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "metric"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "adopted",
+                      "reverted",
+                      "inconclusive"
+                    ],
+                    "type": "string"
+                  },
+                  "versions": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "console": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "profile": {
+                        "description": "Maximum length: 60.",
+                        "maxLength": 60,
+                        "type": "string"
+                      },
+                      "server": {
+                        "description": "Maximum length: 40.",
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "toolset": {
+                        "description": "Maximum length: 120.",
+                        "maxLength": 120,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "title": {
+                "description": "Minimum length: 2. Maximum length: 200.",
+                "maxLength": 200,
+                "minLength": 2,
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "continuous_improvement_report",
+          "title": "Build the Continuous Improvement KPI report with trend and export JSON or Markdown",
+          "description": "KPI rows (current. When to use: read data; not other tasks (use optimization_journal_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "format": {
+                "default": "both",
+                "description": "Report format to return",
+                "enum": [
+                  "json",
+                  "markdown",
+                  "both"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "description": "Maximum experiments included in the KPI calculation Minimum value: 1. Maximum value: 500.",
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "save": {
+                "default": false,
+                "description": "Write the report files under $AGENT_ENV_HOME/improvement/reports",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": {},
+            "description": "Read-only tool result: a JSON object with the tool payload, or the trim notice when the answer exceeded the inline budget.",
+            "properties": {
+              "_untrustedContent": {
+                "additionalProperties": {},
+                "properties": {
+                  "contentHash": {
+                    "type": "string"
+                  },
+                  "dataOnly": {
+                    "const": true,
+                    "type": "boolean"
+                  },
+                  "fetchedAt": {
+                    "type": "string"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "hashAlgorithm": {
+                    "type": "string"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dataOnly",
+                  "source",
+                  "notice"
+                ],
+                "type": "object"
+              },
+              "count": {},
+              "ok": {},
+              "trimmed": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
           }
         },
         {

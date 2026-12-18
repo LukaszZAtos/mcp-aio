@@ -144,7 +144,7 @@ const transport = new StreamableHTTPClientTransport(
 )
 const client = new Client({ name: 'operator-check', version: '1.0.0' })
 await client.connect(transport)
-const { tools } = await client.listTools()          // 378 narzędzi w pełnym profilu
+const { tools } = await client.listTools()          // 381 narzędzi w pełnym profilu
 await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```
@@ -3902,7 +3902,7 @@ wiązania odpowiedzi podpisanym `requestState`; proof:
 `console/docs/proof/r150-elicitation-url-mode.md`,
 `console/docs/proof/r158-elicitation-complete.md` i
 `console/docs/proof/r162-elicitation-2026-07-28.md`.
-Wersja 0.1.72, 378 narzędzi w 52 grupach, bez publikacji, tagu, force push,
+Wersja 0.1.72, 381 narzędzi w 52 grupach, bez publikacji, tagu, force push,
 zmian `nightly` i strony.
 
 ## 50. Sampling, roots i subskrypcje zasobów klienta (R159, luka L7)
@@ -3973,7 +3973,7 @@ Kod: `console/agent-env-mcp-server/src/lib/client-roots.ts`,
 `console/agent-env-mcp-server/src/resources.ts`, `console/server.ts`.
 Testy: `console/tests/capability-gaps.test.ts` (istniejąca suita). Proof:
 `console/docs/proof/r159-sampling-roots-subscriptions.md`. Wersja 0.1.72,
-378 narzędzi w 52 grupach, bez nowych zależności.
+381 narzędzi w 52 grupach, bez nowych zależności.
 
 ## 51. Eksplorator zasobów i promptów konsoli (R173)
 
@@ -4050,7 +4050,7 @@ dla właściciela wywołującego, jest idempotentny dla draftu (brak rekordu to
 `removed: false`) i nie anuluje subskrypcji innego tokenu. Testy: sekcja 9b
 `console/tests/events-extension.test.ts`; docs: `console/docs/events.md`;
 proof: `console/docs/proof/r184-events-webhooks-draft.md`. Wersja 0.1.72,
-378 narzędzi w 52 grupach, 88 suit, bez nowej zależności.
+381 narzędzi w 52 grupach, 88 suit, bez nowej zależności.
 
 ## 54. Izolacja REST Events i 128-bitowe `taskId` (R186, L6 i L7 rundy 20)
 
@@ -4148,7 +4148,7 @@ Testy: `console/tests/token-budget.test.ts` (sekcja R210) — dwa tokeny (jeden 
 budżetem, drugi bez), egzekwowanie na `/mcp` i przed handlerem, próg ostrzeżenia,
 tryb tylko raport, limit USD, trwałość licznika po restarcie aplikacji, izolacja
 widoku (token bez `admin` nie widzi budżetów) i operator bez limitu. Proof:
-`console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 378 narzędzi / 52
+`console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 381 narzędzi / 52
 grupy / 88 suit bez zmian.
 
 ## 56. Agent panel for a token or host (R212, G4)
@@ -4197,7 +4197,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `ui://mcp-aio/token-budget` on `mcp_apps_budget` and
   `ui://mcp-aio/oob-approvals` on `mcp_apps_status` (five `ui://` resources in
   total). The existing `_meta.ui.resourceUri` mapping of the three tools is
-  unchanged and no new MCP tool is registered (378 tools in 52 groups).
+  unchanged and no new MCP tool is registered (381 tools in 52 groups).
 - The server-status and budget views include the new sections: pending OOB
   approvals on `mcp_apps_status` and per-token budgets with `forecast` on
   `mcp_apps_budget`. Token budget data and OOB approval data are returned only
@@ -4302,5 +4302,33 @@ delivery per threshold per period with HMAC verification, payload redaction,
 forecast in `_meta` and status/event, SLO aggregation, admin-only read,
 resource access, OTel names/attributes), plus updated Events list counts in
 `events-extension.test.ts` and `host-smoke.test.ts`. Proof:
-`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (378 tools,
+`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (381 tools,
 52 groups, 88 suites, 7 profiles).
+## 59. Continuous Improvement: jeden cykl zmiany i raport KPI (R226)
+
+Kazda zmiana (kontekst, wyszukiwanie narzedzi, podpowiedzi, koszty, skaner,
+interfejs) przechodzi ten sam mierzalny cykl: pomiar -> diagnoza -> hipoteza
+-> test na zamrozonym zestawie -> decyzja `adopted`/`reverted`/`inconclusive`
+-> KPI. Szczegoly i przyklady: [continuous-improvement.md](continuous-improvement.md).
+
+- Narzedzia w grupie `optimization_journal`:
+  `continuous_improvement_cycle` (odczyt danych i 1-3 propozycje eksperymentow),
+  `continuous_improvement_experiment` (akcje `record`, `measure`, `decide`,
+  `list`, `get`) oraz `continuous_improvement_report` (KPI z wartoscia obecna,
+  poprzednia, zmiana i trendem; eksport JSON/Markdown).
+- Eksperyment zapisuje sie tylko z hipoteza, wartoscia przed, SHA-256
+  zamrozonego zestawu (domyslnie R221) i trybem porownania (`before_after`
+  albo `control_group`). Niekorzystny wynik blokuje `adopted`; `reverted`
+  wymaga opisu cofniecia, a kazda decyzja dopisuje linie do ledgera wynikow
+  (`source: continuous_improvement`).
+- Cykl czyta istniejace klocki: wyniki (`outcome_*`), slady (`trace_*`),
+  dziennik optymalizacji (`optimization_journal_*`), feedback
+  (`submit_feedback`) i wyniki modulu R225, jesli sa (kategoria `context`,
+  metryki `tokens_pack`, `relevance_accuracy`, `task_success`, `cost`).
+- Zapis: `$AGENT_ENV_HOME/improvement/experiments.json`; raporty w
+  `$AGENT_ENV_HOME/improvement/reports/`. Tekst przechodzi przez redakcje
+  sekretow.
+- API konsoli (tylko admin): `GET /api/continuous-improvement/report`,
+  `GET /api/continuous-improvement/experiments`,
+  `POST /api/continuous-improvement/cycle`.
+

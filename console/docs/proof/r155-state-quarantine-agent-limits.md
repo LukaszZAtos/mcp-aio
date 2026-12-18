@@ -2,7 +2,7 @@
 
 Data: 2026-12-17. Zakres: luki L1 (kwarantanna uszkodzonych plików stanu) i L2
 (twarde egzekwowanie `maxCostUsd`/`maxTasksPerDay` w Agent Control Center) z
-`console/docs/research/round16-2026-12.md`. Wersja 0.1.72, 378 narzędzi w 52
+`console/docs/research/round16-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
 grupach, 88 suit, bez nowej zależności, bez zmian rankingu i `tools/list`.
 
 ## L1 — co zmieniono
@@ -116,7 +116,7 @@ Wszystkie w istniejących suitach (nadal 88, bez nowej suity):
 | `cd console && npx tsx tests/execution-security.test.ts` | pass — `PASS R155 agent limits: task/cost limits, envelope, exceptions, API, audit, no raw token` |
 | `cd console && npm test` | pass — exit 0 (88 suit; przed rebase `/tmp/r155-test.log`, po rebase na `49ac254` `/tmp/r155-test-rebased.log`, oba `EXIT:0`) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass after this proof file was added (29 files; `console/README.md` cites this file) |
-| `npm run check:facts` (root) | pass — 0.1.72, 378 tools / 52 groups, 88 suites, 7 profiles |
+| `npm run check:facts` (root) | pass — 0.1.72, 381 tools / 52 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass — high 0, medium 74, files 282, packages 391; `console/docs/proof-security/dependency-scan.md` regenerated (new file `src/lib/json-store.ts`, shifted sandbox line numbers) |
 
 ## CI

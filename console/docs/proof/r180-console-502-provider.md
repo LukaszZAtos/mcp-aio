@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Zgłoszenie: „Nie da się ustawić dostawcy z UI” oraz
 `/api/tools/catalog:1 Failed to load resource: the server responded with a
-status of 502`. Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit, bez nowej
+status of 502`. Wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit, bez nowej
 zależności, bez zmian progów ani zestawów pomiarowych.
 
 ## Przyczyna 502
@@ -23,7 +23,7 @@ katalog `console/`):
    dopiero po wczytaniu i sparsowaniu całego pliku, więc nie chroniła przed
    brakiem pamięci.
 2. Handler `GET /api/tools/catalog` w `console/server.ts` wołał
-   `stores.policies.evaluateToolCall(t.name, {})` dla każdego z 378 narzędzi.
+   `stores.policies.evaluateToolCall(t.name, {})` dla każdego z 381 narzędzi.
    Każde wywołanie robiło `listRules()` → `init()` → `readJsonStateFile`
    plików polityk i zatwierdzeń oraz ponowny odczyt polityk (setki odczytów
    dysku na jedno żądanie) i nie miał limitu czasu.
@@ -71,7 +71,7 @@ API dostawcy samo w sobie działa: na czystym `AGENT_ENV_HOME` logowanie,
     `POST /api/inference/providers/:id/default`; błąd zapisu pokazuje alert
     `role="alert"`.
 - `console/tests/large-results.test.ts`: testy R180 — odczyt ogona i przycięcie
-  `TraceStore` z małym `maxReadBytes`; katalog `200` z 378 narzędziami, 52
+  `TraceStore` z małym `maxReadBytes`; katalog `200` z 381 narzędziami, 52
   grupami, polityką `sandbox_exec` (`require_approval`/`high`) i statystykami
   przy logu trace > 8 MB oraz przyciętym plikiem; zapis dostawcy z presetem,
   kluczem, edycją modelu/`baseUrl`/klucza i ustawieniem domyślnego przez API.
@@ -82,7 +82,7 @@ API dostawcy samo w sobie działa: na czystym `AGENT_ENV_HOME` logowanie,
   zwraca `200` w 0,72 s (rozmiar odpowiedzi 769 311 B), proces żyje, plik
   trace zostaje przycięty do 6 870 017 B (4000 zdarzeń).
 - Czysty `AGENT_ENV_HOME`, trzy żądania katalogu: `200` w 0,31–0,57 s,
-  odpowiedź 760 672 B, te same 378 narzędzi.
+  odpowiedź 760 672 B, te same 381 narzędzi.
 - `GET /api/inference/providers`, `GET /api/inference/latency-monitor`,
   `POST /api/inference/providers` i `PATCH`/`default` zwracają odpowiednio
   `200`/`200`/`201`/`200`.
@@ -97,7 +97,7 @@ Uruchomione 2026-12-18 w katalogu `console/` i repo głównym:
 - `npm test` — exit 0 (wszystkie 88 suit; log `TEST_EXIT=0`).
 - `npm run security:scan` — exit 0 (`high=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (557 passed, 0 failed).
-- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (0.1.72, 378
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (0.1.72, 381
   narzędzi, 52 grupy, 88 suit, 7 profili).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 

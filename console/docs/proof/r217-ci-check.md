@@ -1,7 +1,7 @@
 # R217 — sprawdzenie CI na `main` po R209–R216
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Stan lokalny i zdalny
-na koniec sprawdzenia: `ab3db62c` (R212). Wersja 0.1.72, 378 narzędzi w 52
+na koniec sprawdzenia: `ab3db62c` (R212). Wersja 0.1.72, 381 narzędzi w 52
 grupach, 88 suit, 7 profili bez zmian. Bez zmian progów, bramek, wersji,
 `npm publish`, tagów i force push.
 

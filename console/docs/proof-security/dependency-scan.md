@@ -15,9 +15,9 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 307 |
-| Source lines scanned | 166493 |
-| `server.registerTool(` registrations | 262 |
+| Source files scanned | 310 |
+| Source lines scanned | 168121 |
+| `server.registerTool(` registrations | 265 |
 | `fetch(` call sites | 89 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 34 |
@@ -128,13 +128,13 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 378 | 0 | 0 |
+| Tool descriptions | 381 | 0 | 0 |
 | Skill texts | 6 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 
-- Tool descriptions digest: `f9ec436046e8f7315d56cf6e1d1085f8f0339d0d5e6ba1977ba80f176e32b7fe`
+- Tool descriptions digest: `b4605cc9773e2bc1dccf07427bab141c675befe1047a7af5915237316b648dea`
 - Skill texts digest: `6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

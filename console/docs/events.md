@@ -10,7 +10,7 @@ The contract follows the MCP Events extension (SEP-3415,
 
 `server/discover`, `/server-card` and `initialize` advertise
 `io.modelcontextprotocol/events`. The extension adds three core MCP methods,
-plus three opt-in webhook methods, never tools: the tool catalogue stays at 378 tools in 52 groups, gateway five tools
+plus three opt-in webhook methods, never tools: the tool catalogue stays at 381 tools in 52 groups, gateway five tools
 and 2,443 measured schema tokens, and the `tools/list` snapshot is unchanged.
 The methods require the 2026-07-28 revision. While webhooks are disabled the
 extension capability carries `delivery: ["poll", "stream"]` and
@@ -402,7 +402,7 @@ switch is on.
 `console/tests/events-extension.test.ts` checks:
 
 - `server/discover` and `/server-card` advertise the extension; gateway five
-  tools, full 378 tools, no `events/*` in `tools/list`;
+  tools, full 381 tools, no `events/*` in `tools/list`;
 - `events/list` returns the six types with schemas, `delivery: ["poll", "stream"]`
   and paginated pages; the extension capability and `/server-card` advertise
   both delivery modes and `events/stream`;

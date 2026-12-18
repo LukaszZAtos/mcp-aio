@@ -182,6 +182,8 @@ import { registerOptimizationTools } from './tools/optimization.js'
 import { GoldenRunStore } from './store/golden.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
+import { ContinuousImprovementStore } from './store/continuous-improvement.js'
+import { registerContinuousImprovementTools } from './tools/continuous-improvement.js'
 import { registerHandoverTools } from './tools/handovers.js'
 import { registerHttpTools } from './tools/http.js'
 import { registerInferenceTools } from './tools/inference.js'
@@ -274,6 +276,7 @@ export interface UnifiedStores {
   artifacts: ArtifactSpillStore
   contextGuard: ContextGuardService
   optimizationJournal: OptimizationJournalStore
+  continuousImprovement: ContinuousImprovementStore
   skillPruning: SkillPruningEngine
   resourceGovernor: GlobalResourceGovernor
   patternAnalyzer: AgentPatternAnalyzerStore
@@ -1057,6 +1060,9 @@ export async function createUnifiedStores(
     sessionTtlMs: cfg.contextGuardSessionTtlMs,
   })
   const optimizationJournal = new OptimizationJournalStore(join(cfg.home, 'optimization-journal.json'))
+  const continuousImprovement = new ContinuousImprovementStore(join(cfg.home, 'improvement', 'experiments.json'), {
+    workspaceDir: cfg.workspaceDir,
+  })
   const skillPruning = new SkillPruningEngine()
   const resourceGovernor = new GlobalResourceGovernor(join(cfg.home, 'resource-governor.json'))
   const patternAnalyzer = new AgentPatternAnalyzerStore(join(cfg.home, 'pattern-analyzer.json'))
@@ -1115,6 +1121,7 @@ export async function createUnifiedStores(
     artifacts.init(),
     contextGuard.init(),
     optimizationJournal.init(),
+    continuousImprovement.init(),
     resourceGovernor.init(),
     patternAnalyzer.init(),
     roiEngine.init(),
@@ -1200,6 +1207,7 @@ export async function createUnifiedStores(
     artifacts,
     contextGuard,
     optimizationJournal,
+    continuousImprovement,
     skillPruning,
     resourceGovernor,
     patternAnalyzer,
@@ -3250,6 +3258,15 @@ export function buildMcpServerInstance(
   registerDeployTools(server, new DeploymentService(stores.config, stores.git))
   registerTestTools(server, stores.config, outcomeStore)
   registerOutcomeTools(server, outcomeStore)
+  registerContinuousImprovementTools(server, {
+    config: stores.config,
+    store: stores.continuousImprovement,
+    outcomes: outcomeStore,
+    traces: stores.traces,
+    journal: stores.optimizationJournal,
+    feedback: stores.feedback,
+    context,
+  })
   const groundedReflections = new GroundedReflectionStore(
     stores.config.groundedReflectionsFile,
     outcomeStore,

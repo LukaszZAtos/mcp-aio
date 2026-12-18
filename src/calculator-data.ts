@@ -2,10 +2,10 @@
   Data for the token cost calculator. Every number comes from an existing
   measurement in the repository:
   - per-profile tools/list schema tokens and tool counts:
-    console/docs/proof-agent-ux/tasks.json (generated 2026-12-16, server trace,
+    console/docs/proof-agent-ux/tasks.json (generated 2026-12-18, server trace,
     tokensMeasured: true, gpt-tokenizer r50k_base@4.1.2), mirrored in
     src/cost-data.ts;
-  - catalogue totals: src/facts.ts (378 tools in 52 groups, 7 profiles);
+  - catalogue totals: src/facts.ts (381 tools in 52 groups, 7 profiles);
   - hard-query reference: console/docs/tool-discovery.md and
     console/docs/proof-agent-ux/eval.json (generated 2026-12-17, 48 hard
     queries, tokens = ceil(chars / 4)).
@@ -36,7 +36,7 @@ export const CALCULATOR_EVIDENCE = {
     schemaOnly: { gateway: 1744, full: 133135 },
     averageTask: { gateway: 2494, full: 133147 },
   },
-  measuredAt: '2026-12-16',
+  measuredAt: '2026-12-18',
   tokenizer: 'gpt-tokenizer r50k_base@4.1.2',
   files: {
     tasks: 'console/docs/proof-agent-ux/tasks.json',

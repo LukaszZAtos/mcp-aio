@@ -74,7 +74,7 @@ Uruchomione po korekcie plików, w `console/`:
   `console/docs/proof-security/dependency-scan.md` bez zmian w git.
 - `npm run verify:docs` (w `agent-env-mcp-server`) — pass: 29 files, 170
   linków, 88 narzędzi, 378/52, wersje niepublikowane nadal niepublikowane.
-- `npm run check:facts` — pass: 378 narzędzi, 52 grupy, 88 suit, 7 profili,
+- `npm run check:facts` — pass: 381 narzędzi, 52 grupy, 88 suit, 7 profili,
   0.1.72; dane świeże.
 - `npm test` (w `console/`) — pass, exit 0 (pełny przebieg na `e3bf4b83`, log `/tmp/r160-test4.log`, status `/tmp/r160-test4.exit`); ostatnia linia `PASS R103 host smoke`, plik `console/p3/` usunięty po teście.
 

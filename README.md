@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/LukaszZAtos/mcp-aio/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ff9f2e?style=for-the-badge&labelColor=0b1416"></a>
   <img alt="Version 0.1.72" src="https://img.shields.io/badge/version-0.1.72-ff9f2e?style=for-the-badge&labelColor=0b1416">
-  <img alt="378 tools in 52 groups" src="https://img.shields.io/badge/378%20tools%20%C2%B7%2052%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
+  <img alt="381 tools in 52 groups" src="https://img.shields.io/badge/381%20tools%20%C2%B7%2052%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="6 languages" src="https://img.shields.io/badge/6%20languages-ff9f2e?style=for-the-badge&labelColor=0b1416">
 </p>
 
@@ -21,14 +21,14 @@
 
 # MCP-AIO
 
-**MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 378 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
+**MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 381 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
 
 Built for 20 agent hosts: Claude Code, Cursor, VS Code, Codex, Devin Desktop (formerly Windsurf), Gemini CLI, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman, Microsoft 365 Copilot and more (see the host matrix). Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; All 88 tools with arguments, returns and errors are documented in its README.
 
 ## Why MCP-AIO
 
 - **One server, the whole toolset.** Memory, skills, files, shell and sandbox, browser, tests, git, web, RAG, orchestration, hosting, inference and an audit trail behind a single MCP connection.
-- **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,443 tokens** for gateway against **186,101 tokens** for `full`.
+- **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,533 tokens** for gateway against **190,017 tokens** for `full`.
 - **Safe to give an agent.** Scoped tokens, OAuth 2.1 (DCR and CIMD, optional client credentials), optional DPoP and enterprise ID-JAG, policy gate with approvals, a boundary for untrusted content, SSRF protection and rate limits.
 - **Improves with use.** Usage learning ranks and pins tools that work, records failed calls by kind, suggests the next likely tool, and reports where tokens are wasted.
 - **Ready to inspect.** A console with live traces, task queues, approvals, costs, tool catalogue, event deliveries, feedback review and measured quality proof across frozen evaluation sets. Hosts that support MCP Apps can also render five interactive views over the existing read-only `mcp_apps` tools: server status, diff, budget envelopes, per-token cost and budget with a forecast (day/week/month, `limitTokens`, `limitUsd`, `warningPct`), and pending OOB approvals with Approve and Reject actions (admin only, no secrets); see [console/docs/mcp-apps.md](console/docs/mcp-apps.md).
@@ -88,12 +88,12 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 | Profile | Best for | Size | Schema tokens (`tools/list`) |
 | --- | --- | --- | --- |
 | `gateway` | General work through `tool_search` and `tool_dispatch` (includes `submit_feedback`) | 5 entries | 2,443 |
-| `minimal` | The smallest useful core set | 21 entries | 11,435 |
+| `minimal` | The smallest useful core set | 21 entries | 11,485 |
 | `coding` | Files, tests and sandboxes | 40 entries | 20,666 |
-| `orchestrator` | Multi-agent work | 57 entries | 32,523 |
-| `research` | Search, RAG and sources | 176 entries | 86,156 |
-| `ops` | Operations and hosting | 223 entries | 110,335 |
-| `full` | Everything in the registry | 378 entries | 186,101 |
+| `orchestrator` | Multi-agent work | 57 entries | 32,544 |
+| `research` | Search, RAG and sources | 179 entries | 88,674 |
+| `ops` | Operations and hosting | 226 entries | 112,855 |
+| `full` | Everything in the registry | 381 entries | 186,101 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 
@@ -117,7 +117,7 @@ More detail for each area is in [console/docs](console/docs), with the full oper
 
 ```mermaid
 flowchart LR
-  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes · Kiro"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>378 tools · 52 groups"]
+  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes · Kiro"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>381 tools · 52 groups"]
   Console["Operator console<br/>6 languages · 8 themes"] --> Core
   Core --> Store["Workspace store<br/>memory · skills · traces · artifacts"]
   Core --> Exec["Sandbox · browser · Docker"]
