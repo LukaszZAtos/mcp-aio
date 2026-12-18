@@ -32,6 +32,10 @@ import {
   MCP_APPS_RESOURCES,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
 import {
+  OobApprovalStore,
+  oobApprovalsFileFor,
+} from '../agent-env-mcp-server/src/irreversible/oob-approvals.js'
+import {
   ElicitationUrlError,
   URL_ELICITATION_KEY,
   urlElicitation,
@@ -51,6 +55,11 @@ const EXPECTED_TOOL_URIS: Record<string, string> = {
   mcp_apps_diff: MCP_APPS_RESOURCES.diff,
   mcp_apps_budget: MCP_APPS_RESOURCES.budget,
 }
+
+const FOCUSED_RESOURCE_CHECKS = [
+  [MCP_APPS_RESOURCES.tokenBudget, 'Per-token period budgets'],
+  [MCP_APPS_RESOURCES.oobApprovals, 'Approve'],
+] as const
 
 function homeConfig(home: string, workspaceDir: string = consoleRoot): Config {
   return {
@@ -100,6 +109,7 @@ function homeConfig(home: string, workspaceDir: string = consoleRoot): Config {
     budgetsJournalFile: join(home, 'budgets.jsonl'),
     adviceFile: join(home, 'optimization', 'advice.jsonl'),
     consentsFile: join(home, 'consents', 'consents.jsonl'),
+    approvalsOutOfBandEnabled: true,
     irreversibleGuard: false,
     accessMode: 'write',
     minRoutingTokens: 1_000,
@@ -194,17 +204,31 @@ async function main(): Promise<void> {
     assert.ok(mintedBody.token, `token mint failed: ${mintedBody.error ?? minted.status}`)
     const token = mintedBody.token!
 
+    const adminMint = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'mcp-apps-admin',
+        role: 'admin',
+        scopes: ['mcp:call', 'traces:read', 'admin'],
+      }),
+    })
+    const adminMintBody = (await adminMint.json()) as { token?: string; record?: { id: string }; error?: string }
+    assert.ok(adminMintBody.token && adminMintBody.record?.id, `admin token mint failed: ${adminMintBody.error ?? adminMint.status}`)
+    const adminToken = adminMintBody.token!
+    const adminTokenId = adminMintBody.record!.id
+
     const rpc = async (
       method: string,
       params: Record<string, unknown>,
-      options: { capabilities?: Record<string, unknown>; toolName?: string } = {},
+      options: { capabilities?: Record<string, unknown>; toolName?: string; token?: string } = {},
     ): Promise<{ status: number; result: Record<string, any>; payload: Record<string, any> }> => {
       const response = await fetch(`${base}/mcp?profile=full`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${options.token ?? token}`,
           'MCP-Protocol-Version': MODERN,
           'Mcp-Method': method,
           ...(options.toolName ? { 'Mcp-Name': options.toolName } : {}),
@@ -232,7 +256,27 @@ async function main(): Promise<void> {
       name: string,
       args: Record<string, unknown>,
       capabilities: Record<string, unknown> = {},
-    ) => rpc('tools/call', { name, arguments: args }, { capabilities, toolName: name })
+      tokenOverride?: string,
+    ) => rpc('tools/call', { name, arguments: args }, { capabilities, toolName: name, token: tokenOverride })
+
+    // R220 fixtures: one configured token budget and one pending OOB request.
+    const budgetPut = await fetch(`${base}/api/token-budgets/${encodeURIComponent(adminTokenId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ period: 'day', limitTokens: 1000, limitUsd: 1, warningPct: 75, mode: 'report' }),
+    })
+    assert.equal(budgetPut.status, 200, 'R220 admin can configure a token budget')
+    const oobStore = new OobApprovalStore(oobApprovalsFileFor(join(home, 'consents', 'consents.jsonl')))
+    const oobRecord = await oobStore.request({
+      action: 'deploy.preview',
+      tool: 'deploy_page',
+      args: { secret_marker: 'r220-secret-argument-marker' },
+      profileId: 'full',
+      tokenId: adminTokenId,
+      sessionId: 'r220-session',
+      agent: 'r220-agent',
+      requestedBy: 'r220-test',
+    })
 
     // 1. Fallback: no MCP Apps capability -> normal tools, no `_meta.ui`.
     const plainList = await rpc('tools/list', {}, { capabilities: {} })
@@ -288,7 +332,83 @@ async function main(): Promise<void> {
       assert.equal(budget.result.isError, undefined, `mcp_apps_budget failed: ${JSON.stringify(budget.result)}`)
       assert.ok(Array.isArray(budget.result.structuredContent.envelopes))
       assert.equal(typeof budget.result.structuredContent.totals?.spendUsd, 'number')
+      assert.equal(budget.result.structuredContent.tokenBudgets?.restricted, true, 'non-admin token budgets stay restricted')
+      assert.deepEqual(budget.result.structuredContent.tokenBudgets?.items, [])
+      assert.equal(status.result.structuredContent.approvals?.restricted, true, 'non-admin OOB approvals stay restricted')
+      assert.deepEqual(status.result.structuredContent.approvals?.items, [])
     }
+
+    // 3b. R220 admin-only token budgets and OOB approvals, with safe fields only.
+    const adminBudget = await callTool('mcp_apps_budget', {}, UI_CAPABILITIES, adminToken)
+    assert.equal(adminBudget.result.isError, undefined, `admin mcp_apps_budget failed: ${JSON.stringify(adminBudget.result)}`)
+    const tokenBudgets = adminBudget.result.structuredContent.tokenBudgets
+    assert.equal(tokenBudgets.restricted, false)
+    const adminBudgetRow = (tokenBudgets.items as Array<Record<string, any>>).find((row) => row.tokenId === adminTokenId)
+    assert.ok(adminBudgetRow, 'admin token budget row is present')
+    assert.equal(adminBudgetRow.configured, true)
+    assert.equal(adminBudgetRow.budget.period, 'day')
+    assert.equal(adminBudgetRow.budget.limitTokens, 1000)
+    assert.equal(adminBudgetRow.snapshot.warningPct, 75)
+    assert.equal(adminBudgetRow.forecast.basis, 'linear_window')
+    assert.equal(typeof adminBudgetRow.forecast.projectedTokens, 'number')
+    assert.equal(typeof adminBudgetRow.forecast.willExceed, 'boolean')
+    assert.equal(typeof adminBudgetRow.forecast.projectedUsd, 'number')
+    assert.equal('r220-secret-argument-marker' in adminBudgetRow, false)
+
+    const adminStatus = await callTool('mcp_apps_status', {}, UI_CAPABILITIES, adminToken)
+    assert.equal(adminStatus.result.isError, undefined, `admin mcp_apps_status failed: ${JSON.stringify(adminStatus.result)}`)
+    const adminApprovals = adminStatus.result.structuredContent.approvals
+    assert.equal(adminApprovals.restricted, false)
+    assert.ok(adminApprovals.statusCounts.pending >= 1, 'pending count includes the fixture request')
+    const adminOobRow = (adminApprovals.items as Array<Record<string, any>>).find((item) => item.id === oobRecord.id)
+    assert.ok(adminOobRow, 'admin status includes the pending OOB approval')
+    assert.equal(adminOobRow.tool, 'deploy_page')
+    assert.equal(adminOobRow.action, 'deploy.preview')
+    assert.equal(adminOobRow.status, 'pending')
+    assert.equal(adminOobRow.tokenId, adminTokenId)
+    assert.ok(adminOobRow.createdAt && adminOobRow.expiresAt)
+    const adminStatusText = JSON.stringify(adminStatus.result.structuredContent)
+    assert.equal(adminStatusText.includes('r220-secret-argument-marker'), false, 'OOB view data must not leak arguments')
+    assert.equal(adminStatusText.includes(oobRecord.digest), false, 'OOB view data must not leak the digest')
+    assert.equal('digest' in adminOobRow, false)
+
+    const nonAdminDecide = await callTool(
+      'mcp_apps_status',
+      { approvalId: oobRecord.id, decision: 'rejected' },
+      UI_CAPABILITIES,
+    )
+    assert.equal(nonAdminDecide.result.isError, true, 'non-admin callers cannot decide OOB approvals')
+    const nonAdminDecideBody = JSON.parse(nonAdminDecide.result.content?.[0]?.text ?? '{}')
+    assert.equal(nonAdminDecideBody.code, 'FORBIDDEN')
+    assert.equal((await oobStore.get(oobRecord.id))?.status, 'pending', 'refused decision leaves the request pending')
+
+    const adminApprove = await callTool(
+      'mcp_apps_status',
+      { approvalId: oobRecord.id, decision: 'approved' },
+      UI_CAPABILITIES,
+      adminToken,
+    )
+    assert.equal(adminApprove.result.isError, undefined, `admin approve failed: ${JSON.stringify(adminApprove.result)}`)
+    assert.equal(adminApprove.result.structuredContent.decision?.ok, true)
+    assert.equal(adminApprove.result.structuredContent.decision?.status, 'approved')
+    assert.equal(
+      (adminApprove.result.structuredContent.approvals.items as Array<Record<string, any>>).some((item) => item.id === oobRecord.id),
+      false,
+      'decided approval leaves the pending list',
+    )
+    assert.ok(adminApprove.result.structuredContent.approvals.statusCounts.approved >= 1)
+    assert.equal((await oobStore.get(oobRecord.id))?.status, 'approved')
+    assert.equal((await oobStore.get(oobRecord.id))?.decidedBy, 'mcp-apps-admin')
+
+    const adminRepeat = await callTool(
+      'mcp_apps_status',
+      { approvalId: oobRecord.id, decision: 'rejected' },
+      UI_CAPABILITIES,
+      adminToken,
+    )
+    assert.equal(adminRepeat.result.isError, true, 'a decided approval cannot be decided again')
+    const adminRepeatBody = JSON.parse(adminRepeat.result.content?.[0]?.text ?? '{}')
+    assert.equal(adminRepeatBody.code, 'CONSENT_ALREADY_DECIDED')
 
     // 4. UI resources: discovery and read with the MCP Apps MIME type.
     const resourcesList = await rpc('resources/list', {}, { capabilities: UI_CAPABILITIES })
@@ -299,10 +419,16 @@ async function main(): Promise<void> {
       assert.ok(listed, `${uri} must be in resources/list`)
       assert.equal(listed.mimeType, MCP_APPS_MIME_TYPE)
     }
+    for (const uri of [...FOCUSED_RESOURCE_CHECKS.map(([focusedUri]) => focusedUri)]) {
+      const listed = listedResources.find((entry) => entry.uri === uri)
+      assert.ok(listed, `${uri} focused view must be in resources/list`)
+      assert.equal(listed.mimeType, MCP_APPS_MIME_TYPE)
+    }
     for (const [uri, extraCheck] of [
-      [MCP_APPS_RESOURCES.serverStatus, 'Last eval'],
+      [MCP_APPS_RESOURCES.serverStatus, 'Pending OOB approvals'],
       [MCP_APPS_RESOURCES.diff, 'Unified diff'],
-      [MCP_APPS_RESOURCES.budget, 'Budget envelopes'],
+      [MCP_APPS_RESOURCES.budget, 'Token cost and budget'],
+      ...FOCUSED_RESOURCE_CHECKS,
     ] as const) {
       const read = await rpc('resources/read', { uri }, { capabilities: UI_CAPABILITIES, toolName: uri })
       assert.equal(read.status, 200, `resources/read ${uri} must answer 200`)

@@ -39,6 +39,7 @@ export type NavSection =
   | 'cloudflare'
   | 'access'
   | 'agent-panel'
+  | 'mcp-apps'
   | 'optimization-journal'
   | 'skill-matrix'
   | 'cost-attribution'

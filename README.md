@@ -31,7 +31,7 @@ Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gem
 - **Cheap by default.** The `gateway` profile exposes 4 meta-tools plus `submit_feedback` instead of the full catalogue: the same accuracy on the 48-query discovery evaluation at about 53x fewer tokens, and about 20x fewer tokens on full multi-step tasks. Measured `tools/list`: **2,443 tokens** for gateway against **186,101 tokens** for `full`.
 - **Safe to give an agent.** Scoped tokens, OAuth 2.1 (DCR and CIMD, optional client credentials), optional DPoP and enterprise ID-JAG, policy gate with approvals, a boundary for untrusted content, SSRF protection and rate limits.
 - **Improves with use.** Usage learning ranks and pins tools that work, records failed calls by kind, suggests the next likely tool, and reports where tokens are wasted.
-- **Ready to inspect.** A console with live traces, task queues, approvals, costs, tool catalogue, event deliveries, feedback review and measured quality proof across frozen evaluation sets.
+- **Ready to inspect.** A console with live traces, task queues, approvals, costs, tool catalogue, event deliveries, feedback review and measured quality proof across frozen evaluation sets. Hosts that support MCP Apps can also render five interactive views over the existing read-only `mcp_apps` tools: server status, diff, budget envelopes, per-token cost and budget with a forecast (day/week/month, `limitTokens`, `limitUsd`, `warningPct`), and pending OOB approvals with Approve and Reject actions (admin only, no secrets); see [console/docs/mcp-apps.md](console/docs/mcp-apps.md).
 
 ## Quick start
 

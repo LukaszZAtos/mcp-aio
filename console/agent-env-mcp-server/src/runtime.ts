@@ -319,6 +319,10 @@ export interface McpRequestState {
   artifactOperator?: boolean
   idempotencyKey?: string | null
   callerId?: string | null
+  /** R220: admin scope of this caller; admin-only MCP Apps data never reaches other callers. */
+  isAdmin?: boolean
+  /** R220: display label recorded when an admin decides an OOB approval from a view. */
+  callerLabel?: string | null
   /** R127: token id used only as input to sha256 for caller-scoped usage spaces. */
   tokenId?: string | null
   /** R155: Agent Control Center agent bound to the caller token, if any. */
@@ -3473,6 +3477,17 @@ export function buildMcpServerInstance(
     evals: stores.evals,
     traces: stores.traces,
     git: stores.git,
+    tokens: stores.tokens,
+    tokenBudgets: stores.tokenBudgets,
+    requestContext: () => {
+      const state = mcpRequestStateStorage.getStore()
+      // A direct stdio or local run has no HTTP caller and acts as the local operator.
+      if (!state) return { isAdmin: true, callerLabel: stores.config.agentLabel || 'operator' }
+      return {
+        isAdmin: state.isAdmin === true,
+        callerLabel: state.callerLabel ?? state.callerId ?? state.tokenId ?? 'operator',
+      }
+    },
   })
   }
   if (options?.lazyArtifactBuild) {

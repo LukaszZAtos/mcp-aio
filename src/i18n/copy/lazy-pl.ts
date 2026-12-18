@@ -788,16 +788,16 @@ export const lazyPl: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Serwer, który rysuje w Twoim kliencie',
-    sub: 'Trzy narzędzia tylko do odczytu zwracają ten sam wynik jako tekst na każdym hoście oraz samodzielny widok HTML w kliencie, który prosi o MCP Apps.',
-    heading: 'Trzy narzędzia tylko do odczytu, trzy widoki',
-    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` wymieniają zasób `ui://mcp-aio/...`, który klient renderuje w piaskownicowej ramce. Host, który go nie deklaruje, dostaje te same trzy narzędzia tylko do odczytu i te same dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
-    listNote: 'Wszystkie trzy nie ładują zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP i regułami ograniczonego ruchu.',
+    sub: 'Trzy narzędzia tylko do odczytu zwracają ten sam wynik jako tekst na każdym hoście oraz samodzielne widoki HTML w kliencie, który prosi o MCP Apps: status serwera z oczekującymi zgodami OOB, różnicę, koperty budżetu, koszt i budżet per token z prognozą oraz widok zgod.',
+    heading: 'Trzy narzędzia tylko do odczytu, pięć widoków',
+    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia tylko do odczytu i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
+    listNote: 'Wszystkie pięć nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP i regułami ograniczonego ruchu.',
     sampleData: 'Dane przykładowe',
     swipe: 'przesuń w bok, by zobaczyć pełny widok',
     items: {
       status: {
         title: 'Przykładowy widok statusu serwera MCP-AIO',
-        caption: 'Nazwa i wersja serwera, liczby narzędzi i grup, wszystkie siedem profili klienta, ostatnia ewaluacja i ostatni ślad. Dane przykładowe: fakty repozytorium i console/docs/proof-agent-ux/eval.json.',
+        caption: 'Nazwa i wersja serwera, liczby narzędzi i grup, wszystkie siedem profili klienta, ostatnia ewaluacja, ostatni ślad i oczekujące zgody OOB. Dane przykładowe: fakty repozytorium, console/docs/proof-agent-ux/eval.json i bezpieczna oczekująca zgoda.',
       },
       diff: {
         title: 'Przykładowy widok różnic MCP-AIO',
@@ -805,13 +805,21 @@ export const lazyPl: LazyCopy = {
       },
       budget: {
         title: 'Przykładowy widok budżetu MCP-AIO',
-        caption: 'Koperty budżetu z limitami, wydatkami, pozostałymi kwotami, stanami ok, degrade i stop oraz ostatnimi zdarzeniami dziennika. Dane przykładowe: wartości kopert z testów repozytorium.',
+        caption: 'Koperty budżetu z limitami, wydatkami, pozostałymi kwotami, stanami ok, degrade i stop, ostatnimi zdarzeniami dziennika oraz budżetami per token z prognozą. Dane przykładowe: wartości kopert z testów repozytorium i budżety per token z R210.',
+      },
+      tokenBudget: {
+        title: 'Przykładowy widok kosztu i budżetu per token MCP-AIO',
+        caption: 'Budżety per token dla okresów day, week i month z limitami tokenów i USD, warningPct, zużyciem i prognozą liniową (elapsedPct, projectedTokens, willExceed). Dane przykładowe: payload /api/token-budgets z R210.',
+      },
+      oobApprovals: {
+        title: 'Przykładowy widok zgod OOB MCP-AIO',
+        caption: 'Oczekujące zgody OOB z przyciskami Zatwierdź i Odrzuć; tylko bezpieczne pola: identyfikator, narzędzie, akcja, status, token i terminy, bez argumentów i sekretów. Dane przykładowe: bezpieczna odpowiedź /api/consents/oob.',
       },
     },
     sourceSample: 'dane przykładowe · dokładny HTML widoku z',
     sourceAnd: 'i',
     sourceDocs: 'dokumentacja',
-    date,
+    date: '18 grudnia 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

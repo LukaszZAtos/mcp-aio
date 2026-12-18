@@ -1,9 +1,17 @@
 import {
   budgetHtml as renderBudgetHtml,
   diffHtml as renderDiffHtml,
+  oobApprovalsHtml as renderOobApprovalsHtml,
   serverStatusHtml,
+  tokenBudgetHtml as renderTokenBudgetHtml,
 } from '../console/agent-env-mcp-server/src/mcp-apps/views'
-import { SAMPLE_BUDGET, SAMPLE_DIFF, SAMPLE_STATUS } from './mcp-apps-data'
+import {
+  SAMPLE_APPROVALS,
+  SAMPLE_BUDGET,
+  SAMPLE_DIFF,
+  SAMPLE_STATUS,
+  SAMPLE_TOKEN_BUDGET,
+} from './mcp-apps-data'
 
 /*
   The HTML comes from the canonical generators in console/agent-env-mcp-server
@@ -14,7 +22,7 @@ import { SAMPLE_BUDGET, SAMPLE_DIFF, SAMPLE_STATUS } from './mcp-apps-data'
 export const MCP_APPS_REF = '61a7b23'
 
 export type McpApp = {
-  id: 'status' | 'diff' | 'budget'
+  id: 'status' | 'diff' | 'budget' | 'tokenBudget' | 'oobApprovals'
   tool: string
   uri: string
   html: string
@@ -30,8 +38,8 @@ export const MCP_APPS: McpApp[] = [
     uri: 'ui://mcp-aio/server-status',
     html: serverStatusHtml(),
     data: SAMPLE_STATUS,
-    height: 536,
-    heightWide: 488,
+    height: 760,
+    heightWide: 700,
   },
   {
     id: 'diff',
@@ -48,7 +56,25 @@ export const MCP_APPS: McpApp[] = [
     uri: 'ui://mcp-aio/budget',
     html: renderBudgetHtml(),
     data: SAMPLE_BUDGET,
-    height: 570,
-    heightWide: 548,
+    height: 880,
+    heightWide: 800,
+  },
+  {
+    id: 'tokenBudget',
+    tool: 'mcp_apps_budget',
+    uri: 'ui://mcp-aio/token-budget',
+    html: renderTokenBudgetHtml(),
+    data: SAMPLE_TOKEN_BUDGET,
+    height: 480,
+    heightWide: 440,
+  },
+  {
+    id: 'oobApprovals',
+    tool: 'mcp_apps_status',
+    uri: 'ui://mcp-aio/oob-approvals',
+    html: renderOobApprovalsHtml(),
+    data: SAMPLE_APPROVALS,
+    height: 440,
+    heightWide: 400,
   },
 ]

@@ -26,7 +26,12 @@ export const MCP_APPS_RESOURCES = {
   serverStatus: 'ui://mcp-aio/server-status',
   diff: 'ui://mcp-aio/diff',
   budget: 'ui://mcp-aio/budget',
+  tokenBudget: 'ui://mcp-aio/token-budget',
+  oobApprovals: 'ui://mcp-aio/oob-approvals',
 } as const
+
+/** R220: focused views registered next to the combined tool views. */
+export const MCP_APPS_FOCUSED_RESOURCES = [MCP_APPS_RESOURCES.tokenBudget, MCP_APPS_RESOURCES.oobApprovals] as const
 
 export const MCP_APPS_TOOL_RESOURCE: Record<string, string> = {
   mcp_apps_status: MCP_APPS_RESOURCES.serverStatus,

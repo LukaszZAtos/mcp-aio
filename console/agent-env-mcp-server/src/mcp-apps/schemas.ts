@@ -51,6 +51,39 @@ export const mcpAppsStatusOutput = z
         durationMs: z.number().nullable(),
       })
       .nullable(),
+    approvals: z.object({
+      enabled: z.boolean(),
+      restricted: z.boolean(),
+      statusCounts: z
+        .object({
+          pending: z.number(),
+          approved: z.number(),
+          rejected: z.number(),
+          expired: z.number(),
+          consumed: z.number(),
+        })
+        .nullable(),
+      items: z.array(
+        z.object({
+          id: z.string(),
+          tool: z.string(),
+          action: z.string().nullable(),
+          status: z.enum(['pending', 'approved', 'rejected', 'expired', 'consumed']),
+          tokenId: z.string().nullable(),
+          createdAt: z.string().nullable(),
+          expiresAt: z.string().nullable(),
+        }),
+      ),
+    }),
+    decision: z
+      .object({
+        ok: z.boolean(),
+        id: z.string(),
+        status: z.enum(['pending', 'approved', 'rejected', 'expired', 'consumed']),
+        decidedAt: z.string().nullable(),
+      })
+      .nullable()
+      .optional(),
   })
   .passthrough()
 
@@ -106,6 +139,74 @@ export const mcpAppsBudgetOutput = z
           reason: z.string(),
           spendUsd: z.number().nullable(),
           limitUsd: z.number().nullable(),
+        }),
+      ),
+    }),
+    tokenBudgets: z.object({
+      restricted: z.boolean(),
+      defaultMode: z.enum(['report', 'enforce']),
+      defaultWarningPct: z.number(),
+      items: z.array(
+        z.object({
+          tokenId: z.string(),
+          label: z.string().nullable(),
+          role: z.string().nullable(),
+          active: z.boolean().nullable(),
+          configured: z.boolean(),
+          budget: z
+            .object({
+              period: z.enum(['day', 'week', 'month']),
+              limitTokens: z.number().nullable(),
+              limitUsd: z.number().nullable(),
+              warningPct: z.number(),
+              mode: z.enum(['report', 'enforce']),
+              inputUsdPerMTok: z.number().nullable(),
+              outputUsdPerMTok: z.number().nullable(),
+            })
+            .nullable(),
+          snapshot: z
+            .object({
+              configured: z.literal(true),
+              scope: z.literal('token'),
+              period: z.enum(['day', 'week', 'month']),
+              mode: z.enum(['report', 'enforce']),
+              state: z.enum(['ok', 'warning', 'stop']),
+              warningPct: z.number(),
+              usedTokens: z.number(),
+              limitTokens: z.number().nullable(),
+              remainingTokens: z.number().nullable(),
+              usedTokensPct: z.number().nullable(),
+              usedUsd: z.number(),
+              limitUsd: z.number().nullable(),
+              remainingUsd: z.number().nullable(),
+              usedUsdPct: z.number().nullable(),
+              usedPct: z.number(),
+              calls: z.number(),
+              windowStart: z.string(),
+              windowEnd: z.string(),
+              resetsAt: z.string(),
+              retryAfterSeconds: z.number(),
+              exceeded: z.boolean(),
+              exceededBy: z.enum(['tokens', 'usd']).nullable(),
+              blocked: z.boolean(),
+              message: z.string(),
+              hint: z.string(),
+            })
+            .nullable(),
+          forecast: z
+            .object({
+              basis: z.literal('linear_window'),
+              elapsedPct: z.number(),
+              projectedTokens: z.number(),
+              projectedUsd: z.number(),
+              projectedTokensPct: z.number().nullable(),
+              projectedUsdPct: z.number().nullable(),
+              projectedPct: z.number(),
+              willExceed: z.boolean(),
+              willExceedBy: z.enum(['tokens', 'usd']).nullable(),
+              state: z.enum(['ok', 'warning', 'stop']),
+            })
+            .nullable(),
         }),
       ),
     }),

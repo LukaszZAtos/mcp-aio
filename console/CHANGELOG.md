@@ -113,6 +113,37 @@ no version or facts change (0.1.72, 378 tools in 52 groups, 88 suites, 7
 profiles), no signature enforcement (waits for D3). Proof in
 `console/docs/proof/r219-poisoning-scanner.md`.
 
+### MCP Apps second wave: per-token cost and budget, OOB approvals (R220, Z5 / G6)
+
+Added two focused MCP Apps resources over the existing read-only tools, so the
+server has five `ui://` views without a new MCP tool: `ui://mcp-aio/token-budget`
+on `mcp_apps_budget` (day/week/month periods, `limitTokens`, `limitUsd`,
+`warningPct`, usage, remaining amounts, state and a linear forecast) and
+`ui://mcp-aio/oob-approvals` on `mcp_apps_status` (pending OOB approvals with
+Approve and Reject, safe fields only). The existing tool-to-resource
+`_meta.ui.resourceUri` mapping is unchanged; the server-status and budget views
+also include the new sections. Token budget and OOB approval data are returned
+only to an admin caller (non-admin gets a restricted empty payload); OOB
+decisions use optional `approvalId` and `decision` inputs on `mcp_apps_status`
+(`approved`/`rejected`, admin-only, writable server, OOB enabled, through
+`OobApprovalStore.decide`, no arguments or secrets in output, `FORBIDDEN` and
+`CONSENT_ALREADY_DECIDED` on invalid cases). `forecastTokenBudget()` in
+`token-period-budget.ts` adds `forecast` (`basis: "linear_window"`, `elapsedPct`,
+`projectedTokens`, `projectedUsd`, `projectedTokensPct`, `projectedUsdPct`,
+`projectedPct`, `willExceed`, `willExceedBy`, `state`) to each row of
+`/api/token-budgets`, `/api/costs` and the budget view. The console adds an
+admin-only preview at `?view=mcp-apps` (two read-only iframes using the exact
+view generators, per-token budget table with forecast, pending OOB table with
+the existing decide route, list of five resources) with new i18n keys in six
+languages (`nav.mcp-apps`, `navShort.mcp-apps`, `mcpApps.*`; catalog 7,817 keys,
+0 gaps) and unchanged 8 themes. The product site has a short MCP Apps section
+with the two new views in six languages, updated sample data and JSON-LD/link
+checks intact. Documentation: `console/docs/mcp-apps.md` and section 57 of
+`console/docs/operator-runbook.md`. No new MCP tools, version stays 0.1.72, 378
+tools in 52 groups, 88 suites, 7 profiles; no dependency, ranking, ID/name rule
+or gate threshold changes; no `npm publish`, tag or force push. Proof in
+`console/docs/proof/r220-mcp-apps.md` and `console/docs/proof/r220/`.
+
 ### Production site deploy and live verification (R214)
 
 Built the product site from `main` (`deb8a167`, includes R209, R210 and R211)

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
-import { budgetHtml, diffHtml, serverStatusHtml } from './views.js'
+import { budgetHtml, diffHtml, oobApprovalsHtml, serverStatusHtml, tokenBudgetHtml } from './views.js'
 import { MCP_APPS_MIME_TYPE, MCP_APPS_RESOURCES } from './spec.js'
 
 interface UiResourceDefinition {
@@ -15,9 +15,9 @@ const UI_RESOURCES: UiResourceDefinition[] = [
   {
     name: 'mcp-apps-server-status',
     uri: MCP_APPS_RESOURCES.serverStatus,
-    title: 'MCP-AIO server status view',
+    title: 'MCP-AIO server status and OOB approvals view',
     description:
-      'Interactive MCP Apps view of the server version, profiles, tool count, last eval and last trace. Read by the host after mcp_apps_status.',
+      'Interactive MCP Apps view of the server version, profiles, tool count, last eval, last trace and pending out-of-band approvals with admin Approve/Reject actions. Read by the host after mcp_apps_status.',
     html: serverStatusHtml,
   },
   {
@@ -31,15 +31,31 @@ const UI_RESOURCES: UiResourceDefinition[] = [
   {
     name: 'mcp-apps-budget',
     uri: MCP_APPS_RESOURCES.budget,
-    title: 'MCP-AIO budget and cost view',
+    title: 'MCP-AIO budget, token cost and forecast view',
     description:
-      'Interactive MCP Apps view of budget envelopes, spend, remaining limits, state and recent journal events. Read by the host after mcp_apps_budget.',
+      'Interactive MCP Apps view of budget envelopes, spend, remaining limits, state, recent journal events and admin-only R210 per-token period budgets with a linear forecast. Read by the host after mcp_apps_budget.',
     html: budgetHtml,
+  },
+  {
+    name: 'mcp-apps-token-budget',
+    uri: MCP_APPS_RESOURCES.tokenBudget,
+    title: 'MCP-AIO token cost and budget view',
+    description:
+      'Focused MCP Apps view of per-token day, week and month budgets: limitTokens, limitUsd, warningPct, state and forecast. Admin scope is required for token data; non-admin results show a restricted notice.',
+    html: tokenBudgetHtml,
+  },
+  {
+    name: 'mcp-apps-oob-approvals',
+    uri: MCP_APPS_RESOURCES.oobApprovals,
+    title: 'MCP-AIO OOB approvals view',
+    description:
+      'Focused MCP Apps view of pending out-of-band approvals with safe fields and Approve/Reject actions. Admin scope is required; arguments, digests, secrets and raw tokens are never included.',
+    html: oobApprovalsHtml,
   },
 ]
 
 /**
- * Registers the three `ui://` resources with `mimeType: text/html;profile=mcp-app`.
+ * Registers the five `ui://` resources with `mimeType: text/html;profile=mcp-app`.
  *
  * The documents load nothing from the network, so `_meta.ui.csp` declares no
  * external origins and the host applies its restrictive default policy. The

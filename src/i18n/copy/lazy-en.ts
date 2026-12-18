@@ -805,16 +805,16 @@ export const lazyEn = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'The server that draws in your client',
-    sub: 'Three read-only tools return the same result as text on every host, and a self-contained HTML view in a client that asks for MCP Apps.',
-    heading: 'Three read-only tools, three views',
-    intro: 'An MCP Apps host must declare the `text/html;profile=mcp-app` extension under `io.modelcontextprotocol/ui` in its capabilities; then the `mcp_apps_*` tools list a `ui://mcp-aio/...` resource that the client renders in a sandboxed frame. A host that does not declare it gets the same three read-only tools and the same structured data as plain text, which is the fallback. Set `AGENT_ENV_MCP_APPS=off` on the server to strip every view for all hosts; the tools stay registered and keep working.',
-    listNote: 'All three load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.',
+    sub: 'Three read-only tools return the same result as text on every host, and five self-contained HTML views when the client declares MCP Apps: server status with pending OOB approvals, diff, budgets, per-token cost and approvals.',
+    heading: 'Three read-only tools, five views',
+    intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
+    listNote: 'All five load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.',
     sampleData: 'Sample data',
     swipe: 'swipe sideways for the full view',
     items: {
       status: {
         title: 'MCP-AIO server status sample view',
-        caption: 'Server name and version, tool and group counts, all seven client profiles, the last eval and the last trace. Sample data: repo facts and console/docs/proof-agent-ux/eval.json.',
+        caption: 'Server name and version, tool and group counts, seven client profiles, last eval, last trace and pending OOB approvals. Sample data: repo facts, eval.json and a safe approval.',
       },
       diff: {
         title: 'MCP-AIO diff sample view',
@@ -822,13 +822,21 @@ export const lazyEn = {
       },
       budget: {
         title: 'MCP-AIO budget sample view',
-        caption: 'Budget envelopes with limits, spend, remaining amounts, states ok, degrade and stop, plus recent journal events. Sample data: the envelope values from the repository tests.',
+        caption: 'Budget envelopes with limits, spend, remaining, states ok/degrade/stop, journal events and per-token budgets with forecasts. Sample data: test envelopes and R210 token budgets.',
+      },
+      tokenBudget: {
+        title: 'MCP-AIO token cost and budget sample view',
+        caption: 'Per-token day, week and month budgets with token/USD limits, warningPct, usage and linear forecast (elapsedPct, projectedTokens, willExceed). Sample data: the R210 /api/token-budgets payload.',
+      },
+      oobApprovals: {
+        title: 'MCP-AIO OOB approvals sample view',
+        caption: 'Pending OOB approvals with Approve and Reject; safe fields only (id, tool, action, status, token, deadlines), no arguments or secrets. Sample data: the safe /api/consents/oob response.',
       },
     },
     sourceSample: 'sample data · exact view HTML from',
     sourceAnd: 'and',
     sourceDocs: 'docs',
-    date: '15 Dec 2026',
+    date: '18 Dec 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

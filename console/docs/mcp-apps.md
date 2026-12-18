@@ -18,23 +18,62 @@ Sources checked on 15 December 2026:
 - <https://modelcontextprotocol.io/docs/extensions/apps>
 - <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx>
 
-## Tools and views
+## Tools, resources and views
 
-All three tools are read-only, declare an `outputSchema`, and live in the
-`mcp_apps` group (profile `full`, which is the default when no profile is
-named).
+All three tools are read-only by default, declare an `outputSchema`, and live in
+the `mcp_apps` group (profile `full`, which is the default when no profile is
+named). R220 adds two focused resources, so there are **five `ui://` views**
+over the same three existing tools — no new MCP tool is registered.
 
 | Tool | View resource (`ui://`) | What it returns |
 | :--- | :--- | :--- |
-| `mcp_apps_status` | `ui://mcp-aio/server-status` | Server name and version, registered tool and group counts, every client profile with its tool count and access, the latest eval run and the latest trace event |
+| `mcp_apps_status` | `ui://mcp-aio/server-status` | Server name and version, registered tool and group counts, every client profile with its tool count and access, the latest eval run, the latest trace event and (admin only) pending OOB approvals plus their status counts |
 | `mcp_apps_diff` | `ui://mcp-aio/diff` | Read-only unified Git diff for one workspace-relative `path` (`staged` optional), with file, addition and deletion counts and parsed hunks with line kinds |
-| `mcp_apps_budget` | `ui://mcp-aio/budget` | Budget envelopes (USD and token limits, spend, remaining, used percent, call count, state `ok`/`degrade`/`stop`), totals and recent journal events; `scope` and `ref` filter the list |
+| `mcp_apps_budget` | `ui://mcp-aio/budget` | Budget envelopes (USD and token limits, spend, remaining, used percent, call count, state `ok`/`degrade`/`stop`), totals, recent journal events and (admin only) per-token period budgets with a linear forecast; `scope` and `ref` filter the list |
+| `mcp_apps_budget` | `ui://mcp-aio/token-budget` | Focused per-token cost and budget view: day, week and month periods, `limitTokens`, `limitUsd`, `warningPct`, usage, remaining amounts, state and forecast |
+| `mcp_apps_status` | `ui://mcp-aio/oob-approvals` | Focused pending OOB approvals view with Approve and Reject actions; safe fields only (`id`, `tool`, `action`, `status`, `tokenId`, `createdAt`, `expiresAt`) and status counts |
 
-The view HTML is one self-contained document per resource. It loads no CDN, no
+The existing tool-to-resource mapping in `_meta.ui.resourceUri` is unchanged
+(`mcp_apps_status` → `server-status`, `mcp_apps_diff` → `diff`,
+`mcp_apps_budget` → `budget`), so existing clients keep working. The
+`server-status` and `budget` views include the new R220 sections (pending OOB
+approvals, per-token budgets with forecasts); `token-budget` and `oob-approvals`
+are focused views of the same data on the same tools.
+
+Each view HTML is one self-contained document per resource. It loads no CDN, no
 external font, image or script, and its palette is the console palette (phosphor
 orange on the dark glass surface). It carries its own
 `Content-Security-Policy` meta tag (`default-src 'none'`, inline style and script
 only), and all motion is removed under `prefers-reduced-motion: reduce`.
+
+## Admin gating and safe fields
+
+Token budget data and OOB approval data are admin-only:
+
+- On HTTP `/mcp`, the request state carries `isAdmin` (`admin` scope) and
+  `callerLabel`; stdio/local runs without an HTTP state count as the local admin
+  operator. `mcp_apps_budget` returns `tokenBudgets` only for an admin; other
+  callers get `{ restricted: true, items: [] }` and the view shows a restricted
+  notice. `mcp_apps_status` returns `approvals` only for an admin; other callers
+  get `{ enabled, restricted: true, statusCounts: null, items: [] }`.
+- The OOB payload never contains arguments, digests, request payloads, secrets
+  or raw tokens. It lists pending approvals only; a decision changes the status
+  and removes the row from pending.
+- `mcp_apps_status` accepts two optional inputs for decisions:
+  `approvalId` and `decision` (`approved` or `rejected`). A decision requires an
+  admin caller, a non-read-only server and OOB approvals enabled; it is applied
+  through the existing `OobApprovalStore.decide` path and the result still
+  contains no arguments or secrets. `FORBIDDEN` is returned for a non-admin,
+  and `CONSENT_ALREADY_DECIDED` for a row that is no longer pending. The default
+  call without those inputs remains a read. The tool annotation keeps
+  `readOnlyHint: true` for the default read, with the explicit handler guard for
+  decisions.
+- Forecast shape per token budget row: `basis: "linear_window"`, `elapsedPct`,
+  `projectedTokens`, `projectedUsd`, `projectedTokensPct`, `projectedUsdPct`,
+  `projectedPct`, `willExceed`, `willExceedBy`, `state`. It comes from
+  `forecastTokenBudget()` in
+  `console/agent-env-mcp-server/src/lib/token-period-budget.ts` and is also
+  added to `/api/token-budgets` and `/api/costs` items.
 
 ## What the agent sees
 
@@ -86,9 +125,9 @@ No second elicitation mechanism exists.
 
 2. **Prefetch / discovery.** The host may read the `ui://` resources from
    `resources/list` (they carry `mimeType: "text/html;profile=mcp-app"`) or use
-   the URI from the tool definition directly.
+   the URI from the tool definition directly. All five resources are listed.
 
-3. **Resource fetch.** `resources/read` for one of the three URIs returns one
+3. **Resource fetch.** `resources/read` for one of the five URIs returns one
    content item with `mimeType: "text/html;profile=mcp-app"`, the HTML in `text`
    and `_meta.ui.prefersBorder: true`. The resource advertises no external
    origins (`_meta.ui.csp` is omitted), so the host applies its restrictive
@@ -99,11 +138,28 @@ No second elicitation mechanism exists.
    acts as the MCP peer for the view. The view sends `ui/initialize` with
    `protocolVersion: "2026-01-26"`, then `ui/notifications/initialized`. The
    host then sends `ui/notifications/tool-result` (the normal `CallToolResult`)
-   and, optionally, `ui/notifications/host-context-changed`.
+   and, optionally, `ui/notifications/host-context-changed`. Approve and Reject
+   buttons call `tools/call` for `mcp_apps_status` with `approvalId` and
+   `decision`; the view starts read-only, wait for host initialization with a
+   1500 ms timeout, and disables actions in the console preview.
 
 5. **Rendering the answer.** The view reads `structuredContent` first and falls
    back to parsing the first JSON `text` block. Outside a host (`window.parent
    === window`) the page shows a small preview notice instead of live data.
+
+## Console preview
+
+The console has an admin-only view at `?view=mcp-apps` (navigation key
+`nav.mcp-apps`, component `console/src/views/McpAppsPreviewView.tsx`). It shows
+the same two focused views in read-only iframes using the exact view generators
+from `console/agent-env-mcp-server/src/mcp-apps/views.ts`, the per-token budget
+table with forecast from `GET /api/token-budgets`, the pending OOB approvals
+table from `GET /api/consents/oob?all=1` with Approve and Reject actions
+(`POST /api/consents/oob/:id/decide`), and the five registered `ui://`
+resources. Both iframe previews are flagged read-only (`window.__mcpAppsPreview`)
+so only the native console actions decide approvals. Texts live in the existing
+i18n catalog (`nav.mcp-apps`, `mcpApps.*`) in all six languages; the 8 themes
+are unchanged.
 
 ## How to disable it
 
@@ -124,16 +180,25 @@ There are two independent switches:
 ## Tests
 
 `console/tests/mcp-apps.test.ts` boots the console against a temporary home and
-check through `/mcp`:
+checks through `/mcp`:
 
 - no MCP Apps capability: the three tools have no `_meta.ui`, and each returns
   text plus `structuredContent` (status, diff, budget);
 - declared capability: each tool carries its `_meta.ui.resourceUri` and
   visibility;
-- `resources/read` for all three `ui://` resources: right `mimeType`, HTML5
-  document, self-contained (no `http://` / `https://`), CSP meta tag,
-  `prefers-reduced-motion`, `ui/initialize`, `ui/notifications/initialized` and
-  `ui/notifications/tool-result`, `_meta.ui.prefersBorder`;
+- `resources/list` and `resources/read` for all five `ui://` resources: right
+  `mimeType`, HTML5 document, self-contained (no `http://` / `https://`), CSP
+  meta tag, `prefers-reduced-motion`, `ui/initialize`,
+  `ui/notifications/initialized` and `ui/notifications/tool-result`,
+  `_meta.ui.prefersBorder`;
+- admin token: `mcp_apps_budget` returns `tokenBudgets` with `forecast`, and
+  `/api/token-budgets` includes the same forecast fields; `mcp_apps_status`
+  returns safe pending OOB approvals;
+- non-admin token: `approvals` and `tokenBudgets` are restricted with empty
+  items, and no arguments, digests, secrets or raw tokens leak;
+- OOB decisions through `mcp_apps_status` (`approvalId` + `decision`) update
+  the store, remove pending rows, return `FORBIDDEN` for a non-admin and
+  `CONSENT_ALREADY_DECIDED` for a row already decided;
 - missing `path` on `mcp_apps_diff`: `input_required` with elicitation,
   `INVALID_ARGUMENTS` with a hint without it;
 - `AGENT_ENV_MCP_APPS=off`: no `_meta.ui` even for a capable host.

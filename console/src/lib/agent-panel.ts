@@ -68,6 +68,19 @@ export interface AgentBudgetSnapshot {
   blocked: boolean | null
 }
 
+export interface AgentBudgetForecast {
+  basis: 'linear_window'
+  elapsedPct: number | null
+  projectedTokens: number | null
+  projectedUsd: number | null
+  projectedTokensPct: number | null
+  projectedUsdPct: number | null
+  projectedPct: number | null
+  willExceed: boolean | null
+  willExceedBy: 'tokens' | 'usd' | null
+  state: AgentBudgetState | null
+}
+
 export interface AgentBudgetRow {
   tokenId: string
   label: string | null
@@ -76,6 +89,7 @@ export interface AgentBudgetRow {
   configured: boolean
   budget: AgentBudgetConfig | null
   snapshot: AgentBudgetSnapshot | null
+  forecast: AgentBudgetForecast | null
 }
 
 export interface AgentBudgets {
@@ -316,6 +330,22 @@ function parseBudgetSnapshot(value: unknown): AgentBudgetSnapshot | null {
   }
 }
 
+function parseBudgetForecast(value: unknown): AgentBudgetForecast | null {
+  if (!isRecord(value)) return null
+  return {
+    basis: 'linear_window',
+    elapsedPct: numOrNull(value.elapsedPct),
+    projectedTokens: numOrNull(value.projectedTokens),
+    projectedUsd: numOrNull(value.projectedUsd),
+    projectedTokensPct: numOrNull(value.projectedTokensPct),
+    projectedUsdPct: numOrNull(value.projectedUsdPct),
+    projectedPct: numOrNull(value.projectedPct),
+    willExceed: typeof value.willExceed === 'boolean' ? value.willExceed : null,
+    willExceedBy: value.willExceedBy === 'tokens' || value.willExceedBy === 'usd' ? value.willExceedBy : null,
+    state: stateOrNull(value.state),
+  }
+}
+
 export function parseAgentBudgets(raw: unknown): AgentBudgets {
   const root = isRecord(raw) ? raw : {}
   const items: AgentBudgetRow[] = []
@@ -333,6 +363,7 @@ export function parseAgentBudgets(raw: unknown): AgentBudgets {
         configured: candidate.configured === true || budget !== null,
         budget,
         snapshot: parseBudgetSnapshot(candidate.snapshot),
+        forecast: parseBudgetForecast(candidate.forecast),
       })
     }
   }

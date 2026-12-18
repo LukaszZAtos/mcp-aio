@@ -76,6 +76,19 @@ export interface TokenBudgetSnapshot {
   hint: string
 }
 
+/** R220: linear projection of the current period budget to the end of its window. */
+export interface TokenBudgetForecast {
+  basis: 'linear_window'
+  elapsedPct: number
+  projectedTokens: number
+  projectedUsd: number
+  projectedTokensPct: number | null
+  projectedUsdPct: number | null
+  projectedPct: number
+  willExceed: boolean
+  willExceedBy: TokenBudgetDimension | null
+  state: TokenBudgetState
+}
 export type TokenBudgetParseResult =
   | { ok: true; value: TokenBudgetConfig | null }
   | { ok: false; error: string }
@@ -338,6 +351,44 @@ export function buildTokenBudgetSnapshot(input: {
 type MetaResult = {
   _meta?: Record<string, unknown>
   [key: string]: unknown
+}
+
+/**
+ * R220: project the end-of-window usage from the current snapshot.
+ *
+ * Uses only the snapshot window and counters, so callers see the same number
+ * whether they read `/api/token-budgets`, a tool result or an MCP Apps view.
+ * A window that has not started or has already ended projects the current
+ * usage unchanged instead of dividing by zero.
+ */
+export function forecastTokenBudget(snapshot: TokenBudgetSnapshot, nowMs = Date.now()): TokenBudgetForecast {
+  const startMs = Date.parse(snapshot.windowStart)
+  const endMs = Date.parse(snapshot.windowEnd)
+  const validWindow = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+  const totalMs = validWindow ? endMs - startMs : 1
+  const elapsedMs = validWindow ? Math.max(0, Math.min(endMs, nowMs) - startMs) : totalMs
+  const elapsedFraction = validWindow ? Math.max(0, Math.min(1, elapsedMs / totalMs)) : 1
+  const factor = elapsedFraction > 0 ? 1 / elapsedFraction : 1
+  const projectedTokens = Math.round(snapshot.usedTokens * factor)
+  const projectedUsd = roundUsd(snapshot.usedUsd * factor)
+  const projectedTokensPct = snapshot.limitTokens === null ? null : roundPct((projectedTokens / snapshot.limitTokens) * 100)
+  const projectedUsdPct = snapshot.limitUsd === null ? null : roundPct((projectedUsd / snapshot.limitUsd) * 100)
+  const projectedPct = roundPct(Math.max(projectedTokensPct ?? 0, projectedUsdPct ?? 0))
+  const tokensExceeded = snapshot.limitTokens !== null && projectedTokens >= snapshot.limitTokens
+  const usdExceeded = snapshot.limitUsd !== null && projectedUsd + 1e-12 >= snapshot.limitUsd
+  const willExceedBy: TokenBudgetDimension | null = tokensExceeded ? 'tokens' : usdExceeded ? 'usd' : null
+  return {
+    basis: 'linear_window',
+    elapsedPct: roundPct(elapsedFraction * 100),
+    projectedTokens,
+    projectedUsd,
+    projectedTokensPct,
+    projectedUsdPct,
+    projectedPct,
+    willExceed: willExceedBy !== null,
+    willExceedBy,
+    state: willExceedBy !== null ? 'stop' : projectedPct >= snapshot.warningPct ? 'warning' : 'ok',
+  }
 }
 
 /** Add (or replace) `_meta.tokenBudget` on a tool result without touching its text/JSON body. */

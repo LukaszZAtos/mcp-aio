@@ -42628,7 +42628,7 @@
     },
     "full": {
       "count": 378,
-      "hash": "ee970a3912631f1e81a760fba732394fdf05fe79d53d8332356b9db13009fc0c",
+      "hash": "cbc729e061102d3588bb7f67553f3fbafbfc421f7e291c6c919beb392ef01adf",
       "tools": [
         {
           "name": "agent_activity",
@@ -56274,7 +56274,7 @@
         },
         {
           "name": "mcp_apps_budget",
-          "title": "Show budget and cost envelopes in an interactive view",
+          "title": "Show budget, token cost and forecast in an interactive view",
           "description": "Read every budget. When to use: read data; not other tasks (use mcp_apps_status). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -56452,6 +56452,376 @@
               "ok": {
                 "type": "boolean"
               },
+              "tokenBudgets": {
+                "additionalProperties": false,
+                "properties": {
+                  "defaultMode": {
+                    "enum": [
+                      "report",
+                      "enforce"
+                    ],
+                    "type": "string"
+                  },
+                  "defaultWarningPct": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "active": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "budget": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "inputUsdPerMTok": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "limitTokens": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "limitUsd": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "mode": {
+                                  "enum": [
+                                    "report",
+                                    "enforce"
+                                  ],
+                                  "type": "string"
+                                },
+                                "outputUsdPerMTok": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "period": {
+                                  "enum": [
+                                    "day",
+                                    "week",
+                                    "month"
+                                  ],
+                                  "type": "string"
+                                },
+                                "warningPct": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "period",
+                                "limitTokens",
+                                "limitUsd",
+                                "warningPct",
+                                "mode",
+                                "inputUsdPerMTok",
+                                "outputUsdPerMTok"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        },
+                        "forecast": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "basis": {
+                                  "const": "linear_window",
+                                  "type": "string"
+                                },
+                                "elapsedPct": {
+                                  "type": "number"
+                                },
+                                "projectedPct": {
+                                  "type": "number"
+                                },
+                                "projectedTokens": {
+                                  "type": "number"
+                                },
+                                "projectedTokensPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "projectedUsd": {
+                                  "type": "number"
+                                },
+                                "projectedUsdPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "enum": [
+                                    "ok",
+                                    "warning",
+                                    "stop"
+                                  ],
+                                  "type": "string"
+                                },
+                                "willExceed": {
+                                  "type": "boolean"
+                                },
+                                "willExceedBy": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "tokens",
+                                        "usd"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "basis",
+                                "elapsedPct",
+                                "projectedTokens",
+                                "projectedUsd",
+                                "projectedTokensPct",
+                                "projectedUsdPct",
+                                "projectedPct",
+                                "willExceed",
+                                "willExceedBy",
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "role": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "snapshot": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "blocked": {
+                                  "type": "boolean"
+                                },
+                                "calls": {
+                                  "type": "number"
+                                },
+                                "configured": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "exceeded": {
+                                  "type": "boolean"
+                                },
+                                "exceededBy": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "tokens",
+                                        "usd"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "hint": {
+                                  "type": "string"
+                                },
+                                "limitTokens": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "limitUsd": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "mode": {
+                                  "enum": [
+                                    "report",
+                                    "enforce"
+                                  ],
+                                  "type": "string"
+                                },
+                                "period": {
+                                  "enum": [
+                                    "day",
+                                    "week",
+                                    "month"
+                                  ],
+                                  "type": "string"
+                                },
+                                "remainingTokens": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "remainingUsd": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "resetsAt": {
+                                  "type": "string"
+                                },
+                                "retryAfterSeconds": {
+                                  "type": "number"
+                                },
+                                "scope": {
+                                  "const": "token",
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "enum": [
+                                    "ok",
+                                    "warning",
+                                    "stop"
+                                  ],
+                                  "type": "string"
+                                },
+                                "usedPct": {
+                                  "type": "number"
+                                },
+                                "usedTokens": {
+                                  "type": "number"
+                                },
+                                "usedTokensPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "usedUsd": {
+                                  "type": "number"
+                                },
+                                "usedUsdPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "warningPct": {
+                                  "type": "number"
+                                },
+                                "windowEnd": {
+                                  "type": "string"
+                                },
+                                "windowStart": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "configured",
+                                "scope",
+                                "period",
+                                "mode",
+                                "state",
+                                "warningPct",
+                                "usedTokens",
+                                "limitTokens",
+                                "remainingTokens",
+                                "usedTokensPct",
+                                "usedUsd",
+                                "limitUsd",
+                                "remainingUsd",
+                                "usedUsdPct",
+                                "usedPct",
+                                "calls",
+                                "windowStart",
+                                "windowEnd",
+                                "resetsAt",
+                                "retryAfterSeconds",
+                                "exceeded",
+                                "exceededBy",
+                                "blocked",
+                                "message",
+                                "hint"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tokenId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "tokenId",
+                        "label",
+                        "role",
+                        "active",
+                        "configured",
+                        "budget",
+                        "snapshot",
+                        "forecast"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "restricted": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "restricted",
+                  "defaultMode",
+                  "defaultWarningPct",
+                  "items"
+                ],
+                "type": "object"
+              },
               "total": {
                 "type": "number"
               },
@@ -56486,7 +56856,8 @@
               "total",
               "envelopes",
               "totals",
-              "journal"
+              "journal",
+              "tokenBudgets"
             ],
             "type": "object"
           },
@@ -56637,18 +57008,185 @@
         },
         {
           "name": "mcp_apps_status",
-          "title": "Show MCP-AIO server status in an interactive view",
+          "title": "Show MCP-AIO server status and OOB approvals in an interactive view",
           "description": "Read the server name. When to use: read data; not other tasks (use tool_search). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
-            "properties": {},
+            "properties": {
+              "approvalId": {
+                "description": "Admin only: pending out-of-band approval id to decide; pair with decision Minimum length: 3. Maximum length: 160.",
+                "maxLength": 160,
+                "minLength": 3,
+                "type": "string"
+              },
+              "decision": {
+                "description": "Admin only: decision for approvalId; omit both for a read-only status call",
+                "enum": [
+                  "approved",
+                  "rejected"
+                ],
+                "type": "string"
+              }
+            },
             "type": "object"
           },
           "outputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": {},
             "properties": {
+              "approvals": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "items": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "expired",
+                            "consumed"
+                          ],
+                          "type": "string"
+                        },
+                        "tokenId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tool": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tool",
+                        "action",
+                        "status",
+                        "tokenId",
+                        "createdAt",
+                        "expiresAt"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "restricted": {
+                    "type": "boolean"
+                  },
+                  "statusCounts": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "approved": {
+                            "type": "number"
+                          },
+                          "consumed": {
+                            "type": "number"
+                          },
+                          "expired": {
+                            "type": "number"
+                          },
+                          "pending": {
+                            "type": "number"
+                          },
+                          "rejected": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "pending",
+                          "approved",
+                          "rejected",
+                          "expired",
+                          "consumed"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "restricted",
+                  "statusCounts",
+                  "items"
+                ],
+                "type": "object"
+              },
+              "decision": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decidedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "approved",
+                          "rejected",
+                          "expired",
+                          "consumed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ok",
+                      "id",
+                      "status",
+                      "decidedAt"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "generatedAt": {
                 "type": "string"
               },
@@ -56822,7 +57360,8 @@
               "server",
               "tools",
               "lastEval",
-              "lastTrace"
+              "lastTrace",
+              "approvals"
             ],
             "type": "object"
           },

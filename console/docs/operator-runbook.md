@@ -4152,3 +4152,36 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
 `console/docs/proof/r212-agent-panel.md` and screenshots in
 `console/docs/proof/r212/`.
 
+## 57. MCP Apps views for token cost, budget and OOB approvals (R220, G6)
+
+- R220 adds two focused MCP Apps resources over the existing read-only tools:
+  `ui://mcp-aio/token-budget` on `mcp_apps_budget` and
+  `ui://mcp-aio/oob-approvals` on `mcp_apps_status` (five `ui://` resources in
+  total). The existing `_meta.ui.resourceUri` mapping of the three tools is
+  unchanged and no new MCP tool is registered (378 tools in 52 groups).
+- The server-status and budget views include the new sections: pending OOB
+  approvals on `mcp_apps_status` and per-token budgets with `forecast` on
+  `mcp_apps_budget`. Token budget data and OOB approval data are returned only
+  to an admin caller; other callers see a restricted notice and no rows. The
+  OOB payload carries only safe fields (`id`, `tool`, `action`, `status`,
+  `tokenId`, `createdAt`, `expiresAt`) plus status counts, with no arguments,
+  digests, secrets or raw tokens.
+- Approve and Reject call `mcp_apps_status` with optional `approvalId` and
+  `decision` (`approved` or `rejected`). A decision needs an admin, a
+  writable server and OOB approvals enabled; it goes through
+  `OobApprovalStore.decide`. Without those inputs the call is a plain read.
+- The console exposes the admin-only preview at `?view=mcp-apps` with the two
+  focused views in read-only iframes, the per-token budget table with forecast
+  from `GET /api/token-budgets`, the pending OOB table with the existing
+  `POST /api/consents/oob/:id/decide` actions, and the list of five resources.
+  `GET /api/token-budgets` and `GET /api/costs` add the `forecast` object to
+  each token budget row (`basis: "linear_window"`, `elapsedPct`,
+  `projectedTokens`, `projectedUsd`, `projectedTokensPct`, `projectedUsdPct`,
+  `projectedPct`, `willExceed`, `willExceedBy`, `state`).
+- `AGENT_ENV_MCP_APPS=off` still removes every view from `tools/list` while the
+  tools keep returning text and `structuredContent`. The views load no CDN and
+  keep the CSP meta tag and `prefers-reduced-motion` rules. Full details:
+  [mcp-apps.md](mcp-apps.md). Proof:
+  `console/docs/proof/r220-mcp-apps.md` and screenshots in
+  `console/docs/proof/r220/`.
+

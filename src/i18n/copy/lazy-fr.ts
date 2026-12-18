@@ -782,16 +782,16 @@ export const lazyFr: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Le serveur qui dessine dans votre client',
-    sub: 'Trois outils en lecture seule renvoient le même résultat en texte sur chaque hôte, et une vue HTML autonome dans un client qui demande MCP Apps.',
-    heading: 'Trois outils en lecture seule, trois vues',
-    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` listent alors une ressource `ui://mcp-aio/...` que le client rend dans un cadre isolé. Un hôte qui ne la déclare pas reçoit les trois mêmes outils en lecture seule et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
-    listNote: 'Les trois ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP et des règles de mouvement réduit.',
+    sub: 'Trois outils en lecture seule renvoient le même résultat en texte sur chaque hôte et, dans un client qui demande MCP Apps, des vues HTML autonomes : état du serveur avec approbations OOB en attente, diff, enveloppes de budget, coût et budget par jeton avec prévision, et vue des approbations.',
+    heading: 'Trois outils en lecture seule, cinq vues',
+    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Un hôte qui ne déclare pas l’extension reçoit les trois mêmes outils en lecture seule et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
+    listNote: 'Les cinq ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP et des règles de mouvement réduit.',
     sampleData: 'Données d’exemple',
     swipe: 'glissez latéralement pour la vue complète',
     items: {
       status: {
         title: 'Vue d’exemple de l’état du serveur MCP-AIO',
-        caption: 'Nom et version du serveur, nombres d’outils et de groupes, les sept profils clients, la dernière évaluation et la dernière trace. Données d’exemple\u00A0: faits du dépôt et console/docs/proof-agent-ux/eval.json.',
+        caption: 'Nom et version du serveur, nombres d’outils et de groupes, les sept profils clients, la dernière évaluation, la dernière trace et les approbations OOB en attente. Données d’exemple\u00A0: faits du dépôt, console/docs/proof-agent-ux/eval.json et une approbation en attente sûre.',
       },
       diff: {
         title: 'Vue d’exemple du diff MCP-AIO',
@@ -799,13 +799,21 @@ export const lazyFr: LazyCopy = {
       },
       budget: {
         title: 'Vue d’exemple du budget MCP-AIO',
-        caption: 'Enveloppes de budget avec limites, dépense, montants restants, états ok, degrade et stop, plus les événements récents du journal. Données d’exemple\u00A0: les valeurs d’enveloppe des tests du dépôt.',
+        caption: 'Enveloppes de budget avec limites, dépense, montants restants, états ok, degrade et stop, événements récents du journal et budgets par jeton avec prévision. Données d’exemple\u00A0: les valeurs d’enveloppe des tests du dépôt et les budgets par jeton de R210.',
+      },
+      tokenBudget: {
+        title: 'Vue d’exemple du coût et du budget par jeton MCP-AIO',
+        caption: 'Budgets par jeton pour les périodes day, week et month avec limites en jetons et en USD, warningPct, consommation et prévision linéaire (elapsedPct, projectedTokens, willExceed). Données d’exemple\u00A0: la charge de /api/token-budgets de R210.',
+      },
+      oobApprovals: {
+        title: 'Vue d’exemple des approbations OOB MCP-AIO',
+        caption: 'Approbations OOB en attente avec boutons Approuver et Rejeter\u00A0; champs sûrs uniquement\u00A0: identifiant, outil, action, statut, jeton et échéances, sans arguments ni secrets. Données d’exemple\u00A0: la réponse sûre de /api/consents/oob.',
       },
     },
     sourceSample: 'données d’exemple · HTML exact de la vue depuis',
     sourceAnd: 'et',
     sourceDocs: 'docs',
-    date,
+    date: '18 déc. 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

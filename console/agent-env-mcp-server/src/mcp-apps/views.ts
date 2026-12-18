@@ -1,5 +1,5 @@
 /**
- * Self-contained HTML for the three MCP Apps views.
+ * Self-contained HTML for the MCP Apps views.
  *
  * Every view is one HTML5 document: no CDN, no external font, image or script.
  * The host renders it in a sandboxed iframe; the view speaks JSON-RPC over
@@ -10,7 +10,7 @@
  */
 import { MCP_APPS_PROTOCOL_VERSION } from './spec.js'
 
-const VIEW_VERSION = '0.1.64'
+const VIEW_VERSION = '0.1.72'
 
 const BASE_CSS = `
 :root {
@@ -48,15 +48,17 @@ h1 { margin: 0; font-size: 15px; letter-spacing: 0.04em; color: var(--accent); t
 .v { color: var(--text); overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .empty { color: var(--muted); margin: 4px 0; }
+.notice { color: var(--warn); margin: 4px 0; overflow-wrap: anywhere; }
 .pill { display: inline-block; border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
-.pill.ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
-.pill.warn, .pill.degrade { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
-.pill.stop, .pill.fail { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
+.pill.ok, .pill.approved { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.pill.warn, .pill.degrade, .pill.pending, .pill.warning { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.pill.stop, .pill.fail, .pill.rejected { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
+.pill.expired, .pill.consumed { color: var(--muted); border-color: var(--border-strong); }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
 th { color: var(--muted); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
 td.num, th.num { text-align: right; white-space: nowrap; }
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; max-width: 100%; }
 .hunk { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-top: 8px; }
 .hunk-head { background: #1f1006; color: var(--muted); padding: 4px 8px; font-size: 11px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .line { display: flex; gap: 8px; padding: 1px 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
@@ -67,11 +69,22 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .profiles { display: flex; flex-wrap: wrap; gap: 5px; }
 .profile { border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 11px; color: var(--text); }
 .profile b { color: var(--accent-2); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.btn { font-family: var(--mono); font-size: 11px; min-height: 28px; padding: 3px 9px; border-radius: 5px; border: 1px solid var(--border-strong); background: #1f1006; color: var(--text); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn.approve { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.btn.reject { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
 footer { color: var(--muted); font-size: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .waiting { color: var(--muted); }
 [data-standalone="true"] .waiting::after { content: " (preview only: open this tool in an MCP Apps host to see live data)"; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: pulse 1.6s ease-in-out infinite; vertical-align: middle; }
 @keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (max-width: 520px) {
+  body { padding: 10px; }
+  .card .value { font-size: 17px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .dot { opacity: 0.8; }
@@ -83,14 +96,30 @@ const COMMON_JS = `
   'use strict';
   var pending = Object.create(null);
   var nextId = 1;
-  function send(method, params) {
+  function send(method, params, timeoutMs) {
     return new Promise(function (resolve, reject) {
       var id = nextId++;
-      pending[id] = { resolve: resolve, reject: reject };
+      var timer = null;
+      function cleanup() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        delete pending[id];
+      }
+      pending[id] = {
+        resolve: function (value) { cleanup(); resolve(value); },
+        reject: function (error) { cleanup(); reject(error); }
+      };
+      if (timeoutMs && timeoutMs > 0) {
+        timer = setTimeout(function () {
+          if (pending[id]) {
+            delete pending[id];
+            reject(new Error('Request timed out: ' + method));
+          }
+        }, timeoutMs);
+      }
       try {
         window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params || {} }, '*');
       } catch (error) {
-        delete pending[id];
+        cleanup();
         reject(error);
       }
     });
@@ -99,6 +128,9 @@ const COMMON_JS = `
     try {
       window.parent.postMessage({ jsonrpc: '2.0', method: method, params: params || {} }, '*');
     } catch (error) {}
+  }
+  function callTool(name, args) {
+    return send('tools/call', { name: name, arguments: args || {} }, 10000);
   }
   function esc(value) {
     return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -109,6 +141,10 @@ const COMMON_JS = `
     if (typeof value !== 'number' || !isFinite(value)) return '-';
     var digits = value !== 0 && Math.abs(value) < 0.01 ? 5 : 2;
     return '$' + value.toFixed(digits);
+  }
+  function fmtNum(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '-';
+    try { return Math.round(value).toLocaleString('en-US'); } catch (error) { return String(Math.round(value)); }
   }
   function fmtPct(value) {
     if (typeof value !== 'number' || !isFinite(value)) return '-';
@@ -135,6 +171,21 @@ const COMMON_JS = `
     }
     return {};
   }
+  function errorFromResult(result) {
+    if (result && Array.isArray(result.content)) {
+      for (var i = 0; i < result.content.length; i++) {
+        var item = result.content[i];
+        if (item && item.type === 'text' && typeof item.text === 'string') {
+          try {
+            var body = JSON.parse(item.text);
+            if (body && (body.message || body.error)) return String(body.message || body.error);
+          } catch (error) {}
+          return String(item.text).slice(0, 400);
+        }
+      }
+    }
+    return 'Request failed.';
+  }
   function applyTheme(params) {
     var theme = params && params.hostContext && params.hostContext.theme;
     if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
@@ -143,19 +194,21 @@ const COMMON_JS = `
   window.__mcpApps = {
     send: send,
     notify: notify,
+    callTool: callTool,
     esc: esc,
     fmtUsd: fmtUsd,
+    fmtNum: fmtNum,
     fmtPct: fmtPct,
     fmtTime: fmtTime,
     fmtMs: fmtMs,
-    extractPayload: extractPayload
+    extractPayload: extractPayload,
+    errorFromResult: errorFromResult
   };
   window.addEventListener('message', function (event) {
     var msg = event.data;
     if (!msg || typeof msg !== 'object') return;
     if (msg.id !== undefined && msg.id !== null && pending[msg.id]) {
       var entry = pending[msg.id];
-      delete pending[msg.id];
       if (msg.error) entry.reject(new Error(msg.error.message || 'request failed'));
       else entry.resolve(msg.result);
       return;
@@ -175,7 +228,7 @@ const COMMON_JS = `
       protocolVersion: '${MCP_APPS_PROTOCOL_VERSION}',
       appInfo: { name: 'mcp-aio-view', version: '${VIEW_VERSION}' },
       appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }
-    }).then(function (result) {
+    }, 1500).then(function (result) {
       if (result && result.hostContext) applyTheme({ hostContext: result.hostContext });
       notify('ui/notifications/initialized', {});
     }).catch(function () {
@@ -183,6 +236,179 @@ const COMMON_JS = `
     });
   });
 })();
+`
+
+const TOKEN_BUDGET_RENDER_JS = `
+function tokenBudgetRows(data) {
+  var tb = data && data.tokenBudgets ? data.tokenBudgets : null;
+  if (!tb || !Array.isArray(tb.items)) return [];
+  return tb.items.filter(function (row) { return row && row.configured && row.snapshot; });
+}
+function tokenBudgetSummary(data) {
+  var tb = data && data.tokenBudgets ? data.tokenBudgets : null;
+  if (!tb || tb.restricted) {
+    return { restricted: Boolean(tb && tb.restricted), configured: 0, spentUsd: 0, projectedUsd: 0, alerts: 0, tokens: 0 };
+  }
+  var rows = tokenBudgetRows(data);
+  var summary = { restricted: false, configured: rows.length, spentUsd: 0, projectedUsd: 0, alerts: 0, tokens: 0 };
+  rows.forEach(function (row) {
+    var snap = row.snapshot || {};
+    var fc = row.forecast || {};
+    summary.spentUsd += typeof snap.usedUsd === 'number' ? snap.usedUsd : 0;
+    summary.projectedUsd += typeof fc.projectedUsd === 'number' ? fc.projectedUsd : 0;
+    summary.tokens += typeof snap.usedTokens === 'number' ? snap.usedTokens : 0;
+    if (fc.willExceed || snap.state === 'stop' || snap.state === 'warning' || fc.state === 'warning' || fc.state === 'stop') summary.alerts += 1;
+  });
+  return summary;
+}
+function tokenBudgetSectionHtml(api, data) {
+  var tb = data && data.tokenBudgets ? data.tokenBudgets : null;
+  if (!tb) return '<span class="empty">Waiting for the tool result…</span>';
+  if (tb.restricted) {
+    return '<p class="notice" role="status">Admin access is required to view per-token cost and budgets. Use a token with the admin scope.</p>';
+  }
+  var allItems = Array.isArray(tb.items) ? tb.items : [];
+  var rows = tokenBudgetRows(data);
+  var unconfigured = Math.max(0, allItems.length - rows.length);
+  if (rows.length === 0) {
+    return '<p class="empty">No per-token period budgets configured.</p>' +
+      (unconfigured > 0 ? '<p class="muted">' + api.esc(unconfigured) + ' token(s) without a budget.</p>' : '');
+  }
+  var html = '<div class="scroll" tabindex="0" role="region" aria-label="Per-token period budgets"><table><thead><tr><th>Token</th><th>Period</th><th>State</th><th class="num">Used tokens</th><th class="num">Limit tokens</th><th class="num">Spent</th><th class="num">Limit USD</th><th class="num">Warn at</th><th>Forecast</th><th>Resets</th></tr></thead><tbody>';
+  rows.forEach(function (row) {
+    var snap = row.snapshot || {};
+    var fc = row.forecast || null;
+    var state = snap.state === 'ok' ? 'ok' : snap.state === 'warning' ? 'warn' : 'stop';
+    var name = row.label ? row.label : row.tokenId;
+    var tokensPct = snap.usedTokensPct === null || snap.usedTokensPct === undefined ? 'no limit' : api.fmtPct(snap.usedTokensPct);
+    var tokenLimit = snap.limitTokens === null || snap.limitTokens === undefined ? '—' : api.fmtNum(snap.limitTokens);
+    var tokensLeft = snap.remainingTokens === null || snap.remainingTokens === undefined ? '' : api.fmtNum(snap.remainingTokens) + ' left';
+    var usdLimit = snap.limitUsd === null || snap.limitUsd === undefined ? '—' : api.fmtUsd(snap.limitUsd);
+    var usdLeft = snap.remainingUsd === null || snap.remainingUsd === undefined ? '' : api.fmtUsd(snap.remainingUsd) + ' left';
+    var forecast = fc
+      ? '<span class="pill ' + (fc.willExceed ? 'stop' : fc.state === 'warning' ? 'warn' : 'ok') + '">' + (fc.willExceed ? 'over' : api.esc(fc.state || 'ok')) + '</span>' +
+        '<div class="muted">' + api.fmtNum(fc.projectedTokens) + ' tok · ' + api.fmtUsd(fc.projectedUsd) + ' · ' + api.fmtPct(fc.projectedPct) + '</div>'
+      : '<span class="muted">no forecast</span>';
+    html += '<tr>' +
+      '<td><b>' + api.esc(name) + '</b><div class="muted">' + api.esc(row.role || '') + (row.active === false ? ' · inactive' : '') + '<br>' + api.esc(row.tokenId) + '</div></td>' +
+      '<td>' + api.esc(snap.period || (row.budget && row.budget.period) || '-') + '<div class="muted">' + api.esc(snap.mode || (row.budget && row.budget.mode) || '-') + '</div></td>' +
+      '<td><span class="pill ' + state + '">' + api.esc(snap.state || 'ok') + '</span></td>' +
+      '<td class="num">' + api.fmtNum(snap.usedTokens) + '<div class="muted">' + api.esc(tokensPct) + '</div></td>' +
+      '<td class="num">' + tokenLimit + '<div class="muted">' + api.esc(tokensLeft) + '</div></td>' +
+      '<td class="num">' + api.fmtUsd(snap.usedUsd) + '<div class="muted">' + (typeof snap.calls === 'number' ? api.fmtNum(snap.calls) + ' calls' : '') + '</div></td>' +
+      '<td class="num">' + usdLimit + '<div class="muted">' + api.esc(usdLeft) + '</div></td>' +
+      '<td class="num">' + (typeof snap.warningPct === 'number' ? api.esc(snap.warningPct) + '%' : '-') + '</td>' +
+      '<td>' + forecast + '</td>' +
+      '<td>' + api.fmtTime(snap.resetsAt || snap.windowEnd) + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table></div>';
+  if (unconfigured > 0) html += '<p class="muted">' + api.esc(unconfigured) + ' token(s) without a budget are not listed.</p>';
+  return html;
+}
+`
+
+const APPROVALS_RENDER_JS = `
+function approvalPendingCount(data) {
+  var a = data && data.approvals ? data.approvals : null;
+  if (!a) return null;
+  if (Array.isArray(a.items)) return a.items.length;
+  if (a.statusCounts && typeof a.statusCounts.pending === 'number') return a.statusCounts.pending;
+  return 0;
+}
+function approvalsSummary(data) {
+  var a = data && data.approvals ? data.approvals : null;
+  if (!a) return null;
+  var counts = a.statusCounts || {};
+  return {
+    enabled: a.enabled !== false,
+    restricted: a.restricted === true,
+    pending: Array.isArray(a.items) ? a.items.length : (typeof counts.pending === 'number' ? counts.pending : 0),
+    approved: typeof counts.approved === 'number' ? counts.approved : 0,
+    rejected: typeof counts.rejected === 'number' ? counts.rejected : 0,
+    expired: typeof counts.expired === 'number' ? counts.expired : 0,
+    consumed: typeof counts.consumed === 'number' ? counts.consumed : 0
+  };
+}
+function setApprovalMessage(text) {
+  var el = document.getElementById('approval-message');
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text || '';
+}
+function approvalApprovedLabel(decision) {
+  return decision === 'approved' ? 'Approval granted.' : 'Approval rejected.';
+}
+function approvalsSectionHtml(api, data) {
+  var a = data && data.approvals ? data.approvals : null;
+  if (!a) return '<span class="empty">Waiting for the tool result…</span>';
+  if (a.restricted) {
+    return '<p class="notice" role="status">Admin access is required to view and decide out-of-band approvals. Use a token with the admin scope.</p>';
+  }
+  if (a.enabled === false) {
+    return '<p class="notice" role="status">Out-of-band approvals are disabled in the server configuration.</p>';
+  }
+  var items = Array.isArray(a.items) ? a.items : [];
+  if (items.length === 0) return '<p class="empty">No pending out-of-band approvals.</p>';
+  var preview = window.__mcpAppsPreview === true || document.documentElement.getAttribute('data-standalone') === 'true';
+  var html = '<div class="scroll" tabindex="0" role="region" aria-label="Pending out-of-band approvals"><table><thead><tr><th>Action</th><th>Tool</th><th>Token</th><th>Created</th><th>Expires</th><th>Actions</th></tr></thead><tbody>';
+  items.forEach(function (item) {
+    var action = item.action || item.tool || '-';
+    var buttons = preview
+      ? '<span class="muted">Open in an MCP Apps host to decide.</span>'
+      : '<div class="actions">' +
+        '<button type="button" class="btn approve" data-approval-id="' + api.esc(item.id) + '" data-decision="approved" aria-label="Approve consent for ' + api.esc(action) + '">Approve</button>' +
+        '<button type="button" class="btn reject" data-approval-id="' + api.esc(item.id) + '" data-decision="rejected" aria-label="Reject consent for ' + api.esc(action) + '">Reject</button>' +
+        '</div>';
+    html += '<tr>' +
+      '<td>' + api.esc(action) + '<div class="muted">' + api.esc(item.id) + '</div></td>' +
+      '<td>' + api.esc(item.tool || '-') + '</td>' +
+      '<td>' + api.esc(item.tokenId || '—') + '</td>' +
+      '<td>' + api.fmtTime(item.createdAt) + '</td>' +
+      '<td>' + api.fmtTime(item.expiresAt) + '</td>' +
+      '<td>' + buttons + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+function bindApprovalButtons(root) {
+  var buttons = root ? root.querySelectorAll('button[data-approval-id]') : [];
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function (event) {
+      event.preventDefault();
+      var button = event.currentTarget;
+      var id = button.getAttribute('data-approval-id');
+      var decision = button.getAttribute('data-decision');
+      if (!id || !decision) return;
+      var api = window.__mcpApps;
+      if (window.__mcpAppsPreview === true || document.documentElement.getAttribute('data-standalone') === 'true') {
+        setApprovalMessage('Approval actions run in an MCP Apps host or in the console agent panel.');
+        return;
+      }
+      var all = root.querySelectorAll('button[data-approval-id]');
+      for (var j = 0; j < all.length; j++) all[j].disabled = true;
+      setApprovalMessage('Saving approval decision…');
+      api.callTool('mcp_apps_status', { approvalId: id, decision: decision }).then(function (result) {
+        if (result && result.isError) throw new Error(api.errorFromResult(result));
+        var payload = api.extractPayload(result || {});
+        if (!payload || !payload.approvals) throw new Error('No updated approvals returned.');
+        window.__mcpAppsRender(payload);
+        setApprovalMessage(decision === 'approved' ? 'Approval granted.' : 'Approval rejected.');
+      }).catch(function (error) {
+        for (var k = 0; k < all.length; k++) all[k].disabled = false;
+        setApprovalMessage('Could not save the approval decision: ' + String(error && error.message ? error.message : error));
+      });
+    });
+  }
+}
+function renderApprovalsInto(api, data, targetId) {
+  var target = document.getElementById(targetId || 'approvals');
+  if (!target) return;
+  target.className = '';
+  target.innerHTML = approvalsSectionHtml(api, data);
+  bindApprovalButtons(target);
+}
 `
 
 function shell(options: { title: string; subtitle: string; body: string; render: string }): string {
@@ -222,6 +448,7 @@ export function serverStatusHtml(): string {
     <div class="card"><div class="label">Tools</div><div class="value" id="tool-total">-</div><div class="hint" id="tool-groups">-</div></div>
     <div class="card"><div class="label">Profiles</div><div class="value" id="profile-count">-</div><div class="hint">client profiles</div></div>
     <div class="card"><div class="label">Last trace</div><div class="value" id="trace-status">-</div><div class="hint" id="trace-tool">-</div></div>
+    <div class="card"><div class="label">Pending approvals</div><div class="value" id="oob-pending">-</div><div class="hint" id="oob-state">OOB approvals</div></div>
   </div>
   <section class="panel">
     <h2>Profiles and tool counts</h2>
@@ -234,8 +461,15 @@ export function serverStatusHtml(): string {
   <section class="panel">
     <h2>Last trace</h2>
     <div id="last-trace" class="empty">Waiting for the tool result…</div>
+    <div id="last-trace-note" class="muted" hidden></div>
+  </section>
+  <section class="panel">
+    <h2>Pending OOB approvals</h2>
+    <p id="approval-message" class="notice" role="status" hidden></p>
+    <div id="approvals" class="empty">Waiting for the tool result…</div>
   </section>`
   const render = `
+${APPROVALS_RENDER_JS}
 window.__mcpAppsRender = function (data) {
   var api = window.__mcpApps;
   var esc = api.esc;
@@ -273,11 +507,31 @@ window.__mcpAppsRender = function (data) {
       '<span class="k">At</span><span class="v">' + api.fmtTime(tr.ts) + '</span>' +
       '<span class="k">Id</span><span class="v">' + esc(tr.id) + '</span></div>'
     : '<span class="empty">No trace event has been recorded yet.</span>';
+  var summary = approvalsSummary(data);
+  var pendingEl = document.getElementById('oob-pending');
+  var stateEl = document.getElementById('oob-state');
+  if (!summary) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'OOB approvals';
+  } else if (summary.restricted) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'admin required';
+  } else if (!summary.enabled) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'disabled';
+  } else {
+    pendingEl.textContent = String(summary.pending);
+    stateEl.textContent = summary.pending === 1 ? 'pending request' : 'pending requests';
+  }
+  renderApprovalsInto(api, data, 'approvals');
+  if (data.decision && data.decision.ok) {
+    setApprovalMessage(data.decision.status === 'approved' ? 'Approval granted.' : 'Approval rejected.');
+  }
 };
 `
   return shell({
     title: 'MCP-AIO · Server status',
-    subtitle: 'version, profiles, tool count, last eval and last trace',
+    subtitle: 'version, profiles, tool count, last eval, last trace and OOB approvals',
     body,
     render,
   })
@@ -354,13 +608,18 @@ export function budgetHtml(): string {
   </div>
   <section class="panel">
     <h2>Budget envelopes</h2>
-    <div class="scroll" id="budget-table-wrap"><div id="budget-table" class="empty">Waiting for the tool result…</div></div>
+    <div class="scroll" id="budget-table-wrap" tabindex="0" role="region" aria-label="Budget envelopes"><div id="budget-table" class="empty">Waiting for the tool result…</div></div>
+  </section>
+  <section class="panel">
+    <h2>Token cost and budget</h2>
+    <div id="token-budget" class="empty">Waiting for the tool result…</div>
   </section>
   <section class="panel">
     <h2>Recent journal</h2>
     <div id="budget-journal" class="empty">Waiting for the tool result…</div>
   </section>`
   const render = `
+${TOKEN_BUDGET_RENDER_JS}
 window.__mcpAppsRender = function (data) {
   var api = window.__mcpApps;
   var esc = api.esc;
@@ -389,6 +648,9 @@ window.__mcpAppsRender = function (data) {
           '<td class="num">' + api.fmtUsd(env.remainingUsd) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
+  var tokenTarget = document.getElementById('token-budget');
+  tokenTarget.className = '';
+  tokenTarget.innerHTML = tokenBudgetSectionHtml(api, data);
   var journal = data.journal || {};
   var recent = Array.isArray(journal.recent) ? journal.recent : [];
   document.getElementById('budget-journal').innerHTML = recent.length === 0
@@ -403,7 +665,119 @@ window.__mcpAppsRender = function (data) {
 `
   return shell({
     title: 'MCP-AIO · Budget and cost',
-    subtitle: 'spend, limits and state per envelope',
+    subtitle: 'spend, limits and state per envelope and per token',
+    body,
+    render,
+  })
+}
+
+export function tokenBudgetHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Configured budgets</div><div class="value" id="tb-configured">-</div><div class="hint" id="tb-configured-hint">per-token periods</div></div>
+    <div class="card"><div class="label">Spent in window</div><div class="value" id="tb-spent">-</div><div class="hint" id="tb-tokens">-</div></div>
+    <div class="card"><div class="label">Projected spend</div><div class="value" id="tb-projected">-</div><div class="hint">linear end-of-window forecast</div></div>
+    <div class="card"><div class="label">Forecast alerts</div><div class="value" id="tb-alerts">-</div><div class="hint">warning or over limit</div></div>
+  </div>
+  <section class="panel">
+    <h2>Per-token period budgets</h2>
+    <p class="muted">Periods use UTC day, ISO week (Monday start) or calendar month. Forecast is a linear projection of current window usage. Admin scope is required for token data.</p>
+    <div id="token-budget" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+${TOKEN_BUDGET_RENDER_JS}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt);
+  var summary = tokenBudgetSummary(data);
+  var configuredEl = document.getElementById('tb-configured');
+  if (summary.restricted) {
+    configuredEl.textContent = 'admin only';
+    document.getElementById('tb-configured-hint').textContent = 'token budget data requires admin scope';
+    document.getElementById('tb-spent').textContent = '-';
+    document.getElementById('tb-tokens').textContent = '-';
+    document.getElementById('tb-projected').textContent = '-';
+    document.getElementById('tb-alerts').textContent = '-';
+  } else {
+    configuredEl.textContent = String(summary.configured);
+    document.getElementById('tb-configured-hint').textContent = summary.configured === 1 ? 'per-token period' : 'per-token periods';
+    document.getElementById('tb-spent').textContent = api.fmtUsd(summary.spentUsd);
+    document.getElementById('tb-tokens').textContent = api.fmtNum(summary.tokens) + ' tokens in window';
+    document.getElementById('tb-projected').textContent = api.fmtUsd(summary.projectedUsd);
+    document.getElementById('tb-alerts').textContent = String(summary.alerts);
+  }
+  var target = document.getElementById('token-budget');
+  target.className = '';
+  target.innerHTML = tokenBudgetSectionHtml(api, data);
+};
+`
+  return shell({
+    title: 'MCP-AIO · Token cost and budget',
+    subtitle: 'per-token period limits, warning threshold and forecast',
+    body,
+    render,
+  })
+}
+
+export function oobApprovalsHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Pending</div><div class="value" id="oob-pending">-</div><div class="hint" id="oob-state">OOB approvals</div></div>
+    <div class="card"><div class="label">Approved</div><div class="value" id="oob-approved">-</div></div>
+    <div class="card"><div class="label">Rejected</div><div class="value" id="oob-rejected">-</div></div>
+    <div class="card"><div class="label">Expired / consumed</div><div class="value" id="oob-other">-</div></div>
+  </div>
+  <section class="panel">
+    <h2>Pending OOB approvals</h2>
+    <p class="muted">Safe fields only: id, tool, action, status, token id and timestamps. Request arguments, digests, secrets and raw tokens are never included. Admin scope is required to view and decide approvals.</p>
+    <p id="approval-message" class="notice" role="status" hidden></p>
+    <div id="approvals" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+${APPROVALS_RENDER_JS}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt);
+  var summary = approvalsSummary(data);
+  var pendingEl = document.getElementById('oob-pending');
+  var stateEl = document.getElementById('oob-state');
+  var approvedEl = document.getElementById('oob-approved');
+  var rejectedEl = document.getElementById('oob-rejected');
+  var otherEl = document.getElementById('oob-other');
+  if (!summary) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'OOB approvals';
+    approvedEl.textContent = '-';
+    rejectedEl.textContent = '-';
+    otherEl.textContent = '-';
+  } else if (summary.restricted) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'admin required';
+    approvedEl.textContent = '-';
+    rejectedEl.textContent = '-';
+    otherEl.textContent = '-';
+  } else if (!summary.enabled) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'disabled';
+    approvedEl.textContent = '-';
+    rejectedEl.textContent = '-';
+    otherEl.textContent = '-';
+  } else {
+    pendingEl.textContent = String(summary.pending);
+    stateEl.textContent = summary.pending === 1 ? 'pending request' : 'pending requests';
+    approvedEl.textContent = String(summary.approved);
+    rejectedEl.textContent = String(summary.rejected);
+    otherEl.textContent = String(summary.expired + summary.consumed);
+  }
+  renderApprovalsInto(api, data, 'approvals');
+  if (data.decision && data.decision.ok) {
+    setApprovalMessage(data.decision.status === 'approved' ? 'Approval granted.' : 'Approval rejected.');
+  }
+};
+`
+  return shell({
+    title: 'MCP-AIO · OOB approvals',
+    subtitle: 'pending out-of-band approvals with approve and reject actions',
     body,
     render,
   })

@@ -154,6 +154,7 @@ import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budg
 import {
   TOKEN_BUDGET_DEFAULT_MODE,
   TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+  forecastTokenBudget,
 } from './agent-env-mcp-server/src/lib/token-period-budget.js'
 import {
   CURSOR_TOOL_LIMIT,
@@ -2120,6 +2121,7 @@ export async function createMcpAioApp(
           : null
       const ownerKey = caller.tokenId ?? `tok_${bearerHash(req)}`
       const resilienceCallerId = ownerKey
+      const callerIsAdmin = hasScope(caller, 'admin')
       const rawApprovalHeader = req.headers[APPROVAL_ID_HEADER]
       const oobApprovalId =
         typeof rawApprovalHeader === 'string' && /^oob_[A-Za-z0-9_-]{4,120}$/.test(rawApprovalHeader.trim())
@@ -2145,6 +2147,8 @@ export async function createMcpAioApp(
         artifactOperator,
         idempotencyKey,
         callerId: resilienceCallerId,
+        isAdmin: callerIsAdmin,
+        callerLabel: caller.label,
         tokenId: caller.tokenId ?? null,
         agentId: caller.agentId ?? null,
         resourceSubscriptionMode: (requestIsModern ? 'modern' : 'legacy') as 'legacy' | 'modern',
@@ -5237,6 +5241,7 @@ export async function createMcpAioApp(
         configured: row.budget !== null,
         budget: row.budget,
         snapshot,
+        forecast: snapshot ? forecastTokenBudget(snapshot) : null,
       })
     }
     return out

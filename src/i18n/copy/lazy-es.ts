@@ -785,16 +785,16 @@ export const lazyEs: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'El servidor que dibuja en su cliente',
-    sub: 'Tres herramientas de solo lectura devuelven el mismo resultado como texto en cada host, y una vista HTML autocontenida en un cliente que pide MCP Apps.',
-    heading: 'Tres herramientas de solo lectura, tres vistas',
-    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` enumeran un recurso `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Un host que no la declara recibe las mismas tres herramientas de solo lectura y los mismos datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
-    listNote: 'Las tres cargan cero recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP y reglas de movimiento reducido.',
+    sub: 'Tres herramientas de solo lectura devuelven el mismo resultado como texto en cada host y, en un cliente que pide MCP Apps, vistas HTML autocontenidas: estado del servidor con aprobaciones OOB pendientes, diferencia, sobres de presupuesto, coste y presupuesto por token con pronóstico y la vista de aprobaciones.',
+    heading: 'Tres herramientas de solo lectura, cinco vistas',
+    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` enumeran recursos `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Las vistas de coste por token y aprobaciones OOB muestran datos solo a administración (periodos day/week/month, límites de tokens y USD, warningPct y pronóstico lineal; decisiones OOB sin argumentos ni secretos). Un host que no declara la extensión recibe las mismas tres herramientas de solo lectura y datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
+    listNote: 'Las cinco no cargan recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP y reglas de movimiento reducido.',
     sampleData: 'Datos de ejemplo',
     swipe: 'deslice de lado para ver la vista completa',
     items: {
       status: {
         title: 'Vista de ejemplo del estado del servidor MCP-AIO',
-        caption: 'Nombre y versión del servidor, recuentos de herramientas y grupos, los siete perfiles de cliente, la última evaluación y la última traza. Datos de ejemplo: hechos del repositorio y console/docs/proof-agent-ux/eval.json.',
+        caption: 'Nombre y versión del servidor, recuentos de herramientas y grupos, los siete perfiles de cliente, la última evaluación, la última traza y aprobaciones OOB pendientes. Datos de ejemplo: hechos del repositorio, console/docs/proof-agent-ux/eval.json y una aprobación pendiente segura.',
       },
       diff: {
         title: 'Vista de ejemplo de diferencias de MCP-AIO',
@@ -802,13 +802,21 @@ export const lazyEs: LazyCopy = {
       },
       budget: {
         title: 'Vista de ejemplo del presupuesto de MCP-AIO',
-        caption: 'Sobres de presupuesto con límites, gasto, importes restantes, estados ok, degrade y stop, más eventos recientes del diario. Datos de ejemplo: los valores de los sobres de las pruebas del repositorio.',
+        caption: 'Sobres de presupuesto con límites, gasto, importes restantes, estados ok, degrade y stop, eventos recientes del diario y presupuestos por token con pronóstico. Datos de ejemplo: los valores de los sobres de las pruebas del repositorio y los presupuestos por token de R210.',
+      },
+      tokenBudget: {
+        title: 'Vista de ejemplo de coste y presupuesto por token de MCP-AIO',
+        caption: 'Presupuestos por token para los periodos day, week y month con límites de tokens y USD, warningPct, consumo y pronóstico lineal (elapsedPct, projectedTokens, willExceed). Datos de ejemplo: la carga de /api/token-budgets de R210.',
+      },
+      oobApprovals: {
+        title: 'Vista de ejemplo de aprobaciones OOB de MCP-AIO',
+        caption: 'Aprobaciones OOB pendientes con botones Aprobar y Rechazar; solo campos seguros: identificador, herramienta, acción, estado, token y plazos, sin argumentos ni secretos. Datos de ejemplo: la respuesta segura de /api/consents/oob.',
       },
     },
     sourceSample: 'datos de ejemplo · HTML exacto de la vista desde',
     sourceAnd: 'y',
     sourceDocs: 'documentación',
-    date,
+    date: '18 dic 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },

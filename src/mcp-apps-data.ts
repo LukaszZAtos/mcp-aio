@@ -1,9 +1,10 @@
 /*
-  Sample payloads for the three MCP Apps views. They follow the exact
-  outputSchema in console/agent-env-mcp-server/src/mcp-apps/schemas.ts:
-  status uses the repo facts and the agent UX eval.json totals; diff is the
-  README.md diff from commit 61a7b23; budget uses the envelope values from the
-  repository tests. The page labels every preview as sample data.
+  Sample payloads for the MCP Apps views. They follow the exact outputSchema in
+  console/agent-env-mcp-server/src/mcp-apps/schemas.ts: status uses the repo
+  facts and the agent UX eval.json totals plus a safe pending OOB approval; diff
+  is the README.md diff from commit 61a7b23; budget uses the envelope values from
+  the repository tests plus R210 per-token period budgets and forecasts. The
+  page labels every preview as sample data.
 */
 export const SAMPLE_STATUS = {
   "ok": true,
@@ -78,6 +79,28 @@ export const SAMPLE_STATUS = {
     "status": "ok",
     "tool": "mcp_apps_status",
     "durationMs": 9
+  },
+  "approvals": {
+    "enabled": true,
+    "restricted": false,
+    "statusCounts": {
+      "pending": 1,
+      "approved": 2,
+      "rejected": 0,
+      "expired": 0,
+      "consumed": 1
+    },
+    "items": [
+      {
+        "id": "oob_sample_pending",
+        "tool": "deploy_page",
+        "action": "deploy.preview",
+        "status": "pending",
+        "tokenId": "tok_research",
+        "createdAt": "2026-12-18T09:40:00.000Z",
+        "expiresAt": "2026-12-18T09:55:00.000Z"
+      }
+    ]
   }
 }
 
@@ -268,5 +291,134 @@ export const SAMPLE_BUDGET = {
         "limitUsd": 5
       }
     ]
+  },
+  "tokenBudgets": {
+    "restricted": false,
+    "defaultMode": "report",
+    "defaultWarningPct": 80,
+    "items": [
+      {
+        "tokenId": "tok_research",
+        "label": "research-agent",
+        "role": "agent",
+        "active": true,
+        "configured": true,
+        "budget": {
+          "period": "day",
+          "limitTokens": 50000,
+          "limitUsd": 0.5,
+          "warningPct": 80,
+          "mode": "report",
+          "inputUsdPerMTok": null,
+          "outputUsdPerMTok": null
+        },
+        "snapshot": {
+          "configured": true,
+          "scope": "token",
+          "period": "day",
+          "mode": "report",
+          "state": "warning",
+          "warningPct": 80,
+          "usedTokens": 41000,
+          "limitTokens": 50000,
+          "remainingTokens": 9000,
+          "usedTokensPct": 82,
+          "usedUsd": 0.31,
+          "limitUsd": 0.5,
+          "remainingUsd": 0.19,
+          "usedUsdPct": 62,
+          "usedPct": 82,
+          "calls": 47,
+          "windowStart": "2026-12-18T00:00:00.000Z",
+          "windowEnd": "2026-12-19T00:00:00.000Z",
+          "resetsAt": "2026-12-19T00:00:00.000Z",
+          "retryAfterSeconds": 14400,
+          "exceeded": false,
+          "exceededBy": null,
+          "blocked": false,
+          "message": "Token day budget warning: 82% used (41000 / 50000 tokens, 0.31 / 0.5 USD; warning at 80%).",
+          "hint": "The token budget is monitored in report mode."
+        },
+        "forecast": {
+          "basis": "linear_window",
+          "elapsedPct": 70,
+          "projectedTokens": 58571,
+          "projectedUsd": 0.442857,
+          "projectedTokensPct": 117.1,
+          "projectedUsdPct": 88.6,
+          "projectedPct": 117.1,
+          "willExceed": true,
+          "willExceedBy": "tokens",
+          "state": "stop"
+        }
+      },
+      {
+        "tokenId": "tok_ci",
+        "label": "ci-agent",
+        "role": "agent",
+        "active": true,
+        "configured": true,
+        "budget": {
+          "period": "week",
+          "limitTokens": 200000,
+          "limitUsd": 2,
+          "warningPct": 75,
+          "mode": "enforce",
+          "inputUsdPerMTok": null,
+          "outputUsdPerMTok": null
+        },
+        "snapshot": {
+          "configured": true,
+          "scope": "token",
+          "period": "week",
+          "mode": "enforce",
+          "state": "ok",
+          "warningPct": 75,
+          "usedTokens": 60000,
+          "limitTokens": 200000,
+          "remainingTokens": 140000,
+          "usedTokensPct": 30,
+          "usedUsd": 0.45,
+          "limitUsd": 2,
+          "remainingUsd": 1.55,
+          "usedUsdPct": 22.5,
+          "usedPct": 30,
+          "calls": 83,
+          "windowStart": "2026-12-14T00:00:00.000Z",
+          "windowEnd": "2026-12-21T00:00:00.000Z",
+          "resetsAt": "2026-12-21T00:00:00.000Z",
+          "retryAfterSeconds": 268800,
+          "exceeded": false,
+          "exceededBy": null,
+          "blocked": false,
+          "message": "Token week budget OK (60000 / 200000 tokens, 0.45 / 2 USD).",
+          "hint": "The token budget is monitored in enforce mode."
+        },
+        "forecast": {
+          "basis": "linear_window",
+          "elapsedPct": 55,
+          "projectedTokens": 109091,
+          "projectedUsd": 0.818182,
+          "projectedTokensPct": 54.5,
+          "projectedUsdPct": 40.9,
+          "projectedPct": 54.5,
+          "willExceed": false,
+          "willExceedBy": null,
+          "state": "ok"
+        }
+      }
+    ]
   }
+}
+
+export const SAMPLE_TOKEN_BUDGET = {
+  "ok": true,
+  "generatedAt": "2026-12-18T09:45:00.000Z",
+  "tokenBudgets": SAMPLE_BUDGET.tokenBudgets
+}
+
+export const SAMPLE_APPROVALS = {
+  "ok": true,
+  "generatedAt": "2026-12-18T09:45:00.000Z",
+  "approvals": SAMPLE_STATUS.approvals
 }

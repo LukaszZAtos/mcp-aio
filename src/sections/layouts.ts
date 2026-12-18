@@ -19,7 +19,7 @@ export const SECTIONS: SectionSpec[] = [
   s('inside', 'Inside', 'duo', 'short', 'Eight themes and six languages.'),
   s('proof', 'Proof', 'metrics', 'mid', 'Three numbers, proofs and limits.'),
   s('agent-ux', 'AgentUx', 'split', 'tall', 'Playbooks and agent UX evaluation.'),
-  s('mcp-apps', 'McpApps', 'gallery', 'mid', 'Three tools with HTML views.'),
+  s('mcp-apps', 'McpApps', 'gallery', 'mid', 'Three tools with five HTML views.'),
   s('whats-new', 'Releases', 'list', 'short', 'Five releases and the rest.'),
   s('start', 'Start', 'split', 'mid', 'Start in two minutes: steps and configs.'),
   s('install', 'Install', 'split', 'tall', 'Distribution and quickstart.'),

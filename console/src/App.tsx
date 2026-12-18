@@ -91,6 +91,9 @@ const AccessSecretsView = lazy(() =>
 const AgentPanelView = lazy(() =>
   import('./views/AgentPanelView').then((m) => ({ default: m.AgentPanelView })),
 )
+const McpAppsPreviewView = lazy(() =>
+  import('./views/McpAppsPreviewView').then((m) => ({ default: m.McpAppsPreviewView })),
+)
 const AgentCollaborationView = lazy(() =>
   import('./views/AgentCollaborationView').then((m) => ({ default: m.AgentCollaborationView })),
 )
@@ -315,6 +318,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'cloudflare', labelKey: 'nav.cloudflare', icon: Globe, actionKey: 'nav.approvals', primaryActionTarget: 'approvals' },
   { id: 'access', labelKey: 'nav.access', icon: KeyRound, actionKey: 'nav.optimization-journal', primaryActionTarget: 'optimization-journal' },
   { id: 'agent-panel', labelKey: 'nav.agent-panel', icon: Bot, actionKey: 'nav.action.efficiency-audit' },
+  { id: 'mcp-apps', labelKey: 'nav.mcp-apps', icon: Blocks, actionKey: 'nav.action.efficiency-audit', primaryActionTarget: 'agent-panel' },
   { id: 'optimization-journal', labelKey: 'nav.optimization-journal', icon: Sparkles, actionKey: 'nav.cost-attribution', primaryActionTarget: 'cost-attribution' },
   { id: 'cost-attribution', labelKey: 'nav.cost-attribution', icon: Coins, actionKey: 'nav.knowledge-vault', primaryActionTarget: 'knowledge-vault' },
   { id: 'knowledge-vault', labelKey: 'nav.knowledge-vault', icon: BookMarked, actionKey: 'nav.agent-setup', primaryActionTarget: 'agent-setup' },
@@ -1198,6 +1202,13 @@ export default function App() {
           {section === 'access' && <AccessSecretsView refreshSignal={refreshSignal} onNavigate={handleNavigate} />}
           {section === 'agent-panel' && (
             <AgentPanelView
+              refreshSignal={refreshSignal}
+              isAdmin={session?.role === 'admin' || Boolean(session?.scopes.includes('admin'))}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {section === 'mcp-apps' && (
+            <McpAppsPreviewView
               refreshSignal={refreshSignal}
               isAdmin={session?.role === 'admin' || Boolean(session?.scopes.includes('admin'))}
               onNavigate={handleNavigate}

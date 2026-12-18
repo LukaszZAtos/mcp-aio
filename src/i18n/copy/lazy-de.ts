@@ -780,16 +780,16 @@ export const lazyDe: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Der Server, der in Ihrem Client zeichnet',
-    sub: 'Drei schreibgeschützte Werkzeuge liefern auf jedem Host dasselbe Ergebnis als Text und in einem Client mit MCP-Apps-Unterstützung eine eigenständige HTML-Ansicht.',
-    heading: 'Drei schreibgeschützte Werkzeuge, drei Ansichten',
-    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` eine Ressource `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Ein Host, der sie nicht deklariert, erhält dieselben drei schreibgeschützten Werkzeuge und dieselben strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
-    listNote: 'Alle drei laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag und Regeln für reduzierte Bewegung.',
+    sub: 'Drei schreibgeschützte Werkzeuge liefern auf jedem Host dasselbe Ergebnis als Text und in einem Client mit MCP-Apps-Unterstützung eigenständige HTML-Ansichten: Serverstatus mit ausstehenden OOB-Genehmigungen, Diff, Budget-Hüllen, Tokenkosten und -Budget mit Prognose sowie die Genehmigungsansicht.',
+    heading: 'Drei schreibgeschützte Werkzeuge, fünf Ansichten',
+    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` Ressourcen `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Die Ansichten für Tokenkosten und OOB-Genehmigungen zeigen ihre Daten nur Administratoren (Zeiträume day/week/month, Token- und USD-Limits, warningPct, lineare Prognose; OOB-Entscheidungen ohne Argumente und Geheimnisse). Ein Host, der die Erweiterung nicht deklariert, erhält dieselben drei schreibgeschützten Werkzeuge und strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
+    listNote: 'Alle fünf laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag und Regeln für reduzierte Bewegung.',
     sampleData: 'Beispieldaten',
     swipe: 'seitlich wischen für die ganze Ansicht',
     items: {
       status: {
         title: 'Beispielansicht des MCP-AIO-Serverstatus',
-        caption: 'Servername und Version, Werkzeug- und Gruppenzahlen, alle sieben Client-Profile, die letzte Evaluation und der letzte Trace. Beispieldaten: Repository-Fakten und console/docs/proof-agent-ux/eval.json.',
+        caption: 'Servername und Version, Werkzeug- und Gruppenzahlen, alle sieben Client-Profile, die letzte Evaluation, der letzte Trace und ausstehende OOB-Genehmigungen. Beispieldaten: Repository-Fakten, console/docs/proof-agent-ux/eval.json und eine sichere ausstehende Genehmigung.',
       },
       diff: {
         title: 'Beispielansicht des MCP-AIO-Diffs',
@@ -797,13 +797,21 @@ export const lazyDe: LazyCopy = {
       },
       budget: {
         title: 'Beispielansicht des MCP-AIO-Budgets',
-        caption: 'Budget-Hüllen mit Limit, Ausgaben, Restbetrag, Zuständen ok, degrade und stop sowie den letzten Journalereignissen. Beispieldaten: die Hüllenwerte aus den Repository-Tests.',
+        caption: 'Budget-Hüllen mit Limit, Ausgaben, Restbetrag, Zuständen ok, degrade und stop, den letzten Journalereignissen sowie Token-Budgets mit Prognose. Beispieldaten: die Hüllenwerte aus den Repository-Tests und Token-Budgets aus R210.',
+      },
+      tokenBudget: {
+        title: 'Beispielansicht für Tokenkosten und -budget von MCP-AIO',
+        caption: 'Budgets pro Token für die Zeiträume day, week und month mit Token- und USD-Limits, warningPct, Verbrauch und linearer Prognose (elapsedPct, projectedTokens, willExceed). Beispieldaten: die Nutzlast von /api/token-budgets aus R210.',
+      },
+      oobApprovals: {
+        title: 'Beispielansicht der OOB-Genehmigungen von MCP-AIO',
+        caption: 'Ausstehende OOB-Genehmigungen mit Schaltflächen zum Genehmigen und Ablehnen; nur sichere Felder: Kennung, Werkzeug, Aktion, Status, Token und Fristen, ohne Argumente und Geheimnisse. Beispieldaten: die sichere Antwort von /api/consents/oob.',
       },
     },
     sourceSample: 'Beispieldaten · exaktes Ansicht-HTML aus',
     sourceAnd: 'und',
     sourceDocs: 'Docs',
-    date: '15. Dez. 2026',
+    date: '18. Dez. 2026',
     sources: {
       views: { label: 'console/agent-env-mcp-server/src/mcp-apps/views.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/views.ts` },
       resources: { label: 'resources.ts', href: `${REPO}/blob/main/console/agent-env-mcp-server/src/mcp-apps/resources.ts` },
