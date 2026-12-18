@@ -5,6 +5,23 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research round 20 gap review (R179, L1–L8)
+
+Added `console/docs/research/round20-2026-12.md` with the gap review after
+R173–R178 (R176 and R178 included, not duplicated): 8 gaps (1 × P1,
+3 × P2, 4 × P3) with code evidence, impact, concrete fixes, risks and
+acceptance criteria. P1 is `/api/artifacts` REST access bypassing per-token
+artifact isolation from R173; P2 gaps cover ChatGPT MCP Events webhook draft
+compatibility, missing OAuth Client Credentials signing-alg metadata and
+extension advertisement, and webhook HMAC keys in `state export` without
+`--with-secrets`; P3 gaps cover the missing known Kiro CLI #12852
+`tools/list_changed` note in the new `kiro.md`, REST Events metadata
+visibility per token, 40-bit `taskId` entropy, and stale gateway tool counts
+in current docs.
+This is a docs-only research round: no product code, tests or website changes,
+no new dependency, version stays 0.1.72 with 378 tools in 52 groups and 88
+suites. Round scope and sources are in the report, access date 2026-12-18.
+
 ### Prune expired task records on startup (R177, L7)
 
 `TaskJobStore` now removes terminal task files that are past their TTL and
