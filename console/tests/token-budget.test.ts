@@ -981,10 +981,380 @@ async function main(): Promise<void> {
       }
     }
 
+    await runTokenPeriodBudgetTests()
+
     console.log('token budget tests passed: warning, hard stop, per-call stop, savings report, dispatch measurement, paid preflight')
     console.log('paid tests passed: metadata, limit before request, consent one-time/TTL/caller, 402 payment_required, budget and audit')
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+function responsePayload(contentType: string, text: string): Record<string, any> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, any>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, any>
+}
+
+/**
+ * R210 (G2): per-token period budgets. Two tokens (one budgeted, one not),
+ * enforcement on /mcp and before the handler, warning threshold, persistent
+ * counter across a restart, report-only mode, admin-only visibility and the
+ * admin-only configuration endpoint.
+ */
+async function runTokenPeriodBudgetTests(): Promise<void> {
+  const { createMcpAioApp } = await import('../server.js')
+  const { TokenBudgetStore } = await import('../agent-env-mcp-server/src/store/token-budgets.js')
+  const { tokenBudgetWindow } = await import('../agent-env-mcp-server/src/lib/token-period-budget.js')
+  const home = join('/tmp', `token-period-budget-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(join(home, 'workspace'), { recursive: true })
+  const homeCfg = testConfig(home, {
+    workspaceDir: join(home, 'workspace'),
+    tokenBudgetStateFile: join(home, 'token-budget-state.json'),
+  })
+  const startApp = async () => {
+    const created = await createMcpAioApp(homeCfg, { disableScheduler: true })
+    const httpServer = created.app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve, reject) => {
+      httpServer.once('listening', () => resolve())
+      httpServer.once('error', reject)
+    })
+    const address = httpServer.address()
+    if (!address || typeof address !== 'object') throw new Error('budget test app did not bind a port')
+    return { ...created, httpServer, base: `http://127.0.0.1:${address.port}` }
+  }
+  let app = await startApp()
+  try {
+    const claim = await fetch(`${app.base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'r210-budget-password' }),
+    })
+    assert.equal(claim.status, 201)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` }
+    const mint = async (body: Record<string, unknown>) => {
+      const res = await fetch(`${app.base}/api/tokens`, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify(body),
+      })
+      const payload = (await res.json()) as {
+        token?: string
+        record?: Record<string, any>
+        error?: string
+      }
+      assert.equal(res.status, 201, `token mint failed: ${payload.error ?? res.status}`)
+      assert.ok(payload.token && payload.record?.id, 'token mint must return token and record id')
+      return { token: payload.token!, id: payload.record!.id as string, record: payload.record! }
+    }
+    const baseScopes = ['mcp:call', 'mcp:write', 'memory:read', 'memory:write', 'traces:read']
+    const tokenA = await mint({
+      label: 'r210-enforced',
+      role: 'agent',
+      scopes: baseScopes,
+      budget: { period: 'day', limitTokens: 1, limitUsd: 100, warningPct: 50, mode: 'enforce' },
+    })
+    assert.equal('budget' in tokenA.record, false, 'token public record must not expose its budget')
+    assert.equal(JSON.stringify(tokenA.record).includes('limitTokens'), false)
+    const tokenB = await mint({ label: 'r210-unbudgeted', role: 'agent', scopes: baseScopes })
+    const tokenReport = await mint({
+      label: 'r210-report',
+      role: 'agent',
+      scopes: baseScopes,
+      budget: { period: 'month', limitTokens: 1_000_000, warningPct: 80, mode: 'report' },
+    })
+    const tokenUsd = await mint({
+      label: 'r210-usd',
+      role: 'agent',
+      scopes: baseScopes,
+      budget: { period: 'week', limitUsd: 0.000000001, warningPct: 80, mode: 'enforce' },
+    })
+    const adminToken = await mint({
+      label: 'r210-admin',
+      role: 'admin',
+      scopes: ['mcp:call', 'mcp:write', 'traces:read', 'admin'],
+      budget: { period: 'week', limitTokens: 100_000, mode: 'report' },
+    })
+
+    const rpc = async (
+      token: string,
+      query: string,
+      method: string,
+      params: Record<string, unknown>,
+    ) => {
+      const response = await fetch(`${app.base}/mcp?${query}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          'MCP-Protocol-Version': '2026-07-28',
+          'Mcp-Method': method,
+          ...(method === 'tools/call' ? { 'Mcp-Name': String(params.name ?? '') } : {}),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientInfo': { name: 'r210-budget-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const textBody = await response.text()
+      const payload = responsePayload(response.headers.get('content-type') ?? '', textBody)
+      const result = (payload.result ?? {}) as Record<string, any>
+      const text = ((result.content as Array<{ type?: string; text?: string }> | undefined) ?? [])
+        .filter((block) => block?.type === 'text' && typeof block.text === 'string')
+        .map((block) => block.text as string)
+        .join('\n')
+      return {
+        status: response.status,
+        retryAfter: response.headers.get('retry-after'),
+        result,
+        text,
+        payload,
+      }
+    }
+    const callTool = (token: string, query: string, name: string, args: Record<string, unknown> = {}) =>
+      rpc(token, query, 'tools/call', { name, arguments: args })
+
+    // 1. Enforce mode: the first call crosses the limit, the next call is refused
+    //    on /mcp with 429, Retry-After and TOKEN_BUDGET_EXCEEDED before running.
+    const firstA = await callTool(tokenA.token, 'profile=full&session=r210-a-1', 'env_overview')
+    assert.equal(firstA.status, 200, `first budgeted call must run: ${firstA.text}`)
+    assert.equal(firstA.result.isError, undefined, firstA.text)
+    const firstBudget = firstA.result._meta?.tokenBudget as Record<string, any> | undefined
+    assert.ok(firstBudget, 'a configured token gets _meta.tokenBudget')
+    assert.equal(firstBudget.scope, 'token')
+    assert.equal(firstBudget.period, 'day')
+    assert.equal(firstBudget.mode, 'enforce')
+    assert.equal(firstBudget.state, 'stop')
+    assert.equal(firstBudget.exceeded, true)
+    assert.equal(firstBudget.limitTokens, 1)
+    assert.equal(firstBudget.remainingTokens, 0)
+    assert.ok(firstBudget.usedTokens > 0, 'measured tokens are charged')
+    assert.ok(firstBudget.usedUsd > 0, 'USD cost is charged from token usage')
+    assert.equal(firstBudget.windowStart, tokenBudgetWindow('day').windowStart)
+    assert.ok(firstBudget.retryAfterSeconds >= 1)
+
+    const secondA = await callTool(tokenA.token, 'profile=full&session=r210-a-2', 'env_overview')
+    assert.equal(secondA.status, 429, 'enforced budget refusal is HTTP 429 on /mcp')
+    assert.match(String(secondA.retryAfter ?? ''), /^\d+$/)
+    assert.ok(Number(secondA.retryAfter) >= 1, 'Retry-After is a positive number of seconds')
+    assert.equal(secondA.result.isError, true)
+    assert.equal(secondA.result.structuredContent?.code, 'TOKEN_BUDGET_EXCEEDED')
+    assert.equal(secondA.result._meta?.tokenBudget?.state, 'stop')
+    assert.equal(secondA.result._meta?.tokenBudget?.blocked, true)
+    const denial = secondA.result._meta?.['io.github.LukaszZAtos/agent-env/authorizationDenial'] as
+      | Record<string, any>
+      | undefined
+    assert.equal(denial?.code, 'TOKEN_BUDGET_EXCEEDED')
+    assert.equal(denial?.retryable, true)
+    assert.equal(denial?.tokenBudget?.exceeded, true)
+    assert.match(secondA.text, /TOKEN_BUDGET_EXCEEDED/)
+
+    // 2. Second token without a budget keeps working and gets no new metadata.
+    for (let i = 0; i < 2; i += 1) {
+      const free = await callTool(tokenB.token, `profile=full&session=r210-b-${i}`, 'env_overview')
+      assert.equal(free.status, 200, `unbudgeted token call ${i} must run`)
+      assert.equal(free.result.isError, undefined, free.text)
+      assert.equal(free.result._meta?.tokenBudget, undefined, 'an unbudgeted token gets no tokenBudget meta')
+    }
+
+    // 3. Report mode: a warning threshold is visible in _meta and exceeding the
+    //    configured limit never blocks the call.
+    const seedReport = await callTool(tokenReport.token, 'profile=full&session=r210-report-seed', 'env_overview')
+    assert.equal(seedReport.status, 200)
+    const seedUsed = Number(seedReport.result._meta?.tokenBudget?.usedTokens ?? 0)
+    assert.ok(seedUsed > 0, 'report-mode token usage is counted')
+    const warningRes = await fetch(`${app.base}/api/tokens/${tokenReport.id}/budget`, {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({
+        period: 'month', limitTokens: seedUsed * 10, warningPct: 5, mode: 'report',
+      }),
+    })
+    assert.equal(warningRes.status, 200)
+    const warningCall = await callTool(tokenReport.token, 'profile=full&session=r210-report-warn', 'env_overview')
+    assert.equal(warningCall.status, 200)
+    assert.equal(warningCall.result.isError, undefined, warningCall.text)
+    assert.equal(warningCall.result._meta?.tokenBudget?.mode, 'report')
+    assert.equal(warningCall.result._meta?.tokenBudget?.state, 'warning')
+    assert.equal(warningCall.result._meta?.tokenBudget?.blocked, false)
+    assert.ok(Number(warningCall.result._meta?.tokenBudget?.usedPct ?? 0) >= 5)
+    await fetch(`${app.base}/api/tokens/${tokenReport.id}/budget`, {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ period: 'month', limitTokens: Math.max(1, seedUsed), mode: 'report' }),
+    })
+    const overReport = await callTool(tokenReport.token, 'profile=full&session=r210-report-over', 'env_overview')
+    assert.equal(overReport.status, 200, 'report mode never turns into an HTTP refusal')
+    assert.equal(overReport.result.isError, undefined, overReport.text)
+    assert.equal(overReport.result._meta?.tokenBudget?.mode, 'report')
+    assert.equal(overReport.result._meta?.tokenBudget?.state, 'stop')
+    assert.equal(overReport.result._meta?.tokenBudget?.exceeded, true)
+    assert.equal(overReport.result._meta?.tokenBudget?.blocked, false)
+
+    // 4. USD-only budget: exceededBy is USD, and the refusal still has Retry-After.
+    const firstUsd = await callTool(tokenUsd.token, 'profile=full&session=r210-usd-1', 'env_overview')
+    assert.equal(firstUsd.status, 200, firstUsd.text)
+    assert.equal(firstUsd.result._meta?.tokenBudget?.exceededBy, 'usd')
+    assert.ok(Number(firstUsd.result._meta?.tokenBudget?.usedUsd) > 0)
+    assert.equal(firstUsd.result._meta?.tokenBudget?.remainingUsd, 0)
+    const secondUsd = await callTool(tokenUsd.token, 'profile=full&session=r210-usd-2', 'env_overview')
+    assert.equal(secondUsd.status, 429)
+    assert.equal(secondUsd.result.structuredContent?.code, 'TOKEN_BUDGET_EXCEEDED')
+    assert.equal(secondUsd.result._meta?.tokenBudget?.exceededBy, 'usd')
+    assert.ok(Number(secondUsd.retryAfter) >= 1)
+
+    // 5. Operator session is always unlimited and has no tokenBudget metadata.
+    for (let i = 0; i < 2; i += 1) {
+      const operatorCall = await callTool(sessionToken, `profile=full&session=r210-op-${i}`, 'env_overview')
+      assert.equal(operatorCall.status, 200, 'operator session must stay unlimited')
+      assert.equal(operatorCall.result._meta?.tokenBudget, undefined)
+    }
+
+    // 6. Admin sees every budget, usage and remaining amount; a token without
+    //    the admin scope does not see the new section, even for its own token.
+    const adminCall = await callTool(adminToken.token, 'profile=full&session=r210-admin-1', 'env_overview')
+    assert.equal(adminCall.status, 200, adminCall.text)
+    assert.equal(adminCall.result._meta?.tokenBudget?.period, 'week')
+    assert.equal(adminCall.result._meta?.tokenBudget?.mode, 'report')
+
+    const costsAdminRes = await fetch(`${app.base}/api/costs`, {
+      headers: { Authorization: `Bearer ${adminToken.token}` },
+    })
+    assert.equal(costsAdminRes.status, 200)
+    const costsAdmin = (await costsAdminRes.json()) as Record<string, any>
+    assert.ok(costsAdmin.tokenBudgets, 'admin /api/costs must include tokenBudgets')
+    const adminRows = costsAdmin.tokenBudgets.items as Array<Record<string, any>>
+    const rowA = adminRows.find((row) => row.tokenId === tokenA.id)
+    const rowB = adminRows.find((row) => row.tokenId === tokenB.id)
+    const rowAdmin = adminRows.find((row) => row.tokenId === adminToken.id)
+    assert.ok(rowA && rowB && rowAdmin, 'admin rows include budgeted, unbudgeted and own token')
+    assert.equal(rowA.configured, true)
+    assert.equal(rowA.budget.limitTokens, 1)
+    assert.equal(rowA.snapshot.state, 'stop')
+    assert.equal(rowA.snapshot.remainingTokens, 0)
+    assert.ok(rowA.snapshot.usedTokens > 0)
+    assert.ok(rowA.snapshot.usedUsd > 0)
+    assert.equal(rowB.configured, false)
+    assert.equal(rowB.budget, null)
+    assert.equal(rowB.snapshot, null)
+    assert.equal(rowAdmin.configured, true, 'admin sees the budget of its own token')
+    assert.equal(rowAdmin.snapshot.period, 'week')
+    assert.ok(rowAdmin.snapshot.usedTokens > 0)
+
+    const tokenBudgetsApi = await fetch(`${app.base}/api/token-budgets`, {
+      headers: { Authorization: `Bearer ${adminToken.token}` },
+    })
+    assert.equal(tokenBudgetsApi.status, 200)
+    const tokenBudgetsBody = (await tokenBudgetsApi.json()) as Record<string, any>
+    assert.equal(tokenBudgetsBody.defaultMode, 'report')
+    assert.ok((tokenBudgetsBody.items as Array<Record<string, any>>).some((row) => row.tokenId === tokenA.id))
+
+    const costsOwnRes = await fetch(`${app.base}/api/costs`, {
+      headers: { Authorization: `Bearer ${tokenA.token}` },
+    })
+    assert.equal(costsOwnRes.status, 200)
+    const costsOwn = (await costsOwnRes.json()) as Record<string, any>
+    assert.equal('tokenBudgets' in costsOwn, false, 'non-admin /api/costs must not include tokenBudgets')
+    assert.equal(JSON.stringify(costsOwn).includes(tokenB.id), false, 'token A costs still contain only its own row')
+    const ownBudgetsApi = await fetch(`${app.base}/api/token-budgets`, {
+      headers: { Authorization: `Bearer ${tokenA.token}` },
+    })
+    assert.equal(ownBudgetsApi.status, 403, 'non-admin token cannot read the token-budget API')
+    const ownPut = await fetch(`${app.base}/api/token-budgets/${tokenA.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA.token}` },
+      body: JSON.stringify({ period: 'day', limitTokens: 9_999_999, mode: 'report' }),
+    })
+    assert.equal(ownPut.status, 403, 'non-admin token cannot change a budget')
+    const accessRes = await fetch(`${app.base}/api/access`, {
+      headers: { Authorization: `Bearer ${tokenA.token}` },
+    })
+    assert.equal(accessRes.status, 200)
+    const accessBody = (await accessRes.json()) as { tokens: Array<Record<string, unknown>> }
+    for (const listedToken of accessBody.tokens) {
+      assert.equal('budget' in listedToken, false, '/api/access must not expose budget config')
+      assert.equal(JSON.stringify(listedToken).includes('limitTokens'), false, '/api/access must not expose budget fields')
+    }
+
+    const invalidBudget = await fetch(`${app.base}/api/token-budgets/${tokenB.id}`, {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ period: 'day', limitTokens: 0 }),
+    })
+    assert.equal(invalidBudget.status, 400, 'invalid budget is rejected')
+    const validBudget = await fetch(`${app.base}/api/token-budgets/${tokenB.id}`, {
+      method: 'PUT', headers: adminHeaders,
+      body: JSON.stringify({ period: 'week', limitTokens: 5000, mode: 'report' }),
+    })
+    assert.equal(validBudget.status, 200)
+    const clearBudget = await fetch(`${app.base}/api/tokens/${tokenB.id}/budget`, {
+      method: 'DELETE', headers: adminHeaders,
+    })
+    assert.equal(clearBudget.status, 200)
+    const cleared = (await clearBudget.json()) as { budget: unknown }
+    assert.equal(cleared.budget, null)
+
+    // 7. A refused call is in the trace with a tokenRef (never a raw token), and
+    //    the period counter is durable across a fresh store and an app restart.
+    await app.stores.traces.waitForPending()
+    const deniedEvents = await app.stores.traces.read({ sessionId: 'r210-a-2', limit: 10 })
+    const deniedEvent = deniedEvents.find((event) => event.error === 'TOKEN_BUDGET_EXCEEDED')
+    assert.ok(deniedEvent, 'budget refusal must be recorded in the trace')
+    assert.equal(deniedEvent!.tokenId, tokenA.id)
+    const deniedMeta = deniedEvent!.meta?.tokenBudget as Record<string, any>
+    assert.equal(deniedMeta.result, 'denied')
+    assert.equal(deniedMeta.tool, 'env_overview')
+    assert.match(String(deniedMeta.tokenRef ?? ''), /^tok_[a-f0-9]+$/)
+    assert.equal(JSON.stringify(deniedMeta).includes(tokenA.token), false, 'trace must not carry the raw token')
+
+    const stateFile = join(home, 'token-budget-state.json')
+    const rawState = JSON.parse(await readFile(stateFile, 'utf8')) as {
+      counters: Record<string, { tokens: number; usd: number; calls: number; windowStart: string }>
+    }
+    assert.ok(rawState.counters[tokenA.id]?.tokens > 0, 'counter file holds token A usage')
+    assert.equal(rawState.counters[tokenB.id], undefined, 'an unbudgeted token has no counter')
+    const freshStore = new TokenBudgetStore(stateFile)
+    const persisted = await freshStore.inspect(tokenA.id, {
+      period: 'day', limitTokens: 1, limitUsd: 100, warningPct: 50, mode: 'enforce',
+      inputUsdPerMTok: null, outputUsdPerMTok: null,
+    })
+    assert.equal(persisted.allowed, false, 'a fresh store reads the persisted exhausted counter')
+    assert.equal(persisted.snapshot.remainingTokens, 0)
+    assert.ok(persisted.snapshot.usedTokens > 0)
+
+    const beforeRestart = rowA.snapshot.usedTokens as number
+    await new Promise<void>((resolve) => app.httpServer.close(() => resolve()))
+    await app.stopBackground().catch(() => undefined)
+    app = await startApp()
+    const afterRestart = await callTool(tokenA.token, 'profile=full&session=r210-a-restart', 'env_overview')
+    assert.equal(afterRestart.status, 429, 'after restart the exhausted budget still refuses')
+    assert.equal(afterRestart.result.structuredContent?.code, 'TOKEN_BUDGET_EXCEEDED')
+    assert.ok(Number(afterRestart.retryAfter) >= 1)
+    const costsAfterRestartRes = await fetch(`${app.base}/api/costs`, {
+      headers: { Authorization: `Bearer ${adminToken.token}` },
+    })
+    assert.equal(costsAfterRestartRes.status, 200)
+    const costsAfterRestart = (await costsAfterRestartRes.json()) as Record<string, any>
+    const rowAfterRestart = (costsAfterRestart.tokenBudgets.items as Array<Record<string, any>>).find(
+      (row) => row.tokenId === tokenA.id,
+    )
+    assert.equal(rowAfterRestart?.snapshot?.usedTokens, beforeRestart, 'usage survives an app restart')
+  } finally {
+    await new Promise<void>((resolve) => app.httpServer.close(() => resolve()))
+    await app.stopBackground().catch(() => undefined)
+    await rm(home, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 

@@ -1,0 +1,353 @@
+/**
+ * R210 (G2): optional per-token period budgets (tokens and USD per UTC day,
+ * ISO week or calendar month).
+ *
+ * Configuration is stored on the token record (`budget` in `tokens.json`) and
+ * is never returned by the ordinary token listing. Usage counters live in a
+ * separate state file updated under a file lock by `TokenBudgetStore`.
+ *
+ * Zero-config means report only: a token without `budget` has no limit and no
+ * counter, and a configured budget stays read-only unless `mode` is `enforce`
+ * (or `enforce: true`). Token budgets are independent from the R9 per-call and
+ * per-session budgets and from the R125 in-memory tool rate limiter.
+ */
+import { resolveModelPricing } from './profiler.js'
+
+export type TokenBudgetPeriod = 'day' | 'week' | 'month'
+export type TokenBudgetMode = 'report' | 'enforce'
+export type TokenBudgetState = 'ok' | 'warning' | 'stop'
+export type TokenBudgetDimension = 'tokens' | 'usd'
+
+export const TOKEN_BUDGET_DEFAULT_WARNING_PCT = 80
+export const TOKEN_BUDGET_DEFAULT_MODE: TokenBudgetMode = 'report'
+export const TOKEN_BUDGET_DEFAULT_PERIOD: TokenBudgetPeriod = 'day'
+
+export interface TokenBudgetConfig {
+  period: TokenBudgetPeriod
+  limitTokens: number | null
+  limitUsd: number | null
+  warningPct: number
+  mode: TokenBudgetMode
+  inputUsdPerMTok: number | null
+  outputUsdPerMTok: number | null
+}
+
+export interface TokenBudgetWindow {
+  windowStart: string
+  windowEnd: string
+  windowStartMs: number
+  windowEndMs: number
+}
+
+export interface TokenBudgetCounters {
+  windowStart: string
+  windowEnd: string
+  tokens: number
+  usd: number
+  calls: number
+  updatedAt: string
+}
+
+export interface TokenBudgetSnapshot {
+  configured: true
+  scope: 'token'
+  period: TokenBudgetPeriod
+  mode: TokenBudgetMode
+  state: TokenBudgetState
+  warningPct: number
+  usedTokens: number
+  limitTokens: number | null
+  remainingTokens: number | null
+  usedTokensPct: number | null
+  usedUsd: number
+  limitUsd: number | null
+  remainingUsd: number | null
+  usedUsdPct: number | null
+  usedPct: number
+  calls: number
+  windowStart: string
+  windowEnd: string
+  resetsAt: string
+  retryAfterSeconds: number
+  exceeded: boolean
+  exceededBy: TokenBudgetDimension | null
+  blocked: boolean
+  message: string
+  hint: string
+}
+
+export type TokenBudgetParseResult =
+  | { ok: true; value: TokenBudgetConfig | null }
+  | { ok: false; error: string }
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  return value as Record<string, unknown>
+}
+
+function firstDefined(record: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (record[key] !== undefined) return record[key]
+  }
+  return undefined
+}
+
+function parsePositiveNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
+  return parsed
+}
+
+function parseNonNegativeNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN
+  if (!Number.isFinite(parsed) || parsed < 0) return null
+  return parsed
+}
+
+function parsePeriod(value: unknown): TokenBudgetPeriod | null {
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  if (raw === 'day' || raw === 'daily' || raw === '24h') return 'day'
+  if (raw === 'week' || raw === 'weekly') return 'week'
+  if (raw === 'month' || raw === 'monthly') return 'month'
+  return null
+}
+
+/**
+ * Validate a budget definition. `null`, `undefined` and `{ enabled: false }`
+ * mean "no budget" and clear a previous definition. Either `limitTokens` or
+ * `limitUsd` (or both) is required; a malformed value is an error.
+ */
+export function normalizeTokenBudgetConfig(raw: unknown): TokenBudgetParseResult {
+  if (raw === null || raw === undefined) return { ok: true, value: null }
+  const record = asRecord(raw)
+  if (!record) return { ok: false, error: 'Token budget must be an object or null.' }
+  if (record.enabled === false) return { ok: true, value: null }
+  if (record.enabled !== undefined && record.enabled !== true) {
+    return { ok: false, error: 'Token budget "enabled" must be true, false or omitted.' }
+  }
+
+  const rawPeriod = firstDefined(record, ['period', 'window', 'interval'])
+  const period = rawPeriod === undefined || rawPeriod === null || rawPeriod === ''
+    ? TOKEN_BUDGET_DEFAULT_PERIOD
+    : parsePeriod(rawPeriod)
+  if (!period) return { ok: false, error: 'Token budget period must be day, week or month.' }
+
+  const rawLimitTokens = firstDefined(record, ['limitTokens', 'tokens', 'tokenLimit', 'maxTokens'])
+  let limitTokens: number | null = null
+  if (rawLimitTokens !== undefined && rawLimitTokens !== null && rawLimitTokens !== '') {
+    limitTokens = parsePositiveNumber(rawLimitTokens)
+    if (limitTokens === null) return { ok: false, error: 'Token budget limitTokens must be a positive number.' }
+    limitTokens = Math.floor(limitTokens)
+    if (limitTokens < 1) return { ok: false, error: 'Token budget limitTokens must be at least 1.' }
+  }
+
+  const rawLimitUsd = firstDefined(record, ['limitUsd', 'usd', 'usdLimit', 'maxUsd', 'costUsdLimit'])
+  let limitUsd: number | null = null
+  if (rawLimitUsd !== undefined && rawLimitUsd !== null && rawLimitUsd !== '') {
+    limitUsd = parsePositiveNumber(rawLimitUsd)
+    if (limitUsd === null) return { ok: false, error: 'Token budget limitUsd must be a positive number.' }
+  }
+
+  if (limitTokens === null && limitUsd === null) {
+    return { ok: false, error: 'Token budget needs limitTokens or limitUsd.' }
+  }
+
+  const rawWarning = firstDefined(record, ['warningPct', 'warningPercent', 'warnPct'])
+  let warningPct = TOKEN_BUDGET_DEFAULT_WARNING_PCT
+  if (rawWarning !== undefined && rawWarning !== null && rawWarning !== '') {
+    const parsed =
+      typeof rawWarning === 'number' ? rawWarning : typeof rawWarning === 'string' ? Number(rawWarning.trim()) : Number.NaN
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
+      return { ok: false, error: 'Token budget warningPct must be between 1 and 100.' }
+    }
+    warningPct = Math.round(parsed)
+  }
+
+  let mode: TokenBudgetMode = TOKEN_BUDGET_DEFAULT_MODE
+  const rawMode = record.mode
+  if (rawMode !== undefined && rawMode !== null && rawMode !== '') {
+    const normalized = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
+    if (normalized === 'enforce' || normalized === 'enforced' || normalized === 'block') mode = 'enforce'
+    else if (normalized === 'report' || normalized === 'warn' || normalized === 'warning' || normalized === 'monitor') {
+      mode = 'report'
+    } else return { ok: false, error: 'Token budget mode must be report or enforce.' }
+  }
+  if (record.enforce !== undefined) {
+    if (typeof record.enforce !== 'boolean') return { ok: false, error: 'Token budget enforce must be a boolean.' }
+    if (record.enforce) mode = 'enforce'
+  }
+
+  const rawInputRate = firstDefined(record, ['inputUsdPerMTok', 'inputUsdPer1M', 'usdPerMTokIn'])
+  let inputUsdPerMTok: number | null = null
+  if (rawInputRate !== undefined && rawInputRate !== null && rawInputRate !== '') {
+    inputUsdPerMTok = parseNonNegativeNumber(rawInputRate)
+    if (inputUsdPerMTok === null) {
+      return { ok: false, error: 'Token budget inputUsdPerMTok must be a non-negative number.' }
+    }
+  }
+  const rawOutputRate = firstDefined(record, ['outputUsdPerMTok', 'outputUsdPer1M', 'usdPerMTokOut'])
+  let outputUsdPerMTok: number | null = null
+  if (rawOutputRate !== undefined && rawOutputRate !== null && rawOutputRate !== '') {
+    outputUsdPerMTok = parseNonNegativeNumber(rawOutputRate)
+    if (outputUsdPerMTok === null) {
+      return { ok: false, error: 'Token budget outputUsdPerMTok must be a non-negative number.' }
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      period,
+      limitTokens,
+      limitUsd,
+      warningPct,
+      mode,
+      inputUsdPerMTok,
+      outputUsdPerMTok,
+    },
+  }
+}
+
+/** Lenient reader for persisted records: a malformed budget is ignored, never fatal. */
+export function readTokenBudgetConfig(raw: unknown): TokenBudgetConfig | null {
+  const parsed = normalizeTokenBudgetConfig(raw)
+  return parsed.ok ? parsed.value : null
+}
+
+export function tokenBudgetWindow(period: TokenBudgetPeriod, nowMs = Date.now()): TokenBudgetWindow {
+  const date = new Date(nowMs)
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth()
+  const day = date.getUTCDate()
+  let startMs: number
+  let endMs: number
+  if (period === 'day') {
+    startMs = Date.UTC(year, month, day)
+    endMs = Date.UTC(year, month, day + 1)
+  } else if (period === 'week') {
+    const weekday = date.getUTCDay()
+    const daysSinceMonday = (weekday + 6) % 7
+    startMs = Date.UTC(year, month, day - daysSinceMonday)
+    endMs = Date.UTC(year, month, day - daysSinceMonday + 7)
+  } else {
+    startMs = Date.UTC(year, month, 1)
+    endMs = Date.UTC(year, month + 1, 1)
+  }
+  return {
+    windowStart: new Date(startMs).toISOString(),
+    windowEnd: new Date(endMs).toISOString(),
+    windowStartMs: startMs,
+    windowEndMs: endMs,
+  }
+}
+
+/** Cost of one tool call in USD using the configured rates or the shipped catalog. */
+export function tokenBudgetCallCostUsd(input: {
+  inputTokens: number
+  outputTokens: number
+  config?: TokenBudgetConfig | null
+}): number {
+  const fallback = resolveModelPricing()
+  const inputRate = input.config?.inputUsdPerMTok ?? fallback.inputUsdPer1M
+  const outputRate = input.config?.outputUsdPerMTok ?? fallback.outputUsdPer1M
+  const inputTokens = Math.max(0, Math.round(Number(input.inputTokens) || 0))
+  const outputTokens = Math.max(0, Math.round(Number(input.outputTokens) || 0))
+  const usd = (inputTokens / 1_000_000) * inputRate + (outputTokens / 1_000_000) * outputRate
+  return roundUsd(usd)
+}
+
+export function roundUsd(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.round(Math.max(0, value) * 1_000_000_000) / 1_000_000_000
+}
+
+function roundPct(value: number): number {
+  return Number(value.toFixed(1))
+}
+
+export function buildTokenBudgetSnapshot(input: {
+  config: TokenBudgetConfig
+  counters: Pick<TokenBudgetCounters, 'windowStart' | 'windowEnd' | 'tokens' | 'usd' | 'calls'>
+  nowMs?: number
+}): TokenBudgetSnapshot {
+  const nowMs = input.nowMs ?? Date.now()
+  const config = input.config
+  const usedTokens = Math.max(0, Math.round(input.counters.tokens))
+  const usedUsd = roundUsd(input.counters.usd)
+  const limitTokens = config.limitTokens === null ? null : Math.max(1, Math.floor(config.limitTokens))
+  const limitUsd = config.limitUsd === null ? null : Math.max(0, config.limitUsd)
+  const remainingTokens = limitTokens === null ? null : Math.max(0, limitTokens - usedTokens)
+  const remainingUsd = limitUsd === null ? null : roundUsd(Math.max(0, limitUsd - usedUsd))
+  const usedTokensPct = limitTokens === null ? null : roundPct((usedTokens / limitTokens) * 100)
+  const usedUsdPct = limitUsd === null ? null : roundPct((usedUsd / limitUsd) * 100)
+  const tokensExceeded = limitTokens !== null && usedTokens >= limitTokens
+  const usdExceeded = limitUsd !== null && usedUsd + 1e-12 >= limitUsd
+  const exceededBy: TokenBudgetDimension | null = tokensExceeded ? 'tokens' : usdExceeded ? 'usd' : null
+  const exceeded = exceededBy !== null
+  const maxPct = Math.max(usedTokensPct ?? 0, usedUsdPct ?? 0)
+  const state: TokenBudgetState = exceeded ? 'stop' : maxPct >= config.warningPct ? 'warning' : 'ok'
+  const window = tokenBudgetWindow(config.period, nowMs)
+  const windowEndMs = Date.parse(input.counters.windowEnd) || window.windowEndMs
+  const retryAfterSeconds = Math.max(1, Math.ceil(Math.max(0, windowEndMs - nowMs) / 1000))
+  const blocked = config.mode === 'enforce' && exceeded
+  const limitText = [
+    limitTokens !== null ? `${usedTokens} / ${limitTokens} tokens` : null,
+    limitUsd !== null ? `${usedUsd} / ${limitUsd} USD` : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
+  const message = exceeded
+    ? `Token ${config.period} budget exceeded (${limitText}).`
+    : state === 'warning'
+      ? `Token ${config.period} budget warning: ${maxPct}% used (${limitText}; warning at ${config.warningPct}%).`
+      : `Token ${config.period} budget OK (${limitText}).`
+  const hint = exceeded
+    ? `Wait until ${new Date(windowEndMs).toISOString()} (Retry-After ${retryAfterSeconds} s), or ask the operator to raise the token budget.`
+    : `The token budget is monitored in ${config.mode} mode.`
+  return {
+    configured: true,
+    scope: 'token',
+    period: config.period,
+    mode: config.mode,
+    state,
+    warningPct: config.warningPct,
+    usedTokens,
+    limitTokens,
+    remainingTokens,
+    usedTokensPct,
+    usedUsd,
+    limitUsd,
+    remainingUsd,
+    usedUsdPct,
+    usedPct: roundPct(maxPct),
+    calls: Math.max(0, Math.round(input.counters.calls)),
+    windowStart: input.counters.windowStart,
+    windowEnd: input.counters.windowEnd,
+    resetsAt: input.counters.windowEnd,
+    retryAfterSeconds,
+    exceeded,
+    exceededBy,
+    blocked,
+    message,
+    hint,
+  }
+}
+
+type MetaResult = {
+  _meta?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+/** Add (or replace) `_meta.tokenBudget` on a tool result without touching its text/JSON body. */
+export function withTokenBudgetMeta<T>(result: T, snapshot: TokenBudgetSnapshot): T {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result
+  const target = result as MetaResult
+  const existing =
+    target._meta && typeof target._meta === 'object' && !Array.isArray(target._meta) ? target._meta : {}
+  return {
+    ...(target as object),
+    _meta: { ...existing, tokenBudget: snapshot },
+  } as T
+}

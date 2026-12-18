@@ -152,6 +152,10 @@ import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/t
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
 import {
+  TOKEN_BUDGET_DEFAULT_MODE,
+  TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+} from './agent-env-mcp-server/src/lib/token-period-budget.js'
+import {
   CURSOR_TOOL_LIMIT,
   enforceTokenMcpPolicy,
   ESTIMATED_TOKENS_PER_TOOL_SCHEMA,
@@ -245,6 +249,8 @@ interface McpExchangeState {
   approvalTriggered: boolean
   /** R125: HTTP Retry-After in seconds when tools/call was rate limited. */
   rateLimitRetryAfterSec: number | null
+  /** R210: HTTP Retry-After in seconds when a per-token period budget refused tools/call. */
+  tokenBudgetRetryAfterSec: number | null
 }
 
 // Per-HTTP-exchange state read by callbacks installed once on a legacy session
@@ -2100,7 +2106,12 @@ export async function createMcpAioApp(
       let registeredToolsCount = 0
       let lastServer: { close: () => Promise<void> } | null = null
       let ensureLegacyTools: (() => number) | undefined
-      const exchange: McpExchangeState = { scopeChallengeHeader: null, approvalTriggered: false, rateLimitRetryAfterSec: null }
+      const exchange: McpExchangeState = {
+        scopeChallengeHeader: null,
+        approvalTriggered: false,
+        rateLimitRetryAfterSec: null,
+        tokenBudgetRetryAfterSec: null,
+      }
       // R8c: optional write idempotency key from the HTTP header.
       const rawIdempotencyHeader = req.headers['idempotency-key'] ?? req.headers['x-idempotency-key']
       const idempotencyKey =
@@ -2196,6 +2207,11 @@ export async function createMcpAioApp(
           onRateLimited: (info) => {
             const current = mcpExchangeStorage.getStore() ?? exchange
             current.rateLimitRetryAfterSec = Math.max(current.rateLimitRetryAfterSec ?? 0, info.retryAfterSeconds)
+          },
+          // R210: surface a per-token period budget refusal as HTTP 429 + Retry-After.
+          onTokenBudgetExceeded: (info) => {
+            const current = mcpExchangeStorage.getStore() ?? exchange
+            current.tokenBudgetRetryAfterSec = Math.max(current.tokenBudgetRetryAfterSec ?? 0, info.retryAfterSeconds)
           },
           skipToolsDigest,
           clientRootsRegistry,
@@ -2460,10 +2476,16 @@ export async function createMcpAioApp(
           ),
         )
       }
-      if (exchange.rateLimitRetryAfterSec !== null) {
-        res.setHeader('Retry-After', String(exchange.rateLimitRetryAfterSec))
+      const retryAfterSeconds = Math.max(
+        exchange.rateLimitRetryAfterSec ?? 0,
+        exchange.tokenBudgetRetryAfterSec ?? 0,
+      )
+      if (retryAfterSeconds > 0) {
+        res.setHeader('Retry-After', String(retryAfterSeconds))
       }
-      res.status(exchange.scopeChallengeHeader ? 403 : exchange.rateLimitRetryAfterSec !== null ? 429 : webRes.status)
+      res.status(
+        exchange.scopeChallengeHeader ? 403 : retryAfterSeconds > 0 ? 429 : webRes.status,
+      )
       webRes.headers.forEach((value, key) => {
         res.setHeader(key, value)
       })
@@ -5192,6 +5214,42 @@ export async function createMcpAioApp(
     sendRedactedJson(res, 200, { events, analysis })
   })
 
+  // R210: admin-only per-token period budget rows for the costs panel and the
+  // token-budget API. A non-admin caller never sees budget config, usage or the
+  // remaining amount, including for its own token.
+  async function buildTokenBudgetRows(): Promise<Array<Record<string, unknown>>> {
+    const rows = await stores.tokens.listWithBudgets()
+    const out: Array<Record<string, unknown>> = []
+    for (const row of rows) {
+      let snapshot = null
+      if (row.budget) {
+        try {
+          snapshot = (await stores.tokenBudgets.inspect(row.record.id, row.budget)).snapshot
+        } catch {
+          snapshot = null
+        }
+      }
+      out.push({
+        tokenId: row.record.id,
+        label: row.record.label,
+        role: row.record.role,
+        active: row.record.active,
+        configured: row.budget !== null,
+        budget: row.budget,
+        snapshot,
+      })
+    }
+    return out
+  }
+
+  function tokenBudgetsPayload(items: Array<Record<string, unknown>>) {
+    return {
+      defaultMode: TOKEN_BUDGET_DEFAULT_MODE,
+      defaultWarningPct: TOKEN_BUDGET_DEFAULT_WARNING_PCT,
+      items,
+    }
+  }
+
   // R9 costs view: token budgets, current session usage, last call cost and the
   // token_savings_report payload, read from the same TraceStore methods the
   // server tools use. Nothing is added to the tool responses.
@@ -5251,6 +5309,9 @@ export async function createMcpAioApp(
           // Token store unavailable: keep tokenId-only rows.
         }
       }
+      const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+      const canSeeTokenBudgets = Boolean(access.operator && caller && hasScope(caller, 'admin'))
+      const tokenBudgets = canSeeTokenBudgets ? tokenBudgetsPayload(await buildTokenBudgetRows()) : undefined
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: report.generatedAt,
@@ -5258,10 +5319,66 @@ export async function createMcpAioApp(
         session,
         lastCall,
         report,
+        ...(tokenBudgets ? { tokenBudgets } : {}),
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
     }
+  })
+
+  // R210: admin-only per-token budget read and configuration endpoints. Budget
+  // config lives on the token record in tokens.json; counters live in the
+  // locked token-budget-state.json file.
+  app.get('/api/token-budgets', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
+    try {
+      sendRedactedJson(res, 200, { ok: true, ...tokenBudgetsPayload(await buildTokenBudgetRows()) })
+    } catch (error) {
+      sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  const applyTokenBudget = async (req: Request, res: Response, tokenId: string): Promise<void> => {
+    try {
+      const body = req.body
+      const raw =
+        body && typeof body === 'object' && !Array.isArray(body) && 'budget' in (body as Record<string, unknown>)
+          ? (body as Record<string, unknown>).budget
+          : body
+      const updated = await stores.tokens.setBudget(tokenId, raw)
+      if (updated === null) {
+        sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
+        return
+      }
+      if (!updated.ok) {
+        sendRedactedJson(res, 400, { ok: false, error: updated.error })
+        return
+      }
+      if (updated.budget === null) {
+        await stores.tokenBudgets.clear(tokenId).catch(() => undefined)
+        sendRedactedJson(res, 200, { ok: true, tokenId, budget: null, snapshot: null })
+        return
+      }
+      const snapshot = (await stores.tokenBudgets.inspect(tokenId, updated.budget)).snapshot
+      sendRedactedJson(res, 200, { ok: true, tokenId, budget: updated.budget, snapshot })
+    } catch (error) {
+      sendRedactedJson(res, 400, { ok: false, error: describeError(error) })
+    }
+  }
+
+  app.put('/api/token-budgets/:tokenId', requireScope('admin'), async (req, res) => {
+    await applyTokenBudget(req, res, req.params.tokenId!)
+  })
+  app.put('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+    await applyTokenBudget(req, res, req.params.id!)
+  })
+  app.delete('/api/tokens/:id/budget', requireScope('admin'), async (req, res) => {
+    const updated = await stores.tokens.setBudget(req.params.id!, null)
+    if (updated === null) {
+      sendRedactedJson(res, 404, { ok: false, error: 'Nie znaleziono tokenu.' })
+      return
+    }
+    await stores.tokenBudgets.clear(req.params.id!).catch(() => undefined)
+    sendRedactedJson(res, 200, { ok: true, tokenId: req.params.id!, budget: null, snapshot: null })
   })
 
   // R54: local usage learning report, same data as usage_learning_report.
@@ -6567,6 +6684,7 @@ export async function createMcpAioApp(
       mcpAllowedGroups: z.array(z.string().min(1).max(40)).max(32).nullable().optional(),
       defaultSessionId: z.string().max(64).nullable().optional(),
       expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
+      budget: z.unknown().optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -6577,6 +6695,7 @@ export async function createMcpAioApp(
       const created = await stores.tokens.create({
         ...parsed.data,
         defaultSessionId: parsed.data.defaultSessionId?.trim() || null,
+        ...(parsed.data.budget !== undefined ? { budget: parsed.data.budget } : {}),
       })
       // Plaintext token returned ONCE directly without redaction of the newly minted token string
       res.status(201).setHeader('Cache-Control', 'no-store').json({

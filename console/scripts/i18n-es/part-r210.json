@@ -1,0 +1,23 @@
+{
+  "costs.section.tokenBudgets": "Presupuestos por token",
+  "costs.tokenBudgets.hint": "Presupuesto, consumo e importe restante de cada token. Solo un administrador puede verlo.",
+  "costs.tokenBudgets.empty": "No hay tokens en el almacén.",
+  "costs.tokenBudgets.noBudget": "sin presupuesto",
+  "costs.tokenBudgets.noBudgetHint": "Este token no tiene presupuesto periódico y no está limitado.",
+  "costs.tokenBudgets.tokensLabel": "Tokens consumidos",
+  "costs.tokenBudgets.usdLabel": "Importe en USD",
+  "costs.tokenBudgets.usedTokens": "{used} de {limit} tokens ({pct}%)",
+  "costs.tokenBudgets.usedTokensNoLimit": "{used} tokens (sin límite)",
+  "costs.tokenBudgets.remainingTokens": "Restante: {remaining} tokens",
+  "costs.tokenBudgets.usedUsd": "{used} de {limit} ({pct}%)",
+  "costs.tokenBudgets.usedUsdNoLimit": "{used} (sin límite de importe)",
+  "costs.tokenBudgets.remainingUsd": "Restante: {remaining}",
+  "costs.tokenBudgets.unlimited": "ilimitado",
+  "costs.tokenBudgets.meta": "Periodo: {period} · modo: {mode} · umbral: {warning}% · llamadas: {calls}",
+  "costs.tokenBudgets.resetsAt": "Reinicio de ventana: {when}",
+  "costs.tokenBudgets.period.day": "día",
+  "costs.tokenBudgets.period.week": "semana",
+  "costs.tokenBudgets.period.month": "mes",
+  "costs.tokenBudgets.mode.report": "solo informe",
+  "costs.tokenBudgets.mode.enforce": "aplicado"
+}

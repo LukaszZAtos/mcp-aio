@@ -6,6 +6,11 @@ import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
+import {
+  normalizeTokenBudgetConfig,
+  readTokenBudgetConfig,
+  type TokenBudgetConfig,
+} from '../lib/token-period-budget.js'
 
 /**
  * Scopes that apply to the MCP endpoint and its discovery metadata.
@@ -68,6 +73,8 @@ interface StoredTokenRecord {
   uses: number
   revokedAt: string | null
   dpopJkt?: string | null
+  /** R210: optional per-token period budget; never included in TokenPublicRecord. */
+  budget?: TokenBudgetConfig | null
 }
 
 interface TokensFileShape {
@@ -188,7 +195,14 @@ export class TokenStore {
     expiresInDays?: number | null
     expiresAt?: string | null
     dpopJkt?: string | null
+    budget?: unknown
   }): Promise<{ record: TokenPublicRecord; token: string }> {
+    let budget: TokenBudgetConfig | null = null
+    if (input.budget !== undefined) {
+      const parsedBudget = normalizeTokenBudgetConfig(input.budget)
+      if (!parsedBudget.ok) throw new Error(parsedBudget.error)
+      budget = parsedBudget.value
+    }
     const role = input.role ?? 'agent'
     const defaultScopes: Scope[] =
       role === 'admin'
@@ -237,6 +251,7 @@ export class TokenStore {
       defaultSessionId,
       agentId: input.agentId ?? null,
       dpopJkt: typeof input.dpopJkt === 'string' && input.dpopJkt.length > 0 ? input.dpopJkt : null,
+      ...(budget ? { budget } : {}),
       prefix,
       tokenHash: sha256Hex(rawToken),
       createdAt: now.toISOString(),
@@ -258,6 +273,49 @@ export class TokenStore {
   async list(): Promise<TokenPublicRecord[]> {
     const tokens = await this.load()
     return tokens.map((t) => this.toPublic(t))
+  }
+
+  /** R210: admin-only reader for public token records with their budgets. */
+  async listWithBudgets(): Promise<Array<{ record: TokenPublicRecord; budget: TokenBudgetConfig | null }>> {
+    const tokens = await this.load()
+    return tokens.map((record) => ({
+      record: this.toPublic(record),
+      budget: readTokenBudgetConfig(record.budget),
+    }))
+  }
+
+  /** R210: budget of one token; null when not configured or malformed. */
+  async getBudget(id: string): Promise<TokenBudgetConfig | null> {
+    const tokens = await this.load()
+    const target = tokens.find((token) => token.id === id)
+    return target ? readTokenBudgetConfig(target.budget) : null
+  }
+
+  /**
+   * R210: set or clear (null / { enabled: false }) a token's budget. Returns
+   * null when the token does not exist, otherwise `{ ok: true, budget }` or
+   * `{ ok: false, error }` for an invalid definition.
+   */
+  async setBudget(
+    id: string,
+    raw: unknown,
+  ): Promise<{ ok: true; budget: TokenBudgetConfig | null } | { ok: false; error: string } | null> {
+    const parsed = normalizeTokenBudgetConfig(raw)
+    if (!parsed.ok) return { ok: false, error: parsed.error }
+    return withLock(this.lockDir, 'tokens', async () => {
+      const tokens = await this.load()
+      const target = tokens.find((token) => token.id === id)
+      if (!target) return null
+      if (parsed.value === null) delete target.budget
+      else target.budget = parsed.value
+      await this.persist(tokens)
+      return { ok: true as const, budget: parsed.value }
+    })
+  }
+
+  /** R210: a verified token still knowingly holds its budget for the runtime gate. */
+  async getBudgetForToken(id: string): Promise<TokenBudgetConfig | null> {
+    return this.getBudget(id)
   }
 
   async verify(rawToken: string): Promise<TokenPublicRecord | null> {

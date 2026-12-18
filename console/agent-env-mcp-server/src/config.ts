@@ -102,6 +102,8 @@ export interface Config {
   receiptsFile: string
   budgetsFile: string
   budgetsJournalFile: string
+  /** R210: optional durable per-token budget counter file (defaults to $AGENT_ENV_HOME/token-budget-state.json). */
+  tokenBudgetStateFile?: string
   adviceFile: string
   consentsFile: string
   /** R114: SEP-2848 out-of-band approval requests instead of immediate refusal/MRTR. */
@@ -327,6 +329,9 @@ export const config: Config = {
   receiptsFile: resolve(process.env.AGENT_ENV_RECEIPTS_FILE?.trim() || join(home, 'routing', 'receipts.jsonl')),
   budgetsFile: resolve(process.env.AGENT_ENV_BUDGETS_FILE?.trim() || join(home, 'budgets.json')),
   budgetsJournalFile: resolve(process.env.AGENT_ENV_BUDGETS_JOURNAL_FILE?.trim() || join(home, 'budgets.jsonl')),
+  tokenBudgetStateFile: process.env.AGENT_ENV_TOKEN_BUDGET_STATE_FILE?.trim()
+    ? resolve(process.env.AGENT_ENV_TOKEN_BUDGET_STATE_FILE.trim())
+    : undefined,
   adviceFile: resolve(process.env.AGENT_ENV_ADVICE_FILE?.trim() || join(home, 'optimization', 'advice.jsonl')),
   consentsFile: resolve(process.env.AGENT_ENV_CONSENTS_FILE?.trim() || join(home, 'consents', 'consents.jsonl')),
   approvalsOutOfBandEnabled: boolEnv('AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED', false),

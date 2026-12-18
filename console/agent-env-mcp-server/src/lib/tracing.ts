@@ -111,6 +111,51 @@ async function maybeNotify(
   }
 }
 
+export interface ToolCallUsage {
+  tokens: number
+  resultTokens: number
+  inputTokens: number
+  outputTokens: number
+  measured: boolean
+  executed: boolean
+  isError: boolean
+}
+
+const TOOL_CALL_USAGE = Symbol.for('agent-env.toolCallUsage')
+
+/** R210: carry the measured tokens to the tools/call middleware without serializing them. */
+export function attachToolCallUsage<T>(result: T, usage: ToolCallUsage): T {
+  if (result && typeof result === 'object') {
+    try {
+      Object.defineProperty(result, TOOL_CALL_USAGE, {
+        value: usage,
+        enumerable: false,
+        configurable: true,
+      })
+    } catch {
+      // A frozen result keeps its body; the middleware falls back to its estimate.
+    }
+  }
+  return result
+}
+
+export function getToolCallUsage(result: unknown): ToolCallUsage | null {
+  if (!result || typeof result !== 'object') return null
+  const value = (result as Record<PropertyKey, unknown>)[TOOL_CALL_USAGE]
+  if (!value || typeof value !== 'object') return null
+  const usage = value as Partial<ToolCallUsage>
+  if (typeof usage.tokens !== 'number' || typeof usage.resultTokens !== 'number') return null
+  return {
+    tokens: Math.max(0, usage.tokens),
+    resultTokens: Math.max(0, usage.resultTokens),
+    inputTokens: Math.max(0, usage.inputTokens ?? 0),
+    outputTokens: Math.max(0, usage.outputTokens ?? usage.resultTokens),
+    measured: usage.measured === true,
+    executed: usage.executed !== false,
+    isError: usage.isError === true,
+  }
+}
+
 export function wrapToolHandlerWithTracing(
   name: string,
   handler: (...callArgs: unknown[]) => unknown,
@@ -235,7 +280,15 @@ export function wrapToolHandlerWithTracing(
             status: 'error',
           })
           await maybeNotify(ctx, trace, { tool: name, durationMs, status: 'error' }, requestLevel, requestIsModern)
-          return refusal
+          return attachToolCallUsage(refusal, {
+            tokens: 0,
+            resultTokens: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            measured: false,
+            executed: false,
+            isError: true,
+          })
         }
       }
 
@@ -396,6 +449,17 @@ export function wrapToolHandlerWithTracing(
                 : {}
             finalResult = { ...finalResult, _meta: { ...existingMeta, next_step: searchNextStep } }
           }
+        }
+        if (finalResult && typeof finalResult === 'object') {
+          attachToolCallUsage(finalResult, {
+            tokens,
+            resultTokens,
+            inputTokens: inputCount.tokens,
+            outputTokens: outputCount.tokens,
+            measured,
+            executed: true,
+            isError,
+          })
         }
         return finalResult
       } catch (error) {

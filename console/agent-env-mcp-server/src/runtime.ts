@@ -32,7 +32,13 @@ import { otelConfigFrom } from './lib/otel.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
 import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
-import { installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
+import { getToolCallUsage, installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
+import { TokenBudgetStore } from './store/token-budgets.js'
+import {
+  withTokenBudgetMeta,
+  type TokenBudgetConfig,
+  type TokenBudgetSnapshot,
+} from './lib/token-period-budget.js'
 import {
   attachServerInfoMeta,
   OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID,
@@ -225,6 +231,8 @@ export interface UnifiedStores {
   /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
   webhooks: WebhookService
   tokens: TokenStore
+  /** R210: durable per-token period budget counters. */
+  tokenBudgets: TokenBudgetStore
   appStore: AppStore
   apps: AppsManager
   agentControl: AgentControlStore
@@ -979,6 +987,7 @@ export async function createUnifiedStores(
     await events.record(input).catch(() => undefined)
   })
   const tokens = new TokenStore(cfg.tokensFile)
+  const tokenBudgets = new TokenBudgetStore(cfg.tokenBudgetStateFile ?? join(cfg.home, 'token-budget-state.json'))
   const webhooks = new WebhookService(events, tokens)
   const appStore = new AppStore(cfg.appsFile)
   const apps = new AppsManager(cfg, appStore)
@@ -1147,6 +1156,7 @@ export async function createUnifiedStores(
     events,
     webhooks,
     tokens,
+    tokenBudgets,
     appStore,
     apps,
     agentControl,
@@ -2687,6 +2697,15 @@ export function buildMcpServerInstance(
       retryAfterSeconds: number
       scope: 'token' | 'tool'
     }) => void
+    /** R210: called when a per-token period budget refuses tools/call (HTTP Retry-After). */
+    onTokenBudgetExceeded?: (info: {
+      tool: string
+      tokenRef: string
+      retryAfterMs: number
+      retryAfterSeconds: number
+      period: TokenBudgetConfig['period']
+      resetsAt: string
+    }) => void
     /** Reuse the registered tool catalog across HTTP requests (console path). */
     cacheRegistrations?: boolean
     /** R12: a tools/call only needs the requested tool registered on the SDK server. */
@@ -3608,11 +3627,111 @@ export function buildMcpServerInstance(
   }
 
   // R5 part 2: one middleware guards every `tools/call`:
+  // - R210: per-token period budget before the rate limiter, read-only, auth and
+  //   paid preflight; the post-call snapshot is attached as `_meta.tokenBudget`;
   // - read-only mode refuses a hidden write tool with READ_ONLY_MODE + hint;
   // - progressive authorization asks the host callback before a write tool.
   server.server.use('tools/call', async (request, ctx, next) => {
     const params = (request.params ?? {}) as { name?: unknown; arguments?: unknown }
     const name = typeof params.name === 'string' ? params.name : null
+    let pendingTokenBudget: { tokenId: string; config: TokenBudgetConfig; precheck: TokenBudgetSnapshot } | null = null
+    // R210 (G2): optional per-token period budget. Operator sessions have no
+    // token id and are always unlimited; tokens without a budget never read or
+    // write counters. Report mode only attaches state and never blocks.
+    const budgetTokenId =
+      mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
+    if (name && budgetTokenId) {
+      const budgetConfig = await stores.tokens.getBudget(budgetTokenId).catch(() => null)
+      if (budgetConfig) {
+        const tokenRef = toolRateLimitTokenRef(budgetTokenId)
+        try {
+          const decision = await stores.tokenBudgets.inspect(budgetTokenId, budgetConfig)
+          const snapshot = decision.snapshot
+          if (!decision.allowed) {
+            const retryAfterMs = Math.max(1, snapshot.retryAfterSeconds * 1000)
+            const hint = snapshot.hint
+            const denial = makeAuthorizationDenial({
+              code: 'TOKEN_BUDGET_EXCEEDED',
+              reason: 'token_budget_exceeded',
+              requestable: false,
+              retryable: true,
+              approvable: false,
+              legacyCode: 'TOKEN_BUDGET_EXCEEDED',
+              retryAfterMs,
+              retryAfterSeconds: snapshot.retryAfterSeconds,
+              next_step: hint,
+              tokenBudget: snapshot,
+              remediation: { hint, command: null, url: null },
+            })
+            const refusal = withTokenBudgetMeta(
+              attachAuthorizationDenial(
+                failCode(
+                  'TOKEN_BUDGET_EXCEEDED',
+                  `Token ${snapshot.period} budget exceeded: ${snapshot.usedTokens} tokens / ${snapshot.limitTokens ?? 'unlimited'} tokens and ${snapshot.usedUsd} USD / ${snapshot.limitUsd ?? 'unlimited'} USD used. Tool "${name}" was not run. Retry after ${snapshot.retryAfterSeconds} seconds.`,
+                  hint,
+                ),
+                denial,
+              ),
+              snapshot,
+            )
+            stores.traces.record({
+              sessionId,
+              agent,
+              tokenId: traceTokenId(),
+              kind: 'tool',
+              tool: name,
+              status: 'error',
+              durationMs: 0,
+              error: 'TOKEN_BUDGET_EXCEEDED',
+              outputChars: 0,
+              outputBytes: 0,
+              tokens: 0,
+              resultTokens: 0,
+              tokensMeasured: false,
+              tokenizer: 'none',
+              tokenizerVersion: 'none',
+              tokenEstimateReason: 'call refused by per-token period budget before execution; no payload was measured',
+              profile: traceProfile,
+              meta: {
+                tokenBudget: {
+                  ...snapshot,
+                  result: 'denied',
+                  tool: name,
+                  tokenRef,
+                },
+                budgetStop: true,
+                scope: 'token',
+              },
+            })
+            writeLog({
+              level: 'warning',
+              msg: `tools/call token budget: tool=${name} token=${tokenRef} period=${snapshot.period} result=TOKEN_BUDGET_EXCEEDED retryAfter=${snapshot.retryAfterSeconds}s`,
+              method: 'tools/call',
+              tool: name,
+              durationMs: 0,
+              status: 'error',
+            })
+            options?.onTokenBudgetExceeded?.({
+              tool: name,
+              tokenRef,
+              retryAfterMs,
+              retryAfterSeconds: snapshot.retryAfterSeconds,
+              period: snapshot.period,
+              resetsAt: snapshot.windowEnd,
+            })
+            return refusal
+          }
+          pendingTokenBudget = { tokenId: budgetTokenId, config: budgetConfig, precheck: snapshot }
+        } catch (error) {
+          writeLog({
+            level: 'warning',
+            msg: `tools/call token budget check failed open: ${error instanceof Error ? error.message : String(error)}`,
+            method: 'tools/call',
+            tool: name,
+          })
+        }
+      }
+    }
     // R125 (L2): token bucket per token and per (token, tool), before read-only,
     // authorization and paid preflight. A refused call runs no handler and
     // spends no paid budget; the denial uses the R114 envelope.
@@ -3870,7 +3989,64 @@ export function buildMcpServerInstance(
         }
       }
     }
-    return next(request, ctx)
+    let budgetedResult: Awaited<ReturnType<typeof next>>
+    try {
+      budgetedResult = await next(request, ctx)
+    } catch (error) {
+      if (pendingTokenBudget) {
+        try {
+          const text = error instanceof Error ? error.message : String(error)
+          const inputText = JSON.stringify(params.arguments ?? {})
+          const inputTokens = Math.max(1, Math.ceil(inputText.length / 4))
+          const outputTokens = Math.max(0, Math.ceil(text.length / 4))
+          await stores.tokenBudgets.charge(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
+            tokens: inputTokens + outputTokens,
+            inputTokens,
+            outputTokens,
+          })
+        } catch {
+          // Budget accounting must never hide the original tool error.
+        }
+      }
+      throw error
+    }
+    if (!pendingTokenBudget) return budgetedResult
+    try {
+      const usage = getToolCallUsage(budgetedResult)
+      let snapshot = pendingTokenBudget.precheck
+      if (!usage || usage.executed !== false) {
+        let tokens = usage?.tokens
+        let inputTokens = usage?.inputTokens
+        let outputTokens = usage?.outputTokens
+        if (usage === null) {
+          const rawResult = budgetedResult as
+            | { content?: Array<{ type?: string; text?: string }> }
+            | undefined
+          const resultText = (rawResult?.content ?? [])
+            .filter((block) => block.type === 'text' && typeof block.text === 'string')
+            .map((block) => block.text as string)
+            .join('\n')
+          const inputText = JSON.stringify(params.arguments ?? {})
+          inputTokens = Math.max(1, Math.ceil(inputText.length / 4))
+          outputTokens = Math.max(0, Math.ceil(resultText.length / 4))
+          tokens = Math.max(1, inputTokens + outputTokens)
+        }
+        snapshot = await stores.tokenBudgets.charge(pendingTokenBudget.tokenId, pendingTokenBudget.config, {
+          tokens: tokens ?? 0,
+          inputTokens: inputTokens ?? 0,
+          outputTokens: outputTokens ?? 0,
+        })
+      }
+      return withTokenBudgetMeta(budgetedResult, snapshot) as typeof budgetedResult
+    } catch (error) {
+      writeLog({
+        level: 'warning',
+        msg: `tools/call token budget charge failed: ${error instanceof Error ? error.message : String(error)}`,
+        method: 'tools/call',
+        tool: name,
+      })
+      return withTokenBudgetMeta(budgetedResult, pendingTokenBudget.precheck) as typeof budgetedResult
+    }
   })
 
   // R170 (L6): the SDK registers `completions: {}` because resource

@@ -56,6 +56,31 @@ legacy handshake, Copilot CLI `--experimental`, Windsurf manual refresh, Zed
 legacy era, Continue unmaintained). Proof in
 `console/docs/proof/r209-host-matrix.md`. Version stays 0.1.72, 378 tools in 52
 groups, 88 suites.
+### Per-token period budgets and durable counters (R210, G2 / F1 + F5)
+
+Added optional per-token budgets in `tokens.json` (`budget` on a token record,
+never exposed by the ordinary token listing): token and/or USD limits per UTC
+day, ISO week or calendar month, a warning threshold, and `report` (default,
+zero-config) or `enforce` mode. A locked durable counter in
+`token-budget-state.json` (`AGENT_ENV_TOKEN_BUDGET_STATE_FILE`) survives a
+restart. The `tools/call` middleware checks the budget before the rate limiter,
+read-only, authorization and paid preflight: `enforce` refuses with
+`TOKEN_BUDGET_EXCEEDED`, HTTP 429 and `Retry-After`, records a trace event with
+a `tokenRef` (never the raw token), and every call of a budgeted token carries
+`_meta.tokenBudget` (`scope: "token"`, period, state, usage, limits, remaining
+amount, reset and retry values). USD is priced from optional per-budget rates or
+the shipped model pricing catalog. Operator sessions stay unlimited; tokens
+without a budget get no counter or metadata. Only `admin` can read or configure
+budgets: `GET /api/token-budgets`, `PUT/DELETE /api/token-budgets/:tokenId` and
+`PUT/DELETE /api/tokens/:id/budget`; `GET /api/costs` adds `tokenBudgets` only
+for an admin caller, and the costs view shows budget, usage and remaining amount
+per token in a new admin-only section. Texts are in all six locales, with the
+new keys in `en/pl/de/es/fr/uk`. Tests in `console/tests/token-budget.test.ts`
+cover two tokens, `/mcp` and pre-call enforcement, warning threshold, report
+mode, USD limit, counter survival across restart, admin/non-admin isolation and
+operator no-limit. Docs in `console/docs/operator-runbook.md` (section 55);
+proof in `console/docs/proof/r210-token-budgets.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new MCP tool or dependency.
 
 ### Language audit: no Polish product text in the other five languages (R208)
 

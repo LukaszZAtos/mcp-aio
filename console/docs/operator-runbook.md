@@ -3992,3 +3992,84 @@ TTL, prune i kształt odpowiedzi bez zmian. Stare identyfikatory
 `console/tests/deliveries.test.ts`, `console/tests/task-queue.test.ts` i
 `console/tests/self-improvement.test.ts` (sekcja P5). Proof:
 `console/docs/proof/r186-events-rest-taskid.md`.
+
+## 55. Budżety i trwałe limity per token (R210, G2 / F1 + F5)
+
+Opcjonalny budżet per token działa w UTC i obejmuje okres `day`, `week`
+(tydzień ISO od poniedziałku) albo `month` (miesiąc kalendarzowy). Można ustawić
+limit tokenów, limit kwoty USD albo oba, próg ostrzeżenia `warningPct`
+(domyślnie 80) i tryb `report` (domyślnie, zero-config: tylko licznik i stan
+w `_meta`, bez blokowania) albo `enforce` (twarda odmowa po przekroczeniu).
+Operator (sesja bez tokenu) zawsze jest bez limitu; token bez budżetu nie ma
+licznika ani nowych pól w `_meta`.
+
+### Konfiguracja (plik i API)
+
+Budżet jest polem `budget` rekordu tokenu w `tokens.json` (nie jest zwracany
+przez `/api/access`, `/api/costs` ani listę tokenów):
+
+```json
+{
+  "id": "tok_0123456789",
+  "label": "host-a",
+  "budget": {
+    "period": "day",
+    "limitTokens": 200000,
+    "limitUsd": 2.5,
+    "warningPct": 80,
+    "mode": "enforce"
+  }
+}
+```
+
+- `period`: `day`, `week` albo `month` (domyślnie `day`).
+- `limitTokens`: dodatnia liczba całkowita; `limitUsd`: dodatnia liczba USD.
+  Wymagany co najmniej jeden limit. `mode`: `report` (domyślnie) albo
+  `enforce`; można też podać `enforce: true`.
+- `inputUsdPerMTok` / `outputUsdPerMTok` (opcjonalnie): własne stawki USD za
+  milion tokenów. Bez nich koszt USD wywołania liczy się z katalogu cen
+  `resolveModelPricing()` (domyślny model z `console/agent-env-mcp-server/src/lib/profiler.ts`).
+- Trwały licznik okien to `token-budget-state.json` w `AGENT_ENV_HOME`
+  (`AGENT_ENV_TOKEN_BUDGET_STATE_FILE` zmienia ścieżkę). Każdy odczyt i zapis
+  licznika idzie przez `withLock` z `console/agent-env-mcp-server/src/lib/lock.ts`
+  i atomowy zapis, więc licznik przeżywa restart procesu; okno startuje od zera
+  po zmianie okresu. Token bez budżetu nigdy nie tworzy wiersza licznika.
+- REST tylko dla `admin` (scope `admin` i sesja operatora):
+  `GET /api/token-budgets`, `PUT /api/token-budgets/:tokenId`,
+  `PUT /api/tokens/:id/budget`, `DELETE /api/tokens/:id/budget` (albo
+  `POST /api/tokens` z polem `budget`). Wyczyść budżet, wysyłając `null`,
+  `{ "enabled": false }` lub `DELETE`. Panel kosztów pokazuje budżet, zużycie i
+  pozostałą kwotę per token tylko wtedy, gdy `/api/costs` zwróci sekcję
+  `tokenBudgets` (wyłącznie admin). Token bez `admin` nie dostaje tej sekcji,
+  także dla własnego tokenu; `GET /api/token-budgets` i zapis dają mu 403.
+
+### Egzekwowanie na `/mcp`
+
+Bramka w middleware `tools/call` w `console/agent-env-mcp-server/src/runtime.ts`
+działa przed limitem tempa z `console/agent-env-mcp-server/src/lib/tool-rate-limit.ts`,
+przed read-only, autoryzacją i preflightem płatnych wywołań. Odmowa w trybie
+`enforce` nie uruchamia handlera, nie zużywa koszyka limitera tempa i zwraca:
+
+- HTTP `429` z nagłówkiem `Retry-After` (liczba sekund do końca okna, `>= 1`)
+  oraz `TOKEN_BUDGET_EXCEEDED` w treści, `structuredContent` i kopercie
+  `_meta["io.github.LukaszZAtos/agent-env/authorizationDenial"]` (`retryable: true`,
+  `approval: false`, `tokenBudget` z pełnym stanem);
+- wpis w trace (`error: "TOKEN_BUDGET_EXCEEDED"`, `meta.tokenBudget.result: "denied"`,
+  `tokenRef` jako `tok_…` albo id tokenu, nigdy surowy token) i log warning;
+- każdy wynik wywołania tokenu z budżetem ma `_meta.tokenBudget`: `scope: "token"`,
+  `period`, `mode`, `state` (`ok`/`warning`/`stop`), `usedTokens`, `limitTokens`,
+  `remainingTokens`, `usedPct`, `usedUsd`, `limitUsd`, `remainingUsd`, `calls`,
+  `windowStart`, `windowEnd`, `resetsAt`, `retryAfterSeconds`, `exceeded`,
+  `exceededBy`, `blocked`, `message`, `hint`. W trybie `report` `blocked` jest
+  zawsze `false` i wywołanie przechodzi nawet przy `state: "stop"`; przekroczenie
+  progu ostrzeżenia daje `state: "warning"`. Odmowa budżetu nie miesza się z
+  kodem `TOKEN_BUDGET_EXCEEDED` budżetu sesji R9, który ma `scope: "session"`.
+- Limiter tempa i budżet używają tego samego `tokenRef` i tego samego nagłówka
+  `Retry-After`; przy obu odmowach wygrywa dłuższy czas oczekiwania.
+
+Testy: `console/tests/token-budget.test.ts` (sekcja R210) — dwa tokeny (jeden z
+budżetem, drugi bez), egzekwowanie na `/mcp` i przed handlerem, próg ostrzeżenia,
+tryb tylko raport, limit USD, trwałość licznika po restarcie aplikacji, izolacja
+widoku (token bez `admin` nie widzi budżetów) i operator bez limitu. Proof:
+`console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 378 narzędzi / 52
+grupy / 88 suit bez zmian.

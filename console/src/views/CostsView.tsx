@@ -111,11 +111,63 @@ interface ReportInfo {
   recommendation: Recommendation | null | undefined
 }
 
+type TokenBudgetPeriod = 'day' | 'week' | 'month'
+type TokenBudgetMode = 'report' | 'enforce'
+
+interface TokenBudgetConfigInfo {
+  period: TokenBudgetPeriod
+  limitTokens: number | null
+  limitUsd: number | null
+  warningPct: number | null
+  mode: TokenBudgetMode
+}
+
+interface TokenBudgetSnapshotInfo {
+  period: TokenBudgetPeriod
+  mode: TokenBudgetMode
+  state: BudgetState
+  warningPct: number | null
+  usedTokens: number | null
+  limitTokens: number | null
+  remainingTokens: number | null
+  usedTokensPct: number | null
+  usedUsd: number | null
+  limitUsd: number | null
+  remainingUsd: number | null
+  usedUsdPct: number | null
+  usedPct: number | null
+  calls: number | null
+  windowStart: string | null
+  windowEnd: string | null
+  resetsAt: string | null
+  retryAfterSeconds: number | null
+  exceeded: boolean | null
+  exceededBy: 'tokens' | 'usd' | null
+  blocked: boolean | null
+}
+
+interface TokenBudgetRowInfo {
+  tokenId: string
+  label: string | null
+  role: string | null
+  active: boolean | null
+  configured: boolean
+  budget: TokenBudgetConfigInfo | null
+  snapshot: TokenBudgetSnapshotInfo | null
+}
+
+interface TokenBudgetsInfo {
+  defaultMode: TokenBudgetMode | null
+  defaultWarningPct: number | null
+  items: TokenBudgetRowInfo[]
+}
+
 interface CostsData {
   budget: BudgetInfo | null
   session: SessionInfo | null | undefined
   lastCall: LastCallInfo | null
   report: ReportInfo | null
+  tokenBudgets: TokenBudgetsInfo | null
 }
 
 const STATE_META: Record<BudgetState, { labelKey: CatalogKey; box: string; fill: string }> = {
@@ -302,6 +354,88 @@ function parseReport(value: unknown): ReportInfo | null {
   }
 }
 
+function periodOrNull(value: unknown): TokenBudgetPeriod | null {
+  return value === 'day' || value === 'week' || value === 'month' ? value : null
+}
+
+function modeOrNull(value: unknown): TokenBudgetMode | null {
+  return value === 'report' || value === 'enforce' ? value : null
+}
+
+function parseTokenBudgetConfig(value: unknown): TokenBudgetConfigInfo | null {
+  if (!isRecord(value)) return null
+  const period = periodOrNull(value.period)
+  if (!period) return null
+  return {
+    period,
+    limitTokens: numOrNull(value.limitTokens),
+    limitUsd: numOrNull(value.limitUsd),
+    warningPct: numOrNull(value.warningPct),
+    mode: modeOrNull(value.mode) ?? 'report',
+  }
+}
+
+function parseTokenBudgetSnapshot(value: unknown): TokenBudgetSnapshotInfo | null {
+  if (!isRecord(value)) return null
+  const period = periodOrNull(value.period)
+  const state = stateOrNull(value.state)
+  if (!period || !state) return null
+  return {
+    period,
+    mode: modeOrNull(value.mode) ?? 'report',
+    state,
+    warningPct: numOrNull(value.warningPct),
+    usedTokens: numOrNull(value.usedTokens),
+    limitTokens: numOrNull(value.limitTokens),
+    remainingTokens: numOrNull(value.remainingTokens),
+    usedTokensPct: numOrNull(value.usedTokensPct),
+    usedUsd: numOrNull(value.usedUsd),
+    limitUsd: numOrNull(value.limitUsd),
+    remainingUsd: numOrNull(value.remainingUsd),
+    usedUsdPct: numOrNull(value.usedUsdPct),
+    usedPct: numOrNull(value.usedPct),
+    calls: numOrNull(value.calls),
+    windowStart: strOrNull(value.windowStart),
+    windowEnd: strOrNull(value.windowEnd),
+    resetsAt: strOrNull(value.resetsAt),
+    retryAfterSeconds: numOrNull(value.retryAfterSeconds),
+    exceeded: typeof value.exceeded === 'boolean' ? value.exceeded : null,
+    exceededBy: value.exceededBy === 'tokens' || value.exceededBy === 'usd' ? value.exceededBy : null,
+    blocked: typeof value.blocked === 'boolean' ? value.blocked : null,
+  }
+}
+
+function parseTokenBudgets(value: unknown): TokenBudgetsInfo | null {
+  if (!isRecord(value) || !Array.isArray(value.items)) return null
+  const items: TokenBudgetRowInfo[] = []
+  for (const candidate of value.items) {
+    if (!isRecord(candidate)) continue
+    const tokenId = strOrNull(candidate.tokenId)
+    if (!tokenId) continue
+    const budget = parseTokenBudgetConfig(candidate.budget)
+    items.push({
+      tokenId,
+      label: strOrNull(candidate.label),
+      role: strOrNull(candidate.role),
+      active: typeof candidate.active === 'boolean' ? candidate.active : null,
+      configured: candidate.configured === true || budget !== null,
+      budget,
+      snapshot: parseTokenBudgetSnapshot(candidate.snapshot),
+    })
+  }
+  return {
+    defaultMode: modeOrNull(value.defaultMode),
+    defaultWarningPct: numOrNull(value.defaultWarningPct),
+    items,
+  }
+}
+
+function formatUsd(value: number | null): string {
+  if (value === null) return __t('costs.noData')
+  const rounded = Math.abs(value) >= 1 ? value.toFixed(2) : value.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')
+  return `$${rounded}`
+}
+
 function parseCosts(raw: unknown): CostsData {
   const root = isRecord(raw) ? raw : {}
   return {
@@ -309,6 +443,7 @@ function parseCosts(raw: unknown): CostsData {
     session: 'session' in root ? parseSession(root.session) : undefined,
     lastCall: 'lastCall' in root && root.lastCall !== null ? parseLastCall(root.lastCall) : null,
     report: 'report' in root ? parseReport(root.report) : null,
+    tokenBudgets: parseTokenBudgets(root.tokenBudgets),
   }
 }
 
@@ -643,6 +778,130 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
           </article>
         </div>
       </section>
+
+      {data.tokenBudgets !== null && (
+        <section aria-labelledby="costs-token-budgets-heading" className="space-y-3">
+          <h3 id="costs-token-budgets-heading" className="text-lead uppercase tracking-wide text-ink">
+            {__t('costs.section.tokenBudgets')}
+          </h3>
+          <p className="text-body text-ink">{__t('costs.tokenBudgets.hint')}</p>
+          {data.tokenBudgets.items.length === 0 ? (
+            <div className="rounded-lg border border-line bg-surface p-4">
+              <p className="text-body text-ink">{__t('costs.tokenBudgets.empty')}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {data.tokenBudgets.items.map((row) => {
+                const snapshot = row.snapshot
+                const state = snapshot?.state ?? null
+                const period = snapshot?.period ?? row.budget?.period ?? 'day'
+                const mode = snapshot?.mode ?? row.budget?.mode ?? 'report'
+                const limitTokens = snapshot?.limitTokens ?? row.budget?.limitTokens ?? null
+                const limitUsd = snapshot?.limitUsd ?? row.budget?.limitUsd ?? null
+                const warningPct = snapshot?.warningPct ?? row.budget?.warningPct ?? null
+                return (
+                  <article key={row.tokenId} className="min-w-0 space-y-3 rounded-lg border border-line bg-surface p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="break-words text-body font-medium text-ink">
+                          {row.label?.trim() ? row.label : shortTokenId(row.tokenId)}
+                        </h4>
+                        <p className="break-all font-mono text-micro text-muted-ink">{row.tokenId}</p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 font-mono text-micro ${
+                          row.configured && state ? STATE_META[state].box : 'border-line text-ink'
+                        }`}
+                      >
+                        {row.configured && state ? __t(STATE_META[state].labelKey) : __t('costs.tokenBudgets.noBudget')}
+                      </span>
+                    </div>
+                    {!row.configured || !snapshot ? (
+                      <p className="text-body text-ink">{__t('costs.tokenBudgets.noBudgetHint')}</p>
+                    ) : (
+                      <>
+                        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <div className="min-w-0 rounded-md border border-line p-2.5">
+                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.tokensLabel')}</dt>
+                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
+                              {limitTokens !== null
+                                ? __t('costs.tokenBudgets.usedTokens', {
+                                    used: formatNumber(snapshot.usedTokens ?? 0),
+                                    limit: formatNumber(limitTokens),
+                                    pct: formatNumber(snapshot.usedTokensPct ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.usedTokensNoLimit', {
+                                    used: formatNumber(snapshot.usedTokens ?? 0),
+                                  })}
+                            </dd>
+                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
+                              {limitTokens !== null
+                                ? __t('costs.tokenBudgets.remainingTokens', {
+                                    remaining: formatNumber(snapshot.remainingTokens ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.unlimited')}
+                            </dd>
+                          </div>
+                          <div className="min-w-0 rounded-md border border-line p-2.5">
+                            <dt className="text-micro text-muted-ink">{__t('costs.tokenBudgets.usdLabel')}</dt>
+                            <dd className="break-words font-mono text-micro tabular-nums text-ink">
+                              {limitUsd !== null
+                                ? __t('costs.tokenBudgets.usedUsd', {
+                                    used: formatUsd(snapshot.usedUsd ?? 0),
+                                    limit: formatUsd(limitUsd),
+                                    pct: formatNumber(snapshot.usedUsdPct ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.usedUsdNoLimit', {
+                                    used: formatUsd(snapshot.usedUsd ?? 0),
+                                  })}
+                            </dd>
+                            <dd className="break-words font-mono text-micro tabular-nums text-muted-ink">
+                              {limitUsd !== null
+                                ? __t('costs.tokenBudgets.remainingUsd', {
+                                    remaining: formatUsd(snapshot.remainingUsd ?? 0),
+                                  })
+                                : __t('costs.tokenBudgets.unlimited')}
+                            </dd>
+                          </div>
+                        </dl>
+                        {limitTokens !== null && (
+                          <ProgressBar
+                            pct={snapshot.usedTokensPct}
+                            warningPct={warningPct}
+                            state={state}
+                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.tokensLabel')}`}
+                          />
+                        )}
+                        {limitUsd !== null && (
+                          <ProgressBar
+                            pct={snapshot.usedUsdPct}
+                            warningPct={warningPct}
+                            state={state}
+                            label={`${row.label?.trim() ? row.label : row.tokenId} — ${__t('costs.tokenBudgets.usdLabel')}`}
+                          />
+                        )}
+                        <p className="break-words font-mono text-micro text-muted-ink">
+                          {__t('costs.tokenBudgets.meta', {
+                            period: __t(`costs.tokenBudgets.period.${period}` as CatalogKey),
+                            mode: __t(`costs.tokenBudgets.mode.${mode}` as CatalogKey),
+                            warning: formatNumber(warningPct ?? 0),
+                            calls: formatNumber(snapshot.calls ?? 0),
+                          })}
+                        </p>
+                        {snapshot.windowEnd && (
+                          <p className="break-words font-mono text-micro text-muted-ink">
+                            {__t('costs.tokenBudgets.resetsAt', { when: formatTimestamp(snapshot.windowEnd) })}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="costs-tools-heading" className="space-y-3">
         <h3 id="costs-tools-heading" className="text-lead uppercase tracking-wide text-ink">

@@ -1,0 +1,23 @@
+{
+  "costs.section.tokenBudgets": "Budgets par token",
+  "costs.tokenBudgets.hint": "Budget, consommation et montant restant pour chaque token. Seul un administrateur peut le voir.",
+  "costs.tokenBudgets.empty": "Aucun token dans le magasin.",
+  "costs.tokenBudgets.noBudget": "sans budget",
+  "costs.tokenBudgets.noBudgetHint": "Ce token n’a pas de budget périodique et n’est pas limité.",
+  "costs.tokenBudgets.tokensLabel": "Jetons",
+  "costs.tokenBudgets.usdLabel": "Montant en USD",
+  "costs.tokenBudgets.usedTokens": "{used} / {limit} jetons ({pct}%)",
+  "costs.tokenBudgets.usedTokensNoLimit": "{used} jetons (sans limite)",
+  "costs.tokenBudgets.remainingTokens": "Restant : {remaining} jetons",
+  "costs.tokenBudgets.usedUsd": "{used} sur {limit} ({pct}%)",
+  "costs.tokenBudgets.usedUsdNoLimit": "{used} (sans limite de montant)",
+  "costs.tokenBudgets.remainingUsd": "Restant : {remaining}",
+  "costs.tokenBudgets.unlimited": "illimité",
+  "costs.tokenBudgets.meta": "Période : {period} · mode : {mode} · seuil : {warning}% · appels : {calls}",
+  "costs.tokenBudgets.resetsAt": "Réinitialisation de la fenêtre : {when}",
+  "costs.tokenBudgets.period.day": "jour",
+  "costs.tokenBudgets.period.week": "semaine",
+  "costs.tokenBudgets.period.month": "mois",
+  "costs.tokenBudgets.mode.report": "rapport uniquement",
+  "costs.tokenBudgets.mode.enforce": "appliqué"
+}

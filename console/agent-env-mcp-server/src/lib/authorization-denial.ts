@@ -8,6 +8,7 @@
  * secrets or local filesystem paths.
  */
 import type { ToolTextResult } from './result.js'
+import type { TokenBudgetSnapshot } from './token-period-budget.js'
 
 export const AUTHORIZATION_DENIAL_META_KEY = 'io.github.LukaszZAtos/agent-env/authorizationDenial'
 export const APPROVAL_ID_META_KEY = 'io.github.LukaszZAtos/agent-env/approvalId'
@@ -35,6 +36,7 @@ export type AuthorizationDenialCode =
   | 'PROFILE_UNKNOWN'
   | 'TOOL_NOT_IN_PROFILE'
   | 'AGENT_LIMIT_EXCEEDED'
+  | 'TOKEN_BUDGET_EXCEEDED'
 
 export type AuthorizationDenialStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'expired' | 'consumed'
 
@@ -65,6 +67,8 @@ export interface AuthorizationDenial {
     day: string
     resetsAt: string
   }
+  /** R210: own-token period budget state when a token budget refuses the call. */
+  tokenBudget?: TokenBudgetSnapshot
   remediation: {
     hint: string | null
     command: string | null
@@ -88,6 +92,7 @@ export interface AuthorizationDenialInput {
   retryAfterMs?: number
   retryAfterSeconds?: number
   next_step?: string
+  tokenBudget?: TokenBudgetSnapshot
   remediation?: { hint?: string | null; command?: string | null; url?: string | null }
 }
 
@@ -109,6 +114,7 @@ export function makeAuthorizationDenial(input: AuthorizationDenialInput): Author
     ...(typeof input.retryAfterMs === 'number' ? { retryAfterMs: input.retryAfterMs } : {}),
     ...(typeof input.retryAfterSeconds === 'number' ? { retryAfterSeconds: input.retryAfterSeconds } : {}),
     ...(typeof input.next_step === 'string' && input.next_step.trim() ? { next_step: input.next_step.trim() } : {}),
+    ...(input.tokenBudget ? { tokenBudget: input.tokenBudget } : {}),
     remediation: {
       hint: input.remediation?.hint ?? null,
       command: input.remediation?.command ?? null,
