@@ -11,6 +11,8 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Apply payload and push main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set +e
           git config user.name "github-actions[bot]"
@@ -37,7 +39,7 @@ jobs:
           if [ "$code" -ne 0 ]; then
             content=$(base64 -w0 /tmp/run.log)
             printf '{"message":"debug r228","content":"%s","branch":"main"}' "$content" > /tmp/body.json
-            curl -sS -o /tmp/api.out -w 'api:%{http_code}\n' -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug.txt --data-binary @/tmp/body.json
+            curl -sS -o /tmp/api.out -w 'api:%{http_code}\n' -X PUT -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug.txt --data-binary @/tmp/body.json
             cat /tmp/api.out
           fi
           exit $code
