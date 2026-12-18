@@ -1,7 +1,10 @@
 # MCP-AIO console + remote MCP server (/mcp) in one production image.
 #
-# Build context is console/. The build stage compiles the React client and the
-# production server bundle with linked source maps. The runtime stage carries
+# Build context is the repository root (R156): the console mirror re-exports
+# the shared setup recipe and server identity from agent-env-mcp-server/src/lib,
+# so the build stage keeps the console and the shared files as siblings. The
+# build stage compiles the React client and the production server bundle with
+# linked source maps. The runtime stage carries
 # only package.json, the built client assets and dist-server/ (bundled server,
 # stdio CLI, source maps and the files the server reads at runtime); it does not
 # install node_modules or ship TypeScript sources. It runs as the unprivileged
@@ -21,18 +24,20 @@
 # The profile for remote clients is chosen per request, e.g. /mcp?profile=gateway.
 
 FROM node:24-alpine AS build
-WORKDIR /app
-COPY package.json package-lock.json ./
+WORKDIR /src/console
+COPY console/package.json console/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY tsconfig.json vite.config.ts index.html ./
-COPY public ./public
-COPY src ./src
-COPY agent-env-mcp-server ./agent-env-mcp-server
-COPY server.ts ./
-COPY audit.ts ./
-COPY scripts/build-server.mts ./scripts/build-server.mts
-COPY scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
-COPY docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
+COPY console/tsconfig.json console/vite.config.ts console/index.html ./
+COPY console/public ./public
+COPY console/src ./src
+COPY console/agent-env-mcp-server ./agent-env-mcp-server
+COPY console/server.ts ./
+COPY console/audit.ts ./
+COPY console/scripts/build-server.mts ./scripts/build-server.mts
+COPY console/scripts/generate-tool-catalog.mts ./scripts/generate-tool-catalog.mts
+COPY console/docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
+COPY agent-env-mcp-server/src/lib/server-identity.ts ../agent-env-mcp-server/src/lib/server-identity.ts
+COPY agent-env-mcp-server/src/lib/setup-recipe.ts ../agent-env-mcp-server/src/lib/setup-recipe.ts
 RUN npm run build
 
 FROM node:24-alpine AS runtime
@@ -46,8 +51,8 @@ WORKDIR /app
 RUN apk add --no-cache git
 COPY package.json ./
 COPY bin ./bin
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/dist-server ./dist-server
+COPY --from=build /src/console/dist ./dist
+COPY --from=build /src/console/dist-server ./dist-server
 RUN mkdir -p /data /data/workspace && chown -R node:node /data && chmod -R a-w /app
 USER node
 VOLUME ["/data"]

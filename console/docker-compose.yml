@@ -1,8 +1,8 @@
 services:
   mcp-aio:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: console/Dockerfile
     image: ghcr.io/lukaszzatos/mcp-aio-console:local
     ports:
       - "3000:3000"

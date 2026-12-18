@@ -7,7 +7,7 @@ export const DOCKER_COMMANDS = [
   {
     id: 'run',
     code: [
-      'docker build -f console/Dockerfile -t mcp-aio-console:local console',
+      'docker build -f console/Dockerfile -t mcp-aio-console:local .',
       'docker run -d --name mcp-aio -p 3000:3000 --read-only --tmpfs /tmp \\',
       '  -v mcp-aio-data:/data -e AGENT_ENV_UI_TOKEN=change-me \\',
       '  mcp-aio-console:local',

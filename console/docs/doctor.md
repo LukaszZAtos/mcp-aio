@@ -279,7 +279,7 @@ The console image starts the same CLI for `setup`, `doctor` and `config` through
 `console/bin/entrypoint.mjs`, so one command runs each check:
 
 ```sh
-docker build -f console/Dockerfile -t mcp-aio-console:ci console
+docker build -f console/Dockerfile -t mcp-aio-console:ci .
 docker run --rm mcp-aio-console:ci doctor
 docker run --rm mcp-aio-console:ci setup --print --json
 docker run --rm mcp-aio-console:ci config claude-code --oauth

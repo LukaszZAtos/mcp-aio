@@ -695,9 +695,11 @@ jobs:
 
   console-image:
     name: Console container image
-    # Builds console/Dockerfile, starts the container with a test token on a
-    # read-only root filesystem and proves the remote /mcp endpoint: the
-    # gateway profile lists 5 tools and one tool_search call returns matches.
+    # Builds console/Dockerfile from the repository root (R156: the console
+    # mirror re-exports shared setup files from agent-env-mcp-server/src/lib),
+    # starts the container with a test token on a read-only root filesystem and
+    # proves the remote /mcp endpoint: the gateway profile lists 5 tools and
+    # one tool_search call returns matches.
     runs-on: ubuntu-latest
     # The workflow default points at agent-env-mcp-server; the image and its
     # context live under console/ at the repository root.
@@ -709,7 +711,7 @@ jobs:
       - name: Enforce first-attempt gate truth
         uses: ./.github/actions/gate-integrity
       - name: Build the console image
-        run: docker build -f console/Dockerfile -t mcp-aio-console:ci console
+        run: docker build -f console/Dockerfile -t mcp-aio-console:ci .
       - name: Run doctor inside the image with one command
         shell: bash
         run: |
