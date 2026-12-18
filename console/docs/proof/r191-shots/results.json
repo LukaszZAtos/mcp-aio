@@ -1,0 +1,245 @@
+{
+  "totalViolations": 0,
+  "totalOverflow": 0,
+  "totalErrors": 0,
+  "focusChecks": {
+    "ok": 6,
+    "fail": 0
+  },
+  "results": [
+    {
+      "width": 1024,
+      "lang": "en",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Blind first run on each of the 9 frozen measurement sets (control4–control12): query count, query style, date and first-result accuracy of tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1024,
+      "lang": "pl",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Ślepy pierwszy przebieg każdego z 9 zamrożonych zestawów pomiarowych (control4–control12): liczba zapytań, styl zapytań, data i trafność pierwszego wyniku tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1024,
+      "lang": "de",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Blinder erster Lauf jedes der 9 eingefrorenen Messsätze (control4–control12): Anzahl der Abfragen, Fragenstil, Datum und Trefferquote beim ersten Ergebnis von tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1024,
+      "lang": "es",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Primera ejecución ciega de cada uno de los 9 conjuntos de medición congelados (control4–control12): número de consultas, estilo de consulta, fecha y acierto del primer resultado de tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1024,
+      "lang": "fr",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Premier passage à l’aveugle sur chacun des 9 ensembles de mesure figés (control4–control12) : nombre de requêtes, style de requête, date et taux de réussite au premier résultat de tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1024,
+      "lang": "uk",
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": {
+        "ok": true,
+        "focused": true,
+        "label": "Сліпий перший прогін кожного з 9 заморожених вимірювальних наборів (control4–control12): кількість запитів, стиль запитів, дата й точність першого результату tool_search.",
+        "tabIndex": 0,
+        "scrollable": true,
+        "overflowX": "auto",
+        "focusOutline": "solid",
+        "before": 0
+      }
+    },
+    {
+      "width": 1440,
+      "lang": "en",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 1440,
+      "lang": "pl",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 1440,
+      "lang": "de",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 1440,
+      "lang": "es",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 1440,
+      "lang": "fr",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 1440,
+      "lang": "uk",
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "en",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "pl",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "de",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "es",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "fr",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    },
+    {
+      "width": 390,
+      "lang": "uk",
+      "vw": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "axe": [],
+      "errors": [],
+      "focus": null
+    }
+  ]
+}

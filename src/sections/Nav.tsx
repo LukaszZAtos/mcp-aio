@@ -70,7 +70,7 @@ export function Nav() {
     <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur-xl">
       <div className="mx-auto flex h-[76px] max-w-[1280px] items-center gap-2 px-[var(--grid-margin)] sm:gap-4 lg:gap-2 xl:gap-3 min-[1700px]:max-w-[1700px]">
         <Logo className="shrink-0 whitespace-nowrap" />
-        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1 lg:flex xl:gap-3">
+        <nav aria-label={t.ui.mainNav} className="hidden items-center gap-1 xl:flex xl:gap-3">
           {navItems.map((n, i) => {
             const id = n.href.split('#')[1]
             const on = active === id
@@ -87,7 +87,7 @@ export function Nav() {
             )
           })}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 lg:flex">
+        <div className="ml-auto hidden items-center gap-2 xl:flex">
           <LanguageSwitch />
           <Link
             href={DOCS}
@@ -102,7 +102,7 @@ export function Nav() {
             {t.nav.github}
           </ButtonLink>
         </div>
-        <div className="ml-auto flex items-center gap-2 lg:hidden">
+        <div className="ml-auto flex items-center gap-2 xl:hidden">
           <LanguageSwitch />
           <IconButton
             ref={toggle}
@@ -119,7 +119,7 @@ export function Nav() {
         <div className="h-full bg-brand/70" style={{ width: `${Math.round(progress * 100)}%` }} />
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label={t.ui.sectionsNav} className="border-t border-line px-4 pb-4 lg:hidden">
+        <nav id="mobile-nav" aria-label={t.ui.sectionsNav} className="border-t border-line px-4 pb-4 xl:hidden">
           <ul className="grid">
             {navItems.map((n) => (
               <li key={n.href}>

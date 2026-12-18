@@ -120,7 +120,7 @@ export function Accuracy() {
               <AccuracyChart className="mt-4" data={rows} title={a.chartTitle} desc={chartDesc} />
             </div>
 
-            <div className="mt-5 hidden max-w-full overflow-x-auto md:block">
+            <div className="mt-5 hidden max-w-full overflow-x-auto md:block" tabIndex={0} role="region" aria-label={a.tableCaption}>
               <table className="w-full min-w-[520px] border-collapse text-left">
                 <caption className="sr-only">{a.tableCaption}</caption>
                 <thead>

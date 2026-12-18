@@ -31,7 +31,7 @@ export function Footer() {
               <h2 className="t-body-sm font-semibold text-fg">{col.title}</h2>
               <ul className="mt-4 grid gap-1">
                 {col.links.map((l) => (
-                  <li key={l.href}>
+                  <li key={l.label}>
                     <Link href={l.href} className="inline-flex min-h-10 items-center rounded-md t-body-sm text-muted transition-colors hover:text-fg sm:min-h-8">
                       {l.label}
                     </Link>

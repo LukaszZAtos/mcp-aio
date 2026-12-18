@@ -5,6 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: keyboard access to the `#quality` table and no 1024 px header overflow (R191)
+
+The product site (repository root) had two open issues from the R181 audit. In
+`src/sections/Accuracy.tsx` the horizontally scrolling wrapper of the `#quality`
+measurement table (`min-w-[520px]`) had no keyboard access (axe
+`scrollable-region-focusable`); it now has `tabIndex={0}`, `role="region"` and
+`aria-label={a.tableCaption}`, with the existing global `:focus-visible` outline.
+At 1024 px the page scrolled sideways in all languages (22 px EN, 160 px PL in this
+run) because the desktop header switched on at `lg` while the logo, seven nav links,
+six-language switch, docs link and GitHub button do not fit in one row; in
+`src/sections/Nav.tsx` the desktop header now starts at `xl` (1280 px), and below that
+the existing mobile header (logo, language switch, section menu) is used, as at 390 px.
+The 1440 px desktop layout is unchanged. In `src/sections/Footer.tsx` the footer link
+key changed from `l.href` to `l.label`, removing a React duplicate-key console error
+(two links in one column point at `console/README.md`). Playwright + axe-core on 6
+languages × 1024/1440/390 px: 0 violations, 0 page overflow, 0 console errors, `#quality`
+region focusable in all 6 languages at 1024 px; 1280 px also 0 overflow. Proof and
+screenshots in `console/docs/proof/r191-site-a11y-1024.md` and
+`console/docs/proof/r191-shots/`. Version stays 0.1.72, 378 tools in 52 groups, 88
+suites; budgets and thresholds unchanged; no deploy.
+
 ### Readable workflow blocks on every theme and provider models in Setup / Costs (R192)
 
 The Workflows flowchart (`?view=workflows`, `WorkflowRoutingFlowchartPanel.tsx`)
