@@ -49,8 +49,8 @@ ENV NODE_ENV=production \
     HOME=/tmp
 WORKDIR /app
 RUN apk add --no-cache git
-COPY package.json ./
-COPY bin ./bin
+COPY console/package.json ./
+COPY console/bin ./bin
 COPY --from=build /src/console/dist ./dist
 COPY --from=build /src/console/dist-server ./dist-server
 RUN mkdir -p /data /data/workspace && chown -R node:node /data && chmod -R a-w /app
