@@ -2898,6 +2898,21 @@ Progi i liczba przebiegów są w `console/scripts/bench-server-config.json`;
 skrypt kończy się błędem, gdy próg jest przekroczony. CI uruchamia ten sam
 skrypt w jobie „Server speed and memory”.
 
+### Bramka startu i pamięci (R215)
+
+Bramka `Server startup and memory gate` (`.github/workflows/startup-memory-gate.yml`)
+nadal sprawdza stałe progi z `console/scripts/startup-gate-config.json`
+(675 ms / 218 MB / 270 MB), bez ponawiania i bez zmiany `gate-integrity`.
+Od R215 w trybie `--startup-gate` mierzy 5 świeżych procesów (zamiast 3),
+wypisuje w logu wiersze `STARTUP_GATE_NODE`, `STARTUP_GATE_STATS`
+(min / mediana / maks / odchylenie standardowe z próby, wszystkie wartości)
+i `STARTUP_GATE_RSS_AFTER_GC` (RSS po wymuszonym GC przez `--expose-gc`
+i sygnał `SIGUSR2`; preload `console/scripts/startup-gate-gc-preload.cjs`,
+produkcja go nie ładuje). Workflow dopisuje te wiersze i wersję Node do
+podsumowania joba; `workflow_dispatch` ma opcjonalne pole `node_version`
+(domyślnie 22). Zmierzone porównanie Node 22 i 24 jest w
+`console/docs/proof/r215-memory-gate-instrument.md`.
+
 Przyjęte progi (pomiar po R10 + zapas na wolniejsze runnery CI):
 
 | Metryka | R9b (`tsx server.ts`) | R10 (bundle) | Próg | Zapas |

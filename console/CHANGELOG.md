@@ -26,6 +26,27 @@ root check:facts and `verify:docs` exit 0. Proof in
 `console/docs/proof/r214-site-deploy.md`. Version stays 0.1.72, 378 tools in 52
 groups, 88 suites.
 
+### Startup and memory gate diagnostics (R215, D2 variant C)
+
+Instrumented the `Server startup and memory gate` without changing the fixed
+thresholds (675 ms / 218 MB / 270 MB), without weakening the gate and without
+a retry. In `--startup-gate` mode `console/scripts/bench-server.mts` now takes
+5 fresh processes (default, `--runs` can still override it), prints a readable
+`STARTUP_GATE_NODE` line with the Node version and `STARTUP_GATE_STATS` lines
+with min, median, max, sample standard deviation and all values for cold start,
+RSS after start, RSS after first tool call and RSS after a forced GC
+(`STARTUP_GATE_RSS_AFTER_GC`, with median heapUsed/external). The GC runs only
+in the gate through `--expose-gc` and `console/scripts/startup-gate-gc-preload.cjs`
+on `SIGUSR2`; production start flags stay the same. RSS after 100 calls is
+still one sample as in the gate method. The workflow appends the diagnostics
+and the job Node version to the job summary and adds an optional
+`workflow_dispatch` input `node_version` (default 22). Local measurement on
+Node 22.24.0 and 24.22.1, spread and D2 recommendation (B: Node 22 +
+recalibration after a separate decision) are in
+`console/docs/proof/r215-memory-gate-instrument.md`, with a short note in
+`console/docs/operator-runbook.md`. Version stays 0.1.72, 378 tools in 52
+groups, 88 suites, 7 profiles.
+
 ### Signed release manifest design and fixture test (R211, Z7 part without D3)
 
 Designed `release-manifest.json` for release `v<version>`: schema 1 with

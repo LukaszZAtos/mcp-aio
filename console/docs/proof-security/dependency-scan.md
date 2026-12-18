@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 293 |
-| Source lines scanned | 160169 |
+| Source files scanned | 294 |
+| Source lines scanned | 160385 |
 | `server.registerTool(` registrations | 262 |
 | `fetch(` call sites | 77 |
 | `shell: false` occurrences | 12 |
@@ -84,7 +84,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/bench-server.mts:302` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/bench-server.mts:370` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/distribution-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/docs-contract-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-de-audit.mts:212` | Plain HTTP URL literal in source; check localhost-only use. |

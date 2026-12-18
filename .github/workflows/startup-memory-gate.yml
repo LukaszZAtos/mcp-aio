@@ -13,6 +13,11 @@ on:
       - '.github/scripts/first-failure.mjs'
       - '.github/workflows/startup-memory-gate.yml'
   workflow_dispatch:
+    inputs:
+      node_version:
+        description: 'Node version for a diagnostic run (default 22, the gate runtime)'
+        required: false
+        default: '22'
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ jobs:
         uses: ./.github/actions/gate-integrity
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: ${{ github.event.inputs.node_version || '22' }}
           cache: npm
           cache-dependency-path: console/package-lock.json
       - name: Install exactly what the lockfile records
@@ -46,6 +51,17 @@ jobs:
         run: |
           set -o pipefail
           npx tsx scripts/bench-server.mts --startup-gate --no-write 2>&1 | tee -a "$RUNNER_TEMP/startup-gate.log"
+      - name: Add startup gate diagnostics to the job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Server startup and memory gate diagnostics'
+            echo "- Node in this job: \`$(node -v)\`"
+            echo '```'
+            grep -E '^(STARTUP_GATE_|COLD |BENCH |PASS startup-gate|WARN startup-gate|FAIL startup-gate)' "$RUNNER_TEMP/startup-gate.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Name the first gate failure (no masking)
         if: failure()
         shell: bash

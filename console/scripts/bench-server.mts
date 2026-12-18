@@ -50,6 +50,11 @@ const LEGACY_PROTOCOL = '2025-11-25'
 const TOKEN = 'bench-server-token'
 // R12: same V8 memory limits as npm start and the Docker image.
 const SERVER_NODE_FLAGS = ['--enable-source-maps', '--max-old-space-size=192', '--max-semi-space-size=4']
+// R215: the startup/memory gate takes five fresh processes and reports the
+// spread plus RSS after a forced GC. Thresholds in startup-gate-config.json do
+// not change and the gate still checks the same metric values without a retry.
+const STARTUP_GATE_DEFAULT_RUNS = 5
+const GC_PRELOAD_PATH = join(dirname(fileURLToPath(import.meta.url)), 'startup-gate-gc-preload.cjs')
 
 interface BenchConfig {
   coldStartRuns: number
@@ -115,6 +120,32 @@ interface ToolsListReport {
   ms: number
 }
 
+interface MetricSpread {
+  samples: number
+  values: number[]
+  min: number
+  median: number
+  max: number
+  stdev: number
+}
+
+interface StartupGateDiagnostics {
+  generatedAt: string
+  node: string
+  platform: string
+  release: string
+  arch: string
+  cpus: number
+  samples: number
+  metrics: {
+    coldStartMs: MetricSpread
+    rssAfterStartMb: MetricSpread
+    rssAfterStartGcMb: MetricSpread
+    rssAfterFirstToolCallMb: MetricSpread
+  }
+  rssAfter100CallsMb: MetricSpread
+}
+
 interface BenchRun {
   generatedAt: string
   environment: {
@@ -145,6 +176,8 @@ interface BenchRun {
   coldStartSamplesMs: number[]
   rssAfterStartMb: number
   rssAfterStartSamplesMb?: number[]
+  rssAfterStartGcMb?: number
+  rssAfterStartGcSamplesMb?: number[]
   rssAfterFirstToolCallMb?: number
   rssAfterFirstToolCallSamplesMb?: number[]
   rssAfter100CallsMb: number
@@ -152,6 +185,7 @@ interface BenchRun {
   toolsList: ToolsListReport[]
   latency: LatencyReport[]
   memoryLoad?: MemoryLoadReport
+  startupGateDiagnostics?: StartupGateDiagnostics
 }
 
 interface ThresholdCheck {
@@ -219,6 +253,27 @@ function stats(samples: number[]): Stats {
   }
 }
 
+function sampleStdDev(samples: number[]): number {
+  if (samples.length < 2) return 0
+  const mean = samples.reduce((acc, value) => acc + value, 0) / samples.length
+  const variance = samples.reduce((acc, value) => acc + (value - mean) ** 2, 0) / (samples.length - 1)
+  return Math.sqrt(variance)
+}
+
+function spreadOf(samples: number[]): MetricSpread {
+  if (samples.length === 0) {
+    return { samples: 0, values: [], min: 0, median: 0, max: 0, stdev: 0 }
+  }
+  return {
+    samples: samples.length,
+    values: samples.map((value) => round(value)),
+    min: round(Math.min(...samples)),
+    median: round(medianOf(samples)),
+    max: round(Math.max(...samples)),
+    stdev: round(sampleStdDev(samples)),
+  }
+}
+
 function payloadOf(contentType: string, text: string): Record<string, unknown> {
   if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
   const data = text
@@ -266,13 +321,25 @@ interface ServerHandle {
   base: string
   childPid: number
   stderr: () => string
+  signal: (signal: NodeJS.Signals) => void
   stop: () => Promise<void>
 }
 
-async function startServer(home: string, port: number): Promise<ServerHandle> {
+interface ServerStartOptions {
+  gcDiagnostics?: boolean
+  gcReportPath?: string
+}
+
+async function startServer(home: string, port: number, options: ServerStartOptions = {}): Promise<ServerHandle> {
   // The production shape: the prebuilt bundle, the same command Docker and
   // `npm start` use. No tsx and no TypeScript transpilation at startup.
-  const child = spawn(process.execPath, [...SERVER_NODE_FLAGS, 'dist-server/server.mjs'], {
+  // R215: the gate also loads a small preload that runs GC on SIGUSR2 so the
+  // report can show RSS after GC; production start flags stay the same.
+  const gcDiagnostics = options.gcDiagnostics === true && process.platform !== 'win32'
+  const nodeArgs = gcDiagnostics
+    ? [...SERVER_NODE_FLAGS, '--expose-gc', '--require', GC_PRELOAD_PATH, 'dist-server/server.mjs']
+    : [...SERVER_NODE_FLAGS, 'dist-server/server.mjs']
+  const child = spawn(process.execPath, nodeArgs, {
     cwd: consoleRoot,
     env: {
       ...process.env,
@@ -287,6 +354,7 @@ async function startServer(home: string, port: number): Promise<ServerHandle> {
       // token. Turn the tools/call rate limiter off so it measures latency and
       // memory instead of RATE_LIMITED refusals.
       AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
+      ...(gcDiagnostics && options.gcReportPath ? { AGENT_ENV_GC_REPORT_PATH: options.gcReportPath } : {}),
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
@@ -302,6 +370,9 @@ async function startServer(home: string, port: number): Promise<ServerHandle> {
     base: `http://127.0.0.1:${port}`,
     childPid: child.pid ?? 0,
     stderr: () => errText,
+    signal: (signal) => {
+      child.kill(signal)
+    },
     stop: async () => {
       if (child.exitCode !== null) return
       await new Promise<void>((resolve) => {
@@ -379,6 +450,47 @@ async function waitForInitialize(base: string, startedAt: number, handle: Server
   throw new Error(`initialize did not become ready in ${timeoutMs} ms (${lastError})\n${handle.stderr().slice(-2_000)}`)
 }
 
+interface GcReport {
+  count: number
+  rssBytes: number
+  heapUsedBytes: number
+  heapTotalBytes: number
+  externalBytes: number
+  arrayBuffersBytes: number
+  at: number
+}
+
+async function triggerGc(handle: ServerHandle, reportPath: string): Promise<{ rssMb: number; heapUsedMb: number; externalMb: number }> {
+  await rm(reportPath, { force: true })
+  handle.signal('SIGUSR2')
+  const deadline = performance.now() + 10_000
+  let report: GcReport | null = null
+  while (performance.now() < deadline) {
+    if (existsSync(reportPath)) {
+      try {
+        const text = await readFile(reportPath, 'utf8')
+        if (text.trim()) {
+          const parsed = JSON.parse(text) as GcReport
+          if (parsed.count >= 1) {
+            report = parsed
+            break
+          }
+        }
+      } catch {
+        // The writer may not have finished the file yet.
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  await rm(reportPath, { force: true })
+  if (!report) throw new Error(`GC report did not appear after SIGUSR2 (${reportPath})`)
+  return {
+    rssMb: readRssMb(handle.childPid),
+    heapUsedMb: round(report.heapUsedBytes / 1024 / 1024),
+    externalMb: round(report.externalBytes / 1024 / 1024),
+  }
+}
+
 async function callTool(base: string, profile: string, tool: string, args: Record<string, unknown>): Promise<number> {
   const started = performance.now()
   const response = await rpc(
@@ -402,9 +514,12 @@ async function callTool(base: string, profile: string, tool: string, args: Recor
   return performance.now() - started
 }
 
-async function runColdStart(runIndex: number): Promise<{
+async function runColdStart(runIndex: number, gcDiagnostics = false): Promise<{
   coldStartMs: number
   rssAfterStartMb: number
+  rssAfterStartGcMb?: number
+  rssAfterStartGcHeapUsedMb?: number
+  rssAfterStartGcExternalMb?: number
   rssAfterFirstToolCallMb: number
   toolsList: ToolsListReport[]
   latency: LatencyReport[]
@@ -414,19 +529,32 @@ async function runColdStart(runIndex: number): Promise<{
   home: string
 }> {
   const home = join('/tmp', `bench-server-${process.pid}-${Date.now()}-${runIndex}`)
+  const gcReportPath = join('/tmp', `bench-server-gc-${process.pid}-${Date.now()}-${runIndex}.json`)
   await mkdir(home, { recursive: true })
   const port = await freePort()
   const startedAt = performance.now()
-  const handle = await startServer(home, port)
+  const handle = await startServer(home, port, { gcDiagnostics, gcReportPath })
   try {
     const coldStartMs = await waitForInitialize(handle.base, startedAt, handle)
     const rssAfterStartMb = readRssMb(handle.childPid)
+    let rssAfterStartGcMb: number | undefined
+    let rssAfterStartGcHeapUsedMb: number | undefined
+    let rssAfterStartGcExternalMb: number | undefined
+    if (gcDiagnostics) {
+      const gc = await triggerGc(handle, gcReportPath)
+      rssAfterStartGcMb = gc.rssMb
+      rssAfterStartGcHeapUsedMb = gc.heapUsedMb
+      rssAfterStartGcExternalMb = gc.externalMb
+    }
     // R13: first call to a tool builds its Zod schema and handler on demand.
     await callTool(handle.base, 'full', BENCH_TOOL, BENCH_ARGS)
     const rssAfterFirstToolCallMb = readRssMb(handle.childPid)
     return {
       coldStartMs,
       rssAfterStartMb,
+      rssAfterStartGcMb,
+      rssAfterStartGcHeapUsedMb,
+      rssAfterStartGcExternalMb,
       rssAfterFirstToolCallMb,
       toolsList: [],
       latency: [],
@@ -438,6 +566,7 @@ async function runColdStart(runIndex: number): Promise<{
   } catch (error) {
     await handle.stop()
     await rm(home, { recursive: true, force: true })
+    await rm(gcReportPath, { force: true })
     throw error
   }
 }
@@ -731,6 +860,9 @@ async function main(): Promise<void> {
   const writeBaseline = hasFlag('write-baseline')
   const noWrite = hasFlag('no-write')
   const startupGate = hasFlag('startup-gate')
+  if (startupGate && !runsOverride) {
+    config.coldStartRuns = Math.max(config.coldStartRuns, STARTUP_GATE_DEFAULT_RUNS)
+  }
   let gateConfig: StartupGateConfig | null = null
   if (startupGate) {
     if (!existsSync(startupGateConfigPath)) throw new Error(`missing ${startupGateConfigPath}`)
@@ -751,21 +883,31 @@ async function main(): Promise<void> {
 
   const coldSamples: number[] = []
   const rssStartSamples: number[] = []
+  const rssStartGcSamples: number[] = []
   const rssFirstToolCallSamples: number[] = []
+  const rssStartGcHeapSamples: number[] = []
+  const rssStartGcExternalSamples: number[] = []
   let first: Awaited<ReturnType<typeof runColdStart>> | null = null
   let load: Awaited<ReturnType<typeof measureLoad>> | null = null
   try {
     for (let i = 0; i < config.coldStartRuns; i += 1) {
-      const started = await runColdStart(i)
+      const started = await runColdStart(i, startupGate)
       coldSamples.push(started.coldStartMs)
       rssStartSamples.push(started.rssAfterStartMb)
       rssFirstToolCallSamples.push(started.rssAfterFirstToolCallMb)
+      if (started.rssAfterStartGcMb !== undefined) rssStartGcSamples.push(started.rssAfterStartGcMb)
+      if (started.rssAfterStartGcHeapUsedMb !== undefined) rssStartGcHeapSamples.push(started.rssAfterStartGcHeapUsedMb)
+      if (started.rssAfterStartGcExternalMb !== undefined) rssStartGcExternalSamples.push(started.rssAfterStartGcExternalMb)
       if (!first) first = started
       else {
         await started.server.stop()
         await rm(started.home, { recursive: true, force: true })
       }
-      console.log(`COLD run=${i + 1}/${config.coldStartRuns} ms=${started.coldStartMs.toFixed(1)} rss=${started.rssAfterStartMb.toFixed(1)}MB`)
+      const gcPart =
+        started.rssAfterStartGcMb !== undefined
+          ? ` rssGc=${started.rssAfterStartGcMb.toFixed(1)}MB heapUsedGc=${(started.rssAfterStartGcHeapUsedMb ?? 0).toFixed(1)}MB externalGc=${(started.rssAfterStartGcExternalMb ?? 0).toFixed(1)}MB`
+          : ''
+      console.log(`COLD run=${i + 1}/${config.coldStartRuns} ms=${started.coldStartMs.toFixed(1)} rss=${started.rssAfterStartMb.toFixed(1)}MB${gcPart}`)
     }
     if (!first) throw new Error('no cold start run finished')
     load = await measureLoad(first.server, config)
@@ -818,6 +960,28 @@ async function main(): Promise<void> {
     latency: load.latency,
   }
 
+  if (startupGate) {
+    const diagnostics: StartupGateDiagnostics = {
+      generatedAt: run.generatedAt,
+      node: run.environment.node,
+      platform: run.environment.platform,
+      release: run.environment.release,
+      arch: run.environment.arch,
+      cpus: run.environment.cpus,
+      samples: config.coldStartRuns,
+      metrics: {
+        coldStartMs: spreadOf(coldSamples),
+        rssAfterStartMb: spreadOf(rssStartSamples),
+        rssAfterStartGcMb: spreadOf(rssStartGcSamples),
+        rssAfterFirstToolCallMb: spreadOf(rssFirstToolCallSamples),
+      },
+      rssAfter100CallsMb: spreadOf([load.rssAfter100CallsMb]),
+    }
+    run.startupGateDiagnostics = diagnostics
+    run.rssAfterStartGcMb = diagnostics.metrics.rssAfterStartGcMb.median
+    run.rssAfterStartGcSamplesMb = diagnostics.metrics.rssAfterStartGcMb.values
+  }
+
   const p95At50 = load.latency.find((entry) => entry.concurrency === 50)?.p95Ms ?? 0
   const checks: ThresholdCheck[] = [
     { metric: 'coldStartMs', actual: run.coldStartMs, limit: config.thresholds.coldStartMs, ok: run.coldStartMs <= config.thresholds.coldStartMs },
@@ -854,6 +1018,25 @@ async function main(): Promise<void> {
   }
 
   if (gateConfig) {
+    if (run.startupGateDiagnostics) {
+      const diagnostics = run.startupGateDiagnostics
+      console.log(
+        `STARTUP_GATE_NODE version=${diagnostics.node} platform=${diagnostics.platform} arch=${diagnostics.arch} cpus=${diagnostics.cpus} samples=${diagnostics.samples}`,
+      )
+      for (const [name, metric] of Object.entries(diagnostics.metrics)) {
+        console.log(
+          `STARTUP_GATE_STATS ${name} samples=${metric.samples} min=${metric.min} median=${metric.median} max=${metric.max} stdev=${metric.stdev} values=[${metric.values.join(', ')}]`,
+        )
+      }
+      const rss100 = diagnostics.rssAfter100CallsMb
+      console.log(
+        `STARTUP_GATE_STATS rssAfter100CallsMb samples=${rss100.samples} min=${rss100.min} median=${rss100.median} max=${rss100.max} stdev=${rss100.stdev} values=[${rss100.values.join(', ')}]`,
+      )
+      const gcMetric = diagnostics.metrics.rssAfterStartGcMb
+      console.log(
+        `STARTUP_GATE_RSS_AFTER_GC samples=${gcMetric.samples} min=${gcMetric.min} median=${gcMetric.median} max=${gcMetric.max} stdev=${gcMetric.stdev} heapUsedMedian=${round(medianOf(rssStartGcHeapSamples))} externalMedian=${round(medianOf(rssStartGcExternalSamples))}`,
+      )
+    }
     for (const check of gateChecks) {
       const base = `${check.metric}=${check.actual.toFixed(2)} (limit ${check.limit})`
       if (!check.ok) {
