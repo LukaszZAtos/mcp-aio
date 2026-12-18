@@ -24,6 +24,10 @@ jobs:
   package:
     name: npm tarball
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     defaults:
       run:
         working-directory: agent-env-mcp-server
@@ -37,7 +41,14 @@ jobs:
       - name: Install exactly what the lockfile records
         run: npm ci
       - name: Build and pack
-        run: npm pack
+        id: pack
+        run: |
+          set -euo pipefail
+          npm pack
+          tgz="$(ls -t *.tgz | head -1)"
+          test -n "$tgz"
+          echo "path=$tgz" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum "$tgz" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: The archive holds what a user needs and no state
         run: |
           set -euo pipefail
@@ -51,6 +62,18 @@ jobs:
             exit 1
           fi
           echo "$(echo "$listing" | wc -l) files, $(du -h "$tgz" | cut -f1)"
+      - name: Generate and validate the CycloneDX SBOM
+        run: |
+          set -euo pipefail
+          node scripts/sbom.mjs --output sbom.cdx.json
+          node scripts/sbom.mjs --validate sbom.cdx.json
+          sha256sum sbom.cdx.json > sbom.cdx.json.sha256
+      - name: Attest the SBOM bound to the tarball digest
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-sbom@v2
+        with:
+          subject-path: agent-env-mcp-server/${{ steps.pack.outputs.path }}
+          sbom-path: agent-env-mcp-server/sbom.cdx.json
       - name: Publish dry run
         run: npm publish --dry-run
       - name: Install from the archive and answer a real MCP client
@@ -65,6 +88,13 @@ jobs:
         with:
           name: npm-tarball
           path: agent-env-mcp-server/*.tgz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: |
+            agent-env-mcp-server/sbom.cdx.json
+            agent-env-mcp-server/sbom.cdx.json.sha256
           if-no-files-found: error
 
   action:

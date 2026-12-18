@@ -27,6 +27,7 @@ concurrency:
 permissions:
   contents: read
   id-token: write
+  attestations: write
 
 defaults:
   run:
@@ -96,6 +97,50 @@ jobs:
       # tarball contradicts stops the release before npm accepts it.
       - name: Prove the tagged tarball matches the documented first run
         run: npm run verify:install
+      # T12: package the exact tarball that will be published, generate a
+      # CycloneDX SBOM from the committed lockfile, and sign an SBOM attestation
+      # bound to the tarball's SHA-256 digest. The manifest and signature check
+      # is presence-only and runs before anything reaches the registry.
+      - name: Package the release tarball and record its digest
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          rm -f release/*.tgz release/npm-tarball.sha256
+          npm pack --pack-destination release
+          tgz="$(ls -t release/*.tgz | head -1)"
+          test -n "$tgz"
+          digest="$(sha256sum "$tgz" | awk '{print $1}')"
+          printf '%s  %s\n' "$digest" "$(basename "$tgz")" > release/npm-tarball.sha256
+          echo "path=$tgz" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$tgz sha256=$digest"
+      - name: Generate and validate the CycloneDX SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/sbom.mjs --output release/sbom.cdx.json
+          node scripts/sbom.mjs --validate release/sbom.cdx.json
+          sha256sum release/sbom.cdx.json > release/sbom.cdx.json.sha256
+      - name: Attest the SBOM bound to the release tarball digest
+        uses: actions/attest-sbom@v2
+        with:
+          subject-path: agent-env-mcp-server/${{ steps.artifact.outputs.path }}
+          sbom-path: agent-env-mcp-server/release/sbom.cdx.json
+      - name: Require the release manifest and its signature
+        shell: bash
+        run: node scripts/require-release-artifacts.mjs release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-sbom
+          path: |
+            agent-env-mcp-server/release/sbom.cdx.json
+            agent-env-mcp-server/release/sbom.cdx.json.sha256
+            agent-env-mcp-server/release/npm-tarball.sha256
+            agent-env-mcp-server/release/release-manifest.json
+            agent-env-mcp-server/release/release-manifest.json.sig
+          if-no-files-found: error
       # One page, two questions: is this exact version already taken, and does
       # the name exist at all? The second decides which publish path is allowed,
       # because npm cannot hold a trusted publisher for a package that does not
@@ -133,7 +178,7 @@ jobs:
           fi
           trap 'rm -f .npmrc' EXIT
           printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > .npmrc
-          npm publish --access public --provenance
+          npm publish "${{ steps.artifact.outputs.path }}" --access public --provenance
           echo "::notice::The first version is published with the token. Register this workflow as the package's trusted publisher on npmjs.com, then delete the NPM_TOKEN secret."
       # No NODE_AUTH_TOKEN here on purpose: npm detects the OIDC environment and
       # exchanges the id-token for a publish token, which also carries the
@@ -143,7 +188,7 @@ jobs:
         if: steps.registry.outputs.exists == 'yes'
         shell: bash
         run: |
-          npm publish --access public
+          npm publish "${{ steps.artifact.outputs.path }}" --access public
       # npm's read is eventually consistent, so the version can be missing for a
       # moment after a successful publish. Five tries is long enough for that and
       # short enough to fail while the run is still relevant.
