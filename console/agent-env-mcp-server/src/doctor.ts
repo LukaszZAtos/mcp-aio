@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { open, readFile, rm, stat } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
+import { fileURLToPath } from 'node:url'
 
 import { config } from './config.js'
 import {
@@ -13,6 +14,17 @@ import {
   type HostMatrixReport,
 } from './lib/host-matrix.js'
 import { inspectHostConfig, normalizeSetupHost, SETUP_HOSTS } from './setup-installer.js'
+import { readSurfacePin, verifySurfacePin, computeSkillsDigest } from './lib/surface-pin.js'
+import {
+  bridgeToolInputs,
+  playbookSkillTexts,
+  scanSurface,
+  type SurfaceBridgeToolInput,
+  type SurfaceScanReport,
+  type SurfaceSkillInput,
+  type SurfaceToolInput,
+} from './lib/surface-scan.js'
+import { SkillStore } from './store/skills.js'
 import {
   inspectAgentHome,
   readSchemaManifest,
@@ -67,6 +79,16 @@ export interface DoctorReport {
   exitCode: 0 | 1
   schema: DoctorSchemaInfo
   hostMatrix?: HostMatrixReport
+  /** R219: warn-only description scan summary. */
+  poisoning?: {
+    warnOnly: true
+    tools: number
+    skills: number
+    bridgeTools: number
+    blocking: number
+    warnings: number
+    findings: SurfaceScanReport['findings']
+  }
   durationMs: number
 }
 
@@ -433,10 +455,16 @@ function parseToolsBody(text: string, contentType: string): unknown[] | null {
   }
 }
 
+interface DoctorListedTool {
+  name: string
+  title?: string
+  description?: string
+}
+
 async function checkMcp(
   options: DoctorOptions,
   token: string,
-): Promise<{ endpoint: DoctorLine; tools: DoctorLine }> {
+): Promise<{ endpoint: DoctorLine; tools: DoctorLine; toolsList?: DoctorListedTool[] }> {
   const { raw, url } = targetUrl(options)
   if (!url) {
     return {
@@ -496,6 +524,10 @@ async function checkMcp(
     return {
       endpoint,
       tools: line('ok', 'tools/list', `${tools.length} tools in ${totalElapsed} ms`),
+      toolsList: tools.filter(
+        (tool): tool is DoctorListedTool =>
+          Boolean(tool) && typeof tool === 'object' && typeof (tool as { name?: unknown }).name === 'string',
+      ),
     }
   } catch (error) {
     const elapsed = Math.round(performance.now() - started)
@@ -547,6 +579,15 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
   }
   if (label('state files')?.status === 'warn') {
     return 'Next: start the server once to create its state, then add it to your host with "npx agent-env-mcp-server config <host>".'
+  }
+  if (
+    label('poisoning tools')?.status === 'warn' ||
+    label('poisoning skills')?.status === 'warn' ||
+    label('poisoning bridge')?.status === 'warn' ||
+    label('surface pin')?.status === 'warn' ||
+    label('bridge pin')?.status === 'warn'
+  ) {
+    return 'Next: review the warn-only poisoning scan lines and fix the named descriptions, skills or bridge pins.'
   }
   return 'Next: add the server to your host with "npx agent-env-mcp-server config <host>".'
 }
@@ -614,6 +655,123 @@ async function checkHost(
   }
 }
 
+async function collectDoctorSkills(): Promise<SurfaceSkillInput[]> {
+  const skills = playbookSkillTexts()
+  try {
+    const store = new SkillStore(resolve(config.skillsDir))
+    const list = await store.list()
+    for (const meta of list) {
+      const record = await store.read(meta.slug)
+      if (!record) continue
+      skills.push({
+        uri: `skill://mcp-aio/${meta.slug}/SKILL.md`,
+        name: meta.slug,
+        description: record.description,
+        text: record.instructions,
+      })
+    }
+  } catch {
+    // A broken skill folder must not hide the playbook corpus.
+  }
+  return skills
+}
+
+async function collectDoctorBridge(): Promise<{
+  bridgeTools: SurfaceBridgeToolInput[]
+  digestWarnings: string[]
+}> {
+  try {
+    const raw = await readFile(resolve(config.mcpBridgeFile), 'utf8')
+    const parsed = JSON.parse(raw) as { servers?: unknown }
+    const servers = Array.isArray(parsed.servers) ? parsed.servers : []
+    const records = servers.filter(
+      (server): server is Parameters<typeof bridgeToolInputs>[0][number] =>
+        Boolean(server) && typeof server === 'object' && Array.isArray((server as { tools?: unknown }).tools),
+    )
+    const digestWarnings: string[] = []
+    for (const server of records) {
+      const current = typeof server.descriptionDigest === 'string' ? server.descriptionDigest : null
+      const pinned = typeof server.pinnedDescriptionDigest === 'string' ? server.pinnedDescriptionDigest : null
+      if (current && pinned && current !== pinned) {
+        digestWarnings.push(`${server.name}: description digest differs from the pinned value`)
+      }
+    }
+    return { bridgeTools: bridgeToolInputs(records), digestWarnings }
+  } catch {
+    return { bridgeTools: [], digestWarnings: [] }
+  }
+}
+
+function poisoningLine(label: string, rows: SurfaceScanReport['findings']): DoctorLine {
+  if (rows.length === 0) return line('ok', label, '0 blocking, 0 warnings')
+  const blocking = rows.filter((row) => row.severity === 'high').length
+  const warnings = rows.filter((row) => row.severity === 'medium').length
+  const first = rows[0]!
+  return line(
+    'warn',
+    label,
+    `${blocking} blocking, ${warnings} warnings; first: ${first.surface} ${first.name} [${first.class}] ${first.reason}`,
+  )
+}
+
+async function checkPoisoning(
+  toolsList: DoctorListedTool[] | undefined,
+): Promise<{ lines: DoctorLine[]; report: SurfaceScanReport }> {
+  const tools: SurfaceToolInput[] = (toolsList ?? []).map((tool) => ({
+    name: tool.name,
+    title: tool.title,
+    description: tool.description,
+  }))
+  const skills = await collectDoctorSkills()
+  const { bridgeTools, digestWarnings } = await collectDoctorBridge()
+  const report = scanSurface({ tools, skills, bridgeTools })
+  const lines: DoctorLine[] = []
+  if (!toolsList) {
+    lines.push(line('warn', 'poisoning tools', 'skipped: tools/list not available'))
+  } else {
+    lines.push(poisoningLine('poisoning tools', report.findings.filter((row) => row.surface === 'tool')))
+  }
+  lines.push(poisoningLine('poisoning skills', report.findings.filter((row) => row.surface === 'skill')))
+  lines.push(poisoningLine('poisoning bridge', report.findings.filter((row) => row.surface === 'bridge')))
+  if (digestWarnings.length > 0) {
+    lines.push(line('warn', 'bridge pin', digestWarnings.join('; ')))
+  } else if (bridgeTools.length > 0) {
+    lines.push(line('ok', 'bridge pin', `${bridgeTools.length} bridged tool descriptions match the pinned digest`))
+  }
+
+  const pinPath =
+    process.env.AGENT_ENV_SURFACE_PIN_FILE?.trim() ||
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'surface-pin.json')
+  const pin = await readSurfacePin(pinPath)
+  if (!pin) {
+    lines.push(line('warn', 'surface pin', `no pin file at ${pinPath}; run npm run surface:pin`))
+  } else if (toolsList) {
+    const check = verifySurfacePin(pin, { tools, skills })
+    if (check.ok) {
+      lines.push(line('ok', 'surface pin', `tool and skill digests match ${pinPath}`))
+    } else {
+      const detail = check.mismatches
+        .map((item) => `${item.surface}: expected ${item.expected.slice(0, 12)}… got ${item.actual.slice(0, 12)}…`)
+        .join('; ')
+      lines.push(line('warn', 'surface pin', `digest differs from ${pinPath} (${detail})`))
+    }
+  } else {
+    const actualSkills = computeSkillsDigest(skills)
+    if (actualSkills === pin.skillsDigest) {
+      lines.push(line('ok', 'surface pin', `skills digest matches ${pinPath}; tools/list skipped`))
+    } else {
+      lines.push(
+        line(
+          'warn',
+          'surface pin',
+          `skills digest differs from ${pinPath} (expected ${pin.skillsDigest.slice(0, 12)}… got ${actualSkills.slice(0, 12)}…)`,
+        ),
+      )
+    }
+  }
+  return { lines, report }
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorReport> {
   const started = performance.now()
   const token = (options.token ?? process.env.AENV_TOKEN ?? process.env.AGENT_ENV_TOKEN ?? '').trim()
@@ -634,6 +792,8 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   const mcp = await checkMcp(effectiveOptions, token)
   lines.push(mcp.endpoint)
   lines.push(mcp.tools)
+  const poisoning = await checkPoisoning(mcp.toolsList)
+  lines.push(...poisoning.lines)
   const durationMs = Math.round(performance.now() - started)
   lines.push(line('ok', 'timing', `doctor finished in ${durationMs} ms`))
   const exitCode: 0 | 1 = lines.some((item) => item.status === 'fail') ? 1 : 0
@@ -643,6 +803,15 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     exitCode,
     schema: schema.info,
     ...(hostCheck.matrix ? { hostMatrix: hostCheck.matrix } : {}),
+    poisoning: {
+      warnOnly: true,
+      tools: poisoning.report.counts.tools,
+      skills: poisoning.report.counts.skills,
+      bridgeTools: poisoning.report.counts.bridgeTools,
+      blocking: poisoning.report.counts.blocking,
+      warnings: poisoning.report.counts.warnings,
+      findings: poisoning.report.findings,
+    },
     durationMs,
   }
 }
@@ -669,6 +838,7 @@ export function formatDoctorJson(report: DoctorReport): string {
         migration: report.schema.migration,
       },
       ...(report.hostMatrix ? { hostMatrix: report.hostMatrix } : {}),
+      ...(report.poisoning ? { poisoning: report.poisoning } : {}),
     },
     null,
     2,

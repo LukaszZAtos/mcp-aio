@@ -15,6 +15,14 @@ URL and reports `warn` with the reason when nothing answers; `config` makes no
 network request at all. On an empty directory both finish in well under 3 s
 (node startup included).
 
+`doctor` also runs the warn-only poisoning scan (R219): `poisoning tools`
+scans the live `tools/list`, `poisoning skills` scans playbooks and skills in
+the home, `poisoning bridge` scans bridge-pinned descriptions, `bridge pin`
+warns on a changed bridge description digest, and `surface pin` compares the
+observed tool and skill digests with `console/surface-pin.json`. Each warning
+names the class and the reason; none of these lines sets a non-zero exit code.
+See [poisoning-scanner.md](poisoning-scanner.md).
+
 ## setup
 
 One command detects the host and plans the remote OAuth entry. It writes

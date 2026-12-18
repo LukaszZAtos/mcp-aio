@@ -183,6 +183,18 @@ weryfikację; komunikat podaje kod i krótki powód bez sekretów.
 Test nie dotyka `console/src/server/auto-update.ts` ani
 `agent-env-mcp-server/src/upgrade.ts`.
 
+## Surface pin for the release manifest (R219)
+
+`console/surface-pin.json` stores the SHA-256 digests of the published tool
+descriptions and skill texts (`toolDescriptionsDigest`, `skillsDigest`) plus
+`toolCount` and `skillCount`. Generate it from `console/` with
+`npm run surface:pin`. A future release step can include the file in the
+manifest `files` list (so its bytes are bound by `release-manifest.json`) and
+copy the two digest fields into manifest metadata; clients and bridges compare
+the digests they observe and warn on a difference. This does not enforce the
+manifest signature and does not change auto-update or `upgrade`; those steps
+still wait for D3. Details: [poisoning-scanner.md](poisoning-scanner.md).
+
 ## Plan wdrożenia po decyzji D3
 
 Poniższe prace są **poza zakresem R211** i nie są jeszcze wykonane.

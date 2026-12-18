@@ -3473,6 +3473,24 @@ npm run security:scan
 
 Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/proof-security/dependency-scan.md` i kończy się kodem 1, gdy znajdzie wynik o wadze **high**. Job `security-scan` w `.github/workflows/ci.yml` uruchamia skan i sprawdza, że raport w repozytorium zgadza się z wygenerowanym.
 
+### Tool and skill description scan (R219)
+
+`npm run security:scan` also runs a warn-only poisoning scanner over the 378
+registered tool descriptions, the published skill texts and bridge-pinned
+descriptions. The report lists each finding with a class and a reason; nothing
+is blocked by tool name. `doctor` prints `poisoning tools`, `poisoning skills`,
+`poisoning bridge`, `bridge pin` and `surface pin` lines, and `audit_bundle`
+carries an optional `poisoning` summary covered by the bundle digest.
+
+```sh
+cd console
+npx tsx tests/poisoning-scanner.test.ts
+npm run surface:pin   # writes console/surface-pin.json for the release manifest
+```
+
+Rules, classes, false-positive budget and the surface pin for R211 are in
+[poisoning-scanner.md](poisoning-scanner.md).
+
 ## 42. Ciągłość zadań i handoveru po restarcie (R8a)
 
 Po restarcie serwera albo w nowej sesji agent czyta zasób MCP

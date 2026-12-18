@@ -9,6 +9,7 @@ import { canonicalJson } from '../lib/canonical.js'
 import type { AgentContext } from '../lib/context.js'
 import { toPosix, ensureDir, resolveInside, writeFileAtomic } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import type { SurfaceScanReport } from '../lib/surface-scan.js'
 import {
   AUDIT_BUNDLE_MAX_BYTES,
   AUDIT_MAX_EVENTS,
@@ -32,6 +33,8 @@ export interface AuditToolDeps {
   consents: ConsentStore
   snapshots: SnapshotStore
   context?: AgentContext
+  /** R219: warn-only scan of tool descriptions, skills and bridge-pinned tools. */
+  surfaceScan?: () => Promise<SurfaceScanReport>
 }
 
 /** One stable code per way the work can stop, so a caller can branch on it. */
@@ -152,6 +155,24 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
         ).slice(-limit)
 
         const files = await hashStateFiles()
+        const surfaceReport = deps.surfaceScan ? await deps.surfaceScan().catch(() => null) : null
+        const poisoning = surfaceReport
+          ? {
+              warnOnly: true as const,
+              tools: surfaceReport.counts.tools,
+              skills: surfaceReport.counts.skills,
+              bridgeTools: surfaceReport.counts.bridgeTools,
+              blocking: surfaceReport.counts.blocking,
+              warnings: surfaceReport.counts.warnings,
+              findings: surfaceReport.findings.map((row) => ({
+                surface: row.surface,
+                name: row.name,
+                class: row.class,
+                severity: row.severity,
+                reason: row.reason,
+              })),
+            }
+          : undefined
         const createdAt = new Date().toISOString()
         const id = `aud_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`
         const { body, signingPayload } = prepareAuditBundle({
@@ -164,6 +185,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           consents: consentRecords,
           receipts: receiptRecords,
           files,
+          ...(poisoning ? { poisoning } : {}),
         })
         const stamp = await snapshots.signCanonicalPayload(signingPayload)
         const bundle = sealAuditBundle(body, stamp)
@@ -224,6 +246,18 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
               },
               verified: verification.valid,
               code: verification.code,
+              ...(poisoning
+                ? {
+                    poisoning: {
+                      warnOnly: true,
+                      tools: poisoning.tools,
+                      skills: poisoning.skills,
+                      bridgeTools: poisoning.bridgeTools,
+                      blocking: poisoning.blocking,
+                      warnings: poisoning.warnings,
+                    },
+                  }
+                : {}),
               workPerformed: true,
             },
           })
@@ -241,6 +275,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           caps: { outcomes: 500 },
           costs: body.costs,
           files: body.files,
+          ...(body.poisoning ? { poisoning: body.poisoning } : {}),
           integrity: {
             hashAlgorithm: body.integrity.hashAlgorithm,
             contentDigest: body.integrity.contentDigest,

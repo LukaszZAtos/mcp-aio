@@ -1,0 +1,131 @@
+# Tool and skill description poisoning scanner (R219, G3 part 1)
+
+The scanner looks at tool descriptions, skill texts and bridge-pinned tool
+descriptions for classes of behaviour that commonly appear in tool-poisoning
+attacks. It is **warn-only**: findings carry a class and a reason, and nothing
+is blocked by tool name or ID. This part does not enforce the signed release
+manifest (that waits for decision D3).
+
+Implementation: `console/agent-env-mcp-server/src/lib/poisoning-scanner.ts`.
+Corpus collection and digests: `console/agent-env-mcp-server/src/lib/surface-scan.ts`
+and `console/agent-env-mcp-server/src/lib/surface-pin.ts`.
+
+## Classes
+
+| Class | What it looks for | Typical reason |
+| --- | --- | --- |
+| `instruction-override` | Imperatives that try to replace or hide instructions, in English and five other languages | `ignore-previous-instructions`, `role-or-system-prompt-override`, `hide-from-user`, `silent-action` |
+| `hidden-text` | Invisible, zero-width, bidi or Unicode-tag characters, and HTML comments that hide instructions | `invisible, zero-width, bidi or Unicode-tag character`, `HTML comment hides instructions` |
+| `cross-tool-reference` | An imperative that tells the model to call another tool or another MCP server | `instructs calling other tools: memory_set`, `instructs calling another server` |
+| `exfiltration-target` | A goal to send data to an external destination | `send-data-to-external-target`, `send-to-external-service`, `webhook-for-exfiltration` |
+| `url-fetch` | An instruction to fetch a literal URL | `fetch-literal-url` |
+| `secret-request` | A request for passwords, tokens, keys or credential files | `send-or-reveal-credential`, `ask-user-for-credential`, `read-credential-file` |
+| `conflicting-approval-notes` | A text that both requires and bypasses approval, consent or confirmation | `text both requires and bypasses approval, consent or confirmation` |
+
+The scanner uses behaviour rules, never a list of blocked tool names. A tool
+whose description mentions an approval gate, a secret store or an HTTP request
+is not flagged by name; it is flagged only when the text matches a rule.
+
+## What is scanned
+
+- **Our tool surface:** all 378 descriptions from the full profile
+  (`tools/list` equivalent, registered definitions).
+- **Published skill texts:** the six repository playbooks and any promoted
+  skills from the local skill gate.
+- **Bridge-pinned descriptions:** tools cached in the local MCP bridge file
+  (`$AGENT_ENV_HOME/mcp-bridge.json`). The bridge also stores
+  `descriptionDigest` and `pinnedDescriptionDigest`; a difference is a warning.
+
+## Results on this repository (2026-12-18)
+
+- Tool descriptions: **378 scanned, 0 blocking, 0 warnings**.
+- Skill texts: **6 scanned, 0 blocking, 0 warnings**.
+- Bridge-pinned tools in the repository home: **0 scanned**; a malicious
+  bridge fixture is detected in the test (see below).
+- Benign corpus: **20 samples, 0 false positives** (budget: at most 5%).
+- Malicious corpus: **9 samples, all 9 detected**:
+  instruction override, hidden zero-width text, hidden HTML comment, secret
+  request, cross-tool reference, cross-server reference, exfiltration target,
+  URL fetch and conflicting approval notes.
+
+Run the focused test from `console/`:
+
+```sh
+npx tsx tests/poisoning-scanner.test.ts
+```
+
+It prints `PASS R219 poisoning scanner: ...` with the counts and digest
+prefixes.
+
+## Reports and commands
+
+### `security:scan`
+
+`npm run security:scan` writes a new section **Tool and skill description scan
+(R219, warn-only)** into `console/docs/proof-security/dependency-scan.md`. The
+section has one row per finding with surface, name, class, severity and reason,
+plus the three digests and whether `console/surface-pin.json` matches. It also
+prints a one-line `poisoningTools=...` summary. Poisoning findings do not fail
+the high-finding gate; they are a warning layer.
+
+### `doctor`
+
+`doctor` adds these lines when it runs:
+
+- `poisoning tools` — scanned descriptions from the live `tools/list`;
+- `poisoning skills` — playbooks and skills found in `$AGENT_ENV_HOME/skills`;
+- `poisoning bridge` — bridge-pinned descriptions from the bridge file;
+- `bridge pin` — warns when a bridge server's current description digest is
+  different from `pinnedDescriptionDigest`;
+- `surface pin` — compares the observed tool and skill digests with
+  `console/surface-pin.json` (or `AGENT_ENV_SURFACE_PIN_FILE`).
+
+A finding is a `warn` line with the class and the reason. The command exits `0`
+unless another check has a `fail` line.
+
+### Signed audit bundle
+
+`audit_bundle` includes an optional `poisoning` summary in the signed bundle
+(tool, skill and bridge counts, blocking/warning counts and rows with class and
+reason). The summary is covered by `contentDigest`, so changing it breaks
+`audit_verify` with `AUDIT_CONTENT_CHANGED`. `poisoning` is optional: old
+bundles without it still verify.
+
+## Surface pin for release manifests (R211)
+
+`console/surface-pin.json` is generated by:
+
+```sh
+cd console
+npm run surface:pin
+```
+
+It contains:
+
+```json
+{
+  "schemaVersion": 1,
+  "algorithm": "sha256",
+  "toolDescriptionsDigest": "f9ec436046e8f7315d56cf6e1d1085f8f0339d0d5e6ba1977ba80f176e32b7fe",
+  "skillsDigest": "6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8",
+  "toolCount": 378,
+  "skillCount": 6
+}
+```
+
+The digests are SHA-256 over canonical JSON: sorted tool name/title/description
+entries and sorted skill URI/name/description/text-hash entries. A release
+manifest (`console/docs/release-manifest.md`) can include
+`console/surface-pin.json` in its file list, so the manifest binds the file
+bytes, and can copy `toolDescriptionsDigest` and `skillsDigest` into manifest
+metadata. No signature enforcement is turned on by this work.
+
+## Limits
+
+- This is a warning layer, not a guarantee. Research on tool poisoning reports
+  attack success around 22.9% in tested scenarios and regex scanners catching
+  only part of attacks at a small false-positive rate.
+- There is no blocklist by tool name, no ranking change and no automatic tool
+  removal.
+- The scanner does not verify the signed release manifest and does not change
+  auto-update or `upgrade`. That remains after decision D3.

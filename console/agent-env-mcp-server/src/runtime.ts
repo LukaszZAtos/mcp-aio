@@ -65,6 +65,7 @@ import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { attachSkillsExtension } from './lib/skills-extension.js'
+import { bridgeToolInputs, collectPublishedSkillTexts, scanSurface } from './lib/surface-scan.js'
 import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore, collectAgentActivity } from './store/agent-control.js'
@@ -2735,6 +2736,8 @@ export function buildMcpServerInstance(
   registeredTools: string[]
   /** R5 part 2: the SHA-256 digest computed for this registration set (R138 reuses it for signed discovery). */
   toolsDigest?: string
+  /** R219: the registered tool definitions, for the poisoning scanner and surface pin. */
+  toolDefinitions?: ToolDefinitionForDigest[]
   /** R14: materialize the deferred lazy tool set; returns the exposed tool count. */
   ensureTools?: () => number
 } {
@@ -3396,6 +3399,12 @@ export function buildMcpServerInstance(
     consents: stores.consents,
     snapshots: stores.snapshots,
     context,
+    surfaceScan: async () =>
+      scanSurface({
+        tools: toolDefinitionRegistry,
+        skills: await collectPublishedSkillTexts({ skills: stores.skills, skillGate: stores.skillGate }),
+        bridgeTools: bridgeToolInputs(await stores.bridge.list()),
+      }),
   })
   registerHandoverTools(server, stores.handovers, stores.traces, context, stores.resume)
   registerTokenTools(server, stores.tokens, stores.config)
@@ -4103,6 +4112,7 @@ export function buildMcpServerInstance(
     registeredToolsCount: deferredCount,
     registeredTools: exposedCatalogRegistry.map((entry) => entry.name),
     ...(computedToolsDigest ? { toolsDigest: computedToolsDigest } : {}),
+    toolDefinitions: toolDefinitionRegistry,
     ...(ensureTools ? { ensureTools } : {}),
   }
 }

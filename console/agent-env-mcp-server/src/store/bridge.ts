@@ -13,6 +13,7 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactMessage, redactText } from '../lib/redact.js'
+import { computeToolDescriptionsDigest } from '../lib/surface-pin.js'
 import type { SecretStore } from './secrets.js'
 
 export type BridgeTransportKind = 'streamable-http' | 'sse' | 'stdio'
@@ -53,6 +54,10 @@ export interface BridgedServerRecord {
   pinnedFingerprint: string | null
   pinnedAt: string | null
   pinnedToolHashes: Record<string, string>
+  /** R219: SHA-256 of the current bridged tool descriptions. */
+  descriptionDigest?: string | null
+  /** R219: SHA-256 of the descriptions at the last pin; a difference is a warning. */
+  pinnedDescriptionDigest?: string | null
   driftEvents: BridgeToolDriftEvent[]
   lastSyncAt: string | null
   lastError: string | null
@@ -294,6 +299,16 @@ export class McpBridgeService {
         : pinnedFingerprint
           ? 'pinned'
           : 'unpinned'
+    const descriptionDigest =
+      typeof raw.descriptionDigest === 'string'
+        ? raw.descriptionDigest
+        : computeToolDescriptionsDigest(tools.map((tool) => ({ name: tool.name, description: tool.description })))
+    const pinnedDescriptionDigest =
+      typeof raw.pinnedDescriptionDigest === 'string'
+        ? raw.pinnedDescriptionDigest
+        : pinnedFingerprint
+          ? descriptionDigest
+          : null
     return {
       ...raw,
       exposeNativeTools: Boolean(raw.exposeNativeTools),
@@ -303,6 +318,8 @@ export class McpBridgeService {
       pinnedFingerprint,
       pinnedAt: raw.pinnedAt ?? null,
       pinnedToolHashes,
+      descriptionDigest,
+      pinnedDescriptionDigest,
       driftEvents: Array.isArray(raw.driftEvents) ? raw.driftEvents : [],
     }
   }
@@ -405,6 +422,8 @@ export class McpBridgeService {
         pinnedFingerprint: null,
         pinnedAt: null,
         pinnedToolHashes: {},
+        descriptionDigest: computeToolDescriptionsDigest([]),
+        pinnedDescriptionDigest: null,
         driftEvents: [],
         lastSyncAt: null,
         lastError: null,
@@ -552,6 +571,9 @@ export class McpBridgeService {
           nextHashes[t.name] = t.schemaHash ?? computeToolSchemaHash(t)
         }
         const nextFingerprint = computeServerToolsFingerprint(nextHashes)
+        const nextDescriptionDigest = computeToolDescriptionsDigest(
+          tools.map((tool) => ({ name: tool.name, description: tool.description })),
+        )
 
         if (!target.pinnedFingerprint) {
           // First clean sync: establish cryptographic baseline pin automatically
@@ -559,11 +581,15 @@ export class McpBridgeService {
           target.pinnedFingerprint = nextFingerprint
           target.pinnedAt = now
           target.pinStatus = 'pinned'
+          target.descriptionDigest = nextDescriptionDigest
+          target.pinnedDescriptionDigest = nextDescriptionDigest
           target.driftEvents = []
         } else if (target.pinnedFingerprint === nextFingerprint) {
           target.pinStatus = 'pinned'
+          target.descriptionDigest = nextDescriptionDigest
           target.driftEvents = []
         } else {
+          target.descriptionDigest = nextDescriptionDigest
           // Schema or description changed vs pinned hashes -> quarantine against rug-pull / tool poisoning
           const driftEvents: BridgeToolDriftEvent[] = []
           for (const t of tools) {
@@ -638,6 +664,10 @@ export class McpBridgeService {
       }
       target.pinnedToolHashes = nextHashes
       target.pinnedFingerprint = computeServerToolsFingerprint(nextHashes)
+      target.descriptionDigest = computeToolDescriptionsDigest(
+        target.tools.map((tool) => ({ name: tool.name, description: tool.description })),
+      )
+      target.pinnedDescriptionDigest = target.descriptionDigest
       target.pinnedAt = now
       target.pinStatus = 'pinned'
       target.driftEvents = []

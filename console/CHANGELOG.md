@@ -28,6 +28,30 @@ ranking and version are unchanged. Report in
 `console/docs/proof/r218-code-mode-measure.md` and
 `console/docs/proof/r218-code-mode-measure.json`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites.
+### Tool and skill description poisoning scanner and surface pin (R219, G3 part 1)
+
+Added a general, warn-only scanner for tool descriptions, skill texts and
+bridge-pinned descriptions in `console/agent-env-mcp-server/src/lib/poisoning-scanner.ts`.
+It looks for behaviour classes, never for banned tool names: instruction
+override, hidden/zero-width text, cross-tool and cross-server references,
+exfiltration targets, literal URL fetches, secret requests and conflicting
+approval notes. Result on the repository corpus: 378 tool descriptions and 6
+skill texts (playbooks) with 0 blocking findings and 0 warnings; benign corpus
+20 samples with 0 false positives; malicious corpus 9 samples all detected.
+Added `console/agent-env-mcp-server/src/lib/surface-scan.ts` and
+`surface-pin.ts`, the `npm run surface:pin` script that writes
+`console/surface-pin.json` (`toolDescriptionsDigest`, `skillsDigest`) for the
+R211 release manifest, and `surfaceScan` integration in `audit_bundle` (optional
+signed `poisoning` summary), `doctor` (`poisoning tools`, `poisoning skills`,
+`poisoning bridge`, `bridge pin`, `surface pin`) and `security:scan` (new
+report section with class and reason rows). The MCP bridge now stores
+`descriptionDigest` and `pinnedDescriptionDigest` and warns when they differ;
+no schema pin enforcement changed. Added `console/tests/poisoning-scanner.test.ts`
+and documentation in `console/docs/poisoning-scanner.md`, linked from
+`operator-runbook.md`, `doctor.md` and `release-manifest.md`. No new MCP tool,
+no version or facts change (0.1.72, 378 tools in 52 groups, 88 suites, 7
+profiles), no signature enforcement (waits for D3). Proof in
+`console/docs/proof/r219-poisoning-scanner.md`.
 
 ### Production site deploy and live verification (R214)
 

@@ -47,6 +47,24 @@ export interface AuditCostSummary {
   byModel: Array<{ model: string; calls: number; usd: number; tokens: number }>
 }
 
+export interface AuditPoisoningFinding {
+  surface: string
+  name: string
+  class: string
+  severity: string
+  reason: string
+}
+
+export interface AuditPoisoningSummary {
+  warnOnly: true
+  tools: number
+  skills: number
+  bridgeTools: number
+  blocking: number
+  warnings: number
+  findings: AuditPoisoningFinding[]
+}
+
 export interface AuditSignatureStamp {
   keyId: string
   publicKeyFingerprint: string
@@ -91,6 +109,8 @@ export interface AuditBundle {
   outcomes: Array<Record<string, unknown>>
   consents: Array<Record<string, unknown>>
   receipts: Array<Record<string, unknown>>
+  /** R219: warn-only tool/skill/bridge description scan. */
+  poisoning?: AuditPoisoningSummary
   integrity: AuditBundleIntegrity
 }
 
@@ -109,6 +129,7 @@ export interface AuditBundleBody {
   outcomes: Array<Record<string, unknown>>
   consents: Array<Record<string, unknown>>
   receipts: Array<Record<string, unknown>>
+  poisoning?: AuditPoisoningSummary
   integrity: Omit<AuditBundleIntegrity, 'signature'>
 }
 
@@ -122,6 +143,7 @@ export interface AuditBundleSource {
   consents: Array<Record<string, unknown>>
   receipts: Array<Record<string, unknown>>
   files: AuditFileHash[]
+  poisoning?: AuditPoisoningSummary
 }
 
 export interface AuditVerificationChangedEvent {
@@ -146,6 +168,7 @@ export interface AuditVerification {
   keyId: string | null
   publicKeyFingerprint: string | null
   counts: AuditBundle['counts'] | null
+  poisoning: AuditPoisoningSummary | null
   events: number
   changedEvents: AuditVerificationChangedEvent[]
   computed: { contentDigest: string | null; eventRoot: string | null }
@@ -258,6 +281,7 @@ export function prepareAuditBundle(source: AuditBundleSource): {
   const eventDigests = eventDigestsOf(source.traces, source.outcomes, source.consents, source.receipts)
   const eventRoot = sha256Hex(canonicalJson(eventDigests))
   const costs = costsOf(source.receipts)
+  const poisoning = source.poisoning
   const contentDigest = sha256Hex(
     canonicalJson({
       files: source.files,
@@ -266,6 +290,7 @@ export function prepareAuditBundle(source: AuditBundleSource): {
       outcomes: source.outcomes,
       consents: source.consents,
       receipts: source.receipts,
+      ...(poisoning ? { poisoning } : {}),
     }),
   )
   const counts = {
@@ -290,6 +315,7 @@ export function prepareAuditBundle(source: AuditBundleSource): {
     outcomes: source.outcomes,
     consents: source.consents,
     receipts: source.receipts,
+    ...(poisoning ? { poisoning } : {}),
     integrity: {
       hashAlgorithm: 'SHA-256',
       eventDigests,
@@ -367,6 +393,7 @@ export function verifyAuditBundle(rawText: string, now = new Date().toISOString(
     keyId: null,
     publicKeyFingerprint: null,
     counts: null,
+    poisoning: null,
     events: 0,
     changedEvents: [],
     computed: { contentDigest: null, eventRoot: null },
@@ -394,6 +421,7 @@ export function verifyAuditBundle(rawText: string, now = new Date().toISOString(
   const formatVersion = typeof parsed.formatVersion === 'number' ? parsed.formatVersion : null
   const integrity = isRecord(parsed.integrity) ? parsed.integrity : null
   const signed = integrity && isRecord(integrity.signature) ? integrity.signature : null
+  const poisoning = isRecord(parsed.poisoning) ? (parsed.poisoning as unknown as AuditPoisoningSummary) : null
   const withHeader: AuditVerification = {
     ...base,
     bundleId: typeof parsed.id === 'string' ? parsed.id : null,
@@ -403,6 +431,7 @@ export function verifyAuditBundle(rawText: string, now = new Date().toISOString(
     publicKeyFingerprint:
       signed && typeof signed.publicKeyFingerprint === 'string' ? signed.publicKeyFingerprint : null,
     counts: isRecord(parsed.counts) ? (parsed.counts as AuditBundle['counts']) : null,
+    poisoning,
   }
   if (format !== AUDIT_BUNDLE_FORMAT) {
     return {
@@ -475,7 +504,7 @@ export function verifyAuditBundle(rawText: string, now = new Date().toISOString(
   })()
   const files = Array.isArray(parsed.files) ? parsed.files.filter(isRecord) : []
   const computedContentDigest = sha256Hex(
-    canonicalJson({ files, costs, traces, outcomes, consents, receipts }),
+    canonicalJson({ files, costs, traces, outcomes, consents, receipts, ...(poisoning ? { poisoning } : {}) }),
   )
   const computedEventRoot = sha256Hex(canonicalJson(computedDigests))
   const recordedContentDigest = typeof integrity.contentDigest === 'string' ? integrity.contentDigest : null
