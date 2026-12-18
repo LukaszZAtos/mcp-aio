@@ -49,4 +49,32 @@ export const HOSTS_D: HostConfig[] = [
       },
     ],
   },
+  {
+    id: 'kiro',
+    label: 'Kiro',
+    doc: 'kiro.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+      {
+        id: 'cli',
+        code: [
+          'kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global',
+        ].join('\n'),
+      },
+    ],
+  },
 ]

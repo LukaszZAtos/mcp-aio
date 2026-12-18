@@ -5,6 +5,41 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Isolate artifacts per token on REST `/api/artifacts*` (R182, L1 round 20)
+
+`GET /api/artifacts`, `GET /api/artifacts/:id` and `POST /api/artifacts/:id/grep`
+now pass the caller identity to the artifact store (`artifactAccessFor(req)`):
+an admin/operator sees all artifacts, a token with `traces:read` sees only its
+own. Another token's list entry is absent and its `:id` or `grep` request
+returns 404 without contents; `DELETE /api/artifacts/:id` still requires
+`admin`. `ArtifactSpillStore.stats(access?)` filters before summing, so the
+REST `stats` (and `artifact_list` and the `agentenv://artifacts` board) count
+only visible artifacts; callers without `access` keep the global operator
+view. Owner and admin response shapes are unchanged. Tests extend
+`console/tests/large-results.test.ts` section 4b (two `traces:read` tokens,
+list, GET and grep isolation, owner/admin reads, agent DELETE 403); docs updated
+in `console/docs/large-results.md`, `console/docs/operator-runbook.md` section 52
+and L1 marked closed in `console/docs/research/round20-2026-12.md`; proof in
+`console/docs/proof/r182-artifacts-isolation.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
+
+### Research round 20 gap review (R179, L1–L8)
+
+Added `console/docs/research/round20-2026-12.md` with the gap review after
+R173–R178 (R176 and R178 included, not duplicated): 8 gaps (1 × P1,
+3 × P2, 4 × P3) with code evidence, impact, concrete fixes, risks and
+acceptance criteria. P1 is `/api/artifacts` REST access bypassing per-token
+artifact isolation from R173; P2 gaps cover ChatGPT MCP Events webhook draft
+compatibility, missing OAuth Client Credentials signing-alg metadata and
+extension advertisement, and webhook HMAC keys in `state export` without
+`--with-secrets`; P3 gaps cover the missing known Kiro CLI #12852
+`tools/list_changed` note in the new `kiro.md`, REST Events metadata
+visibility per token, 40-bit `taskId` entropy, and stale gateway tool counts
+in current docs.
+This is a docs-only research round: no product code, tests or website changes,
+no new dependency, version stays 0.1.72 with 378 tools in 52 groups and 88
+suites. Round scope and sources are in the report, access date 2026-12-18.
+
 ### Prune expired task records on startup (R177, L7)
 
 `TaskJobStore` now removes terminal task files that are past their TTL and
@@ -20,6 +55,34 @@ active and retained task files remain to be exported. Tests extend
 `console/docs/operator-runbook.md` section 33 and `console/docs/state.md`;
 proof in `console/docs/proof/r177-task-jobs-prune.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
+
+### Kiro as a supported host: installer, doctor, docs and site (R178)
+
+Kiro (AWS IDE and CLI, the successor to Amazon Q Developer CLI) is now a
+first-class host. `SETUP_HOSTS` and `CONFIG_HOSTS` include `kiro` (aliases
+`kiro-cli`, `kiro-ide`) in both `console/agent-env-mcp-server/src/` and
+`agent-env-mcp-server/src/`. `hostconfig.ts` and `config-snippets.ts` render
+the `mcpServers` JSON for `~/.kiro/settings/mcp.json` (user) and
+`.kiro/settings/mcp.json` (workspace; workspace wins on the same name): a
+remote entry is `{ url, headers }`, OAuth writes `url` only and the token
+variant writes `Authorization: "Bearer ${AENV_TOKEN}"` (or the `--token-env`
+variable). `setup --host kiro` merges JSON without touching other servers or
+top-level keys, makes a 0600 backup with `--apply`, rejects secret arguments,
+and detects Kiro from either config path or the settings directory or from
+`kiro-cli` in `PATH`; `doctor --host kiro` reports the entry, URL and auth kind
+without header values. `--auth client-credentials` is accepted for Kiro CLI
+3.10.1+ and explains the CLI step in `notes` (client id is the only field
+written; the secret is entered in `/mcp`, never in `mcp.json`). New guide
+`console/docs/hosts/kiro.md`; host lists updated in `README.md`,
+`agent-env-mcp-server/README.md`, `console/README.md`, `console/docs/doctor.md`,
+`console/docs/self-setup.md`, `console/docs/hosts/README.md`. The product page
+adds Kiro to the connect-host tabs and the start section in all six languages
+(`src/connect-hosts-d.ts`, `src/start-data.ts`, `src/i18n/copy/lazy-*.ts`),
+with host counts updated; tests extend `console/tests/site-start-data.test.ts`,
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` and
+`agent-env-mcp-server/scripts/verify-install.mjs`. Proof in
+`console/docs/proof/r178-kiro-host.md`. Version stays 0.1.72, 378 tools in 52
+groups, 88 suites, no new dependency.
 
 ### Broadcast tools/list_changed and bridge catalog triggers (R175, L2 and L3)
 
@@ -42,6 +105,39 @@ requests); docs updated in `console/docs/operator-runbook.md` and
 `console/docs/client-compatibility.md`; proof in
 `console/docs/proof/r175-list-changed-all-tokens.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
+
+### Fixed prompt capabilities, protocol proof and authenticated OAuth revocation (R176, L5/L6 round 19)
+
+The prompt list is fixed (five built-in prompts), so `prompts.listChanged` is no
+longer advertised: `console/agent-env-mcp-server/src/runtime.ts` removes
+`listChanged` from the advertised capabilities (keeping `prompts: {}` because
+MCP clients skip `prompts/list` when the `prompts` capability is absent) on
+both the modern `server/discover` and the legacy `initialize` era.
+`subscriptions/listen` no longer acknowledges `promptsListChanged: true`, and
+no `notifications/prompts/list_changed` is sent. The protocol proof was
+regenerated by `console/scripts/protocol-proof.mts`: `console/docs/proof-protocol/discover.json`
+and `console/docs/proof-protocol/README.md` show `prompts: {}` (no
+`listChanged`) and no `completions`, matching the live server for 378 tools in
+52 groups. `console/tests/capability-gaps.test.ts` checks the ack, both eras'
+capabilities and the fixed prompt list.
+
+`POST /oauth/revoke` in `console/src/server/oauth.ts` now rate-limits first
+(`RATE_WINDOWS.revoke`, 60 requests per 5 minutes, 429 with `Retry-After`),
+requires `authenticateClientCredentials` for confidential clients
+(`client_secret_basic`, `client_secret_post`, `private_key_jwt`; missing or
+wrong credentials or another client's assertion give 401 `invalid_client`),
+and keeps the public `none` client on `client_id` alone. Access tokens issued
+by OAuth are bound to their client in `accessTokenOwners` (`clientId` and
+`expiresAt` in `oauth-state.json`), so an access token without a refresh family
+is revoked only when `ownerClientId === clientId`; an unbound or foreign token
+returns 200 without effect. Refresh families keep the existing `record.clientId`
+check, unknown tokens still return 200, and console revocation
+(`DELETE /api/tokens/:id`, `revokeByAccessTokenId`) is unchanged. Tests extend
+`console/tests/oauth-discovery.test.ts`; docs updated in
+`console/docs/operator-runbook.md` (RFC 7009 and list-change sections) and
+`console/docs/client-compatibility.md`. Proof in
+`console/docs/proof/r176-prompts-capabilities-revoke.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
 
 ### Per-token isolation in the console explorer and task list (R173, L1 and L4)
 

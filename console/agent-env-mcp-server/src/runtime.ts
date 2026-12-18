@@ -3856,9 +3856,18 @@ export function buildMcpServerInstance(
   // templates carry completion callbacks. No prompt or resource exposes a
   // usable completion surface, so do not advertise the capability; the SDK
   // returns its capability error for a direct `completion/complete` call.
+  // R176 (L5): the prompt list is fixed (five built-in prompts), so the SDK's
+  // `prompts.listChanged` would promise a notification that never comes and
+  // would make `subscriptions/listen` acknowledge `promptsListChanged`. Drop
+  // only `listChanged`; keep `prompts: {}` because MCP clients (including the
+  // SDK) skip `prompts/list` when the `prompts` capability is absent entirely.
   const advertisedCapabilities = server.server.getCapabilities() as Record<string, unknown>
   if (advertisedCapabilities && typeof advertisedCapabilities === 'object') {
     delete advertisedCapabilities.completions
+    const promptsCapability = advertisedCapabilities.prompts
+    if (promptsCapability && typeof promptsCapability === 'object') {
+      delete (promptsCapability as Record<string, unknown>).listChanged
+    }
   }
 
   let ensureTools: (() => number) | undefined

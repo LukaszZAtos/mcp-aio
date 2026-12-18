@@ -12,7 +12,7 @@ export type StartBlock = {
 }
 
 export type StartHost = {
-  id: 'claude-code' | 'cursor-vscode' | 'codex' | 'hermes-agent'
+  id: 'claude-code' | 'cursor-vscode' | 'codex' | 'hermes-agent' | 'kiro'
   label: string
   blocks: StartBlock[]
 }
@@ -176,6 +176,37 @@ export const START_HOSTS: StartHost[] = [
           'hermes mcp test mcp-aio',
           'hermes mcp list',
           'hermes mcp configure mcp-aio',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'kiro',
+    label: 'Kiro',
+    blocks: [
+      {
+        id: 'kiro-config',
+        file: '~/.kiro/settings/mcp.json',
+        doc: 'kiro.md',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          `      "url": "${START_ENDPOINT}",`,
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+      {
+        id: 'kiro-cli',
+        file: 'kiro-cli mcp add',
+        doc: 'kiro.md',
+        code: [
+          `kiro-cli mcp add --name mcp-aio --url ${START_ENDPOINT} --scope global`,
         ].join('\n'),
       },
     ],

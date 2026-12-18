@@ -42,7 +42,7 @@ docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor 
 `npx agent-env-mcp-server ...` works only after the npm release is published
 (the package is not on npm yet); until then use `node dist/index.js` from
 `agent-env-mcp-server/` or `node console/bin/entrypoint.mjs` from the console.
-`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector|claude-desktop|zed|continue|hermes`,
+`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector|claude-desktop|zed|continue|hermes|kiro`,
 `--scope project|user`, `--profile gateway` (default; other profiles only when
 passed explicitly), `--url <https://...>`, `--config <path>`, `--print`,
 `--json`, `--dry-run` (default) and `--apply`/`--write`. It recognizes both
@@ -68,6 +68,17 @@ mcp-aio`) in `notes`. Hermes OAuth over SSH works by pasting the redirect URL;
 Hermes rejects URL-mode elicitation. See [hermes.md](hermes.md),
 [claude-desktop.md](claude-desktop.md), [zed.md](zed.md) and
 [continue.md](continue.md).
+
+New in R178: `kiro` (Kiro IDE and CLI; aliases `kiro-cli`, `kiro-ide`) merges
+`mcpServers` JSON in `~/.kiro/settings/mcp.json` (user) or
+`.kiro/settings/mcp.json` (workspace; workspace wins on the same name) and is
+detected from the config path or directory or the `kiro-cli` command in `PATH`.
+The remote entry is `{ "url", "headers" }`: OAuth writes only `url`; the token
+variant writes `Authorization: "Bearer ${AENV_TOKEN}"` (or the `--token-env`
+variable) and the variable must be approved in Kiro's **Mcp Approved Env Vars**.
+`--auth client-credentials` is accepted for Kiro CLI 3.10.1+ and the CLI step
+(with the client secret entered in `/mcp`, never in `mcp.json`) appears in
+`notes`. Kiro hot-reloads `mcp.json` on save. See [kiro.md](kiro.md).
 
 OAuth is the default and unchanged. For a headless machine client, pass
 `--auth client-credentials --oauth-client-id <id> --oauth-scopes "mcp:call"`
@@ -101,6 +112,7 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Zed | [zed.md](zed.md) | Zed `settings.json` (`context_servers`; `~/.config/zed/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config zed` |
 | Continue | [continue.md](continue.md) | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config continue` |
 | Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `auth: oauth` (default); explicit token variant uses `headers.Authorization: "Bearer ${AENV_TOKEN}"`; `setup` merges YAML, `--config` for profiles. | `config hermes` (`--auth token` for the explicit token variant) |
+| Kiro | [kiro.md](kiro.md) | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` (`mcpServers`) | Remote entry `{ url, headers }`; OAuth first (browser sign-in), token variant uses `Authorization: "Bearer ${AENV_TOKEN}"` with the variable approved in Kiro; `setup` merges JSON, `--auth client-credentials` for Kiro CLI 3.10.1+ (secret entered in `/mcp`). | `config kiro` |
 
 ### Local stdio config generator
 
@@ -121,8 +133,9 @@ snippet is named `mcp-aio`, runs `node` on the built entry point
 `agent-env-mcp-server/dist/index.js`, and sets `AGENT_ENV_HOME` and
 `AGENT_ENV_WORKSPACE_DIR` to the resolved paths. `config hermes` prints a YAML
 `mcp_servers` entry (`url` + `auth: oauth` by default; token header only with
-`--auth token` or `--token-env`). An unknown host prints the list of all
-thirteen available hosts.
+`--auth token` or `--token-env`). `config kiro` prints the `mcpServers` JSON
+entry (`url` only by default; `headers.Authorization` with `--token-env`).
+An unknown host prints the list of all fourteen available hosts.
 
 Run it from a built checkout with `node dist/index.js config <host> ...`, from
 the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
@@ -143,6 +156,7 @@ the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
 | Zed | `config zed` | Zed `settings.json` | `context_servers` |
 | Continue | `config continue` | `~/.continue/config.json` (`mcpServers`) | `mcpServers` |
 | Hermes Agent | `config hermes` (`--oauth --auth token` for token) | `~/.hermes/config.yaml` | `mcp_servers` (YAML, default `auth: oauth`) |
+| Kiro | `config kiro` | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` (remote `url`, fallback `headers`) |
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 
@@ -381,3 +395,4 @@ The syntax of each host was checked against its documentation on 2026-12-15:
 - Windsurf: <https://docs.windsurf.com/plugins/cascade/mcp>
 - VS Code: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> and <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>
 - Gemini CLI: <https://geminicli.com/docs/reference/configuration>
+- Kiro: <https://kiro.dev/docs/mcp/configuration/>, <https://kiro.dev/docs/configuration/> and <https://kiro.dev/docs/cli/mcp> (checked 2026-12-18)

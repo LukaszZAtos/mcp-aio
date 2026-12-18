@@ -822,11 +822,11 @@ export const lazyPl: LazyCopy = {
     head: {
       eyebrow: 'Hosty · Docker',
       title: 'Połącz w minutę',
-      sub: `Siedem hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
+      sub: `Osiem hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
     },
     hosts: {
       title: 'Wybierz swój host',
-      introPrefix: 'Siedem gotowych konfiguracji skopiowanych z',
+      introPrefix: 'Osiem gotowych konfiguracji skopiowanych z',
       introSuffix: '. Wyeksportuj AENV_TOKEN z zakresem mcp:call; zmienna zostaje w środowisku, nigdy w pliku.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Punkt końcowy',
@@ -862,6 +862,10 @@ export const lazyPl: LazyCopy = {
         'hermes-agent': {
           note: 'Używa mcp_servers w ~/.hermes/config.yaml z domyślnym transportem Streamable HTTP. Umieść AENV_TOKEN w ~/.hermes/.env; Hermes rozwija ${AENV_TOKEN} i ${env:AENV_TOKEN}. CLI pyta o uwierzytelnianie; --auth header zapisuje token jako MCP_<NAME>_API_KEY.',
           options: { config: 'Konfiguracja · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
+        },
+        'kiro': {
+          note: 'Używa mcpServers w ~/.kiro/settings/mcp.json (user) albo .kiro/settings/mcp.json (workspace; workspace wygrywa). Kiro sam obsługuje OAuth w przeglądarce; trzymaj AENV_TOKEN w środowisku, zatwierdź go w Mcp Approved Env Vars w Kiro i nigdy nie wpisuj tokenu do pliku.',
+          options: { config: 'Konfiguracja · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
       },
     },

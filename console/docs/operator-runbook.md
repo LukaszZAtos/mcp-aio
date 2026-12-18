@@ -3175,7 +3175,7 @@ Serwer OAuth 2.1 działa w konsoli (`console/src/server/oauth.ts`, trasy w `cons
 
 **Cykl życia tokenu: refresh i rewokacja (R131):** `grant_type=refresh_token` jest domyślnie **wyłączony** (`AGENT_ENV_OAUTH_REFRESH_ENABLED=0`), więc starsi klienci i dotychczasowe testy widzą te same metadane (`grant_types_supported: ["authorization_code"]`). Po ustawieniu `AGENT_ENV_OAUTH_REFRESH_ENABLED=1` wymiana kodu zwraca dodatkowo `refresh_token` (`rt_...`), a metadane ogłaszają `refresh_token`. Refresh działa wyłącznie z tym samym `client_id`, `resource` i zakresem mieszczącym się w pierwotnych zakresach (żądanie może go tylko zawęzić); niezgodność `client_id` daje generyczne 400 `invalid_grant`, zły `resource` 400 `invalid_target`, szerszy `scope` 400 `invalid_scope`. Każda wymiana rotuje refresh token: stary wpis dostaje `usedAt`, nowy trafia do tej samej rodziny; ponowne użycie starego tokenu unieważnia całą rodzinę (wszystkie refresh tokeny i powiązane tokeny w `TokenStore`) i zwraca generyczne 400 `invalid_grant`. W `oauth-state.json` są wyłącznie klucze `sha256(refresh_token)` i metadane (`familyId`, `clientId`, `resource`, `scopes`, `operator`, `accessTokenId`, `expiresAt`, `usedAt`, `revokedAt`), bez surowych refresh tokenów; kategoria `refreshTokens` ma TTL `AGENT_ENV_OAUTH_REFRESH_TOKEN_TTL_SECONDS` (domyślnie 30 dni) i limit 2000 wpisów. Refresh używa tej samej blokady plikowej `withLock` co ID-JAG/DPoP, więc dwie repliki na jednym katalogu `AGENT_ENV_HOME` widzą jedną rodzinę i przy równoległej wymianie tylko jedna kończy się 200, a druga wyzwala unieważnienie rodziny.
 
-**RFC 7009 `POST /oauth/revoke`:** przyjmuje form-urlencoded `client_id` i `token`; brak pola daje 400 `invalid_request`, a nieznany token, nieznany klient lub token innego klienta zawsze 200 (no-op dla obcego klienta) z `Cache-Control: no-store`. Rewokacja refresh tokenu unieważnia jego rodzinę i powiązane tokeny; rewokacja access tokenu unieważnia ten token i powiązaną rodzinę refresh. `DELETE /api/tokens/:id`, rotacja/unieważnienie tokenu agenta oraz wylogowanie w konsoli (`/api/auth/logout`, także sesja z tokenem OAuth) unieważniają powiązane refresh tokeny. Błędy i audyt nie zawierają surowych tokenów. Test `console/tests/oauth-discovery.test.ts` sprawdza TTL, refresh happy path i rotację, replay całej rodziny, wiązanie `client_id`/`resource`/zakresu, dwie repliki (sekwencyjnie i wyścig), `/oauth/revoke`, unieważnienie w `TokenStore`, wylogowanie oraz brak wycieku tokenów.
+**RFC 7009 `POST /oauth/revoke`:** przyjmuje form-urlencoded `client_id` i `token`; brak pola daje 400 `invalid_request`, a nieznany token lub nieznany klient zawsze 200 z `Cache-Control: no-store` (bez wycieku). Klient poufny (`client_secret_basic`, `client_secret_post`, `private_key_jwt`) musi przejść uwierzytelnienie jak na `/token` (R176); brak sekretu/asercji lub cudzy klient daje 401 `invalid_client`, a klient publiczny `none` nadal używa samego `client_id`. Endpoint ma limit `RATE_WINDOWS.revoke` (60 żądań na 5 minut na klucz klienta; po wyczerpaniu 429 `rate_limited` z `Retry-After`). Token dostępu wydany przez OAuth ma zapis właściciela (`accessTokenOwners`: `clientId` i `expiresAt` w `oauth-state.json`, bez surowego tokenu); rewokacja access tokenu działa tylko dla klienta, który go dostał (`ownerClientId === clientId`), a token bez powiązania jest traktowany jak cudzy (200 bez efektu). Dla tokenów z rodziną refresh zostaje wiązanie `clientId` w rodzinie. Rewokacja refresh tokenu unieważnia jego rodzinę i powiązane tokeny; rewokacja własnego access tokenu unieważnia ten token i powiązaną rodzinę refresh. `DELETE /api/tokens/:id`, rotacja/unieważnienie tokenu agenta oraz wylogowanie w konsoli (`/api/auth/logout`, także sesja z tokenem OAuth) unieważniają powiązane refresh tokeny. Błędy i audyt nie zawierają surowych tokenów. Test `console/tests/oauth-discovery.test.ts` sprawdza TTL, refresh happy path i rotację, replay całej rodziny, wiązanie `client_id`/`resource`/zakresu, dwie repliki (sekwencyjnie i wyścig), uwierzytelnienie i właściciela na `/oauth/revoke`, limit 429, unieważnienie w `TokenStore`, wylogowanie oraz brak wycieku tokenów.
 
 | Zmienna cyklu życia | Domyślnie | Znaczenie |
 | --- | --- | --- |
@@ -3859,7 +3859,8 @@ zmian `nightly` i strony.
   dostaje. Legacy: `sendToolListChanged()` na aktywnych sesjach. Błędy walidacji
   i nieznane id w REST nic nie wysyłają; `memory_set`, odczyty i
   `resources/read` nadal nic nie wysyłają.
-  `promptsListChanged: true` jest potwierdzane w ack, ale lista promptów jest
+  `prompts: {}` jest reklamowane bez `listChanged` (R176), więc filtr
+  `promptsListChanged: true` nie jest potwierdzany w ack; lista promptów jest
   stała (5 wbudowanych promptów), więc serwer nie wysyła pustych
   `notifications/prompts/list_changed`; szablony Prompt Studio czyta się przez
   `prompt_list`/`prompt_get` i natywny prompt `template` (`slug`,
@@ -3909,3 +3910,21 @@ wszystkie. `resources/read` na `/mcp`, ranking narzędzi i
 `enforcePolicyGates: false` eksploratora bez zmian. Testy w
 `console/tests/large-results.test.ts` i `console/tests/self-improvement.test.ts`
 (sekcja P5/R168). Proof: `console/docs/proof/r173-console-ownership.md`.
+
+## 52. Izolacja artefaktów na REST `/api/artifacts*` (R182, L1 rundy 20)
+
+Endpointy `GET /api/artifacts`, `GET /api/artifacts/:id` i
+`POST /api/artifacts/:id/grep` liczą dostęp jak R173: `artifactAccessFor(req)`
+zwraca `operator: true` dla `role: admin` (widzi wszystkie artefakty) albo
+`ownerId` z `caller.tokenId` (z fallbackiem `tok_<hash>` dla tokenu bez id).
+`list`, `readLines` i `grep` dostają ten sam obiekt `access`, więc token widzi
+tylko własne artefakty, a cudzy identyfikator daje 404 (nie 403 i bez treści).
+`ArtifactSpillStore.stats(access?)` filtruje zbiór przed sumami, więc `stats`
+w `GET /api/artifacts`, w narzędziu `artifact_list` i na planszy
+`agentenv://artifacts` liczy tylko widoczne artefakty; wywołania bez `access`
+(operator/kontekst globalny) działają jak dotąd. `DELETE /api/artifacts/:id`
+nadal wymaga `admin`. Kształt odpowiedzi dla właściciela i admina bez zmian;
+`GET /api/mcp/resources` i `/api/tasks` z R173 bez zmian. Testy w
+`console/tests/large-results.test.ts` (sekcja 4b: tokeny `traces:read` A i B,
+listy, `GET`/`grep` cudzego 404, właściciel 200, admin widzi oba, `DELETE`
+agenta 403). Proof: `console/docs/proof/r182-artifacts-isolation.md`.

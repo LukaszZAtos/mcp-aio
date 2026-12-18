@@ -122,8 +122,18 @@ mcp_servers:
       Authorization: "Bearer ${AENV_TOKEN}"
 ```
 
-Pozostałe siedem hostów daje bez zmian lokalny snippet JSON. Przewodnik hosta:
+Pozostałe hosty dają bez zmian lokalny snippet JSON. Przewodnik hosta:
 [hosts/hermes.md](hosts/hermes.md); szczegóły generatora: [doctor.md](doctor.md).
+
+Kiro (IDE i CLI) jest hostem `kiro` w `SETUP_HOSTS` i `CONFIG_HOSTS` (aliasy
+`kiro-cli`, `kiro-ide`). `agent-env-mcp-server config kiro` drukuje JSON
+`mcpServers` do `~/.kiro/settings/mcp.json` (user) albo
+`.kiro/settings/mcp.json` (workspace, wygrywa przy tej samej nazwie): sam
+`url` dla OAuth albo `headers.Authorization: "Bearer ${AENV_TOKEN}"` z
+`--token-env`. `setup --host kiro` scala JSON bez ruszania innych serwerów,
+robi kopię 0600 przy `--apply` i wykrywa hosta po pliku albo `kiro-cli` w
+`PATH`; `doctor --host kiro` sprawdza wpis. Przewodnik:
+[hosts/kiro.md](hosts/kiro.md).
 
 ## Testy i bramki
 

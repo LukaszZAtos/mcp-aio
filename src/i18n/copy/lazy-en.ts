@@ -839,11 +839,11 @@ export const lazyEn = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Connect in a minute',
-      sub: 'Seven hosts, one remote endpoint and one bearer header. The gateway profile exposes 3 tools and costs 1,153 tokens; Docker gives the same server as one read-only container.',
+      sub: 'Eight hosts, one remote endpoint and one bearer header. The gateway profile exposes 3 tools and costs 1,153 tokens; Docker gives the same server as one read-only container.',
     },
     hosts: {
       title: 'Pick your host',
-      introPrefix: 'Seven ready configs copied from',
+      introPrefix: 'Eight ready configs copied from',
       introSuffix: '. Export AENV_TOKEN with the mcp:call scope; the variable stays in the environment, never in the file.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Endpoint',
@@ -879,6 +879,10 @@ export const lazyEn = {
         'hermes-agent': {
           note: 'Uses mcp_servers in ~/.hermes/config.yaml with the default Streamable HTTP transport. Put AENV_TOKEN in ~/.hermes/.env; Hermes expands ${AENV_TOKEN} and ${env:AENV_TOKEN}. The CLI asks about auth; --auth header stores the token as MCP_<NAME>_API_KEY.',
           options: { config: 'Config · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
+        },
+        'kiro': {
+          note: 'Uses mcpServers in ~/.kiro/settings/mcp.json (user) or .kiro/settings/mcp.json (workspace; workspace wins). Kiro handles browser OAuth by itself; keep AENV_TOKEN in the environment, approve it in the Kiro Mcp Approved Env Vars setting, and never put the token in the file.',
+          options: { config: 'Config · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
       },
     },

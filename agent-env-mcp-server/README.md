@@ -262,7 +262,8 @@ node dist/index.js doctor --host claude-code            # entry present + endpoi
 ```
 
 Supported hosts: `claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
-`gemini-cli`, `copilot-cli`, `goose`, `inspector`. A token value is never
+`gemini-cli`, `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`,
+`continue`, `hermes`, `kiro`. A token value is never
 accepted or written (`--token` is rejected; `--token-env <VAR>` writes only an
 environment reference). `npx agent-env-mcp-server ...` works only after the npm
 release is published; until then run `node dist/index.js ...` from this folder
@@ -272,7 +273,7 @@ Print the exact snippet for your host (from the installed folder, or
 `node dist/index.js ...` in a source checkout):
 
 ```sh
-./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, json, all
+./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, hermes, kiro, json, all
 node dist/index.js config cursor --oauth                # remote URL + OAuth
 ```
 

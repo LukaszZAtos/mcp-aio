@@ -16,6 +16,7 @@ export const CONFIG_HOSTS = [
   'zed',
   'continue',
   'hermes',
+  'kiro',
 ] as const
 
 export type ConfigHost = (typeof CONFIG_HOSTS)[number]
@@ -94,6 +95,16 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
       ? `    headers:\n      Authorization: "Bearer \${${hermesTokenVar}}"\n`
       : '    auth: oauth\n'
     return `# ${note}\nmcp_servers:\n  ${SERVER_NAME}:\n    url: "${url}"\n${authLines}`
+  }
+
+  if (normalized === 'kiro') {
+    const kiroHeader = tokenVar ? `Bearer \${${tokenVar}}` : undefined
+    const entry = {
+      url,
+      ...(kiroHeader ? { headers: { Authorization: kiroHeader } } : {}),
+      ...(options?.oauthClientId ? { oauth: { clientId: options.oauthClientId } } : {}),
+    }
+    return `${JSON.stringify({ _comment: note, mcpServers: { [SERVER_NAME]: entry } }, null, 2)}\n`
   }
 
   if (normalized === 'codex') {

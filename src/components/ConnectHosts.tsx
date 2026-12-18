@@ -10,7 +10,7 @@ import { HostTabs } from './HostTabs'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
-/* Left half of the connect block: six host tabs, exact configs and their docs. */
+/* Left half of the connect block: host tabs, exact configs and their docs. */
 export function ConnectHosts() {
   const { t } = useI18n()
   const lazy = useLazyCopy()

@@ -23,7 +23,7 @@
 
 **MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 378 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
 
-Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI and Hermes Agent. Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; its README documents All 88 tools with arguments, returns and errors.
+Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro. Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; its README documents All 88 tools with arguments, returns and errors.
 
 ## Why MCP-AIO
 
@@ -44,7 +44,7 @@ Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 
 Point any MCP host at that URL and sign in. The server sends the first-connection instructions in `initialize`, and the `next_step` hints in errors tell the agent what to do when a token, profile or scope is missing. A token needs the `mcp:call` scope and can be created in the console or with `POST /api/tokens`. Never commit tokens; keep them in `AENV_TOKEN`.
 
-Ready-to-copy configurations for Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI and Hermes Agent are in [console/docs/hosts/README.md](console/docs/hosts/README.md).
+Ready-to-copy configurations for Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro are in [console/docs/hosts/README.md](console/docs/hosts/README.md).
 
 ### 2. Or run the console locally
 
@@ -117,7 +117,7 @@ More detail for each area is in [console/docs](console/docs), with the full oper
 
 ```mermaid
 flowchart LR
-  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>378 tools · 52 groups"]
+  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes · Kiro"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>378 tools · 52 groups"]
   Console["Operator console<br/>6 languages · 8 themes"] --> Core
   Core --> Store["Workspace store<br/>memory · skills · traces · artifacts"]
   Core --> Exec["Sandbox · browser · Docker"]

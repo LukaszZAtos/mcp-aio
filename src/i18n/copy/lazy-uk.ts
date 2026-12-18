@@ -822,11 +822,11 @@ export const lazyUk: LazyCopy = {
     head: {
       eyebrow: 'Хости · Docker',
       title: 'Підключення за хвилину',
-      sub: `Сім хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструменти й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
+      sub: `Вісім хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструменти й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
     },
     hosts: {
       title: 'Виберіть свій хост',
-      introPrefix: 'Сім готових конфігурацій скопійовано з',
+      introPrefix: 'Вісім готових конфігурацій скопійовано з',
       introSuffix: '. Експортуйте AENV_TOKEN з областю mcp:call; змінна залишається в середовищі, ніколи у файлі.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Кінцева точка',
@@ -862,6 +862,10 @@ export const lazyUk: LazyCopy = {
         'hermes-agent': {
           note: 'Використовує mcp_servers у ~/.hermes/config.yaml із типовим транспортом Streamable HTTP. Покладіть AENV_TOKEN у ~/.hermes/.env; Hermes розгортає ${AENV_TOKEN} і ${env:AENV_TOKEN}. CLI запитує автентифікацію; --auth header зберігає токен як MCP_<NAME>_API_KEY.',
           options: { config: 'Конфігурація · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
+        },
+        'kiro': {
+          note: 'Використовує mcpServers у ~/.kiro/settings/mcp.json (користувач) або .kiro/settings/mcp.json (робочий простір; простір має пріоритет). Kiro сам керує OAuth у браузері; тримайте AENV_TOKEN у середовищі, підтвердьте його в Mcp Approved Env Vars у Kiro й ніколи не записуйте токен у файл.',
+          options: { config: 'Конфігурація · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
       },
     },

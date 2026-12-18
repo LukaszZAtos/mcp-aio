@@ -251,7 +251,7 @@ test('doctor against a live local /mcp server checks the token and tools/list wi
   }
 })
 
-test('config renders valid output for all thirteen hosts with matching name, paths and docs', async () => {
+test('config renders valid output for all fourteen hosts with matching name, paths and docs', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-'))
   const workspace = join(home, 'workspace')
   const hosts = [
@@ -268,6 +268,7 @@ test('config renders valid output for all thirteen hosts with matching name, pat
     'zed',
     'continue',
     'hermes',
+    'kiro',
   ]
   try {
     const docs = await readFile(join(repoRoot, 'console', 'docs', 'doctor.md'), 'utf8')
@@ -291,6 +292,12 @@ test('config renders valid output for all thirteen hosts with matching name, pat
         assert.match(result.stdout, /^    auth: oauth$/m, 'Hermes default writes auth: oauth')
         assert.match(result.stdout, /--profile coding/, 'hermes comment explains how to widen to coding')
         assert.match(result.stdout, /--profile full/, 'hermes comment explains how to widen to full')
+      } else if (host === 'kiro') {
+        const parsedKiro = JSON.parse(result.stdout)
+        assert.ok(parsedKiro.mcpServers && parsedKiro.mcpServers['mcp-aio'], 'Kiro uses mcpServers and mcp-aio')
+        assert.deepEqual(parsedKiro.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' }, 'Kiro default OAuth entry is url only')
+        assert.match(parsedKiro._comment, /--profile coding/, 'Kiro comment explains how to widen to coding')
+        assert.match(parsedKiro._comment, /--profile full/, 'Kiro comment explains how to widen to full')
       } else if (host === 'inspector') {
         assert.match(result.stdout, /@modelcontextprotocol\/inspector --cli --transport http --server-url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --method tools\/list/)
         assert.match(result.stdout, /--profile coding/)
@@ -356,7 +363,7 @@ test('config renders valid output for all thirteen hosts with matching name, pat
 test('config --oauth prints remote URL + OAuth for all nine setup hosts and token only as a reference', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-oauth-'))
   try {
-    const setupHosts = ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes']
+    const setupHosts = ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes', 'kiro']
     for (const host of setupHosts) {
       const result = run(['config', host, '--oauth'], cleanEnv(home))
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
@@ -577,8 +584,8 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
     assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
     const noHostPlan = JSON.parse(noHost.stdout)
     assert.equal(noHostPlan.host, null)
-    assert.equal(noHostPlan.candidates.length, 13)
-    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes']) {
+    assert.equal(noHostPlan.candidates.length, 14)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro']) {
       assert.ok(noHostPlan.candidates.some((item) => item.host === host), `candidate list includes ${host}`)
     }
     assert.ok(noHostPlan.candidates.some((item) => item.host === 'claude-code' && item.command.includes('claude mcp add --transport http')))
@@ -692,6 +699,121 @@ test('setup merges TOML and Goose YAML while keeping comments and other entries'
     const gooseAgain = run(['setup', '--host', 'goose', '--apply', '--scope', 'user', '--json'], env, project)
     assert.equal(JSON.parse(gooseAgain.stdout).action, 'unchanged')
     assert.equal((await readFile(goosePath, 'utf8')).match(/  mcp-aio:/g)?.length, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('setup --host kiro plans JSON without writes, merges mcpServers, keeps other servers and writes an env reference only', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-env-setup-kiro-'))
+  const home = join(root, 'home')
+  const project = join(root, 'project')
+  try {
+    await mkdir(join(home, '.kiro', 'settings'), { recursive: true })
+    await mkdir(join(project, '.kiro', 'settings'), { recursive: true })
+    const userPath = join(home, '.kiro', 'settings', 'mcp.json')
+    const projectPath = join(project, '.kiro', 'settings', 'mcp.json')
+    const original = JSON.stringify({ mcpServers: { other: { command: 'echo', args: ['keep-me'] } }, keepKey: true }, null, 2) + '\n'
+    await writeFile(userPath, original, 'utf8')
+    const env = cleanEnv(home, { HOME: home, PATH: '/usr/bin:/bin' })
+
+    // Dry-run user scope: plan only, no write, no backup, no token value.
+    const dry = run(['setup', '--host', 'kiro', '--scope', 'user', '--json'], env, project)
+    assert.equal(dry.status, 0, dry.stdout + dry.stderr)
+    const dryPlan = JSON.parse(dry.stdout)
+    assert.equal(dryPlan.method, 'json')
+    assert.equal(dryPlan.mode, 'dry-run')
+    assert.equal(dryPlan.wrote, false)
+    assert.equal(dryPlan.path, userPath, 'user scope targets ~/.kiro/settings/mcp.json')
+    const drySnippet = JSON.parse(dryPlan.snippet)
+    assert.deepEqual(drySnippet.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' }, 'OAuth entry has url only, no type or header')
+    assert.deepEqual(drySnippet.mcpServers.other, { command: 'echo', args: ['keep-me'] }, 'other servers are kept in the plan')
+    assert.equal(drySnippet.keepKey, true, 'other top-level keys are kept')
+    assert.ok(!/\$\{AENV_TOKEN\}|Authorization|aenv_[0-9a-f]{8}/i.test(dryPlan.snippet), 'OAuth plan writes no token reference or secret')
+    assert.equal(await readFile(userPath, 'utf8'), original, 'dry-run left the user config unchanged')
+    assert.ok(!existsSync(`${userPath}.bak`), 'dry-run created no backup')
+    assert.match(dryPlan.notes.join('\n'), /kiro-cli mcp add --name mcp-aio --url https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway --scope global/, 'notes print the CLI alternative')
+
+    // Token variant writes only the ${AENV_TOKEN} reference.
+    const tokenPlan = run(['setup', '--host', 'kiro', '--scope', 'project', '--token-env', 'AENV_TOKEN', '--json'], env, project)
+    assert.equal(tokenPlan.status, 0, tokenPlan.stdout + tokenPlan.stderr)
+    const tokenParsed = JSON.parse(tokenPlan.stdout)
+    assert.equal(tokenParsed.path, projectPath, 'project scope targets .kiro/settings/mcp.json')
+    const tokenEntry = JSON.parse(tokenParsed.snippet).mcpServers['mcp-aio']
+    assert.deepEqual(tokenEntry, { url: 'https://mcp.zielu.uk/mcp?profile=gateway', headers: { Authorization: 'Bearer ${AENV_TOKEN}' } })
+    assert.ok(!/aenv_[0-9a-f]{8}/i.test(tokenParsed.snippet), 'token variant has no literal token')
+    assert.ok(!existsSync(projectPath), 'dry-run did not create the project config')
+    assert.match(tokenParsed.notes.join('\n'), /Mcp Approved Env Vars/, 'notes explain Kiro env var approval')
+
+    // --apply merges the user config, keeps other servers and makes a 0600 backup.
+    const secret = run(['setup', '--host', 'kiro', '--token', 'aenv_deadbeef_0123456789abcdef', '--json'], env, project)
+    assert.equal(secret.status, 1)
+    assert.ok(!secret.stdout.includes('aenv_deadbeef_0123456789abcdef'), 'token argument is never echoed')
+    const applied = run(['setup', '--host', 'kiro', '--scope', 'user', '--apply', '--json'], env, project)
+    assert.equal(applied.status, 0, applied.stdout + applied.stderr)
+    const appliedPlan = JSON.parse(applied.stdout)
+    assert.equal(appliedPlan.wrote, true)
+    assert.equal(appliedPlan.backup, `${userPath}.bak`)
+    const merged = JSON.parse(await readFile(userPath, 'utf8'))
+    assert.deepEqual(merged.mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    assert.deepEqual(merged.mcpServers.other, { command: 'echo', args: ['keep-me'] }, 'other servers are untouched')
+    assert.equal(merged.keepKey, true)
+    assert.ok(!/aenv_[0-9a-f]{8}_[0-9a-f]{32}/i.test(await readFile(userPath, 'utf8')), 'Kiro config has no token value')
+    assert.equal((await stat(userPath)).mode & 0o777, 0o600, 'Kiro config mode is 0600')
+    assert.equal((await stat(`${userPath}.bak`)).mode & 0o777, 0o600, 'Kiro backup mode is 0600')
+    assert.equal(await readFile(`${userPath}.bak`, 'utf8'), original, 'Kiro backup is the previous file')
+    const again = run(['setup', '--host', 'kiro', '--scope', 'user', '--apply', '--json'], env, project)
+    assert.equal(JSON.parse(again.stdout).action, 'unchanged', 'second apply is unchanged')
+
+    // --auth client-credentials is accepted for Kiro CLI and explained in notes.
+    const cc = run(['setup', '--host', 'kiro', '--auth', 'client-credentials', '--oauth-client-id', 'kiro-client', '--json'], env, project)
+    assert.equal(cc.status, 0, cc.stdout + cc.stderr)
+    const ccPlan = JSON.parse(cc.stdout)
+    assert.deepEqual(JSON.parse(ccPlan.snippet).mcpServers['mcp-aio'], {
+      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      oauth: { clientId: 'kiro-client' },
+    }, 'client-credentials writes only the public client id, never a secret')
+    assert.match(ccPlan.notes.join('\n'), /Kiro CLI 3\.10\.1/, 'notes name the Kiro CLI version for client credentials')
+    assert.match(ccPlan.notes.join('\n'), /--oauth-mode client-credentials/, 'notes show the CLI client credentials command')
+    assert.ok(!/client_secret|clientSecret|aenv_[0-9a-f]{8}/i.test(ccPlan.snippet), 'no client secret in the Kiro snippet')
+
+    // doctor --host kiro reports the entry and the alias resolves.
+    const doctorPort = await freePort()
+    const doctor = run(['doctor', `http://127.0.0.1:${doctorPort}/mcp`, '--host', 'kiro-cli', '--json'], env, project)
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+    const doctorReport = JSON.parse(doctor.stdout)
+    const hostLine = doctorReport.lines.find((item) => item.label === 'host')
+    assert.ok(hostLine, 'doctor reports a host line')
+    assert.equal(hostLine.status, 'ok')
+    assert.match(hostLine.detail, /kiro: entry "mcp-aio" found in /)
+    assert.ok(hostLine.detail.includes(userPath))
+    assert.match(hostLine.detail, /profile=gateway/)
+    assert.match(hostLine.detail, /OAuth, no authorization header/)
+
+    // Detection from kiro-cli in PATH.
+    const bin = join(root, 'bin')
+    const empty = join(root, 'empty')
+    await mkdir(bin, { recursive: true })
+    await mkdir(empty, { recursive: true })
+    await writeFile(join(bin, 'kiro-cli'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const emptyHome = join(root, 'empty-home')
+    await mkdir(emptyHome, { recursive: true })
+    const detectRun = run(['setup', '--print', '--json'], cleanEnv(emptyHome, { HOME: emptyHome, PATH: `${bin}:/usr/bin:/bin` }), empty)
+    assert.equal(detectRun.status, 0, detectRun.stdout + detectRun.stderr)
+    const detectPlan = JSON.parse(detectRun.stdout)
+    assert.equal(detectPlan.detectedHost, 'kiro', 'kiro-cli in PATH detects Kiro')
+    assert.equal(detectPlan.host, 'kiro', 'kiro is the selected host')
+    assert.ok(detectPlan.notes.some((note) => note.includes('kiro: command "kiro-cli" found in PATH')), 'detection names kiro-cli in PATH')
+    const kiroConfig = run(['config', 'kiro', '--oauth'], env, project)
+    assert.equal(kiroConfig.status, 0, kiroConfig.stdout + kiroConfig.stderr)
+    assert.deepEqual(JSON.parse(kiroConfig.stdout).mcpServers['mcp-aio'], { url: 'https://mcp.zielu.uk/mcp?profile=gateway' })
+    const kiroConfigToken = run(['config', 'kiro', '--oauth', '--token-env', 'AENV_TOKEN'], env, project)
+    assert.equal(kiroConfigToken.status, 0, kiroConfigToken.stdout + kiroConfigToken.stderr)
+    assert.deepEqual(JSON.parse(kiroConfigToken.stdout).mcpServers['mcp-aio'], {
+      url: 'https://mcp.zielu.uk/mcp?profile=gateway',
+      headers: { Authorization: 'Bearer ${AENV_TOKEN}' },
+    }, 'config kiro token variant uses ${AENV_TOKEN} only')
+    assert.ok(!/aenv_[0-9a-f]{8}/.test(kiroConfigToken.stdout), 'config kiro has no literal token')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -949,8 +1071,8 @@ test('setup detects Hermes, Claude Desktop, Zed and Continue from their director
     assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
     const noHostPlan = JSON.parse(noHost.stdout)
     assert.equal(noHostPlan.host, null)
-    assert.equal(noHostPlan.candidates.length, 13)
-    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes']) {
+    assert.equal(noHostPlan.candidates.length, 14)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro']) {
       assert.ok(noHostPlan.candidates.some((candidate) => candidate.host === host), `candidate list includes ${host}`)
     }
     const hermesCandidate = noHostPlan.candidates.find((candidate) => candidate.host === 'hermes')

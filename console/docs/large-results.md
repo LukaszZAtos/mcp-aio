@@ -97,11 +97,14 @@ silent preview.
   recently used artifacts are evicted first, and the new artifact is never cut.
 - Ownership: every artifact records the caller token id (`ownerId`). A token
   sees only its own artifacts in `resources/list`, `resources/read`,
-  `artifact_list`, `artifact_read`, `artifact_grep` and `artifact_delete`.
-  Another token gets "not found" and cannot tell that the artifact exists.
-  The operator (admin token or the console endpoint) sees all artifacts. A
-  legacy record without an owner is visible to the operator only. Identical
-  content from two callers produces two distinct artifacts.
+  `artifact_list`, `artifact_read`, `artifact_grep` and `artifact_delete`,
+  and on the console REST routes `GET /api/artifacts`, `GET /api/artifacts/:id`
+  and `POST /api/artifacts/:id/grep` (R182). Another token gets "not found"
+  (REST 404) and cannot tell that the artifact exists; list and `stats` count
+  only the caller's artifacts. The operator (admin token or the console
+  endpoint) sees all artifacts. A legacy record without an owner is visible
+  to the operator only. Identical content from two callers produces two
+  distinct artifacts.
 
 ## Tools covered
 

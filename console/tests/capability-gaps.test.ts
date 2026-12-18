@@ -909,7 +909,11 @@ async function runR170Tests(): Promise<void> {
     })
     const subscription = await listener.client.listen({ toolsListChanged: true, promptsListChanged: true })
     assert.equal(subscription.honoredFilter.toolsListChanged, true, 'ack must honor toolsListChanged')
-    assert.equal(subscription.honoredFilter.promptsListChanged, true, 'ack must honor promptsListChanged')
+    assert.equal(
+      subscription.honoredFilter.promptsListChanged,
+      undefined,
+      'R176: the fixed prompt list must not acknowledge promptsListChanged',
+    )
     const writer = await openModern('r170-writer', token)
     const callGated = async (name: string, args: Record<string, unknown>) => {
       let reply = await callClient(writer.client, name, args)
@@ -1214,6 +1218,12 @@ async function runR170Tests(): Promise<void> {
     const discover = await parseReply(discoverRes)
     const discoverCaps = discover.result?.capabilities as Record<string, unknown>
     assert.equal('completions' in discoverCaps, false, 'server/discover must not advertise completions')
+    assert.equal(
+      (discoverCaps.prompts as { listChanged?: boolean } | undefined)?.listChanged,
+      undefined,
+      'R176: server/discover must not advertise prompts.listChanged',
+    )
+    assert.ok(discoverCaps.prompts, 'prompts stays advertised (empty) so clients still call prompts/list')
     assert.equal((discoverCaps.tools as { listChanged?: boolean } | undefined)?.listChanged, true)
     const initRes = await fetch(`${base}/mcp?profile=full`, {
       method: 'POST',
@@ -1229,6 +1239,13 @@ async function runR170Tests(): Promise<void> {
     const init = await parseReply(initRes)
     const initCaps = init.result?.capabilities as Record<string, unknown>
     assert.equal('completions' in initCaps, false, 'initialize must not advertise completions')
+    assert.equal(
+      (initCaps.prompts as { listChanged?: boolean } | undefined)?.listChanged,
+      undefined,
+      'R176: initialize must not advertise prompts.listChanged',
+    )
+    assert.ok(initCaps.prompts, 'prompts stays advertised (empty) on legacy so clients still call prompts/list')
+    assert.equal((initCaps.tools as { listChanged?: boolean } | undefined)?.listChanged, true)
     await noFlagSub.close()
     await otherSub.close()
     await subscription.close()
