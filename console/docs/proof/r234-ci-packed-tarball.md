@@ -94,4 +94,31 @@ touching their code (only a CHANGELOG conflict was merged).
 
 ## CI after push
 
-Filled after pushing the fix commit on `main` and waiting for check runs.
+Fix commit `69f866d1` on `main` (parent `f9feaf6e`, which includes R229 and
+R233). Check runs on `69f866d1` (`/commits/69f866d1/check-runs`), observed
+over about four minutes:
+
+- **`Packed tarball` success** (check run 155543962153) - the failing job is
+  green, including `npm run verify:install` against the tarball installed
+  outside the checkout.
+- 21 of 23 check runs success, including npm tarball, Composite action,
+  Container image, Console container image, Node 20/22/24, Dependency and
+  surface scan, Documentation claims, Server memory load, Page against the
+  repository, Real Docker, Real Chromium, Official client interoperability,
+  MCP Registry entry, Agent UX evaluation, Root site and Server speed and
+  memory.
+- `Console widths` (check run 155543962103) was still `in_progress` when the
+  check was read; it was `in_progress` on the earlier commit too and is not
+  related to the tarball test.
+- `Server startup and memory gate` (check run 155543961108) failed on a
+  different check: `callP95RegressionPct=13.35 (limit 5)` and
+  `coldStartMs=694.61 (limit 675)`, while `callP95Ms=280.21 (limit 1000)` and
+  all memory limits passed. This job passed on `8c74943d`; the R234 diff
+  changes only `agent-env-mcp-server/scripts/verify-install.mjs` (a CI-only
+  script not loaded by the server) and `console/CHANGELOG.md`. The gate
+  thresholds were not changed and the gate was not rerun to hide the result;
+  it is reported as a separate, non-R234 failure (runner/base performance).
+
+After the fix, the original failing job passes. `npm run check:facts` against
+GitHub `main` reported `0.1.72 with 381 tools in 52 groups, 88 test suites, 7
+client profiles`.
