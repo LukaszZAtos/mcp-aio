@@ -533,7 +533,7 @@ export const en = {
       },
       {
         q: 'Which hosts work with it?',
-        a: 'All fourteen hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro.',
+        a: 'All twenty hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro.',
       },
       {
         q: 'Where does my data live?',

@@ -544,7 +544,7 @@ export const uk: Copy = {
       },
       {
         q: 'З якими хостами він працює?',
-        a: 'Працюють усі чотирнадцять хостів із console/docs/hosts, зокрема Claude Code, Cursor, VS Code і Kiro.',
+        a: 'Працюють усі двадцять хостів із console/docs/hosts, зокрема Claude Code, Cursor, VS Code і Kiro.',
       },
       {
         q: 'Де живуть мої дані?',

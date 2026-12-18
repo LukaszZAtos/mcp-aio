@@ -55,7 +55,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Which hosts work with it?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "All fourteen hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro."
+              "text": "All twenty hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro."
             }
           },
           {
@@ -199,7 +199,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Welche Hosts funktionieren damit?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Alle vierzehn Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro."
+              "text": "Alle zwanzig Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro."
             }
           },
           {
@@ -343,7 +343,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "¿Qué hosts funcionan con él?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Funcionan los catorce hosts de console/docs/hosts, incluidos Claude Code, Cursor, VS Code y Kiro."
+              "text": "Funcionan los veinte hosts de console/docs/hosts, incluidos Claude Code, Cursor, VS Code y Kiro."
             }
           },
           {
@@ -487,7 +487,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Quels hôtes fonctionnent avec ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Les quatorze hôtes de console/docs/hosts fonctionnent, dont Claude Code, Cursor, VS Code et Kiro."
+              "text": "Les vingt hôtes de console/docs/hosts fonctionnent, dont Claude Code, Cursor, VS Code et Kiro."
             }
           },
           {
@@ -631,7 +631,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "З якими хостами він працює?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Працюють усі чотирнадцять хостів із console/docs/hosts, зокрема Claude Code, Cursor, VS Code і Kiro."
+              "text": "Працюють усі двадцять хостів із console/docs/hosts, зокрема Claude Code, Cursor, VS Code і Kiro."
             }
           },
           {
@@ -775,7 +775,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Które hosty z nim działają?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Działają wszystkie czternaście hostów z console/docs/hosts, w tym Claude Code, Cursor, VS Code i Kiro."
+              "text": "Działają wszystkie dwadzieścia hostów z console/docs/hosts, w tym Claude Code, Cursor, VS Code i Kiro."
             }
           },
           {

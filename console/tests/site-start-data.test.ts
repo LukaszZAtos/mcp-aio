@@ -863,17 +863,20 @@ async function main(): Promise<void> {
   const nav = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
   assert.ok(nav.includes("'start'"), 'Nav tracks the start section')
 
-  // All fourteen documented hosts render on the Connect section: each card
+  // All twenty documented hosts render on the Connect section: each card
   // snippet comes from its console/docs/hosts file and has localized notes.
   const hostLabels: Record<string, string> = {
-    'claude-code': 'Claude Code', cursor: 'Cursor', codex: 'Codex', windsurf: 'Windsurf', vscode: 'VS Code',
+    'claude-code': 'Claude Code', cursor: 'Cursor', codex: 'Codex', windsurf: 'Devin Desktop', vscode: 'VS Code',
     'gemini-cli': 'Gemini CLI', 'hermes-agent': 'Hermes Agent', kiro: 'Kiro', 'copilot-cli': 'GitHub Copilot CLI',
     goose: 'Goose', inspector: 'MCP Inspector', 'claude-desktop': 'Claude Desktop', zed: 'Zed', continue: 'Continue',
+    openclaw: 'OpenClaw', opencode: 'OpenCode', antigravity: 'Google Antigravity', 'grok-build': 'Grok Build',
+    postman: 'Postman', 'microsoft-365-copilot': 'Microsoft 365 Copilot',
   }
   assert.deepEqual(HOSTS.map((host) => host.id), [
     'claude-code', 'cursor', 'codex', 'windsurf', 'vscode', 'gemini-cli', 'hermes-agent', 'kiro',
     'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue',
-  ], 'Connect section has all fourteen documented hosts')
+    'openclaw', 'opencode', 'antigravity', 'grok-build', 'postman', 'microsoft-365-copilot',
+  ], 'Connect section has all twenty documented hosts')
   const hostDocs = new Map<string, string>()
   for (const host of HOSTS) {
     const doc = await readFile(join(root, 'console', 'docs', 'hosts', host.doc), 'utf8')
@@ -886,7 +889,7 @@ async function main(): Promise<void> {
     const faqLine = baseText.split('\n').find((line) => line.includes('Claude Code') && line.includes('Kiro'))
     assert.ok(faqLine, `${lang} FAQ answer names the host range`)
     assert.ok(faqLine!.includes('console/docs/hosts'), `${lang} FAQ answer points at the host docs`)
-    assert.match(faqLine!, /(fourteen|czternaście|vierzehn|catorce|quatorze|чотирнадцять)/i, `${lang} FAQ answer gives the host count`)
+    assert.match(faqLine!, /(twenty|dwadzieścia|zwanzig|veinte|vingt|двадцять)/i, `${lang} FAQ answer gives the host count`)
 
     const lazyCopy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
     for (const host of HOSTS) {

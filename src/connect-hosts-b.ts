@@ -18,7 +18,7 @@ export const HOSTS_B: HostConfig[] = [
   },
   {
     id: 'windsurf',
-    label: 'Windsurf',
+    label: 'Devin Desktop',
     doc: 'windsurf.md',
     options: [
       {

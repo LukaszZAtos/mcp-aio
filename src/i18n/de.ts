@@ -534,7 +534,7 @@ export const de: Copy = {
       },
       {
         q: 'Welche Hosts funktionieren damit?',
-        a: 'Alle vierzehn Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro.',
+        a: 'Alle zwanzig Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro.',
       },
       {
         q: 'Wo liegen meine Daten?',

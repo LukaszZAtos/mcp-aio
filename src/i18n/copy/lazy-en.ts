@@ -847,11 +847,11 @@ export const lazyEn = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Connect in a minute',
-      sub: `Fourteen hosts, one remote endpoint and one bearer header. The gateway profile exposes ${MEASURED.manifest.gateway.tools} tools and costs ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker gives the same server as one read-only container.`,
+      sub: `Twenty hosts, one remote endpoint and one bearer header. The gateway profile exposes ${MEASURED.manifest.gateway.tools} tools and costs ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker gives the same server as one read-only container.`,
     },
     hosts: {
       title: 'Pick your host',
-      introPrefix: 'Fourteen ready configs copied from',
+      introPrefix: 'Twenty ready configs copied from',
       introSuffix: '. Export AENV_TOKEN with the mcp:call scope; the variable stays in the environment, never in the file.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Endpoint',
@@ -873,7 +873,7 @@ export const lazyEn = {
           options: { config: 'Config · ~/.codex/config.toml or .codex/config.toml' },
         },
         windsurf: {
-          note: 'Uses serverUrl and headers. Windsurf interpolates ${env:AENV_TOKEN}; restart it after changing the variable.',
+          note: 'Devin Desktop (formerly Windsurf) uses serverUrl and headers. It interpolates ${env:AENV_TOKEN}; restart it after changing the variable.',
           options: { config: 'Config · mcp_config.json' },
         },
         vscode: {
@@ -915,6 +915,30 @@ export const lazyEn = {
         continue: {
           note: 'Key: mcpServers. OAuth works with the URL alone.',
           options: { config: 'Config · ~/.continue/config.json' },
+        },
+        'openclaw': {
+          note: 'Uses the mcp.servers namespace (no verified config file path): merge the snippet in the OpenClaw app or CLI. Enable mcp.apps.enabled for MCP Apps. The embedded runtime uses the legacy 2025-11-25 era.',
+          options: { config: 'Snippet · mcp.servers' },
+        },
+        'opencode': {
+          note: 'Uses opencode.jsonc with the V2 key mcp.servers. OAuth uses CIMD; Events work on 2026-07-28; the CLI does not render MCP Apps.',
+          options: { config: 'Config · opencode.jsonc · mcp.servers' },
+        },
+        'antigravity': {
+          note: 'Uses mcp_config.json at ~/.gemini/config/mcp_config.json with serverUrl. MCP Apps renders in the App; the CLI shows plain text.',
+          options: { config: 'Config · ~/.gemini/config/mcp_config.json' },
+        },
+        'grok-build': {
+          note: 'Uses TOML .grok/config.toml or ~/.grok/config.toml. CIMD needs Grok Build 2.0.9+; the protocol era is legacy 2025-11-25.',
+          options: { config: 'Config · ~/.grok/config.toml' },
+        },
+        'postman': {
+          note: 'Postman has no MCP config file: add the remote URL in the app or CLI. Events work on 2026-07-28; MCP Apps renders in Preview only.',
+          options: { config: 'App / CLI · remote MCP server' },
+        },
+        'microsoft-365-copilot': {
+          note: 'No mcpServers file: configure the server in the Copilot Studio portal or an agent manifest. Streamable HTTP only; MCP Apps is in preview.',
+          options: { config: 'Portal / manifest · remote MCP server' },
         },
       },
     },
@@ -1122,7 +1146,7 @@ export const lazyEn = {
       humanBody: 'Approve in the browser: sign in to the console, check the client name and scopes, then press Approve on the consent page. No token to copy.',
       fallback: 'Only if OAuth cannot be used: create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens) and keep it in AENV_TOKEN (or ~/.hermes/.env for Hermes Agent); never in a config file.',
       commandsTitle: 'Commands for the agent',
-      commandsNote: 'From a checkout built with npm run build. setup supports all fourteen hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes and kiro. The package is not on npm yet, so use these checkout and Docker paths.',
+      commandsNote: 'From a checkout built with npm run build. setup supports all twenty hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes, kiro, openclaw, opencode, antigravity, grok-build, postman and microsoft-365-copilot. The package is not on npm yet, so use these checkout and Docker paths.',
       copyAria: (file: string) => `Copy zero-config command (${file})`,
       blockAria: (file: string) => `Zero-config command for ${file}`,
     },

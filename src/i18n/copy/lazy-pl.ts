@@ -830,11 +830,11 @@ export const lazyPl: LazyCopy = {
     head: {
       eyebrow: 'Hosty · Docker',
       title: 'Połącz w minutę',
-      sub: `Czternaście hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
+      sub: `Dwadzieścia hostów, jeden zdalny punkt końcowy i jeden nagłówek bearer. Profil gateway udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów; Docker daje ten sam serwer jako jeden kontener tylko do odczytu.`,
     },
     hosts: {
       title: 'Wybierz swój host',
-      introPrefix: 'Czternaście gotowych konfiguracji skopiowanych z',
+      introPrefix: 'Dwadzieścia gotowych konfiguracji skopiowanych z',
       introSuffix: '. Wyeksportuj AENV_TOKEN z zakresem mcp:call; zmienna zostaje w środowisku, nigdy w pliku.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Punkt końcowy',
@@ -856,7 +856,7 @@ export const lazyPl: LazyCopy = {
           options: { config: 'Konfiguracja · ~/.codex/config.toml lub .codex/config.toml' },
         },
         windsurf: {
-          note: 'Używa serverUrl i headers. Windsurf interpoluje ${env:AENV_TOKEN}; zrestartuj go po zmianie zmiennej.',
+          note: 'Devin Desktop (dawniej Windsurf) używa serverUrl i headers. Podstawia ${env:AENV_TOKEN}; zrestartuj go po zmianie zmiennej.',
           options: { config: 'Konfiguracja · mcp_config.json' },
         },
         vscode: {
@@ -898,6 +898,30 @@ export const lazyPl: LazyCopy = {
         continue: {
           note: 'Continue czyta mcpServers z ~/.continue/config.json. Dla nagłówka zapasowego trzymaj AENV_TOKEN w środowisku; OAuth potrzebuje tylko URL.',
           options: { config: 'Konfiguracja · ~/.continue/config.json' },
+        },
+        'openclaw': {
+          note: 'Używa przestrzeni mcp.servers (brak zweryfikowanej ścieżki pliku): scal fragment w aplikacji OpenClaw albo CLI. Włącz mcp.apps.enabled dla MCP Apps. Wbudowany runtime działa w erze legacy 2025-11-25.',
+          options: { config: 'Fragment · mcp.servers' },
+        },
+        'opencode': {
+          note: 'Używa opencode.jsonc z kluczem V2 mcp.servers. OAuth używa CIMD; Events działają na 2026-07-28; CLI nie renderuje MCP Apps.',
+          options: { config: 'Konfiguracja · opencode.jsonc · mcp.servers' },
+        },
+        'antigravity': {
+          note: 'Używa mcp_config.json w ~/.gemini/config/mcp_config.json z polem serverUrl. MCP Apps renderuje się w aplikacji; CLI pokazuje zwykły tekst.',
+          options: { config: 'Konfiguracja · ~/.gemini/config/mcp_config.json' },
+        },
+        'grok-build': {
+          note: 'Używa TOML .grok/config.toml albo ~/.grok/config.toml. CIMD wymaga Grok Build 2.0.9+; era protokołu to legacy 2025-11-25.',
+          options: { config: 'Konfiguracja · ~/.grok/config.toml' },
+        },
+        'postman': {
+          note: 'Postman nie ma pliku konfiguracji MCP: dodaj zdalny adres URL w aplikacji albo CLI. Events działają na 2026-07-28; MCP Apps renderuje się tylko w Preview.',
+          options: { config: 'Aplikacja / CLI · zdalny serwer MCP' },
+        },
+        'microsoft-365-copilot': {
+          note: 'Brak pliku mcpServers: skonfiguruj serwer w portalu Copilot Studio albo manifescie agenta. Tylko Streamable HTTP; MCP Apps jest w podglądzie.',
+          options: { config: 'Portal / manifest · zdalny serwer MCP' },
         },
       },
     },
@@ -1105,7 +1129,7 @@ export const lazyPl: LazyCopy = {
       humanBody: 'Zatwierdzasz w przeglądarce: zaloguj się do konsoli, sprawdź nazwę klienta i zakresy, potem naciśnij Zatwierdź na stronie zgody. Nie ma tokenu do kopiowania.',
       fallback: 'Tylko gdy OAuth nie może być użyty: utwórz token aenv_ z zakresem mcp:call w konsoli (Agenci / Tokeny albo POST /api/tokens) i trzymaj go w AENV_TOKEN (lub ~/.hermes/.env dla Hermes Agent); nigdy w pliku konfiguracji.',
       commandsTitle: 'Polecenia dla agenta',
-      commandsNote: 'Z repozytorium zbudowanego przez npm run build. setup obsługuje wszystkie czternaście hostów: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes i kiro. Pakietu nie ma jeszcze w npm, więc skorzystaj z tych ścieżek z repozytorium i Dockera.',
+      commandsNote: 'Z repozytorium zbudowanego przez npm run build. setup obsługuje wszystkie dwadzieścia hostów: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes, kiro, openclaw, opencode, antigravity, grok-build, postman i microsoft-365-copilot. Pakietu nie ma jeszcze w npm, więc skorzystaj z tych ścieżek z repozytorium i Dockera.',
       copyAria: (file: string) => `Skopiuj polecenie zero-config (${file})`,
       blockAria: (file: string) => `Polecenie zero-config dla ${file}`,
     },

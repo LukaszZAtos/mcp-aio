@@ -198,4 +198,106 @@ export const HOSTS_D: HostConfig[] = [
       },
     ],
   },
+  {
+    id: 'openclaw',
+    label: 'OpenClaw',
+    doc: 'openclaw.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcp": {',
+          '    "servers": {',
+          '      "mcp-aio": {',
+          '        "url": "https://mcp.zielu.uk/mcp?profile=gateway"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'opencode',
+    label: 'OpenCode',
+    doc: 'opencode.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcp": {',
+          '    "servers": {',
+          '      "mcp-aio": {',
+          '        "type": "remote",',
+          '        "url": "https://mcp.zielu.uk/mcp?profile=gateway"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'antigravity',
+    label: 'Google Antigravity',
+    doc: 'antigravity.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "serverUrl": "https://mcp.zielu.uk/mcp?profile=gateway"',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'grok-build',
+    label: 'Grok Build',
+    doc: 'grok-build.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '[mcp_servers.mcp-aio]',
+          'url = "https://mcp.zielu.uk/mcp?profile=gateway"',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'postman',
+    label: 'Postman',
+    doc: 'postman.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          'https://mcp.zielu.uk/mcp?profile=gateway',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'microsoft-365-copilot',
+    label: 'Microsoft 365 Copilot',
+    doc: 'microsoft-365-copilot.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          'https://mcp.zielu.uk/mcp?profile=gateway',
+        ].join('\n'),
+      },
+    ],
+  },
 ]
