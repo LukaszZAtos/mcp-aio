@@ -35,7 +35,9 @@ jobs:
           code=$?
           cat /tmp/run.log
           if [ "$code" -ne 0 ]; then
-            jq -n --rawfile log /tmp/run.log '{message:"debug r228",content:($log|@base64),branch:"main"}' > /tmp/body.json
-            curl -sS -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug.txt --data-binary @/tmp/body.json
+            content=$(base64 -w0 /tmp/run.log)
+            printf '{"message":"debug r228","content":"%s","branch":"main"}' "$content" > /tmp/body.json
+            curl -sS -o /tmp/api.out -w 'api:%{http_code}\n' -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug.txt --data-binary @/tmp/body.json
+            cat /tmp/api.out
           fi
           exit $code
