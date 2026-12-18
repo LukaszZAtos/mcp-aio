@@ -1086,6 +1086,7 @@ async function testCallerScope(): Promise<void> {
   assert.equal(hintA?.next_likely[0]?.tool, 'beta_read', 'caller A must see its own next_likely hint')
   assert.equal(hintB?.next_likely[0]?.tool, 'gamma_read', 'caller B must see its own next_likely hint')
 
+  await Promise.all([globalStore, globalMode, reloaded, hintStore].map(store => store.flush()))
   console.log('PASS caller scope: A/B isolation, warmup fallback, LRU cap, per-space cap, hashed keys and per-caller hints')
   await rm(dir, { recursive: true, force: true })
 }

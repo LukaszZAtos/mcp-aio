@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { dirname, join } from 'node:path'
 
@@ -70,6 +70,7 @@ export interface AutoUpdateRestartContext {
 export interface AutoUpdateDeps {
   fetch?: typeof globalThis.fetch
   runCommand?: (command: string, args: string[], cwd: string) => Promise<void>
+  prepareSource?: (staging: string) => Promise<void>
   extractTarball?: (archive: string, destination: string) => Promise<void>
   healthCheck?: (context: AutoUpdateHealthContext) => Promise<void>
   restart?: (context: AutoUpdateRestartContext) => Promise<void> | void
@@ -170,7 +171,8 @@ async function resolveFreePort(): Promise<number> {
 
 async function defaultRunCommand(command: string, args: string[], cwd: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env: process.env, stdio: ['ignore', 'ignore', 'pipe'] })
+    const child = spawn(command, args, { cwd, timeout: 600_000,
+      env: { PATH: process.env.PATH, HOME: cwd, npm_config_cache: join(cwd, '.npm-build-cache') }, stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(-2000)
@@ -195,10 +197,14 @@ async function defaultExtractTarball(archive: string, destination: string): Prom
 async function defaultHealthCheck(context: AutoUpdateHealthContext, timeoutMs: number): Promise<void> {
   const entry = join(context.versionDir, 'console', 'dist-server', 'server.mjs')
   if (!existsSync(entry)) throw new Error('built server entry is missing')
-  const child = spawn(process.execPath, ['--enable-source-maps', '--max-old-space-size=192', entry], {
+  // Resolve the entry relative to cwd so a symlinked StateDirectory matches import.meta.url.
+  const child = spawn(process.execPath, ['--enable-source-maps', '--max-old-space-size=192', 'dist-server/server.mjs'], {
     cwd: join(context.versionDir, 'console'),
     env: {
-      ...process.env,
+      PATH: process.env.PATH,
+      HOME: context.home,
+      AGENT_ENV_WORKSPACE_DIR: context.home,
+      AGENT_ENV_BIND_HOST: '127.0.0.1',
       NODE_ENV: 'production',
       PORT: String(context.port),
       AGENT_ENV_HOME: context.home,
@@ -252,15 +258,14 @@ async function defaultHealthCheck(context: AutoUpdateHealthContext, timeoutMs: n
 
 export class AutoUpdateManager {
   readonly config: AutoUpdateConfig
-  private readonly home: string
   private readonly deps: Required<Pick<AutoUpdateDeps, 'fetch' | 'runCommand' | 'extractTarball' | 'now' | 'log' | 'freePort'>> &
     AutoUpdateDeps
+  private stopped = true
   private timer: NodeJS.Timeout | null = null
-  private running: Promise<unknown> | null = null
+  private running: Promise<AutoUpdateState> | null = null
   private restartHandler?: (context: AutoUpdateRestartContext) => Promise<void> | void
 
   constructor(home: string, options: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: Partial<AutoUpdateConfig> } = {}) {
-    this.home = home
     const envConfig = readAutoUpdateConfig(options.env ?? process.env, home)
     this.config = { ...envConfig, ...(options.config ?? {}) }
     this.deps = {
@@ -396,10 +401,12 @@ export class AutoUpdateManager {
       if (!existsSync(packageJson) || !existsSync(rootPackageJson)) {
         throw new Error('downloaded archive is not the mcp-aio repository')
       }
-      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], staging)
-      await this.deps.runCommand('npm', ['run', 'build'], staging)
-      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], join(staging, 'console'))
-      await this.deps.runCommand('npm', ['run', 'build'], join(staging, 'console'))
+      // The root is a separate Bun site. The service builds from console/package-lock.json.
+      await this.deps.prepareSource?.(staging)
+      const consoleDir = join(staging, 'console')
+      await this.deps.runCommand('npm', ['ci', '--include=dev', '--no-audit', '--no-fund'], consoleDir)
+      await this.deps.runCommand('npm', ['run', 'build'], consoleDir)
+      await rm(join(consoleDir, '.npm-build-cache'), { recursive: true, force: true })
       if (!existsSync(join(staging, 'console', 'dist-server', 'server.mjs'))) {
         throw new Error('build finished without console/dist-server/server.mjs')
       }
@@ -412,19 +419,28 @@ export class AutoUpdateManager {
   }
 
   private async verifyVersion(sha: string, versionDir: string): Promise<void> {
-    if (this.deps.healthCheck) {
-      await this.deps.healthCheck({ versionDir, port: await this.deps.freePort(), home: this.home })
-      return
+    const home = await mkdtemp(join(this.config.dir, 'tmp', 'probe-'))
+    try {
+      const probe = { versionDir, port: await this.deps.freePort(), home }
+      if (this.deps.healthCheck) await this.deps.healthCheck(probe)
+      else await defaultHealthCheck(probe, this.deps.healthTimeoutMs ?? 60_000)
+    } finally {
+      await rm(home, { recursive: true, force: true, maxRetries: 4 })
     }
-    const port = await this.deps.freePort()
-    await defaultHealthCheck({ versionDir, port, home: this.home }, this.deps.healthTimeoutMs ?? 30_000)
   }
 
   /**
    * One check-and-update pass. Returns the new state; never throws for an
    * expected remote/build failure, because the failure is recorded instead.
    */
-  async checkOnce(): Promise<AutoUpdateState> {
+  checkOnce(): Promise<AutoUpdateState> {
+    if (!this.running) {
+      this.running = this.performCheck().finally(() => { this.running = null })
+    }
+    return this.running
+  }
+
+  private async performCheck(): Promise<AutoUpdateState> {
     const state = await this.loadState()
     if (!this.config.enabled) return state
     const now = this.deps.now()
@@ -445,7 +461,9 @@ export class AutoUpdateManager {
     }
 
     state.foundSha = sha
-    if (sha === state.currentSha || sha === state.lastSuccessSha) {
+    const active = await this.readCurrentSha()
+    if (active) state.currentSha = active
+    if (sha === state.currentSha) {
       state.lastResult = 'idle'
       state.reason = 'up_to_date'
       await this.saveState(state)
@@ -502,6 +520,9 @@ export class AutoUpdateManager {
       return state
     } catch (error) {
       if (switched) await this.rollbackLink(previousSha)
+      if (stage === 'health' && sha !== previousSha) {
+        await rm(join(this.config.dir, 'versions', sha), { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+      }
       const reason = redactAutoUpdateText(`${stage} failed: ${error instanceof Error ? error.message : String(error)}`)
       const previousFailedSha = state.failedSha
       const previousFailedAttempts = state.failedAttempts
@@ -545,20 +566,17 @@ export class AutoUpdateManager {
   }
 
   start(): void {
-    if (!this.config.enabled || this.timer) return
+    if (!this.config.enabled || !this.stopped) return
+    this.stopped = false
     const schedule = (delayMs: number) => {
+      if (this.stopped) return
       this.timer = setTimeout(() => {
         this.timer = null
-        if (!this.running) {
-          this.running = this.checkOnce()
-            .catch((error) => {
-              this.logSafe('[auto-update]', `scheduler error: ${error instanceof Error ? error.message : String(error)}`)
-            })
-            .finally(() => {
-              this.running = null
-              if (this.config.enabled) schedule(this.intervalMs())
-            })
-        }
+        void this.checkOnce()
+          .catch((error) => {
+            this.logSafe('[auto-update]', `scheduler error: ${error instanceof Error ? error.message : String(error)}`)
+          })
+          .finally(() => schedule(this.intervalMs()))
       }, Math.max(0, delayMs))
       this.timer.unref?.()
     }
@@ -570,6 +588,7 @@ export class AutoUpdateManager {
   }
 
   stop(): void {
+    this.stopped = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
   }

@@ -370,10 +370,13 @@ async function runAutoUpdateTests(): Promise<void> {
           if (overrides.failBuild && cwd.endsWith('console') && args.includes('build')) {
             throw new Error('build failed ghp_secret123456 ui-secret-token-value-123456')
           }
+          assert.equal(cwd.endsWith('/console'), true)
           counters.build += 1
           void command
         },
-        healthCheck: async () => {
+        healthCheck: async ({ home }) => {
+          assert.notEqual(home, root)
+          assert.ok(home.startsWith(join(dir, 'tmp', 'probe-')))
           counters.health += 1
           if (overrides.failHealth) throw new Error('health endpoint returned 500')
         },
@@ -407,12 +410,13 @@ async function runAutoUpdateTests(): Promise<void> {
     {
       let sha = SHA_A
       const h = harness('success', () => sha)
-      const state = await h.manager.checkOnce()
+      const [state, duplicate] = await Promise.all([h.manager.checkOnce(), h.manager.checkOnce()])
+      assert.deepEqual(duplicate, state)
       assert.equal(state.lastResult, 'success')
       assert.equal(state.currentSha, SHA_A)
       assert.equal(state.foundSha, SHA_A)
       assert.equal(h.counters.extract, 1)
-      assert.equal(h.counters.build, 4, 'root and console each run npm ci and npm run build')
+      assert.equal(h.counters.build, 2, 'only console runs npm ci and npm run build')
       assert.equal(h.counters.health, 1)
       assert.equal(h.counters.restart, 1)
       assert.deepEqual(h.restarts, [SHA_A])
@@ -493,6 +497,27 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(updated.currentSha, SHA_E)
       assert.equal(updated.failedAttempts, 0)
       assert.equal(fresh.counters.restart, 1)
+    }
+
+    // A real switch followed by a failed restart must restore the working target.
+    {
+      let sha = SHA_A
+      const h = harness('restart-rollback', () => sha, {
+        restart: async ({ sha }) => {
+          if (sha === SHA_B) throw new Error('simulated startup failure')
+        },
+      })
+      await h.manager.checkOnce()
+      sha = SHA_B
+      const rollback = await h.manager.checkOnce()
+      assert.equal(rollback.lastResult, 'rollback')
+      assert.equal(rollback.currentSha, SHA_A)
+      assert.equal(await readlink(h.manager.currentLink), 'versions/' + SHA_A)
+      sha = SHA_A
+      await rm(h.manager.statePath)
+      await h.manager.checkOnce()
+      assert.equal(h.counters.extract, 2, 'missing state must never cause deletion of the active release')
+      assert.ok(existsSync(join(h.dir, 'versions', SHA_A, 'console/dist-server/server.mjs')))
     }
 
     // 5. Secret text inside a raw error never reaches state or logs.

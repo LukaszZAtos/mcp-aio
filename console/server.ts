@@ -14325,9 +14325,10 @@ async function startServer() {
     }
   }
 
-  httpServer.listen(port, '0.0.0.0', () => {
+  const bindHost = process.env.AGENT_ENV_BIND_HOST || '0.0.0.0'
+  httpServer.listen(port, bindHost, () => {
     startupDiag('listening')
-    process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
+    process.stdout.write(`MCP-AIO server listening on http://${bindHost}:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
       process.stderr.write(`[auto-update] boot mark failed: ${error instanceof Error ? error.message : String(error)}\n`)
     })

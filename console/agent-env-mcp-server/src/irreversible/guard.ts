@@ -118,7 +118,7 @@ function safeRemediation(action: IrreversibleAction, requestId?: string | null) 
         url: `/api/consents/oob/${requestId}/decide`,
       }
     : {
-        hint: grantHint(action),
+        hint: 'Ask the operator to grant consent for this action before retrying. Use dryRun to preview without execution.',
         command: `npx agent-env-mcp-server --consent grant --action ${action.id} --by operator`,
         url: null,
       }

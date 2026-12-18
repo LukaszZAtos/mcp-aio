@@ -7,11 +7,11 @@ proces przełącza się na nią i restartuje. Funkcja jest **domyślnie wyłącz
 
 ## Włączenie
 
-Ustaw w środowisku procesu (Docker, Fly, systemd, ręczny `node`):
+Ustaw w środowisku procesu (Docker, Fly lub ręczny `node`). Dla systemd użyj procesu nadzorującego opisanego poniżej.
 
 | Zmienna | Domyślna wartość | Znaczenie |
 | --- | --- | --- |
-| `AGENT_ENV_AUTO_UPDATE` | `0` | `1` włącza auto-update. Każda inna wartość oznacza wyłączenie. |
+| `AGENT_ENV_AUTO_UPDATE` | `0` | `1` lub `true` włącza automatyczne aktualizacje. |
 | `AGENT_ENV_AUTO_UPDATE_INTERVAL_HOURS` | `12` | Odstęp między sprawdzeniami w godzinach (dodatnia liczba, maks. 720). |
 | `AGENT_ENV_AUTO_UPDATE_DIR` | `$AGENT_ENV_HOME/auto-update` | Jedyne miejsce zapisu: wersje, `current`, `state.json`, katalog tymczasowy. |
 | `AGENT_ENV_AUTO_UPDATE_BRANCH` | `main` | Gałąź do sprawdzania. |
@@ -41,9 +41,9 @@ sekretów ani zmiennych środowiskowych.
 2. Tarball `https://codeload.github.com/LukaszZAtos/mcp-aio/tar.gz/<sha>` jest
    pobierany tylko po HTTPS, zapisywany w `tmp/` i rozpakowywany do
    `versions/<sha>/`.
-3. Budowa: `npm ci` i `npm run build` w katalogu głównym oraz w `console/`.
+3. Aktualizator uruchamia `npm ci --include=dev` i `npm run build` w `console/`. Strona w katalogu głównym ma osobną konfigurację Bun.
    Brak `console/dist-server/server.mjs` oznacza błąd.
-4. Test zdrowia: nowa wersja startuje na wolnym porcie tymczasowym z
+4. Nowa wersja startuje z osobnym, tymczasowym katalogiem danych na wolnym porcie z
    `AGENT_ENV_AUTO_UPDATE=0` i musi odpowiedzieć `{"ok": true}` na
    `GET /api/health`. Proces testowy jest potem zamykany.
 5. Dopiero po sukcesie symlink `current` jest podmieniany atomowo
@@ -97,3 +97,31 @@ sekretów ani zmiennych środowiskowych.
   polityka `restart: unless-stopped` dotyczy tylko wyjścia procesu.
 - Testy w `console/tests/restart-continuity.test.ts` używają zamockowanego
   GitHuba i budowy, bez sieci.
+
+
+## Instalacja z systemd
+
+Zbuduj proces nadzorujący z katalogu `console/` po zainstalowaniu zależności.
+
+```sh
+node_modules/.bin/esbuild bin/systemd-update.mjs --bundle --platform=node --format=esm --outfile=updater.mjs
+```
+
+Umieść plik poza drzewem pobieranych wersji. Uruchom go jako użytkownik usługi,
+z własnym pustym katalogiem `AGENT_ENV_AUTO_UPDATE_DIR`, włączoną aktualizacją
+i argumentem `--bootstrap`. To polecenie sprawdza pierwszą wersję na porcie
+tymczasowym. Nie uruchamia stałego serwera.
+
+Po udanej próbie zachowaj dotychczasowe ustawienia danych i portu.
+W konfiguracji systemd dodaj katalog wydań przez `StateDirectory`.
+Ustaw `ExecStart` na `/usr/bin/node /ścieżka/do/updater.mjs` bez argumentów,
+`KillMode=mixed` i `Restart=on-failure`. Serwer nasłuchuje na 127.0.0.1.
+Proces nadzorujący sprawdza gałąź przy starcie i następnie co zadany interwał.
+W czasie przełączenia połączenia mogą zostać przerwane.
+
+Proces zapisuje wynik w `state.json` i czeka do 90 sekund na odpowiedź
+`/api/health`. Po nieudanym starcie uruchamia poprzedni proces. Po sukcesie
+zachowuje bieżące i poprzednie wydanie. Powrót do poprzedniego kodu nie cofa
+zmian w danych. Do wstrzymania aktualizacji ustaw `AGENT_ENV_AUTO_UPDATE=0`
+i uruchom usługę ponownie. Zmiana samego procesu nadzorującego wymaga
+ponownego zbudowania i zainstalowania pliku `updater.mjs`.
