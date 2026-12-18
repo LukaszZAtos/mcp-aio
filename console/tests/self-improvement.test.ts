@@ -20771,6 +20771,56 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       false,
       'a pruned task must not appear in GET /api/tasks',
     )
+
+    // R186 (L7): new task ids have 128 bits of hex after task_; a legacy
+    // task_<base36><10 hex> file still answers tasks/get, tasks/update,
+    // tasks/cancel and GET /api/tasks.
+    const newIdTask = await main.stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+      ttlMs: 600_000,
+      pollIntervalMs: 500,
+      profile: 'full',
+      tokenId: writerToken.record.id,
+    })
+    assert.match(newIdTask.taskId, /^task_[0-9a-f]{32}$/, 'new task id must carry 128 random bits')
+    const legacyId = 'task_mslqi5lf2bac53eed'
+    const legacySeed = JSON.parse(
+      await readFile(join(home, 'tasks', `${newIdTask.taskId}.json`), 'utf8'),
+    ) as Record<string, unknown>
+    await writeFile(
+      join(home, 'tasks', `${legacyId}.json`),
+      `${JSON.stringify({
+        ...legacySeed,
+        taskId: legacyId,
+        status: 'working',
+        result: null,
+        error: null,
+        finishedAt: null,
+        tokenId: writerToken.record.id,
+      }, null, 2)}\n`,
+    )
+    const legacyGet = await mcp.taskRequest('tasks/get', { taskId: legacyId }, true, writerToken.token)
+    assert.equal(legacyGet.error, undefined, JSON.stringify(legacyGet.error))
+    assert.equal(legacyGet.result.taskId, legacyId)
+    assert.equal(legacyGet.result.status, 'working')
+    const legacyUpdate = await mcp.taskRequest(
+      'tasks/update',
+      { taskId: legacyId, inputResponses: {} },
+      true,
+      writerToken.token,
+    )
+    assert.equal(legacyUpdate.error, undefined, JSON.stringify(legacyUpdate.error))
+    const legacyCancelRpc = await mcp.taskRequest('tasks/cancel', { taskId: legacyId }, true, writerToken.token)
+    assert.equal(legacyCancelRpc.error, undefined, JSON.stringify(legacyCancelRpc.error))
+    assert.equal((await main.stores.taskJobs.get(legacyId))?.status, 'cancelled')
+    const legacyList = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(legacyList.status, 200)
+    const legacyListBody = (await legacyList.json()) as { taskJobs: Array<{ taskId: string }> }
+    assert.ok(legacyListBody.taskJobs.some((task) => task.taskId === legacyId), 'GET /api/tasks shows legacy id')
+    assert.ok(legacyListBody.taskJobs.some((task) => task.taskId === newIdTask.taskId))
   } finally {
     await main.close()
   }

@@ -3973,3 +3973,21 @@ dla właściciela wywołującego, jest idempotentny dla draftu (brak rekordu to
 `console/tests/events-extension.test.ts`; docs: `console/docs/events.md`;
 proof: `console/docs/proof/r184-events-webhooks-draft.md`. Wersja 0.1.72,
 378 narzędzi w 52 grupach, 88 suit, bez nowej zależności.
+
+## 54. Izolacja REST Events i 128-bitowe `taskId` (R186, L6 i L7 rundy 20)
+
+`GET /api/events/subscriptions` i `GET /api/events/deliveries` przekazują
+tożsamość wywołującego do magazynu webhooków:
+`access: { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }`,
+tak jak MCP `events/subscriptions` i `events/deliveries`. Token nie-admin z
+`traces:read` widzi tylko własne subskrypcje i dostawy; `summary`, `cursor`,
+`hasMore` i nazwy eventów liczą się na przefiltrowanym zbiorze. Cudzy
+`subscriptionId` daje 404 `subscription_unknown`, a sesja operatora/admin widzi
+wszystkie wpisy. `TaskJobStore.create()` generuje `taskId` jako `task_<32 hex>`
+(128 bitów losowości, bez przewidywalnego znacznika czasu); prefiks `task_`,
+TTL, prune i kształt odpowiedzi bez zmian. Stare identyfikatory
+`task_<base36><10 hex>` nadal działają w `tasks/get`, `tasks/update`,
+`tasks/cancel`, `pruneExpired` i `GET /api/tasks`. Testy w
+`console/tests/deliveries.test.ts`, `console/tests/task-queue.test.ts` i
+`console/tests/self-improvement.test.ts` (sekcja P5). Proof:
+`console/docs/proof/r186-events-rest-taskid.md`.

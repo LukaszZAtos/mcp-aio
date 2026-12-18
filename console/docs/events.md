@@ -134,7 +134,10 @@ Methods:
   `arguments: { path, scope }` like polling.
 - `events/subscriptions {}` lists subscriptions owned by the caller; the
   operator (admin token) sees all. Expired subscriptions and subscriptions of
-  expired or revoked tokens are removed automatically.
+  expired or revoked tokens are removed automatically. The console REST route
+  `GET /api/events/subscriptions` uses the same rule (R186): a non-admin token
+  with `traces:read` sees only its own subscriptions, an operator session sees
+  all.
 - `events/unsubscribe { id }` removes one subscription (own, or any for the
   operator).
 
@@ -264,7 +267,9 @@ headers; `ownerId` is kept only for isolation and is not returned.
   every outcome present in the set to its count. Empty matches give
   `{ attempts: 0, delivered: 0, failed: 0, byResult: {} }`; replay attempts
   and TTL pruning use the same log, and another token never sees a foreign
-  subscription's summary.
+  subscription's summary. `GET /api/events/deliveries` passes the same caller
+  access (R186), so its `deliveries`, `summary`, `cursor` and `hasMore` count
+  only the caller's visible rows; an admin session sees all.
 - The method is disabled with the rest of webhooks and answers `-32000` with
   a hint.
 

@@ -214,6 +214,25 @@ entry parses); docs updated in `console/docs/operator-runbook.md` section 38,
 marked closed in `console/docs/research/round20-2026-12.md`; proof in
 `console/docs/proof/r185-oauth-client-credentials-meta.md`. Version stays
 0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+### Per-token REST Events and 128-bit task ids (R186, L6 and L7 round 20)
+
+`GET /api/events/subscriptions` and `GET /api/events/deliveries` now pass the
+caller identity to the webhook store (`access: { ownerId: caller.tokenId ??
+null, operator: caller.role === 'admin' }`), the same rule as the MCP
+`events/subscriptions` and `events/deliveries` handlers. A non-admin token sees
+only its own subscriptions, deliveries, `summary`, `cursor` and `hasMore`;
+an admin/operator session keeps the full view, and event names resolve with
+the same scope. A foreign `subscriptionId` returns 404 `subscription_unknown`.
+`TaskJobStore.create()` now builds `taskId` as `task_<32 hex>` (128 random bits)
+without the predictable base36 timestamp; the `task_` prefix, TTL, prune and
+response shapes stay the same, and legacy `task_<base36><10 hex>` records still
+work for `tasks/get`, `tasks/update`, `tasks/cancel`, prune and `GET /api/tasks`.
+Tests extend `console/tests/deliveries.test.ts`, `console/tests/task-queue.test.ts`
+and the P5 section of `console/tests/self-improvement.test.ts`; docs updated in
+`console/docs/events.md`, `console/docs/operator-runbook.md` section 54 and L6/L7
+marked closed in `console/docs/research/round20-2026-12.md`; proof in
+`console/docs/proof/r186-events-rest-taskid.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
 
 ### Isolate artifacts per token on REST `/api/artifacts*` (R182, L1 round 20)
 

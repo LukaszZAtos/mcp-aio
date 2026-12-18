@@ -222,7 +222,10 @@ export class TaskJobStore {
     const createdAt = new Date(now).toISOString()
     const record: TaskJobRecord = {
       version: 1,
-      taskId: `task_${now.toString(36)}${randomBytes(5).toString('hex')}`,
+      // R186 (L7): 128 bits of randomness, no predictable timestamp; old
+      // task_<base36><10 hex> ids stay readable because the id is read back
+      // from the record, not parsed.
+      taskId: `task_${randomBytes(16).toString('hex')}`,
       tool: input.tool,
       args: input.args,
       status: 'working',

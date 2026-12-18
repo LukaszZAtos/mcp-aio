@@ -5224,8 +5224,11 @@ export async function createMcpAioApp(
   // light delivery fields and add the event name (delivery rows keep only the
   // event id/seq). Listing is read-only; replay needs admin and targets one
   // webhook-id from the log.
-  async function eventNameResolver(rows: Array<Record<string, unknown>>): Promise<(record: Record<string, unknown>) => string> {
-    const subscriptions = await stores.webhooks.list({ operator: true })
+  async function eventNameResolver(
+    rows: Array<Record<string, unknown>>,
+    access: { ownerId: string | null; operator: boolean },
+  ): Promise<(record: Record<string, unknown>) => string> {
+    const subscriptions = await stores.webhooks.list(access)
     const nameBySubscription = new Map(subscriptions.map((subscription) => [subscription.id, subscription.name]))
     const missingSeqs = new Set<number>()
     for (const row of rows) {
@@ -5238,7 +5241,7 @@ export async function createMcpAioApp(
     for (const seq of missingSeqs) {
       try {
         const page = await stores.events.list({
-          access: { operator: true },
+          access,
           cursor: encodeEventCursor(seq - 1),
           limit: 1,
         })
@@ -5259,7 +5262,7 @@ export async function createMcpAioApp(
     }
   }
 
-  app.get('/api/events/subscriptions', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/events/subscriptions', requireScope('traces:read'), async (req, res) => {
     try {
       if (!webhooksEnabled()) {
         sendRedactedJson(res, 200, {
@@ -5270,7 +5273,12 @@ export async function createMcpAioApp(
         })
         return
       }
-      const subscriptions = await stores.webhooks.list({ operator: true })
+      // R186 (L6): a non-admin token sees only its own subscriptions; the
+      // operator session (role admin) keeps the full view, the same rule as
+      // the MCP events/subscriptions handler.
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const access = { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }
+      const subscriptions = await stores.webhooks.list(access)
       sendRedactedJson(res, 200, {
         ok: true,
         enabled: true,
@@ -5311,9 +5319,13 @@ export async function createMcpAioApp(
         })
         return
       }
-      const page = await stores.webhooks.listDeliveries({ access: { operator: true }, ...parsed.query })
+      // R186 (L6): the delivery page, summary, cursor and hasMore are computed
+      // on the caller's visible rows; event names resolve with the same scope.
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const access = { ownerId: caller.tokenId ?? null, operator: caller.role === 'admin' }
+      const page = await stores.webhooks.listDeliveries({ access, ...parsed.query })
       const rawRows = page.deliveries as unknown as Array<Record<string, unknown>>
-      const eventNameFor = await eventNameResolver(rawRows)
+      const eventNameFor = await eventNameResolver(rawRows, access)
       sendRedactedJson(res, 200, {
         ok: true,
         enabled: true,
@@ -5348,7 +5360,8 @@ export async function createMcpAioApp(
       }
       const result = await stores.webhooks.replay({ access: { operator: true }, ...parsed.body })
       const rawRows = result.deliveries as unknown as Array<Record<string, unknown>>
-      const eventNameFor = await eventNameResolver(rawRows)
+      // Replay is admin-only, so event names resolve with the operator view.
+      const eventNameFor = await eventNameResolver(rawRows, { ownerId: null, operator: true })
       const deliveries: SafeDelivery[] = sanitizeDeliveries(rawRows, eventNameFor)
       sendRedactedJson(res, 200, {
         ok: true,

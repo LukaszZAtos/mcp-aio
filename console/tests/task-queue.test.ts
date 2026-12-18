@@ -208,6 +208,48 @@ test('R177 init prunes tasks past TTL and retention without touching active work
   assert.equal(existsSync(join(a.dir, active.taskId + '.json')), true)
 })
 
+test('R186 task ids carry 128 random bits and legacy ids still work', async t => {
+  const { a, b } = await setup(t)
+  const now = Date.now()
+  const created = []
+  for (let i = 0; i < 24; i += 1) created.push(await a.create({ ...input, now: now + i }))
+  const ids = created.map(record => record.taskId)
+  for (const id of ids) {
+    assert.match(id, /^task_[0-9a-f]{32}$/, `new task id must carry 128 bits of hex: ${id}`)
+  }
+  assert.equal(new Set(ids).size, ids.length, 'new task ids must be unique')
+  // No base36 creation timestamp prefix: the id is pure random hex after task_.
+  assert.equal(ids.some(id => id.startsWith(`task_${now.toString(36)}`)), false)
+
+  // A legacy task_<base36><10 hex> record is still readable, cancellable and prunable.
+  const legacyId = 'task_mslqi5lf2bac53eed'
+  const seed = JSON.parse(await readFile(join(a.dir, `${ids[0]}.json`), 'utf8')) as Record<string, unknown>
+  await writeFile(
+    join(a.dir, `${legacyId}.json`),
+    `${JSON.stringify({ ...seed, taskId: legacyId, now: undefined }, null, 2)}\n`,
+  )
+  assert.equal((await b.get(legacyId))?.taskId, legacyId, 'legacy id must be readable')
+  assert.equal((await a.cancel(legacyId))?.status, 'cancelled', 'legacy id must be cancellable')
+
+  const oldLegacyId = 'task_legacy00000000deadbeef'
+  const oldStamp = new Date(now - 1_000 - TASK_JOB_RETENTION_MS - 60_000).toISOString()
+  await writeFile(
+    join(a.dir, `${oldLegacyId}.json`),
+    `${JSON.stringify({
+      ...seed,
+      taskId: oldLegacyId,
+      status: 'cancelled',
+      ttlMs: 1_000,
+      createdAt: oldStamp,
+      lastUpdatedAt: oldStamp,
+      finishedAt: oldStamp,
+    }, null, 2)}\n`,
+  )
+  assert.ok((await b.pruneExpired(now)) >= 1, 'prune must remove an expired legacy terminal task')
+  assert.equal(await b.get(oldLegacyId), null, 'pruned legacy id must be gone')
+  assert.equal(existsSync(join(a.dir, `${oldLegacyId}.json`)), false)
+})
+
 test('queue reports skipped records across filters and recovers after repair', async t => {
   const { a, b } = await setup(t)
   const { taskId } = await a.create(input)

@@ -399,6 +399,7 @@ async function main(): Promise<void> {
       return { token: body.token!, id: body.record!.id! }
     }
     const reader = await mint('deliveries-reader', ['mcp:call', 'traces:read'])
+    const other = await mint('deliveries-other', ['mcp:call', 'traces:read'])
     const noScope = await mint('deliveries-no-scope', ['mcp:call'])
     // The store prunes subscriptions whose owner token is not active; bind the
     // seeded subscription to the freshly minted reader token.
@@ -423,6 +424,23 @@ async function main(): Promise<void> {
             lastStatus: null,
             lastError: null,
           },
+          // R186 (L6): a second token owns its own subscription and delivery.
+          {
+            id: 'wsub_other',
+            ownerId: other.id,
+            operator: true,
+            name: 'feedback.created',
+            url: 'https://hook.example/OTHER_SECRET_URL?token=OTHER_WEBHOOK_SECRET',
+            arguments: {},
+            createdAt: new Date(now - 1000).toISOString(),
+            expiresAt: new Date(now + 86_400_000).toISOString(),
+            secretDigest: 'b'.repeat(64),
+            cursor: 'eyJ2IjoxLCJzZXEiOjB9',
+            lastAttemptAt: null,
+            lastDeliveredAt: null,
+            lastStatus: null,
+            lastError: null,
+          },
         ],
       }),
     )
@@ -430,7 +448,7 @@ async function main(): Promise<void> {
       join(eventsDir, 'webhook-deliveries.json'),
       JSON.stringify({
         version: 1,
-        nextSeq: 2,
+        nextSeq: 3,
         entries: [
           {
             id: 'wdel_1_abc',
@@ -450,6 +468,25 @@ async function main(): Promise<void> {
             url: 'https://hook.example/SECRET_URL',
             headers: { Authorization: 'Bearer HEADER_SECRET' },
             content: 'EVENT_BODY_SECRET',
+          },
+          {
+            id: 'wdel_2_other',
+            seq: 2,
+            subscriptionId: 'wsub_other',
+            ownerId: other.id,
+            eventId: 'evt_2',
+            eventSeq: 2,
+            webhookId: 'msg_wsub_other_2',
+            attempt: 1,
+            replay: false,
+            timestamp: new Date(now - 400).toISOString(),
+            durationMs: 25,
+            outcome: 'failed',
+            httpStatus: 500,
+            error: null,
+            url: 'https://hook.example/OTHER_SECRET_URL',
+            headers: { Authorization: 'Bearer OTHER_HEADER_SECRET' },
+            content: 'OTHER_EVENT_BODY_SECRET',
           },
         ],
       }),
@@ -586,6 +623,41 @@ async function main(): Promise<void> {
     })
     assert.equal(unknownSubscription.status, 404)
     assert.equal(((await unknownSubscription.json()) as any).error, 'subscription_unknown')
+
+    // R186 (L6): another token sees only its own subscription and delivery;
+    // summary, cursor and hasMore count only its rows. Admin sees both.
+    const otherSubs = (await (
+      await fetch(`${base}/api/events/subscriptions`, { headers: { Authorization: `Bearer ${other.token}` } })
+    ).json()) as any
+    assert.deepEqual(otherSubs.subscriptions.map((item: any) => item.id), ['wsub_other'])
+    assert.equal(JSON.stringify(otherSubs).includes('wsub_test'), false)
+    const otherDeliveries = (await (
+      await fetch(`${base}/api/events/deliveries`, { headers: { Authorization: `Bearer ${other.token}` } })
+    ).json()) as any
+    assert.deepEqual(otherDeliveries.deliveries.map((item: any) => item.id), ['wdel_2_other'])
+    assert.equal(otherDeliveries.deliveries[0].eventName, 'feedback.created')
+    assert.equal(otherDeliveries.summary.attempts, 1, 'summary must count only visible deliveries')
+    assert.equal(otherDeliveries.summary.delivered, 0)
+    assert.equal(otherDeliveries.summary.failed, 1)
+    assert.deepEqual(otherDeliveries.summary.byResult, { failed: 1 })
+    assert.equal(otherDeliveries.hasMore, false)
+    assert.equal(JSON.stringify(otherDeliveries).includes('wdel_1_abc'), false)
+    const otherForeign = await fetch(`${base}/api/events/deliveries?subscriptionId=wsub_test`, {
+      headers: { Authorization: `Bearer ${other.token}` },
+    })
+    assert.equal(otherForeign.status, 404, 'another token subscription id must look unknown')
+    assert.equal(((await otherForeign.json()) as any).error, 'subscription_unknown')
+    const adminSubs = (await (
+      await fetch(`${base}/api/events/subscriptions`, { headers: { Authorization: `Bearer ${sessionToken}` } })
+    ).json()) as any
+    assert.deepEqual(adminSubs.subscriptions.map((item: any) => item.id).sort(), ['wsub_other', 'wsub_test'])
+    const adminDeliveries = (await (
+      await fetch(`${base}/api/events/deliveries`, { headers: { Authorization: `Bearer ${sessionToken}` } })
+    ).json()) as any
+    assert.deepEqual(adminDeliveries.deliveries.map((item: any) => item.id), ['wdel_1_abc', 'wdel_2_other'])
+    assert.equal(adminDeliveries.summary.attempts, 2, 'admin sees all deliveries')
+    assert.equal(adminDeliveries.summary.delivered, 1)
+    assert.equal(adminDeliveries.summary.failed, 1)
 
     // Replay error mapping for a missing subscription (no receiver needed).
     const replayUnknown = await fetch(`${base}/api/events/replay`, {
