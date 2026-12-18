@@ -100,7 +100,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       setData(res)
       setMonitor(monRes)
       setError(null)
-      setPlayProviderId((prev) => prev || res.defaultProviderId || res.providers[0]?.id || '')
+      setPlayProviderId((prev) => res.providers.some(p => p.id === prev) ? prev : res.defaultProviderId || res.providers[0]?.id || '')
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
     } finally {
@@ -371,6 +371,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             method: 'POST',
           })
         }
+        if (setAsDefault) setPlayProviderId(res.provider.id)
+        if (setAsDefault || playProviderId === res.provider.id) setPlayModel('')
         setFeedback(__t('zaktualizowano-dostawce-0-zijiig', { 0: res.provider.name }))
       } else {
         const res = await apiRequest<{ provider: InferenceProviderView }>('/api/inference/providers', {
@@ -394,6 +396,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           __t('dodano-dostawce-0-1-klucz-04i3op', { 0: res.provider.name, 1: res.provider.defaultModel }),
         )
         setPlayProviderId(res.provider.id)
+        setPlayModel('')
       }
       setApiKeyInput('')
       setShowForm(false)
@@ -414,6 +417,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         `/api/inference/providers/${encodeURIComponent(id)}/default`,
         { method: 'POST' },
       )
+      setPlayProviderId(id)
+      setPlayModel('')
       setFeedback(__t('ustawiono-0-jako-domyslnego-dostawce-30kddk', { 0: res.provider.name }))
       await loadData()
     } catch (err) {
@@ -495,6 +500,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setFeedback(null)
     try {
       await apiRequest(`/api/inference/providers/${encodeURIComponent(provider.id)}`, { method: 'DELETE' })
+      if (playProviderId === provider.id) setPlayModel('')
       setFeedback(__t('usunieto-konfiguracje-dostawcy-0-mfq3v1', { 0: provider.name }))
       await loadData()
     } catch (err) {
@@ -1341,7 +1347,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             <div>
               <label htmlFor="play-provider" className="block text-xs font-medium mb-1">
                 {__t('dostawca-ai-ubck5f')}</label>
-              <select aria-label={__t('domyslny-model-gemini-m7d5v0')}
+              <select aria-label={__t('dostawca-ai-ubck5f')}
                 id="play-provider"
                 value={playProviderId}
                 onChange={(e) => {
