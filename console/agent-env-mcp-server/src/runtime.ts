@@ -2752,6 +2752,15 @@ export function buildMcpServerInstance(
       return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
     },
   }
+  // R168: a task belongs to the token that created it; operator/admin sees all.
+  const tasksAccess = {
+    get tokenId() {
+      return mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
+    },
+    get operator() {
+      return mcpRequestStateStorage.getStore()?.artifactOperator ?? options?.artifactOperator ?? false
+    },
+  }
   const localSubscribedResourceUris = new Set<string>()
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
@@ -2770,7 +2779,7 @@ export function buildMcpServerInstance(
       // Roadmap P5: the extension advertises itself in `server/discover` and
       // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
       extensions: [
-        createTasksExtension(stores.taskJobs),
+        createTasksExtension(stores.taskJobs, { access: () => tasksAccess }),
         createEventsExtension(stores.events, {
           access: () => eventsAccess,
           roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },

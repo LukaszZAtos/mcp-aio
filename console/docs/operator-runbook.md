@@ -2640,6 +2640,16 @@ consistent — `tasks/get` pokazuje `cancelled` po chwili, a efektów ubocznych
 nie ma, bo anulowane zadanie nie startuje. `notifications/cancelled` zadania nie
 anuluje.
 
+### Właściciel zadania
+
+Zadanie należy do tokenu, który je utworzył (`record.tokenId`). `tasks/get`,
+`tasks/update` i `tasks/cancel` sprawdzają właściciela: obcy token dostaje ten
+sam błąd `-32602 Task not found` co dla nieznanego `taskId` i nie widzi rekordu.
+Sesja operatora/admin (`role: admin`) widzi i zatrzymuje każde zadanie. Zadania
+z `tokenId: null` (np. utworzone przez sesję operatora) są dostępne tylko dla
+operatora — zwykły token nie może ich odczytać ani anulować. Lista narzędzi,
+TTL i tworzenie/restart zadań bez zmian.
+
 ### Trwałość i restart
 
 Zadania leżą w `AGENT_ENV_HOME/tasks/`, po jednym pliku JSON na zadanie, zapis
@@ -2660,6 +2670,7 @@ zadania-widma po odrzuconej zgodzie.
 | Sytuacja | Odpowiedź |
 | --- | --- |
 | nieznany `taskId` | `-32602`, `Task not found` |
+| cudze zadanie (inny token) | `-32602`, `Task not found` (bez ujawniania rekordu) |
 | `taskId` po TTL | `-32602`, `Task has expired` |
 | `tasks/*` bez capability | `-32021` z `data.requiredCapabilities.extensions` |
 | `tasks/*` w erze 2025 | `-32601` |
@@ -2669,7 +2680,11 @@ zadania-widma po odrzuconej zgodzie.
 Widok batchy ma panel „Kolejka zadań”: status, narzędzie, czas, postęp i przycisk
 Anuluj, odświeżany co 3 s. Panel czyta rekordy z `GET /api/tasks` (scope `traces:read`, obok tablicy zadań workspace) i
 anuluje przez `POST /api/tasks/:taskId/cancel` — te same wywołania store'u, co
-`tasks/get` i `tasks/cancel`. Copy jest w PL/EN/DE.
+`tasks/get` i `tasks/cancel`. Anulowanie wymaga scope `traces:write`: token z
+samym `traces:read` dostaje 403 `AUTH_SCOPE_REQUIRED` z
+`requiredScopes: ["traces:write"]`. Token nie-admin z `traces:write` anuluje
+tylko własne zadanie (cudze dostaje 404), a sesja operatora/admin (token sesji
+z panelem) anuluje każde zadanie. Copy jest w PL/EN/DE.
 
 ### Bramki tej wersji
 

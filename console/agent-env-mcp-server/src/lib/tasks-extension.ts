@@ -122,6 +122,25 @@ const taskUpdateParams = z.object({
   inputResponses: z.record(z.string(), z.unknown()).optional(),
 })
 
+export interface TasksExtensionAccess {
+  /** Token that owns the task; null for operator/stdio callers without a token record. */
+  tokenId: string | null
+  /** Operator session or admin caller: may see and stop any task. */
+  operator: boolean
+}
+
+export interface TasksExtensionDeps {
+  access?: () => TasksExtensionAccess
+}
+
+function canAccessTask(record: TaskJobRecord, access: TasksExtensionAccess): boolean {
+  if (access.operator) return true
+  // A task without a token owner belongs to the operator only; a regular token
+  // must not claim it by guessing a task id.
+  if (record.tokenId === null) return false
+  return access.tokenId !== null && record.tokenId === access.tokenId
+}
+
 /**
  * The extension the server passes to `new McpServer(..., { extensions })`.
  *
@@ -129,7 +148,17 @@ const taskUpdateParams = z.object({
  * three methods are registered as custom requests with their own schemas (the
  * SDK's 2025-era task vocabulary has no runtime on the modern era).
  */
-export function createTasksExtension(store: TaskJobStore): ServerExtension {
+export function createTasksExtension(store: TaskJobStore, deps?: TasksExtensionDeps): ServerExtension {
+  const accessOf = (): TasksExtensionAccess => deps?.access?.() ?? { tokenId: null, operator: false }
+  const notFound = (): ProtocolError => new ProtocolError(-32602, 'Task not found')
+  const owned = async (taskId: string): Promise<TaskJobView> => {
+    const access = accessOf()
+    const record = await store.get(taskId)
+    // A foreign task returns the same error as a missing one, so a token cannot
+    // probe whether another token owns a task id.
+    if (!record || !canAccessTask(record, access)) throw notFound()
+    return record
+  }
   return {
     id: TASKS_EXTENSION_ID,
     setup(ctx) {
@@ -143,24 +172,27 @@ export function createTasksExtension(store: TaskJobStore): ServerExtension {
 
       ctx.setRequestHandler('tasks/get', { params: taskIdParams }, async (params, context) => {
         guard(context)
-        const record = await store.get(params.taskId)
-        if (!record) throw new ProtocolError(-32602, 'Task not found')
+        const record = await owned(params.taskId)
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
         return taskGetResult(record)
       })
 
       ctx.setRequestHandler('tasks/update', { params: taskUpdateParams }, async (params, context) => {
         guard(context)
+        const current = await owned(params.taskId)
+        if (current.expired) throw new ProtocolError(-32602, 'Task has expired')
         const record = await store.answer(params.taskId, params.inputResponses ?? {})
-        if (!record) throw new ProtocolError(-32602, 'Task not found')
+        if (!record) throw notFound()
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
         return {}
       })
 
       ctx.setRequestHandler('tasks/cancel', { params: taskIdParams }, async (params, context) => {
         guard(context)
+        const current = await owned(params.taskId)
+        if (current.expired) throw new ProtocolError(-32602, 'Task has expired')
         const record = await store.cancel(params.taskId)
-        if (!record) throw new ProtocolError(-32602, 'Task not found')
+        if (!record) throw notFound()
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
         return {}
       })

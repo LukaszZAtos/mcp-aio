@@ -20274,10 +20274,10 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       elicitation: {},
       ...(withTasks ? { extensions: { 'io.modelcontextprotocol/tasks': {} } } : {}),
     })
-    const headers = (method: string, name?: string): Record<string, string> => ({
+    const headers = (method: string, name?: string, token = app.token): Record<string, string> => ({
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
-      Authorization: `Bearer ${app.token}`,
+      Authorization: `Bearer ${token}`,
       'MCP-Protocol-Version': '2026-07-28',
       'Mcp-Method': method,
       'x-mcp-session-id': sessionId,
@@ -20325,10 +20325,11 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       method: 'tasks/get' | 'tasks/update' | 'tasks/cancel',
       params: Record<string, unknown>,
       withTasks = true,
+      token = app.token,
     ): Promise<{ status: number; result: Record<string, any>; error?: Record<string, any> }> => {
       const res = await fetch(`${app.base}/mcp?profile=full`, {
         method: 'POST',
-        headers: headers(method, typeof params.taskId === 'string' ? params.taskId : undefined),
+        headers: headers(method, typeof params.taskId === 'string' ? params.taskId : undefined, token),
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 96,
@@ -20475,6 +20476,82 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     assert.equal(afterUpdate.result.status, 'working')
     assert.equal((await mcp.waitFor(answerTask.result.taskId, ['completed'])).status, 'completed')
 
+    // R168 (L3): a task belongs to its token; another token gets the same
+    // -32602 as for a missing id on get/update/cancel. Operator/admin sees all,
+    // and a legacy row with tokenId: null belongs to the operator only.
+    const mintP5Token = async (label: string, scopes: string[]): Promise<{ token: string; record: { id: string } }> => {
+      const res = await fetch(`${main.base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${main.adminToken}` },
+        body: JSON.stringify({ label, role: 'agent', scopes }),
+      })
+      assert.equal(res.status, 201)
+      return (await res.json()) as { token: string; record: { id: string } }
+    }
+    const otherToken = await mintP5Token('p5-other-agent', ['mcp:call'])
+    const heldJobs = main.stores.taskJobs
+    const heldOriginalRun = heldJobs.run
+    const held: Array<() => void> = []
+    heldJobs.run = (id, runner) => {
+      held.push(() => heldOriginalRun.call(heldJobs, id, runner, 0))
+    }
+    try {
+      const ownerTask = await mcp.call('sandbox_exec', { command: 'node -e "process.exit(0)"', scope: 'sandbox' }, true)
+      const ownerTaskId = String(ownerTask.result.taskId)
+      const ownerRecord = await heldJobs.get(ownerTaskId)
+      assert.ok(ownerRecord?.tokenId, 'the task record stores the owning token id')
+      assert.notEqual(ownerRecord?.tokenId, otherToken.record.id)
+
+      const foreignGet = await mcp.taskRequest('tasks/get', { taskId: ownerTaskId }, true, otherToken.token)
+      assert.equal(foreignGet.error?.code, -32602)
+      assert.match(String(foreignGet.error?.message), /Task not found/)
+      assert.equal(foreignGet.result?.status, undefined, 'a foreign task must not expose its record')
+      const foreignUpdate = await mcp.taskRequest(
+        'tasks/update',
+        { taskId: ownerTaskId, inputResponses: { approve: { action: 'accept', content: { approve: true } } } },
+        true,
+        otherToken.token,
+      )
+      assert.equal(foreignUpdate.error?.code, -32602)
+      const foreignCancel = await mcp.taskRequest('tasks/cancel', { taskId: ownerTaskId }, true, otherToken.token)
+      assert.equal(foreignCancel.error?.code, -32602)
+      assert.equal((await heldJobs.get(ownerTaskId))?.status, 'working', 'a foreign cancel must not change the task')
+
+      const ownerGet = await mcp.taskRequest('tasks/get', { taskId: ownerTaskId })
+      assert.equal(ownerGet.result.status, 'working')
+      const operatorGet = await mcp.taskRequest('tasks/get', { taskId: ownerTaskId }, true, main.adminToken)
+      assert.equal(operatorGet.result.status, 'working', 'the operator session sees every task')
+      const operatorCancel = await mcp.taskRequest('tasks/cancel', { taskId: ownerTaskId }, true, main.adminToken)
+      assert.equal(operatorCancel.error, undefined, 'the operator session cancels a token task')
+      assert.equal((await heldJobs.get(ownerTaskId))?.status, 'cancelled')
+
+      const ownerTask2 = await mcp.call('sandbox_exec', { command: 'node -e "process.exit(0)"', scope: 'sandbox' }, true)
+      const ownerTask2Id = String(ownerTask2.result.taskId)
+      const ownerUpdate = await mcp.taskRequest('tasks/update', { taskId: ownerTask2Id, inputResponses: {} })
+      assert.equal(ownerUpdate.error, undefined, 'the owner can answer its task')
+      const ownerCancel = await mcp.taskRequest('tasks/cancel', { taskId: ownerTask2Id })
+      assert.equal(ownerCancel.error, undefined, 'the owner can cancel its task')
+      assert.equal((await heldJobs.get(ownerTask2Id))?.status, 'cancelled')
+
+      const nullOwner = await heldJobs.create({
+        tool: 'sandbox_exec',
+        args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+        ttlMs: 600_000,
+        pollIntervalMs: 500,
+        profile: 'full',
+        tokenId: null,
+      })
+      const foreignNull = await mcp.taskRequest('tasks/get', { taskId: nullOwner.taskId }, true, otherToken.token)
+      assert.equal(foreignNull.error?.code, -32602, 'a token without an owner is operator-only')
+      const operatorNull = await mcp.taskRequest('tasks/get', { taskId: nullOwner.taskId }, true, main.adminToken)
+      assert.equal(operatorNull.result.status, 'working')
+      const operatorNullCancel = await mcp.taskRequest('tasks/cancel', { taskId: nullOwner.taskId }, true, main.adminToken)
+      assert.equal(operatorNullCancel.error, undefined)
+    } finally {
+      heldJobs.run = heldOriginalRun
+      held.length = 0
+    }
+
     // The server advertises the extension it serves.
     const discoverRes = await fetch(`${main.base}/mcp?profile=full`, {
       method: 'POST',
@@ -20538,6 +20615,74 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       headers: { Authorization: `Bearer ${main.adminToken}` },
     })
     assert.equal(invalid.status, 400)
+
+    // R168 (L4): traces:read cannot cancel; a non-admin token with traces:write
+    // cancels only its own task; the operator session cancels any task.
+    const mintApiToken = async (label: string, scopes: string[]): Promise<{ token: string; record: { id: string } }> => {
+      const res = await fetch(`${main.base}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${main.adminToken}` },
+        body: JSON.stringify({ label, role: 'agent', scopes }),
+      })
+      assert.equal(res.status, 201)
+      return (await res.json()) as { token: string; record: { id: string } }
+    }
+    const readerToken = await mintApiToken('p5-traces-read', ['traces:read'])
+    const writerToken = await mintApiToken('p5-traces-write', ['mcp:call', 'traces:write'])
+    const foreignWriterToken = await mintApiToken('p5-traces-write-other', ['mcp:call', 'traces:write'])
+    const cancelTask = await main.stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+      ttlMs: 600_000,
+      pollIntervalMs: 500,
+      profile: 'full',
+      tokenId: writerToken.record.id,
+    })
+    const cancelUrl = `${main.base}/api/tasks/${cancelTask.taskId}/cancel`
+    const denied = await fetch(cancelUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${readerToken.token}` },
+    })
+    assert.equal(denied.status, 403)
+    const deniedBody = (await denied.json()) as { denial?: { code?: string; requiredScopes?: string[] } }
+    assert.equal(deniedBody.denial?.code, 'AUTH_SCOPE_REQUIRED')
+    assert.deepEqual(deniedBody.denial?.requiredScopes, ['traces:write'])
+    assert.equal((await main.stores.taskJobs.get(cancelTask.taskId))?.status, 'working')
+    const foreignCancel = await fetch(cancelUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${foreignWriterToken.token}` },
+    })
+    assert.equal(foreignCancel.status, 404, 'a traces:write token cannot cancel another token task')
+    assert.equal((await main.stores.taskJobs.get(cancelTask.taskId))?.status, 'working')
+    const ownCancel = await fetch(cancelUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${writerToken.token}` },
+    })
+    assert.equal(ownCancel.status, 200)
+    assert.equal(((await ownCancel.json()) as { task: { status: string } }).task.status, 'cancelled')
+    const operatorTask = await main.stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+      ttlMs: 600_000,
+      pollIntervalMs: 500,
+      profile: 'full',
+      tokenId: writerToken.record.id,
+    })
+    const operatorCancel = await fetch(`${main.base}/api/tasks/${operatorTask.taskId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(operatorCancel.status, 200, 'the operator session cancels any task')
+    const missingCancel = await fetch(`${main.base}/api/tasks/task_missing/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${writerToken.token}` },
+    })
+    assert.equal(missingCancel.status, 404)
+    const expiredCancel = await fetch(`${main.base}/api/tasks/${expiring.result.taskId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(expiredCancel.status, 410)
   } finally {
     await main.close()
   }
@@ -20566,7 +20711,7 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
   const second = await startApp(restartHome, 'suite-p5-restart-password')
   try {
     const mcp = open(second)
-    const recovered = await mcp.taskRequest('tasks/get', { taskId: orphanId })
+    const recovered = await mcp.taskRequest('tasks/get', { taskId: orphanId }, true, first.token)
     assert.equal(recovered.result.status, 'failed', 'a dead process must not leave a task working')
     assert.match(String(recovered.result.statusMessage), /restarted/i)
     assert.equal(recovered.result.error?.code, -32603)

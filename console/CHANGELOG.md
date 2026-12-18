@@ -62,6 +62,23 @@ rejections. Docs updated in `console/docs/operator-runbook.md` and
 tool (378/52), dependency or version change. The optional localhost-only
 consent warning was not added.
 
+### Tasks ownership and cancel scope (R168, L3 and L4)
+
+Tasks in the 2026-07-28 Tasks extension now belong to the token that created
+them. `tasks/get`, `tasks/update` and `tasks/cancel` compare `record.tokenId`
+with the caller token (or the operator/admin session) and return the same
+`-32602 Task not found` for a foreign task as for a missing one, so another
+token cannot read, answer or cancel a task. Tasks created without a token
+owner (`tokenId: null`) are accessible to the operator only. The console
+`POST /api/tasks/:taskId/cancel` now requires `traces:write` instead of
+`traces:read`; a non-admin token may cancel only its own task, while the
+operator session cancels any task. `GET /api/tasks`, `task.finished`, the tool
+list, TTL and task creation/restart are unchanged. Tests extend the existing
+P5 Tasks suite in `console/tests/self-improvement.test.ts`; docs updated in
+`console/docs/operator-runbook.md` section 33; proof in
+`console/docs/proof/r168-tasks-owner-and-cancel-scope.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Whole-file store quarantine (R163, L2)
 
 All whole-file JSON stores now use the R155 quarantine path instead of silently

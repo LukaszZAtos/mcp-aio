@@ -2570,15 +2570,30 @@ export async function createMcpAioApp(
   // MCP client polls, and cancel uses the same store call as `tasks/cancel`.
   // The records ride on `GET /api/tasks` next to the workspace board fields, so
   // the existing board keeps its shape and one request feeds both panels.
-  app.post('/api/tasks/:taskId/cancel', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/tasks/:taskId/cancel', requireScope('traces:write'), async (req, res) => {
     try {
+      const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const current = await stores.taskJobs.get(req.params.taskId)
+      if (!current) {
+        res.status(404).json({ error: localizeServerText('Task not found.', lang) })
+        return
+      }
+      // Operator/admin sessions cancel any task; a token may stop only its own.
+      // A task without a token owner belongs to the operator only.
+      if (caller.role !== 'admin' && (caller.tokenId ?? null) !== null) {
+        if (current.tokenId === null || current.tokenId !== caller.tokenId) {
+          res.status(404).json({ error: localizeServerText('Task not found.', lang) })
+          return
+        }
+      }
       const record = await stores.taskJobs.cancel(req.params.taskId)
       if (!record) {
-        res.status(404).json({ error: localizeServerText('Task not found.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
+        res.status(404).json({ error: localizeServerText('Task not found.', lang) })
         return
       }
       if (record.expired) {
-        res.status(410).json({ error: localizeServerText('Task has expired.', resolveServerLang(req.query.lang, req.header('accept-language'))) })
+        res.status(410).json({ error: localizeServerText('Task has expired.', lang) })
         return
       }
       sendRedactedJson(res, 200, {
