@@ -1,3 +1,4 @@
+import type { OwnerAccess } from '../../agent-env-mcp-server/src/store/access.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 
 export interface AgentHealthDailyPoint {
@@ -256,19 +257,32 @@ function finalizeProfile(acc: AgentAccumulator, dayKeys: string[]): AgentHealthP
 
 export async function buildAgentHealthReport(
   stores: UnifiedStores,
-  options: { agent?: string; days?: number; nowMs?: number } = {},
+  options: { agent?: string; days?: number; nowMs?: number; access?: OwnerAccess } = {},
 ): Promise<AgentHealthResponse> {
   const days = Math.min(Math.max(options.days ?? 30, 7), 90)
   const nowMs = options.nowMs ?? Date.now()
   const dayKeys = buildDayKeys(days, nowMs)
   const dayKeySet = new Set(dayKeys)
 
-  const [traces, runs, evalResults, handovers] = await Promise.all([
-    stores.traces.read({ limit: 4000 }),
-    stores.runs.list(500),
+  const [allTraces, runs, allEvalResults, allHandovers] = await Promise.all([
+    stores.traces.read({ limit: 4000, access: options.access }),
+    stores.runs.list(500, options.access),
     stores.evals.listResults({ limit: 300 }),
     stores.handovers.list(200),
   ])
+  const access = options.access
+  const visibleSessions = new Set<string>([
+    ...runs.map((r) => r.sessionId),
+    ...allTraces.map((t) => t.sessionId),
+  ])
+  const scoped = Boolean(access && !access.operator)
+  const traces = scoped ? allTraces.filter((t) => visibleSessions.has(t.sessionId)) : allTraces
+  const evalResults = scoped
+    ? allEvalResults.filter((r) => visibleSessions.has(r.sessionId))
+    : allEvalResults
+  const handovers = scoped
+    ? allHandovers.filter((h) => visibleSessions.has(h.sessionId))
+    : allHandovers
 
   const accumulators = new Map<string, AgentAccumulator>()
   const allAccumulator = createAccumulator('all', dayKeys)

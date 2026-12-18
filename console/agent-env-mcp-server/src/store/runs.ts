@@ -5,6 +5,7 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
+import { canAccessOwner, type OwnerAccess } from './access.js'
 
 export type AgentRunStatus =
   'queued' | 'running' | 'awaiting_approval' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'timed_out'
@@ -51,6 +52,8 @@ export interface AgentRunRecord {
   id: string
   idempotencyKey: string | null
   sessionId: string
+  /** R194: token that owns this run; null/missing means operator-only legacy data. */
+  tokenId?: string | null
   title: string
   prompt: string
   skillSlug: string | null
@@ -117,20 +120,22 @@ export class RunStore {
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
-  async list(limit = 50): Promise<AgentRunRecord[]> {
+  async list(limit = 50, access?: OwnerAccess): Promise<AgentRunRecord[]> {
     await this.init()
-    const all = await this.loadAll()
+    const all = (await this.loadAll()).filter((r) => canAccessOwner(r.tokenId, access))
     return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, Math.max(1, Math.min(limit, 200)))
   }
 
-  async get(id: string): Promise<AgentRunRecord | null> {
+  async get(id: string, access?: OwnerAccess): Promise<AgentRunRecord | null> {
     const all = await this.loadAll()
-    return all.find((r) => r.id === id) ?? null
+    const run = all.find((r) => r.id === id) ?? null
+    return run && canAccessOwner(run.tokenId, access) ? run : null
   }
 
   async create(input: {
     idempotencyKey?: string | null
     sessionId: string
+    tokenId?: string | null
     title: string
     prompt: string
     skillSlug?: string | null
@@ -149,8 +154,9 @@ export class RunStore {
     return withLock(this.lockDir, 'runs', async () => {
       const all = await this.loadAll()
       const idem = input.idempotencyKey?.trim() || null
+      const ownerTokenId = input.tokenId ?? null
       if (idem) {
-        const duplicate = all.find((r) => r.idempotencyKey === idem)
+        const duplicate = all.find((r) => r.idempotencyKey === idem && (r.tokenId ?? null) === ownerTokenId)
         if (duplicate) return { created: false, run: duplicate }
       }
       const now = new Date().toISOString()
@@ -158,6 +164,7 @@ export class RunStore {
         id: `run_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
         idempotencyKey: idem,
         sessionId: input.sessionId,
+        tokenId: ownerTokenId,
         title: redactText(input.title.trim() || input.prompt.trim().slice(0, 80)),
         prompt: redactText(input.prompt.trim()),
         skillSlug: input.skillSlug?.trim() || null,

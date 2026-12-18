@@ -292,6 +292,7 @@ export interface UnifiedStores {
     skillSlug?: string | null
     maxSteps?: number
     waitForCompletion?: boolean
+    tokenId?: string | null
   }) => Promise<{
     runId: string
     summary: string
@@ -2911,6 +2912,8 @@ export function buildMcpServerInstance(
   }
 
   const traceProfile = options?.profile ?? options?.mrtr?.profileId ?? 'stdio'
+  const traceTokenId = (): string | null =>
+    mcpRequestStateStorage.getStore()?.tokenId ?? options?.mrtr?.tokenId ?? null
   const tokenBudget = tokenBudgetFromConfig(stores.config)
   installToolTracing(
     server,
@@ -2924,6 +2927,7 @@ export function buildMcpServerInstance(
     tokenBudget,
     traceProfile,
     stores.usageLearning,
+    traceTokenId,
   )
   if (options?.lazyArtifactBuild) {
     ;(server as unknown as { __onlyTool?: string }).__onlyTool = options.onlyTool ?? undefined
@@ -3334,7 +3338,9 @@ export function buildMcpServerInstance(
     stores.config.inferenceTimeoutMs,
     invokeLocalTool,
     context,
-    stores.agentRunHook,
+    stores.agentRunHook
+      ? (input) => stores.agentRunHook!({ ...input, tokenId: traceTokenId() })
+      : undefined,
   )
   registerPromptTools(server, stores.prompts, context)
   registerProcessTools(server, stores.processes)
@@ -3546,7 +3552,7 @@ export function buildMcpServerInstance(
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
   installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
   // R15: measure the final tools/list result (after list-order and app meta).
-  if (!options?.internalCatalog) installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile)
+  if (!options?.internalCatalog) installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile, traceTokenId)
 
   // R5 part 2: advertise one SHA-256 digest of the whole registered tool
   // definition set (description + inputSchema + outputSchema + annotations)
@@ -3645,6 +3651,7 @@ export function buildMcpServerInstance(
         stores.traces.record({
           sessionId,
           agent,
+          tokenId: traceTokenId(),
           kind: 'tool',
           tool: name,
           status: 'error',
@@ -3736,6 +3743,7 @@ export function buildMcpServerInstance(
             stores.traces.record({
               sessionId,
               agent,
+              tokenId: traceTokenId(),
               kind: 'tool',
               tool: name,
               status: 'error',

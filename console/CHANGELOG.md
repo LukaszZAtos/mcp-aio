@@ -5,6 +5,35 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Trace/run owner and per-token filtering on `traces:read` routes (R194, L2 round 21)
+
+`TraceEvent` and `AgentRunRecord` now carry an optional `tokenId?: string | null`.
+Tool calls record it from the call identity (`options.mrtr?.tokenId ?? null`;
+operator/stdio is `null`), workflow and Dojo runs pass the caller token through
+`RunStore.create`, and old records without the field are treated as `null`.
+`TraceStore.read/analyze/summary/tokenSavingsReport` (plus the session usage
+used by `/api/costs`) and `RunStore.list/get` accept `access: { ownerId,
+operator }`; the shared `canAccessOwner` helper lets admin/operator see
+everything (including legacy records) and a token see only records with its own
+`tokenId`. `console/server.ts` applies the filter to `/api/overview` (own
+`recentRuns`, `pendingApprovals`, `recentReflections` and trace counters),
+`/api/runs`, `/api/runs/:id`, `/api/traces`, `/api/traces/:id`, `/api/costs`,
+`/api/audit`, `/api/audit/export.csv`, `/api/timeline/sessions` and `/:id`,
+`/api/agents/health`, `/api/analytics/performance-heatmap`,
+`/api/mcp/resilience`, `/api/tools/catalog`, `/api/policies/simulate` and
+`/api/profiler/*`. Ownerless routes (feedback, reflections, goals,
+interaction-logs, collaborations, behavior-audit, batches, orchestrator,
+coordination-hub, dojo/session-report, timeline/replays, prompt-optimizer)
+require the admin/operator role (403 for an ordinary token). MCP tools and
+existing operator/admin tests are unchanged. `console/tests/large-results.test.ts`
+adds the R194 isolation sequence (tokens A/B, token A run and trace, legacy run
+and trace without `tokenId`, admin view, 403 on ownerless routes); R193 detail
+checks now assert 404 for a foreign token. L2 is marked closed in the safe
+variant in `console/docs/research/round21-2026-12.md`; the final permissions
+model decision remains with Lukasz. Proof in
+`console/docs/proof/r194-trace-run-owner.md`. Version stays 0.1.72, 378 tools in
+52 groups, 88 suites, no new dependency.
+
 ### Site: keyboard access to the `#quality` table and no 1024 px header overflow (R191)
 
 The product site (repository root) had two open issues from the R181 audit. In

@@ -452,6 +452,7 @@ export async function createMcpAioApp(
     skillSlug?: string | null
     maxSteps?: number
     waitForCompletion?: boolean
+    tokenId?: string | null
   }) => {
     const started = await runner.startRun({
       title: input.title,
@@ -461,6 +462,7 @@ export async function createMcpAioApp(
       allowedToolGroups: input.allowedToolGroups,
       skillSlug: input.skillSlug ?? undefined,
       maxSteps: input.maxSteps ?? 6,
+      tokenId: input.tokenId ?? null,
     })
     let finalRun = started.run
     if (input.waitForCompletion !== false) {
@@ -672,14 +674,43 @@ export async function createMcpAioApp(
     return createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 24)
   }
 
-  // R182: the REST artifact routes use the same per-token view as the R173
-  // explorer. Admin/operator sees all; a token sees only its own artifacts.
-  function artifactAccessFor(req: Request): { ownerId: string | null; operator: boolean } {
+  // R182/R194: artifacts, traces and runs use the same per-caller view.
+  // Admin/operator sees all (including legacy records without tokenId); a token
+  // sees only records owned by its tokenId.
+  function ownerAccessFor(req: Request): { ownerId: string | null; operator: boolean } {
     const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
     const operator = caller?.role === 'admin'
     if (operator) return { ownerId: null, operator: true }
     const ownerId = caller?.tokenId ?? `tok_${bearerHash(req)}`
     return { ownerId, operator: false }
+  }
+
+  function artifactAccessFor(req: Request): { ownerId: string | null; operator: boolean } {
+    return ownerAccessFor(req)
+  }
+
+  // R194: routes without an owner field on their records stay operator-only.
+  function requireOperatorRole(req: Request, res: Response, next: NextFunction): void {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    if (!caller) {
+      res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
+      return
+    }
+    if (caller.role !== 'admin') {
+      const requiredScope = 'admin'
+      res.setHeader('Link', AGENT_FEEDBACK_LINK)
+      res.status(403).json({
+        error: localizeServerText(`Brak wymaganego uprawnienia (${requiredScope}) dla tego zasobu.`, lang),
+        denial: authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['admin'],
+          remediationHint: 'Use an operator session or a token with the admin role.',
+        }),
+      })
+      return
+    }
+    next()
   }
 
   function hasStandingWriteGrant(caller: AuthenticatedCaller): boolean {
@@ -1731,12 +1762,12 @@ export async function createMcpAioApp(
   // R8c: resilience settings, circuit breaker state and per-tool reliability
   // metrics from TraceStore (calls, errors, timeouts, retries, circuit opens,
   // idempotent replays).
-  app.get('/api/mcp/resilience', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/resilience', requireScope('traces:read'), async (req, res) => {
     try {
       const service = getResilienceService(stores.config)
       // Show the shared on-disk state, including after a restart or from another replica.
       await service.refreshState()
-      const analysis = await stores.traces.analyze({ limit: 1000 })
+      const analysis = await stores.traces.analyze({ limit: 1000, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, {
         ok: true,
         persistent: true,
@@ -2717,6 +2748,7 @@ export async function createMcpAioApp(
   app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const access = ownerAccessFor(req)
       const [
         memories,
         skills,
@@ -2724,9 +2756,9 @@ export async function createMcpAioApp(
         taskCounts,
         traceSummary,
         handovers,
-        runs,
-        pendingApprovals,
-        reflections,
+        allRuns,
+        allPendingApprovals,
+        allReflections,
         evalSuites,
         evalResults,
         graphEdges,
@@ -2735,14 +2767,16 @@ export async function createMcpAioApp(
         secrets,
         tokens,
         inferenceState,
+        ownRuns,
+        ownTraceEvents,
       ] = await Promise.all([
         stores.memory.list(),
         stores.skills.list(),
         stores.tasks.list({ limit: 100 }),
         stores.tasks.counts(),
-        stores.traces.summary(),
+        stores.traces.summary(access),
         stores.handovers.list(20),
-        stores.runs.list(20),
+        stores.runs.list(20, access),
         stores.policies.listApprovals({ status: 'pending' }),
         stores.reflections.list(),
         stores.evals.listSuites(),
@@ -2753,7 +2787,23 @@ export async function createMcpAioApp(
         stores.secrets.list(),
         stores.tokens.list(),
         stores.inference.list(),
+        access.operator ? Promise.resolve([]) : stores.runs.list(200, access),
+        access.operator ? Promise.resolve([]) : stores.traces.read({ limit: 5000, access }),
       ])
+      const ownSessionIds = access.operator
+        ? null
+        : new Set<string>([
+            ...(caller.defaultSessionId ? [caller.defaultSessionId] : []),
+            ...ownRuns.map((r) => r.sessionId),
+            ...ownTraceEvents.map((e) => e.sessionId),
+          ])
+      const runs = allRuns
+      const pendingApprovals = ownSessionIds
+        ? allPendingApprovals.filter((a) => ownSessionIds.has(a.sessionId))
+        : allPendingApprovals
+      const reflections = ownSessionIds
+        ? allReflections.filter((r) => ownSessionIds.has(r.sessionId))
+        : allReflections
 
       const defaultProvider =
         inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
@@ -2836,19 +2886,20 @@ export async function createMcpAioApp(
   })
 
   // --- Dojo & Agent Runs + Direct MCP Tool Tester ---
-  app.get('/api/runs', requireScope('traces:read'), async (_req, res) => {
-    const runs = await stores.runs.list(60)
+  app.get('/api/runs', requireScope('traces:read'), async (req, res) => {
+    const runs = await stores.runs.list(60, ownerAccessFor(req))
     sendRedactedJson(res, 200, { runs })
   })
 
   app.get('/api/runs/:id', requireScope('traces:read'), async (req, res) => {
-    const run = await stores.runs.get(req.params.id!)
+    const access = ownerAccessFor(req)
+    const run = await stores.runs.get(req.params.id!, access)
     if (!run) {
       sendRedactedJson(res, 404, { error: `Nie znaleziono procesu ${req.params.id}.` })
       return
     }
     const [traces, approvals, allSnapshots, reflections, allEvalResults, artifacts] = await Promise.all([
-      stores.traces.read({ sessionId: run.sessionId, limit: 200 }),
+      stores.traces.read({ sessionId: run.sessionId, limit: 200, access }),
       stores.policies.listApprovals({ sessionId: run.sessionId }),
       stores.snapshots.list(80),
       stores.reflections.list(run.sessionId),
@@ -2895,8 +2946,10 @@ export async function createMcpAioApp(
           }
         }
       }
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await runner.startRun({
         ...runPayload,
+        tokenId: caller.tokenId ?? null,
         lang: resolveServerLang(req.query.lang, req.header('accept-language')),
       })
       if (replayForkId && result.run?.id) {
@@ -2919,14 +2972,14 @@ export async function createMcpAioApp(
   })
 
   // --- Batch Runner (Parallel DAG Agent Workflows in Dojo) & Global Resource Governor ---
-  app.get('/api/batches', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/batches', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const limitRaw = Number.parseInt(String(req.query.limit ?? '40'), 10)
     const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 100)) : 40
     const batches = await batchRunner.list(limit)
     sendRedactedJson(res, 200, { batches })
   })
 
-  app.get('/api/batches/resource-governor', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/batches/resource-governor', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
@@ -2976,7 +3029,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/dojo/auto-scale', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/dojo/auto-scale', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const telemetry = await stores.resourceGovernor.evaluate(
         stores.runs,
@@ -3027,7 +3080,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/auto-scale/simulate', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/auto-scale/simulate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       cpuLoadPct: z.number().min(0).max(100).optional(),
       memoryUtilizationPct: z.number().min(0).max(100).optional(),
@@ -3057,7 +3110,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/batches/load-balancer/evaluate', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/batches/load-balancer/evaluate', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       cpuLoadPct: z.number().min(0).max(100).optional(),
       memoryUtilizationPct: z.number().min(0).max(100).optional(),
@@ -3122,7 +3175,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/batches/:id', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/batches/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const detail = await batchRunner.get(req.params.id!)
     if (!detail) {
       sendRedactedJson(res, 404, { error: `Nie znaleziono batcha ${req.params.id}.` })
@@ -3235,6 +3288,7 @@ export async function createMcpAioApp(
       const { server } = buildMcpServerInstance(stores, {
         sessionId,
         agent: caller.label,
+        mrtr: { profileId: 'console', tokenId: caller.tokenId ?? null },
         enforcePolicyGates: !parsed.data.bypassApprovalGate,
         onApprovalRequired: (approvalId, tool, reason) => {
           hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
@@ -3255,7 +3309,7 @@ export async function createMcpAioApp(
         : ''
       const durationMs = Date.now() - started
       await stores.traces.waitForPending()
-      const latestTraces = await stores.traces.read({ sessionId, tool: parsed.data.tool, limit: 1 })
+      const latestTraces = await stores.traces.read({ sessionId, tool: parsed.data.tool, limit: 1, access: ownerAccessFor(req) })
       const traceId = latestTraces[0]?.id ?? null
       const approvalMatch = result.isError ? text.match(/APPROVAL_REQUIRED:([a-zA-Z0-9_-]+)/) : null
       const approvalRequiredId = approvalMatch?.[1] ?? null
@@ -3276,7 +3330,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/tools/catalog', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/tools/catalog', requireScope('traces:read'), async (req, res) => {
     const cleanup: { client: Client | null; closeServer: (() => Promise<void>) | null } = {
       client: null,
       closeServer: null,
@@ -3310,8 +3364,8 @@ export async function createMcpAioApp(
           const [{ tools }, bridgeServers, traceAnalysis, recentTraceEvents, policyRules] = await Promise.all([
             catalogClient.listTools(),
             stores.bridge.list(),
-            stores.traces.analyze({ limit: 1000 }),
-            stores.traces.read({ limit: 240 }),
+            stores.traces.analyze({ limit: 1000, access: ownerAccessFor(req) }),
+            stores.traces.read({ limit: 240, access: ownerAccessFor(req) }),
             stores.policies.listRules(),
           ])
           const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
@@ -3424,6 +3478,7 @@ export async function createMcpAioApp(
         internalCatalog: true,
         callerId,
         artifactOperator,
+        mrtr: { profileId: 'console', tokenId: caller?.tokenId ?? null },
       })
       await server.connect(serverTransport)
       closeServer = () => server.close()
@@ -4227,7 +4282,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const recentTraces = await stores.traces.read({ limit: 350 })
+      const recentTraces = await stores.traces.read({ limit: 350, access: ownerAccessFor(req) })
       const simulation = await stores.policies.simulateWhatIf({
         draftRules: parsed.data.draftRules,
         scenarios: parsed.data.scenarios,
@@ -4334,7 +4389,7 @@ export async function createMcpAioApp(
     try {
       const report = await analyzeAgentExecutionPatterns(
         { traces: stores.traces, runs: stores.runs, skills: stores.skills },
-        { runId, sessionId, limitRuns },
+        { runId, sessionId, limitRuns, access: ownerAccessFor(req) },
       )
       sendRedactedJson(res, 200, report)
     } catch (error) {
@@ -4434,6 +4489,7 @@ export async function createMcpAioApp(
           ...parsed.data,
           toolSchemaCount: toolSchemaCount || undefined,
         },
+        ownerAccessFor(req),
       )
       sendRedactedJson(res, 200, estimate)
     } catch (error) {
@@ -4446,7 +4502,7 @@ export async function createMcpAioApp(
     const limitRaw = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 40
     const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(limitRaw, 100)) : 40
     try {
-      const sessions = await listTimelineSessions(stores, limit)
+      const sessions = await listTimelineSessions(stores, limit, ownerAccessFor(req))
       sendRedactedJson(res, 200, { sessions })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -4455,7 +4511,7 @@ export async function createMcpAioApp(
 
   app.get('/api/timeline/sessions/:id', requireScope('traces:read'), async (req, res) => {
     try {
-      const detail = await buildAgentTimelineDetail(stores, req.params.id!)
+      const detail = await buildAgentTimelineDetail(stores, req.params.id!, ownerAccessFor(req))
       if (!detail) {
         sendRedactedJson(res, 404, { error: `Nie znaleziono sesji ani przebiegu "${req.params.id}".` })
         return
@@ -4467,12 +4523,12 @@ export async function createMcpAioApp(
   })
 
   // --- Real-Time Dual-Agent Collaboration ---
-  app.get('/api/collaborations', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/collaborations', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     const sessions = await collabStore.list(50)
     sendRedactedJson(res, 200, { sessions })
   })
 
-  app.get('/api/collaborations/:id', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/collaborations/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const session = await collabStore.get(req.params.id!)
     if (!session) {
       sendRedactedJson(res, 404, { error: `Nie znaleziono sesji współpracy "${req.params.id}".` })
@@ -4559,7 +4615,7 @@ export async function createMcpAioApp(
   })
 
   // --- Agent Interaction Log (Multi-Agent Dialogue & Task Partitioning Audit) ---
-  app.get('/api/interaction-logs', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/interaction-logs', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const collaborationId =
         typeof req.query.collaborationId === 'string' && req.query.collaborationId.trim()
@@ -4593,7 +4649,7 @@ export async function createMcpAioApp(
   })
 
   // --- Dojo Task Scheduler Service (Persistent Cron / Offline Orchestrator Execution) ---
-  app.get('/api/dojo-scheduler/tasks', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/dojo-scheduler/tasks', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const projectId =
         typeof req.query.projectId === 'string' && req.query.projectId.trim()
@@ -5047,6 +5103,7 @@ export async function createMcpAioApp(
 
   // --- Traces, Context Budget & Reflections ---
   app.get('/api/traces', requireScope('traces:read'), async (req, res) => {
+    const access = ownerAccessFor(req)
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
     const tool = typeof req.query.tool === 'string' && req.query.tool ? req.query.tool : undefined
     const status = req.query.status === 'ok' || req.query.status === 'error' ? req.query.status : undefined
@@ -5059,11 +5116,11 @@ export async function createMcpAioApp(
     const limit = Number.parseInt(String(req.query.limit ?? '200'), 10) || 200
 
     const [events, handoverList] = await Promise.all([
-      stores.traces.read({ sessionId, tool, status, traceId, limit }),
+      stores.traces.read({ sessionId, tool, status, traceId, limit, access }),
       stores.handovers.list(500),
     ])
     const analysis = await stores.traces.analyze(
-      { sessionId, tool, status, traceId, limit: 1000 },
+      { sessionId, tool, status, traceId, limit: 1000, access },
       new Set(handoverList.map((h) => h.sessionId)),
     )
     sendRedactedJson(res, 200, { events, analysis })
@@ -5074,15 +5131,20 @@ export async function createMcpAioApp(
   // server tools use. Nothing is added to the tool responses.
   app.get('/api/costs', requireScope('traces:read'), async (req, res) => {
     try {
+      const access = ownerAccessFor(req)
       const requestedSession =
         typeof req.query.sessionId === 'string' && req.query.sessionId.trim()
           ? req.query.sessionId.trim()
           : undefined
-      const recent = await stores.traces.read({ limit: 2000 })
+      const recent = await stores.traces.read({ limit: 2000, access })
       const latestTool = recent.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)
-      const sessionId = requestedSession ?? latestTool?.sessionId ?? null
+      let sessionId = requestedSession ?? latestTool?.sessionId ?? null
+      if (requestedSession && !access.operator && !recent.some((event) => event.sessionId === requestedSession)) {
+        const ownSessionEvents = await stores.traces.read({ sessionId: requestedSession, limit: 1, access })
+        if (ownSessionEvents.length === 0) sessionId = null
+      }
       const budget = tokenBudgetFromConfig(stores.config)
-      const usageBudget = sessionId ? await buildUsageBudget(stores.traces, stores.config, sessionId) : null
+      const usageBudget = sessionId ? await buildUsageBudget(stores.traces, stores.config, sessionId, access) : null
       const lastCall = usageBudget?.lastCall ?? null
       const session = usageBudget
         ? {
@@ -5101,7 +5163,7 @@ export async function createMcpAioApp(
             lastAt: lastCall?.ts ?? null,
           }
         : null
-      const report = await stores.traces.tokenSavingsReport({ limit: 50 })
+      const report = await stores.traces.tokenSavingsReport({ limit: 50, access })
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: report.generatedAt,
@@ -5162,7 +5224,7 @@ export async function createMcpAioApp(
 
   // R78: local agent feedback entries from feedback.jsonl with type/tool/range
   // filters, counters per type and per tool, and keyset cursor paging.
-  app.get('/api/feedback', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/feedback', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const parsed = parseFeedbackQuery(req.query as Record<string, unknown>)
       if (!parsed.ok) {
@@ -5405,7 +5467,7 @@ export async function createMcpAioApp(
         return
       }
       const [events, extraSecrets] = await Promise.all([
-        stores.traces.read({ limit: 5000 }),
+        stores.traces.read({ limit: 5000, access: ownerAccessFor(req) }),
         stores.secrets.rawValues().catch(() => [] as string[]),
       ])
       const page = buildAudit(events, parsed.query, { extraSecrets, cursor: parsed.cursor })
@@ -5436,7 +5498,7 @@ export async function createMcpAioApp(
         return
       }
       const [events, extraSecrets] = await Promise.all([
-        stores.traces.read({ limit: 5000 }),
+        stores.traces.read({ limit: 5000, access: ownerAccessFor(req) }),
         stores.secrets.rawValues().catch(() => [] as string[]),
       ])
       const page = buildAudit(events, { ...parsed.query, limit: 5000 }, { extraSecrets, cursor: null })
@@ -5463,7 +5525,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 400, { error: 'Brak identyfikatora śladu.' })
       return
     }
-    const events = await stores.traces.read({ limit: 2000 })
+    const events = await stores.traces.read({ limit: 2000, access: ownerAccessFor(req) })
     const event = events.find((e) => e.id === targetId) ?? null
     if (!event) {
       sendRedactedJson(res, 404, { error: `Nie znaleziono śladu ${targetId}.` })
@@ -5478,7 +5540,7 @@ export async function createMcpAioApp(
       const agent = typeof req.query.agent === 'string' && req.query.agent.trim() ? req.query.agent.trim() : undefined
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 7), 90) : 30
-      const report = await buildAgentHealthReport(stores, { agent, days })
+      const report = await buildAgentHealthReport(stores, { agent, days, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -5490,7 +5552,7 @@ export async function createMcpAioApp(
       const rawDays = Number.parseInt(String(req.query.days ?? '30'), 10)
       const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 1), 90) : 30
       const skill = typeof req.query.skill === 'string' && req.query.skill.trim() ? req.query.skill.trim() : null
-      const report = await buildPerformanceHeatmapReport(stores, { days, skill })
+      const report = await buildPerformanceHeatmapReport(stores, { days, skill, access: ownerAccessFor(req) })
       sendRedactedJson(res, 200, report)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -5639,7 +5701,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/reflections', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/reflections', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const sessionId = typeof req.query.sessionId === 'string' && req.query.sessionId ? req.query.sessionId : undefined
     const reports = await stores.reflections.list(sessionId)
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
@@ -6058,7 +6120,7 @@ export async function createMcpAioApp(
     evals: stores.evals,
   }
 
-  app.get('/api/goals', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/goals', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const statusRaw = typeof req.query.status === 'string' ? req.query.status : undefined
       const status =
@@ -6132,7 +6194,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/goals/:id', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/goals/:id', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const goal = await stores.goals.get(req.params.id!)
     if (!goal) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono celu.' })
@@ -6237,7 +6299,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/goals/:id/brief', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/goals/:id/brief', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const verifyFirst = req.query.verify !== '0' && req.query.verify !== 'false'
       const brief = await stores.goals.buildResumeBrief(req.params.id!, goalVerifyDeps, {
@@ -7176,6 +7238,7 @@ export async function createMcpAioApp(
       stores.traces.record({
         sessionId,
         agent: caller.label,
+        tokenId: caller.tokenId ?? null,
         kind: 'custom',
         tool: 'pages_deploy',
         status: 'ok',
@@ -7549,6 +7612,7 @@ export async function createMcpAioApp(
       const traceEvent = stores.traces.record({
         sessionId,
         agent: caller.label,
+        tokenId: caller.tokenId ?? null,
         kind: 'tool',
         tool: `bridge:${outcome.serverName}:${outcome.toolName}`,
         status: outcome.isError ? 'error' : 'ok',
@@ -7576,6 +7640,7 @@ export async function createMcpAioApp(
       stores.traces.record({
         sessionId,
         agent: caller.label,
+        tokenId: caller.tokenId ?? null,
         kind: 'tool',
         tool: `bridge:${req.params.id}:${parsed.data.toolName}`,
         status: 'error',
@@ -9404,7 +9469,7 @@ export async function createMcpAioApp(
   })
 
   // --- Dojo Replay (Timeline Branch Forking & Simulation) ---
-  app.get('/api/timeline/replays', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/timeline/replays', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const sessionId =
         typeof req.query.sessionId === 'string' && req.query.sessionId.trim() ? req.query.sessionId.trim() : undefined
@@ -9415,7 +9480,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/timeline/sessions/:id/replays', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/timeline/sessions/:id/replays', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const detail = await buildAgentTimelineDetail(stores, req.params.id!)
       const targetSessionId = detail?.sessionId ?? req.params.id!
@@ -9526,7 +9591,7 @@ export async function createMcpAioApp(
   })
 
   // --- Trace-Driven Prompt & Execution Auto-Optimizer ---
-  app.get('/api/traces/prompt-optimizer', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/traces/prompt-optimizer', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const report = await tracePromptOptimizer.buildReport(stores)
       sendRedactedJson(res, 200, report)
@@ -9535,7 +9600,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/traces/prompt-optimizer/optimize', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/traces/prompt-optimizer/optimize', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       prompt: z.string().trim().min(4, 'Wpisz treść promptu do optymalizacji (min. 4 znaki).').max(15_000),
       skillSlug: z.string().max(120).nullable().optional(),
@@ -9569,7 +9634,7 @@ export async function createMcpAioApp(
   })
 
   // --- Multi-Agent Project Orchestrator & Exclusive Write-Lease Control Plane ---
-  app.get('/api/orchestrator/projects', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/orchestrator/projects', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const projects = await stores.orchestrator.listProjects()
       sendRedactedJson(res, 200, { projects })
@@ -9830,7 +9895,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/orchestrator/projects/:id/peer-reviews', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/orchestrator/projects/:id/peer-reviews', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const peerReviews = await stores.orchestrator.listTaskPlanReviews(req.params.id!)
       sendRedactedJson(res, 200, { count: peerReviews.length, peerReviews })
@@ -10050,7 +10115,7 @@ export async function createMcpAioApp(
   })
 
   // Global Resource Governor endpoints
-  app.get('/api/orchestrator/governor', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/orchestrator/governor', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim() ? req.query.projectId.trim() : undefined
       const report = await resourceGovernor.computeReport(projectId)
@@ -11050,7 +11115,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/overview/executive-summary', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/overview/executive-summary', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const summary = await buildAgentExecutiveSummary({
         journal: stores.optimizationJournal,
@@ -11069,7 +11134,7 @@ export async function createMcpAioApp(
   // DOJO COMPARISON VIEW & AGENT HEALTH GUARDIAN ENDPOINTS
   // ==========================================================================
 
-  app.get('/api/dojo/compare', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/dojo/compare', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const runAId = typeof req.query.runAId === 'string' && req.query.runAId.trim() ? req.query.runAId.trim() : null
       const runBId = typeof req.query.runBId === 'string' && req.query.runBId.trim() ? req.query.runBId.trim() : null
@@ -11083,7 +11148,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/dojo/health-guardian', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/dojo/health-guardian', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const result = await stores.healthGuardian.scanRunsForStuckProcesses(stores.runs, stores.traces, {
         autoTriggerResetAndRetry: false,
@@ -11094,7 +11159,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/dojo/health-guardian/logs', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/dojo/health-guardian/logs', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const rawEventType =
         typeof req.query.eventType === 'string' && req.query.eventType.trim()
@@ -12235,7 +12300,7 @@ export async function createMcpAioApp(
   // Multi-Agent Coordination & Shared Environment Hub (Suite 41)
   // ---------------------------------------------------------------------------
 
-  app.get('/api/coordination-hub', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/coordination-hub', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const overview = await stores.coordinationHub.buildOverview({
         skills: stores.skills,
@@ -12434,7 +12499,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/coordination-hub/bundles/match-task', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/coordination-hub/bundles/match-task', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       taskObjective: z.string().min(3).max(2000),
     })
@@ -12512,7 +12577,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/coordination-hub/playbooks', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/coordination-hub/playbooks', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const playbooks = await stores.coordinationHub.listPlaybooks()
       sendRedactedJson(res, 200, { playbooks })
@@ -12621,7 +12686,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/coordination-hub/universal-registry', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/coordination-hub/universal-registry', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const query = typeof req.query.query === 'string' ? req.query.query : undefined
       const category =
@@ -12811,7 +12876,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/coordination-hub/env-packs', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/coordination-hub/env-packs', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const packs = await stores.coordinationHub.listSharedTeamEnvironmentPacks()
       sendRedactedJson(res, 200, { count: packs.length, packs })
@@ -13385,7 +13450,7 @@ export async function createMcpAioApp(
     }
   }
 
-  app.get('/api/dojo/session-report/history', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/dojo/session-report/history', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const history = await stores.coordinationHub.listSessionReportExportHistory()
       sendRedactedJson(res, 200, { history })
@@ -13394,7 +13459,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/session-report/export', requireScope('traces:read'), async (req, res) => {
+  app.post('/api/dojo/session-report/export', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     const schema = z.object({
       runId: z.string().max(120).nullable().optional(),
       sessionId: z.string().max(120).nullable().optional(),
@@ -13442,7 +13507,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/dojo/session-report/download/:runId', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/dojo/session-report/download/:runId', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const runIdParam = req.params.runId === 'latest' ? null : req.params.runId
       const rawFormat = typeof req.query.format === 'string' ? req.query.format.toLowerCase() : 'markdown'
@@ -13759,7 +13824,7 @@ export async function createMcpAioApp(
   // ============================================================================
   // Project Orchestrator: Autonomous Swarm Mode (Dynamic Task Negotiation & Parallel Jobs)
   // ============================================================================
-  app.get('/api/orchestrator/projects/:id/autonomous-swarm', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/orchestrator/projects/:id/autonomous-swarm', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const swarm = await stores.coordinationHub.getAutonomousSwarmStatusReport(
         {
@@ -13900,7 +13965,7 @@ export async function createMcpAioApp(
   // ============================================================================
   // Project Orchestrator: Autonomous Swarm Analytics Dashboard
   // ============================================================================
-  app.get('/api/orchestrator/autonomous-swarm/analytics', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/orchestrator/autonomous-swarm/analytics', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
       const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined
       const analytics = await stores.coordinationHub.getAutonomousSwarmAnalyticsReport(
@@ -14160,7 +14225,7 @@ export async function createMcpAioApp(
   })
 
   // --- Automated Agent Behavior Audit Module REST API (Suite 59) ---
-  app.get('/api/behavior-audit', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/behavior-audit', requireScope('traces:read'), requireOperatorRole, async (_req, res) => {
     try {
       const report = await stores.coordinationHub.getAgentBehaviorAuditReport({
         policies: stores.policies,

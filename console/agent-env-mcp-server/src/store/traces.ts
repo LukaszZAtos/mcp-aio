@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { tokenBudgetSnapshot, type TokenBudgetSettings, type TokenBudgetSnapshot } from '../lib/token-budget.js'
 import { resolveMcpProfileSelection } from '../tools/env.js'
+import { canAccessOwner, type OwnerAccess } from './access.js'
 
 export interface TraceEvent {
   id: string
@@ -34,6 +35,8 @@ export interface TraceEvent {
   profile?: string
   /** The 32 hex trace id this call ran under (roadmap P7). */
   traceId?: string
+  /** R194: token that caused this event; null/missing means operator-only legacy data. */
+  tokenId?: string | null
   meta?: Record<string, unknown>
 }
 
@@ -43,6 +46,8 @@ export interface TraceReadFilter {
   status?: 'ok' | 'error'
   traceId?: string
   limit?: number
+  /** R194: omitted means operator view (internal callers keep their old scope). */
+  access?: OwnerAccess
 }
 
 export interface TraceSummary {
@@ -278,6 +283,7 @@ export class TraceStore {
       ...(input.tokenEstimateReason !== undefined ? { tokenEstimateReason: input.tokenEstimateReason } : {}),
       ...(input.profile !== undefined ? { profile: input.profile } : {}),
       ...(input.traceId !== undefined ? { traceId: input.traceId } : {}),
+      ...(input.tokenId !== undefined ? { tokenId: input.tokenId } : {}),
       ...(input.meta !== undefined ? { meta: input.meta } : {}),
     }
 
@@ -392,6 +398,7 @@ export class TraceStore {
   async read(filter: TraceReadFilter = {}): Promise<TraceEvent[]> {
     const all = await this.loadAll()
     const filtered = all.filter((e) => {
+      if (!canAccessOwner(e.tokenId, filter.access)) return false
       if (filter.sessionId && e.sessionId !== filter.sessionId) return false
       if (filter.tool && e.tool !== filter.tool) return false
       if (filter.status && e.status !== filter.status) return false
@@ -402,8 +409,8 @@ export class TraceStore {
     return filtered.slice(-limit).reverse()
   }
 
-  async summary(): Promise<TraceSummary> {
-    const all = await this.loadAll()
+  async summary(access?: OwnerAccess): Promise<TraceSummary> {
+    const all = (await this.loadAll()).filter((e) => canAccessOwner(e.tokenId, access))
     const sessions = new Set(all.map((e) => e.sessionId))
     const errors = all.filter((e) => e.status === 'error').length
     return {
@@ -419,13 +426,14 @@ export class TraceStore {
    * report uses. Dispatched inner calls (`meta.dispatched`) are not charged
    * twice: their outer `tool_dispatch`/`code_mode_exec` call is charged.
    */
-  async sessionTokenUsage(sessionId: string): Promise<SessionTokenUsage> {
+  async sessionTokenUsage(sessionId: string, access?: OwnerAccess): Promise<SessionTokenUsage> {
     const all = await this.loadAll()
     let tokens = 0
     let resultTokens = 0
     let calls = 0
     let lastAt: string | null = null
     for (const e of all) {
+      if (!canAccessOwner(e.tokenId, access)) continue
       if (e.kind !== 'tool' || e.sessionId !== sessionId || e.meta?.dispatched === true) continue
       tokens += e.tokens ?? 0
       resultTokens += e.resultTokens ?? Math.ceil((e.outputChars ?? 0) / 4)
@@ -435,8 +443,12 @@ export class TraceStore {
     return { sessionId, tokens, resultTokens, calls, lastAt }
   }
 
-  async tokenBudgetStatus(sessionId: string, settings: TokenBudgetSettings): Promise<TokenBudgetSnapshot & { sessionId: string; calls: number }> {
-    const usage = await this.sessionTokenUsage(sessionId)
+  async tokenBudgetStatus(
+    sessionId: string,
+    settings: TokenBudgetSettings,
+    access?: OwnerAccess,
+  ): Promise<TokenBudgetSnapshot & { sessionId: string; calls: number }> {
+    const usage = await this.sessionTokenUsage(sessionId, access)
     return { ...tokenBudgetSnapshot(usage.tokens, settings), sessionId, calls: usage.calls }
   }
 
@@ -447,9 +459,9 @@ export class TraceStore {
    * the dispatch overhead observed in gateway sessions (0 when no gateway
    * sample exists yet). It returns at most one data-backed recommendation.
    */
-  async tokenSavingsReport(options: { sessionId?: string; limit?: number } = {}): Promise<TokenSavingsReport> {
+  async tokenSavingsReport(options: { sessionId?: string; limit?: number; access?: OwnerAccess } = {}): Promise<TokenSavingsReport> {
     const limit = Math.min(50, Math.max(1, Math.floor(options.limit ?? 10)))
-    const all = await this.loadAll()
+    const all = (await this.loadAll()).filter((e) => canAccessOwner(e.tokenId, options.access))
     const scoped = all.filter((e) => e.kind === 'tool' && (!options.sessionId || e.sessionId === options.sessionId))
     const visible = scoped.filter((e) => e.meta?.dispatched !== true)
     const nested = scoped.filter((e) => e.meta?.dispatched === true)

@@ -218,6 +218,7 @@ export class AgentRunnerManager {
     idempotencyKey?: string | null
     lang?: ServerLang
     sessionId?: string
+    tokenId?: string | null
     title: string
     prompt: string
     skillSlug?: string | null
@@ -256,6 +257,7 @@ export class AgentRunnerManager {
     const createdResult = await this.stores.runs.create({
       ...input,
       sessionId,
+      tokenId: input.tokenId ?? null,
       personaSlug: resolvedPersonaSlug,
       personaName: resolvedPersonaName,
       injectedPersonaPrompt: resolvedPersonaPrompt,
@@ -493,6 +495,7 @@ export class AgentRunnerManager {
         agent: runnerLabel,
         kind: 'session-start',
         status: 'ok',
+        tokenId: initialRun.tokenId ?? null,
         meta: {
           runId,
           providerId: resolved.provider.id,
@@ -509,6 +512,7 @@ export class AgentRunnerManager {
         sessionId: initialRun.sessionId,
         agent: runnerLabel,
         runId,
+        mrtr: { profileId: 'dojo', tokenId: initialRun.tokenId ?? null },
         enforcePolicyGates: true,
         allowedGroups: initialRun.allowedToolGroups,
         onApprovalRequired: async (approvalId, tool, reason) => {
@@ -850,6 +854,7 @@ export class AgentRunnerManager {
         agent: runnerLabel,
         kind: 'session-end',
         status: finalRun?.status === 'succeeded' && !failedTool ? 'ok' : 'error',
+        tokenId: initialRun.tokenId ?? null,
         durationMs: Date.now() - startedAtMs,
         meta: {
           runId,

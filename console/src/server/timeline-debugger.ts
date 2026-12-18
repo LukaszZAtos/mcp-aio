@@ -7,6 +7,7 @@ import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import type { ApprovalRequestRecord } from '../../agent-env-mcp-server/src/store/policies.js'
 import type { ReflectionReport } from '../../agent-env-mcp-server/src/store/reflections.js'
+import type { OwnerAccess } from '../../agent-env-mcp-server/src/store/access.js'
 import type { AgentRunRecord } from '../../agent-env-mcp-server/src/store/runs.js'
 import type { TraceEvent } from '../../agent-env-mcp-server/src/store/traces.js'
 import type { TracePromptOptimizerStore } from './trace-prompt-optimizer.js'
@@ -75,12 +76,17 @@ export interface AgentTimelineSessionDetail {
 export async function listTimelineSessions(
   stores: UnifiedStores,
   limit = 40,
+  access?: OwnerAccess,
 ): Promise<TimelineSessionSummary[]> {
-  const [runs, traces, reflections] = await Promise.all([
-    stores.runs.list(80),
-    stores.traces.read({ limit: 2500 }),
+  const [runs, traces, allReflections] = await Promise.all([
+    stores.runs.list(80, access),
+    stores.traces.read({ limit: 2500, access }),
     stores.reflections.list(),
   ])
+  const visibleSessions = new Set<string>([...runs.map((r) => r.sessionId), ...traces.map((t) => t.sessionId)])
+  const reflections = access && !access.operator
+    ? allReflections.filter((r) => visibleSessions.has(r.sessionId))
+    : allReflections
 
   const tracesBySession = new Map<string, TraceEvent[]>()
   for (const ev of traces) {
@@ -170,15 +176,16 @@ function toSafeTags(raw: unknown): string[] {
 export async function buildAgentTimelineDetail(
   stores: UnifiedStores,
   sessionOrRunId: string,
+  access?: OwnerAccess,
 ): Promise<AgentTimelineSessionDetail | null> {
   // Accept either a Dojo runId (run_...) or a sessionId
-  const directRun = await stores.runs.get(sessionOrRunId)
-  const allRuns = directRun ? [directRun] : await stores.runs.list(120)
+  const directRun = await stores.runs.get(sessionOrRunId, access)
+  const allRuns = directRun ? [directRun] : await stores.runs.list(120, access)
   const matchedRun = directRun ?? allRuns.find((r) => r.sessionId === sessionOrRunId) ?? null
   const sessionId = matchedRun?.sessionId ?? sessionOrRunId
 
   const [sessionTracesRaw, reflections, approvals, allMemories] = await Promise.all([
-    stores.traces.read({ sessionId, limit: 1500 }),
+    stores.traces.read({ sessionId, limit: 1500, access }),
     stores.reflections.list(sessionId),
     stores.policies.listApprovals({ sessionId }),
     stores.memory.list(),

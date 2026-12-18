@@ -9,6 +9,7 @@ import { perCallBudgetSnapshot, tokenBudgetFromConfig, tokenBudgetSnapshot, type
 import type { FeedbackStore } from '../store/feedback.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { SkillGateService } from '../store/skill-gate.js'
+import type { OwnerAccess } from '../store/access.js'
 import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 
@@ -52,10 +53,11 @@ export async function buildUsageBudget(
   traces: TraceStore,
   config: Config | undefined,
   sessionId: string,
+  access?: OwnerAccess,
 ): Promise<UsageBudget> {
   const [usage, events] = await Promise.all([
-    traces.sessionTokenUsage(sessionId),
-    traces.read({ sessionId, limit: 2000 }),
+    traces.sessionTokenUsage(sessionId, access),
+    traces.read({ sessionId, limit: 2000, access }),
   ])
   const budget = config ? tokenBudgetFromConfig(config) : tokenBudgetFromConfig({})
   const lastEvent = events.find((event) => event.kind === 'tool' && event.meta?.dispatched !== true)

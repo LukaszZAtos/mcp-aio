@@ -4,6 +4,7 @@ import { slugify } from './fsx.js'
 import { redactText } from './redact.js'
 import type { GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
+import type { OwnerAccess } from '../store/access.js'
 import type { AgentRunRecord, RunStore } from '../store/runs.js'
 import type { SkillMeta, SkillStore } from '../store/skills.js'
 import type { TraceEvent, TraceStore } from '../store/traces.js'
@@ -189,21 +190,23 @@ export async function analyzeAgentExecutionPatterns(
     runId?: string | null
     sessionId?: string | null
     limitRuns?: number
+    access?: OwnerAccess
   },
 ): Promise<AgentProfilerReport> {
   const [allRuns, allSkills] = await Promise.all([
-    deps.runs.list(Math.max(10, Math.min(options?.limitRuns ?? 80, 200))),
+    deps.runs.list(Math.max(10, Math.min(options?.limitRuns ?? 80, 200)), options?.access),
     deps.skills.list(),
   ])
 
   const targetRun: AgentRunRecord | null = options?.runId
-    ? (allRuns.find((r) => r.id === options.runId) ?? (await deps.runs.get(options.runId)))
+    ? (allRuns.find((r) => r.id === options.runId) ?? (await deps.runs.get(options.runId, options.access)))
     : null
   const scopedSessionId = options?.sessionId?.trim() || targetRun?.sessionId || null
 
   const allTraces = await deps.traces.read({
     ...(scopedSessionId ? { sessionId: scopedSessionId } : {}),
     limit: 2500,
+    access: options?.access,
   })
 
   // Oldest first for sequence and retry-loop detection
@@ -978,10 +981,11 @@ export async function estimateTaskCost(
     skills: SkillStore
   },
   input: CostEstimateInput,
+  access?: OwnerAccess,
 ): Promise<TaskCostEstimateReport> {
   const [allRuns, allTraces, skillRecord] = await Promise.all([
-    deps.runs.list(120),
-    deps.traces.read({ limit: 1500 }),
+    deps.runs.list(120, access),
+    deps.traces.read({ limit: 1500, access }),
     input.skillSlug ? deps.skills.read(input.skillSlug) : Promise.resolve(null),
   ])
 

@@ -125,10 +125,12 @@ export function wrapToolHandlerWithTracing(
   profile = 'stdio',
   nested = false,
   usage?: UsageLearningStore,
+  tokenId?: string | null | (() => string | null),
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
     const currentAgent = typeof agent === 'function' ? agent() : agent
+    const currentTokenId = (typeof tokenId === 'function' ? tokenId() : tokenId) ?? null
     const ctx = callArgs[1] as ServerContext | undefined
     // Roadmap P7: one trace per request, taken from `_meta` or generated here.
     // A malformed value is a warning on stderr; the call goes on.
@@ -188,6 +190,7 @@ export function wrapToolHandlerWithTracing(
             resultTokens: 0,
             profile,
             traceId: trace.traceId,
+            tokenId: currentTokenId,
             tokensMeasured: false,
             tokenizer: 'none',
             tokenizerVersion: 'none',
@@ -335,6 +338,7 @@ export function wrapToolHandlerWithTracing(
           ...(estimateReason ? { tokenEstimateReason: estimateReason } : {}),
           profile,
           traceId: trace.traceId,
+          tokenId: currentTokenId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         if (otel?.enabled) {
@@ -445,6 +449,7 @@ export function wrapToolHandlerWithTracing(
           ...(estimateReason ? { tokenEstimateReason: estimateReason } : {}),
           profile,
           traceId: trace.traceId,
+          tokenId: currentTokenId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
         if (otel?.enabled) {
@@ -512,6 +517,7 @@ export function installToolsListTracing(
   sessionId: string | (() => string),
   agent: string | (() => string),
   profile = 'stdio',
+  tokenId?: string | null | (() => string | null),
 ): void {
   interface HandlerSeam {
     _requestHandlers?: Map<string, unknown>
@@ -528,6 +534,7 @@ export function installToolsListTracing(
       const measured = await measureListing(text)
       const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
       const currentAgent = typeof agent === 'function' ? agent() : agent
+      const currentTokenId = (typeof tokenId === 'function' ? tokenId() : tokenId) ?? null
       traces.record({
         sessionId: currentSessionId,
         agent: currentAgent,
@@ -545,6 +552,7 @@ export function installToolsListTracing(
         tokenizerVersion: measured.tokenizerVersion,
         ...(measured.reason ? { tokenEstimateReason: measured.reason } : {}),
         profile,
+        tokenId: currentTokenId,
         meta: {
           toolsList: true,
           schemaTokens: measured.tokens,
@@ -572,6 +580,7 @@ export function installToolTracing(
   budget?: TokenBudgetSettings,
   profile = 'stdio',
   usage?: UsageLearningStore,
+  tokenId?: string | null | (() => string | null),
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -591,6 +600,7 @@ export function installToolTracing(
       profile,
       false,
       usage,
+      tokenId,
     )
     return original(name, toolConfig, wrapped)
   }

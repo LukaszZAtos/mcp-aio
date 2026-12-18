@@ -141,21 +141,29 @@ async function main(): Promise<void> {
     })
     assert.equal(claim.status, 201)
     const { sessionToken } = (await claim.json()) as { sessionToken: string }
-    const mint = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> => {
+    const mintDetails = async (
+      label: string,
+      role: 'admin' | 'agent',
+      scopes: string[],
+    ): Promise<{ token: string; tokenId: string }> => {
       const res = await fetch(`${base}/api/tokens`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({ label, role, scopes }),
       })
-      const body = (await res.json()) as { token?: string; error?: string }
+      const body = (await res.json()) as { token?: string; record?: { id?: string }; error?: string }
       assert.ok(body.token, `token mint failed: ${body.error ?? res.status}`)
-      return body.token!
+      assert.ok(body.record?.id, 'token mint must return the record id')
+      return { token: body.token!, tokenId: body.record!.id! }
     }
+    const mint = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> =>
+      (await mintDetails(label, role, scopes)).token
     const adminToken = await mint('r86-admin', 'admin', ['mcp:call', 'mcp:write', 'traces:read', 'admin'])
     const agentAToken = await mint('r86-agent-a', 'agent', ['mcp:call'])
     const agentBToken = await mint('r86-agent-b', 'agent', ['mcp:call'])
-    const apiReaderA = await mint('r182-reader-a', 'agent', ['mcp:call', 'traces:read'])
+    const apiReaderADetails = await mintDetails('r182-reader-a', 'agent', ['mcp:call', 'traces:read'])
     const apiReaderB = await mint('r182-reader-b', 'agent', ['mcp:call', 'traces:read'])
+    const apiReaderA = apiReaderADetails.token
 
     interface RpcReply {
       status: number
@@ -469,6 +477,7 @@ async function main(): Promise<void> {
     const runStore = new RunStore(join(home, 'runs.json'))
     const { run: runA } = await runStore.create({
       sessionId: 'r182-rest-a',
+      tokenId: apiReaderADetails.tokenId,
       title: 'R193 artifact visibility',
       prompt: 'R193 run for artifact isolation',
     })
@@ -479,7 +488,8 @@ async function main(): Promise<void> {
     assert.ok(artifactIds(runForA.body.artifacts).includes(restA.id), 'the run owner sees its artifact')
     assert.equal(artifactIds(runForA.body.artifacts).includes(restB.id), false)
     const runForB = await restJson(apiReaderB, `/api/runs/${runA.id}`)
-    assert.equal(runForB.status, 200)
+    assert.equal(runForB.status, 404, 'a foreign token must not see the run')
+    assert.equal(runForB.body.run, undefined)
     assert.equal(artifactIds(runForB.body.artifacts).includes(restA.id), false, 'a foreign token must not list run artifacts')
     assert.equal(artifactIds(runForB.body.artifacts).includes(restB.id), false)
     const runForAdmin = await restJson(adminToken, `/api/runs/${runA.id}`)
@@ -497,12 +507,117 @@ async function main(): Promise<void> {
     assert.ok(artifactIds(traceForA.body.sessionArtifacts).includes(restA.id), 'the trace owner sees its artifact')
     assert.equal(artifactIds(traceForA.body.sessionArtifacts).includes(restB.id), false)
     const traceForB = await restJson(apiReaderB, `/api/traces/${traceA.id}`)
-    assert.equal(traceForB.status, 200)
+    assert.equal(traceForB.status, 404, 'a foreign token must not see the trace')
+    assert.equal(traceForB.body.event, undefined)
     assert.equal(artifactIds(traceForB.body.sessionArtifacts).includes(restA.id), false, 'a foreign token must not list trace artifacts')
     assert.equal(artifactIds(traceForB.body.sessionArtifacts).includes(restB.id), false)
     const traceForAdmin = await restJson(adminToken, `/api/traces/${traceA.id}`)
     assert.equal(traceForAdmin.status, 200)
     assert.ok(artifactIds(traceForAdmin.body.sessionArtifacts).includes(restA.id), 'the admin sees the trace artifact')
+
+    // R194 (L2 round 21): trace/run ownership filters every traces:read route.
+    // Token B cannot see A's run/trace or legacy writes; admin sees all.
+    const legacySession = 'r194-legacy-session'
+    const { run: legacyRun } = await runStore.create({
+      sessionId: legacySession,
+      title: 'R194 legacy run',
+      prompt: 'Legacy run without owner token',
+    })
+    const legacyTraceStore = new TraceStore(join(home, 'traces'))
+    const legacyTrace = legacyTraceStore.record({
+      sessionId: legacySession,
+      agent: 'legacy-agent',
+      kind: 'tool',
+      tool: 'memory_list',
+      status: 'ok',
+      outputChars: 12,
+      tokens: 3,
+    })
+    await legacyTraceStore.waitForPending()
+
+    const runListB = await restJson(apiReaderB, '/api/runs')
+    assert.equal(runListB.status, 200)
+    const runIdsB = (runListB.body.runs as Array<{ id: string }>).map((run) => run.id)
+    assert.equal(runIdsB.includes(runA.id), false, 'token B must not see token A run in /api/runs')
+    assert.equal(runIdsB.includes(legacyRun.id), false, 'legacy run without tokenId is admin-only')
+    const runListA = await restJson(apiReaderA, '/api/runs')
+    assert.equal(runListA.status, 200)
+    const runIdsA = (runListA.body.runs as Array<{ id: string }>).map((run) => run.id)
+    assert.equal(runIdsA.includes(runA.id), true, 'token A sees its own run')
+    assert.equal(runIdsA.includes(legacyRun.id), false, 'token A must not see a legacy run')
+    const runListAdmin = await restJson(adminToken, '/api/runs')
+    assert.equal(runListAdmin.status, 200)
+    const runIdsAdmin = (runListAdmin.body.runs as Array<{ id: string }>).map((run) => run.id)
+    assert.equal(runIdsAdmin.includes(runA.id), true, 'admin sees token A run')
+    assert.equal(runIdsAdmin.includes(legacyRun.id), true, 'admin sees the legacy run')
+    assert.equal((await restJson(apiReaderA, `/api/runs/${legacyRun.id}`)).status, 404)
+    assert.equal((await restJson(apiReaderB, `/api/runs/${legacyRun.id}`)).status, 404)
+    assert.equal((await restJson(adminToken, `/api/runs/${legacyRun.id}`)).status, 200)
+
+    const traceListA = await restJson(apiReaderA, '/api/traces?sessionId=r182-rest-a&limit=50')
+    assert.equal(traceListA.status, 200)
+    assert.ok((traceListA.body.events as Array<{ id?: string }>).some((event) => event.id === traceA.id), 'token A sees its own trace')
+    assert.equal((traceListA.body.events as Array<{ id?: string }>).some((event) => event.id === legacyTrace.id), false)
+    const traceListB = await restJson(apiReaderB, '/api/traces?sessionId=r182-rest-a&limit=50')
+    assert.equal(traceListB.status, 200)
+    assert.equal((traceListB.body.events as Array<{ id?: string }>).some((event) => event.id === traceA.id), false, 'token B must not see token A trace')
+    const legacyTraceListA = await restJson(apiReaderA, `/api/traces?sessionId=${legacySession}&limit=50`)
+    const legacyTraceListB = await restJson(apiReaderB, `/api/traces?sessionId=${legacySession}&limit=50`)
+    const legacyTraceListAdmin = await restJson(adminToken, `/api/traces?sessionId=${legacySession}&limit=50`)
+    assert.equal((legacyTraceListA.body.events as Array<{ id?: string }>).length, 0, 'token A must not see legacy trace')
+    assert.equal((legacyTraceListB.body.events as Array<{ id?: string }>).length, 0, 'token B must not see legacy trace')
+    assert.ok((legacyTraceListAdmin.body.events as Array<{ id?: string }>).some((event) => event.id === legacyTrace.id), 'admin sees the legacy trace')
+    assert.equal((await restJson(apiReaderA, `/api/traces/${legacyTrace.id}`)).status, 404)
+    assert.equal((await restJson(apiReaderB, `/api/traces/${legacyTrace.id}`)).status, 404)
+    assert.equal((await restJson(adminToken, `/api/traces/${legacyTrace.id}`)).status, 200)
+
+    const overviewB = await restJson(apiReaderB, '/api/overview')
+    assert.equal(overviewB.status, 200)
+    assert.equal((overviewB.body.recentRuns as Array<{ id: string }>).some((run) => run.id === runA.id), false, 'token B overview must not show A run')
+    assert.equal((overviewB.body.recentRuns as Array<{ id: string }>).some((run) => run.id === legacyRun.id), false, 'token B overview must not show legacy run')
+    assert.equal(JSON.stringify(overviewB.body).includes('r182-rest-a'), false, 'token B overview must not leak A session')
+    const overviewA = await restJson(apiReaderA, '/api/overview')
+    assert.equal(overviewA.status, 200)
+    assert.ok((overviewA.body.recentRuns as Array<{ id: string }>).some((run) => run.id === runA.id), 'token A overview shows its run')
+    assert.ok((overviewA.body.counts.traces.events as number) >= 1, 'token A own trace counter is at least one')
+    assert.equal((overviewA.body.recentRuns as Array<{ id: string }>).some((run) => run.id === legacyRun.id), false)
+    const overviewAdmin = await restJson(adminToken, '/api/overview')
+    assert.equal(overviewAdmin.status, 200)
+    assert.ok((overviewAdmin.body.recentRuns as Array<{ id: string }>).some((run) => run.id === runA.id), 'admin overview shows A run')
+    assert.ok((overviewAdmin.body.recentRuns as Array<{ id: string }>).some((run) => run.id === legacyRun.id), 'admin overview shows legacy run')
+
+    const costsB = await restJson(apiReaderB, '/api/costs')
+    assert.equal(costsB.status, 200)
+    assert.equal(JSON.stringify(costsB.body).includes('r182-rest-a'), false, 'token B costs must not include A session')
+    const costsForeign = await restJson(apiReaderB, '/api/costs?sessionId=r182-rest-a')
+    assert.equal(costsForeign.status, 200)
+    assert.equal(costsForeign.body.session, null, 'token B cannot read A session usage through sessionId')
+    const costsA = await restJson(apiReaderA, '/api/costs?sessionId=r182-rest-a')
+    assert.equal(costsA.status, 200)
+    assert.equal(costsA.body.session?.sessionId, 'r182-rest-a', 'token A sees its own session cost')
+    const costsAdmin = await restJson(adminToken, '/api/costs?sessionId=r182-rest-a')
+    assert.equal(costsAdmin.status, 200)
+    assert.equal(costsAdmin.body.session?.sessionId, 'r182-rest-a', 'admin sees A session cost')
+
+    const auditA = await restJson(apiReaderA, '/api/audit?range=day&session=r182-rest-a')
+    assert.equal(auditA.status, 200)
+    assert.ok((auditA.body.items as Array<{ id?: string }>).some((item) => item.id === traceA.id), 'token A audit includes its own trace')
+    const auditB = await restJson(apiReaderB, '/api/audit?range=day&session=r182-rest-a')
+    assert.equal(auditB.status, 200)
+    assert.equal((auditB.body.items as Array<{ id?: string }>).some((item) => item.id === traceA.id), false, 'token B audit must not include A trace')
+    assert.equal((auditB.body.items as Array<{ id?: string }>).some((item) => item.id === legacyTrace.id), false, 'token B audit must not include legacy trace')
+    const auditAdmin = await restJson(adminToken, '/api/audit?range=day&session=r182-rest-a')
+    assert.equal(auditAdmin.status, 200)
+    assert.ok((auditAdmin.body.items as Array<{ id?: string }>).some((item) => item.id === traceA.id), 'admin audit includes A trace')
+
+    const reflectionsB = await restJson(apiReaderB, '/api/reflections')
+    assert.equal(reflectionsB.status, 403, 'ownerless reflections route is operator-only')
+    const reflectionsAdmin = await restJson(adminToken, '/api/reflections')
+    assert.equal(reflectionsAdmin.status, 200)
+    const goalsB = await restJson(apiReaderB, '/api/goals')
+    assert.equal(goalsB.status, 403, 'ownerless goals route is operator-only')
+    const goalsAdmin = await restJson(adminToken, '/api/goals')
+    assert.equal(goalsAdmin.status, 200)
 
     // 5. A client that declares resources gets the same artifact envelope with
     // clientSupportsResources:true and no old-client fallback.

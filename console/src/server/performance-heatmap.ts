@@ -1,4 +1,5 @@
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
+import type { OwnerAccess } from '../../agent-env-mcp-server/src/store/access.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import { TOOL_GROUPS } from '../../agent-env-mcp-server/src/tools/env.js'
 
@@ -239,19 +240,29 @@ interface RawCellBucket {
 
 export async function buildPerformanceHeatmapReport(
   stores: UnifiedStores,
-  options?: { days?: number; skill?: string | null; nowMs?: number },
+  options?: { days?: number; skill?: string | null; nowMs?: number; access?: OwnerAccess },
 ): Promise<PerformanceHeatmapResponse> {
   const days = Math.min(Math.max(options?.days ?? 30, 1), 90)
   const nowMs = options?.nowMs ?? Date.now()
   const cutoffMs = nowMs - days * 86_400_000
   const filterSkill = options?.skill?.trim() || null
 
-  const [skillMetas, runs, evalResults, traces] = await Promise.all([
+  const [skillMetas, runs, allEvalResults, allTraces] = await Promise.all([
     stores.skills.list(),
-    stores.runs.list(600),
+    stores.runs.list(600, options?.access),
     stores.evals.listResults({ limit: 300 }),
-    stores.traces.read({ limit: 4000 }),
+    stores.traces.read({ limit: 4000, access: options?.access }),
   ])
+  const access = options?.access
+  const visibleSessions = new Set<string>([
+    ...runs.map((r) => r.sessionId),
+    ...allTraces.map((t) => t.sessionId),
+  ])
+  const scoped = Boolean(access && !access.operator)
+  const traces = scoped ? allTraces.filter((t) => visibleSessions.has(t.sessionId)) : allTraces
+  const evalResults = scoped
+    ? allEvalResults.filter((r) => visibleSessions.has(r.sessionId))
+    : allEvalResults
 
   const skillNameBySlug = new Map<string, string>()
   for (const sm of skillMetas) {
