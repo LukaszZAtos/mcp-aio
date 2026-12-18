@@ -256,7 +256,8 @@ export class AutoUpdateManager {
   private readonly deps: Required<Pick<AutoUpdateDeps, 'fetch' | 'runCommand' | 'extractTarball' | 'now' | 'log' | 'freePort'>> &
     AutoUpdateDeps
   private timer: NodeJS.Timeout | null = null
-  private running: Promise<unknown> | null = null
+  private running: Promise<AutoUpdateState> | null = null
+  private scheduler: symbol | null = null
   private restartHandler?: (context: AutoUpdateRestartContext) => Promise<void> | void
 
   constructor(home: string, options: AutoUpdateDeps & { env?: NodeJS.ProcessEnv; config?: Partial<AutoUpdateConfig> } = {}) {
@@ -424,7 +425,12 @@ export class AutoUpdateManager {
    * One check-and-update pass. Returns the new state; never throws for an
    * expected remote/build failure, because the failure is recorded instead.
    */
-  async checkOnce(): Promise<AutoUpdateState> {
+  checkOnce(): Promise<AutoUpdateState> {
+    this.running ??= this.performCheck().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async performCheck(): Promise<AutoUpdateState> {
     const state = await this.loadState()
     if (!this.config.enabled) return state
     const now = this.deps.now()
@@ -545,31 +551,32 @@ export class AutoUpdateManager {
   }
 
   start(): void {
-    if (!this.config.enabled || this.timer) return
+    if (!this.config.enabled || this.scheduler) return
+    const generation = Symbol()
+    this.scheduler = generation
     const schedule = (delayMs: number) => {
+      if (this.scheduler !== generation) return
       this.timer = setTimeout(() => {
         this.timer = null
-        if (!this.running) {
-          this.running = this.checkOnce()
-            .catch((error) => {
-              this.logSafe('[auto-update]', `scheduler error: ${error instanceof Error ? error.message : String(error)}`)
-            })
-            .finally(() => {
-              this.running = null
-              if (this.config.enabled) schedule(this.intervalMs())
-            })
-        }
+        void this.checkOnce().then((state) => {
+          // A build may take minutes. Use the deadline already shown to the operator.
+          const remaining = Date.parse(state.nextCheckAt ?? '') - this.deps.now()
+          schedule(remaining > 0 ? Math.min(remaining, this.intervalMs()) : this.intervalMs())
+        }).catch((error) => {
+          this.logSafe('[auto-update]', `scheduler error: ${error instanceof Error ? error.message : String(error)}`)
+          schedule(this.intervalMs())
+        })
       }, Math.max(0, delayMs))
       this.timer.unref?.()
     }
     void this.loadState().then((state) => {
-      const next = state.nextCheckAt ? Date.parse(state.nextCheckAt) : Number.NaN
-      const delay = Number.isFinite(next) && next > this.deps.now() ? next - this.deps.now() : (this.deps.initialDelayMs ?? 60_000)
-      schedule(Math.min(delay, this.intervalMs()))
+      const remaining = Date.parse(state.nextCheckAt ?? '') - this.deps.now()
+      schedule(Math.min(remaining > 0 ? remaining : (this.deps.initialDelayMs ?? 60_000), this.intervalMs()))
     })
   }
 
   stop(): void {
+    this.scheduler = null
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
   }

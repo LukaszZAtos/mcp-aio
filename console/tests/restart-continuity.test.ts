@@ -387,6 +387,53 @@ async function runAutoUpdateTests(): Promise<void> {
     }
     const readState = async (dir: string) => JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as Record<string, any>
 
+    {
+      const h = harness('concurrent', () => SHA_A)
+      const [a, b] = await Promise.all([h.manager.checkOnce(), h.manager.checkOnce()])
+      assert.equal(a.lastResult, 'success')
+      assert.equal(b.currentSha, SHA_A)
+      assert.equal(h.counters.restart, 1)
+      assert.equal(h.counters.fetch.length, 2)
+    }
+
+    {
+      const h = harness('stop-before-load', () => SHA_A, { initialDelayMs: 0 })
+      h.manager.start()
+      h.manager.start()
+      h.manager.stop()
+      await new Promise(resolve => setTimeout(resolve, 50))
+      assert.equal(h.counters.fetch.length, 0)
+    }
+
+    {
+      // A slow build leaves only 1 ms until the saved 12-hour deadline.
+      let clock = nowMs
+      let notify!: () => void
+      const checkedAgain = new Promise<void>(resolve => { notify = resolve })
+      let checks = 0
+      const h = harness('deadline', () => {
+        if (++checks === 2) notify()
+        return SHA_A
+      }, {
+        now: () => clock,
+        initialDelayMs: 1,
+        restart: async () => { clock += 12 * 3_600_000 - 1 },
+      })
+      let timeout: NodeJS.Timeout | undefined
+      try {
+        h.manager.start()
+        await Promise.race([checkedAgain, new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('missed saved update deadline')), 5000)
+        })])
+        h.manager.stop()
+        await h.manager.checkOnce()
+        assert.equal(checks, 2)
+      } finally {
+        clearTimeout(timeout)
+        h.manager.stop()
+      }
+    }
+
     // 1. Default off: no GitHub call, no build, no state file, no restart.
     {
       let sha = SHA_A
