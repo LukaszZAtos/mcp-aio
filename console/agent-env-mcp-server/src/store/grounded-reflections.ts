@@ -12,10 +12,11 @@
  * Lines are appended to one JSONL file. A reader skips a torn or foreign line
  * and counts it, so one bad write cannot hide the rest.
  */
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir } from '../lib/fsx.js'
 import { OutcomeStore } from './outcomes.js'
 import type { TraceStore } from './traces.js'
@@ -267,8 +268,13 @@ export class GroundedReflectionStore {
     await this.writeQueue.catch(() => undefined)
     let raw = ''
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { records: [], skippedLines: 0 }
     }
     const records: GroundedReflection[] = []

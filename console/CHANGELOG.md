@@ -50,6 +50,35 @@ token without `admin`, 200 for the admin token and operator session). L2 is
 marked closed in `console/docs/research/round22-2026-12.md`; proof in
 `console/docs/proof/r203-operator-config-routes.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
+### Bounded reads for the remaining journals, workspace files and skill downloads (R204, L3 round 22)
+
+Every remaining whole-file read named by L3 round 22 now has an explicit limit
+or streams. Journal reads use `readTextFileCapped`: `budgets.jsonl`
+(`AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES`, 16 MiB), `consents.jsonl`
+(`AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES`, 16 MiB), `prices.json`
+(`AGENT_ENV_PRICE_CATALOG_MAX_BYTES`, 1 MiB), `routes.jsonl`
+(`AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES`, 16 MiB), `receipts.jsonl`
+(`AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES`, 32 MiB), `outcomes.jsonl`
+(`AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES`, 16 MiB) and `grounded.jsonl`
+(`AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES`, 16 MiB); `usage-learning.json` uses
+its write cap and the caller file `AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES`
+(8 MiB default), and `init()` rejects an oversized file instead of starting
+empty. A journal over the limit throws `FileTooLargeError` with the env hint,
+not an empty list. `rag.indexWorkspace` checks `st.size` for a single file
+(the same 256,000-byte limit as a directory entry) and rechecks the read
+buffer; `agent-efficiency-hub` caps workspace source reads at 1 MiB
+(`AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES`); sandbox `readFileInSandbox` caps
+reads at 2 MiB (`AGENT_ENV_SANDBOX_FILE_MAX_BYTES`) with a clear error while
+`listFiles` hashes from a stream for any size; `sources/import.ts` reads a
+downloaded skill body with a `Content-Length` check and stream counter up to
+`AGENT_ENV_SKILL_IMPORT_MAX_BYTES` (256 KiB) and rejects a larger skill without
+saving it. Tests cover sparse files over each limit (`state.test.ts`,
+`efficiency-integrity.test.ts`), a single oversized file in RAG
+(`rag-index-integrity.test.ts`) and both body limits in
+`skill-routing.test.ts`. Docs: `console/docs/state.md`,
+`console/docs/large-results.md`, status L3 in `round22-2026-12.md`; proof in
+`console/docs/proof/r204-bounded-reads.md`. No new tool, version stays 0.1.72,
+378 tools in 52 groups, 88 suites.
 
 ### Research: round 22 gap review after R191–R200 (R201)
 

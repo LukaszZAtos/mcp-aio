@@ -12,10 +12,11 @@
  * skipped and counted, never fatal: a broken line must not hide the rest of the
  * history, and a failed ledger write must not change a tool's result.
  */
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import {
   corruptionSummary,
@@ -167,8 +168,13 @@ export class OutcomeStore {
     await this.waitForPending()
     let raw: string
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return this.corruption()
     }
     const good: string[] = []
@@ -253,8 +259,13 @@ export class OutcomeStore {
     await this.waitForPending()
     let raw = ''
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { records: [], skippedLines: 0 }
     }
     const records: OutcomeRecord[] = []

@@ -1,4 +1,5 @@
 import type { Config } from '../config.js'
+import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { CatalogEntry, SourceRecord } from '../store/sources.js'
 
@@ -38,6 +39,46 @@ async function resolveSkillPath(entry: CatalogEntry, config: Config, download: (
   return config.githubRaw + '/' + repo + '/HEAD/' + candidates[0]
 }
 
+async function readDownloadText(res: Response, name: string, maxBytes: number): Promise<string> {
+  const declared = res.headers.get('content-length')?.trim() ?? ''
+  if (/^\d+$/.test(declared) && Number.parseInt(declared, 10) > maxBytes) {
+    await res.body?.cancel().catch(() => undefined)
+    throw new Error(
+      `Skill "${name}" is too large to download (${declared} bytes, limit ${maxBytes} bytes). Nothing was saved. ` +
+        'Increase AGENT_ENV_SKILL_IMPORT_MAX_BYTES or use a smaller skill.',
+    )
+  }
+  if (!res.body) {
+    const text = await res.text()
+    const size = Buffer.byteLength(text, 'utf8')
+    if (size > maxBytes) {
+      throw new Error(
+        `Skill "${name}" is too large to download (${size} bytes, limit ${maxBytes} bytes). Nothing was saved. ` +
+          'Increase AGENT_ENV_SKILL_IMPORT_MAX_BYTES or use a smaller skill.',
+      )
+    }
+    return text
+  }
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (!value) continue
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined)
+      throw new Error(
+        `Skill "${name}" is too large to download (more than ${maxBytes} bytes, limit ${maxBytes} bytes). Nothing was saved. ` +
+          'Increase AGENT_ENV_SKILL_IMPORT_MAX_BYTES or use a smaller skill.',
+      )
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
+}
+
 export async function importSkillEntry(options: {
   source: SourceRecord
   entry: CatalogEntry
@@ -65,7 +106,11 @@ export async function importSkillEntry(options: {
     if (!res.ok) {
       throw new Error(`Failed to download skill "${options.entry.name}" (HTTP ${res.status}).`)
     }
-    instructions = await res.text()
+    instructions = await readDownloadText(
+      res,
+      options.entry.name,
+      byteLimitFromEnv('AGENT_ENV_SKILL_IMPORT_MAX_BYTES', 256 * 1024),
+    )
     if (sourceUrl !== options.entry.url) {
       const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(instructions)?.[1]
       const name = /^name:\s*["']?([\w.-]+)["']?\s*$/m.exec(header ?? '')?.[1]

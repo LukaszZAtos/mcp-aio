@@ -9,10 +9,11 @@
  * Every decision is one line in `routing/routes.jsonl`, every finished call is
  * one line in `routing/receipts.jsonl`. A torn line is counted, not hidden.
  */
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 
 export interface ModelPrice {
@@ -101,16 +102,23 @@ export class PriceStore {
   ) {}
 
   async read(): Promise<PriceCatalog> {
+    const maxBytes = byteLimitFromEnv('AGENT_ENV_PRICE_CATALOG_MAX_BYTES', 1024 * 1024)
     try {
-      return normalizeCatalog(JSON.parse(await readFile(this.filePath, 'utf8')), this.filePath)
-    } catch {
+      const raw = await readTextFileCapped(this.filePath, maxBytes, 'AGENT_ENV_PRICE_CATALOG_MAX_BYTES')
+      if (raw === null) throw new Error('missing price catalog')
+      return normalizeCatalog(JSON.parse(raw), this.filePath)
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       // First read: copy the shipped tiers, then use them.
       try {
-        const seed = JSON.parse(await readFile(this.seedFile, 'utf8')) as unknown
+        const seedRaw = await readTextFileCapped(this.seedFile, maxBytes, 'AGENT_ENV_PRICE_CATALOG_MAX_BYTES')
+        if (seedRaw === null) throw new Error('missing seed catalog')
+        const seed = JSON.parse(seedRaw) as unknown
         const catalog = normalizeCatalog(seed, this.filePath)
         await this.write(catalog)
         return catalog
-      } catch {
+      } catch (seedError) {
+        if (seedError instanceof FileTooLargeError) throw seedError
         return {
           version: 1,
           baselineModel: '',
@@ -212,8 +220,13 @@ export class RouteStore {
     await this.writeQueue.catch(() => undefined)
     let raw = ''
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { routes: [], skippedLines: 0 }
     }
     const routes: RouteDecision[] = []
@@ -320,8 +333,13 @@ export class ReceiptStore {
     await this.writeQueue.catch(() => undefined)
     let raw = ''
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES', 32 * 1024 * 1024),
+        'AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { receipts: [], skippedLines: 0 }
     }
     const receipts: Receipt[] = []

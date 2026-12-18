@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -33,7 +33,15 @@ try {
   assert.equal((await store.indexWorkspace(opts)).totalChunksAdded, 0)
   await store.ingestText({ collection: 'workspace', title: 'test.txt', content: 'manual text' })
   assert.equal((await store.listCollections()).documents.length, 3)
-  console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing and distinct sources')
+  // R204: a single workspace file over 256 KiB is skipped, not read into memory.
+  const bigFile = join(dir, 'big.txt')
+  await writeFile(bigFile, 'x', 'utf8')
+  await truncate(bigFile, 300_000)
+  const bigResult = await store.indexWorkspace({ path: 'big.txt', collection: 'workspace' })
+  assert.equal(bigResult.indexedFiles, 0)
+  assert.equal(bigResult.totalChunksAdded, 0)
+  assert.deepEqual(bigResult.files, [])
+  console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

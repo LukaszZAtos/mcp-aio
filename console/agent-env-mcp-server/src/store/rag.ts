@@ -433,10 +433,11 @@ export class RagStore {
         ? new Set(input.extensions.map((e) => (e.startsWith('.') ? e.toLowerCase() : `.${e.toLowerCase()}`)))
         : null
 
+    const RAG_MAX_FILE_BYTES = 256_000
     let candidateFiles: string[] = []
     if (st.isFile()) {
       const rel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
-      if (isIndexableRelativePath(rel)) candidateFiles = [rel]
+      if (isIndexableRelativePath(rel) && st.size <= RAG_MAX_FILE_BYTES && st.size > 0) candidateFiles = [rel]
     } else {
       const entries = await walk(absTarget, { limit: maxFiles * 4, depth: 6 })
       const baseRel = relative(this.config.workspaceDir, absTarget).replace(/\\/g, '/')
@@ -445,7 +446,7 @@ export class RagStore {
         const fullRel = baseRel ? `${baseRel}/${entry.path}` : entry.path
         if (!isIndexableRelativePath(fullRel)) continue
         if (extAllow && !extAllow.has(extname(fullRel).toLowerCase())) continue
-        if (entry.size > 256_000 || entry.size === 0) continue
+        if (entry.size > RAG_MAX_FILE_BYTES || entry.size === 0) continue
         candidateFiles.push(fullRel)
         if (candidateFiles.length >= maxFiles) break
       }
@@ -460,6 +461,10 @@ export class RagStore {
       try {
         const absFile = resolveInside(this.config.workspaceDir, relPath)
         const buf = await readFile(absFile)
+        if (buf.byteLength > RAG_MAX_FILE_BYTES) {
+          skippedFiles += 1
+          continue
+        }
         // Skip binary files containing null bytes
         if (buf.includes(0)) {
           skippedFiles += 1

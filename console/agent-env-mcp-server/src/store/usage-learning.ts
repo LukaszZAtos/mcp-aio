@@ -9,9 +9,9 @@
  * searches, a byte cap, a TTL and an off switch (AGENT_ENV_USAGE_LEARNING=0).
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { MEASURED_SCHEMA_TOKENS } from '../lib/schema-tokens.generated.js'
 
@@ -534,14 +534,24 @@ export class UsageLearningStore {
     this.loaded = true
     if (!this.settings.enabled) return
     try {
-      const raw = await readFile(this.filePath, 'utf8')
-      const loaded = this.parseState(JSON.parse(raw) as unknown)
-      if (loaded) {
-        this.state = loaded
-        this.pruneExpired(this.now())
-        this.enforceLimits()
+      const raw = await readTextFileCapped(
+        this.filePath,
+        Math.max(1024, this.settings.maxBytes),
+        'AGENT_ENV_USAGE_LEARNING_MAX_BYTES',
+      )
+      if (raw !== null) {
+        const loaded = this.parseState(JSON.parse(raw) as unknown)
+        if (loaded) {
+          this.state = loaded
+          this.pruneExpired(this.now())
+          this.enforceLimits()
+        }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof FileTooLargeError) {
+        this.loaded = false
+        throw error
+      }
       // No file or a damaged file: start empty. Usage data is advisory.
     }
     if (this.scope === 'caller') await this.initCallerSpaces()
@@ -549,7 +559,12 @@ export class UsageLearningStore {
 
   private async initCallerSpaces(): Promise<void> {
     try {
-      const raw = await readFile(this.callerFilePath, 'utf8')
+      const raw = await readTextFileCapped(
+        this.callerFilePath,
+        byteLimitFromEnv('AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES', Math.max(1024, this.settings.maxBytes) * 32),
+        'AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES',
+      )
+      if (raw === null) return
       const parsed = JSON.parse(raw) as unknown
       if (!isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.spaces)) return
       this.callerSpaces.clear()
@@ -570,7 +585,8 @@ export class UsageLearningStore {
         if (this.stateIsEmpty(space.state)) this.callerSpaces.delete(key)
       }
       this.enforceCallerSpaceCap()
-    } catch {
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       // Missing or damaged caller file: start with no caller spaces.
     }
   }

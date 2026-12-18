@@ -285,6 +285,28 @@ The archive is one JSON file:
     manifest/verification, default **16 MiB**; a larger `.json`/`.jsonl`/`SKILL.md`
     file keeps streaming checksum and size but records `schemaVersion: null`
     (never guessed from a partial read).
+  - R204 continues the same `readTextFileCapped` path for the remaining
+    journals: `AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES` (default **16 MiB**),
+    `AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES` (**16 MiB**),
+    `AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES` (**16 MiB**),
+    `AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES` (**32 MiB**),
+    `AGENT_ENV_PRICE_CATALOG_MAX_BYTES` (**1 MiB**),
+    `AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES` (**16 MiB**),
+    `AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES` (**16 MiB**). A journal over its
+    limit throws `FileTooLargeError` with the env hint instead of being read or
+    treated as empty. `usage-learning.json` uses the existing write cap
+    `AGENT_ENV_USAGE_LEARNING_MAX_BYTES` (**256 KiB** default); the caller file
+    uses `AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES` (default 32 × that cap,
+    **8 MiB** for the default).
+  - R204 workspace limits: `rag.indexWorkspace` skips a single file and a
+    directory entry over **256,000 bytes** (`st.size` before `readFile` plus a
+    post-read byte check); `agent-efficiency-hub` reads source files up to
+    `AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES` (**1 MiB**); sandbox
+    `readFileInSandbox` reads up to `AGENT_ENV_SANDBOX_FILE_MAX_BYTES`
+    (**2 MiB**, the write cap) and `listFiles` hashes from a stream for any
+    file size; a downloaded skill body is capped at
+    `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` (**256 KiB**) by `Content-Length` and a
+    stream byte counter, and an oversized skill is not saved.
   `buildBackupManifest` and `verifyBackupAgainstManifest` hash every file with
   `createReadStream` + `createHash` (SHA-256) instead of loading it into memory.
   A file over a limit during export writes nothing; a backup manifest that

@@ -7,10 +7,11 @@
  * calls. A revoke is a new line for the same id, so history stays readable and
  * a torn line cannot hide the rest of the file.
  */
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { dirname } from 'node:path'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir } from '../lib/fsx.js'
 
 export const CONSENT_MIN_TTL_MS = 1_000
@@ -80,8 +81,13 @@ export class ConsentStore {
   private async readAll(now: number): Promise<{ consents: ConsentView[]; skippedLines: number }> {
     let raw = ''
     try {
-      raw = await readFile(this.filePath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.filePath,
+        byteLimitFromEnv('AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { consents: [], skippedLines: 0 }
     }
     const latest = new Map<string, ConsentRecord>()

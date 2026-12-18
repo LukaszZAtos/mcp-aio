@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import vm from 'node:vm'
 
 import type { Config } from '../config.js'
 import { ensureDir, pathExists, removeTree, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { byteLimitFromEnv, hashFileStream, readBufferCapped } from '../lib/bounded-read.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { checkCommand } from '../lib/guard.js'
 import { withLock } from '../lib/lock.js'
@@ -636,8 +637,7 @@ export class SandboxStore {
         const fullPath = resolveInside(sbx.rootDir, f.path)
         const info = await stat(fullPath)
         if (!info.isFile()) continue
-        const buf = await readFile(fullPath)
-        const sha256 = createHash('sha256').update(buf).digest('hex')
+        const { sha256 } = await hashFileStream(fullPath)
         entries.push({
           path: f.path,
           size: info.size,
@@ -692,7 +692,9 @@ export class SandboxStore {
       throw new Error('Invalid file path in the sandbox.')
     }
     const targetPath = resolveInside(sbx.rootDir, cleanRel)
-    const buf = await readFile(targetPath)
+    const maxBytes = byteLimitFromEnv('AGENT_ENV_SANDBOX_FILE_MAX_BYTES', 2 * 1024 * 1024)
+    const buf = await readBufferCapped(targetPath, maxBytes, 'AGENT_ENV_SANDBOX_FILE_MAX_BYTES')
+    if (buf === null) throw new Error(`File "${cleanRel}" is missing or not a regular file in the sandbox.`)
     const sha256 = createHash('sha256').update(buf).digest('hex')
     const capped = capText(buf.toString('utf8'), sbx.maxOutputChars)
     return {

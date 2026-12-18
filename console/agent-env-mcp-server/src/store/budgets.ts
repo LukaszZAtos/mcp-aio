@@ -5,10 +5,11 @@
  * with the numbers behind it. Spend is never guessed: it is the sum of the C6
  * receipts that carry the same task or agent.
  */
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import type { Receipt } from './routing.js'
@@ -144,8 +145,13 @@ export class BudgetStore {
   async events(limit = 20): Promise<{ events: BudgetEvent[]; total: number; skippedLines: number; file: string }> {
     let raw = ''
     try {
-      raw = await readFile(this.journalPath, 'utf8')
-    } catch {
+      raw = (await readTextFileCapped(
+        this.journalPath,
+        byteLimitFromEnv('AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        'AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES',
+      )) ?? ''
+    } catch (error) {
+      if (error instanceof FileTooLargeError) throw error
       return { events: [], total: 0, skippedLines: 0, file: this.journalPath }
     }
     const events: BudgetEvent[] = []

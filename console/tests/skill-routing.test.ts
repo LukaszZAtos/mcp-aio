@@ -38,6 +38,35 @@ try {
   assert.equal((await install()).sourceUrl, resolved)
   name = 'different'
   await assert.rejects(install, /does not match/)
+
+  // R204: the downloaded skill body is capped by Content-Length and by the stream counter.
+  const prevLimit = process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES
+  process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES = '64'
+  try {
+    let saved = 0
+    const bigImport = () => importSkillEntry({
+      source: { kind: 'github', target: 'https://example.org' },
+      entry: { name: 'big-skill', url: 'https://example.org/big/SKILL.md' },
+      config: { githubApi: 'https://api.github.com', githubRaw: 'https://raw.githubusercontent.com', fetchTimeoutMs: 2000 },
+      skills: { save: async (record: unknown) => { saved += 1; return { record } } },
+    } as unknown as Parameters<typeof importSkillEntry>[0])
+    globalThis.fetch = async () => new Response('x'.repeat(100), { headers: { 'content-length': '100' } })
+    await assert.rejects(bigImport, /too large to download/i)
+    await assert.rejects(bigImport, /AGENT_ENV_SKILL_IMPORT_MAX_BYTES/)
+    globalThis.fetch = async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('x'.repeat(70)))
+        controller.enqueue(new TextEncoder().encode('x'.repeat(70)))
+        controller.close()
+      },
+    }))
+    await assert.rejects(bigImport, /too large to download/i)
+    await assert.rejects(bigImport, /AGENT_ENV_SKILL_IMPORT_MAX_BYTES/)
+    assert.equal(saved, 0, 'an oversized skill is never saved')
+  } finally {
+    if (prevLimit === undefined) delete process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES
+    else process.env.AGENT_ENV_SKILL_IMPORT_MAX_BYTES = prevLimit
+  }
 } finally {
   globalThis.fetch = original
 }

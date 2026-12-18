@@ -135,7 +135,7 @@ with `truncated: true`), `sandbox_exec` (a hard output limit returns
 `artifact_delete` are exempt from spilling so reading an artifact never creates
 another artifact.
 
-## Bounded file reads (R195)
+## Bounded file reads (R195, R204)
 
 Whole-file reads check the file size before `readFile` (`readTextFileCapped` in
 `console/agent-env-mcp-server/src/lib/bounded-read.ts`). An oversized file
@@ -154,6 +154,18 @@ corrupt.
 | state archive read (verify/import/restore) | 512 MiB | `AGENT_ENV_STATE_ARCHIVE_MAX_BYTES` | refused before `readFile`, nothing read |
 | `state export` / restore source directory | 64 MiB per file, 512 MiB total | `AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES`, `AGENT_ENV_STATE_ARCHIVE_MAX_BYTES` | refused, no partial archive written / nothing changed |
 | backup manifest and verification | SHA-256 streaming | `AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES` (default 16 MiB, schema detection only) | checksum computed from a stream for any file size; larger schema files get `schemaVersion: null` |
+| `BudgetStore` journal (`budgets.jsonl`) | 16 MiB | `AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES` | `events()` fails with a clear error before `readFile` |
+| `ConsentStore` (`consents.jsonl`) | 16 MiB | `AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES` | `list()` fails with a clear error before `readFile` |
+| `PriceStore` catalog (`prices.json`) | 1 MiB | `AGENT_ENV_PRICE_CATALOG_MAX_BYTES` | `read()` fails with a clear error; a missing/corrupt catalog still falls back to the seed |
+| `RouteStore` (`routes.jsonl`) | 16 MiB | `AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES` | read fails with a clear error |
+| `ReceiptStore` (`receipts.jsonl`) | 32 MiB | `AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES` | read fails with a clear error |
+| `OutcomeStore` (`outcomes.jsonl`) | 16 MiB | `AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES` | read and corruption scan fail with a clear error |
+| `GroundedReflectionStore` (`grounded.jsonl`) | 16 MiB | `AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES` | read fails with a clear error |
+| `UsageLearningStore` state / caller file | 256 KiB (same as write cap) / 8 MiB default (32 × cap) | `AGENT_ENV_USAGE_LEARNING_MAX_BYTES`, `AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES` | `init()` rejects with a clear error instead of starting empty |
+| `rag.indexWorkspace` single file or directory entry | 256,000 bytes (fixed) | — | skipped, not read into memory |
+| `agent-efficiency-hub` workspace source (`fuzzyPatchFile`, `extractSymbolSkeleton`) | 1 MiB | `AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES` | tool fails with a clear error before `readFile` |
+| sandbox `readFileInSandbox` / `listFiles` | 2 MiB read cap (same as write cap) / streaming hash | `AGENT_ENV_SANDBOX_FILE_MAX_BYTES` | read fails with a clear error; `listFiles` hashes any size from a stream |
+| skill import download body (`console/agent-env-mcp-server/src/sources/import.ts`) | 256 KiB | `AGENT_ENV_SKILL_IMPORT_MAX_BYTES` | rejected by `Content-Length` or stream counter; the skill is not saved |
 
 Sparse files (`truncate`) in `console/tests/state.test.ts` and
 `console/tests/self-improvement.test.ts` cover the over-limit paths without a

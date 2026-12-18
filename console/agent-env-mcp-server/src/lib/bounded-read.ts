@@ -69,6 +69,37 @@ export async function readTextFileCapped(
   return raw
 }
 
+/**
+ * Reads a file as a Buffer only when its size is at or below `maxBytes`.
+ * Returns `null` for a missing path or a non-file (same as `readTextFileCapped`).
+ */
+export async function readBufferCapped(
+  filePath: string,
+  maxBytes: number,
+  hintEnv?: string,
+): Promise<Buffer | null> {
+  if (!Number.isFinite(maxBytes) || maxBytes <= 0) {
+    throw new RangeError(`Invalid read limit: ${String(maxBytes)} bytes.`)
+  }
+  let info
+  try {
+    info = await stat(filePath)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') return null
+    throw error
+  }
+  if (!info.isFile()) return null
+  if (info.size > maxBytes) {
+    throw new FileTooLargeError(filePath, info.size, maxBytes, hintEnv)
+  }
+  const buf = await readFile(filePath)
+  if (buf.byteLength > maxBytes) {
+    throw new FileTooLargeError(filePath, buf.byteLength, maxBytes, hintEnv)
+  }
+  return buf
+}
+
 /** Streams a file through SHA-256 without loading it into memory. */
 export async function hashFileStream(filePath: string): Promise<{ size: number; sha256: string }> {
   return new Promise((resolvePromise, rejectPromise) => {

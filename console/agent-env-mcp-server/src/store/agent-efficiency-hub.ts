@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { join, normalize, relative, resolve } from 'node:path'
 
 import type { Config } from '../config.js'
+import { byteLimitFromEnv, readTextFileCapped } from '../lib/bounded-read.js'
 import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
 import { writeFileAtomic } from '../lib/fsx.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -473,11 +474,12 @@ export class AgentEfficiencyHubStore {
     const relCheck = relative(workspaceRoot, absPath)
     const isInsideWorkspace = !relCheck.startsWith('..') && !relCheck.startsWith('/')
 
+    const fileMaxBytes = byteLimitFromEnv('AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES', 1024 * 1024)
     let sourceContent = input.inlineSourceContent ?? ''
     if (!sourceContent && isInsideWorkspace && existsSync(absPath)) {
-      sourceContent = await readFile(absPath, 'utf8')
+      sourceContent = (await readTextFileCapped(absPath, fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     } else if (!sourceContent && existsSync(resolve(process.cwd(), safeRelPath))) {
-      sourceContent = await readFile(resolve(process.cwd(), safeRelPath), 'utf8')
+      sourceContent = (await readTextFileCapped(resolve(process.cwd(), safeRelPath), fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     }
 
     const sourceLines = sourceContent.split('\n')
@@ -615,11 +617,12 @@ export class AgentEfficiencyHubStore {
     const relCheck = relative(workspaceRoot, absPath)
     const isInsideWorkspace = !relCheck.startsWith('..') && !relCheck.startsWith('/')
 
+    const fileMaxBytes = byteLimitFromEnv('AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES', 1024 * 1024)
     let content = input.inlineSourceContent ?? ''
     if (!content && isInsideWorkspace && existsSync(absPath)) {
-      content = await readFile(absPath, 'utf8')
+      content = (await readTextFileCapped(absPath, fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     } else if (!content && existsSync(resolve(process.cwd(), safeRelPath))) {
-      content = await readFile(resolve(process.cwd(), safeRelPath), 'utf8')
+      content = (await readTextFileCapped(resolve(process.cwd(), safeRelPath), fileMaxBytes, 'AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES')) ?? ''
     }
 
     const lines = content.split('\n')

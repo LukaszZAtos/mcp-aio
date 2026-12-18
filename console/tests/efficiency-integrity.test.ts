@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { config } from '../agent-env-mcp-server/src/config.js'
 import { AgentEfficiencyHubStore } from '../agent-env-mcp-server/src/store/agent-efficiency-hub.js'
 
 const home = await mkdtemp(join(tmpdir(), 'efficiency-integrity-'))
@@ -40,7 +41,30 @@ try {
   const reloaded = (await load()).getOverviewReport()
   assert.equal(reloaded.summary.totalEfficiencyInvocations, 2)
   assert.equal(reloaded.hypotheses.length, 2)
-  console.log('PASS empty efficiency metrics, legacy demo removal, real usage preserved after restart')
+
+  // R204: workspace source files over the hub limit fail with a clear error before readFile.
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const bigSource = join(workspace, 'big.ts')
+  await writeFile(bigSource, 'export const x = 1\n', 'utf8')
+  await truncate(bigSource, 4096)
+  const prevLimit = process.env.AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES
+  process.env.AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES = '1024'
+  try {
+    const cfg = { ...config, workspaceDir: workspace }
+    await assert.rejects(
+      () => migrated.fuzzyPatchFile(cfg, { path: 'big.ts', targetBlock: 'x', replacementBlock: 'y' }),
+      (error: unknown) => error instanceof Error && /too large/i.test(error.message) && /AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES/.test(error.message),
+    )
+    await assert.rejects(
+      () => migrated.extractSymbolSkeleton(cfg, { path: 'big.ts' }),
+      (error: unknown) => error instanceof Error && /too large/i.test(error.message) && /AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES/.test(error.message),
+    )
+  } finally {
+    if (prevLimit === undefined) delete process.env.AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES
+    else process.env.AGENT_ENV_EFFICIENCY_HUB_FILE_MAX_BYTES = prevLimit
+  }
+  console.log('PASS empty efficiency metrics, legacy demo removal, real usage preserved after restart, bounded workspace reads')
 } finally {
   await rm(home, { recursive: true, force: true })
 }

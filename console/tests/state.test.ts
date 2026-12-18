@@ -10,6 +10,12 @@ import { EventStore } from '../agent-env-mcp-server/src/store/events.js'
 import { WebhookService } from '../agent-env-mcp-server/src/store/webhooks.js'
 import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-control.js'
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
+import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
+import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
+import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
+import { PriceStore, RouteStore, ReceiptStore } from '../agent-env-mcp-server/src/store/routing.js'
+import { UsageLearningStore } from '../agent-env-mcp-server/src/store/usage-learning.js'
+import { SandboxStore } from '../agent-env-mcp-server/src/store/sandboxes.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
 import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
 import { CorruptStateFileError, readJsonStateFile } from '../agent-env-mcp-server/src/lib/json-store.js'
@@ -1497,6 +1503,76 @@ let sourceHome = ''
     if (prev === undefined) delete process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES
     else process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES = prev
   }
+}
+
+// R204: remaining whole-read journals and workspace files reject sparse files over their limits.
+{
+  const dir = join(root, 'r204-bounded')
+  await mkdir(dir, { recursive: true })
+  const sparse = async (name: string, size = 4096): Promise<string> => {
+    const file = join(dir, name)
+    await writeFile(file, 'x', 'utf8')
+    await truncate(file, size)
+    return file
+  }
+  const expectOverLimit = async (envName: string, fn: () => Promise<unknown>): Promise<void> => {
+    const prev = process.env[envName]
+    process.env[envName] = '1024'
+    try {
+      await assert.rejects(
+        fn,
+        (error: unknown) => error instanceof Error && /too large/i.test(error.message) && error.message.includes(envName),
+      )
+    } finally {
+      if (prev === undefined) delete process.env[envName]
+      else process.env[envName] = prev
+    }
+  }
+
+  const budgetJournal = await sparse('budgets.jsonl')
+  await expectOverLimit('AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES', () => new BudgetStore(join(dir, 'budgets.json'), budgetJournal).events())
+
+  const consentJournal = await sparse('consents.jsonl')
+  await expectOverLimit('AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES', () => new ConsentStore(consentJournal).list())
+
+  const routeJournal = await sparse('routes.jsonl')
+  await expectOverLimit('AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES', () => new RouteStore(routeJournal).list())
+
+  const receiptJournal = await sparse('receipts.jsonl')
+  await expectOverLimit('AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES', () => new ReceiptStore(receiptJournal).list())
+
+  const priceCatalog = await sparse('prices.json')
+  await expectOverLimit('AGENT_ENV_PRICE_CATALOG_MAX_BYTES', () => new PriceStore(priceCatalog, join(dir, 'missing-seed.json')).read())
+
+  const outcomeJournal = await sparse('outcomes.jsonl')
+  await expectOverLimit('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', () => new OutcomeStore(outcomeJournal).all())
+  await expectOverLimit('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', () => new OutcomeStore(outcomeJournal).scanCorruption())
+
+  const groundedJournal = await sparse('grounded.jsonl')
+  const grounded = new GroundedReflectionStore(groundedJournal, new OutcomeStore(join(dir, 'empty-outcomes.jsonl')), {} as never)
+  await expectOverLimit('AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES', () => grounded.list())
+
+  const usageFile = await sparse('usage-learning.json')
+  const usage = new UsageLearningStore(usageFile, { enabled: true, ranking: true, rankingWeight: 4, decayHalfLifeMs: 7 * 24 * 3600_000, ttlMs: 30 * 24 * 3600_000, maxBytes: 1024, pinLimit: 5 })
+  await expectOverLimit('AGENT_ENV_USAGE_LEARNING_MAX_BYTES', () => usage.init())
+
+  const callerFile = await sparse('usage-callers.json')
+  const callerStore = new UsageLearningStore(join(dir, 'usage-global.json'), { enabled: true, ranking: true, rankingWeight: 4, decayHalfLifeMs: 7 * 24 * 3600_000, ttlMs: 30 * 24 * 3600_000, maxBytes: 1024, pinLimit: 5, scope: 'caller' }, { callerFile })
+  await expectOverLimit('AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES', () => callerStore.init())
+
+  const sbxHome = join(dir, 'sandbox-home')
+  await mkdir(sbxHome, { recursive: true })
+  const { config: sbxConfig } = await import('../agent-env-mcp-server/src/config.js')
+  const sandboxes = new SandboxStore({ ...sbxConfig, home: sbxHome, sandboxDir: join(sbxHome, 'sandbox') })
+  await sandboxes.init()
+  const sbx = await sandboxes.create({ name: 'r204' })
+  const bigSandboxFile = join(sbx.rootDir, 'big.bin')
+  await writeFile(bigSandboxFile, 'x', 'utf8')
+  await truncate(bigSandboxFile, 3 * 1024 * 1024)
+  await expectOverLimit('AGENT_ENV_SANDBOX_FILE_MAX_BYTES', () => sandboxes.readFileInSandbox(sbx.id, 'big.bin'))
+  const listed = await sandboxes.listFiles(sbx.id)
+  const bigEntry = listed.find((entry) => entry.path === 'big.bin')
+  assert.ok(bigEntry && bigEntry.sha256.length === 64, 'listFiles still hashes an oversized sandbox file from a stream')
 }
 
 await rm(root, { recursive: true, force: true })
