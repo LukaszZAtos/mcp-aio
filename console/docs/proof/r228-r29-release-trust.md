@@ -99,12 +99,12 @@ behavior are unchanged.
 
 ## Commits
 
-- T12: `ed334d5a` — `feat(release): add CycloneDX SBOM and release artifact check (R228/T12)`
+- T12: `c3fa0d48` — `feat(release): add CycloneDX SBOM and release artifact check (R228/T12)`
   (the two workflow files are in the adjacent commit `ec03363e`, because the
   temporary GitHub Actions push token cannot modify workflow files; the
   integration API applied the same T12 workflow diff)
-- T13: `5befcd2a` — `fix(oauth): enforce RFC 8707 resource and audience on all token paths (R228/T13)`
-- T14: `d8e0ec98` — `feat(release): pin surface digests in the release manifest (R228/T14)`
+- T13: `18815d38` — `fix(oauth): enforce RFC 8707 resource and audience on all token paths (R228/T13)`
+- T14: `863b2455` — `feat(release): pin surface digests in the release manifest (R228/T14)`
 
 While this round was in progress, other rounds landed on `origin/main` (R222,
 R223 and test-isolation fixes). The three commits were rebased on top without
