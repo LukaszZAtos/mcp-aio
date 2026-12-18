@@ -53,7 +53,7 @@ The platform connects three access paths on a single shared, atomic disk store (
 ## Table of Contents
 
 1. [System Architecture](#1-system-architecture)
-2. [Platform Modules (27 Operational Views)](#2-platform-modules-27-operational-views)
+2. [Platform Modules (50 Console Views)](#2-platform-modules-50-console-views)
 3. [MCP Tool Catalog (378 Tools Across 52 Groups)](#3-mcp-tool-catalog-378-tools-across-52-groups)
 4. [Multi-Provider AI Inference Router](#4-multi-provider-ai-inference-router)
 5. [Security Model & AI-Execution Separation](#5-security-model--ai-execution-separation)
@@ -105,7 +105,9 @@ The platform connects three access paths on a single shared, atomic disk store (
 
 ---
 
-## 2. Platform Modules (27 Operational Views)
+## 2. Platform Modules (50 Console Views)
+
+The console sidebar has 50 views. This list keeps the 27 core modules described in the original guide.
 
 1. **Overview (`OverviewView`)** — real-time environment inventory, active runs, pending approval requests, open tasks, and ready-to-copy MCP client snippets.
 2. **Dojo Playground & Runner (`DojoRunsView`)** — single-agent execution with pinned skill versions (`v1`, `v2`…), selectable MCP tool groups, step/token budgets, idempotency protection (`idempotencyKey`), Ed25519 auto-snapshot banner, and direct MCP Tool Tester.
@@ -188,7 +190,7 @@ The server also exposes native **MCP resources (`resources/list`)** under `agent
 
 ---
 
-Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 435 tokens, and the whole gateway `tools/list` is 1,744 schema tokens against 133,135 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the cost table and the evaluation.
+Tool discovery on `gateway`: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, one-sentence description, when to use), `tool_describe` returns the full input schema and an example call for up to 5 names, and `tool_dispatch` runs the chosen tool. A typical search answer is about 467 tokens, and the current `tools/list` is 2,443 schema tokens for gateway against 186,101 for the full profile. See [docs/tool-discovery.md](docs/tool-discovery.md) for an example, the frozen 48-query evaluation cost table and the accuracy results.
 
 ---
 
@@ -261,7 +263,7 @@ For the operator path — restarting the preview on port 3000 after the machine 
 
 The console ships eight colour themes: `phosphor` (the default CRT terminal), paper, graphite, sand, nord, contrast, solarized and pastel. Open `Motyw` at the bottom of the sidebar to pick one in Ustawienia; the choice is saved in `localStorage` and applied before the first paint, on every route and on the login screen. A theme is only a set of colour tokens, mapped onto the utility palette and the chart series; no view carries a `dark:` variant. See [themes](docs/themes.md) for the token list, the contrast figures and the four steps that add a theme. Press `C` to cycle the three phosphor variants inside the phosphor theme.
 
-The console speaks Polish (the default), English, German and Spanish. Open `Język` / `Language` under the theme button, or `Settings → Language`, or use the PL/EN/DE/ES pair on the login screen: the choice is saved under `console.lang` next to the theme, applied to `<html lang>` and the tab title before the first paint, and switches without a reload. `?lang=es` pins the language for one load, and `view`, `q` and `tab` survive the switch. Every word comes from `src/lib/locales/pl.ts`, `en.ts`, `de.ts` and `es.ts` through `t('key', { slots })`, plurals use `Intl.PluralRules`, and dates and numbers use `Intl` with `pl-PL`, `en-GB`, `de-DE` or `es-ES`. Suite 83 fails when a key is missing on any side, when a slot differs, when German or Spanish repeats English outside its allowlist, when an English value still holds Polish, when a key is unused or unknown, or when a file carries more Polish than `docs/i18n-backlog.json` records. Every screen is translated in all four languages. See [languages](docs/i18n.md) for the rule set, [German proof](docs/proof-i18n/de/README.md) and [Spanish proof](docs/proof-i18n/es/README.md) for the measured numbers.
+The console speaks Polish (the default), English, German, Spanish, Ukrainian and French. Open the language button under the theme button, or `Settings → Language`, or use the language picker on the login screen: the choice is saved under `console.lang` next to the theme, applied to `<html lang>` and the tab title before the first paint, and switches without a reload. `?lang=es` pins the language for one load, and `view`, `q` and `tab` survive the switch. Every word comes from `src/lib/locales/pl.ts`, `en.ts`, `de.ts`, `es.ts`, `uk.ts` and `fr.ts` through `t('key', { slots })`, plurals use `Intl.PluralRules`, and dates and numbers use `Intl` with `pl-PL`, `en-GB`, `de-DE`, `es-ES`, `uk-UA` or `fr-FR`. The i18n suite in `tests/self-improvement.test.ts` fails when a key is missing on any side, when a slot differs, when a non-Polish catalog carries Polish letters or guard words, when a key is unused or unknown, or when a file carries more Polish than `docs/i18n-backlog.json` records. Every screen is translated in all six languages. See [languages](docs/i18n.md) for the rule set and [i18n proofs](docs/proof-i18n/README.md) for the measured numbers.
 
 ---
 
@@ -277,7 +279,7 @@ The console speaks Polish (the default), English, German and Spanish. Open `Jęz
       "args": ["tsx", "/absolute/path/to/mcp-aio/agent-env-mcp-server/src/index.ts"],
       "env": {
         "AGENT_ENV_HOME": "/absolute/path/to/mcp-aio/.agent-env",
-        "AGENT_ENV_WORKSPACE": "/absolute/path/to/your/project"
+        "AGENT_ENV_WORKSPACE_DIR": "/absolute/path/to/your/project"
       }
     }
   }
@@ -465,7 +467,7 @@ All operational endpoints (except `/api/health`, `/api/auth/status`, `/api/auth/
 mcp-aio/console/                       # run every console command from here
 ├── server.ts                          # Express HTTP server, /mcp gateway, SSE hub & REST API
 ├── src/
-│   ├── App.tsx                        # Operator Console shell (27 sections, Light/Dark themes)
+│   ├── App.tsx                        # Operator Console shell (50 sections, eight colour themes)
 │   ├── types.ts                       # Shared TypeScript contracts across UI and API
 │   ├── components/                    # AuthGate, AgentProfiler & Cost Estimator, AgentDependencyGraph
 │   ├── views/                         # Domain views (Orchestrator, Interaction Log, Dojo Scheduler, Dojo, D3 views…)
@@ -491,7 +493,7 @@ mcp-aio/console/                       # run every console command from here
 │       ├── prompts.ts / resources.ts  # Native MCP prompts and agentenv:// resources
 │       ├── lib/                       # File locks, AES/Ed25519 crypto, profiler, vectors, tracing
 │       ├── store/                     # Atomic stores (orchestrator, interaction-log, dojo-scheduler, sandboxes…)
-│       └── tools/                     # Zod-validated MCP tools across 30 domain groups
+│       └── tools/                     # Zod-validated MCP tools across 52 groups
 └── tests/
     └── self-improvement.test.ts       # End-to-end unit, security & REST/MCP integration test suites
 ```
@@ -531,19 +533,19 @@ instructions (`server/discover` / `initialize`) carry only the short title list
 with resource URIs — the full body is read on demand, which keeps the context
 small.
 
-- `first-run` — **Pierwsze uruchomienie**: orient with `env_overview`,
+- `first-run` — **First run**: orient with `env_overview`,
   `env_check`, `fs_list`, `knowledge_context`, then plan with `task_add` and
   finish with `handover_save`.
-- `fix-test` — **Napraw test**: `test_detect`, `test_run`, `test_failures`,
+- `fix-test` — **Fix a failing test**: `test_detect`, `test_run`, `test_failures`,
   `fs_grep`, `fs_read`, `fs_edit`, `test_rerun_failed`, `test_run`.
-- `research-rag` — **Research z RAG**: `rag_collections`,
+- `research-rag` — **Research with RAG**: `rag_collections`,
   `rag_index_workspace`, `rag_search`, `fs_read`, `web_fetch`,
   `mcp_booster_scan_injection`, `memory_set`.
 - `deploy` — **Deploy**: `deploy_plan`, `git_status`, `git_diff`, `deploy_run`
   with `confirm: true` and `planId`, `deploy_status`.
 - `triage-pr-issue` — **Triage PR/issue**: `git_status`, `git_diff`,
   `pr_prepare`, `pr_status`, `pr_checks`, `test_run`, `task_add`.
-- `security-owasp` — **Audyt bezpieczeństwa/OWASP**: `policy_status`,
+- `security-owasp` — **Security / OWASP audit**: `policy_status`,
   `sandbox_policy`, `secret_list`, `fs_grep`, `mcp_booster_scan_injection`,
   `audit_bundle`, `audit_verify`, `memory_set`.
 

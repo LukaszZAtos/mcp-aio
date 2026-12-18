@@ -220,7 +220,7 @@ optional `--oauth-scopes "mcp:call"` to print `oauthGrantType:
 "client_credentials"`, `oauthPublicClient: false`, `oauthScopes` and
 `oauthClientId`; `--oauth-client-secret`, `--token`, `--header` and similar
 secret arguments are rejected (keep the secret in the host keychain).
-The server name is `agent-env`; the command is `node` with the absolute path to the
+The server name is `mcp-aio`; the command is `node` with the absolute path to the
 built entry point (`agent-env-mcp-server/dist/index.js` in a checkout, or
 `dist-server/stdio.mjs` in the console container, which bundles the same CLI),
 and the environment sets `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` to the
@@ -253,7 +253,7 @@ Kiro gets `mcpServers` JSON with `url` only (OAuth) or `headers.Authorization:
 An unknown host exits with code `1` and prints the full list of hosts.
 
 ```text
-Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli, hermes, kiro
+Unknown host "not-a-host". Available hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes, kiro
 ```
 
 Example (`config claude-code`):
@@ -261,7 +261,7 @@ Example (`config claude-code`):
 ```json
 {
   "mcpServers": {
-    "agent-env": {
+    "mcp-aio": {
       "command": "node",
       "args": ["/workspace/mcp-aio/agent-env-mcp-server/dist/index.js"],
       "env": {

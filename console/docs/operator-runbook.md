@@ -93,7 +93,9 @@ http://127.0.0.1:3000/mcp?profile=full
 `profile` wybiera zestaw narzędzi: `gateway` (5 narzędzi: 4 meta-narzędzia plus `submit_feedback`), `minimal`,
 `coding`, `orchestrator`, `research`, `ops`, `full`. `GET /api/mcp/profiles`
 zwraca aktualne listy z liczbą narzędzi. Token musi mieć zakres `mcp:call` albo
-rolę `admin`.
+rolę `admin`. Macierz wsparcia 14 hostów (wersje, protokoły, znane błędy) jest
+w `console/docs/host-matrix.md`, a konfiguracje per host w
+`console/docs/hosts/README.md`.
 
 ### Token przez API konsoli
 
@@ -142,7 +144,7 @@ const transport = new StreamableHTTPClientTransport(
 )
 const client = new Client({ name: 'operator-check', version: '1.0.0' })
 await client.connect(transport)
-const { tools } = await client.listTools()          // 298 narzędzi w audycie
+const { tools } = await client.listTools()          // 378 narzędzi w pełnym profilu
 await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```
@@ -240,7 +242,7 @@ Kiedy projekt uruchamia testy własnym skryptem (`npm test` → `tsx tests/...`)
 wykrywanie zwraca runner `script`. Wtedy `summary` jest `null`, `structured`
 fałszem, a werdykt to kod wyjścia — narzędzie nie wymyśla liczb, których skrypt
 nie wypisuje. Tak działa ten projekt: `test_detect` na `console/` zwraca
-`script`, a `test_run` kończy się `ok: true` po `ALL 60 … PASSED`.
+`script`, a `test_run` kończy się `ok: true`, gdy wszystkie 88 suit przejdzie (każda wypisuje własne `ALL … PASSED`).
 
 ## 5. Dziennik wyników (outcome ledger)
 
@@ -3771,7 +3773,10 @@ Status jest w **Ustawienia → Automatyczne aktualizacje** i pod
 `nextCheckAt`, `failedAttempts`). Dane w `AGENT_ENV_HOME` (storage,
 `oauth-state.json`, `usage-learning`, snapshoty) zostają poza katalogiem
 auto-update i nie są podmieniane. Auto-update nie wdraża strony marketingowej
-ani Cloudflare; dotyczy tylko procesu Node/Docker. Pełny opis:
+ani Cloudflare; dotyczy tylko procesu Node/Docker. Podpisany manifest wydania
+(`release-manifest.json`, SHA-256 plików i podpis Ed25519) jest zaprojektowany
+w `console/docs/release-manifest.md`; egzekwowanie przed buildem i przed
+przełączeniem `current` czeka na decyzję D3. Pełny opis:
 `console/docs/auto-update.md`, dowód: `console/docs/proof/r148-auto-update.md`.
 
 ## 49. Elicitation URL mode i płatne wyzwania (R150, luka L4)

@@ -273,7 +273,7 @@ Print the exact snippet for your host (from the installed folder, or
 `node dist/index.js ...` in a source checkout):
 
 ```sh
-./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, hermes, kiro, json, all
+./node_modules/.bin/agent-env-mcp --print-host-config claude-code   # or codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes, kiro, json, all
 node dist/index.js config cursor --oauth                # remote URL + OAuth
 ```
 

@@ -41,7 +41,7 @@ defined only for the 2026-07-28 protocol, so `events/*` commands fail with
 `events_unsupported` on a legacy connection; Tasks need the negotiated Tasks
 extension.
 
-## OAuth i DPoP (Inspector 2.19.0+)
+## OAuth and DPoP (Inspector 2.19.0+)
 
 Inspector 2.19.0+ supports DPoP (RFC 9449, `--dpop` or `oauth.dpop: true`;
 `X` in the TUI toggles **Use DPoP**) and Enterprise-Managed Authorization
