@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, readdir } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 
 import {
   ensureDir,
@@ -396,8 +396,30 @@ export class SkillStore {
       if (existing && !input.overwrite) {
         throw new Error(`A skill named "${input.name}" already exists. Pass overwrite: true to replace it.`)
       }
+      // Validate the entire attachment batch before changing the live skill or its history.
+      const dir = resolve(this.dir, slug)
+      const attachments = new Map<string, string>()
+      const folders = new Set<string>([dir])
+      for (const [relPath, content] of Object.entries(input.files ?? {})) {
+        const path = resolveInside(dir, relPath)
+        if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
+        if (folders.has(path) || attachments.has(path)) throw new PathError('Conflicting skill file paths.')
+        for (let parent = dirname(path); parent !== dir; parent = dirname(parent)) {
+          if (attachments.has(parent)) throw new PathError('Conflicting skill file paths.')
+          folders.add(parent)
+        }
+        attachments.set(path, content)
+      }
+      for (const path of [...folders, ...attachments.keys()]) {
+        const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') throw error
+          return null
+        })
+        if (info && !(folders.has(path) ? info.isDirectory() : info.isFile())) {
+          throw new PathError('Skill file path conflicts with an existing entry.')
+        }
+      }
       const priorVersions = existing ? await this.ensureBaselineSnapshot(existing) : await this.loadVersionFiles(slug)
-      const dir = join(this.dir, slug)
       const updated = new Date().toISOString()
       const cleanInstructions = input.instructions.trim()
       const cleanDescription = oneLine(input.description)
@@ -421,10 +443,7 @@ export class SkillStore {
       ].join('\n')
       await writeFileAtomic(join(dir, 'SKILL.md'), frontmatter)
 
-      for (const [relPath, content] of Object.entries(input.files ?? {})) {
-        if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
-        await writeFileAtomic(resolveInside(dir, relPath), content)
-      }
+      for (const [path, content] of attachments) await writeFileAtomic(path, content)
 
       const nextHash = hashSkillContent(cleanDescription, cleanInstructions)
       const lastSnap = priorVersions.at(-1)

@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url'
 
 import { writeFileAtomic } from '../dist/lib/fsx.js'
 import { MemoryStore } from '../dist/store/memory.js'
+import { SkillStore } from '../dist/store/skills.js'
 import { TraceStore } from '../dist/store/traces.js'
 
 const WORDS = ['deploy', 'retry', 'queue', 'postgres', 'vite', 'worker', 'cache', 'token', 'release']
@@ -337,4 +338,20 @@ async function compareTraceModes(originalEvents) {
 test('trace index matches JSON/JSONL reads, analysis and retention compaction', async () => {
   const events = Array.from({ length: 65 }, (_, index) => traceEvent(index))
   await compareTraceModes(events)
+})
+
+test('invalid skill attachments leave instructions and existing files unchanged', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'skill-write-'))
+  try {
+    const store = new SkillStore(home)
+    const input = { name: 'procedure', description: 'test', instructions: 'original', overwrite: true }
+    await store.save(input)
+    await assert.rejects(store.save({
+      ...input, instructions: 'uncommitted', files: { 'notes/file.txt': 'first', 'SKILL.md': 'second' },
+    }))
+    assert.equal((await store.read(input.name)).instructions.trim(), 'original')
+    assert.deepEqual(await readdir(join(home, input.name)), ['SKILL.md'])
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })

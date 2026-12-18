@@ -462,7 +462,11 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   const ignored = new Set(['the','and','with','for','from','this','that','can','you','how','use','using','please','help','what','write','make','create','build','check','your','into','jest','jak','dla','czy','oraz','napisz','zrob','sprawdz','projektu','projekt','project','plik','file','agent','agenta','skill','mcp'])
   const terms = [...new Set(tokenize(trimmed).filter(t => t.length >= 3 && !ignored.has(t)))]
   const concepts = extractConcepts(trimmed)
-  const phrase = tokenize(trimmed).join(' ')
+  // Explicit identifiers must preserve single letters and version digits.
+  const identifier = (value: string) => normalizePolish(value).split(/[\s/_-]+/).filter(Boolean).join(' ')
+  const phrase = identifier(trimmed)
+  if (!phrase) return []
+  const versions = [...phrase.matchAll(/(?:^| )v ?(\d+)(?= |$)/g)]
 
 
   for (const skill of skills) {
@@ -475,7 +479,15 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     const wordHits = terms.filter(t => words.has(t)).length
     const nameConcepts = extractConcepts(title).filter(c => concepts.includes(c))
     const metaConcepts = extractConcepts(metadata).filter(c => concepts.includes(c))
-    const explicit = (' ' + phrase + ' ').includes(' ' + tokenize(skill.slug).join(' ') + ' ')
+    const slug = identifier(skill.slug)
+    // A named version must not silently fall back to another available version.
+    const version = /^(.+) v ?(\d+)$/.exec(slug)
+    if (version) {
+      const requested = versions.filter(m => (' ' + phrase.slice(0, m.index)).endsWith(' ' + version[1]))
+      if (requested.length && !requested.some(m => m[1] === version[2])) continue
+    }
+    const explicit = slug.length > 0 && (phrase === slug ||
+      (slug.length >= 2 && !ignored.has(slug) && (' ' + phrase + ' ').includes(' ' + slug + ' ')))
     // A random projection collision alone is never evidence of relevance.
     if (!explicit && !nameHits && !nameConcepts.length && !metaConcepts.length && !wordHits) continue
     const cosine = Math.max(0, cosineSimilarity(qVec, buildLocalSemanticVector(docText)))
@@ -503,6 +515,8 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
 // silently select a procedure, even if it happens to rank first.
 export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: string): LocalSkillMatch<S> | null {
   const [first, second] = searchSkillsLocalVector(skills, query, 2)
+  // Only an explicit identifier scores 1. Two named skills still require a choice.
+  if (first?.similarity === 1 && second?.similarity !== 1) return first
   if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
   return first
 }

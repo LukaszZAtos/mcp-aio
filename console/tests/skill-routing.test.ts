@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../agent-env-mcp-server/src/lib/skill-vectors.js'
 import { recommendSkill as consoleRecommendSkill } from '../src/lib/skill-recommend.js'
 import { skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
-import type { SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
+import { SkillStore, type SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
 import { importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
 
 const make = (slug: string) => ({
@@ -14,6 +16,16 @@ assert.equal(recommendSkill(skills, 'Zbuduj landing page w React')?.skill.slug, 
 assert.equal(recommendSkill(skills, 'Napisz dokumentację techniczną projektu')?.skill.slug, 'doc-coauthoring')
 assert.deepEqual(searchSkillsLocalVector(skills, 'Jaka jest pogoda jutro?', 3), [])
 assert.equal(recommendSkill([make('frontend-design-one'), make('frontend-design-two')], 'frontend design'), null)
+assert.equal(recommendSkill([make('a-b')], '!!!'), null)
+assert.equal(recommendSkill([make('build')], 'build a tree'), null)
+assert.equal(recommendSkill([make('x')], 'calculate x plus y'), null)
+assert.equal(recommendSkill([make('x')], 'x')?.similarity, 1)
+const versions = [make('api-v-1'), make('api-v-2')]
+assert.equal(recommendSkill(versions, 'Compare api-v-1 and api-v-2'), null)
+assert.equal(recommendSkill(versions, 'Use api-v-2')?.skill.slug, 'api-v-2')
+assert.equal(recommendSkill(versions, 'Use api-v-1')?.skill.slug, 'api-v-1')
+assert.equal(recommendSkill(versions, 'Use api-v-3'), null)
+assert.equal(recommendSkill([make('api-v2')], 'Use api-v1'), null)
 const approval = [{ slug: skills[0].slug, promotedAt: '2026-01-03T00:00:00Z' }]
 assert.equal(approvedVersion(skills[0], []), null)
 assert.equal(approvedVersion(skills[0], approval), 'v1')
@@ -101,3 +113,27 @@ assert.equal(dojoSource.includes('agent-env-mcp-server'), false, 'DojoRunsView m
 const lightSource = await readFile(new URL('../src/lib/skill-recommend.ts', import.meta.url), 'utf8')
 assert.equal(/from\s+['"]node:/.test(lightSource), false, 'skill-recommend must have no Node imports')
 assert.match(dojoSource, /from '\.\.\/lib\/skill-recommend'/, 'DojoRunsView must import the light recommender')
+
+// A rejected batch must not publish instructions or leave partial attachments.
+const home = await mkdtemp(join(tmpdir(), 'skill-write-'))
+try {
+  const store = new SkillStore(home)
+  const input = { name: 'procedure', description: 'test', instructions: 'original', overwrite: true }
+  await store.save(input)
+  for (const invalid of ['SKILL.md', '.', 'notes/./first.txt', 'notes']) {
+    await assert.rejects(store.save({
+      ...input, instructions: 'uncommitted', files: { 'notes/first.txt': 'first', [invalid]: 'second' },
+    }))
+    assert.equal((await store.read(input.name))?.instructions.trim(), 'original')
+    assert.deepEqual(await readdir(join(home, input.name)), ['SKILL.md'])
+    assert.equal((await store.listVersions(input.name)).length, 1)
+  }
+  await assert.rejects(store.save({ ...input, name: 'new-skill', files: { 'SKILL.md': 'invalid' } }))
+  assert.equal(await store.read('new-skill'), null)
+  const saved = await store.save({ ...input, instructions: 'updated', files: { 'notes/file.txt': 'ok' } })
+  assert.equal(saved.version.versionId, 'v2')
+  await assert.rejects(store.save({ ...input, files: { 'notes/file.txt/nested': 'bad' } }))
+  assert.equal((await store.read(input.name))?.instructions.trim(), 'updated')
+} finally {
+  await rm(home, { recursive: true, force: true })
+}
