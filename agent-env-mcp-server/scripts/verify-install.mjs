@@ -234,7 +234,7 @@ try {
   const everyHost = run(bin, ['--print-host-config', 'all'], { cwd: installDir, env: cleanEnv() })
   check(
     '--print-host-config all covers the setup hosts and the getting-started names',
-    ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes', 'json'].every((name) => everyHost.out.includes(name)) &&
+    ['claude-code', 'codex', 'cursor', 'vscode', 'windsurf', 'gemini-cli', 'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue', 'hermes', 'kiro', 'json'].every((name) => everyHost.out.includes(name)) &&
       everyHost.out.includes('mcp-aio') && !everyHost.out.includes('"agent-env"'),
     everyHost.out.slice(0, 200),
   )
@@ -354,6 +354,42 @@ try {
     hermesConfigDefault.status === 0 && /^    auth: oauth$/m.test(hermesConfigDefault.out) && !/Authorization|AENV_TOKEN/.test(hermesConfigDefault.out) &&
       hermesConfigToken.status === 0 && /Authorization: "Bearer \$\{AENV_TOKEN\}"/.test(hermesConfigToken.out) && !/auth: oauth/.test(hermesConfigToken.out) && !/aenv_[0-9a-f]{8}_/.test(hermesConfigToken.out),
     `${hermesConfigDefault.out.slice(0, 120)} :: ${hermesConfigToken.out.slice(0, 120)}`,
+  )
+  const kiroDir = join(installDir, 'kiro-check')
+  const kiroPath = join(kiroDir, 'mcp.json')
+  await mkdir(kiroDir, { recursive: true })
+  const kiroOriginal = `${JSON.stringify({ mcpServers: { other: { command: 'echo' } } }, null, 2)}\n`
+  await writeFile(kiroPath, kiroOriginal, 'utf8')
+  const kiroDryRun = run(bin, ['setup', '--host', 'kiro', '--config', kiroPath, '--json'], { cwd: installDir, env: cleanEnv() })
+  const kiroPlan = JSON.parse(kiroDryRun.out || '{}')
+  check(
+    'setup --host kiro plans mcpServers JSON with url only, keeps other servers and writes no token',
+    kiroDryRun.status === 0 && kiroPlan.mode === 'dry-run' && kiroPlan.method === 'json' && kiroPlan.wrote === false &&
+      JSON.stringify(JSON.parse(kiroPlan.snippet || '{}').mcpServers?.['mcp-aio']) === JSON.stringify({ url: 'https://mcp.zielu.uk/mcp?profile=gateway' }) &&
+      JSON.stringify(JSON.parse(kiroPlan.snippet || '{}').mcpServers?.other) === JSON.stringify({ command: 'echo' }) &&
+      !/Authorization|AENV_TOKEN|aenv_[0-9a-f]{8,}/i.test(kiroPlan.snippet || '') &&
+      (await readFile(kiroPath, 'utf8')) === kiroOriginal,
+    kiroDryRun.out.slice(0, 300),
+  )
+  const kiroApplyRun = run(bin, ['setup', '--host', 'kiro', '--token-env', 'AENV_TOKEN', '--config', kiroPath, '--apply', '--json'], { cwd: installDir, env: cleanEnv() })
+  const kiroApplied = JSON.parse(kiroApplyRun.out || '{}')
+  const kiroText = await readFile(kiroPath, 'utf8')
+  check(
+    'setup --apply merges Kiro JSON with a 0600 backup, keeps other servers and writes only the env reference',
+    kiroApplyRun.status === 0 && kiroApplied.wrote === true && kiroApplied.backup === `${kiroPath}.bak` &&
+      /Authorization": "Bearer \$\{AENV_TOKEN\}"/.test(kiroText) && JSON.parse(kiroText).mcpServers?.other?.command === 'echo' &&
+      !/aenv_[0-9a-f]{8,}/i.test(kiroText) &&
+      ((await stat(kiroPath)).mode & 0o777) === 0o600 && ((await stat(`${kiroPath}.bak`)).mode & 0o777) === 0o600 &&
+      (await readFile(`${kiroPath}.bak`, 'utf8')) === kiroOriginal,
+    kiroApplyRun.out.slice(0, 300),
+  )
+  const kiroDoctorPort = await freePort()
+  const kiroDoctor = run(bin, ['doctor', `http://127.0.0.1:${kiroDoctorPort}/mcp`, '--host', 'kiro', '--config', kiroPath, '--json'], { cwd: installDir, env: cleanEnv() })
+  const kiroDoctorReport = JSON.parse(kiroDoctor.out || '{}')
+  check(
+    'doctor --host kiro reports the token-reference entry without secrets',
+    kiroDoctor.status === 0 && kiroDoctorReport.lines?.some((item) => item.label === 'host' && item.status === 'ok' && item.detail.includes('kiro: entry "mcp-aio" found') && item.detail.includes('authorization header reference present') && item.detail.includes('profile=gateway')),
+    kiroDoctor.out.slice(0, 300),
   )
   const newHostConfigs = ['claude-desktop', 'zed', 'continue'].map((host) => ({ host, result: run(bin, ['config', host, '--oauth'], { cwd: installDir, env: cleanEnv() }) }))
   check(

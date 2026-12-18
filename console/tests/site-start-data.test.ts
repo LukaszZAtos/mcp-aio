@@ -76,6 +76,22 @@ const HERMES_OPTIONS: Record<string, [string, string]> = {
   fr: ['Configuration · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
   uk: ['Конфігурація · ~/.hermes/config.yaml', 'CLI · hermes mcp add'],
 }
+const KIRO_NOTES: Record<string, string> = {
+  en: 'Uses mcpServers in ~/.kiro/settings/mcp.json (user) or .kiro/settings/mcp.json (workspace; workspace wins). Kiro handles browser OAuth by itself; keep AENV_TOKEN in the environment, approve it in the Kiro Mcp Approved Env Vars setting, and never put the token in the file.',
+  pl: 'Używa mcpServers w ~/.kiro/settings/mcp.json (user) albo .kiro/settings/mcp.json (workspace; workspace wygrywa). Kiro sam obsługuje OAuth w przeglądarce; trzymaj AENV_TOKEN w środowisku, zatwierdź go w Mcp Approved Env Vars w Kiro i nigdy nie wpisuj tokenu do pliku.',
+  de: 'Nutzt mcpServers in ~/.kiro/settings/mcp.json (Benutzer) oder .kiro/settings/mcp.json (Workspace; Workspace gewinnt). Kiro übernimmt die Browser-OAuth selbst; halten Sie AENV_TOKEN in der Umgebung, genehmigen Sie es in Kiros Mcp Approved Env Vars und schreiben Sie das Token nie in die Datei.',
+  es: 'Usa mcpServers en ~/.kiro/settings/mcp.json (usuario) o .kiro/settings/mcp.json (workspace; gana el workspace). Kiro gestiona solo OAuth en el navegador; manten AENV_TOKEN en el entorno, apruébalo en Mcp Approved Env Vars de Kiro y nunca pongas el token en el archivo.',
+  fr: 'Utilise mcpServers dans ~/.kiro/settings/mcp.json (utilisateur) ou .kiro/settings/mcp.json (espace de travail ; l’espace de travail gagne). Kiro gère seul OAuth dans le navigateur ; gardez AENV_TOKEN dans l’environnement, approuvez-le dans Mcp Approved Env Vars de Kiro et ne mettez jamais le jeton dans le fichier.',
+  uk: 'Використовує mcpServers у ~/.kiro/settings/mcp.json (користувач) або .kiro/settings/mcp.json (робочий простір; простір має пріоритет). Kiro сам керує OAuth у браузері; тримайте AENV_TOKEN у середовищі, підтвердьте його в Mcp Approved Env Vars у Kiro й ніколи не записуйте токен у файл.',
+}
+const KIRO_OPTIONS: Record<string, [string, string]> = {
+  en: ['Config · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+  pl: ['Konfiguracja · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+  de: ['Konfiguration · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+  es: ['Configuración · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+  fr: ['Configuration · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+  uk: ['Конфігурація · ~/.kiro/settings/mcp.json', 'CLI · kiro-cli mcp add'],
+}
 const ZERO_CONFIG_TITLES: Record<string, string> = {
   en: 'Zero configuration: the agent connects itself',
   pl: 'Zero konfiguracji: agent łączy się sam',
@@ -191,11 +207,11 @@ async function main(): Promise<void> {
   assert.equal(START_ENDPOINT, 'https://mcp.zielu.uk/mcp?profile=gateway')
   assert.deepEqual(
     START_HOSTS.map((host) => host.id),
-    ['claude-code', 'cursor-vscode', 'codex', 'hermes-agent'],
+    ['claude-code', 'cursor-vscode', 'codex', 'hermes-agent', 'kiro'],
   )
   const blocks = START_HOSTS.flatMap((host) => host.blocks.map((block) => ({ host, block })))
-  assert.equal(blocks.length, 6, 'four host cards and six config blocks')
-  assert.deepEqual(blocks.map(({ block }) => block.file), ['.mcp.json', '.cursor/mcp.json', '.mcp.json', '~/.codex/config.toml', '~/.hermes/config.yaml', 'hermes mcp add'])
+  assert.equal(blocks.length, 8, 'five host cards and eight config blocks')
+  assert.deepEqual(blocks.map(({ block }) => block.file), ['.mcp.json', '.cursor/mcp.json', '.mcp.json', '~/.codex/config.toml', '~/.hermes/config.yaml', 'hermes mcp add', '~/.kiro/settings/mcp.json', 'kiro-cli mcp add'])
 
   // Every block matches a fenced block in the documented host file.
   const docs: Record<string, string> = {
@@ -204,13 +220,14 @@ async function main(): Promise<void> {
     'vscode.md': await readFile(join(root, 'console', 'docs', 'hosts', 'vscode.md'), 'utf8'),
     'codex.md': await readFile(join(root, 'console', 'docs', 'hosts', 'codex.md'), 'utf8'),
     'hermes.md': await readFile(join(root, 'console', 'docs', 'hosts', 'hermes.md'), 'utf8'),
+    'kiro.md': await readFile(join(root, 'console', 'docs', 'hosts', 'kiro.md'), 'utf8'),
   }
   for (const { host, block } of blocks) {
     const doc = block.doc ? docs[block.doc] : undefined
     assert.ok(doc, `${host.id} ${block.id} has a host doc`)
     assert.ok(doc.includes('```') && doc.includes(block.code), `${host.id} ${block.id} matches console/docs/hosts/${block.doc}`)
     assert.ok(block.code.includes(START_ENDPOINT), `${block.id} uses the documented endpoint`)
-    if (block.id !== 'hermes-cli') assert.match(block.code, /AENV_TOKEN/, `${block.id} uses the environment variable placeholder`)
+    if (block.id !== 'hermes-cli' && block.id !== 'kiro-cli') assert.match(block.code, /AENV_TOKEN/, `${block.id} uses the environment variable placeholder`)
     assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(block.code), `${block.id} has no token value`)
     assert.ok(!/Bearer\s+(?!\$\{)/.test(block.code), `${block.id} has no literal bearer token`)
     assert.ok(!/sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}/.test(block.code), `${block.id} has no secret`)
@@ -249,6 +266,57 @@ async function main(): Promise<void> {
   assert.ok(hermesHost!.options[0]!.code.includes('Authorization: "Bearer ${AENV_TOKEN}"'), 'Hermes YAML uses the env placeholder')
   assert.ok(!hermesHost!.options[0]!.code.includes('aenv_'), 'Hermes YAML has no raw token')
   assert.equal(blocks[4]!.block.code.includes('https://mcp.zielu.uk/mcp?profile=gateway'), true, 'Hermes URL is exact')
+
+  // R178: Kiro uses mcpServers JSON in ~/.kiro/settings/mcp.json and the CLI.
+  assert.equal(blocks[6]!.host.id, 'kiro')
+  assert.equal(blocks[6]!.block.id, 'kiro-config')
+  assert.equal(blocks[6]!.block.code, [
+    '{',
+    '  "mcpServers": {',
+    '    "mcp-aio": {',
+    '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+    '      "headers": {',
+    '        "Authorization": "Bearer ${AENV_TOKEN}"',
+    '      }',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n'), 'Kiro JSON matches the remote HTTP example')
+  assert.ok(!("type" in JSON.parse(blocks[6]!.block.code).mcpServers['mcp-aio']), 'Kiro remote entry has no type field')
+  assert.equal(blocks[7]!.host.id, 'kiro')
+  assert.equal(blocks[7]!.block.id, 'kiro-cli')
+  assert.equal(blocks[7]!.block.code, 'kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global', 'Kiro CLI add step')
+  const kiroHost = HOSTS.find((host) => host.id === 'kiro')
+  assert.ok(kiroHost, 'connect host list includes Kiro')
+  assert.equal(kiroHost!.label, 'Kiro')
+  assert.equal(kiroHost!.doc, 'kiro.md')
+  assert.deepEqual(kiroHost!.options.map((option) => option.id), ['config', 'cli'])
+  assert.equal(kiroHost!.options[0]!.code, blocks[6]!.block.code, 'connect JSON equals the start block')
+  assert.equal(kiroHost!.options[1]!.code, blocks[7]!.block.code, 'connect CLI equals the start block')
+  assert.ok(kiroHost!.options[0]!.code.includes('"Authorization": "Bearer ${AENV_TOKEN}"'), 'Kiro JSON uses the env placeholder')
+  assert.ok(!kiroHost!.options[0]!.code.includes('aenv_'), 'Kiro JSON has no raw token')
+  const kiroDoc = docs['kiro.md']!
+  for (const marker of [
+    'https://kiro.dev/docs/mcp/configuration/',
+    'https://kiro.dev/docs/configuration/',
+    'https://kiro.dev/docs/cli/mcp',
+    '~/.kiro/settings/mcp.json',
+    '.kiro/settings/mcp.json',
+    'mcpServers',
+    'AENV_TOKEN',
+    'Mcp Approved Env Vars',
+    'kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global',
+    'kiro-cli mcp list',
+    'kiro-cli mcp remove --name mcp-aio',
+    '--oauth-mode client-credentials',
+    'oauth-clients.json',
+    'hot-reload',
+    'disabledTools',
+    'autoApprove',
+    'the workspace entry wins on the same',
+  ]) {
+    assert.ok(kiroDoc.includes(marker), `kiro.md mentions ${marker}`)
+  }
   const hermesDoc = docs['hermes.md']!
   for (const marker of [
     'https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp',
@@ -814,6 +882,18 @@ async function main(): Promise<void> {
     } else {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(hermesBlock), `${lang} Hermes copy has no Polish diacritics`)
     }
+    const kiroStart = copy.indexOf("'kiro': {")
+    assert.ok(kiroStart >= 0, `${lang} connect copy has the kiro item`)
+    const kiroEnd = copy.indexOf('\n        },', kiroStart)
+    const kiroBlock = copy.slice(kiroStart, kiroEnd + 10)
+    assert.ok(kiroBlock.includes(KIRO_NOTES[lang]!), `${lang} has the localized Kiro note`)
+    assert.ok(kiroBlock.includes(KIRO_OPTIONS[lang]![0]), `${lang} has the localized Kiro config label`)
+    assert.ok(kiroBlock.includes(KIRO_OPTIONS[lang]![1]), `${lang} has the localized Kiro CLI label`)
+    if (lang === 'pl') {
+      assert.match(kiroBlock, /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/, 'pl Kiro copy has Polish text')
+    } else {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(kiroBlock), `${lang} Kiro copy has no Polish diacritics`)
+    }
     for (const marker of [
       'stepsTitle:',
       'steps: [',
@@ -1069,7 +1149,7 @@ async function main(): Promise<void> {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(oauthText), `${lang}: OAuth card has no Polish text`)
       assert.ok(!oauthText.includes(OAUTH_TITLES.pl), `${lang}: OAuth card has no Polish title`)
     }
-    assert.equal(container.querySelectorAll('[data-start-host]').length, 4, `${lang}: four host cards`)
+    assert.equal(container.querySelectorAll('[data-start-host]').length, 5, `${lang}: five host cards`)
     const hermesCard = container.querySelector('[data-start-host="hermes-agent"]') as HTMLElement | null
     assert.ok(hermesCard, `${lang}: Hermes Agent card renders`)
     const hermesText = hermesCard.textContent ?? ''
@@ -1089,8 +1169,25 @@ async function main(): Promise<void> {
     if (lang !== 'pl') {
       assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(hermesText), `${lang}: Hermes card has no Polish diacritics`)
     }
+    const kiroCard = container.querySelector('[data-start-host="kiro"]') as HTMLElement | null
+    assert.ok(kiroCard, `${lang}: Kiro card renders`)
+    const kiroText = kiroCard.textContent ?? ''
+    for (const marker of [
+      'Kiro',
+      '~/.kiro/settings/mcp.json',
+      '"mcpServers": {',
+      'https://mcp.zielu.uk/mcp?profile=gateway',
+      '"Authorization": "Bearer ${AENV_TOKEN}"',
+      'kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway --scope global',
+    ]) {
+      assert.ok(kiroText.includes(marker), `${lang}: Kiro card shows ${marker}`)
+    }
+    assert.ok(!/aenv_[A-Za-z0-9]{8,}/.test(kiroText), `${lang}: Kiro card has no raw token`)
+    if (lang !== 'pl') {
+      assert.ok(!/[ąćęłńśźżĄĆĘŁŃŚŹŻ]/.test(kiroText), `${lang}: Kiro card has no Polish diacritics`)
+    }
     const pres = Array.from(container.querySelectorAll('[data-start-block] pre')) as HTMLPreElement[]
-    assert.equal(pres.length, 6, `${lang}: six config blocks`)
+    assert.equal(pres.length, 8, `${lang}: eight config blocks`)
     for (const [index, pre] of pres.entries()) {
       const expected = blocks[index]!.block
       assert.equal(pre.textContent, expected.code, `${lang}: ${expected.id} renders exact code`)
@@ -1100,7 +1197,7 @@ async function main(): Promise<void> {
       assert.ok(pre.className.includes('overflow-x-auto'), `${lang}: ${expected.id} scrolls horizontally inside`)
     }
     const buttons = Array.from(container.querySelectorAll('[data-start-block] button')) as HTMLButtonElement[]
-    assert.equal(buttons.length, 6, `${lang}: one copy button per block`)
+    assert.equal(buttons.length, 8, `${lang}: one copy button per block`)
     for (const [index, button] of buttons.entries()) {
       assert.equal(button.tagName, 'BUTTON', `${lang}: copy control ${index} is a button`)
       assert.equal(button.getAttribute('type'), 'button')
@@ -1305,7 +1402,7 @@ async function main(): Promise<void> {
     rootEl.unmount()
     container.remove()
   }
-  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 4 host cards, 6 blocks matching docs, Hermes Agent YAML + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
+  console.log('site start data tests passed: R141/R154 zero-config block with 4 documented command blocks in 6 languages plus 5 host cards, 8 blocks matching docs, Hermes Agent YAML + CLI and Kiro JSON + CLI in 6 languages, OAuth/CIMD docs map + 8 env rows in 6 languages, R114 denials + OOB card and R129 transport/DPoP card in #security with 16 denial codes, 5 transport codes and 6 DPoP env rows in 6 languages, copy and keyboard checks')
 }
 
 main().catch((error) => {

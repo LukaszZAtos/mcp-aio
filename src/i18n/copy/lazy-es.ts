@@ -819,11 +819,11 @@ export const lazyEs: LazyCopy = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Conéctese en un minuto',
-      sub: `Siete hosts, un extremo remoto y una cabecera bearer. El perfil de gateway expone 3 herramientas y cuesta ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker ofrece el mismo servidor como un contenedor de solo lectura.`,
+      sub: `Ocho hosts, un extremo remoto y una cabecera bearer. El perfil de gateway expone 3 herramientas y cuesta ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker ofrece el mismo servidor como un contenedor de solo lectura.`,
     },
     hosts: {
       title: 'Elija su host',
-      introPrefix: 'Siete configuraciones listas copiadas de',
+      introPrefix: 'Ocho configuraciones listas copiadas de',
       introSuffix: '. Exporte AENV_TOKEN con el alcance mcp:call; la variable se queda en el entorno, nunca en el archivo.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Extremo',
@@ -859,6 +859,10 @@ export const lazyEs: LazyCopy = {
         'hermes-agent': {
           note: 'Usa mcp_servers en ~/.hermes/config.yaml con el transporte Streamable HTTP predeterminado. Pon AENV_TOKEN en ~/.hermes/.env; Hermes expande ${AENV_TOKEN} y ${env:AENV_TOKEN}. La CLI pregunta por la autenticación; --auth header guarda el token como MCP_<NAME>_API_KEY.',
           options: { config: 'Configuración · ~/.hermes/config.yaml', cli: 'CLI · hermes mcp add' },
+        },
+        'kiro': {
+          note: 'Usa mcpServers en ~/.kiro/settings/mcp.json (usuario) o .kiro/settings/mcp.json (workspace; gana el workspace). Kiro gestiona solo OAuth en el navegador; manten AENV_TOKEN en el entorno, apruébalo en Mcp Approved Env Vars de Kiro y nunca pongas el token en el archivo.',
+          options: { config: 'Configuración · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
       },
     },

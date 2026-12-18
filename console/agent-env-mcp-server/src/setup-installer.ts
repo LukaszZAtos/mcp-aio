@@ -31,6 +31,7 @@ export const SETUP_HOSTS = [
   'zed',
   'continue',
   'hermes',
+  'kiro',
 ] as const
 
 export type SetupHost = (typeof SETUP_HOSTS)[number]
@@ -110,6 +111,7 @@ const COMMAND_FOR_HOST: Partial<Record<SetupHost, string>> = {
   'copilot-cli': 'copilot',
   goose: 'goose',
   hermes: 'hermes',
+  kiro: 'kiro-cli',
 }
 
 const HOST_ALIASES: Record<string, SetupHost> = {
@@ -133,6 +135,9 @@ const HOST_ALIASES: Record<string, SetupHost> = {
   continue: 'continue',
   hermes: 'hermes',
   'hermes-agent': 'hermes',
+  kiro: 'kiro',
+  'kiro-cli': 'kiro',
+  'kiro-ide': 'kiro',
 }
 
 function homeDir(env: NodeJS.ProcessEnv): string {
@@ -210,6 +215,10 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
       return [join(home, '.continue', 'config.json')]
     case 'hermes':
       return [join(home, '.hermes', 'config.yaml')]
+    case 'kiro':
+      return scope === 'project'
+        ? [join(project, '.kiro', 'settings', 'mcp.json')]
+        : [join(home, '.kiro', 'settings', 'mcp.json')]
     case 'windsurf':
       // Windsurf's config path is not stable in vendor docs. Never guess it.
       return env.WINDSURF_CONFIG?.trim() ? [env.WINDSURF_CONFIG.trim()] : []
@@ -235,7 +244,7 @@ function formatForHost(host: SetupHost): SetupFormat {
   if (host === 'inspector') return 'print'
   if (host === 'codex') return 'toml'
   if (host === 'goose' || host === 'hermes') return 'yaml'
-  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue') return 'json'
+  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'kiro') return 'json'
   return 'cli'
 }
 
@@ -381,6 +390,13 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
   if (host === 'windsurf') return { serverUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'gemini-cli') return { httpUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'zed') return { url, ...(headers ? { headers } : {}) }
+  if (host === 'kiro') {
+    return {
+      url,
+      ...(headers ? { headers } : {}),
+      ...(options.oauthClientId ? { oauth: { clientId: options.oauthClientId } } : {}),
+    }
+  }
   if (host === 'copilot-cli') {
     const entry: Record<string, unknown> = { type: 'http', url, tools: ['*'], ...(headers ? { headers } : {}) }
     if (options.auth === 'client-credentials') {
@@ -402,7 +418,7 @@ function containerInfo(host: SetupHost): { key: string; nested?: string } {
   if (host === 'zed') return { key: 'context_servers' }
   if (host === 'cursor' || host === 'windsurf') return { key: 'mcpServers' }
   if (host === 'claude-code') return { key: 'mcpServers' }
-  if (host === 'claude-desktop' || host === 'continue') return { key: 'mcpServers' }
+  if (host === 'claude-desktop' || host === 'continue' || host === 'kiro') return { key: 'mcpServers' }
   if (host === 'gemini-cli') return { key: 'mcpServers' }
   if (host === 'copilot-cli') return { key: 'mcpServers' }
   if (host === 'goose') return { key: 'extensions' }
@@ -737,6 +753,12 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
       notes.push(`Token variant writes only the \${${options.tokenEnv ?? 'AENV_TOKEN'}} reference to config.yaml; put the token value in ~/.hermes/.env or the active profile .env, never in an argument or a log.`)
     }
   }
+  if (host === 'kiro') {
+    notes.push(`Kiro CLI alternative (interactive, not run by setup): kiro-cli mcp add --name ${ENTRY_NAME} --url ${quoteCli(options.url)} --scope global (or --scope workspace), then check the server with /mcp in Kiro CLI. Kiro IDE and CLI handle browser OAuth on first connect; ~/.kiro/settings/mcp.json is the user config and .kiro/settings/mcp.json is the workspace config (workspace wins on the same name).`)
+    if (options.tokenEnv) {
+      notes.push(`Token variant writes only the \${${options.tokenEnv}} reference to mcp.json; export the value in the shell that starts Kiro and approve the variable in Kiro settings under Mcp Approved Env Vars, never put the token in the file.`)
+    }
+  }
   if (options.auth !== 'client-credentials') return notes
   const secretNote = 'The client secret stays in the host keychain/credential store, never in this file, an argument or a log.'
   if (host === 'codex') {
@@ -747,6 +769,8 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
     notes.push(`Headless OAuth: run /mcp auth mcp-aio inside Gemini CLI. ${secretNote}`)
   } else if (host === 'copilot-cli') {
     notes.push(`Copilot CLI client_credentials: requires Copilot CLI 1.0.124+ (oauthScopes; 1.0.125+ keeps the connection on token refresh). ${secretNote} Enable AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json (client_id, scopes ["mcp:call"], client_secret_hash or jwks).`)
+  } else if (host === 'kiro') {
+    notes.push(`Kiro CLI client_credentials: requires Kiro CLI 3.10.1+ (local V3 session). Run kiro-cli mcp add --name ${ENTRY_NAME} --url ${quoteCli(options.url)} --oauth-mode client-credentials --oauth-client-id <id> --oauth-issuer <issuer>, then enter the client secret in /mcp; Kiro stores the secret itself and never writes it to mcp.json. ${secretNote} Enable AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1 on the server and add the client to oauth-clients.json (client_id, scopes ["mcp:call"], client_secret_hash or jwks).`)
   } else {
     notes.push(`Headless client_credentials is written automatically for copilot-cli only; configure ${host}'s own OAuth login with the public client id. ${secretNote}`)
   }
@@ -804,7 +828,7 @@ function detectHosts(options: SetupOptions): { host: SetupHost | null; candidate
     if (host === 'windsurf' || host === 'inspector') continue
     for (const scope of ['project', 'user'] as const) {
       for (const path of candidatePaths(host, scope, options.cwd, options.env)) {
-        const dirDetected = (host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'hermes') && existsSync(dirname(path))
+        const dirDetected = (host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'hermes' || host === 'kiro') && existsSync(dirname(path))
         if (existsSync(path) || dirDetected) {
           found.add(host)
           why.push(`${host}: ${existsSync(path) ? 'config' : 'config directory'} ${path} exists`)

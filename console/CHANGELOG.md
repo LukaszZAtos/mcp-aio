@@ -21,6 +21,34 @@ active and retained task files remain to be exported. Tests extend
 proof in `console/docs/proof/r177-task-jobs-prune.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
 
+### Kiro as a supported host: installer, doctor, docs and site (R178)
+
+Kiro (AWS IDE and CLI, the successor to Amazon Q Developer CLI) is now a
+first-class host. `SETUP_HOSTS` and `CONFIG_HOSTS` include `kiro` (aliases
+`kiro-cli`, `kiro-ide`) in both `console/agent-env-mcp-server/src/` and
+`agent-env-mcp-server/src/`. `hostconfig.ts` and `config-snippets.ts` render
+the `mcpServers` JSON for `~/.kiro/settings/mcp.json` (user) and
+`.kiro/settings/mcp.json` (workspace; workspace wins on the same name): a
+remote entry is `{ url, headers }`, OAuth writes `url` only and the token
+variant writes `Authorization: "Bearer ${AENV_TOKEN}"` (or the `--token-env`
+variable). `setup --host kiro` merges JSON without touching other servers or
+top-level keys, makes a 0600 backup with `--apply`, rejects secret arguments,
+and detects Kiro from either config path or the settings directory or from
+`kiro-cli` in `PATH`; `doctor --host kiro` reports the entry, URL and auth kind
+without header values. `--auth client-credentials` is accepted for Kiro CLI
+3.10.1+ and explains the CLI step in `notes` (client id is the only field
+written; the secret is entered in `/mcp`, never in `mcp.json`). New guide
+`console/docs/hosts/kiro.md`; host lists updated in `README.md`,
+`agent-env-mcp-server/README.md`, `console/README.md`, `console/docs/doctor.md`,
+`console/docs/self-setup.md`, `console/docs/hosts/README.md`. The product page
+adds Kiro to the connect-host tabs and the start section in all six languages
+(`src/connect-hosts-d.ts`, `src/start-data.ts`, `src/i18n/copy/lazy-*.ts`),
+with host counts updated; tests extend `console/tests/site-start-data.test.ts`,
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` and
+`agent-env-mcp-server/scripts/verify-install.mjs`. Proof in
+`console/docs/proof/r178-kiro-host.md`. Version stays 0.1.72, 378 tools in 52
+groups, 88 suites, no new dependency.
+
 ### Broadcast tools/list_changed and bridge catalog triggers (R175, L2 and L3)
 
 `notifications/tools/list_changed` for shared catalog changes is now broadcast

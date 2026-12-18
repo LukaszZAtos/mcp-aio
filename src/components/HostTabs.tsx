@@ -10,7 +10,7 @@ type Props = {
   onSelect: (id: string) => void
 }
 
-/* Six host tabs with arrow-key movement and a roving tab stop. */
+/* Host tabs with arrow-key movement and a roving tab stop. */
 export function HostTabs({ hosts, activeId, onSelect }: Props) {
   const lazy = useLazyCopy()
   const refs = useRef<(HTMLButtonElement | null)[]>([])

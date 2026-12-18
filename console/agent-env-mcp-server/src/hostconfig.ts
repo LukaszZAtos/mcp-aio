@@ -14,6 +14,7 @@ export const HOSTS = [
   'zed',
   'continue',
   'hermes',
+  'kiro',
   'json',
 ] as const
 
@@ -80,6 +81,7 @@ function jsonRemote(host: string, url: string, tokenEnv?: string, options?: Host
   else if (host === 'zed') entry = { url, ...headers }
   else if (host === 'windsurf') entry = { serverUrl: url, ...headers }
   else if (host === 'gemini-cli') entry = { httpUrl: url, ...headers }
+  else if (host === 'kiro') entry = { url, ...headers, ...(options?.oauthClientId ? { oauth: { clientId: options.oauthClientId } } : {}) }
   else if (host === 'copilot-cli') {
     entry = { type: 'http', url, tools: ['*'], ...headers }
     if (clientCredentials) {

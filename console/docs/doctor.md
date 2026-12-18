@@ -24,17 +24,23 @@ default. A token or client secret is never accepted or written: `--token`,
 with a clear error pointing to the host keychain; `--token-env <VAR>` writes
 only an environment reference. The supported hosts are `claude-code`, `codex`,
 `cursor`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `goose`,
-`inspector`, `claude-desktop`, `zed`, `continue` and `hermes` (alias
-`hermes-agent`).
+`inspector`, `claude-desktop`, `zed`, `continue`, `hermes` (alias
+`hermes-agent`) and `kiro` (aliases `kiro-cli`, `kiro-ide`).
 
 `--auth oauth|token|client-credentials` defaults to `oauth` and leaves the
-default output unchanged. `setup` and `doctor --host` cover all thirteen hosts:
+default output unchanged. `setup` and `doctor --host` cover all fourteen hosts:
 the original nine plus Claude Desktop (`claude_desktop_config.json`), Zed
-(`settings.json`, `context_servers`), Continue (`~/.continue/config.json`) and
+(`settings.json`, `context_servers`), Continue (`~/.continue/config.json`),
 Hermes Agent (`~/.hermes/config.yaml`, `mcp_servers` YAML; alias
-`hermes-agent`). The new hosts are user-level and can be pointed at another
-file with `--config <path>`; detection uses the config file or its directory,
-and `hermes` also detects the `hermes` command in `PATH`. Hermes defaults to
+`hermes-agent`) and Kiro (`~/.kiro/settings/mcp.json` or
+`.kiro/settings/mcp.json`, `mcpServers` JSON with `{ url, headers }`; aliases
+`kiro-cli`, `kiro-ide`). The new hosts are user-level and can be pointed at
+another file with `--config <path>`; detection uses the config file or its
+directory, and `hermes` also detects the `hermes` command in `PATH`, while
+`kiro` also detects `kiro-cli` in `PATH`. Kiro writes OAuth `url` only by
+default, the token variant writes `Authorization: "Bearer ${AENV_TOKEN}"`, and
+`--auth client-credentials` is accepted for Kiro CLI 3.10.1+ and explained in
+`notes` (the client secret is entered in `/mcp`, never in `mcp.json`). Hermes defaults to
 `auth: oauth` and merges YAML while keeping other servers, keys and comments
 (inline mappings or tab indentation fail with a clear error, never an
 overwrite); `--auth token` (Hermes only, or `--token-env VAR`) writes only the
@@ -64,8 +70,8 @@ node console/bin/entrypoint.mjs setup --print --json               # from consol
 ```
 
 Without `--host`, detection checks the commands `claude`, `codex`, `gemini`,
-`copilot`, `goose`, `code` and explicit config paths in the project and home
-directory. No result prints the candidates (exit 0 for dry-run/print, exit 1
+`copilot`, `goose`, `hermes`, `kiro-cli`, `code` and explicit config paths in
+the project and home directory. No result prints the candidates (exit 0 for dry-run/print, exit 1
 for `--apply`). Windsurf's config path is never guessed: use `--config <path>`
 or `WINDSURF_CONFIG`. Hosts with a documented CLI use only that CLI and check
 the command exists; Cursor, Windsurf, Goose (YAML) and other file hosts merge
@@ -231,16 +237,19 @@ render time is printed to stderr.
 | Continue | `config continue` | `~/.continue/config.json` | `mcpServers` |
 | Gemini CLI | `config gemini-cli` | `.gemini/settings.json` or `~/.gemini/settings.json` | `mcpServers` |
 | Hermes Agent | `config hermes` | `~/.hermes/config.yaml` | `mcp_servers` (remote YAML; `url` + `auth: oauth` by default, `headers` only on explicit token) |
+| Kiro | `config kiro` | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` (remote JSON; `url` + `headers` with `--token-env`) |
 
 The config table above lists the short host list; the generator in
-`config-snippets.ts` supports all thirteen hosts. Hermes Agent gets a YAML
+`config-snippets.ts` supports all fourteen hosts. Hermes Agent gets a YAML
 snippet for the remote `/mcp?profile=gateway` endpoint: `auth: oauth` by
 default, or `Authorization: Bearer ${AENV_TOKEN}` only with `--auth token` /
 `--token-env`, because `~/.hermes/config.yaml` uses the `mcp_servers` block.
+Kiro gets `mcpServers` JSON with `url` only (OAuth) or `headers.Authorization:
+"Bearer ${AENV_TOKEN}"` with `--token-env`.
 An unknown host exits with code `1` and prints the full list of hosts.
 
 ```text
-Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli, hermes
+Unknown host "not-a-host". Available hosts: claude-desktop, claude-code, cursor, vscode, zed, continue, gemini-cli, hermes, kiro
 ```
 
 Example (`config claude-code`):
@@ -265,9 +274,9 @@ and checked against the canonical name `mcp-aio`, the `dist/index.js` entry
 point and the two env paths in `agent-env-mcp-server/scripts/doctor-config.test.mjs`.
 Hermes is checked for `mcp_servers` and the OAuth gateway `url` with no token
 header; the optional token variant is checked as an environment reference only.
-All thirteen hosts (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
+All fourteen hosts (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
 `gemini-cli`, `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`,
-`continue`, `hermes`) are valid output; the same test also checks that this page
+`continue`, `hermes`, `kiro`) are valid output; the same test also checks that this page
 and [hosts/README.md](hosts/README.md) name every host. The remote HTTP host
 guides in [hosts/README.md](hosts/README.md) cover OAuth first and the fallback
 Bearer token; `config <host>` defaults to local stdio and switches to the
@@ -326,10 +335,10 @@ access:
 - `doctor` with a read-only `AGENT_ENV_HOME`: `fail home`, exit `1`.
 - `doctor` against a live local HTTP `/mcp` stub: active token, `mcp endpoint
   ok`, `tools/list` with a tool count and N ms, exit `0`.
-- `config <host>` for all thirteen hosts: valid JSON/TOML/YAML (or Inspector
+- `config <host>` for all fourteen hosts: valid JSON/TOML/YAML (or Inspector
   command), `mcp-aio` name, entry path or gateway URL,
   `AGENT_ENV_HOME`/`AGENT_ENV_WORKSPACE_DIR` (JSON hosts), matching docs, under
-  3 s; unknown host lists all thirteen.
+  3 s; unknown host lists all fourteen.
 - `setup`: host detection, dry-run leaves the filesystem unchanged, `--apply`
   merges without a duplicate, keeps other servers and writes no token; no host
   with `--print --json` returns candidates; `doctor --host` reports whether the

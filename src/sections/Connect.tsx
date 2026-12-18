@@ -6,7 +6,7 @@ import { SectionHeading } from '../components/SectionHeading'
 import { useLazyCopy } from '../i18n/useLazyCopy'
 
 /*
-  Layout: duo. On the left the six host configs in their native syntax, on the
+  Layout: duo. On the left the host configs in their native syntax, on the
   right the gateway profile and the Docker image. Every snippet is a ready file
   from console/docs/hosts/*.md; both halves link back to their sources.
 */
