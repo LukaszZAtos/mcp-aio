@@ -375,7 +375,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "e60770800e0164cd3aa260055e06008079eb1968e3e123247e6f2a06c5d6204a",
+      "hash": "3c2f0d3fff6842f7852037139b9cdc648fa934dd8599990ae9d15147b108d7ed",
       "tools": [
         {
           "name": "capability_lookup",
@@ -1916,6 +1916,16 @@
               "overwrite": {
                 "default": true,
                 "type": "boolean"
+              },
+              "path": {
+                "description": "Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
+              "query": {
+                "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
               },
               "sourceId": {
                 "description": "Minimum length: 1. Maximum length: 80.",
@@ -12904,7 +12914,7 @@
     },
     "research": {
       "count": 176,
-      "hash": "4be179f09c1dd32868ab70066dd859887e3ea4359bc2d9a97b0bf2af8481d32a",
+      "hash": "985408c95c4adfb68c45a6de1b6e6f89e51340d7231999c0c720a9c975e5e43e",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -24550,6 +24560,16 @@
               "overwrite": {
                 "default": true,
                 "type": "boolean"
+              },
+              "path": {
+                "description": "Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
+              "query": {
+                "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
               },
               "sourceId": {
                 "description": "Minimum length: 1. Maximum length: 80.",
@@ -42603,7 +42623,7 @@
     },
     "full": {
       "count": 378,
-      "hash": "9ecb65eebb6aa8e926398935b3d6b2181ba59a62a0e65ccdfaf2e7afede9c23b",
+      "hash": "3413d81597bc0ec6097cc361b91f0230ad9b4295b097360f695251d3fc8b8d34",
       "tools": [
         {
           "name": "agent_activity",
@@ -66694,6 +66714,16 @@
               "overwrite": {
                 "default": true,
                 "type": "boolean"
+              },
+              "path": {
+                "description": "Maximum length: 512.",
+                "maxLength": 512,
+                "type": "string"
+              },
+              "query": {
+                "description": "Maximum length: 200.",
+                "maxLength": 200,
+                "type": "string"
               },
               "sourceId": {
                 "description": "Minimum length: 1. Maximum length: 80.",

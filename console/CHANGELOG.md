@@ -5,6 +5,38 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Readable workflow blocks on every theme and provider models in Setup / Costs (R192)
+
+The Workflows flowchart (`?view=workflows`, `WorkflowRoutingFlowchartPanel.tsx`)
+used the state colour for both the node fill and its text (`fill-ok` on
+`fill-ok/85`, `fill-accent` on `fill-accent/90`, and `fill-ink/45` lane bands),
+so node titles, statuses, edge labels and lane captions were unreadable on dark
+themes such as GRAPHITE and the retro Phosphor terminal. Node cards now use a
+solid raised surface or a light state tint (`fill-accent/20`, `fill-ok/15`,
+`fill-danger/15`) with ink text, status is carried by the border, badge and dot,
+badges and edge labels use `fill-on-accent`, and lane bands use
+`fill-surface/70` with muted text. The selects set `text-ink`; the timeline,
+header status and autoplay button use ink text on their tinted backgrounds.
+Every pair clears WCAG AA (4.5:1) in all eight themes; the minimum measured
+ratios are 7.49:1 for ink on raised, 6.02:1 for muted on the lane tint,
+6.09:1 for on-accent on accent and 7.61:1 for ink on the active node tint.
+Layout and animation are unchanged.
+
+`AgentSetupAssistantView` and `CostAttributionVaultView` no longer ship
+hardcoded Gemini model lists. A shared `useInferenceModels` hook reads
+`GET /api/inference/providers`, picks the active/default provider and loads its
+models from `GET /api/inference/providers/:id/models`. Both views show a loading
+state, a refresh button, a provider caption, a readable error when the provider
+list or model list fails, and keep the selected model with a
+"not on the provider list" note when it is not returned. The built-in list is a
+fallback only when no provider exists, and the UI marks it as such. The
+"Resource Notification Service" card header now has a gap between the title and
+the active counter. New texts exist in all six catalogs (`i18n:gate` exit 0).
+`tests/console-views.test.ts` gains R192 checks for the source guards, the six
+catalogs and the contrast ratios of every node state across all eight themes.
+Proof in `console/docs/proof/r192-ui-contrast-models.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Isolate artifacts on `/api/runs/:id` and `/api/traces/:id` (R193, L1 round 21)
 
 `GET /api/runs/:id` and `GET /api/traces/:id` now pass

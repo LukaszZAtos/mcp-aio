@@ -38,57 +38,64 @@ interface WorkflowRoutingFlowchartPanelProps {
 }
 
 function getNodeStatusClasses(status: FlowchartRoutingNodeStatus, isCurrentActiveHop: boolean) {
+  // Node cards use a tinted surface plus the theme ink for text. The state is
+  // carried by the border, badge and dot, so text never sits on its own colour.
   if (isCurrentActiveHop || status === 'active_routing') {
     return {
-      rectFill: 'fill-accent/90',
+      rectFill: 'fill-accent/20',
       rectStroke: 'stroke-accent',
       badgeBg: 'fill-accent',
-      badgeText: 'fill-surface',
-      titleFill: 'fill-accent',
-      subFill: 'fill-accent',
+      badgeText: 'fill-on-accent',
+      titleFill: 'fill-ink',
+      subFill: 'fill-ink',
+      statusFill: 'fill-ink',
       statusLabel: __t('aktywny-routing-6i2tpk'),
     }
   }
   if (status === 'completed') {
     return {
-      rectFill: 'fill-ok/85',
-      rectStroke: 'stroke-ok/80',
+      rectFill: 'fill-ok/15',
+      rectStroke: 'stroke-ok',
       badgeBg: 'fill-ok',
-      badgeText: 'fill-surface',
-      titleFill: 'fill-ok',
-      subFill: 'fill-ok/90',
+      badgeText: 'fill-on-accent',
+      titleFill: 'fill-ink',
+      subFill: 'fill-ink',
+      statusFill: 'fill-ink',
       statusLabel: __t('przekazano-bdjjao'),
     }
   }
   if (status === 'failed') {
     return {
-      rectFill: 'fill-danger/85',
+      rectFill: 'fill-danger/15',
       rectStroke: 'stroke-danger',
       badgeBg: 'fill-danger',
-      badgeText: 'fill-surface',
-      titleFill: 'fill-danger',
-      subFill: 'fill-danger',
+      badgeText: 'fill-on-accent',
+      titleFill: 'fill-ink',
+      subFill: 'fill-ink',
+      statusFill: 'fill-ink',
       statusLabel: __t('blad-sciezki-c4qjs2'),
     }
   }
   if (status === 'queued') {
     return {
-      rectFill: 'fill-ink',
-      rectStroke: 'stroke-ink',
+      rectFill: 'fill-raised',
+      rectStroke: 'stroke-line-strong',
       badgeBg: 'fill-ink',
-      badgeText: 'fill-ink',
+      badgeText: 'fill-surface',
       titleFill: 'fill-ink',
-      subFill: 'fill-muted-ink',
+      subFill: 'fill-ink',
+      statusFill: 'fill-ink',
       statusLabel: __t('w-kolejce-xbp6xf'),
     }
   }
   return {
-    rectFill: 'fill-ink/90',
-    rectStroke: 'stroke-ink/80',
+    rectFill: 'fill-raised',
+    rectStroke: 'stroke-line',
     badgeBg: 'fill-ink',
-    badgeText: 'fill-ink',
+    badgeText: 'fill-surface',
     titleFill: 'fill-ink',
-    subFill: 'fill-muted-ink',
+    subFill: 'fill-ink',
+    statusFill: 'fill-ink',
     statusLabel: __t('oczekuje-h12qib'),
   }
 }
@@ -330,7 +337,7 @@ export function WorkflowRoutingFlowchartPanel({
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono ${
                 isLiveRunning
-                  ? 'bg-ok/15 text-ok border border-ok/40'
+                  ? 'bg-ok/15 text-ink border border-ok/40'
                   : 'bg-raised/80 text-ink'
               }`}
             >
@@ -366,7 +373,7 @@ export function WorkflowRoutingFlowchartPanel({
             onClick={() => setAutoPlayActive((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer ${
               autoPlayActive
-                ? 'bg-warn/15 border-warn/50 text-warn'
+                ? 'bg-warn/15 border-warn/50 text-ink'
                 : 'border-line hover:bg-raised text-ink'
             }`}
           >
@@ -437,7 +444,7 @@ export function WorkflowRoutingFlowchartPanel({
                 setSelectedDojoRunId(val)
                 void loadFlowchart(val)
               }}
-              className="px-2.5 py-1 text-xs font-mono rounded bg-raised border border-line"
+              className="px-2.5 py-1 text-xs font-mono rounded bg-raised border border-line text-ink"
             >
               {report.availableDojoRuns.length === 0 ? (
                 <option value="">{__t('brak-przebiegow-dojo-kliknij-uruchom-hvy9nt')}</option>
@@ -457,7 +464,7 @@ export function WorkflowRoutingFlowchartPanel({
               id="dojo-routing-speed-select"
               value={stepIntervalMs}
               onChange={(e) => setStepIntervalMs(Number(e.target.value))}
-              className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line"
+              className="px-2 py-1 text-xs font-mono rounded bg-raised border border-line text-ink"
             >
               <option value={800}>{__t('szybkie-0-8s-hop-r1ql92')}</option>
               <option value={1300}>{__t('standardowe-1-3s-hop-rj7l3l')}</option>
@@ -560,7 +567,7 @@ export function WorkflowRoutingFlowchartPanel({
                   width={svgWidth - 24}
                   height={132}
                   rx={8}
-                  className="fill-ink/45 stroke-ink/90"
+                  className="fill-surface/70 stroke-line"
                   strokeWidth={1}
                 />
                 <text x={24} y={topY + 16} className="fill-muted-ink text-micro font-mono font-semibold">
@@ -652,7 +659,7 @@ export function WorkflowRoutingFlowchartPanel({
                           ? 'fill-accent stroke-accent'
                           : isEdgeTraversed
                             ? 'fill-ok stroke-ok/70'
-                            : 'fill-ink stroke-ink'
+                            : 'fill-surface stroke-line'
                       }
                       strokeWidth={1}
                     />
@@ -662,9 +669,9 @@ export function WorkflowRoutingFlowchartPanel({
                       textAnchor="middle"
                       className={`text-micro font-mono ${
                         isEdgeActive
-                          ? 'fill-accent font-semibold'
+                          ? 'fill-on-accent font-semibold'
                           : isEdgeTraversed
-                            ? 'fill-ok'
+                            ? 'fill-on-accent'
                             : 'fill-muted-ink'
                       }`}
                     >
@@ -746,7 +753,7 @@ export function WorkflowRoutingFlowchartPanel({
                   #{node.stepNumber}
                 </text>
 
-                <text x={42} y={21} className="fill-muted-ink text-micro font-mono font-semibold">
+                <text x={42} y={21} className="fill-ink text-micro font-mono font-semibold">
                   {getKindBadgeLabel(node.nodeKind)}
                 </text>
 
@@ -787,20 +794,20 @@ export function WorkflowRoutingFlowchartPanel({
                 />
 
                 {/* Bottom Metadata Row: Status + Latency + Tokens */}
-                <text x={12} y={84} className="fill-ink text-micro font-mono font-semibold">
+                <text x={12} y={84} className={`${style.statusFill} text-micro font-mono font-semibold`}>
                   {style.statusLabel}
                 </text>
                 <text
                   x={NODE_WIDTH - 12}
                   y={84}
                   textAnchor="end"
-                  className="fill-muted-ink text-micro font-mono tabular-nums"
+                  className="fill-ink text-micro font-mono tabular-nums"
                 >
                   {node.durationMs}ms · {node.tokensUsed}tok
                 </text>
 
                 {/* Role footer */}
-                <text x={12} y={97} className="fill-muted-ink text-micro font-mono">
+                <text x={12} y={97} className="fill-ink text-micro font-mono">
                   {__t('rola-yw70z1')}{' '}{node.agentRole.slice(0, 26)}
                 </text>
               </g>
@@ -835,7 +842,7 @@ export function WorkflowRoutingFlowchartPanel({
                     isActive
                       ? 'bg-accent text-on-accent border-accent font-semibold shadow-xs'
                       : isCompleted
-                        ? 'bg-ok/15 text-ok border-ok/40 hover:bg-ok/25'
+                        ? 'bg-ok/15 text-ink border-ok/40 hover:bg-ok/25'
                         : 'bg-surface text-ink border-line hover:bg-raised'
                   }`}
                 >

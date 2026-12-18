@@ -391,6 +391,18 @@
     {
       "text": "Provide a valid baseline name and diff parameters.",
       "reason": "API validation error for browser visual routes; JSON error, not UI copy"
+    },
+    {
+      "text": "Session changed",
+      "reason": "DOMException abort reason for a dashboard GET retry after a token change; not visible copy"
+    },
+    {
+      "text": "Requested skill version is unavailable",
+      "reason": "Server-side run error for a missing pinned skill version; returned as a run failure, not translated UI copy"
+    },
+    {
+      "text": "Requested skill is unavailable",
+      "reason": "Server-side run error for a missing skill; returned as a run failure, not translated UI copy"
     }
   ],
   "paths": [

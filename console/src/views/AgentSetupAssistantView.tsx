@@ -24,6 +24,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { apiRequest as apiFetch } from '../lib/api'
+import { useInferenceModels } from '../lib/use-inference-models'
 import type {
   AgentSetupApplyResult,
   AgentSetupEnvVarItem,
@@ -65,6 +66,21 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
   )
   const [projectId, setProjectId] = useState('proj_mcp_core_v2')
   const [model, setModel] = useState('gemini-2.5-flash')
+  const inferenceModels = useInferenceModels(refreshTick)
+  const modelOptions = useMemo(() => {
+    const list = inferenceModels.models
+    if (list.length === 0) return model ? [model] : []
+    return list.includes(model) ? list : [model, ...list]
+  }, [inferenceModels.models, model])
+  const modelStatus = inferenceModels.loading
+    ? __t('r192.models.loading')
+    : inferenceModels.error
+      ? inferenceModels.error
+      : inferenceModels.usingFallback
+        ? __t('r192.models.fallback')
+        : inferenceModels.providerName
+          ? __t('r192.models.fromProvider', { 0: inferenceModels.providerName })
+          : ''
   const [skillSlug, setSkillSlug] = useState<string>('mcp-progressive-discovery-playbook')
   const [maxTokenBudget, setMaxTokenBudget] = useState<number>(48_000)
   const [maxMemoryBytes, setMaxMemoryBytes] = useState<number>(512_000)
@@ -111,6 +127,10 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
   const [applying, setApplying] = useState(false)
   const [applyResult, setApplyResult] = useState<AgentSetupApplyResult | null>(null)
   const [pausingNotifId, setPausingNotifId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!model && inferenceModels.models.length > 0) setModel(inferenceModels.models[0]!)
+  }, [model, inferenceModels.models])
 
   const loadPresetIntoDraft = useCallback((preset: AgentSetupPresetTemplate) => {
     setSelectedPresetId(preset.id)
@@ -546,17 +566,37 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-ink">
-                    {__t('model-wnioskowania-projekt-8dk9sp')}</label>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label htmlFor="setup-inference-model" className="block text-xs font-medium text-ink">
+                      {__t('model-wnioskowania-projekt-8dk9sp')}</label>
+                    <button
+                      type="button"
+                      onClick={inferenceModels.refresh}
+                      disabled={inferenceModels.loading || inferenceModels.refreshing}
+                      aria-label={__t('r192.models.refresh')}
+                      title={__t('r192.models.refresh')}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-ink hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${inferenceModels.loading || inferenceModels.refreshing ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <select aria-label={__t('model-wnioskowania-projekt-8dk9sp')}
+                    <select
+                      id="setup-inference-model"
+                      aria-label={__t('model-wnioskowania-projekt-8dk9sp')}
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
-                      className="rounded-md border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+                      disabled={inferenceModels.loading && modelOptions.length === 0}
+                      className="rounded-md border border-line-strong bg-raised px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none disabled:opacity-60"
                     >
-                      <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                      <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-                      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                      {modelOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                          {inferenceModels.models.length > 0 && !inferenceModels.models.includes(option)
+                            ? ` ${__t('r192.models.notOnList')}`
+                            : ''}
+                        </option>
+                      ))}
                     </select>
                     <input
                       type="text"
@@ -566,6 +606,16 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                       placeholder="proj_mcp_core_v2"
                     />
                   </div>
+                  {modelStatus && (
+                    <p className="mt-1 text-xs text-muted-ink" role="status">
+                      {modelStatus}
+                    </p>
+                  )}
+                  {inferenceModels.models.length > 0 && !inferenceModels.models.includes(model) && (
+                    <p className="mt-1 text-xs text-muted-ink">
+                      {__t('r192.models.notOnListNote', { 0: model })}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1213,7 +1263,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
 
           {/* Resource Notification Service Live Monitor (80% Token/Memory Threshold) */}
           <div className="rounded-lg border border-line-strong bg-raised/80 p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Bell className="h-3.5 w-3.5 text-warn" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">

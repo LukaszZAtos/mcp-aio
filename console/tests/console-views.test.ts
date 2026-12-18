@@ -22,6 +22,46 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import type { TraceEvent } from '../agent-env-mcp-server/src/store/traces.js'
 
+function relativeLuminance(hex: string): number {
+  const value = hex.replace('#', '')
+  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255)
+  const linear = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [light, dark] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
+  return (light! + 0.05) / (dark! + 0.05)
+}
+
+function mixHex(foreground: string, background: string, alpha: number): string {
+  const fg = foreground.replace('#', '')
+  const bg = background.replace('#', '')
+  const channels = [0, 2, 4].map((i) => {
+    const f = parseInt(fg.slice(i, i + 2), 16)
+    const b = parseInt(bg.slice(i, i + 2), 16)
+    return Math.round(f * alpha + b * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${channels.join('')}`
+}
+
+function parseThemeTokens(css: string): Map<string, Record<string, string>> {
+  const themes = new Map<string, Record<string, string>>()
+  const block = /(?::root,\s*)?\[data-theme='([a-z-]+)'\]\s*\{([^}]*)\}/g
+  let match: RegExpExecArray | null
+  while ((match = block.exec(css)) !== null) {
+    const [, id, body] = match
+    const tokens: Record<string, string> = {}
+    const variable = /--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g
+    let entry: RegExpExecArray | null
+    while ((entry = variable.exec(body!)) !== null) tokens[entry[1]!] = entry[2]!
+    themes.set(id!, tokens)
+  }
+  return themes
+}
+
 function testConfig(home: string): Config {
   return {
     ...config,
@@ -397,6 +437,70 @@ async function main(): Promise<void> {
     assert.equal(skillsSource.includes('/api/skills/gate'), true)
     assert.equal(skillsSource.includes('/promote'), false, 'the view has no promotion endpoint')
     assert.equal(skillsSource.includes("method: 'POST'"), false, 'the view sends no write request')
+
+    // --- R192: flowchart contrast tokens and provider-driven model lists ---
+    const flowchartSource = await readFile(join(process.cwd(), 'src', 'components', 'WorkflowRoutingFlowchartPanel.tsx'), 'utf8')
+    assert.equal(flowchartSource.includes("titleFill: 'fill-ok'"), false, 'completed node title must not use the node fill colour')
+    assert.equal(flowchartSource.includes("rectFill: 'fill-ok/85'"), false, 'completed node must not paint text on the same green fill')
+    assert.equal(flowchartSource.includes('fill-accent font-semibold'), false, 'active edge label must not use accent text on accent fill')
+    assert.ok(flowchartSource.includes('fill-on-accent'), 'state badges and edge labels use the on-accent token')
+    assert.ok(flowchartSource.includes('fill-surface/70 stroke-line'), 'lane bands use a surface tint with a border')
+    assert.ok(flowchartSource.includes('text-ink'), 'flowchart selects set the ink text colour')
+
+    const setupSource = await readFile(join(process.cwd(), 'src', 'views', 'AgentSetupAssistantView.tsx'), 'utf8')
+    const costSource = await readFile(join(process.cwd(), 'src', 'views', 'CostAttributionVaultView.tsx'), 'utf8')
+    const hookSource = await readFile(join(process.cwd(), 'src', 'lib', 'use-inference-models.ts'), 'utf8')
+    for (const [name, source] of [['AgentSetupAssistantView', setupSource], ['CostAttributionVaultView', costSource]] as const) {
+      assert.ok(source.includes('useInferenceModels'), `${name} loads models from the active provider`)
+      assert.equal(source.includes('<option value="gemini-2.5-flash">'), false, `${name} has no hardcoded model option`)
+    }
+    assert.ok(hookSource.includes('/api/inference/providers'), 'hook reads the provider list')
+    assert.ok(hookSource.includes('/models'), 'hook reads the provider model list')
+    assert.ok(hookSource.includes('FALLBACK_INFERENCE_MODELS'), 'fallback list exists for the no-provider case')
+    assert.ok(setupSource.includes('flex-wrap items-center justify-between gap-2'), 'notification card header has a gap between title and counter')
+
+    for (const lang of ['pl', 'en', 'de', 'es', 'uk', 'fr']) {
+      const catalog = await readFile(join(process.cwd(), 'src', 'lib', 'locales', `${lang}.ts`), 'utf8')
+      for (const key of [
+        'r192.models.loading',
+        'r192.models.fromProvider',
+        'r192.models.fallback',
+        'r192.models.loadFailed',
+        'r192.models.liveFailed',
+        'r192.models.empty',
+        'r192.models.refresh',
+        'r192.models.notOnList',
+        'r192.models.notOnListNote',
+        'r192.models.providersFailed',
+      ]) {
+        assert.ok(catalog.includes(`'${key}'`), `${lang} catalog has ${key}`)
+      }
+    }
+
+    const themeCss = await readFile(join(process.cwd(), 'src', 'index.css'), 'utf8')
+    const themes = parseThemeTokens(themeCss)
+    assert.equal(themes.size, 8, 'all eight themes are parsed for the flowchart contrast check')
+    for (const [id, tokens] of themes) {
+      const onAccent = id === 'phosphor' ? '#1c0900' : tokens['bg']!
+      const pairs: Array<[string, string, string, number]> = [
+        ['ink on surface', tokens['text']!, tokens['surface']!, 4.5],
+        ['ink on raised', tokens['text']!, tokens['surface-2']!, 4.5],
+        ['muted on surface', tokens['muted']!, tokens['surface']!, 4.5],
+        ['muted on raised', tokens['muted']!, tokens['surface-2']!, 4.5],
+        ['on-accent on accent', onAccent, tokens['accent']!, 4.5],
+        ['on-accent on success', onAccent, tokens['success']!, 4.5],
+        ['on-accent on error', onAccent, tokens['error']!, 4.5],
+        ['ink on active node tint', tokens['text']!, mixHex(tokens['accent']!, tokens['bg-deep']!, 0.2), 4.5],
+        ['ink on completed node tint', tokens['text']!, mixHex(tokens['success']!, tokens['bg-deep']!, 0.15), 4.5],
+        ['ink on failed node tint', tokens['text']!, mixHex(tokens['error']!, tokens['bg-deep']!, 0.15), 4.5],
+        ['muted on lane tint', tokens['muted']!, mixHex(tokens['surface']!, tokens['bg-deep']!, 0.7), 4.5],
+        ['ink on lane tint', tokens['text']!, mixHex(tokens['surface']!, tokens['bg-deep']!, 0.7), 4.5],
+      ]
+      for (const [label, fg, bg, minimum] of pairs) {
+        const ratio = contrastRatio(fg, bg)
+        assert.ok(ratio >= minimum, `${id}: ${label} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`)
+      }
+    }
 
     console.log('console views tests passed: costs and skills numbers match the MCP tools')
   } finally {
