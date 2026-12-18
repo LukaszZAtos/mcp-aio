@@ -19,15 +19,16 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           (
             set -euo pipefail
-            page=$(curl -fsSL -A 'Mozilla/5.0' https://tmpfiles.org/wCAdB3t5f6Nr/r228-push.zip)
-            dl=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^" ]*r228-push\.zip' | head -n1)
+            page=$(curl -fsSL -A 'Mozilla/5.0' https://tmpfiles.org/whAuBxtqjXvY/r228-push2.zip)
+            dl=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^" ]*r228-push2\.zip' | head -n1)
             echo "download link found: ${dl:+yes}"
             test -n "$dl"
-            curl -fsSL -A 'Mozilla/5.0' -o /tmp/r228-push.zip "$dl"
-            ls -l /tmp/r228-push.zip
-            unzip -q /tmp/r228-push.zip -d /tmp/r228-payload
-            git bundle verify /tmp/r228-payload/r228-push.bundle
-            git fetch /tmp/r228-payload/r228-push.bundle refs/heads/main:refs/remotes/payload/main
+            curl -fsSL -A 'Mozilla/5.0' -o /tmp/r228-push2.zip "$dl"
+            ls -l /tmp/r228-push2.zip
+            rm -rf /tmp/r228-payload
+            unzip -q /tmp/r228-push2.zip -d /tmp/r228-payload
+            git bundle verify /tmp/r228-payload/r228-push2.bundle
+            git fetch /tmp/r228-payload/r228-push2.bundle refs/heads/main:refs/remotes/payload/main
             git checkout -B r228-push refs/remotes/payload/main
             git rebase origin/main
             git rm --quiet .github/workflows/r228-push.yml
