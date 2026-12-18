@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research round 17 (R160)
+
+`console/docs/research/round17-2026-12.md` lists the prioritized gaps after
+R155–R161, re-checked on `e3bf4b83` (R159 sampling/roots/subscriptions and R161
+`state restore`/`excludedDirs` landed while this round was prepared; the
+document does not repeat those closed gaps): R158 still emits the fields and
+notification removed in MCP 2026-07-28 (`elicitationId`,
+`notifications/elicitation/complete`); the R155 state quarantine still covers
+only six stores, while policies, approvals, budgets and other whole-file JSON
+stores silently reset corrupt files; `subscriptions/listen` acknowledges
+`resourcesListChanged` but never sends `notifications/resources/list_changed`
+(individual `resourceSubscriptions` notifications work after R159); raw
+`state-backup-*` directories have no checksum manifest, retention or cleanup of
+a partial backup (R161 `state restore` itself works); CIMD ignores HTTP cache
+headers and rejects `private_key_jwt` documents. The document includes the Node
+decision options for the startup/memory gate (L5 from round 16) with pros and
+cons, without changing thresholds or tests, plus local probes and sources.
+Proof in `console/docs/proof/r160-research-round17.md`; no product code, tool,
+suite, dependency or version change.
+
 ### State restore and excludedDirs (R161, L4 completion)
 
 `state restore <backupDir|archiveFile>` completes the backup/restore gap from
