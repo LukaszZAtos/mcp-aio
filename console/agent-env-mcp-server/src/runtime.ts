@@ -2209,14 +2209,19 @@ function installPolicyGuardAndFilter(
               // A notification is best-effort and never fails the tool result.
             }
           }
-          // R170: a promoted macro or a bridge change can change the dynamic
-          // tool list. Modern clients get it only when their listen filter
-          // asks for toolsListChanged; legacy sends it on the connected session.
+          // R170/R175: a promoted macro or a bridge change can change the
+          // dynamic tool list. Modern clients get it only when their listen
+          // filter asks for toolsListChanged; legacy sends it on the connected
+          // session. Add only changes the list when native tools are exposed;
+          // repin lifts a drift quarantine and brings bridge_* tools back.
           const changesToolList =
             name === 'pattern_analyzer_promote_macro' ||
             name === 'mcp_bridge_sync' ||
             name === 'mcp_bridge_toggle' ||
-            name === 'mcp_bridge_remove'
+            name === 'mcp_bridge_remove' ||
+            name === 'mcp_bridge_repin' ||
+            (name === 'mcp_bridge_add' &&
+              Boolean(rawArgs && typeof rawArgs === 'object' && (rawArgs as { exposeNativeTools?: unknown }).exposeNativeTools === true))
           if (changesToolList) {
             try {
               const onToolsChanged = requestState?.onToolsListChanged ?? options.onToolsListChanged

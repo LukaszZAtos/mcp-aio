@@ -3839,14 +3839,20 @@ zmian `nightly` i strony.
   Stabilne zasoby (`agentenv://setup`, `manual`, `playbooks*`, `profiles`,
   `ui://*`) są odrzucane z `-32602`; subskrybuj zmienne, np.
   `agentenv://tasks`, `agentenv://memory/<key>`, `agentenv://skills/<slug>`.
-- **Zmiany listy narzędzi (R170):** udane `pattern_analyzer_promote_macro`,
-  zapis lub usunięcie makra w `/api/pattern-analyzer/macros` oraz udane
-  `mcp_bridge_sync`, `mcp_bridge_toggle` i `mcp_bridge_remove` wysyłają
-  `notifications/tools/list_changed`. Modern: publikacja na busie tokenu, który
-  zmienił katalog; dostaje ją tylko `subscriptions/listen` z
-  `toolsListChanged: true` (z tym samym `subscriptionId`, bez treści narzędzi).
-  Legacy: `sendToolListChanged()` tylko na połączonej sesji. `memory_set`,
-  odczyty i inny token nie wysyłają ani nie dostają powiadomienia.
+- **Zmiany listy narzędzi (R170/R175):** udane `pattern_analyzer_promote_macro`,
+  zapis lub usunięcie makra w `/api/pattern-analyzer/macros`, udane
+  `mcp_bridge_sync`, `mcp_bridge_toggle`, `mcp_bridge_remove`,
+  `mcp_bridge_repin` i `mcp_bridge_add` z `exposeNativeTools: true` oraz udane
+  endpointy REST mostka (`POST /api/mcp-bridge/servers` gdy serwer wystawia
+  natywne narzędzia, `PATCH`, `sync`, `repin`, `DELETE`) wysyłają
+  `notifications/tools/list_changed`. Od R175 powiadomienie jest rozgłaszane do
+  wszystkich podłączonych busów i aktywnych sesji legacy, bo makra i mostek są
+  wspólne dla tokenów z odpowiednim profilem; niesie tylko metodę i
+  `subscriptionId` (bez treści narzędzi). Modern: dostaje je tylko
+  `subscriptions/listen` z `toolsListChanged: true`; klient bez flagi nic nie
+  dostaje. Legacy: `sendToolListChanged()` na aktywnych sesjach. Błędy walidacji
+  i nieznane id w REST nic nie wysyłają; `memory_set`, odczyty i
+  `resources/read` nadal nic nie wysyłają.
   `promptsListChanged: true` jest potwierdzane w ack, ale lista promptów jest
   stała (5 wbudowanych promptów), więc serwer nie wysyła pustych
   `notifications/prompts/list_changed`; szablony Prompt Studio czyta się przez

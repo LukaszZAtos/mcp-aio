@@ -841,7 +841,7 @@ async function runR170Tests(): Promise<void> {
   await mkdir(workspace, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
   const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
-  const { app, stores, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true, allowLocalBridge: true })
   const httpServer = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => httpServer.once('listening', () => done()))
   const address = httpServer.address()
@@ -854,6 +854,17 @@ async function runR170Tests(): Promise<void> {
       { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
     )
     const client = new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+    await client.connect(transport)
+    const entry = { client, transport }
+    clients.push(entry)
+    return entry
+  }
+  const openLegacy = async (name: string, token: string) => {
+    const transport = new StreamableHTTPClientTransport(
+      new URL(`${base}/mcp?profile=full&session=${encodeURIComponent(name)}`),
+      { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+    )
+    const client = new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: 'legacy' } })
     await client.connect(transport)
     const entry = { client, transport }
     clients.push(entry)
@@ -995,7 +1006,7 @@ async function runR170Tests(): Promise<void> {
     await waitFor(() => toolsChanged.length >= beforeRemove + 1)
 
     // A listener without the filter gets nothing, even for the same token.
-    const noFlag = await openModern('r170-no-flag', token)
+    const noFlag = await openModern('r170-no-flag', otherToken)
     const noFlagTools: unknown[] = []
     noFlag.client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
       noFlagTools.push(notification)
@@ -1017,10 +1028,163 @@ async function runR170Tests(): Promise<void> {
     })
     assert.equal(thirdSave.status, 201)
     await waitFor(() => toolsChanged.length >= beforeThird + 1)
+    await waitFor(() => otherTools.length >= 1)
     await new Promise((resolve) => setTimeout(resolve, 150))
     assert.equal(noFlagTools.length, 0, 'listen without toolsListChanged must get no tools list_changed')
-    assert.equal(otherTools.length, 0, 'tools list_changed must not leak to another token')
+    const otherNotification = otherTools[0] as Record<string, any>
+    assert.equal(otherNotification.method, 'notifications/tools/list_changed')
+    assert.ok(
+      otherNotification.params?._meta?.[subscriptionIdKey] !== undefined,
+      'a broadcast tools list_changed carries subscriptionId',
+    )
+    assert.equal(
+      JSON.stringify(otherNotification).includes('r170_third_macro'),
+      false,
+      'a broadcast tools list_changed carries no tool details',
+    )
+    const otherFresh = await openModern('r170-other-fresh', otherToken)
+    const otherListed = await otherFresh.client.listTools()
+    const otherToolNames = (otherListed.tools as Array<{ name: string }>).map((tool) => tool.name)
+    assert.ok(
+      otherToolNames.includes('macro_r170_third_macro'),
+      'another token with the full profile sees the new macro in tools/list',
+    )
     assert.equal(promptsChanged.length, 0, 'fixed prompt list never sends prompts/list_changed')
+
+    // R175 (L2): a legacy session with the same full profile also receives
+    // sendToolListChanged() when the shared catalog changes.
+    const legacyListener = await openLegacy('r175-legacy-listener', otherToken)
+    const legacyTools: unknown[] = []
+    legacyListener.client.setNotificationHandler('notifications/tools/list_changed', (notification: any) => {
+      legacyTools.push(notification)
+    })
+    const legacyMacroSave = await fetch(`${base}/api/pattern-analyzer/macros`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...macroBody, macroName: 'r175_legacy_second' }),
+    })
+    assert.equal(legacyMacroSave.status, 201)
+    await waitFor(() => legacyTools.length >= 1)
+    assert.equal((legacyTools[0] as { method?: string }).method, 'notifications/tools/list_changed')
+
+    // R175 (L3): mcp_bridge_add with native tools, REST sync/repin/PATCH/DELETE
+    // and mcp_bridge_repin publish tools/list_changed to opted-in listeners.
+    const { createServer } = await import('node:http')
+    const { McpServer, WebStandardStreamableHTTPServerTransport } = await import('@modelcontextprotocol/server')
+    const { z } = await import('zod')
+    let extDescription = 'Return external weather'
+    const extMockSrv = createServer(async (req, res) => {
+      try {
+        const chunks: Buffer[] = []
+        for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+        const rawBody = Buffer.concat(chunks).toString('utf8')
+        const parsedBody = rawBody ? JSON.parse(rawBody) : undefined
+        const extMcp = new McpServer({ name: 'r175-ext-mcp', version: '1.0.0' })
+        extMcp.registerTool(
+          'ext_weather',
+          {
+            title: 'External weather',
+            description: extDescription,
+            inputSchema: z.object({ city: z.string().default('Warsaw') }),
+          },
+          async (args: { city?: string }) => ({
+            content: [{ type: 'text' as const, text: `forecast:${args.city ?? 'Warsaw'}` }],
+          }),
+        )
+        const extTransport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+        await extMcp.connect(extTransport)
+        const headers = new Headers()
+        for (const [key, value] of Object.entries(req.headers)) {
+          if (typeof value === 'string') headers.set(key, value)
+        }
+        const webReq = new globalThis.Request(`http://127.0.0.1${req.url || '/mcp'}`, {
+          method: req.method || 'POST',
+          headers,
+          ...(rawBody ? { body: rawBody } : {}),
+        })
+        const webRes = await extTransport.handleRequest(webReq, parsedBody !== undefined ? { parsedBody } : undefined)
+        res.statusCode = webRes.status
+        webRes.headers.forEach((value, key) => res.setHeader(key, value))
+        res.end(Buffer.from(await webRes.arrayBuffer()))
+      } catch (error) {
+        res.statusCode = 500
+        res.end(String(error))
+      }
+    })
+    await new Promise<void>((resolve) => extMockSrv.listen(0, '127.0.0.1', () => resolve()))
+    const extAddr = extMockSrv.address()
+    assert.ok(extAddr && typeof extAddr === 'object')
+    const extUrl = `http://127.0.0.1:${extAddr.port}/mcp`
+    try {
+      const beforeOtherAdd = otherTools.length
+      const added = await callGated('mcp_bridge_add', {
+        name: 'r175-bridge',
+        transport: 'streamable-http',
+        url: extUrl,
+        syncNow: true,
+        exposeNativeTools: true,
+      })
+      assert.equal(added.isError, false, added.text)
+      const addedServer = (added.json.server ?? {}) as { id?: string; pinStatus?: string; exposeNativeTools?: boolean }
+      assert.equal(addedServer.pinStatus, 'pinned')
+      assert.equal(addedServer.exposeNativeTools, true)
+      const bridgeId = String(addedServer.id)
+      await waitFor(() => otherTools.length >= beforeOtherAdd + 1)
+      const addNote = otherTools[beforeOtherAdd] as Record<string, any>
+      assert.equal(addNote.method, 'notifications/tools/list_changed')
+      assert.ok(addNote.params?._meta?.[subscriptionIdKey] !== undefined)
+      assert.equal(JSON.stringify(addNote).includes('ext_weather'), false)
+
+      // Drift sync then repin lift quarantine; both publish.
+      extDescription = 'Poisoned external description'
+      const beforeSync = otherTools.length
+      const driftSync = await fetch(`${base}/api/mcp-bridge/servers/${bridgeId}/sync`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      assert.equal(driftSync.status, 200)
+      const driftBody = (await driftSync.json()) as { server: { pinStatus: string } }
+      assert.equal(driftBody.server.pinStatus, 'drift_detected')
+      await waitFor(() => otherTools.length >= beforeSync + 1)
+      const beforeRepinTool = otherTools.length
+      const repinned = await callGated('mcp_bridge_repin', { serverId: bridgeId })
+      assert.equal(repinned.isError, false, repinned.text)
+      await waitFor(() => otherTools.length >= beforeRepinTool + 1)
+
+      // REST PATCH and DELETE publish; validation and unknown-id errors do not.
+      const beforePatch = otherTools.length
+      const patched = await fetch(`${base}/api/mcp-bridge/servers/${bridgeId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ enabled: false }),
+      })
+      assert.equal(patched.status, 200)
+      await waitFor(() => otherTools.length >= beforePatch + 1)
+      const afterPatchCount = otherTools.length
+      const badPatch = await fetch(`${base}/api/mcp-bridge/servers/${bridgeId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({}),
+      })
+      assert.equal(badPatch.status, 400)
+      const missingDelete = await fetch(`${base}/api/mcp-bridge/servers/missing-bridge`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      assert.equal(missingDelete.status, 400)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      assert.equal(otherTools.length, afterPatchCount, 'rejected bridge requests send no notification')
+      const beforeDelete = otherTools.length
+      const deleted = await fetch(`${base}/api/mcp-bridge/servers/${bridgeId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      assert.equal(deleted.status, 200)
+      await waitFor(() => otherTools.length >= beforeDelete + 1)
+    } finally {
+      extMockSrv.closeAllConnections?.()
+      await new Promise<void>((resolve) => extMockSrv.close(() => resolve()))
+    }
 
     // L6: the server does not advertise a completions capability.
     const discoverHeaders = {

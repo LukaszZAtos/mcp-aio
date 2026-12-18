@@ -102,13 +102,17 @@ without changing `tools/list` (378 tools in 52 groups) or adding a dependency.
   through `sendResourceListChanged()`. A content-only update sends
   `resources/updated` without `list_changed`; another token receives nothing,
   and the list `ttlMs` is unchanged.
-- **Tool list changes (R170)** - a successful macro save/delete or bridge
-  change (`mcp_bridge_sync`, `mcp_bridge_toggle`, `mcp_bridge_remove`) sends
-  `notifications/tools/list_changed`. On 2026-07-28 it is published on the
-  caller token's bus and delivered only to `subscriptions/listen` streams with
-  `toolsListChanged: true` (same `subscriptionId`, no tool details); legacy
-  sessions receive `sendToolListChanged()`. A normal `memory_set`, a read or
-  another token triggers nothing. `promptsListChanged` is acknowledged, but the
+- **Tool list changes (R170/R175)** - a successful macro save/delete or bridge
+  change (`mcp_bridge_sync`, `mcp_bridge_toggle`, `mcp_bridge_remove`,
+  `mcp_bridge_repin`, `mcp_bridge_add` with `exposeNativeTools: true`, and
+  successful REST bridge add/patch/sync/repin/delete) sends
+  `notifications/tools/list_changed`. Because macros and bridge tools are
+  shared by every token with the matching profile, the notification is
+  broadcast to every connected 2026-07-28 bus and every active legacy session;
+  on 2026-07-28 it is delivered only to `subscriptions/listen` streams with
+  `toolsListChanged: true` (same `subscriptionId`, no tool details), and legacy
+  sessions receive `sendToolListChanged()`. A normal `memory_set`, a read or a
+  rejected REST bridge request triggers nothing. `promptsListChanged` is acknowledged, but the
   native prompt list is fixed to five built-in prompts, so no empty
   `notifications/prompts/list_changed` is sent; saved Prompt Studio templates
   are available through `prompt_list`/`prompt_get` and the native `template`

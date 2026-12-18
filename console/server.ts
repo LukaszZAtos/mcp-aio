@@ -565,17 +565,17 @@ export async function createMcpAioApp(
     }
     return bus
   }
-  const notifyToolsListChanged = (ownerKey: string): void => {
-    modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
-    for (const session of legacySessions.values()) {
-      if (session.ownerKey === ownerKey) {
-        void session.sendToolListChanged().catch(() => undefined)
-      }
+  // R175: macros and bridge tools are shared by every token/server with the
+  // matching group, so a catalog change is broadcast to every connected bus
+  // and every active legacy session. The notification carries no tool data
+  // and the SDK listen filter still drops clients that did not opt in.
+  const notifyToolsListChanged = (): void => {
+    for (const bus of modernBuses.values()) {
+      bus.publish({ kind: 'tools_list_changed' })
     }
-  }
-  const ownerKeyForRequest = (req: Request): string => {
-    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
-    return caller?.tokenId ?? `tok_${bearerHash(req)}`
+    for (const session of legacySessions.values()) {
+      void session.sendToolListChanged().catch(() => undefined)
+    }
   }
   const legacyInFlight = new Map<string, LegacyInFlightEntry>()
   const legacyInFlightKey = (sessionId: string, requestId: unknown): string =>
@@ -2073,11 +2073,7 @@ export async function createMcpAioApp(
           return undefined
         },
         onToolsListChanged: () => {
-          if (requestIsModern) {
-            modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
-            return
-          }
-          if (presentedLegacySession) return presentedLegacySession.sendToolListChanged()
+          notifyToolsListChanged()
           return undefined
         },
         subscribedResourceUris: presentedLegacySession?.subscribedResourceUris,
@@ -2128,7 +2124,7 @@ export async function createMcpAioApp(
             modernBusFor(ownerKey).publish({ kind: 'resources_list_changed' })
           },
           onToolsListChanged: () => {
-            modernBusFor(ownerKey).publish({ kind: 'tools_list_changed' })
+            notifyToolsListChanged()
           },
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
@@ -3755,7 +3751,7 @@ export async function createMcpAioApp(
         macroId: macro.id,
         macroName: macro.macroName,
       })
-      notifyToolsListChanged(ownerKeyForRequest(req))
+      notifyToolsListChanged()
       sendRedactedJson(res, 201, { macro })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -3820,7 +3816,7 @@ export async function createMcpAioApp(
   app.delete('/api/pattern-analyzer/macros/:id', requireScope('admin'), async (req, res) => {
     try {
       const removed = await stores.patternAnalyzer.deleteMacro(req.params.id!)
-      if (removed) notifyToolsListChanged(ownerKeyForRequest(req))
+      if (removed) notifyToolsListChanged()
       sendRedactedJson(res, removed ? 200 : 404, { removed })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -7379,6 +7375,7 @@ export async function createMcpAioApp(
         }
       }
       hub.publish('mcp_bridge_updated', { action: 'added', serverId: finalServer.id })
+      if (finalServer.exposeNativeTools) notifyToolsListChanged()
       sendRedactedJson(res, 201, { server: finalServer, syncWarning })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -7402,6 +7399,7 @@ export async function createMcpAioApp(
     try {
       const serverRecord = await stores.bridge.updateOptions(req.params.id!, parsed.data)
       hub.publish('mcp_bridge_updated', { action: 'updated', serverId: serverRecord.id })
+      notifyToolsListChanged()
       sendRedactedJson(res, 200, { server: serverRecord })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -7418,6 +7416,7 @@ export async function createMcpAioApp(
         pinStatus: serverRecord.pinStatus,
         driftCount: serverRecord.driftEvents.length,
       })
+      notifyToolsListChanged()
       sendRedactedJson(res, 200, { server: serverRecord })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -7433,6 +7432,7 @@ export async function createMcpAioApp(
         pinStatus: serverRecord.pinStatus,
         pinnedFingerprint: serverRecord.pinnedFingerprint,
       })
+      notifyToolsListChanged()
       sendRedactedJson(res, 200, { server: serverRecord })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -7520,6 +7520,7 @@ export async function createMcpAioApp(
     try {
       const outcome = await stores.bridge.remove(req.params.id!)
       hub.publish('mcp_bridge_updated', { action: 'removed', serverId: outcome.id })
+      notifyToolsListChanged()
       sendRedactedJson(res, 200, outcome)
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

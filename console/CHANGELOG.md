@@ -5,6 +5,28 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Broadcast tools/list_changed and bridge catalog triggers (R175, L2 and L3)
+
+`notifications/tools/list_changed` for shared catalog changes is now broadcast
+to every connected 2026-07-28 bus and every active legacy session, not only
+to the token or session that made the write. Macros and bridge tools are shared
+by every token with the matching profile, so token B with the full profile now
+receives the notification too and sees the new tool in `tools/list`. The
+notification carries no tool details, and the SDK listen filter still drops
+clients without `toolsListChanged: true`. The trigger list now also covers
+`mcp_bridge_add` when `exposeNativeTools: true` and `mcp_bridge_repin`, plus
+every successful REST bridge endpoint (`POST /api/mcp-bridge/servers` only when
+the server exposes native tools, `PATCH`, `sync`, `repin`, `DELETE`); rejected
+validation requests and unknown ids send nothing. `memory_set`, reads and
+`resources/read` still send nothing. Tests extend
+`console/tests/capability-gaps.test.ts` (R170/R175 modern broadcast, no-flag
+filter, fresh `tools/list` visibility, second legacy session, MCP bridge add
+with native tools, REST sync/repin/PATCH/DELETE, drift sync, repin, rejected
+requests); docs updated in `console/docs/operator-runbook.md` and
+`console/docs/client-compatibility.md`; proof in
+`console/docs/proof/r175-list-changed-all-tokens.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Per-token isolation in the console explorer and task list (R173, L1 and L4)
 
 The console resource and prompt explorer now builds its in-memory MCP server
