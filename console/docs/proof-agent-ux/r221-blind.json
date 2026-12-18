@@ -1,0 +1,2128 @@
+{
+  "version": 1,
+  "role": "blind-set",
+  "source": "scripts/agent-ux-r221-blind-queries.json",
+  "sha256": "8574583a5c73380673f9db3ae9f5d12367da23ce4844c4c2c005eb5833d3be33",
+  "frozenAt": "2026-12-18",
+  "note": "R221 G7 frozen blind set for the current stage. New method: six user role profiles crossed with six languages (12 queries per language: 10 task queries plus 1 consumer no-tool request and 1 out-of-catalog request), each query tagged with profile, difficulty (easy/medium/hard) and type (single_action, how_question, context_command, multi_sentence, chain_step, no_tool). Nine queries carry a realistic typo or missing diacritics. Ten additional task-level scenarios are multi-step chains run end-to-end against the real server. Authored from the round 23 G7 gap description with a new role-card method, not copied from control1-control12 or the probes. Written and committed with SHA-256 before the first run; never used for tuning and never edited after the first measurement. If a query classification is wrong, fix the general class in ranking/descriptions and put the changed query in a new set.",
+  "method": {
+    "name": "role-card matrix plus task-chain scenarios",
+    "profiles": {
+      "developer": "Individual developer who writes code, fixes bugs and keeps notes and tests.",
+      "team_lead": "Team lead who tracks tasks, goals and release checklists.",
+      "ops_oncall": "On-call operator who checks environments, git history and tests.",
+      "security_reviewer": "Security reviewer who searches code and indexes audit documents.",
+      "data_analyst": "Analyst who ingests text into collections and searches them.",
+      "personal_assistant": "Everyday assistant requests about time, notes and simple plans."
+    },
+    "difficulties": [
+      "easy",
+      "medium",
+      "hard"
+    ],
+    "types": [
+      "single_action",
+      "how_question",
+      "context_command",
+      "multi_sentence",
+      "chain_step",
+      "no_tool"
+    ],
+    "searchQueries": 72,
+    "taskQueries": 60,
+    "consumerNoTool": 6,
+    "outOfCatalog": 6,
+    "languages": [
+      "en",
+      "pl",
+      "de",
+      "es",
+      "fr",
+      "uk"
+    ],
+    "taskScenarios": 10,
+    "taskScenarioRule": "A task scenario passes only when every chain step matches its expectation and every verify step confirms the final state. Task success is the count of passing scenarios out of 10."
+  },
+  "firstRun": {
+    "generatedAt": "2026-12-18T21:03:43.528Z",
+    "sha256": "8574583a5c73380673f9db3ae9f5d12367da23ce4844c4c2c005eb5833d3be33",
+    "metrics": {
+      "total": 72,
+      "top1": 0.5833,
+      "top3": 0.6806,
+      "mrr": 0.6354,
+      "noToolTotal": 12,
+      "noToolCorrect": 11,
+      "avgSearchTokens": 215,
+      "maxSearchTokens": 349,
+      "misses": [
+        {
+          "id": "r221-03",
+          "lang": "en",
+          "kind": "multi_sentence",
+          "query": "The sprint review is tomorrow. Show me all tasks that are still open.",
+          "rank": 2,
+          "predicted": [
+            "orchestrator_list_task_plans",
+            "task_list",
+            "task_add"
+          ],
+          "expected": [
+            "task_list"
+          ]
+        },
+        {
+          "id": "r221-05",
+          "lang": "en",
+          "kind": "context_command",
+          "query": "check node, git and docker versions on this machine",
+          "rank": null,
+          "predicted": [
+            "git_status",
+            "git_log",
+            "git_diff"
+          ],
+          "expected": [
+            "env_check"
+          ]
+        },
+        {
+          "id": "r221-06",
+          "lang": "en",
+          "kind": "chain_step",
+          "query": "the deployment failed, so list the recent commits on the current branch before we roll back",
+          "rank": 4,
+          "predicted": [
+            "pages_deployments",
+            "app_logs",
+            "deploy_status"
+          ],
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "r221-08",
+          "lang": "en",
+          "kind": "chain_step",
+          "query": "index the security docs folder so I can search it before the audit",
+          "rank": null,
+          "predicted": [
+            "fs_grep",
+            "doc_to_markdown",
+            "audit_verify"
+          ],
+          "expected": [
+            "rag_index_workspace"
+          ]
+        },
+        {
+          "id": "r221-09",
+          "lang": "en",
+          "kind": "single_action",
+          "query": "ingest this incident summary text into the knowledge collection for later search",
+          "rank": 2,
+          "predicted": [
+            "rag_collections",
+            "rag_ingest_text",
+            "knowledge_vault_search"
+          ],
+          "expected": [
+            "rag_ingest_text"
+          ]
+        },
+        {
+          "id": "r221-12",
+          "lang": "pl",
+          "kind": "context_command",
+          "query": "sprawdź, co ostatnio zmieniłem w kodzie przed commitem",
+          "rank": null,
+          "predicted": [
+            "deploy_status",
+            "agent_state_sync_status",
+            "knowledge_vault_commit"
+          ],
+          "expected": [
+            "git_diff"
+          ]
+        },
+        {
+          "id": "r221-15",
+          "lang": "pl",
+          "kind": "single_action",
+          "query": "wyszukaj w projekcie wszystkie miejsca, gdzie pojawia się token API",
+          "rank": null,
+          "predicted": [
+            "token_create",
+            "token_revoke",
+            "token_list"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "r221-17",
+          "lang": "pl",
+          "kind": "chain_step",
+          "query": "zaindeksuj katalog dokumentów bezpieczeństwa, żeby móc go przeszukać",
+          "rank": null,
+          "predicted": [
+            "fs_grep",
+            "doc_to_markdown",
+            "rag_ingest_text"
+          ],
+          "expected": [
+            "rag_index_workspace"
+          ]
+        },
+        {
+          "id": "r221-19",
+          "lang": "pl",
+          "kind": "chain_step",
+          "query": "po dodaniu artykułu do bazy wiedzy znajdź go według hasła",
+          "rank": null,
+          "predicted": [
+            "db_query",
+            "secret_set",
+            "secret_remove"
+          ],
+          "expected": [
+            "rag_search"
+          ]
+        },
+        {
+          "id": "r221-20",
+          "lang": "pl",
+          "kind": "context_command",
+          "query": "spotkanie z zespołem w Nowym Jorku; ktora godzina jest tam teraz?",
+          "rank": null,
+          "predicted": [
+            "agent_create",
+            "agent_handoff_capsule_create",
+            "swarm_create"
+          ],
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "r221-22",
+          "lang": "de",
+          "kind": "how_question",
+          "query": "wie lese ich eine Datei aus dem Arbeitsbereich, ohne sie zu ändern?",
+          "rank": 2,
+          "predicted": [
+            "fs_list",
+            "fs_read",
+            "archive_read"
+          ],
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "r221-27",
+          "lang": "de",
+          "kind": "single_action",
+          "query": "durchsuche den Arbeitsbereich nach hartcodierten Paswörtern",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "r221-28",
+          "lang": "de",
+          "kind": "chain_step",
+          "query": "indexiere den Sicherheitsordner für die spätere Suche",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "rag_index_workspace"
+          ]
+        },
+        {
+          "id": "r221-29",
+          "lang": "de",
+          "kind": "how_question",
+          "query": "wie kann ich einen Text in die Wissensdatenbank aufnehmen, damit ich ihn später finde?",
+          "rank": 3,
+          "predicted": [
+            "doc_to_markdown",
+            "rag_delete_document",
+            "rag_ingest_text"
+          ],
+          "expected": [
+            "rag_ingest_text"
+          ]
+        },
+        {
+          "id": "r221-32",
+          "lang": "es",
+          "kind": "chain_step",
+          "query": "después de editar el archivo, leelo de nuevo para confirmar el texto",
+          "rank": null,
+          "predicted": [
+            "doc_to_markdown",
+            "fs_edit",
+            "symbol_search"
+          ],
+          "expected": [
+            "fs_read"
+          ]
+        },
+        {
+          "id": "r221-35",
+          "lang": "es",
+          "kind": "context_command",
+          "query": "comprueba qué herramientas y versiones hay instaladas en este entorno",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "env_check"
+          ]
+        },
+        {
+          "id": "r221-36",
+          "lang": "es",
+          "kind": "how_question",
+          "query": "¿cómo veo los últimos commits en la rama actual?",
+          "rank": 3,
+          "predicted": [
+            "deploy_status",
+            "git_status",
+            "git_log"
+          ],
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "r221-37",
+          "lang": "es",
+          "kind": "single_action",
+          "query": "busca en el proyecto cadenas que parezcan contraseñas",
+          "rank": null,
+          "predicted": [
+            "secret_set",
+            "secret_remove",
+            "secret_list"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "r221-39",
+          "lang": "es",
+          "kind": "how_question",
+          "query": "¿cómo añado un texto a la base de conocimiento para encontrarlo luego?",
+          "rank": 2,
+          "predicted": [
+            "rag_delete_document",
+            "rag_ingest_text",
+            "rag_collections"
+          ],
+          "expected": [
+            "rag_ingest_text"
+          ]
+        },
+        {
+          "id": "r221-45",
+          "lang": "fr",
+          "kind": "how_question",
+          "query": "comment vérifier que node, git et docker sont installés sur cette machine ?",
+          "rank": null,
+          "predicted": [
+            "git_status",
+            "git_diff",
+            "git_log"
+          ],
+          "expected": [
+            "env_check"
+          ]
+        },
+        {
+          "id": "r221-46",
+          "lang": "fr",
+          "kind": "context_command",
+          "query": "après l'échec du déploiement, affiche l'historique des commits de la branche",
+          "rank": 4,
+          "predicted": [
+            "deploy_status",
+            "pages_deployments",
+            "deploy_plan"
+          ],
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "r221-47",
+          "lang": "fr",
+          "kind": "single_action",
+          "query": "cherche dans le projet des chaînes qui ressemblent à des mots de passe",
+          "rank": null,
+          "predicted": [
+            "test_run",
+            "test_detect",
+            "test_failures"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "r221-49",
+          "lang": "fr",
+          "kind": "how_question",
+          "query": "comment ajouter un texte à la base de connaissances pour le retrouver plus tard ?",
+          "rank": 4,
+          "predicted": [
+            "rag_collections",
+            "rag_index_workspace",
+            "rag_delete_document"
+          ],
+          "expected": [
+            "rag_ingest_text"
+          ]
+        },
+        {
+          "id": "r221-50",
+          "lang": "fr",
+          "kind": "context_command",
+          "query": "l'équipe est à Londres; quelle heure est-il la bas maitenant?",
+          "rank": null,
+          "predicted": [
+            "agent_bundle_list",
+            "agent_list",
+            "agent_playbook_list"
+          ],
+          "expected": [
+            "time_convert"
+          ]
+        },
+        {
+          "id": "r221-55",
+          "lang": "uk",
+          "kind": "how_question",
+          "query": "як перевірити, які інструменти та версії встановлені в цьому середовищі?",
+          "rank": null,
+          "predicted": [
+            "tool_describe",
+            "tool_dispatch",
+            "tool_search"
+          ],
+          "expected": [
+            "env_check"
+          ]
+        },
+        {
+          "id": "r221-56",
+          "lang": "uk",
+          "kind": "context_command",
+          "query": "після збою розгортання покажи останні коміти в поточній гілці",
+          "rank": null,
+          "predicted": [
+            "deploy_status",
+            "pages_deployments",
+            "app_logs"
+          ],
+          "expected": [
+            "git_log"
+          ]
+        },
+        {
+          "id": "r221-57",
+          "lang": "uk",
+          "kind": "single_action",
+          "query": "знайди в проєкті рядки, схожі на паролі",
+          "rank": null,
+          "predicted": [
+            "secret_set",
+            "secret_remove",
+            "secret_list"
+          ],
+          "expected": [
+            "fs_grep"
+          ]
+        },
+        {
+          "id": "r221-58",
+          "lang": "uk",
+          "kind": "chain_step",
+          "query": "проіндексуй папку безпеки, щоб потім її шукати",
+          "rank": null,
+          "predicted": [],
+          "expected": [
+            "rag_index_workspace"
+          ]
+        },
+        {
+          "id": "r221-59",
+          "lang": "uk",
+          "kind": "how_question",
+          "query": "як додати текст до бази знань, щоб знайти його пізніше?",
+          "rank": 3,
+          "predicted": [
+            "pages_deployments",
+            "rag_delete_document",
+            "rag_ingest_text"
+          ],
+          "expected": [
+            "rag_ingest_text"
+          ]
+        },
+        {
+          "id": "r221-66",
+          "lang": "de",
+          "kind": "out_of_catalog",
+          "query": "wie viele Liter Wasser passen in einen Swimmingpool?",
+          "rank": null,
+          "predicted": [
+            "graph_link",
+            "graph_neighbors",
+            "planning_notebook"
+          ],
+          "expected": [],
+          "note": "confident match returned for an out-of-scope request"
+        }
+      ],
+      "byKind": {
+        "single_action": {
+          "total": 19,
+          "top1": 0.6842,
+          "top3": 0.7368,
+          "mrr": 0.7105
+        },
+        "chain_step": {
+          "total": 11,
+          "top1": 0.3636,
+          "top3": 0.3636,
+          "mrr": 0.3864
+        },
+        "multi_sentence": {
+          "total": 7,
+          "top1": 0.8571,
+          "top3": 1,
+          "mrr": 0.9286
+        },
+        "context_command": {
+          "total": 10,
+          "top1": 0.3,
+          "top3": 0.3,
+          "mrr": 0.325
+        },
+        "how_question": {
+          "total": 13,
+          "top1": 0.3846,
+          "top3": 0.7692,
+          "mrr": 0.5577
+        },
+        "out_of_scope_consumer": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "out_of_catalog": {
+          "total": 6,
+          "top1": 0.8333,
+          "top3": 0.8333,
+          "mrr": 0.8333
+        }
+      },
+      "byLang": {
+        "en": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.75,
+          "mrr": 0.6875
+        },
+        "pl": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.5833,
+          "mrr": 0.5833
+        },
+        "de": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.75,
+          "mrr": 0.6528
+        },
+        "es": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.75,
+          "mrr": 0.6528
+        },
+        "fr": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.5833,
+          "mrr": 0.625
+        },
+        "uk": {
+          "total": 12,
+          "top1": 0.5833,
+          "top3": 0.6667,
+          "mrr": 0.6111
+        }
+      },
+      "byTag": {
+        "r221": {
+          "total": 72,
+          "top1": 0.5833,
+          "top3": 0.6806,
+          "mrr": 0.6354
+        },
+        "profile:developer": {
+          "total": 12,
+          "top1": 0.75,
+          "top3": 0.8333,
+          "mrr": 0.7917
+        },
+        "difficulty:easy": {
+          "total": 16,
+          "top1": 0.9375,
+          "top3": 0.9375,
+          "mrr": 0.9375
+        },
+        "type:single_action": {
+          "total": 19,
+          "top1": 0.6842,
+          "top3": 0.7368,
+          "mrr": 0.7105
+        },
+        "difficulty:medium": {
+          "total": 44,
+          "top1": 0.5227,
+          "top3": 0.6591,
+          "mrr": 0.589
+        },
+        "type:chain_step": {
+          "total": 11,
+          "top1": 0.3636,
+          "top3": 0.3636,
+          "mrr": 0.3864
+        },
+        "profile:team_lead": {
+          "total": 12,
+          "top1": 0.9167,
+          "top3": 1,
+          "mrr": 0.9583
+        },
+        "type:multi_sentence": {
+          "total": 7,
+          "top1": 0.8571,
+          "top3": 1,
+          "mrr": 0.9286
+        },
+        "profile:ops_oncall": {
+          "total": 12,
+          "top1": 0.25,
+          "top3": 0.3333,
+          "mrr": 0.3194
+        },
+        "type:context_command": {
+          "total": 10,
+          "top1": 0.3,
+          "top3": 0.3,
+          "mrr": 0.325
+        },
+        "difficulty:hard": {
+          "total": 12,
+          "top1": 0.3333,
+          "top3": 0.4167,
+          "mrr": 0.4028
+        },
+        "profile:security_reviewer": {
+          "total": 12,
+          "top1": 0.3333,
+          "top3": 0.3333,
+          "mrr": 0.3333
+        },
+        "type:how_question": {
+          "total": 13,
+          "top1": 0.3846,
+          "top3": 0.7692,
+          "mrr": 0.5577
+        },
+        "profile:data_analyst": {
+          "total": 6,
+          "top1": 0,
+          "top3": 0.6667,
+          "mrr": 0.3194
+        },
+        "profile:personal_assistant": {
+          "total": 6,
+          "top1": 0.6667,
+          "top3": 0.6667,
+          "mrr": 0.6667
+        },
+        "typo": {
+          "total": 9,
+          "top1": 0.4444,
+          "top3": 0.4444,
+          "mrr": 0.4444
+        },
+        "profile:consumer": {
+          "total": 12,
+          "top1": 0.9167,
+          "top3": 0.9167,
+          "mrr": 0.9167
+        },
+        "type:no_tool": {
+          "total": 12,
+          "top1": 0.9167,
+          "top3": 0.9167,
+          "mrr": 0.9167
+        },
+        "no_tool:consumer": {
+          "total": 6,
+          "top1": 1,
+          "top3": 1,
+          "mrr": 1
+        },
+        "no_tool:out_of_catalog": {
+          "total": 6,
+          "top1": 0.8333,
+          "top3": 0.8333,
+          "mrr": 0.8333
+        }
+      },
+      "tricky": []
+    },
+    "taskSummary": {
+      "total": 10,
+      "passed": 6,
+      "successRate": 0.6,
+      "stepsTotal": 53,
+      "stepsPassed": 47
+    },
+    "tasks": [
+      {
+        "id": "r221-t1",
+        "lang": "en",
+        "profile": "developer",
+        "difficulty": "medium",
+        "goal": "Save a fix summary note, write a report, edit it, read it back and confirm the note.",
+        "steps": 5,
+        "verifySteps": 1,
+        "stepsPassed": 5,
+        "verifyPassed": 1,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_write",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_edit",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_read",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_get",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t2",
+        "lang": "pl",
+        "profile": "developer",
+        "difficulty": "easy",
+        "goal": "Write a config file, search it for a token name, read it and save a note.",
+        "steps": 4,
+        "verifySteps": 1,
+        "stepsPassed": 4,
+        "verifyPassed": 1,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "fs_write",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_grep",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_read",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t3",
+        "lang": "en",
+        "profile": "team_lead",
+        "difficulty": "medium",
+        "goal": "Add a release task, list tasks, create a goal and list goals.",
+        "steps": 4,
+        "verifySteps": 2,
+        "stepsPassed": 4,
+        "verifyPassed": 2,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "task_add",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "task_list",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "goal_create",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "goal_list",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t4",
+        "lang": "de",
+        "profile": "ops_oncall",
+        "difficulty": "medium",
+        "goal": "Check the environment overview, tool versions, the detected test runner and save a note.",
+        "steps": 4,
+        "verifySteps": 1,
+        "stepsPassed": 3,
+        "verifyPassed": 1,
+        "pass": false,
+        "problems": [
+          "env_check: missing field count"
+        ],
+        "rows": [
+          {
+            "tool": "env_overview",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "env_check",
+            "ok": false,
+            "issues": [
+              "missing field count"
+            ]
+          },
+          {
+            "tool": "test_detect",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t5",
+        "lang": "en",
+        "profile": "security_reviewer",
+        "difficulty": "hard",
+        "goal": "Index an audit note in a collection, search it, list collections and grep a findings file.",
+        "steps": 5,
+        "verifySteps": 1,
+        "stepsPassed": 3,
+        "verifyPassed": 1,
+        "pass": false,
+        "problems": [
+          "rag_search: missing field count",
+          "rag_collections: missing field count"
+        ],
+        "rows": [
+          {
+            "tool": "rag_ingest_text",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "rag_search",
+            "ok": false,
+            "issues": [
+              "missing field count"
+            ]
+          },
+          {
+            "tool": "rag_collections",
+            "ok": false,
+            "issues": [
+              "missing field count"
+            ]
+          },
+          {
+            "tool": "fs_write",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_grep",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t6",
+        "lang": "es",
+        "profile": "data_analyst",
+        "difficulty": "medium",
+        "goal": "Ingest quarterly notes into a collection, search them, save a note and read it back.",
+        "steps": 4,
+        "verifySteps": 1,
+        "stepsPassed": 3,
+        "verifyPassed": 1,
+        "pass": false,
+        "problems": [
+          "rag_search: missing field count"
+        ],
+        "rows": [
+          {
+            "tool": "rag_ingest_text",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "rag_search",
+            "ok": false,
+            "issues": [
+              "missing field count"
+            ]
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_get",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t7",
+        "lang": "fr",
+        "profile": "personal_assistant",
+        "difficulty": "easy",
+        "goal": "Check the time in Tokyo, save a note and list notes by prefix.",
+        "steps": 3,
+        "verifySteps": 1,
+        "stepsPassed": 2,
+        "verifyPassed": 0,
+        "pass": false,
+        "problems": [
+          "memory_list: missing text: Tokyo time checked",
+          "verify memory_list: missing text: Tokyo time checked"
+        ],
+        "rows": [
+          {
+            "tool": "time_convert",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_list",
+            "ok": false,
+            "issues": [
+              "missing text: Tokyo time checked"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "r221-t8",
+        "lang": "en",
+        "profile": "team_lead",
+        "difficulty": "medium",
+        "goal": "Find the task tool, describe it, look up the capability and save a note.",
+        "steps": 4,
+        "verifySteps": 1,
+        "stepsPassed": 4,
+        "verifyPassed": 1,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "tool_search",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "tool_describe",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "capability_lookup",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t9",
+        "lang": "uk",
+        "profile": "developer",
+        "difficulty": "medium",
+        "goal": "Create a note, append a second line, read it and search memory for it.",
+        "steps": 4,
+        "verifySteps": 1,
+        "stepsPassed": 4,
+        "verifyPassed": 1,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_get",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_search",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      {
+        "id": "r221-t10",
+        "lang": "pl",
+        "profile": "developer",
+        "difficulty": "medium",
+        "goal": "Write a plan, edit one step, read it, grep for the new text and save a note.",
+        "steps": 5,
+        "verifySteps": 1,
+        "stepsPassed": 5,
+        "verifyPassed": 1,
+        "pass": true,
+        "problems": [],
+        "rows": [
+          {
+            "tool": "fs_write",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_edit",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_read",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "fs_grep",
+            "ok": true,
+            "issues": []
+          },
+          {
+            "tool": "memory_set",
+            "ok": true,
+            "issues": []
+          }
+        ]
+      }
+    ]
+  },
+  "metrics": {
+    "total": 72,
+    "top1": 0.5833,
+    "top3": 0.6806,
+    "mrr": 0.6354,
+    "noToolTotal": 12,
+    "noToolCorrect": 11,
+    "avgSearchTokens": 215,
+    "maxSearchTokens": 349,
+    "misses": [
+      {
+        "id": "r221-03",
+        "lang": "en",
+        "kind": "multi_sentence",
+        "query": "The sprint review is tomorrow. Show me all tasks that are still open.",
+        "rank": 2,
+        "predicted": [
+          "orchestrator_list_task_plans",
+          "task_list",
+          "task_add"
+        ],
+        "expected": [
+          "task_list"
+        ]
+      },
+      {
+        "id": "r221-05",
+        "lang": "en",
+        "kind": "context_command",
+        "query": "check node, git and docker versions on this machine",
+        "rank": null,
+        "predicted": [
+          "git_status",
+          "git_log",
+          "git_diff"
+        ],
+        "expected": [
+          "env_check"
+        ]
+      },
+      {
+        "id": "r221-06",
+        "lang": "en",
+        "kind": "chain_step",
+        "query": "the deployment failed, so list the recent commits on the current branch before we roll back",
+        "rank": 4,
+        "predicted": [
+          "pages_deployments",
+          "app_logs",
+          "deploy_status"
+        ],
+        "expected": [
+          "git_log"
+        ]
+      },
+      {
+        "id": "r221-08",
+        "lang": "en",
+        "kind": "chain_step",
+        "query": "index the security docs folder so I can search it before the audit",
+        "rank": null,
+        "predicted": [
+          "fs_grep",
+          "doc_to_markdown",
+          "audit_verify"
+        ],
+        "expected": [
+          "rag_index_workspace"
+        ]
+      },
+      {
+        "id": "r221-09",
+        "lang": "en",
+        "kind": "single_action",
+        "query": "ingest this incident summary text into the knowledge collection for later search",
+        "rank": 2,
+        "predicted": [
+          "rag_collections",
+          "rag_ingest_text",
+          "knowledge_vault_search"
+        ],
+        "expected": [
+          "rag_ingest_text"
+        ]
+      },
+      {
+        "id": "r221-12",
+        "lang": "pl",
+        "kind": "context_command",
+        "query": "sprawdź, co ostatnio zmieniłem w kodzie przed commitem",
+        "rank": null,
+        "predicted": [
+          "deploy_status",
+          "agent_state_sync_status",
+          "knowledge_vault_commit"
+        ],
+        "expected": [
+          "git_diff"
+        ]
+      },
+      {
+        "id": "r221-15",
+        "lang": "pl",
+        "kind": "single_action",
+        "query": "wyszukaj w projekcie wszystkie miejsca, gdzie pojawia się token API",
+        "rank": null,
+        "predicted": [
+          "token_create",
+          "token_revoke",
+          "token_list"
+        ],
+        "expected": [
+          "fs_grep"
+        ]
+      },
+      {
+        "id": "r221-17",
+        "lang": "pl",
+        "kind": "chain_step",
+        "query": "zaindeksuj katalog dokumentów bezpieczeństwa, żeby móc go przeszukać",
+        "rank": null,
+        "predicted": [
+          "fs_grep",
+          "doc_to_markdown",
+          "rag_ingest_text"
+        ],
+        "expected": [
+          "rag_index_workspace"
+        ]
+      },
+      {
+        "id": "r221-19",
+        "lang": "pl",
+        "kind": "chain_step",
+        "query": "po dodaniu artykułu do bazy wiedzy znajdź go według hasła",
+        "rank": null,
+        "predicted": [
+          "db_query",
+          "secret_set",
+          "secret_remove"
+        ],
+        "expected": [
+          "rag_search"
+        ]
+      },
+      {
+        "id": "r221-20",
+        "lang": "pl",
+        "kind": "context_command",
+        "query": "spotkanie z zespołem w Nowym Jorku; ktora godzina jest tam teraz?",
+        "rank": null,
+        "predicted": [
+          "agent_create",
+          "agent_handoff_capsule_create",
+          "swarm_create"
+        ],
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "r221-22",
+        "lang": "de",
+        "kind": "how_question",
+        "query": "wie lese ich eine Datei aus dem Arbeitsbereich, ohne sie zu ändern?",
+        "rank": 2,
+        "predicted": [
+          "fs_list",
+          "fs_read",
+          "archive_read"
+        ],
+        "expected": [
+          "fs_read"
+        ]
+      },
+      {
+        "id": "r221-27",
+        "lang": "de",
+        "kind": "single_action",
+        "query": "durchsuche den Arbeitsbereich nach hartcodierten Paswörtern",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "fs_grep"
+        ]
+      },
+      {
+        "id": "r221-28",
+        "lang": "de",
+        "kind": "chain_step",
+        "query": "indexiere den Sicherheitsordner für die spätere Suche",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "rag_index_workspace"
+        ]
+      },
+      {
+        "id": "r221-29",
+        "lang": "de",
+        "kind": "how_question",
+        "query": "wie kann ich einen Text in die Wissensdatenbank aufnehmen, damit ich ihn später finde?",
+        "rank": 3,
+        "predicted": [
+          "doc_to_markdown",
+          "rag_delete_document",
+          "rag_ingest_text"
+        ],
+        "expected": [
+          "rag_ingest_text"
+        ]
+      },
+      {
+        "id": "r221-32",
+        "lang": "es",
+        "kind": "chain_step",
+        "query": "después de editar el archivo, leelo de nuevo para confirmar el texto",
+        "rank": null,
+        "predicted": [
+          "doc_to_markdown",
+          "fs_edit",
+          "symbol_search"
+        ],
+        "expected": [
+          "fs_read"
+        ]
+      },
+      {
+        "id": "r221-35",
+        "lang": "es",
+        "kind": "context_command",
+        "query": "comprueba qué herramientas y versiones hay instaladas en este entorno",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "env_check"
+        ]
+      },
+      {
+        "id": "r221-36",
+        "lang": "es",
+        "kind": "how_question",
+        "query": "¿cómo veo los últimos commits en la rama actual?",
+        "rank": 3,
+        "predicted": [
+          "deploy_status",
+          "git_status",
+          "git_log"
+        ],
+        "expected": [
+          "git_log"
+        ]
+      },
+      {
+        "id": "r221-37",
+        "lang": "es",
+        "kind": "single_action",
+        "query": "busca en el proyecto cadenas que parezcan contraseñas",
+        "rank": null,
+        "predicted": [
+          "secret_set",
+          "secret_remove",
+          "secret_list"
+        ],
+        "expected": [
+          "fs_grep"
+        ]
+      },
+      {
+        "id": "r221-39",
+        "lang": "es",
+        "kind": "how_question",
+        "query": "¿cómo añado un texto a la base de conocimiento para encontrarlo luego?",
+        "rank": 2,
+        "predicted": [
+          "rag_delete_document",
+          "rag_ingest_text",
+          "rag_collections"
+        ],
+        "expected": [
+          "rag_ingest_text"
+        ]
+      },
+      {
+        "id": "r221-45",
+        "lang": "fr",
+        "kind": "how_question",
+        "query": "comment vérifier que node, git et docker sont installés sur cette machine ?",
+        "rank": null,
+        "predicted": [
+          "git_status",
+          "git_diff",
+          "git_log"
+        ],
+        "expected": [
+          "env_check"
+        ]
+      },
+      {
+        "id": "r221-46",
+        "lang": "fr",
+        "kind": "context_command",
+        "query": "après l'échec du déploiement, affiche l'historique des commits de la branche",
+        "rank": 4,
+        "predicted": [
+          "deploy_status",
+          "pages_deployments",
+          "deploy_plan"
+        ],
+        "expected": [
+          "git_log"
+        ]
+      },
+      {
+        "id": "r221-47",
+        "lang": "fr",
+        "kind": "single_action",
+        "query": "cherche dans le projet des chaînes qui ressemblent à des mots de passe",
+        "rank": null,
+        "predicted": [
+          "test_run",
+          "test_detect",
+          "test_failures"
+        ],
+        "expected": [
+          "fs_grep"
+        ]
+      },
+      {
+        "id": "r221-49",
+        "lang": "fr",
+        "kind": "how_question",
+        "query": "comment ajouter un texte à la base de connaissances pour le retrouver plus tard ?",
+        "rank": 4,
+        "predicted": [
+          "rag_collections",
+          "rag_index_workspace",
+          "rag_delete_document"
+        ],
+        "expected": [
+          "rag_ingest_text"
+        ]
+      },
+      {
+        "id": "r221-50",
+        "lang": "fr",
+        "kind": "context_command",
+        "query": "l'équipe est à Londres; quelle heure est-il la bas maitenant?",
+        "rank": null,
+        "predicted": [
+          "agent_bundle_list",
+          "agent_list",
+          "agent_playbook_list"
+        ],
+        "expected": [
+          "time_convert"
+        ]
+      },
+      {
+        "id": "r221-55",
+        "lang": "uk",
+        "kind": "how_question",
+        "query": "як перевірити, які інструменти та версії встановлені в цьому середовищі?",
+        "rank": null,
+        "predicted": [
+          "tool_describe",
+          "tool_dispatch",
+          "tool_search"
+        ],
+        "expected": [
+          "env_check"
+        ]
+      },
+      {
+        "id": "r221-56",
+        "lang": "uk",
+        "kind": "context_command",
+        "query": "після збою розгортання покажи останні коміти в поточній гілці",
+        "rank": null,
+        "predicted": [
+          "deploy_status",
+          "pages_deployments",
+          "app_logs"
+        ],
+        "expected": [
+          "git_log"
+        ]
+      },
+      {
+        "id": "r221-57",
+        "lang": "uk",
+        "kind": "single_action",
+        "query": "знайди в проєкті рядки, схожі на паролі",
+        "rank": null,
+        "predicted": [
+          "secret_set",
+          "secret_remove",
+          "secret_list"
+        ],
+        "expected": [
+          "fs_grep"
+        ]
+      },
+      {
+        "id": "r221-58",
+        "lang": "uk",
+        "kind": "chain_step",
+        "query": "проіндексуй папку безпеки, щоб потім її шукати",
+        "rank": null,
+        "predicted": [],
+        "expected": [
+          "rag_index_workspace"
+        ]
+      },
+      {
+        "id": "r221-59",
+        "lang": "uk",
+        "kind": "how_question",
+        "query": "як додати текст до бази знань, щоб знайти його пізніше?",
+        "rank": 3,
+        "predicted": [
+          "pages_deployments",
+          "rag_delete_document",
+          "rag_ingest_text"
+        ],
+        "expected": [
+          "rag_ingest_text"
+        ]
+      },
+      {
+        "id": "r221-66",
+        "lang": "de",
+        "kind": "out_of_catalog",
+        "query": "wie viele Liter Wasser passen in einen Swimmingpool?",
+        "rank": null,
+        "predicted": [
+          "graph_link",
+          "graph_neighbors",
+          "planning_notebook"
+        ],
+        "expected": [],
+        "note": "confident match returned for an out-of-scope request"
+      }
+    ],
+    "byKind": {
+      "single_action": {
+        "total": 19,
+        "top1": 0.6842,
+        "top3": 0.7368,
+        "mrr": 0.7105
+      },
+      "chain_step": {
+        "total": 11,
+        "top1": 0.3636,
+        "top3": 0.3636,
+        "mrr": 0.3864
+      },
+      "multi_sentence": {
+        "total": 7,
+        "top1": 0.8571,
+        "top3": 1,
+        "mrr": 0.9286
+      },
+      "context_command": {
+        "total": 10,
+        "top1": 0.3,
+        "top3": 0.3,
+        "mrr": 0.325
+      },
+      "how_question": {
+        "total": 13,
+        "top1": 0.3846,
+        "top3": 0.7692,
+        "mrr": 0.5577
+      },
+      "out_of_scope_consumer": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "out_of_catalog": {
+        "total": 6,
+        "top1": 0.8333,
+        "top3": 0.8333,
+        "mrr": 0.8333
+      }
+    },
+    "byLang": {
+      "en": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.75,
+        "mrr": 0.6875
+      },
+      "pl": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.5833,
+        "mrr": 0.5833
+      },
+      "de": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.75,
+        "mrr": 0.6528
+      },
+      "es": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.75,
+        "mrr": 0.6528
+      },
+      "fr": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.5833,
+        "mrr": 0.625
+      },
+      "uk": {
+        "total": 12,
+        "top1": 0.5833,
+        "top3": 0.6667,
+        "mrr": 0.6111
+      }
+    },
+    "byTag": {
+      "r221": {
+        "total": 72,
+        "top1": 0.5833,
+        "top3": 0.6806,
+        "mrr": 0.6354
+      },
+      "profile:developer": {
+        "total": 12,
+        "top1": 0.75,
+        "top3": 0.8333,
+        "mrr": 0.7917
+      },
+      "difficulty:easy": {
+        "total": 16,
+        "top1": 0.9375,
+        "top3": 0.9375,
+        "mrr": 0.9375
+      },
+      "type:single_action": {
+        "total": 19,
+        "top1": 0.6842,
+        "top3": 0.7368,
+        "mrr": 0.7105
+      },
+      "difficulty:medium": {
+        "total": 44,
+        "top1": 0.5227,
+        "top3": 0.6591,
+        "mrr": 0.589
+      },
+      "type:chain_step": {
+        "total": 11,
+        "top1": 0.3636,
+        "top3": 0.3636,
+        "mrr": 0.3864
+      },
+      "profile:team_lead": {
+        "total": 12,
+        "top1": 0.9167,
+        "top3": 1,
+        "mrr": 0.9583
+      },
+      "type:multi_sentence": {
+        "total": 7,
+        "top1": 0.8571,
+        "top3": 1,
+        "mrr": 0.9286
+      },
+      "profile:ops_oncall": {
+        "total": 12,
+        "top1": 0.25,
+        "top3": 0.3333,
+        "mrr": 0.3194
+      },
+      "type:context_command": {
+        "total": 10,
+        "top1": 0.3,
+        "top3": 0.3,
+        "mrr": 0.325
+      },
+      "difficulty:hard": {
+        "total": 12,
+        "top1": 0.3333,
+        "top3": 0.4167,
+        "mrr": 0.4028
+      },
+      "profile:security_reviewer": {
+        "total": 12,
+        "top1": 0.3333,
+        "top3": 0.3333,
+        "mrr": 0.3333
+      },
+      "type:how_question": {
+        "total": 13,
+        "top1": 0.3846,
+        "top3": 0.7692,
+        "mrr": 0.5577
+      },
+      "profile:data_analyst": {
+        "total": 6,
+        "top1": 0,
+        "top3": 0.6667,
+        "mrr": 0.3194
+      },
+      "profile:personal_assistant": {
+        "total": 6,
+        "top1": 0.6667,
+        "top3": 0.6667,
+        "mrr": 0.6667
+      },
+      "typo": {
+        "total": 9,
+        "top1": 0.4444,
+        "top3": 0.4444,
+        "mrr": 0.4444
+      },
+      "profile:consumer": {
+        "total": 12,
+        "top1": 0.9167,
+        "top3": 0.9167,
+        "mrr": 0.9167
+      },
+      "type:no_tool": {
+        "total": 12,
+        "top1": 0.9167,
+        "top3": 0.9167,
+        "mrr": 0.9167
+      },
+      "no_tool:consumer": {
+        "total": 6,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1
+      },
+      "no_tool:out_of_catalog": {
+        "total": 6,
+        "top1": 0.8333,
+        "top3": 0.8333,
+        "mrr": 0.8333
+      }
+    },
+    "tricky": []
+  },
+  "taskSummary": {
+    "total": 10,
+    "passed": 6,
+    "successRate": 0.6,
+    "stepsTotal": 53,
+    "stepsPassed": 47
+  },
+  "tasks": [
+    {
+      "id": "r221-t1",
+      "lang": "en",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Save a fix summary note, write a report, edit it, read it back and confirm the note.",
+      "steps": 5,
+      "verifySteps": 1,
+      "stepsPassed": 5,
+      "verifyPassed": 1,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_write",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_edit",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_read",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_get",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t2",
+      "lang": "pl",
+      "profile": "developer",
+      "difficulty": "easy",
+      "goal": "Write a config file, search it for a token name, read it and save a note.",
+      "steps": 4,
+      "verifySteps": 1,
+      "stepsPassed": 4,
+      "verifyPassed": 1,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "fs_write",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_grep",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_read",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t3",
+      "lang": "en",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "goal": "Add a release task, list tasks, create a goal and list goals.",
+      "steps": 4,
+      "verifySteps": 2,
+      "stepsPassed": 4,
+      "verifyPassed": 2,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "task_add",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "task_list",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "goal_create",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "goal_list",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t4",
+      "lang": "de",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "goal": "Check the environment overview, tool versions, the detected test runner and save a note.",
+      "steps": 4,
+      "verifySteps": 1,
+      "stepsPassed": 3,
+      "verifyPassed": 1,
+      "pass": false,
+      "problems": [
+        "env_check: missing field count"
+      ],
+      "rows": [
+        {
+          "tool": "env_overview",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "env_check",
+          "ok": false,
+          "issues": [
+            "missing field count"
+          ]
+        },
+        {
+          "tool": "test_detect",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t5",
+      "lang": "en",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "goal": "Index an audit note in a collection, search it, list collections and grep a findings file.",
+      "steps": 5,
+      "verifySteps": 1,
+      "stepsPassed": 3,
+      "verifyPassed": 1,
+      "pass": false,
+      "problems": [
+        "rag_search: missing field count",
+        "rag_collections: missing field count"
+      ],
+      "rows": [
+        {
+          "tool": "rag_ingest_text",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "rag_search",
+          "ok": false,
+          "issues": [
+            "missing field count"
+          ]
+        },
+        {
+          "tool": "rag_collections",
+          "ok": false,
+          "issues": [
+            "missing field count"
+          ]
+        },
+        {
+          "tool": "fs_write",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_grep",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t6",
+      "lang": "es",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "goal": "Ingest quarterly notes into a collection, search them, save a note and read it back.",
+      "steps": 4,
+      "verifySteps": 1,
+      "stepsPassed": 3,
+      "verifyPassed": 1,
+      "pass": false,
+      "problems": [
+        "rag_search: missing field count"
+      ],
+      "rows": [
+        {
+          "tool": "rag_ingest_text",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "rag_search",
+          "ok": false,
+          "issues": [
+            "missing field count"
+          ]
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_get",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t7",
+      "lang": "fr",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "goal": "Check the time in Tokyo, save a note and list notes by prefix.",
+      "steps": 3,
+      "verifySteps": 1,
+      "stepsPassed": 2,
+      "verifyPassed": 0,
+      "pass": false,
+      "problems": [
+        "memory_list: missing text: Tokyo time checked",
+        "verify memory_list: missing text: Tokyo time checked"
+      ],
+      "rows": [
+        {
+          "tool": "time_convert",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_list",
+          "ok": false,
+          "issues": [
+            "missing text: Tokyo time checked"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r221-t8",
+      "lang": "en",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "goal": "Find the task tool, describe it, look up the capability and save a note.",
+      "steps": 4,
+      "verifySteps": 1,
+      "stepsPassed": 4,
+      "verifyPassed": 1,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "tool_search",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "tool_describe",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "capability_lookup",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t9",
+      "lang": "uk",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Create a note, append a second line, read it and search memory for it.",
+      "steps": 4,
+      "verifySteps": 1,
+      "stepsPassed": 4,
+      "verifyPassed": 1,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_get",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_search",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    },
+    {
+      "id": "r221-t10",
+      "lang": "pl",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Write a plan, edit one step, read it, grep for the new text and save a note.",
+      "steps": 5,
+      "verifySteps": 1,
+      "stepsPassed": 5,
+      "verifyPassed": 1,
+      "pass": true,
+      "problems": [],
+      "rows": [
+        {
+          "tool": "fs_write",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_edit",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_read",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "fs_grep",
+          "ok": true,
+          "issues": []
+        },
+        {
+          "tool": "memory_set",
+          "ok": true,
+          "issues": []
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,29 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### New frozen blind set and first run (R221 / G7)
+
+Added a new frozen blind set written with a new role-card method:
+`console/scripts/agent-ux-r221-blind-queries.json` holds 72 search queries
+(60 task queries, 6 consumer no-tool requests and 6 out-of-catalog requests;
+12 per language in EN, PL, DE, ES, FR and UK; six user role profiles; easy,
+medium and hard difficulty; single action, how-question, context command,
+multi-sentence, chain-step and no-tool types; 9 typos or missing diacritics)
+and 10 multi-step task-chain scenarios. SHA-256
+`8574583a5c73380673f9db3ae9f5d12367da23ce4844c4c2c005eb5833d3be33` is in
+`console/scripts/agent-ux-r221-blind-queries.json.sha256`; the set was
+committed before the first run. `console/scripts/agent-ux-r221-blind.mts`
+reuses the existing control harness for search and the real-server JSON-RPC
+path for the task chains. First-run result (no tuning before it): top-1 0.583
+(42/72), top-3 0.681 (49/72), MRR 0.635, no-tool 11/12, 30 misses, task
+success 6/10 (0.600), 47/53 steps and verify checks. Four task failures are
+assertion-shape mismatches in the frozen scenarios (tool calls returned ok);
+the set was not edited after the first result. Report in
+`console/docs/research/round23-g7-blind-set.md`, proof in
+`console/docs/proof/r221-blind-set.md`. No existing set, threshold or ranking
+rule changed; version stays 0.1.72, 378 tools in 52 groups, 88 suites,
+7 profiles.
+
 ### Code Mode measurement on a frozen chain/fan-out set (R218 / G2)
 
 Added `console/scripts/code-mode-tasks.mts` (ten frozen chain, fan-out and
