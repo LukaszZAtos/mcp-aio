@@ -5,6 +5,37 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### CIMD cache headers and private_key_jwt (R166, L5)
+
+CIMD now follows HTTP cache headers and accepts `private_key_jwt` clients.
+`fetchCimdClientWithCacheHeaders` returns the `Cache-Control` and `Expires`
+headers next to the document; `findClient` computes the effective TTL as the
+minimum of `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` (still the hard maximum) and a
+valid `max-age` or future `Expires`. `no-store`, `no-cache`, a past `Expires`
+and a malformed `max-age` mean the document is used once and not cached;
+unknown directives are ignored and never remove the operator limit. The 5 KiB
+size limit, timeout, SSRF guard (HTTPS, pinned DNS, no redirects) and 100-entry
+LRU cap are unchanged. `validateCimdDocument` accepts
+`token_endpoint_auth_method: "private_key_jwt"` with `token_endpoint_auth_methods_supported`
+limited to `none`/`private_key_jwt`, an inline `jwks` (RSA/EC only, max 20
+keys, private fields stripped) or an HTTPS `jwks_uri` fetched through the same
+SSRF guard and byte/time limits. Such a CIMD client goes through normal
+consent and must authenticate `authorization_code` and `refresh_token` at
+`/token` with the existing RFC 7523 `client_assertion` verification (ES256 or
+RS256, `iss`/`sub` = `client_id`, `aud` = issuer, one-time `jti` replay
+store); a missing or bad assertion returns 401 `invalid_client`. `none` CIMD
+clients, DCR, DPoP, ID-JAG, tokens, the default
+`client_id_metadata_document_supported` and all `store/` files are unchanged.
+Tests in `console/tests/oauth-discovery.test.ts` cover `no-store`, `no-cache`,
+`max-age=60` expiry, `Expires` in the past and soon, bad/unknown headers, the
+policy TTL ceiling, private_key_jwt via inline JWKS and `jwks_uri` through
+`client_assertion`, missing/wrong-key assertions and JWKS SSRF/redirect/size
+rejections. Docs updated in `console/docs/operator-runbook.md` and
+`console/docs/hosts/README.md`; proof in
+`console/docs/proof/r166-cimd-cache-private-key-jwt.md`. No new suite (88),
+tool (378/52), dependency or version change. The optional localhost-only
+consent warning was not added.
+
 ### Whole-file store quarantine (R163, L2)
 
 All whole-file JSON stores now use the R155 quarantine path instead of silently

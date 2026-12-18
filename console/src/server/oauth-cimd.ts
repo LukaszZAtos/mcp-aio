@@ -19,8 +19,24 @@ export interface CimdClient {
   redirect_uris: string[]
   grant_types: ['authorization_code']
   response_types: ['code']
-  token_endpoint_auth_method: 'none'
+  token_endpoint_auth_method: 'none' | 'private_key_jwt'
   client_id_issued_at: number
+  jwks?: { keys: Record<string, unknown>[] }
+}
+
+export interface CimdCacheHeaders {
+  cacheControl: string | null
+  expires: string | null
+}
+
+export interface CimdFetchResult {
+  client: CimdClient
+  cacheControl: string | null
+  expires: string | null
+}
+
+interface ValidatedCimdClient extends CimdClient {
+  jwks_uri?: string
 }
 
 export class CimdError extends Error {
@@ -65,6 +81,39 @@ export function cimdCachePolicy(): { ttlMs: number; maxEntries: number } {
 
 const CIMD_DEFAULT_TIMEOUT_MS = 3_000
 const CIMD_DEFAULT_MAX_BYTES = 5 * 1024
+const CIMD_MAX_JWKS_KEYS = 20
+
+/**
+ * R166: effective CIMD cache TTL. The operator policy TTL is the hard maximum;
+ * Cache-Control `no-store`/`no-cache`, a malformed `max-age`, a past `Expires`
+ * or a short `max-age` can only shorten it. Unknown directives are ignored.
+ */
+export function cimdResponseCacheTtlMs(policyTtlMs: number, headers: CimdCacheHeaders, nowMs: number): number {
+  const cap = Number.isFinite(policyTtlMs) && policyTtlMs > 0 ? Math.floor(policyTtlMs) : 0
+  if (cap <= 0) return 0
+  let ttl = cap
+  const directives = (headers.cacheControl ?? '').toLowerCase().split(',').map((part) => part.trim()).filter(Boolean)
+  for (const directive of directives) {
+    const eq = directive.indexOf('=')
+    const name = (eq === -1 ? directive : directive.slice(0, eq)).trim()
+    const rawValue = (eq === -1 ? '' : directive.slice(eq + 1)).trim().replace(/^"|"$/g, '')
+    if (name === 'no-store' || name === 'no-cache') return 0
+    if (name === 'max-age') {
+      if (!/^\d+$/.test(rawValue)) return 0
+      const seconds = Number(rawValue)
+      if (!Number.isFinite(seconds)) return 0
+      ttl = Math.min(ttl, seconds * 1000)
+    }
+  }
+  if (headers.expires) {
+    const parsed = Date.parse(headers.expires)
+    if (Number.isFinite(parsed)) {
+      if (parsed <= nowMs) return 0
+      ttl = Math.min(ttl, parsed - nowMs)
+    }
+  }
+  return Math.max(0, Math.floor(ttl))
+}
 
 const blocked = new BlockList()
 for (const [network, prefix] of [
@@ -119,6 +168,18 @@ export class PublicFetchError extends Error {
     super(reason)
     this.name = 'PublicFetchError'
   }
+}
+
+interface JsonFetchResult {
+  body: string
+  cacheControl: string | null
+  expires: string | null
+}
+
+function headerText(value: string | string[] | undefined): string | null {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.join(', ')
+  return null
 }
 
 export interface PublicJsonFetchOptions {
@@ -224,7 +285,7 @@ async function resolvePublicTarget(raw: string, options: PublicJsonFetchOptions 
 function fetchJsonDocument(
   target: PublicTarget,
   options: { timeoutMs?: number; maxBytes?: number; userAgent?: string; label?: string } = {},
-): Promise<string> {
+): Promise<JsonFetchResult> {
   const timeoutMs = options.timeoutMs ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', CIMD_DEFAULT_TIMEOUT_MS)
   const maxBytes = options.maxBytes ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_MAX_BYTES', CIMD_DEFAULT_MAX_BYTES)
   const host = target.url.hostname.replace(/^\[|\]$/g, '')
@@ -296,7 +357,11 @@ function fetchJsonDocument(
         response.on('end', () => {
           if (settled) return
           settled = true
-          resolve(Buffer.concat(chunks).toString('utf8'))
+          resolve({
+            body: Buffer.concat(chunks).toString('utf8'),
+            cacheControl: headerText(response.headers['cache-control']),
+            expires: headerText(response.headers.expires),
+          })
         })
         response.on('error', () => fail('response error'))
       },
@@ -318,11 +383,12 @@ function fetchJsonDocument(
 /** Fetch one JSON document with the shared SSRF guard: no redirects, DNS pinning, byte/time limits. */
 export async function fetchPublicJson(raw: string, options: PublicJsonFetchOptions = {}): Promise<string> {
   const target = await resolvePublicTarget(raw, options)
-  return fetchJsonDocument(target, {
+  const result = await fetchJsonDocument(target, {
     timeoutMs: options.timeoutMs,
     maxBytes: options.maxBytes,
     userAgent: options.userAgent,
   })
+  return result.body
 }
 
 async function resolveCimdTarget(raw: string, options: { allowHttp?: boolean; allowPrivate?: boolean } = {}): Promise<PublicTarget> {
@@ -338,7 +404,7 @@ async function resolveCimdTarget(raw: string, options: { allowHttp?: boolean; al
   }
 }
 
-function fetchCimdDocument(target: PublicTarget, options: { timeoutMs?: number; maxBytes?: number } = {}): Promise<string> {
+function fetchCimdDocument(target: PublicTarget, options: { timeoutMs?: number; maxBytes?: number } = {}): Promise<JsonFetchResult> {
   return fetchJsonDocument(target, {
     timeoutMs: options.timeoutMs ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', CIMD_DEFAULT_TIMEOUT_MS),
     maxBytes: options.maxBytes ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_MAX_BYTES', CIMD_DEFAULT_MAX_BYTES),
@@ -346,6 +412,53 @@ function fetchCimdDocument(target: PublicTarget, options: { timeoutMs?: number; 
   }).catch((error) => {
     throw new CimdError('invalid_client', error instanceof PublicFetchError ? error.reason : 'fetch failed')
   })
+}
+
+function sanitizeCimdJwks(raw: unknown): { keys: Record<string, unknown>[] } | null {
+  const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null
+  const list = record && Array.isArray(record.keys) ? record.keys : null
+  if (!list || list.length === 0 || list.length > CIMD_MAX_JWKS_KEYS) return null
+  const keys: Record<string, unknown>[] = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const entry = item as Record<string, unknown>
+    if (entry.kty !== 'RSA' && entry.kty !== 'EC') continue
+    const copy: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(entry)) {
+      if (['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'].includes(key)) continue
+      copy[key] = value
+    }
+    keys.push(copy)
+  }
+  return keys.length > 0 ? { keys } : null
+}
+
+async function fetchCimdJwks(
+  raw: string,
+  options: { allowHttp?: boolean; allowPrivate?: boolean; timeoutMs?: number; maxBytes?: number } = {},
+): Promise<{ keys: Record<string, unknown>[] }> {
+  let body: string
+  try {
+    body = await fetchPublicJson(raw, {
+      allowHttp: options.allowHttp ?? cimdAllowHttp(),
+      allowPrivate: options.allowPrivate ?? cimdAllowPrivate(),
+      timeoutMs: options.timeoutMs ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS', CIMD_DEFAULT_TIMEOUT_MS),
+      maxBytes: options.maxBytes ?? envPositiveInt('AGENT_ENV_OAUTH_CIMD_MAX_BYTES', CIMD_DEFAULT_MAX_BYTES),
+      userAgent: 'mcp-aio-oauth-cimd-jwks/1',
+      allowQuery: true,
+    })
+  } catch (error) {
+    throw new CimdError('invalid_client', error instanceof PublicFetchError ? error.reason : 'fetch failed')
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    throw new CimdError('invalid_client', 'jwks is not JSON')
+  }
+  const jwks = sanitizeCimdJwks(parsed)
+  if (!jwks) throw new CimdError('invalid_client', 'jwks is invalid')
+  return jwks
 }
 
 function isLoopbackHttpHost(hostname: string): boolean {
@@ -369,7 +482,7 @@ function validCimdRedirectUri(raw: unknown): string | null {
   return null
 }
 
-export function validateCimdDocument(clientId: string, rawBody: string, now = Date.now()): CimdClient {
+export function validateCimdDocument(clientId: string, rawBody: string, now = Date.now()): ValidatedCimdClient {
   let parsed: unknown
   try {
     parsed = JSON.parse(rawBody)
@@ -405,20 +518,42 @@ export function validateCimdDocument(clientId: string, rawBody: string, now = Da
       throw new CimdError('invalid_client', 'metadata response_types is unsupported')
     }
   }
-  if (doc.token_endpoint_auth_method !== undefined && doc.token_endpoint_auth_method !== 'none') {
-    throw new CimdError('invalid_client', 'metadata token_endpoint_auth_method must be none')
+  const authMethod = doc.token_endpoint_auth_method === undefined ? 'none' : doc.token_endpoint_auth_method
+  if (authMethod !== 'none' && authMethod !== 'private_key_jwt') {
+    throw new CimdError('invalid_client', 'metadata token_endpoint_auth_method is unsupported')
   }
   if (doc.token_endpoint_auth_methods_supported !== undefined) {
     if (
       !Array.isArray(doc.token_endpoint_auth_methods_supported) ||
       doc.token_endpoint_auth_methods_supported.length === 0 ||
-      doc.token_endpoint_auth_methods_supported.some((value) => value !== 'none')
+      doc.token_endpoint_auth_methods_supported.some((value) => value !== 'none' && value !== 'private_key_jwt')
     ) {
-      throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported must be none')
+      throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is unsupported')
+    }
+    if (!doc.token_endpoint_auth_methods_supported.includes(authMethod)) {
+      throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is inconsistent')
     }
   }
   if (typeof doc.client_secret === 'string' && doc.client_secret.length > 0) {
     throw new CimdError('invalid_client', 'metadata must not contain a client_secret')
+  }
+  let jwks: { keys: Record<string, unknown>[] } | undefined
+  let jwksUri: string | undefined
+  if (authMethod === 'private_key_jwt') {
+    if (doc.jwks !== undefined) {
+      const normalized = sanitizeCimdJwks(doc.jwks)
+      if (!normalized) throw new CimdError('invalid_client', 'metadata jwks is invalid')
+      jwks = normalized
+    }
+    if (doc.jwks_uri !== undefined) {
+      if (typeof doc.jwks_uri !== 'string' || !doc.jwks_uri.trim() || doc.jwks_uri.trim().length > 2_048) {
+        throw new CimdError('invalid_client', 'metadata jwks_uri is invalid')
+      }
+      jwksUri = doc.jwks_uri.trim()
+    }
+    if (!jwks && !jwksUri) {
+      throw new CimdError('invalid_client', 'metadata private_key_jwt requires jwks or jwks_uri')
+    }
   }
   const issuedAt = typeof doc.client_id_issued_at === 'number' && Number.isFinite(doc.client_id_issued_at) && doc.client_id_issued_at > 0
     ? Math.floor(doc.client_id_issued_at)
@@ -429,16 +564,33 @@ export function validateCimdDocument(clientId: string, rawBody: string, now = Da
     redirect_uris: redirectUris,
     grant_types: ['authorization_code'],
     response_types: ['code'],
-    token_endpoint_auth_method: 'none',
+    token_endpoint_auth_method: authMethod,
     client_id_issued_at: issuedAt,
+    ...(jwks ? { jwks } : {}),
+    ...(jwksUri ? { jwks_uri: jwksUri } : {}),
   }
+}
+
+export async function fetchCimdClientWithCacheHeaders(
+  clientId: string,
+  options: { allowHttp?: boolean; allowPrivate?: boolean; timeoutMs?: number; maxBytes?: number; now?: number } = {},
+): Promise<CimdFetchResult> {
+  const target = await resolveCimdTarget(clientId, options)
+  const fetched = await fetchCimdDocument(target, options)
+  const validated = validateCimdDocument(clientId, fetched.body, options.now)
+  let jwks = validated.jwks
+  const jwksUri = validated.jwks_uri
+  if (validated.token_endpoint_auth_method === 'private_key_jwt' && !jwks && jwksUri) {
+    jwks = await fetchCimdJwks(jwksUri, options)
+  }
+  const { jwks_uri: _jwksUri, ...rest } = validated
+  const client: CimdClient = { ...rest, ...(jwks ? { jwks } : {}) }
+  return { client, cacheControl: fetched.cacheControl, expires: fetched.expires }
 }
 
 export async function fetchCimdClient(
   clientId: string,
   options: { allowHttp?: boolean; allowPrivate?: boolean; timeoutMs?: number; maxBytes?: number; now?: number } = {},
 ): Promise<CimdClient> {
-  const target = await resolveCimdTarget(clientId, options)
-  const body = await fetchCimdDocument(target, options)
-  return validateCimdDocument(clientId, body, options.now)
+  return (await fetchCimdClientWithCacheHeaders(clientId, options)).client
 }

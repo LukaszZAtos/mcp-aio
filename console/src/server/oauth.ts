@@ -5,7 +5,7 @@ import { ensureDir, readTextFile, writeFileAtomic } from '../../agent-env-mcp-se
 import { withLock } from '../../agent-env-mcp-server/src/lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from '../../agent-env-mcp-server/src/store/schema.js'
 import { MCP_SCOPES, type Scope } from '../../agent-env-mcp-server/src/store/tokens.js'
-import { cimdCachePolicy, cimdEnabled, envFlag, envPositiveInt, fetchCimdClient, looksLikeCimdClientId } from './oauth-cimd.js'
+import { cimdCachePolicy, cimdEnabled, cimdResponseCacheTtlMs, envFlag, envPositiveInt, fetchCimdClientWithCacheHeaders, looksLikeCimdClientId } from './oauth-cimd.js'
 import {
   DPOP_SIGNING_ALGORITHMS,
   DpopError,
@@ -1035,14 +1035,30 @@ export class OAuthService {
     }
     if (cached) this.cimdCache.delete(clientId)
     try {
-      const fetched = await fetchCimdClient(clientId, { now })
+      const fetched = await fetchCimdClientWithCacheHeaders(clientId, { now })
+      const cimd = fetched.client
       const client: OAuthClient = {
-        ...fetched,
+        client_id: cimd.client_id,
+        client_name: cimd.client_name,
+        redirect_uris: cimd.redirect_uris,
         grant_types: ['authorization_code'],
         response_types: ['code'],
-        token_endpoint_auth_method: 'none',
+        token_endpoint_auth_method: cimd.token_endpoint_auth_method,
+        client_id_issued_at: cimd.client_id_issued_at,
+        ...(cimd.token_endpoint_auth_method === 'private_key_jwt' && cimd.jwks ? { jwks: cimd.jwks } : {}),
       }
       const { ttlMs, maxEntries } = cimdCachePolicy()
+      // R166: HTTP cache headers only shorten the operator TTL; no-store/no-cache
+      // and a past Expires mean the document is used once and not cached.
+      const effectiveTtlMs = cimdResponseCacheTtlMs(
+        ttlMs,
+        { cacheControl: fetched.cacheControl, expires: fetched.expires },
+        now,
+      )
+      if (effectiveTtlMs <= 0) {
+        this.cimdCache.delete(clientId)
+        return client
+      }
       for (const [key, entry] of this.cimdCache) {
         if (entry.expiresAt <= now) this.cimdCache.delete(key)
       }
@@ -1051,7 +1067,7 @@ export class OAuthService {
         if (oldest === undefined) break
         this.cimdCache.delete(oldest)
       }
-      this.cimdCache.set(clientId, { client, expiresAt: now + ttlMs })
+      this.cimdCache.set(clientId, { client, expiresAt: now + effectiveTtlMs })
       return client
     } catch {
       return null
@@ -1595,7 +1611,14 @@ ${adminWarning}
       }
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
-    if (client.token_endpoint_auth_method !== 'none') {
+    if (client.token_endpoint_auth_method === 'private_key_jwt') {
+      const issuer = stripTrailingSlash(input.baseUrl ?? '')
+      if (!issuer) return invalid('invalid_request', 'The token request is invalid.')
+      const auth = await this.authenticateClientCredentials(input, issuer)
+      if (!auth.ok || auth.client.client_id !== clientId) {
+        return invalid('invalid_client', 'The client authentication failed.', 401)
+      }
+    } else if (client.token_endpoint_auth_method !== 'none') {
       return invalid('invalid_grant', 'The authorization code is invalid, expired or already used.')
     }
     const dpopCheck = await this.checkTokenDpop(input)
@@ -1966,7 +1989,7 @@ ${adminWarning}
   }
 
   private async exchangeRefreshToken(
-    input: { body: Record<string, unknown>; baseUrl?: string; dpopHeader?: string | null },
+    input: { body: Record<string, unknown>; baseUrl?: string; authorizationHeader?: string | null; dpopHeader?: string | null },
     invalid: (error: string, description: string, status?: number) => OAuthResult,
     noStore: Record<string, string>,
   ): Promise<OAuthResult> {
@@ -1978,6 +2001,14 @@ ${adminWarning}
     const client = await this.findClient(clientId)
     if (!client) {
       return invalid('invalid_grant', 'The refresh token is invalid, expired or revoked.')
+    }
+    if (client.token_endpoint_auth_method === 'private_key_jwt') {
+      const issuer = stripTrailingSlash(input.baseUrl ?? '')
+      if (!issuer) return invalid('invalid_request', 'The token request is invalid.')
+      const auth = await this.authenticateClientCredentials({ body: input.body, authorizationHeader: input.authorizationHeader }, issuer)
+      if (!auth.ok || auth.client.client_id !== clientId) {
+        return invalid('invalid_client', 'The client authentication failed.', 401)
+      }
     }
     const resourceRaw = typeof input.body.resource === 'string' && input.body.resource.trim() !== ''
       ? input.body.resource.trim()

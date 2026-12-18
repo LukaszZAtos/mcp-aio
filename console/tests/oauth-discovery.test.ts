@@ -1331,15 +1331,18 @@ async function runCimdSuite(): Promise<void> {
     'AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES',
   ]
   const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
-  const jsonRoute = (body: unknown, contentType = 'application/json'): MetadataRoute => (_req, res) => {
+  const jsonRoute = (body: unknown, contentType = 'application/json', headers: Record<string, string> = {}): MetadataRoute => (_req, res) => {
     res.statusCode = 200
     res.setHeader('Content-Type', contentType)
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     res.end(typeof body === 'string' ? body : JSON.stringify(body))
   }
   try {
     for (const key of envKeys) delete process.env[key]
     const redirect = 'https://cimd.example/callback'
     const validUrl = `${metadata.base}/valid.json`
+    const cimdEc = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const cimdJwk = { ...(cimdEc.publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'cimd-ec-1', use: 'sig', alg: 'ES256' }
     metadata.routes.set('/valid.json', jsonRoute(cimdDocument(validUrl)))
     metadata.routes.set('/mismatch.json', jsonRoute(cimdDocument(`${metadata.base}/different.json`)))
     metadata.routes.set('/missing.json', jsonRoute({ client_id: `${metadata.base}/missing.json`, redirect_uris: [redirect] }))
@@ -1367,6 +1370,35 @@ async function runCimdSuite(): Promise<void> {
     })
     metadata.routes.set('/a.json', jsonRoute(cimdDocument(`${metadata.base}/a.json`)))
     metadata.routes.set('/b.json', jsonRoute(cimdDocument(`${metadata.base}/b.json`)))
+    // R166: HTTP cache headers on CIMD responses.
+    metadata.routes.set('/no-store.json', jsonRoute(cimdDocument(`${metadata.base}/no-store.json`), 'application/json', { 'Cache-Control': 'no-store' }))
+    metadata.routes.set('/no-cache.json', jsonRoute(cimdDocument(`${metadata.base}/no-cache.json`), 'application/json', { 'Cache-Control': 'no-cache' }))
+    metadata.routes.set('/max-age-60.json', jsonRoute(cimdDocument(`${metadata.base}/max-age-60.json`), 'application/json', { 'Cache-Control': 'max-age=60' }))
+    metadata.routes.set('/max-age-long.json', jsonRoute(cimdDocument(`${metadata.base}/max-age-long.json`), 'application/json', { 'Cache-Control': 'public, max-age=3600' }))
+    metadata.routes.set('/expires-past.json', jsonRoute(cimdDocument(`${metadata.base}/expires-past.json`), 'application/json', { Expires: 'Thu, 01 Jan 1970 00:00:00 GMT' }))
+    metadata.routes.set('/expires-soon.json', jsonRoute(cimdDocument(`${metadata.base}/expires-soon.json`), 'application/json', { Expires: new Date(1_700_000_000_000 + 30_000).toUTCString() }))
+    metadata.routes.set('/bad-cache.json', jsonRoute(cimdDocument(`${metadata.base}/bad-cache.json`), 'application/json', { 'Cache-Control': 'max-age=oops', Expires: 'not-a-date' }))
+    metadata.routes.set('/unknown-cache.json', jsonRoute(cimdDocument(`${metadata.base}/unknown-cache.json`), 'application/json', { 'Cache-Control': 'stale-while-revalidate=60' }))
+    // R166: CIMD documents with private_key_jwt (inline jwks and jwks_uri).
+    metadata.routes.set('/jwks.json', jsonRoute({ keys: [cimdJwk] }))
+    metadata.routes.set('/jwks-large.json', jsonRoute({ keys: [cimdJwk], padding: 'x'.repeat(6_000) }))
+    metadata.routes.set('/jwks-html.json', jsonRoute('<html>not json</html>', 'text/html'))
+    metadata.routes.set('/jwks-redirect.json', (_req, res) => {
+      res.statusCode = 302
+      res.setHeader('Location', `${metadata.base}/jwks.json`)
+      res.end()
+    })
+    const pkjwtDoc = (path: string, overrides: Record<string, unknown> = {}) =>
+      cimdDocument(`${metadata.base}${path}`, { token_endpoint_auth_method: 'private_key_jwt', ...overrides })
+    metadata.routes.set('/pkjwt-inline.json', jsonRoute(pkjwtDoc('/pkjwt-inline.json', { jwks: { keys: [cimdJwk] } })))
+    metadata.routes.set('/pkjwt-uri.json', jsonRoute(pkjwtDoc('/pkjwt-uri.json', { jwks_uri: `${metadata.base}/jwks.json` })))
+    metadata.routes.set('/pkjwt-no-jwks.json', jsonRoute(pkjwtDoc('/pkjwt-no-jwks.json')))
+    metadata.routes.set('/pkjwt-ssrf.json', jsonRoute(pkjwtDoc('/pkjwt-ssrf.json', { jwks_uri: 'http://169.254.169.254/latest/meta-data/jwks.json' })))
+    metadata.routes.set('/pkjwt-redirect.json', jsonRoute(pkjwtDoc('/pkjwt-redirect.json', { jwks_uri: `${metadata.base}/jwks-redirect.json` })))
+    metadata.routes.set('/pkjwt-large.json', jsonRoute(pkjwtDoc('/pkjwt-large.json', { jwks_uri: `${metadata.base}/jwks-large.json` })))
+    metadata.routes.set('/pkjwt-html.json', jsonRoute(pkjwtDoc('/pkjwt-html.json', { jwks_uri: `${metadata.base}/jwks-html.json` })))
+    metadata.routes.set('/pkjwt-bad-jwks.json', jsonRoute(pkjwtDoc('/pkjwt-bad-jwks.json', { jwks: { keys: [{ kty: 'oct', k: 'secret' }] } })))
+    metadata.routes.set('/pkjwt-secret-jwk.json', jsonRoute(pkjwtDoc('/pkjwt-secret-jwk.json', { jwks: { keys: [{ ...cimdJwk, d: 'private-material' }] } })))
 
     // HTTPS-only by default; plain http needs the test switch.
     await assert.rejects(fetchCimdClient(validUrl), (error: any) => error?.code === 'invalid_client')
@@ -1383,6 +1415,22 @@ async function runCimdSuite(): Promise<void> {
     assert.equal(valid.client_name, 'CIMD Test Client')
     assert.deepEqual(valid.redirect_uris, [redirect])
     assert.equal(valid.token_endpoint_auth_method, 'none')
+    assert.equal(valid.jwks, undefined)
+    const inlineJwks = await fetchCimdClient(`${metadata.base}/pkjwt-inline.json`)
+    assert.equal(inlineJwks.token_endpoint_auth_method, 'private_key_jwt')
+    assert.deepEqual(inlineJwks.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    const uriJwks = await fetchCimdClient(`${metadata.base}/pkjwt-uri.json`)
+    assert.equal(uriJwks.token_endpoint_auth_method, 'private_key_jwt')
+    assert.deepEqual(uriJwks.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    assert.equal(uriJwks.jwks?.keys.some((key) => 'd' in key), false, 'private JWK fields must be stripped')
+    assert.equal((await fetchCimdClient(`${metadata.base}/pkjwt-secret-jwk.json`)).jwks?.keys.some((key) => 'd' in key), false)
+    for (const badPkjwt of ['/pkjwt-no-jwks.json', '/pkjwt-bad-jwks.json', '/pkjwt-ssrf.json', '/pkjwt-redirect.json', '/pkjwt-large.json', '/pkjwt-html.json']) {
+      await assert.rejects(
+        fetchCimdClient(`${metadata.base}${badPkjwt}`),
+        (error: any) => error?.code === 'invalid_client',
+        `CIMD private_key_jwt must reject ${badPkjwt}`,
+      )
+    }
 
     for (const bad of ['/mismatch.json', '/missing.json', '/unsafe-redirect.json', '/bad-grant.json', '/bad-response.json', '/bad-auth.json', '/secret.json', '/large.json', '/html.json', '/redirect.json']) {
       await assert.rejects(fetchCimdClient(`${metadata.base}${bad}`), (error: any) => error?.code === 'invalid_client', `CIMD must reject ${bad}`)
@@ -1433,6 +1481,136 @@ async function runCimdSuite(): Promise<void> {
     clock += 1001
     assert.equal((await authorizeService(validUrl, 'cache-3')).status, 200)
     assert.equal(metadata.hits.get('/valid.json'), validHits + 2, 'an expired cache entry must be refreshed')
+
+    // R166: HTTP cache headers shorten the operator TTL and no-store/no-cache are never cached.
+    const hitsOf = (path: string) => metadata.hits.get(path) ?? 0
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS = '300000'
+    for (const path of ['/no-store.json', '/no-cache.json', '/bad-cache.json', '/expires-past.json']) {
+      const before = hitsOf(path)
+      const tag = path.replace(/[^a-z0-9]/gi, '')
+      assert.equal((await authorizeService(`${metadata.base}${path}`, `hdr-${tag}-1`)).status, 200)
+      assert.equal((await authorizeService(`${metadata.base}${path}`, `hdr-${tag}-2`)).status, 200)
+      assert.equal(hitsOf(path), before + 2, `${path} must not be cached`)
+    }
+    const expiresBefore = hitsOf('/expires-soon.json')
+    assert.equal((await authorizeService(`${metadata.base}/expires-soon.json`, 'exp-soon-1')).status, 200)
+    assert.equal((await authorizeService(`${metadata.base}/expires-soon.json`, 'exp-soon-2')).status, 200)
+    assert.equal(hitsOf('/expires-soon.json'), expiresBefore + 1, 'Expires in the future is cached within the policy TTL')
+    clock += 29_100
+    assert.equal((await authorizeService(`${metadata.base}/expires-soon.json`, 'exp-soon-3')).status, 200)
+    assert.equal(hitsOf('/expires-soon.json'), expiresBefore + 2, 'an Expires header shorter than the policy expires the entry')
+    const maxAgeBefore = hitsOf('/max-age-60.json')
+    assert.equal((await authorizeService(`${metadata.base}/max-age-60.json`, 'ma-1')).status, 200)
+    assert.equal((await authorizeService(`${metadata.base}/max-age-60.json`, 'ma-2')).status, 200)
+    assert.equal(hitsOf('/max-age-60.json'), maxAgeBefore + 1, 'max-age=60 is cached on a second request')
+    clock += 59_000
+    assert.equal((await authorizeService(`${metadata.base}/max-age-60.json`, 'ma-3')).status, 200)
+    assert.equal(hitsOf('/max-age-60.json'), maxAgeBefore + 1, 'max-age=60 is still cached before 60 s')
+    clock += 1_001
+    assert.equal((await authorizeService(`${metadata.base}/max-age-60.json`, 'ma-4')).status, 200)
+    assert.equal(hitsOf('/max-age-60.json'), maxAgeBefore + 2, 'max-age=60 expires after 60 s')
+    // The operator policy TTL stays the hard maximum even with a longer max-age or unknown directives.
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS = '1000'
+    for (const path of ['/max-age-long.json', '/unknown-cache.json']) {
+      const before = hitsOf(path)
+      const tag = path.replace(/[^a-z0-9]/gi, '')
+      assert.equal((await authorizeService(`${metadata.base}${path}`, `pol-${tag}-1`)).status, 200)
+      assert.equal((await authorizeService(`${metadata.base}${path}`, `pol-${tag}-2`)).status, 200)
+      assert.equal(hitsOf(path), before + 1, `${path} should use the cached entry within the policy TTL`)
+      clock += 1_001
+      assert.equal((await authorizeService(`${metadata.base}${path}`, `pol-${tag}-3`)).status, 200)
+      assert.equal(hitsOf(path), before + 2, `${path} must expire at the policy TTL`)
+    }
+    process.env.AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS = '300000'
+
+    // R166: a CIMD client with private_key_jwt authenticates authorization_code via client_assertion.
+    const pkjwtUrl = `${metadata.base}/pkjwt-uri.json`
+    const pkceJwt = makePkce()
+    const jwtBegin = await service.beginAuthorization({
+      query: {
+        response_type: 'code',
+        client_id: pkjwtUrl,
+        redirect_uri: redirect,
+        scope: 'mcp:call',
+        state: 'cimd-pkjwt-1',
+        code_challenge: pkceJwt.challenge,
+        code_challenge_method: 'S256',
+      },
+      baseUrl: 'https://mcp.example',
+      clientKey: '127.0.0.1',
+      session: null,
+    })
+    assert.equal(jwtBegin.status, 200, `private_key_jwt CIMD authorize failed: ${JSON.stringify(jwtBegin.json)}`)
+    const jwtApproved = await service.login({
+      body: { request_id: extractRequestId(jwtBegin.html ?? ''), passcode: 'op-pass', decision: 'approve' },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(jwtApproved.status, 302, 'private_key_jwt CIMD approval must redirect with a code')
+    const jwtCode = new URL(String(jwtApproved.location)).searchParams.get('code')
+    assert.ok(jwtCode, 'private_key_jwt CIMD approval must issue a code')
+    const assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+    const nowSec = Math.floor(clock / 1000)
+    const assertion = signJwt('ES256', cimdEc.privateKey, { kid: 'cimd-ec-1' }, {
+      iss: pkjwtUrl,
+      sub: pkjwtUrl,
+      aud: 'https://mcp.example',
+      jti: `cimd-jti-${randomBytes(6).toString('hex')}`,
+      iat: nowSec,
+      exp: nowSec + 300,
+    })
+    const jwtExchange = await service.exchangeToken({
+      body: {
+        grant_type: 'authorization_code',
+        code: jwtCode!,
+        redirect_uri: redirect,
+        client_id: pkjwtUrl,
+        code_verifier: pkceJwt.verifier,
+        client_assertion_type: assertionType,
+        client_assertion: assertion,
+      },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(jwtExchange.status, 200, `private_key_jwt CIMD token exchange failed: ${JSON.stringify(jwtExchange.json)}`)
+    assert.equal((jwtExchange.json as { token_type?: string }).token_type, 'Bearer')
+    const missingAssertion = await service.exchangeToken({
+      body: {
+        grant_type: 'authorization_code',
+        code: 'code_missing_assertion',
+        redirect_uri: redirect,
+        client_id: pkjwtUrl,
+        code_verifier: pkceJwt.verifier,
+      },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(missingAssertion.status, 401)
+    assert.equal((missingAssertion.json as { error?: string }).error, 'invalid_client')
+    const otherEc = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const wrongKey = signJwt('ES256', otherEc.privateKey, { kid: 'cimd-ec-1' }, {
+      iss: pkjwtUrl,
+      sub: pkjwtUrl,
+      aud: 'https://mcp.example',
+      jti: `cimd-jti-${randomBytes(6).toString('hex')}`,
+      iat: nowSec,
+      exp: nowSec + 300,
+    })
+    const wrongKeyRes = await service.exchangeToken({
+      body: {
+        grant_type: 'authorization_code',
+        code: 'code_wrong_key',
+        redirect_uri: redirect,
+        client_id: pkjwtUrl,
+        code_verifier: pkceJwt.verifier,
+        client_assertion_type: assertionType,
+        client_assertion: wrongKey,
+      },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(wrongKeyRes.status, 401)
+    assert.equal((wrongKeyRes.json as { error?: string }).error, 'invalid_client')
 
     process.env.AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES = '1'
     clock += 1_000

@@ -166,7 +166,11 @@ Clients that support OAuth discovery connect without pasting a token:
    (HTTPS only, no redirects, private/metadata addresses blocked, timeout and
    5 KiB limit), validates `client_id`, `client_name`, `redirect_uris` (HTTPS
    or HTTP loopback), `grant_types`/`response_types` and
-   `token_endpoint_auth_method: none`, and caches it (5 min TTL, 100 entries).
+   `token_endpoint_auth_method` (`none` or `private_key_jwt` with `jwks` or
+   an HTTPS `jwks_uri` fetched with the same SSRF/size/timeout guards; such a
+   client authenticates `authorization_code` and `refresh_token` with
+   `client_assertion`), and caches it (5 min policy TTL maximum, 100 entries,
+   shortened or skipped by `Cache-Control`/`Expires`).
    With **DCR** it registers itself at `POST /oauth/register` (RFC 7591 public
    client, no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and
    are matched exactly; optional `application_type` is validated as `native`
@@ -248,8 +252,8 @@ Clients that support OAuth discovery connect without pasting a token:
    | `AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP` | `0` | Test only: allow a CIMD fetch over `http://` instead of HTTPS. |
    | `AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE` | `0` | Test only: allow loopback and private-network addresses; cloud metadata and redirects stay blocked. |
    | `AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS` | `3000` | Timeout of one metadata fetch in ms. |
-   | `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | `5120` | Maximum metadata document size in bytes. |
-   | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | In-memory CIMD cache TTL in ms. |
+   | `AGENT_ENV_OAUTH_CIMD_MAX_BYTES` | `5120` | Maximum metadata document and fetched `jwks_uri` size in bytes. |
+   | `AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS` | `300000` | Maximum in-memory CIMD cache TTL in ms; `Cache-Control`/`Expires` can only shorten it. |
    | `AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES` | `100` | Maximum CIMD clients kept in the cache (LRU). |
    | `AGENT_ENV_OAUTH_IDJAG_ENABLED` | `0` | Enable ID-JAG token exchange at `/token`; `0` keeps only `authorization_code` and removes the ID-JAG metadata. |
    | `AGENT_ENV_OAUTH_IDJAG_ISSUERS` | empty | Comma/space list of trusted ID-JAG issuers (exact `iss` match). |
