@@ -464,12 +464,25 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   const concepts = extractConcepts(trimmed)
   // Explicit identifiers must preserve single letters and version digits.
   const identifier = (value: string) => normalizePolish(value).split(/[\s/_-]+/).filter(Boolean).join(' ')
+    .replace(/\bv (\d+)\b/g, 'v$1')
   const phrase = identifier(trimmed)
   if (!phrase) return []
-  const versions = [...phrase.matchAll(/(?:^| )v ?(\d+)(?= |$)/g)]
-
+  const versions = [...phrase.matchAll(/ v(\d+)(?= |$)/g)]
+  const padded = ' ' + phrase + ' '
+  const withoutVersionPrefixes = padded.replace(/ v(\d+)(?= )/g, '-v$1')
+  let namedVersion = false
 
   for (const skill of skills) {
+    const slug = identifier(skill.slug)
+    const version = /^(.+) v(\d+)$/.exec(slug)
+    const base = version?.[1] ?? slug
+    const requested = versions.filter(m => (' ' + phrase.slice(0, m.index)).endsWith(' ' + base))
+    if (requested.length) {
+      namedVersion = true
+      if (version && !requested.some(m => m[1] === version[2])) continue
+      // "api v2" names one skill. "api and api v2" still names two.
+      if (!version && !withoutVersionPrefixes.includes(' ' + slug + ' ')) continue
+    }
     const docText = buildSkillDocumentText(skill)
     const title = skill.slug + ' ' + skill.name
     const metadata = title + ' ' + skill.description
@@ -479,15 +492,8 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     const wordHits = terms.filter(t => words.has(t)).length
     const nameConcepts = extractConcepts(title).filter(c => concepts.includes(c))
     const metaConcepts = extractConcepts(metadata).filter(c => concepts.includes(c))
-    const slug = identifier(skill.slug)
-    // A named version must not silently fall back to another available version.
-    const version = /^(.+) v ?(\d+)$/.exec(slug)
-    if (version) {
-      const requested = versions.filter(m => (' ' + phrase.slice(0, m.index)).endsWith(' ' + version[1]))
-      if (requested.length && !requested.some(m => m[1] === version[2])) continue
-    }
     const explicit = slug.length > 0 && (phrase === slug ||
-      (slug.length >= 2 && !ignored.has(slug) && (' ' + phrase + ' ').includes(' ' + slug + ' ')))
+      (slug.length >= 2 && !ignored.has(slug) && padded.includes(' ' + slug + ' ')))
     // A random projection collision alone is never evidence of relevance.
     if (!explicit && !nameHits && !nameConcepts.length && !metaConcepts.length && !wordHits) continue
     const cosine = Math.max(0, cosineSimilarity(qVec, buildLocalSemanticVector(docText)))
@@ -507,6 +513,8 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     })
   }
 
+  // Avoid routing a missing version to a semantically related skill.
+  if (namedVersion && !scored.some(match => match.similarity === 1)) return []
   return scored.sort((a, b) => b.similarity - a.similarity).slice(0, Math.max(1, Math.min(limit, 30)))
   // i18n-data-end
 }

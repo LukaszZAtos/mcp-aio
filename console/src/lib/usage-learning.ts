@@ -361,8 +361,15 @@ export function summarizeLiveUsage(report: UsageLearningApiReport): UsageLearnin
     .slice(0, TOP_TOOLS_LIMIT)
   const neverUsedTools = Array.isArray(report.neverUsedTools) ? report.neverUsedTools : []
   const zeroHitQueries = Array.isArray(report.zeroHitQueries) ? report.zeroHitQueries : []
-  const missedTop1Queries = Math.max(0, report.totals.queries - report.totals.top1)
-  const searchRow = report.usage.find((row) => row.tool === 'tool_search')
+  // A nonempty search can still be awaiting a choice or expire without one.
+  // Empty results eventually overlap with "none", so count their lower bound only once.
+  const { queries, top1, top3, later, none, zeroResultQueries } = report.totals
+  const misses = nonNegativeNumber(top3) + nonNegativeNumber(later) +
+    Math.max(nonNegativeNumber(none), nonNegativeNumber(zeroResultQueries))
+  const missedTop1Queries = Math.min(Math.max(0, queries - top1), misses)
+  // The API truncates the call and token rankings independently.
+  const searchRow = report.usage.find((row) => row.tool === 'tool_search') ??
+    report.topTokenTools?.find((row) => row.tool === 'tool_search')
   const avgSearchTokens = Math.max(0, searchRow?.avgResultTokens ?? 0)
   const wastedTokensEstimate = Math.round(missedTop1Queries * avgSearchTokens)
   return {

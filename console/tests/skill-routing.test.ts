@@ -26,6 +26,16 @@ assert.equal(recommendSkill(versions, 'Use api-v-2')?.skill.slug, 'api-v-2')
 assert.equal(recommendSkill(versions, 'Use api-v-1')?.skill.slug, 'api-v-1')
 assert.equal(recommendSkill(versions, 'Use api-v-3'), null)
 assert.equal(recommendSkill([make('api-v2')], 'Use api-v1'), null)
+// A versioned mention is one choice even when the base skill is installed.
+const apiFamily = [make('api'), ...versions, make('api-client')]
+for (const query of ['Użyj api-v-2', 'Use api v2', 'API_V_2']) {
+  assert.equal(recommendSkill(apiFamily, query)?.skill.slug, 'api-v-2')
+}
+assert.equal(recommendSkill([make('api-v2')], 'Użyj api-v-2')?.similarity, 1)
+assert.equal(recommendSkill(apiFamily, 'Użyj api-v-3'), null)
+assert.equal(recommendSkill(apiFamily, 'Compare api and api-v-2'), null)
+assert.equal(recommendSkill(apiFamily, 'Porównaj api-v-2 i api'), null)
+assert.equal(recommendSkill(apiFamily, 'Use api')?.skill.slug, 'api')
 const approval = [{ slug: skills[0].slug, promotedAt: '2026-01-03T00:00:00Z' }]
 assert.equal(approvedVersion(skills[0], []), null)
 assert.equal(approvedVersion(skills[0], approval), 'v1')

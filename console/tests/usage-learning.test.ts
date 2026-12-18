@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { summarizeLiveUsage } from '../src/lib/usage-learning.js'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { UsageLearningStore, type UsageLearningSettings } from '../agent-env-mcp-server/src/store/usage-learning.js'
@@ -138,6 +139,36 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
     .map((line) => line.slice(5).trim())
     .filter(Boolean)
   return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+async function testLiveSearchMetrics(): Promise<void> {
+  const dir = await tempDir('live-search')
+  const store = new UsageLearningStore(join(dir, 'usage-learning.json'), baseSettings())
+  await store.init()
+  try {
+    const summary = () => {
+      const report = store.report({ limit: 1 })
+      return summarizeLiveUsage({ ...report, queryClasses: [], recentQueries: [] })
+    }
+    const search = { query: 'find notes', classKey: 'memory', matches: ['memory_get', 'memory_list'] }
+    store.recordSearch(search)
+    store.recordToolCall({ tool: 'tool_search', resultTokens: 120 })
+    assert.equal(summary().totalQueries, 1)
+    assert.equal(summary().missedTop1Queries, 0, 'a pending choice is not a miss')
+    store.recordToolCall({ tool: 'memory_list', resultTokens: 10 })
+    store.recordToolCall({ tool: 'memory_list', resultTokens: 10 })
+    assert.equal(summary().topTools[0]?.tool, 'memory_list')
+    assert.equal(summary().wastedTokensEstimate, 120, 'use token ranking when call ranking omits search')
+    store.recordSearch({ ...search, matches: [] })
+    assert.equal(summary().missedTop1Queries, 2, 'empty results cannot lead to a first-choice hit')
+    store.recordSearch(search)
+    assert.equal(summary().missedTop1Queries, 2, 'resolved empty results must not count twice')
+    store.recordToolCall({ tool: 'memory_get', resultTokens: 10 })
+    assert.equal(summary().missedTop1Queries, 2)
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
 }
 
 async function testStore(): Promise<void> {
@@ -1139,6 +1170,7 @@ async function testCallerScope(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  await testLiveSearchMetrics()
   await testStore()
   await testFailureLearning()
   await testNextStepHints()
