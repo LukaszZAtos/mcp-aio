@@ -227,7 +227,13 @@ const pollParamsSchema = z.object({
   since: z.string().max(80).optional(),
 })
 
-const subscribeParamsSchema = z.object({
+const draftDeliverySchema = z.object({
+  mode: z.literal('webhook'),
+  url: z.string().min(1).max(2048),
+  secret: z.string().min(1).max(256),
+})
+
+const legacySubscribeParamsSchema = z.object({
   name: z.string().min(1).max(120),
   url: z.string().min(1).max(2048),
   arguments: z.record(z.string(), z.unknown()).optional(),
@@ -235,9 +241,31 @@ const subscribeParamsSchema = z.object({
   verify: z.boolean().optional(),
 })
 
-const unsubscribeParamsSchema = z.object({
-  id: z.string().min(1).max(120),
+const draftSubscribeParamsSchema = z.object({
+  name: z.string().min(1).max(120),
+  arguments: z.record(z.string(), z.unknown()).optional(),
+  cursor: z.string().max(500).nullable().optional(),
+  ttlMs: z.number().int().min(100).max(7 * 24 * 3600_000).optional(),
+  delivery: draftDeliverySchema,
 })
+
+const subscribeParamsSchema = z.union([draftSubscribeParamsSchema, legacySubscribeParamsSchema])
+
+const draftUnsubscribeDeliverySchema = z.object({
+  mode: z.literal('webhook'),
+  url: z.string().min(1).max(2048),
+})
+
+const unsubscribeParamsSchema = z.union([
+  z.object({
+    name: z.string().min(1).max(120),
+    arguments: z.record(z.string(), z.unknown()).optional(),
+    delivery: draftUnsubscribeDeliverySchema,
+  }),
+  z.object({
+    id: z.string().min(1).max(120),
+  }),
+])
 
 const subscriptionsParamsSchema = z.object({})
 
@@ -480,6 +508,18 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
             hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
           })
         }
+        if ('delivery' in params) {
+          const result = await webhookReply(() => deps.webhooks!.subscribeDraft({
+            access: deps.access(),
+            name: params.name as EventName,
+            url: params.delivery.url,
+            secret: params.delivery.secret,
+            ...(params.arguments ? { arguments: params.arguments } : {}),
+            ...(params.cursor !== undefined ? { cursor: params.cursor } : {}),
+            ...(params.ttlMs !== undefined ? { ttlMs: params.ttlMs } : {}),
+          }))
+          return { resultType: 'complete', ...result }
+        }
         const result = await webhookReply(() => deps.webhooks!.subscribe({
           access: deps.access(),
           name: params.name as EventName,
@@ -498,6 +538,19 @@ export function createEventsExtension(store: EventStore, deps: EventsExtensionDe
           throw new ProtocolError(-32000, 'Webhook delivery is disabled. Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1 to enable events/unsubscribe.', {
             hint: 'Set AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1, or use events/poll or events/stream.',
           })
+        }
+        if ('delivery' in params) {
+          if (!isEventName(params.name)) {
+            throw new ProtocolError(-32602, `Unknown event type "${params.name}". Call events/list to see the event types.`, {
+              available: [...EVENT_NAMES],
+            })
+          }
+          const result = await webhookReply(() => deps.webhooks!.unsubscribeBySelector(deps.access(), {
+            name: params.name as EventName,
+            ...(params.arguments ? { arguments: params.arguments } : {}),
+            url: params.delivery.url,
+          }))
+          return { resultType: 'complete', ...result }
         }
         const removed = await webhookReply(() => deps.webhooks!.unsubscribe(deps.access(), params.id))
         if (!removed) {

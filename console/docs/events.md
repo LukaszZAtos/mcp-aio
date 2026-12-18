@@ -1,4 +1,4 @@
-# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI)
+# Events (R89 poll, R92 push, R94 webhook, R97 log/replay/list_changed, R100 summary/CLI, R184 draft webhooks)
 
 R89 closes gap L2 from the round 11 research
 (`docs/research/round11-2026-12.md`): the server records lightweight events and
@@ -176,6 +176,65 @@ Delivery, retry and SSRF:
   `$AGENT_ENV_HOME/events/webhooks.json`, atomic under the events lock and
   capped at 256 KiB. The background worker is stopped with the app; no timer
   remains after shutdown.
+
+### Draft ChatGPT contract (R184, L2 round 20)
+
+With `AGENT_ENV_EVENTS_WEBHOOK_ENABLED=1`, `events/subscribe` also accepts the
+draft ChatGPT/OpenAI MCP Events shape:
+
+```json
+{
+  "name": "feedback.created",
+  "arguments": { "type": "bug" },
+  "cursor": null,
+  "ttlMs": 30000,
+  "delivery": {
+    "mode": "webhook",
+    "url": "https://receiver.example.com/hook",
+    "secret": "whsec_<base64>"
+  }
+}
+```
+
+It returns the flat result `{ resultType: "complete", id, refreshBefore,
+ cursor, truncated }` and never returns a generated secret. `delivery.secret`
+must be `whsec_` plus standard base64 of a 24–64 byte key; a bad secret answers
+`-32602`, and errors never echo the secret. Only the decoded HMAC key digest is
+stored in `webhooks.json`. The subscription ID is deterministic: SHA-256 of
+`(ownerId, name, canonical(arguments), url)` with a `wsub_` prefix and 32 hex
+digits. The same token, name, canonical arguments and URL get the same ID;
+repeat subscribe or refresh updates that record, replaces the signing key and
+keeps one entry, while another token gets a different ID. `cursor` must be a
+cursor returned by this server; omitted or `null` on a new subscription starts
+from the latest cursor, and on refresh the stored cursor is kept unless a
+cursor is supplied. `truncated` is true when the requested cursor is older than
+the retained buffer. `refreshBefore` is 80% of the granted TTL.
+
+Before accepting a draft subscription the server POSTs
+`{ "type": "verification", "challenge": "…" }` through the same
+`validateWebhookTarget` SSRF guard and limits as deliveries, with a unique
+`webhook-id`, `webhook-timestamp`, `webhook-signature` and
+`X-MCP-Subscription-Id`. It requires a 2xx answer and the same `challenge` in
+the JSON response (constant-time compare). A missing or wrong echo, timeout or
+non-2xx answer fails the subscription with `-32015 CallbackEndpointError`, a
+safe message and `data.reason` (`challenge_failed` or `timeout`), without the
+secret or challenge. Legacy `verify: true` keeps its previous
+`webhook.verification` challenge and `-32000` error.
+
+Draft deliveries use body
+`{ eventId, name, timestamp, data, cursor }` (no legacy `id`, `type`,
+`description` or `subscriptionId` fields) and headers
+`X-MCP-Subscription-Id`, `webhook-id` equal to `eventId` (also on retries and
+replay), `webhook-timestamp`, `webhook-signature` (Standard Webhooks, signed
+with the client key) and optional `webhook-attempt`. Legacy subscriptions keep
+their previous body and headers. `events/unsubscribe` accepts `{ id }` or the
+draft selector `{ name, arguments?, delivery: { mode: "webhook", url } }`;
+selector unsubscribe resolves the owner-scoped deterministic ID, is idempotent
+for drafts (a missing record returns `removed: false`), and a selector from
+token A never removes token B's record. Every subscription record now carries
+`protocol` (`legacy` or `draft`), `refreshBefore` and `truncated`; old
+`webhooks.json` entries without these fields read as `legacy`, with
+`refreshBefore` defaulting to `expiresAt` and `truncated: false`.
 
 ### Delivery log (`events/deliveries`, R97)
 

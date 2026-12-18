@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -739,6 +739,24 @@ async function main(): Promise<void> {
           const parsed = JSON.parse(body) as Record<string, unknown>
           if (parsed.type === 'webhook.verification' && typeof parsed.challenge === 'string') challenges.push(parsed.challenge)
         }
+        if (path === '/draft-ok' || path === '/draft-bad-echo') {
+          let parsed: Record<string, unknown> | null = null
+          try { parsed = JSON.parse(body) as Record<string, unknown> } catch { parsed = null }
+          if (parsed?.type === 'verification' && typeof parsed.challenge === 'string') {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ challenge: path === '/draft-ok' ? parsed.challenge : 'not-the-challenge' }))
+            return
+          }
+        }
+        if (path === '/draft-500') {
+          let parsed: Record<string, unknown> | null = null
+          try { parsed = JSON.parse(body) as Record<string, unknown> } catch { parsed = null }
+          if (parsed?.type === 'verification') {
+            res.writeHead(500)
+            res.end('fail')
+            return
+          }
+        }
         if (path === '/fail-once' && failOnceRemaining > 0) {
           failOnceRemaining -= 1
           res.writeHead(500)
@@ -834,6 +852,9 @@ async function main(): Promise<void> {
         ttlMs: 30_000,
       })
       assert.equal(mainSub.result.resultType, 'complete')
+      assert.equal(mainSub.result.subscription.protocol, 'legacy')
+      assert.equal(mainSub.result.subscription.truncated, false)
+      assert.equal(typeof mainSub.result.subscription.refreshBefore, 'string')
       const mainSecret = mainSub.result.secret as string
       assert.match(mainSecret, /^whsec_/)
       const mainId = mainSub.result.subscription.id as string
@@ -1219,6 +1240,140 @@ async function main(): Promise<void> {
       assert.ok(otherUnsubscribe.error, 'another token cannot remove a foreign subscription')
       const removedMain = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: mainId })
       assert.equal(removedMain.result.removed, true)
+
+      // 9b. Draft ChatGPT webhook contract (R184, L2): delivery object, client secret,
+      // deterministic ID, callback echo, refreshBefore, draft body/headers and selector unsubscribe.
+      const draftSecret = `whsec_${randomBytes(48).toString('base64')}`
+      const draftSecret2 = `whsec_${randomBytes(48).toString('base64')}`
+      const draftSecretB = `whsec_${randomBytes(32).toString('base64')}`
+      const draftDelivery = (path: string, secret: string): Record<string, unknown> => ({ mode: 'webhook', url: `${receiverBase}${path}`, secret })
+      for (const badSecret of [
+        `whsec_${Buffer.alloc(16, 1).toString('base64')}`,
+        `whsec_${Buffer.alloc(65, 1).toString('base64')}`,
+        `whsec_${Buffer.from('not base64!!!').toString('base64')}`,
+        'whsec_!!!!',
+        'not_a_prefix_secret',
+      ]) {
+        const refused = await subscribeWebhook(agentA, {
+          name: 'feedback.created', arguments: { type: 'bug' }, delivery: draftDelivery('/draft-ok', badSecret),
+        })
+        assert.ok(refused.error, `draft secret ${badSecret.slice(0, 12)} must be refused`)
+        assert.equal(refused.error.code, -32602)
+        assert.equal(JSON.stringify(refused.error).includes(badSecret.slice(6)), false, 'an invalid secret must not be reflected in the error')
+      }
+      const badEcho = await subscribeWebhook(agentA, {
+        name: 'feedback.created', arguments: { type: 'bug' }, delivery: draftDelivery('/draft-bad-echo', draftSecret),
+      })
+      assert.ok(badEcho.error, 'a non-matching challenge echo must fail')
+      assert.equal(badEcho.error.code, -32015)
+      assert.match(String(badEcho.error.message), /CallbackEndpointError/)
+      assert.equal(badEcho.error.data?.reason, 'challenge_failed')
+      assert.equal(JSON.stringify(badEcho.error).includes(draftSecret), false)
+      const badStatus = await subscribeWebhook(agentA, {
+        name: 'feedback.created', arguments: { type: 'bug' }, delivery: draftDelivery('/draft-500', draftSecret),
+      })
+      assert.ok(badStatus.error, 'a non-2xx verification answer must fail')
+      assert.equal(badStatus.error.code, -32015)
+      assert.equal(badStatus.error.data?.reason, 'challenge_failed')
+      const noDraftRecord = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal((noDraftRecord.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.protocol === 'draft'), false)
+
+      const draftArgs = { type: 'bug', tool: 'fs_read' }
+      const draftA = await subscribeWebhook(agentA, {
+        name: 'feedback.created', arguments: draftArgs, cursor: null, ttlMs: 30_000, delivery: draftDelivery('/draft-ok', draftSecret),
+      })
+      assert.equal(draftA.error, undefined, JSON.stringify(draftA.error))
+      assert.equal(draftA.result.resultType, 'complete')
+      assert.match(draftA.result.id, /^wsub_[0-9a-f]{32}$/)
+      assert.equal(typeof draftA.result.refreshBefore, 'string')
+      assert.equal(Number.isFinite(Date.parse(draftA.result.refreshBefore)), true)
+      assert.equal(typeof draftA.result.cursor, 'string')
+      assert.equal(decodeEventCursor(draftA.result.cursor) !== null, true)
+      assert.equal(draftA.result.truncated, false)
+      assert.equal(draftA.result.secret, undefined, 'draft subscribe must not return a generated secret')
+      assert.equal(draftA.result.subscription, undefined, 'draft subscribe uses the flat draft result')
+      const draftId = draftA.result.id as string
+      const draftVerify = received.find((entry) => entry.path === '/draft-ok' && entry.body.includes('"type":"verification"'))
+      assert.ok(draftVerify, 'draft subscribe must verify the callback first')
+      const draftVerifyBody = JSON.parse(draftVerify!.body) as Record<string, any>
+      assert.equal(draftVerify!.headers['x-mcp-subscription-id'], draftId)
+      assert.ok(draftVerify!.headers['webhook-id'].startsWith('msg_verification_'))
+      assert.equal(verifySignature(draftSecret, draftVerify!.headers, draftVerify!.body), true)
+      assert.equal(typeof draftVerifyBody.challenge, 'string')
+      const draftFileBefore = await readFile(stores.webhooks.filePath, 'utf8')
+      assert.equal(draftFileBefore.includes(draftSecret), false, 'client secret must not be stored')
+      assert.equal(draftFileBefore.includes(draftSecret.slice(6)), false, 'client secret key must not be stored in clear')
+      const draftListA = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      const draftRecordA = (draftListA.result.subscriptions as Array<Record<string, any>>).find((sub) => sub.id === draftId)
+      assert.ok(draftRecordA, 'draft subscription is listed')
+      assert.equal(draftRecordA!.protocol, 'draft')
+      assert.equal(draftRecordA!.refreshBefore, draftA.result.refreshBefore)
+      assert.equal(draftRecordA!.truncated, false)
+      const storedDraft = (JSON.parse(await readFile(stores.webhooks.filePath, 'utf8')).subscriptions as Array<Record<string, any>>).find((sub) => sub.id === draftId)
+      assert.ok(storedDraft)
+      assert.equal(storedDraft!.protocol, 'draft')
+      const createdMs = Date.parse(storedDraft!.createdAt)
+      const expiresMs = Date.parse(storedDraft!.expiresAt)
+      const refreshMs = Date.parse(storedDraft!.refreshBefore)
+      assert.equal(Math.abs((refreshMs - createdMs) / (expiresMs - createdMs) - 0.8) < 0.05, true, 'refreshBefore is about 80% of the TTL')
+
+      // Idempotent refresh: canonical arguments, same ID, replaced signing key, no duplicate record.
+      const verifyCountBeforeRefresh = received.filter((entry) => entry.path === '/draft-ok' && entry.body.includes('"type":"verification"')).length
+      const draftRefresh = await subscribeWebhook(agentA, {
+        name: 'feedback.created', arguments: { tool: 'fs_read', type: 'bug' }, cursor: draftA.result.cursor, ttlMs: 30_000,
+        delivery: draftDelivery('/draft-ok', draftSecret2),
+      })
+      assert.equal(draftRefresh.error, undefined, JSON.stringify(draftRefresh.error))
+      assert.equal(draftRefresh.result.id, draftId, 'canonical arguments must give the same deterministic ID')
+      const refreshVerifications = received.filter((entry) => entry.path === '/draft-ok' && entry.body.includes('"type":"verification"'))
+      assert.equal(refreshVerifications.length, verifyCountBeforeRefresh + 1)
+      assert.equal(verifySignature(draftSecret2, refreshVerifications[refreshVerifications.length - 1]!.headers, refreshVerifications[refreshVerifications.length - 1]!.body), true, 'replacement secret signs the new verification')
+      const draftListAfterRefresh = await rpc(agentA, 'profile=full', 'events/subscriptions', {})
+      assert.equal((draftListAfterRefresh.result.subscriptions as Array<Record<string, any>>).filter((sub) => sub.id === draftId).length, 1)
+
+      // Another owner gets another deterministic ID for the same name/arguments/URL.
+      const draftB = await subscribeWebhook(adminToken, {
+        name: 'feedback.created', arguments: draftArgs, ttlMs: 30_000, delivery: draftDelivery('/draft-ok', draftSecretB),
+      })
+      assert.equal(draftB.error, undefined, JSON.stringify(draftB.error))
+      assert.notEqual(draftB.result.id, draftId, 'owners must get different subscription IDs')
+      const draftBId = draftB.result.id as string
+
+      // Draft delivery: exact body shape, eventId as webhook-id and X-MCP-Subscription-Id.
+      const draftFeedback = await callTool(agentA, 'profile=gateway', 'submit_feedback', {
+        type: 'bug', message: 'draft webhook delivery check', tool: 'fs_read',
+      })
+      const draftFeedbackId = JSON.parse(draftFeedback.content?.[0]?.text ?? '{}').id as string
+      const draftEvent = await waitForReceived((entry) => entry.path === '/draft-ok' && entry.body.includes(draftFeedbackId))
+      assert.equal(verifySignature(draftSecret2, draftEvent.headers, draftEvent.body), true, 'draft delivery is signed with the client key')
+      const draftPayload = JSON.parse(draftEvent.body) as Record<string, any>
+      assert.deepEqual(Object.keys(draftPayload).sort(), ['cursor', 'data', 'eventId', 'name', 'timestamp'])
+      assert.equal(draftPayload.name, 'feedback.created')
+      assert.equal(draftPayload.data.feedbackId, draftFeedbackId)
+      assert.equal(typeof draftPayload.eventId, 'string')
+      assert.equal(draftPayload.eventId, draftEvent.headers['webhook-id'], 'webhook-id equals eventId')
+      assert.equal(draftEvent.headers['x-mcp-subscription-id'], draftId)
+      assert.equal(Number.isFinite(Number(draftEvent.headers['webhook-timestamp'])), true)
+      assert.equal(decodeEventCursor(draftPayload.cursor) !== null, true)
+
+      // Unsubscribe by selector is owner-scoped and idempotent; token A cannot remove B's record.
+      const crossIdRemove = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: draftBId })
+      assert.ok(crossIdRemove.error, 'another token cannot remove a draft subscription by id')
+      const selector = (args: Record<string, unknown>): Record<string, unknown> => ({
+        name: 'feedback.created', arguments: args, delivery: { mode: 'webhook', url: `${receiverBase}/draft-ok` },
+      })
+      const removeA = await rpc(agentA, 'profile=full', 'events/unsubscribe', selector(draftArgs))
+      assert.equal(removeA.error, undefined, JSON.stringify(removeA.error))
+      assert.equal(removeA.result.removed, true)
+      const removeAAgain = await rpc(agentA, 'profile=full', 'events/unsubscribe', selector(draftArgs))
+      assert.equal(removeAAgain.error, undefined, JSON.stringify(removeAAgain.error))
+      assert.equal(removeAAgain.result.removed, false, 'draft selector unsubscribe is idempotent')
+      const afterRemoveA = await rpc(adminToken, 'profile=full', 'events/subscriptions', {})
+      assert.equal((afterRemoveA.result.subscriptions as Array<Record<string, any>>).some((sub) => sub.id === draftBId), true, 'token A must not remove token B subscription')
+      const removeB = await rpc(adminToken, 'profile=full', 'events/unsubscribe', selector(draftArgs))
+      assert.equal(removeB.result.removed, true)
+      const removeBAgain = await rpc(adminToken, 'profile=full', 'events/unsubscribe', selector(draftArgs))
+      assert.equal(removeBAgain.result.removed, false)
     } finally {
       await new Promise<void>((done) => receiver.close(() => done()))
       await new Promise<void>((done) => redirectTarget.close(() => done()))
