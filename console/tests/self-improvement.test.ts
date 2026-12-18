@@ -20683,6 +20683,61 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       headers: { Authorization: `Bearer ${main.adminToken}` },
     })
     assert.equal(expiredCancel.status, 410)
+
+    // R173 (L4): GET /api/tasks filters taskJobs by owner for non-admin tokens,
+    // before pagination and counters; admin still sees every task.
+    const ownerToken = await mintApiToken('p5-traces-owner', ['mcp:call', 'traces:read', 'traces:write'])
+    const ownerTask = await main.stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+      ttlMs: 600_000,
+      pollIntervalMs: 500,
+      profile: 'full',
+      tokenId: ownerToken.record.id,
+    })
+    const readerList = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${readerToken.token}` },
+    })
+    assert.equal(readerList.status, 200)
+    const readerListBody = (await readerList.json()) as {
+      taskJobs: Array<{ taskId: string }>
+      taskSummary: { total: number }
+      taskPage: { matched: number }
+    }
+    assert.equal(
+      readerListBody.taskJobs.some((task) => task.taskId === ownerTask.taskId),
+      false,
+      'a narrow token must not see another token task',
+    )
+    assert.equal(readerListBody.taskSummary.total, 0, 'counters must count only visible tasks')
+    assert.equal(readerListBody.taskPage.matched, 0, 'pagination must count only visible tasks')
+    const ownerList = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${ownerToken.token}` },
+    })
+    assert.equal(ownerList.status, 200)
+    const ownerListBody = (await ownerList.json()) as {
+      taskJobs: Array<{ taskId: string }>
+      taskSummary: { total: number }
+      taskPage: { matched: number }
+    }
+    assert.ok(ownerListBody.taskJobs.some((task) => task.taskId === ownerTask.taskId))
+    assert.equal(ownerListBody.taskSummary.total, 1)
+    assert.equal(ownerListBody.taskPage.matched, 1)
+    const adminList = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(adminList.status, 200)
+    const adminListBody = (await adminList.json()) as {
+      taskJobs: Array<{ taskId: string }>
+      taskSummary: { total: number }
+    }
+    assert.ok(adminListBody.taskJobs.some((task) => task.taskId === ownerTask.taskId))
+    assert.ok(adminListBody.taskSummary.total > 1, 'admin sees tasks of all tokens')
+    const readerCancelOwner = await fetch(`${main.base}/api/tasks/${ownerTask.taskId}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${readerToken.token}` },
+    })
+    assert.equal(readerCancelOwner.status, 403, 'traces:read still cannot cancel')
   } finally {
     await main.close()
   }

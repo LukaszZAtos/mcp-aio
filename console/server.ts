@@ -3357,12 +3357,26 @@ export async function createMcpAioApp(
   })
 
   // --- Live MCP Resources & Prompts Explorer ---
-  async function withInMemoryMcpClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  async function withInMemoryMcpClient<T>(
+    fn: (client: Client) => Promise<T>,
+    caller?: AuthenticatedCaller | null,
+    req?: Request,
+  ): Promise<T> {
     let client: Client | null = null
     let closeServer: (() => Promise<void>) | null = null
     try {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-      const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+      // R173: the explorer reads artifacts as the calling token, not as the
+      // operator. Admin sessions keep the full operator view.
+      const artifactOperator = caller?.role === 'admin'
+      const callerId = caller
+        ? caller.tokenId ?? (artifactOperator ? null : `tok_${req ? bearerHash(req) : 'unidentified'}`)
+        : null
+      const { server } = buildMcpServerInstance(stores, {
+        enforcePolicyGates: false,
+        callerId,
+        artifactOperator,
+      })
       await server.connect(serverTransport)
       closeServer = () => server.close()
       client = await createMcpClient({ name: 'operator-inspector', version: stores.config.version })
@@ -3374,8 +3388,9 @@ export async function createMcpAioApp(
     }
   }
 
-  app.get('/api/mcp/resources', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/resources', requireScope('traces:read'), async (req, res) => {
     try {
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const data = await withInMemoryMcpClient(async (client) => {
         const [resList, tmplList] = await Promise.all([
           client.listResources(),
@@ -3385,7 +3400,7 @@ export async function createMcpAioApp(
           resources: resList.resources ?? [],
           resourceTemplates: tmplList.resourceTemplates ?? [],
         }
-      })
+      }, caller, req)
       sendRedactedJson(res, 200, data)
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -3406,16 +3421,18 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const result = await withInMemoryMcpClient((client) => client.readResource({ uri: parsed.data.uri }))
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await withInMemoryMcpClient((client) => client.readResource({ uri: parsed.data.uri }), caller, req)
       sendRedactedJson(res, 200, { uri: parsed.data.uri, contents: result.contents ?? [] })
     } catch (error) {
       sendRedactedJson(res, 404, { error: describeError(error) })
     }
   })
 
-  app.get('/api/mcp/prompts', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/prompts', requireScope('traces:read'), async (req, res) => {
     try {
-      const result = await withInMemoryMcpClient((client) => client.listPrompts())
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await withInMemoryMcpClient((client) => client.listPrompts(), caller, req)
       sendRedactedJson(res, 200, { prompts: result.prompts ?? [] })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
@@ -3433,8 +3450,11 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const result = await withInMemoryMcpClient((client) =>
-        client.getPrompt({ name: parsed.data.name, arguments: parsed.data.arguments }),
+      const caller = (req as Request & { caller: AuthenticatedCaller }).caller
+      const result = await withInMemoryMcpClient(
+        (client) => client.getPrompt({ name: parsed.data.name, arguments: parsed.data.arguments }),
+        caller,
+        req,
       )
       sendRedactedJson(res, 200, {
         name: parsed.data.name,
@@ -5886,6 +5906,7 @@ export async function createMcpAioApp(
       return
     }
     const { jobFilter, jobOffset, jobLimit, jobQuery } = query.data
+    const caller = (req as Request & { caller: AuthenticatedCaller }).caller
     const [items, counts, handovers] = await Promise.all([
       stores.tasks.list({ limit: 200 }),
       stores.tasks.counts(),
@@ -5893,7 +5914,9 @@ export async function createMcpAioApp(
     ])
     // Roadmap P5: the durable task records the Tasks extension writes, on the
     // same response as the workspace board so the queue panel reads one URL.
-    const queue = await stores.taskJobs.page(Date.now(), jobOffset, jobLimit, jobFilter, jobQuery)
+    // R173: a non-admin token sees only its own tasks; the operator sees all.
+    const ownerTokenId = caller.role === 'admin' ? null : caller.tokenId ?? ''
+    const queue = await stores.taskJobs.page(Date.now(), jobOffset, jobLimit, jobFilter, jobQuery, ownerTokenId)
     const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
     sendRedactedJson(
       res,

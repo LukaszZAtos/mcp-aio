@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Per-token isolation in the console explorer and task list (R173, L1 and L4)
+
+The console resource and prompt explorer now builds its in-memory MCP server
+with the caller identity: `callerId` is the caller token id (or the same
+`tok_<hash>` fallback as `/mcp`) and `artifactOperator` is true only for
+`role: admin`. A token with only `traces:read` and no `admin` sees only its
+own artifacts in `GET /api/mcp/resources` and on the `agentenv://artifacts`
+board, and cannot read another token's `agentenv://artifacts/<id>/content`
+(404); an admin session still sees and reads every artifact. `GET /api/tasks`
+now filters `taskJobs` by owner for non-admin tokens before pagination and
+counters (`record.tokenId === caller.tokenId`; tasks with `tokenId: null` are
+operator-only), while admin sees all tasks. `TaskJobStore.page()` accepts an
+optional `ownerTokenId` filter and keeps the response shape unchanged. Tests
+extend `console/tests/large-results.test.ts` and the P5/R168 section of
+`console/tests/self-improvement.test.ts`; docs updated in
+`console/docs/operator-runbook.md` sections 33 and 51; proof in
+`console/docs/proof/r173-console-ownership.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
+
 ### Read guards for in-memory store caches (R171, follow-up R163)
 
 Read getters of four whole-file stores now throw the stored

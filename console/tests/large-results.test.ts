@@ -486,6 +486,51 @@ async function main(): Promise<void> {
     })
     assert.equal(operatorRead.status, 200)
 
+    // R173 (L1): the console explorer reads artifacts as the calling token.
+    // A narrow traces:read token cannot list or read another token's artifact;
+    // the admin operator still sees every artifact.
+    const readerToken = await mint('r173-traces-read', 'agent', ['traces:read'])
+    const readerList = await fetch(`${base}/api/mcp/resources`, {
+      headers: { Authorization: `Bearer ${readerToken}` },
+    })
+    assert.equal(readerList.status, 200)
+    const readerListBody = (await readerList.json()) as {
+      resources: Array<{ uri: string }>
+      resourceTemplates: Array<{ uriTemplate: string }>
+    }
+    assert.equal(
+      readerListBody.resources.some((r) => r.uri.includes(String(env.artifactId))),
+      false,
+      'a narrow token must not list another token artifact',
+    )
+    const readerBoard = await fetch(`${base}/api/mcp/resources/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${readerToken}` },
+      body: JSON.stringify({ uri: 'agentenv://artifacts' }),
+    })
+    assert.equal(readerBoard.status, 200)
+    const readerBoardBody = (await readerBoard.json()) as { contents: Array<{ text?: string }> }
+    assert.equal(
+      String(readerBoardBody.contents[0]?.text ?? '').includes(String(env.artifactId)),
+      false,
+      'the artifact board must hide another token artifact',
+    )
+    const readerRead = await fetch(`${base}/api/mcp/resources/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${readerToken}` },
+      body: JSON.stringify({ uri: link.uri }),
+    })
+    assert.equal(readerRead.status, 404, 'a narrow token must not read another token artifact')
+    const adminList = await fetch(`${base}/api/mcp/resources`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    assert.equal(adminList.status, 200)
+    const adminListBody = (await adminList.json()) as { resources: Array<{ uri: string }> }
+    assert.ok(
+      adminListBody.resources.some((r) => r.uri.includes(String(env.artifactId))),
+      'the admin operator still lists all artifacts',
+    )
+
     // 9. No silent truncation metadata from the old artifact/preview paths:
     // no block with only `preview` and `truncated:true` without a resource_link.
     for (const reply of [big, modern, complete, httpReply, codeReply]) {

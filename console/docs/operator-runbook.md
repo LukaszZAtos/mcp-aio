@@ -2680,7 +2680,11 @@ zadania-widma po odrzuconej zgodzie.
 Widok batchy ma panel „Kolejka zadań”: status, narzędzie, czas, postęp i przycisk
 Anuluj, odświeżany co 3 s. Panel czyta rekordy z `GET /api/tasks` (scope `traces:read`, obok tablicy zadań workspace) i
 anuluje przez `POST /api/tasks/:taskId/cancel` — te same wywołania store'u, co
-`tasks/get` i `tasks/cancel`. Anulowanie wymaga scope `traces:write`: token z
+`tasks/get` i `tasks/cancel`. Lista `GET /api/tasks` filtruje `taskJobs` po
+właścicielu: token nie-admin widzi tylko zadania z `record.tokenId ===
+caller.tokenId` (zadania `tokenId: null` tylko operator), a `taskSummary` i
+`taskPage` liczą widoczne wiersze; sesja operatora/admin widzi wszystkie.
+Anulowanie wymaga scope `traces:write`: token z
 samym `traces:read` dostaje 403 `AUTH_SCOPE_REQUIRED` z
 `requiredScopes: ["traces:write"]`. Token nie-admin z `traces:write` anuluje
 tylko własne zadanie (cudze dostaje 404), a sesja operatora/admin (token sesji
@@ -3879,3 +3883,17 @@ Kod: `console/agent-env-mcp-server/src/lib/client-roots.ts`,
 Testy: `console/tests/capability-gaps.test.ts` (istniejąca suita). Proof:
 `console/docs/proof/r159-sampling-roots-subscriptions.md`. Wersja 0.1.72,
 378 narzędzi w 52 grupach, bez nowych zależności.
+
+## 51. Eksplorator zasobów i promptów konsoli (R173)
+
+Endpointy `GET /api/mcp/resources`, `POST /api/mcp/resources/read`,
+`GET /api/mcp/prompts` i `POST /api/mcp/prompts/get` budują serwer w pamięci z
+tożsamością wywołującego: `callerId` to `caller.tokenId` (albo `tok_<hash>`
+jak na `/mcp`), a `artifactOperator` jest prawdziwe tylko dla `role: admin`.
+Token z samym `traces:read` bez `admin` widzi na liście i planszy
+`agentenv://artifacts` tylko własne artefakty i nie odczyta cudzego
+`agentenv://artifacts/<id>/content` (404); sesja operatora/admin widzi i czyta
+wszystkie. `resources/read` na `/mcp`, ranking narzędzi i
+`enforcePolicyGates: false` eksploratora bez zmian. Testy w
+`console/tests/large-results.test.ts` i `console/tests/self-improvement.test.ts`
+(sekcja P5/R168). Proof: `console/docs/proof/r173-console-ownership.md`.

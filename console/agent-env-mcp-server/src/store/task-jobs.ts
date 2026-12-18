@@ -91,20 +91,22 @@ const TERMINAL: ReadonlySet<TaskJobStatus> = new Set(['completed', 'cancelled', 
 
 type QueueRow = Pick<TaskJobRecord, 'taskId' | 'tool' | 'status' | 'statusMessage' | 'createdAt' |
   'lastUpdatedAt' | 'finishedAt' | 'ttlMs' | 'pollIntervalMs' | 'progress' | 'profile'>
+// R173: the owner is kept for filtering only and never leaves page().
+type QueueRowWithOwner = QueueRow & Pick<TaskJobRecord, 'tokenId'>
 type QueueFilter = 'all' | 'active' | 'expired' | TaskJobStatus
 
 // Keep only the fields displayed by the queue. Arguments and results stay on disk.
-function queueRow(record: TaskJobRecord): QueueRow {
+function queueRow(record: TaskJobRecord): QueueRowWithOwner {
   const { taskId, tool, status, statusMessage, createdAt, lastUpdatedAt, finishedAt,
-    ttlMs, pollIntervalMs, progress, profile } = record
+    ttlMs, pollIntervalMs, progress, profile, tokenId } = record
   return { taskId, tool, status, statusMessage, createdAt, lastUpdatedAt, finishedAt,
-    ttlMs, pollIntervalMs, progress, profile }
+    ttlMs, pollIntervalMs, progress, profile, tokenId }
 }
 
 export class TaskJobStore {
   private readonly owner = `${localHost}:${process.pid}:${randomBytes(8).toString('hex')}`
   private disposed = false
-  private readonly rows = new Map<string, { stamp: string; row: QueueRow }>()
+  private readonly rows = new Map<string, { stamp: string; row: QueueRowWithOwner }>()
   private readonly live = new Map<string, { runner: TaskRunner; timer: NodeJS.Timeout }>()
 
   private release(taskId: string): void {
@@ -222,12 +224,21 @@ export class TaskJobStore {
     return tasks.filter((task): task is TaskJobView => task !== null)
   }
 
-  async page(now: number, offset: number, limit: number, filter: QueueFilter = 'all', query = '') {
+  async page(
+    now: number,
+    offset: number,
+    limit: number,
+    filter: QueueFilter = 'all',
+    query = '',
+    /** R173: when set, only tasks owned by this token are counted and paged. */
+    ownerTokenId: string | null = null,
+  ) {
     const diagnostics = { skipped: 0 }
     const needle = query.trim().toLowerCase()
     const counts = { total: 0, active: 0, completed: 0, cancelled: 0, failed: 0, expired: 0 }
     const matches: Array<QueueRow & { expired: boolean }> = []
     for await (const record of this.records(diagnostics)) {
+      if (ownerTokenId !== null && record.tokenId !== ownerTokenId) continue
       counts.total++
       const expired = this.isExpired(record, now)
       const active = !expired && (record.status === 'working' || record.status === 'input_required')
@@ -239,7 +250,10 @@ export class TaskJobStore {
       if (needle && !record.tool.toLowerCase().includes(needle) && !record.taskId.toLowerCase().includes(needle)) continue
       const selected = filter === 'all' || (filter === 'active' && active) ||
         (filter === 'expired' && expired) || (!expired && filter === record.status)
-      if (selected) matches.push({ ...record, expired })
+      if (selected) {
+        const { tokenId: _tokenId, ...row } = record
+        matches.push({ ...row, expired })
+      }
     }
     matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.taskId.localeCompare(b.taskId))
     const end = offset + limit
@@ -416,7 +430,7 @@ export class TaskJobStore {
     return null
   }
 
-  private async readRow(taskId: string, diagnostics: QueueDiagnostics): Promise<QueueRow | null> {
+  private async readRow(taskId: string, diagnostics: QueueDiagnostics): Promise<QueueRowWithOwner | null> {
     try {
       const file = await stat(this.fileOf(taskId), { bigint: true })
       const stamp = `${file.ino}:${file.size}:${file.mtimeNs}:${file.ctimeNs}`
@@ -436,8 +450,8 @@ export class TaskJobStore {
   }
 
   private records(): AsyncGenerator<TaskJobRecord>
-  private records(diagnostics: QueueDiagnostics): AsyncGenerator<QueueRow>
-  private async *records(diagnostics?: QueueDiagnostics): AsyncGenerator<QueueRow | TaskJobRecord> {
+  private records(diagnostics: QueueDiagnostics): AsyncGenerator<QueueRowWithOwner>
+  private async *records(diagnostics?: QueueDiagnostics): AsyncGenerator<QueueRowWithOwner | TaskJobRecord> {
     const names = await readdir(this.dir).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return []
       throw error
