@@ -8,7 +8,7 @@ export const MANUAL_SUMMARY = [
   'MCP-AIO is a persistent agent environment.',
   'Call env_overview or knowledge_context to orient; after a restart read agentenv://resume.',
   'Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals.',
-  'On gateway call tool_search, then tool_describe, then tool_dispatch with exact name and args; use code_mode_exec for chains.',
+  'On gateway: tool_search, then tool_describe, then tool_dispatch for one call; use code_mode_exec for chains and fan-out.',
   PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
@@ -39,7 +39,7 @@ The start instructions carry only the short title list. The full macro prompt is
 ## Gateway profile (4 meta-tools)
 1. **Search first.** Call \`tool_search({ query: "save a memory note" })\` to get up to 8 compact hits with the exact tool name, a one-sentence description and when to use it (Polish queries work too). Call \`tool_describe({ tools: ["memory_set"] })\` for up to 5 names to get the full \`inputSchema\` and an example call.
 2. **Dispatch next.** Call \`tool_dispatch({ tool: "memory_set", args: { key: "release/notes", value: "..." } })\`. Arguments are validated against the schema: \`INVALID_ARGUMENTS\` names the field, type and allowed values. A gated action returns \`input_required\` (MRTR) or \`APPROVAL_REQUIRED\` while it waits for consent; it does not report success.
-3. **Chain in code mode.** Use \`code_mode_exec\` for several calls in one turn and return only the fields you need: \`const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);\`. The sandbox also exposes \`mcp.search(query)\`; approval, budget and Token Policy Ceiling are enforced on every \`mcp.call\`.
+3. **Chain in code mode.** Use \`tool_dispatch\` for a single call; use \`code_mode_exec\` for chains and fan-out (several calls in one turn) and return only the fields you need: \`const r = await mcp.call("memory_search", { query: "release" }); return r.data.items.map(i => i.key);\`. The sandbox also exposes \`mcp.search(query)\`; approval, budget and Token Policy Ceiling are enforced on every \`mcp.call\`.
 
 ## MCP Apps views (optional)
 \`mcp_apps_status\`, \`mcp_apps_diff\` and \`mcp_apps_budget\` return normal text and \`structuredContent\` on every host. When the host declares the \`io.modelcontextprotocol/ui\` extension, their tool definitions also carry \`_meta.ui.resourceUri\` and the host may render the matching \`ui://mcp-aio/...\` view. Without that capability the tools stay text-only, and calling \`mcp_apps_diff\` without \`path\` asks for it with \`input_required\` on a client that supports elicitation.

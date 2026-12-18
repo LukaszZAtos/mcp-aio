@@ -5,6 +5,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Code Mode measurement on a frozen chain/fan-out set (R218 / G2)
+
+Added `console/scripts/code-mode-tasks.mts` (ten frozen chain, fan-out and
+mixed tasks; SHA-256 in `console/scripts/code-mode-tasks.mts.sha256`) and
+`console/scripts/code-mode-eval.mts` to measure `code_mode_exec` against the
+gateway dispatch loop, `coding` and `full`. All tokens come from the server
+trace with `gpt-tokenizer r50k_base@4.1.2`. Aggregate average tokens per task:
+gateway-dispatch 40,809 (10/10 passed, 13.5 model calls), gateway-code 3,319
+(9/10, 1 model call, 91.9% less), subset-code 2,212 (9/10, 1 call, 94.6%
+less), coding 148,702 (10/10), full 1,324,541 (10/10). The two-entry
+`tool_search` + `code_mode_exec` schema measured 1,426 tokens in the result
+envelope (1,102 as `{tools}` only), above the R213 811 estimate and below the
+measured gateway schema of 2,533 tokens. The one Code Mode failure is a frozen
+script bug on `mixed-memory-report` (lexicographic key sort gave `total=20`
+instead of `15`); the set was not edited after the first run. Added a short
+guidance sentence to `console/agent-env-mcp-server/src/manual.ts` (use
+`tool_dispatch` for one call; use `code_mode_exec` for chains and fan-out and
+return only selected fields); tool descriptions, profiles, sandbox, limits,
+ranking and version are unchanged. Report in
+`console/docs/research/round23-g2-code-mode-measurement.md`; proof in
+`console/docs/proof/r218-code-mode-measure.md` and
+`console/docs/proof/r218-code-mode-measure.json`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites.
+
 ### Production site deploy and live verification (R214)
 
 Built the product site from `main` (`deb8a167`, includes R209, R210 and R211)
