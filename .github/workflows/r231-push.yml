@@ -13,7 +13,10 @@ jobs:
       - name: Push bundle
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/r231-push.zip https://tmpfiles.org/dl/wtAbBRXGgncb/r231-push.zip
+          page=$(curl -fsSL https://tmpfiles.org/wtAbBRXGgncb/r231-push.zip)
+          url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*r231-push.zip' | head -n1)
+          echo "download url found: ${url:+yes}"
+          curl -fsSL -o /tmp/r231-push.zip "$url"
           unzip -o /tmp/r231-push.zip -d /tmp/r231-push
           git bundle verify /tmp/r231-push/r231-push.bundle
           git fetch /tmp/r231-push/r231-push.bundle refs/heads/main:refs/remotes/payload/main
