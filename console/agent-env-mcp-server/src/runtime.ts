@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { McpServer, ProtocolError, type ServerContext } from '@modelcontextprotocol/server'
+import { McpServer, ProtocolError, type ServerContext, type ServerExtension } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { AppsManager } from './apps/manager.js'
@@ -33,7 +33,12 @@ import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDi
 import { configureUntrustedBoundary, markUntrustedResult } from './lib/untrusted.js'
 import { getResilienceService, resilienceMetaSlot, runWithExecutionSignal, type ResilienceService } from './lib/resilience.js'
 import { installToolsListTracing, installToolTracing, wrapToolHandlerWithTracing } from './lib/tracing.js'
-import { attachServerInfoMeta, serverInfoMeta } from './lib/server-identity.js'
+import {
+  attachServerInfoMeta,
+  OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID,
+  oauthClientCredentialsEnabled,
+  serverInfoMeta,
+} from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
@@ -2796,6 +2801,19 @@ export function buildMcpServerInstance(
     },
   }
   const localSubscribedResourceUris = new Set<string>()
+  // R185: the client_credentials extension is advertised only while the grant
+  // is enabled; the server is built per request, so the switch is read here.
+  const serverExtensions: ServerExtension[] = [
+    createTasksExtension(stores.taskJobs, { access: () => tasksAccess }),
+    createEventsExtension(stores.events, {
+      access: () => eventsAccess,
+      roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
+      webhooks: stores.webhooks,
+    }),
+    ...(oauthClientCredentialsEnabled()
+      ? [{ id: OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID, setup() {} }]
+      : []),
+  ]
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
     {
@@ -2810,16 +2828,10 @@ export function buildMcpServerInstance(
       requestState: {
         verify: (state, ctx) => mrtrCodec(stores.config.home).verify(state, ctx),
       },
-      // Roadmap P5: the extension advertises itself in `server/discover` and
-      // serves `tasks/get`, `tasks/update` and `tasks/cancel`.
-      extensions: [
-        createTasksExtension(stores.taskJobs, { access: () => tasksAccess }),
-        createEventsExtension(stores.events, {
-          access: () => eventsAccess,
-          roots: { workspaceDir: stores.config.workspaceDir, sandboxDir: stores.config.sandboxDir },
-          webhooks: stores.webhooks,
-        }),
-      ],
+      // Roadmap P5: the extensions advertise themselves in `server/discover`;
+      // Tasks serve tasks/*, Events serve events/*, OAuth Client Credentials
+      // only declares its id while the grant is enabled (R185).
+      extensions: serverExtensions,
       // Roadmap P7: the logging capability stays declared so a request that
       // named `io.modelcontextprotocol/logLevel` can receive one
       // `notifications/message` (SEP-2577 keeps it during the deprecation

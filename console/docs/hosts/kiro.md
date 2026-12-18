@@ -93,9 +93,14 @@ kiro-cli mcp add --name mcp-aio --url https://mcp.zielu.uk/mcp?profile=gateway \
 
 Enable `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` on the server and add the
 client to `oauth-clients.json` (`client_id`, `client_secret_hash` or `jwks`,
-scopes `["mcp:call"]`). `setup --host kiro --auth client-credentials
---oauth-client-id <id>` accepts the option and explains the CLI step in
-`notes`; the secret stays in Kiro's credential store, never in `mcp.json`.
+scopes `["mcp:call"]`). While the grant is on, the server metadata lists
+`token_endpoint_auth_signing_alg_values_supported: ["ES256", "RS256"]`, and
+`server/discover` plus the Server Card advertise
+`io.modelcontextprotocol/oauth-client-credentials: {}`, so Kiro CLI 3.10.1+
+(and Inspector 2.19.0+) can detect the extension; all three disappear when the
+grant is off. `setup --host kiro --auth client-credentials --oauth-client-id
+<id>` accepts the option and explains the CLI step in `notes`; the secret stays
+in Kiro's credential store, never in `mcp.json`.
 
 ## Add from the CLI
 

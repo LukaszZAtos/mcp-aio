@@ -54,6 +54,27 @@ default-profile text), `console/docs/hosts/README.md`,
 change: version stays 0.1.72, 378 tools in 52 groups, 88 suites, no product
 code, tests or website changes, no new dependency.
 
+### OAuth Client Credentials metadata and extension advertisement (R185, L3 round 20)
+
+With `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`, authorization-server
+metadata now includes `token_endpoint_auth_signing_alg_values_supported:
+["ES256", "RS256"]` (exactly the algorithms `verifyClientAssertion` accepts
+for `private_key_jwt`). The `io.modelcontextprotocol/oauth-client-credentials`
+extension is advertised as `{}` in `server/discover`
+`capabilities.extensions` and in the Server Card `remotes[].extensionsInfo` only
+while the grant is on; with the flag off both the algorithm list and the
+extension entry are absent, so metadata, discover and card output stay as
+before. Token issuance and validation are unchanged, and auth methods stay
+limited to `client_secret_basic`, `client_secret_post` and `private_key_jwt`.
+Tests extend `console/tests/oauth-discovery.test.ts` (flag off/on/off: metadata,
+discover and card) and `console/tests/discovery-view.test.ts` (empty extension
+entry parses); docs updated in `console/docs/operator-runbook.md` section 38,
+`console/docs/hosts/kiro.md`, `console/docs/hosts/inspector.md`,
+`console/docs/hosts/README.md`, `console/README.md`, `README.md`, and L3 is
+marked closed in `console/docs/research/round20-2026-12.md`; proof in
+`console/docs/proof/r185-oauth-client-credentials-meta.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Isolate artifacts per token on REST `/api/artifacts*` (R182, L1 round 20)
 
 `GET /api/artifacts`, `GET /api/artifacts/:id` and `POST /api/artifacts/:id/grep`

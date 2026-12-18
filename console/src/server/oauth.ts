@@ -1014,6 +1014,11 @@ export class OAuthService {
       token_endpoint_auth_methods_supported: clientCredentialsEnabled()
         ? ['none', ...CLIENT_CREDENTIALS_AUTH_METHODS]
         : ['none'],
+      // R185: private_key_jwt needs the allowed assertion signing algorithms;
+      // exactly the two algorithms verifyClientAssertion accepts.
+      ...(clientCredentialsEnabled()
+        ? { token_endpoint_auth_signing_alg_values_supported: ['ES256', 'RS256'] }
+        : {}),
       ...(dpopEnabled() ? { dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS] } : {}),
       authorization_response_iss_parameter_supported: true,
       oauth_supported: true,
