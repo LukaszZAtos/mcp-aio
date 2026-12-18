@@ -32,6 +32,30 @@ full admin overview. L3 is marked closed in the safe variant in
 decision remains with Lukasz. Proof in
 `console/docs/proof/r198-operator-routes.md`. Version stays 0.1.72, 378 tools in
 52 groups, 88 suites, no new dependency.
+### Per-token cost report on the trace/run owner field (R199, first step of F1 round 21)
+
+`TraceStore.tokenSavingsReport` now returns `byToken` (per-token `key`, `tokenId`,
+`unattributed`, `calls`, `tokens`, `resultTokens`, `sessions`, `sharePct`) and
+`byTokenScope` (`all` for an operator/admin view, `own` for a token view), and
+accepts an optional `tokenId` filter (a token id or `unattributed`). Legacy
+events without `tokenId` stay in the `unattributed` bucket, which is operator
+only. `token_savings_report` passes the caller's owner access (same rule as the
+R194 REST routes) and exposes the `tokenId` filter; an ordinary token sees only
+its own usage, an admin sees every token plus `unattributed`. `GET /api/costs`
+passes `?tokenId=` in the admin view only, adds the token `label` from the
+token store when available, and keeps the non-admin token on its own totals.
+The console costs view (`console/src/views/CostsView.tsx`) shows the per-token
+breakdown table for admin with label or shortened id, calls, tokens, result
+tokens, sessions and share, and a clear empty state; the non-admin view is
+unchanged. New texts exist in all six locales (`i18n:gate` exit 0). No new MCP
+tool, no hard per-token budgets; version stays 0.1.72, 378 tools in 52 groups,
+88 suites. Tests in `console/tests/large-results.test.ts` cover two tokens,
+admin `byToken` with both plus `unattributed`, each token seeing only its own
+row, the admin `tokenId`/`unattributed` filters, the ordinary token's foreign
+filter being ignored, and the MCP tool access. The optional `tokenId` parameter
+refreshes the tool snapshot (`console/docs/proof-agent-ux/tools-snapshot.json`)
+for the `ops` and `full` profiles only; tool counts stay 223 and 378 and profile
+membership is unchanged. Proof in `console/docs/proof/r199-cost-attribution.md`.
 
 ### Trace/run owner and per-token filtering on `traces:read` routes (R194, L2 round 21)
 

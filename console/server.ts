@@ -5216,7 +5216,28 @@ export async function createMcpAioApp(
             lastAt: lastCall?.ts ?? null,
           }
         : null
-      const report = await stores.traces.tokenSavingsReport({ limit: 50, access })
+      // R199: admin gets the per-token breakdown (and may filter with ?tokenId=
+      // or ?tokenId=unattributed); an ordinary token stays on its own totals.
+      const rawTokenFilter = typeof req.query.tokenId === 'string' ? req.query.tokenId.trim() : ''
+      const tokenIdFilter = access.operator && rawTokenFilter ? rawTokenFilter : undefined
+      let report = await stores.traces.tokenSavingsReport({
+        limit: 50,
+        access,
+        ...(tokenIdFilter ? { tokenId: tokenIdFilter } : {}),
+      })
+      if (access.operator && report.byToken.some((row) => row.tokenId !== null)) {
+        try {
+          const labels = new Map((await stores.tokens.list()).map((token) => [token.id, token.label]))
+          report = {
+            ...report,
+            byToken: report.byToken.map((row) =>
+              row.tokenId === null ? row : { ...row, label: labels.get(row.tokenId) ?? null },
+            ),
+          }
+        } catch {
+          // Token store unavailable: keep tokenId-only rows.
+        }
+      }
       sendRedactedJson(res, 200, {
         ok: true,
         generatedAt: report.generatedAt,

@@ -13,7 +13,14 @@ import type { OwnerAccess } from '../store/access.js'
 import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 
-export type TraceContext = AgentContext
+export type TraceContext = AgentContext & { ownerId?: string | null; artifactOperator?: boolean }
+
+/** R199: same owner rule as the REST routes; stdio/unidentified callers keep the operator view. */
+function traceAccessFor(context: TraceContext): OwnerAccess | undefined {
+  if (context.artifactOperator === true) return { ownerId: context.ownerId ?? null, operator: true }
+  if (context.ownerId) return { ownerId: context.ownerId, operator: false }
+  return undefined
+}
 
 export function newSessionId(): string {
   return `ses_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`
@@ -297,16 +304,26 @@ export function registerTraceTools(
     {
       title: 'Report token cost and savings',
       description:
-        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation. gatewaySavings names gatewayMetaOverheadPerCall and gatewayMetaOverheadTotal only when dispatchMeasured is true (dispatchSamples at least 5); otherwise both are null and dispatchReason says why, while a measured zero means a real zero. searchOverhead reports tool_search/tool_describe/tool_dispatch counts, search result tokens, estimated saved schema tokens, ratios and percentages from the trace; it is a measurement, not ranking input.',
+        'Read the real trace and show where tokens go: the most expensive tools and profiles (average tokens per task), the projected saving of running the same full-profile tasks on the 3-tool gateway profile, and one data-backed recommendation. gatewaySavings names gatewayMetaOverheadPerCall and gatewayMetaOverheadTotal only when dispatchMeasured is true (dispatchSamples at least 5); otherwise both are null and dispatchReason says why, while a measured zero means a real zero. searchOverhead reports tool_search/tool_describe/tool_dispatch counts, search result tokens, estimated saved schema tokens, ratios and percentages from the trace; it is a measurement, not ranking input. byToken (R199) breaks cost down per token id with byTokenScope: an ordinary token sees only its own usage (scope own); an operator/admin sees every token plus unattributed legacy events without tokenId (scope all) and may filter with tokenId (a token id or "unattributed").',
       inputSchema: z.object({
         sessionId: z.string().max(120).optional(),
         limit: z.number().int().min(1).max(50).optional().default(10),
+        tokenId: z
+          .string()
+          .max(120)
+          .optional()
+          .describe('Operator/admin filter: one token id, or "unattributed" for legacy events without tokenId. An ordinary token always sees only its own usage.'),
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const report = await traces.tokenSavingsReport({ sessionId: args.sessionId, limit: args.limit })
+        const report = await traces.tokenSavingsReport({
+          sessionId: args.sessionId,
+          limit: args.limit,
+          tokenId: args.tokenId,
+          access: traceAccessFor(context),
+        })
         return okJson(report)
       } catch (error) {
         return fail(describeError(error))

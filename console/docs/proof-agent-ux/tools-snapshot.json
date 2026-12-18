@@ -25983,7 +25983,7 @@
     },
     "ops": {
       "count": 223,
-      "hash": "1707225786027e71b4cd04647f5cc7d49254b35d85bb64b4b6adb1347fd562a6",
+      "hash": "46eaa05a45c4116c1c83a5dc321bf020500d4703b0089a9aa6793a41b48275d1",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -41419,6 +41419,11 @@
                 "description": "Maximum length: 120.",
                 "maxLength": 120,
                 "type": "string"
+              },
+              "tokenId": {
+                "description": "Operator/admin filter: one token id, or \"unattributed\" for legacy events without tokenId. An ordinary token always sees only its own usage. Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
               }
             },
             "type": "object"
@@ -42623,7 +42628,7 @@
     },
     "full": {
       "count": 378,
-      "hash": "3413d81597bc0ec6097cc361b91f0230ad9b4295b097360f695251d3fc8b8d34",
+      "hash": "946e5d95a831ee24ec77145d4e3334ed4d1e35863d2a0adc865cc0252eb231b5",
       "tools": [
         {
           "name": "agent_activity",
@@ -69848,6 +69853,11 @@
               },
               "sessionId": {
                 "description": "Maximum length: 120.",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "tokenId": {
+                "description": "Operator/admin filter: one token id, or \"unattributed\" for legacy events without tokenId. An ordinary token always sees only its own usage. Maximum length: 120.",
                 "maxLength": 120,
                 "type": "string"
               }

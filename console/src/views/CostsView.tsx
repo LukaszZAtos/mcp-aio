@@ -90,9 +90,23 @@ interface Recommendation {
   title: string | null
 }
 
+interface TokenRow {
+  key: string
+  tokenId: string | null
+  label: string | null
+  unattributed: boolean
+  calls: number | null
+  tokens: number | null
+  resultTokens: number | null
+  sessions: number | null
+  sharePct: number | null
+}
+
 interface ReportInfo {
   topTools: ToolRow[] | null
   topProfiles: ProfileRow[] | null
+  byToken: TokenRow[] | null
+  byTokenScope: 'all' | 'own' | null
   gatewaySavings: GatewaySavings | null
   recommendation: Recommendation | null | undefined
 }
@@ -215,6 +229,28 @@ function parseProfileRow(value: unknown): ProfileRow | null {
   }
 }
 
+function parseTokenRow(value: unknown): TokenRow | null {
+  if (!isRecord(value)) return null
+  const tokenId = strOrNull(value.tokenId)
+  const key = strOrNull(value.key) ?? tokenId ?? 'unattributed'
+  const label = strOrNull(value.label)
+  return {
+    key,
+    tokenId,
+    label: label && label.trim() ? label.trim() : null,
+    unattributed: value.unattributed === true || key === 'unattributed',
+    calls: numOrNull(value.calls),
+    tokens: numOrNull(value.tokens),
+    resultTokens: numOrNull(value.resultTokens),
+    sessions: numOrNull(value.sessions),
+    sharePct: numOrNull(value.sharePct),
+  }
+}
+
+function shortTokenId(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id
+}
+
 function parseGatewaySavings(value: unknown): GatewaySavings | null {
   if (!isRecord(value)) return null
   return {
@@ -252,9 +288,15 @@ function parseReport(value: unknown): ReportInfo | null {
   const profiles = Array.isArray(value.topProfiles)
     ? (value.topProfiles.map(parseProfileRow).filter((row) => row !== null) as ProfileRow[])
     : null
+  const tokens = Array.isArray(value.byToken)
+    ? (value.byToken.map(parseTokenRow).filter((row) => row !== null) as TokenRow[])
+    : null
+  const scope = value.byTokenScope === 'all' || value.byTokenScope === 'own' ? value.byTokenScope : null
   return {
     topTools: tools,
     topProfiles: profiles,
+    byToken: tokens,
+    byTokenScope: scope,
     gatewaySavings: parseGatewaySavings(value.gatewaySavings),
     recommendation: 'recommendation' in value ? parseRecommendation(value.recommendation) : undefined,
   }
@@ -702,6 +744,63 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
           )}
         </div>
       </section>
+
+      {report?.byTokenScope === 'all' && (
+        <section aria-labelledby="costs-tokens-heading" className="space-y-3">
+          <h3 id="costs-tokens-heading" className="text-lead uppercase tracking-wide text-ink">
+            {__t('costs.section.tokens')}
+          </h3>
+          <p className="text-body text-ink">{__t('costs.tokens.hint')}</p>
+          <div className="rounded-lg border border-line bg-surface p-4">
+            {report.byToken === null ? (
+              <p className="text-body text-ink">{__t('costs.noData')}</p>
+            ) : report.byToken.length === 0 ? (
+              <p className="text-body text-ink">{__t('costs.tokens.empty')}</p>
+            ) : (
+              <div className="overflow-x-auto" tabIndex={0} aria-label={__t('costs.section.tokens')}>
+                <table className="w-full min-w-[46rem] border-collapse text-left text-micro">
+                  <thead>
+                    <tr className="border-b border-line text-muted-ink">
+                      <th scope="col" className="px-2 py-1.5 font-medium">{__t('costs.tokens.label')}</th>
+                      <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('costs.table.calls')}</th>
+                      <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('costs.table.tokens')}</th>
+                      <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('costs.table.resultTokens')}</th>
+                      <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('costs.tokens.sessions')}</th>
+                      <th scope="col" className="px-2 py-1.5 text-right font-medium">{__t('costs.table.share')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.byToken.map((row) => (
+                      <tr key={row.key} className="border-b border-line align-top">
+                        <td className="break-all px-2 py-1.5 text-ink" title={row.tokenId ?? 'unattributed'}>
+                          {row.unattributed
+                            ? __t('costs.tokens.unattributed')
+                            : row.label ?? shortTokenId(row.tokenId ?? row.key)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                          {row.calls === null ? __t('costs.noData') : formatNumber(row.calls)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                          {row.tokens === null ? __t('costs.noData') : formatNumber(row.tokens)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                          {row.resultTokens === null ? __t('costs.noData') : formatNumber(row.resultTokens)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                          {row.sessions === null ? __t('costs.noData') : formatNumber(row.sessions)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
+                          {row.sharePct === null ? __t('costs.noData') : `${formatNumber(row.sharePct)}%`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="costs-savings-heading" className="space-y-3">
         <h3 id="costs-savings-heading" className="text-lead uppercase tracking-wide text-ink">

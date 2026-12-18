@@ -162,7 +162,8 @@ async function main(): Promise<void> {
     const agentAToken = await mint('r86-agent-a', 'agent', ['mcp:call'])
     const agentBToken = await mint('r86-agent-b', 'agent', ['mcp:call'])
     const apiReaderADetails = await mintDetails('r182-reader-a', 'agent', ['mcp:call', 'traces:read'])
-    const apiReaderB = await mint('r182-reader-b', 'agent', ['mcp:call', 'traces:read'])
+    const apiReaderBDetails = await mintDetails('r182-reader-b', 'agent', ['mcp:call', 'traces:read'])
+    const apiReaderB = apiReaderBDetails.token
     const apiReaderA = apiReaderADetails.token
     const readOnlyAdminToken = await mint('r198-readonly-admin', 'admin', ['mcp:call', 'traces:read'])
 
@@ -536,6 +537,33 @@ async function main(): Promise<void> {
     })
     await legacyTraceStore.waitForPending()
 
+    // R199 (F1 step 1): two tokens own cost traces; legacy events stay unattributed.
+    legacyTraceStore.record({
+      sessionId: 'r199-cost-a',
+      agent: 'reader-a',
+      kind: 'tool',
+      tool: 'fs_read',
+      status: 'ok',
+      outputChars: 380,
+      tokens: 100,
+      resultTokens: 95,
+      profile: 'full',
+      tokenId: apiReaderADetails.tokenId,
+    })
+    legacyTraceStore.record({
+      sessionId: 'r199-cost-b',
+      agent: 'reader-b',
+      kind: 'tool',
+      tool: 'task_list',
+      status: 'ok',
+      outputChars: 1200,
+      tokens: 300,
+      resultTokens: 290,
+      profile: 'full',
+      tokenId: apiReaderBDetails.tokenId,
+    })
+    await legacyTraceStore.waitForPending()
+
     const runListB = await restJson(apiReaderB, '/api/runs')
     assert.equal(runListB.status, 200)
     const runIdsB = (runListB.body.runs as Array<{ id: string }>).map((run) => run.id)
@@ -599,6 +627,101 @@ async function main(): Promise<void> {
     const costsAdmin = await restJson(adminToken, '/api/costs?sessionId=r182-rest-a')
     assert.equal(costsAdmin.status, 200)
     assert.equal(costsAdmin.body.session?.sessionId, 'r182-rest-a', 'admin sees A session cost')
+
+    // R199: admin sees both token rows plus unattributed legacy rows; each token
+    // sees only its own row and never sees the legacy unattributed bucket.
+    const costsAdminAll = await restJson(adminToken, '/api/costs')
+    assert.equal(costsAdminAll.status, 200)
+    assert.equal(costsAdminAll.body.report.byTokenScope, 'all', 'admin gets the operator breakdown')
+    const adminTokenRows = costsAdminAll.body.report.byToken as Array<{
+      key: string
+      tokenId: string | null
+      label?: string | null
+      unattributed: boolean
+      tokens: number
+      calls: number
+    }>
+    const rowA = adminTokenRows.find((row) => row.key === apiReaderADetails.tokenId)
+    const rowB = adminTokenRows.find((row) => row.key === apiReaderBDetails.tokenId)
+    const rowLegacy = adminTokenRows.find((row) => row.key === 'unattributed')
+    assert.ok(rowA, 'admin byToken includes token A')
+    assert.ok(rowB, 'admin byToken includes token B')
+    assert.ok(rowLegacy, 'admin byToken includes unattributed legacy events')
+    assert.equal(rowA.unattributed, false)
+    assert.equal(rowB.unattributed, false)
+    assert.equal(rowLegacy.unattributed, true)
+    assert.equal(rowLegacy.tokenId, null)
+    assert.ok(rowA.tokens >= 100, `token A cost is counted, got ${rowA.tokens}`)
+    assert.ok(rowB.tokens >= 300, `token B cost is counted, got ${rowB.tokens}`)
+    assert.ok(rowLegacy.tokens >= 3, `legacy events are not assigned to a token, got ${rowLegacy.tokens}`)
+    assert.equal(rowA.label, 'r182-reader-a', 'admin row carries the token label')
+    assert.equal(rowB.label, 'r182-reader-b', 'admin row carries the token label')
+
+    const costsOwnA = await restJson(apiReaderA, '/api/costs')
+    assert.equal(costsOwnA.status, 200)
+    assert.equal(costsOwnA.body.report.byTokenScope, 'own', 'token A gets its own scope')
+    const rowsOwnA = costsOwnA.body.report.byToken as Array<{ key: string; tokenId: string | null; unattributed: boolean }>
+    assert.equal(rowsOwnA.length, 1, 'token A sees one byToken row')
+    assert.equal(rowsOwnA[0]!.key, apiReaderADetails.tokenId)
+    assert.equal(rowsOwnA[0]!.unattributed, false)
+    assert.equal(JSON.stringify(costsOwnA.body).includes(apiReaderBDetails.tokenId), false, 'token A must not see token B cost')
+    assert.equal(rowsOwnA.some((row) => row.unattributed), false, 'token A must not see unattributed cost')
+
+    const costsOwnB = await restJson(apiReaderB, '/api/costs')
+    assert.equal(costsOwnB.status, 200)
+    assert.equal(costsOwnB.body.report.byTokenScope, 'own')
+    const rowsOwnB = costsOwnB.body.report.byToken as Array<{ key: string; unattributed: boolean }>
+    assert.deepEqual(rowsOwnB.map((row) => row.key), [apiReaderBDetails.tokenId], 'token B sees only its own row')
+    assert.equal(JSON.stringify(costsOwnB.body).includes(apiReaderADetails.tokenId), false, 'token B must not see token A cost')
+    assert.equal(rowsOwnB.some((row) => row.unattributed), false, 'token B must not see unattributed cost')
+
+    const costsAdminFilterA = await restJson(adminToken, `/api/costs?tokenId=${encodeURIComponent(apiReaderADetails.tokenId)}`)
+    assert.equal(costsAdminFilterA.status, 200)
+    const filteredRowsA = costsAdminFilterA.body.report.byToken as Array<{ key: string; tokens: number }>
+    assert.deepEqual(filteredRowsA.map((row) => row.key), [apiReaderADetails.tokenId], 'admin tokenId filter narrows byToken')
+    assert.ok(filteredRowsA[0]!.tokens >= 100)
+    const costsAdminUnattributed = await restJson(adminToken, '/api/costs?tokenId=unattributed')
+    assert.equal(costsAdminUnattributed.status, 200)
+    assert.deepEqual(
+      (costsAdminUnattributed.body.report.byToken as Array<{ key: string }>).map((row) => row.key),
+      ['unattributed'],
+      'admin can filter the unattributed legacy bucket',
+    )
+    const costsOwnAForeignFilter = await restJson(apiReaderA, `/api/costs?tokenId=${encodeURIComponent(apiReaderBDetails.tokenId)}`)
+    assert.equal(costsOwnAForeignFilter.status, 200)
+    assert.deepEqual(
+      (costsOwnAForeignFilter.body.report.byToken as Array<{ key: string }>).map((row) => row.key),
+      [apiReaderADetails.tokenId],
+      'ordinary token cannot use tokenId to read another token cost',
+    )
+
+    // R199: the MCP tool applies the same access rule and admin filter.
+    const savingsOwnA = await callTool(apiReaderA, 'profile=full&session=r199-cost-a', 'token_savings_report', { limit: 50 })
+    assert.equal(savingsOwnA.result.isError, undefined, savingsOwnA.text)
+    const savingsOwnAJson = JSON.parse(savingsOwnA.text) as {
+      byTokenScope: string
+      byToken: Array<{ key: string; unattributed: boolean }>
+    }
+    assert.equal(savingsOwnAJson.byTokenScope, 'own')
+    assert.deepEqual(savingsOwnAJson.byToken.map((row) => row.key), [apiReaderADetails.tokenId], 'MCP token A sees only its own row')
+    assert.equal(savingsOwnAJson.byToken.some((row) => row.unattributed), false)
+    const savingsAdmin = await callTool(adminToken, 'profile=full&session=r199-cost-admin', 'token_savings_report', { limit: 50 })
+    assert.equal(savingsAdmin.result.isError, undefined, savingsAdmin.text)
+    const savingsAdminJson = JSON.parse(savingsAdmin.text) as {
+      byTokenScope: string
+      byToken: Array<{ key: string; unattributed: boolean; tokenId: string | null }>
+    }
+    assert.equal(savingsAdminJson.byTokenScope, 'all')
+    assert.ok(savingsAdminJson.byToken.some((row) => row.key === apiReaderADetails.tokenId), 'MCP admin sees token A')
+    assert.ok(savingsAdminJson.byToken.some((row) => row.key === apiReaderBDetails.tokenId), 'MCP admin sees token B')
+    assert.ok(savingsAdminJson.byToken.some((row) => row.unattributed && row.tokenId === null), 'MCP admin sees unattributed')
+    const savingsAdminLegacy = await callTool(adminToken, 'profile=full&session=r199-cost-admin', 'token_savings_report', {
+      limit: 50,
+      tokenId: 'unattributed',
+    })
+    assert.equal(savingsAdminLegacy.result.isError, undefined, savingsAdminLegacy.text)
+    const savingsAdminLegacyJson = JSON.parse(savingsAdminLegacy.text) as { byToken: Array<{ key: string }> }
+    assert.deepEqual(savingsAdminLegacyJson.byToken.map((row) => row.key), ['unattributed'], 'MCP admin can filter unattributed')
 
     const auditA = await restJson(apiReaderA, '/api/audit?range=day&session=r182-rest-a')
     assert.equal(auditA.status, 200)

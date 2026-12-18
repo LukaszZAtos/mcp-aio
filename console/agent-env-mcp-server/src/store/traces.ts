@@ -80,6 +80,21 @@ export interface TokenSavingsReport {
     sessions: number
     profiles: number
   }
+  /** R199: cost per token id; legacy events without tokenId group as `unattributed` (operator only). */
+  byToken: Array<{
+    key: string
+    tokenId: string | null
+    unattributed: boolean
+    /** Filled by the console /api/costs route from the token store when available. */
+    label?: string | null
+    calls: number
+    tokens: number
+    resultTokens: number
+    sessions: number
+    sharePct: number
+  }>
+  /** R199: `all` for the operator/admin view (with unattributed), `own` for a token view. */
+  byTokenScope: 'all' | 'own'
   topTools: Array<{
     tool: string
     calls: number
@@ -459,10 +474,19 @@ export class TraceStore {
    * the dispatch overhead observed in gateway sessions (0 when no gateway
    * sample exists yet). It returns at most one data-backed recommendation.
    */
-  async tokenSavingsReport(options: { sessionId?: string; limit?: number; access?: OwnerAccess } = {}): Promise<TokenSavingsReport> {
+  async tokenSavingsReport(
+    options: { sessionId?: string; limit?: number; access?: OwnerAccess; tokenId?: string } = {},
+  ): Promise<TokenSavingsReport> {
     const limit = Math.min(50, Math.max(1, Math.floor(options.limit ?? 10)))
+    const operatorView = !options.access || options.access.operator === true
+    const tokenFilter = typeof options.tokenId === 'string' && options.tokenId.trim() ? options.tokenId.trim() : null
     const all = (await this.loadAll()).filter((e) => canAccessOwner(e.tokenId, options.access))
-    const scoped = all.filter((e) => e.kind === 'tool' && (!options.sessionId || e.sessionId === options.sessionId))
+    const sessionScoped = all.filter((e) => e.kind === 'tool' && (!options.sessionId || e.sessionId === options.sessionId))
+    const scoped = tokenFilter
+      ? sessionScoped.filter((e) =>
+          tokenFilter === 'unattributed' ? !(typeof e.tokenId === 'string' && e.tokenId.length > 0) : e.tokenId === tokenFilter,
+        )
+      : sessionScoped
     const visible = scoped.filter((e) => e.meta?.dispatched !== true)
     const nested = scoped.filter((e) => e.meta?.dispatched === true)
     const sumTokens = (list: TraceEvent[]): number => list.reduce((s, e) => s + (e.tokens ?? 0), 0)
@@ -471,6 +495,32 @@ export class TraceStore {
     const totalTokens = sumTokens(visible)
     const totalResultTokens = sumResultTokens(visible)
     const sharePct = (part: number): number => (totalTokens > 0 ? Number(((part / totalTokens) * 100).toFixed(1)) : 0)
+
+    // R199: per-token cost breakdown. A token's view is already filtered to its
+    // own events; unattributed legacy events are only in the operator view.
+    const tokenMap = new Map<string, TraceEvent[]>()
+    for (const e of visible) {
+      const key = typeof e.tokenId === 'string' && e.tokenId.length > 0 ? e.tokenId : 'unattributed'
+      const list = tokenMap.get(key) ?? []
+      list.push(e)
+      tokenMap.set(key, list)
+    }
+    const byToken = Array.from(tokenMap.entries())
+      .map(([key, list]) => {
+        const tokens = sumTokens(list)
+        const unattributed = key === 'unattributed'
+        return {
+          key,
+          tokenId: unattributed ? null : key,
+          unattributed,
+          calls: list.length,
+          tokens,
+          resultTokens: sumResultTokens(list),
+          sessions: new Set(list.map((e) => e.sessionId)).size,
+          sharePct: sharePct(tokens),
+        }
+      })
+      .sort((a, b) => b.tokens - a.tokens || b.calls - a.calls || a.key.localeCompare(b.key))
 
     const toolMap = new Map<string, TraceEvent[]>()
     for (const e of visible) {
@@ -641,6 +691,8 @@ export class TraceStore {
         sessions: new Set(visible.map((e) => e.sessionId)).size,
         profiles: profileMap.size,
       },
+      byToken,
+      byTokenScope: operatorView ? 'all' : 'own',
       topTools: allTopTools.slice(0, limit),
       topProfiles,
       searchOverhead,
