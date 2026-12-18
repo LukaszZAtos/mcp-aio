@@ -132,7 +132,7 @@ export function registerSourceTools(
           refresh: args.refresh,
         })
         const q = (args.query ?? '').trim().toLowerCase()
-        const entries = q
+        const entries = q && source.kind !== 'skills-sh'
           ? res.catalog.entries.filter(
               (e) => e.name.toLowerCase().includes(q) || e.description.toLowerCase().includes(q),
             )
@@ -158,6 +158,8 @@ export function registerSourceTools(
       inputSchema: z.object({
         sourceId: z.string().min(1).max(80),
         name: z.string().min(1).max(120),
+        path: z.string().max(512).optional(),
+        query: z.string().max(200).optional(),
         overwrite: z.boolean().optional().default(true),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -166,8 +168,8 @@ export function registerSourceTools(
       try {
         const source = await sources.get(args.sourceId)
         if (!source) return fail(`Source "${args.sourceId}" not found.`)
-        const res = await loadCatalog({ source, store: sources, config, refresh: false })
-        const entry = entryFor(res.catalog.entries, args.name)
+        const res = await loadCatalog({ source, store: sources, config, query: args.query, refresh: false })
+        const entry = entryFor(res.catalog.entries, args.name, args.path)
         if (!entry) return fail(`Skill "${args.name}" not found in source "${source.id}".`)
         const imported = await importSkillEntry({
           source,

@@ -2639,6 +2639,7 @@ export function buildMcpServerInstance(
     oobApprovalId?: string | null
     /** R9: explicit profile label for traces when no HTTP MRTR profile is set. */
     profile?: string
+    internalCatalog?: boolean
     taskJobs?: TaskJobStore
     /** `_meta["io.modelcontextprotocol/logLevel"]` of this exchange, if any. */
     requestLogLevel?: string | null
@@ -3532,7 +3533,7 @@ export function buildMcpServerInstance(
   // MCP Apps: keep `_meta.ui` only for a host that declared the extension.
   installMcpAppsToolMeta(server, { mcpApps: options?.mcpApps })
   // R15: measure the final tools/list result (after list-order and app meta).
-  installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile)
+  if (!options?.internalCatalog) installToolsListTracing(server, stores.traces, sessionId, agent, traceProfile)
 
   // R5 part 2: advertise one SHA-256 digest of the whole registered tool
   // definition set (description + inputSchema + outputSchema + annotations)

@@ -4992,7 +4992,7 @@ export interface AgentEfficiencyHubOverviewReport {
     refutedDeadEndsBlocked: number
     activeCheckpointQueuesCount: number
     idempotencyDeduplicatedReplays: number
-    averageGroundingScorePct: number
+    averageGroundingScorePct: number | null
   }
   auditPillars: AgentEfficiencyAuditPillar[]
   hypotheses: AgentHypothesisRecord[]

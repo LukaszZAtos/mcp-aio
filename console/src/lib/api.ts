@@ -67,12 +67,27 @@ export async function apiRequest<T>(
     }
   }
 
-  const response = await fetch(path, {
+  const request = () => fetch(path, {
     signal: options?.signal,
     method,
     headers,
     ...(serializedBody !== undefined ? { body: serializedBody } : {}),
   })
+
+  let response = await request()
+  // Only retry dashboard reads. Never replay a completion, key change or probe.
+  if (method === 'GET' && ['/api/inference/providers', '/api/inference/latency-monitor', '/api/tools/catalog', '/api/overview'].includes(path)) {
+    for (const delay of [500, 1500]) {
+      if (![502, 503, 504].includes(response.status)) break
+      await response.body?.cancel().catch(() => undefined)
+      await new Promise(resolve => setTimeout(resolve, delay))
+      options?.signal?.throwIfAborted()
+      if (headers.Authorization && headers.Authorization !== 'Bearer ' + inMemoryBearerToken) {
+        throw new DOMException('Session changed', 'AbortError')
+      }
+      response = await request()
+    }
+  }
 
   if (response.status === 204) {
     notifyCrossTabMutationFromApi(method, path, requestBodyObject, null)

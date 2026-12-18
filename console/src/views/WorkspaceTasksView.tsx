@@ -21,7 +21,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { EphemeralMemorySweeperPanel } from '../components/EphemeralMemorySweeperPanel'
 import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
@@ -56,7 +56,6 @@ interface CatalogBrowseItem {
   description: string
   path: string
   url: string | null
-  provenance: string
 }
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -305,9 +304,20 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     }
   }
 
-  async function handleBrowseSource(e?: FormEvent, refresh = false) {
+  const selectedSourceKind = sources.find(s => s.id === selectedSourceId)?.kind
+  const browseRequest = useRef(0)
+  const [submittedQuery, setSubmittedQuery] = useState('')
+  useEffect(() => {
+    if (tab === 'sources' && selectedSourceId && selectedSourceKind && selectedSourceKind !== 'mcp') {
+      void handleBrowseSource(undefined, false, '')
+    }
+    return () => { browseRequest.current++ }
+  }, [tab, selectedSourceId, selectedSourceKind])
+
+  async function handleBrowseSource(e?: FormEvent, refresh = false, query = catalogQuery.trim()) {
     if (e) e.preventDefault()
     if (!selectedSourceId) return
+    const request = ++browseRequest.current
     setBrowsingSource(true)
     setError(null)
     setFeedback(null)
@@ -316,19 +326,22 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         `/api/sources/${encodeURIComponent(selectedSourceId)}/browse`,
         {
           method: 'POST',
-          body: { query: catalogQuery.trim(), refresh },
+          body: { query, refresh },
         },
       )
+      if (request !== browseRequest.current) return
+      setSubmittedQuery(query)
       setCatalogSkills(res.skills)
       setFeedback(__t('znaleziono-0-pozycji-w-zrodle-7g7mrk', { 0: res.skills.length, 1: selectedSourceId }))
     } catch (err) {
+      if (request !== browseRequest.current) return
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-katalogu-ktbph2'))
     } finally {
-      setBrowsingSource(false)
+      if (request === browseRequest.current) setBrowsingSource(false)
     }
   }
 
-  async function handleImportSkill(name: string) {
+  async function handleImportSkill({ name, path }: CatalogBrowseItem) {
     if (!selectedSourceId) return
     setImportingName(name)
     setError(null)
@@ -336,7 +349,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     try {
       await apiRequest(`/api/sources/${encodeURIComponent(selectedSourceId)}/import`, {
         method: 'POST',
-        body: { name, overwrite: true },
+        body: { name, path, query: submittedQuery, overwrite: false },
       })
       setFeedback(__t('zaimportowano-skill-0-do-lokalnej-fgpx6k', { 0: name }))
     } catch (err) {
@@ -1415,6 +1428,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 key={src.id}
                 type="button"
                 onClick={() => {
+                  if (src.id === selectedSourceId) return
+                  setCatalogQuery('')
                   setSelectedSourceId(src.id)
                   setCatalogSkills([])
                 }}
@@ -1489,16 +1504,16 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 {catalogSkills.length > 0 && (
                   <div className="divide-y divide-line border-t border-line pt-2">
                     {catalogSkills.map((item) => (
-                      <div key={item.provenance + item.path} className="py-3 flex flex-wrap items-start justify-between gap-3">
+                      <div key={item.path ?? item.name} className="py-3 flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium">{item.name}</p>
                           <p className="text-xs text-ink mt-0.5">{item.description || item.path}</p>
-                          <p className="text-xs font-mono text-muted-ink mt-1 truncate">{item.provenance}</p>
+                          <p className="text-xs font-mono text-muted-ink mt-1 truncate">{item.url}</p>
                         </div>
                         <button
                           type="button"
                           disabled={importingName === item.name}
-                          onClick={() => void handleImportSkill(item.name)}
+                          onClick={() => void handleImportSkill(item)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />

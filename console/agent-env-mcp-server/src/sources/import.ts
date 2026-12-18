@@ -2,13 +2,11 @@ import type { Config } from '../config.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { CatalogEntry, SourceRecord } from '../store/sources.js'
 
-export function entryFor(entries: CatalogEntry[], name: string): CatalogEntry | null {
+export function entryFor(entries: CatalogEntry[], name: string, path?: string): CatalogEntry | null {
   const needle = name.trim().toLowerCase()
-  return (
-    entries.find((e) => e.name.toLowerCase() === needle) ??
-    entries.find((e) => e.name.toLowerCase().includes(needle)) ??
-    null
-  )
+  const matches = entries.filter(e => e.name.toLowerCase() === needle && (!path || e.path === path))
+  if (matches.length > 1) throw new Error('Ambiguous skill name. Specify the catalog path.')
+  return matches[0] ?? null
 }
 
 export async function importSkillEntry(options: {
@@ -29,6 +27,9 @@ export async function importSkillEntry(options: {
       throw new Error(`Failed to download skill "${options.entry.name}" (HTTP ${res.status}).`)
     }
     instructions = await res.text()
+  }
+  if (options.source.kind === 'skills-sh' && (!instructions.trim() || /^\s*<(?:!doctype|html)/i.test(instructions))) {
+    throw new Error('Missing SKILL.md instructions')
   }
   if (!instructions.trim()) {
     instructions = `# ${options.entry.name}\n\n${options.entry.description || 'Imported skill.'}`

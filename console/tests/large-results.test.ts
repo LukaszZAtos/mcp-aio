@@ -637,7 +637,8 @@ async function main(): Promise<void> {
     // 10. Artifact store housekeeping: TTL, per-artifact cap, total cap, safe name.
     const unitDir = join('/tmp', `large-results-artifacts-${Date.now()}-${Math.random().toString(16).slice(2)}`)
     try {
-      const ttlStore = new ArtifactSpillStore(unitDir, { ttlMs: 30, maxArtifactBytes: 100, maxTotalBytes: 500, maxEntries: 10 })
+      let artifactNow = Date.now()
+      const ttlStore = new ArtifactSpillStore(unitDir, { now: () => artifactNow, ttlMs: 30, maxArtifactBytes: 100, maxTotalBytes: 500, maxEntries: 10 })
       await ttlStore.init()
       const spilled = await ttlStore.spill({
         tool: 'unit',
@@ -664,7 +665,7 @@ async function main(): Promise<void> {
       })
       assert.notEqual(other.artifact.id, spilled.artifact.id)
       assert.equal(await ttlStore.readFull(spilled.artifact.id, { ownerId: 'owner-b' }), null)
-      await new Promise((done) => setTimeout(done, 80))
+      artifactNow += 31
       assert.equal((await ttlStore.list({ access: { operator: true } })).length, 0, 'expired artifacts must be pruned')
       const remaining = (await readdir(unitDir)).filter((name) => name.startsWith('art_'))
       assert.equal(remaining.length, 0, 'expired artifact files must be removed')
