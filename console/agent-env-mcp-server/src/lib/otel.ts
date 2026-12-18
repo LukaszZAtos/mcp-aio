@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto'
 
+import { redactText } from './redact.js'
+import { formatSafeError } from './safe-log.js'
+
 /**
  * R8d/R112: optional OpenTelemetry export over OTLP/HTTP JSON.
  *
@@ -277,6 +280,15 @@ export function buildOtelMetricsPayload(input: OtelSpanInput, config: OtelConfig
   }
 }
 
+function safeOtlpEndpoint(url: string): string {
+  try {
+    const parsed = new URL(url)
+    return redactText(`${parsed.protocol}//${parsed.host}${parsed.pathname}`)
+  } catch {
+    return redactText(url.split('?')[0] ?? '')
+  }
+}
+
 async function postOtlp(url: string, payload: Record<string, unknown>, config: OtelConfig): Promise<void> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), config.timeoutMs)
@@ -290,9 +302,10 @@ async function postOtlp(url: string, payload: Record<string, unknown>, config: O
     })
   } catch (error) {
     // OTel is an observability side channel: a failed export must never break a
-    // tool call. Keep one concise warning on stderr.
+    // tool call. Keep one concise warning on stderr (R206 L5: endpoint without
+    // query/userinfo and error class/code only, never the raw message).
     process.stderr.write(
-      `[agent-env-mcp] OTLP export failed (${url}): ${error instanceof Error ? error.message : String(error)}\n`,
+      `[agent-env-mcp] OTLP export failed (${safeOtlpEndpoint(url)}): ${formatSafeError(error)}\n`,
     )
   } finally {
     clearTimeout(timer)

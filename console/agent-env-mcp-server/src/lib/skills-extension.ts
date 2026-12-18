@@ -31,6 +31,7 @@ import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/
 import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import { redactText } from './redact.js'
+import { logSafeError } from './safe-log.js'
 import { PLAYBOOKS, playbookMarkdown } from './playbooks.js'
 import type { Playbook } from './playbooks.js'
 
@@ -165,7 +166,7 @@ export async function buildPublishedSkills(
         entries.push(entry)
         meta.set(name, { kind: 'playbook', name, slug: name, playbookId: playbook.id })
       } catch (error) {
-        process.stderr.write(`[agent-env-mcp] skills extension: playbook ${playbook.id} skipped: ${(error as Error).message}\n`)
+        logSafeError(`[agent-env-mcp] skills extension: playbook ${playbook.id} skipped`, error, { extraSecrets, includeMessage: true })
       }
     }
   }
@@ -175,7 +176,7 @@ export async function buildPublishedSkills(
     const report = await deps.skillGate.report({ status: 'promoted' })
     promoted = report.promoted.map((item) => ({ skill: item.skill, slug: item.slug }))
   } catch (error) {
-    process.stderr.write(`[agent-env-mcp] skills extension: skill gate unreadable: ${(error as Error).message}\n`)
+    logSafeError('[agent-env-mcp] skills extension: skill gate unreadable', error, { extraSecrets, includeMessage: true })
   }
 
   for (const gate of promoted) {
@@ -239,7 +240,7 @@ export async function buildPublishedSkills(
       entries.push(entry)
       meta.set(name, { kind: 'promoted', name, slug: record.slug || gate.slug })
     } catch (error) {
-      process.stderr.write(`[agent-env-mcp] skills extension: promoted skill ${name} skipped: ${(error as Error).message}\n`)
+      logSafeError(`[agent-env-mcp] skills extension: promoted skill ${name} skipped`, error, { extraSecrets, includeMessage: true })
     }
   }
 
@@ -254,7 +255,7 @@ export async function buildPublishedSkills(
  */
 const sharedCatalog = new WeakMap<SkillStore, { catalog: BuiltCatalog | null }>()
 
-export function createSkillsSource(deps: SkillsExtensionDeps, options: { includePlaybooks?: boolean } = {}): SkillSource {
+export function createSkillsSource(deps: SkillsExtensionDeps, options: { includePlaybooks?: boolean; secrets?: string[] } = {}): SkillSource {
   // The HTTP endpoint builds one McpServer per request from the same stores, so
   // the last published manifest must outlive one request: a changed file is
   // then refused on the next request until skills/list or skills/get refreshes it.
@@ -372,14 +373,21 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
 }
 
 /** Attaches the Skills extension to one MCP server instance (before connect). */
-export function attachSkillsExtension(server: McpServer, deps: SkillsExtensionDeps): SkillSource {
-  const source = createSkillsSource(deps)
+export function attachSkillsExtension(
+  server: McpServer,
+  deps: SkillsExtensionDeps,
+  options: { includePlaybooks?: boolean; secrets?: string[] } = {},
+): SkillSource {
+  const source = createSkillsSource(deps, options)
   const extension = new SkillsExtension({
     source,
     cacheHint: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: 'private' },
     strict: false,
     onWarning: (warning) => {
-      process.stderr.write(`[agent-env-mcp] skills extension: ${warning.path}: ${warning.message}\n`)
+      const extraSecrets = options.secrets ?? []
+      process.stderr.write(
+        `[agent-env-mcp] skills extension: ${redactText(warning.path, extraSecrets)}: ${redactText(warning.message, extraSecrets)}\n`,
+      )
     },
   })
   extension.attach(server)

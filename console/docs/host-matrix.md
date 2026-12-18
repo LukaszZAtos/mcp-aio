@@ -1,6 +1,13 @@
 # Host support matrix
 
-Checked on **2026-12-18**. The single source of truth is
+Checked on **2026-12-18** (R206 re-checked the same day).
+
+**Scope:** this matrix covers the 14 MCP hosts listed below. Client frameworks
+and SDKs from [PR #3664](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
+— Strands Agents, mcp-use and fast-agent — are not hosts on this list and stay
+out of scope.
+
+The single source of truth is
 `agent-env-mcp-server/src/lib/host-matrix.ts` (mirrored in
 `console/agent-env-mcp-server/src/lib/host-matrix.ts`). `doctor --host <id>`,
 `setup --host <id>` notes and this page use the same data.
@@ -77,6 +84,7 @@ and still writes only with `--apply`.
 - [PR #3642 — Kiro row (Kiro CLI 3.10.1 / IDE 1.7.2)](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3642)
 - [PR #3655 — Inspector Client Credentials is not supported yet](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3655)
 - [PR #3656 — Inspector docs up to 2.19.0](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3656)
+- [PR #3664 — Strands Agents, mcp-use, fast-agent (frameworks/SDKs, out of scope)](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
 - [Inspector 2.19.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.19.0) and [2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0)
 - [Inspector protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras)
 - [Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852)

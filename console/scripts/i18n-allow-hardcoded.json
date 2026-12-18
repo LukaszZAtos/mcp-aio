@@ -417,6 +417,10 @@
     {
       "pattern": "^src/server/auto-update\\.ts$",
       "reason": "internal auto-update diagnostics, state reasons and build errors written to logs/state.json; API status is shown through translated Settings labels, not these strings"
+    },
+    {
+      "pattern": "^src/lib/skill-recommend\\.ts$",
+      "reason": "pure skill recommender moved from the MCP server (R206 L7): Polish intent stems and bilingual concept labels are matching data, not UI text"
     }
   ]
 }

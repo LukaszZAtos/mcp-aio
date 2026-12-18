@@ -178,11 +178,11 @@ export function failCode(
   return errorResult(code, safeMessage, safeHint)
 }
 
-export function describeError(error: unknown): string {
+export function describeError(error: unknown, extraSecrets: string[] = []): string {
   if (error instanceof Error) {
-    return redactText(error.message || error.name)
+    return redactText(error.message || error.name, extraSecrets)
   }
-  return redactText(String(error))
+  return redactText(String(error), extraSecrets)
 }
 
 export function capText(

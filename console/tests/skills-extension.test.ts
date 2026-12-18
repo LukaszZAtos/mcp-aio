@@ -25,8 +25,9 @@ import { fileURLToPath } from 'node:url'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { containsSecret, playbookSkillMarkdown } from '../agent-env-mcp-server/src/lib/skills-extension.js'
+import { buildPublishedSkills, containsSecret, playbookSkillMarkdown } from '../agent-env-mcp-server/src/lib/skills-extension.js'
 import { PLAYBOOKS } from '../agent-env-mcp-server/src/lib/playbooks.js'
+import { describeError } from '../agent-env-mcp-server/src/lib/result.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -172,6 +173,38 @@ function payloadOf(contentType: string, text: string): Record<string, any> {
 }
 
 async function main(): Promise<void> {
+  // R206 (L5): an error with an aenv_ token and a stored secret must not reach
+  // captured stderr; describeError accepts extraSecrets from the secret store.
+  const RAW_AENV_TOKEN = 'aenv_r206logsecretabcdefghijklmnopqrstuvwxyz'
+  const STORE_SECRET = 'r206-store-secret-value-9f8e7d6c'
+  const captured: string[] = []
+  const originalStderrWrite = process.stderr.write.bind(process.stderr)
+  process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+    captured.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'))
+    return true
+  }) as typeof process.stderr.write
+  try {
+    const failingDeps = {
+      skills: { read: async () => null },
+      skillGate: {
+        report: async () => {
+          throw new Error(`skill gate failed for ${RAW_AENV_TOKEN} using ${STORE_SECRET}`)
+        },
+      },
+    } as unknown as Parameters<typeof buildPublishedSkills>[0]
+    const built = await buildPublishedSkills(failingDeps, { includePlaybooks: false, secrets: [STORE_SECRET] })
+    assert.equal(built.entries.length, 0)
+  } finally {
+    process.stderr.write = originalStderrWrite
+  }
+  const capturedStderr = captured.join('')
+  assert.match(capturedStderr, /skills extension: skill gate unreadable/, 'the skill gate failure must still be logged')
+  assert.equal(capturedStderr.includes(RAW_AENV_TOKEN), false, 'an aenv_ token must not appear in stderr')
+  assert.equal(capturedStderr.includes(STORE_SECRET), false, 'a stored secret must not appear in stderr')
+  const described = describeError(new Error(`token ${RAW_AENV_TOKEN} secret ${STORE_SECRET}`), [STORE_SECRET])
+  assert.equal(described.includes(RAW_AENV_TOKEN), false, 'describeError must redact aenv_ tokens')
+  assert.equal(described.includes(STORE_SECRET), false, 'describeError must redact extraSecrets')
+
   // Repository playbooks pass the secret scan.
   const playbookDocs = PLAYBOOKS.map((playbook) => playbookSkillMarkdown(playbook))
   for (const [index, doc] of playbookDocs.entries()) {

@@ -80,6 +80,12 @@ saving it. Tests cover sparse files over each limit (`state.test.ts`,
 `console/docs/proof/r204-bounded-reads.md`. No new tool, version stays 0.1.72,
 378 tools in 52 groups, 88 suites.
 
+### Safe error logs, host-matrix parity test, shared skill recommender (R206, L5–L7 round 22)
+
+- **L5 error log redaction:** new `console/agent-env-mcp-server/src/lib/safe-log.ts` (`formatSafeError`, `logSafeError`) logs the error class and code, and includes the message only when asked after `redactText` with `extraSecrets`. Used in `skills-extension.ts` (playbook, gate and promoted-skill skips plus `onWarning`), `console/server.ts` (resource event error, MCP handler error with `stores.secrets.rawValues()`, auto-update boot-mark failure, unhandled rejection, startup failure), `json-store.ts` quarantine names and `otel.ts` OTLP export failure (endpoint without query or userinfo, class and code only). `describeError(error, extraSecrets)` accepts secret-store values; `attachSkillsExtension`/`createSkillsSource` accept `secrets`. Test in `console/tests/skills-extension.test.ts`: a failure with an `aenv_` token and a stored secret does not reach captured stderr.
+- **L6 host matrix:** `console/tests/host-smoke.test.ts` compares both `host-matrix.ts` copies byte for byte; `console/docs/host-matrix.md` states the scope (14 hosts; PR #3664 frameworks/SDKs are out of scope) and the 2026-12-18 check date. `hosts/` docs untouched.
+- **L7 console import:** `recommendSkill` and the vector helpers moved to the pure `console/src/lib/skill-recommend.ts` (no Node imports). `console/agent-env-mcp-server/src/lib/skill-vectors.ts` re-exports it (`approvedVersion` stays on the server) and `DojoRunsView.tsx` imports the light module. Parity and no-server-import checks in `console/tests/skill-routing.test.ts`; Vite build and JS budget unchanged. Proof: `console/docs/proof/r206-l5-l6-l7.md`. Version stays 0.1.72, 378 tools in 52 groups, 88 suites.
+
 ### Research: round 22 gap review after R191–R200 (R201)
 
 Added `console/docs/research/round22-2026-12.md`: a full-product review after

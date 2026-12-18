@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../agent-env-mcp-server/src/lib/skill-vectors.js'
+import { recommendSkill as consoleRecommendSkill } from '../src/lib/skill-recommend.js'
 import { skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
 import type { SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
 import { importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
@@ -70,3 +72,32 @@ try {
 } finally {
   globalThis.fetch = original
 }
+
+// R206 (L7): the console recommender is a pure module in console/src/lib and
+// gives the same answer as the server skill-vectors module; DojoRunsView no
+// longer imports the server package into the Vite bundle.
+const paritySkills = [
+  { slug: 'frontend-design', name: 'frontend design', description: 'Build accessible React landing pages with Tailwind layout.', instructions: 'Design a responsive interface and check contrast and a11y.' },
+  { slug: 'doc-coauthoring', name: 'doc coauthoring', description: 'Write technical documentation and proposals.', instructions: 'Draft a readme or specification with clear sections.' },
+  { slug: 'sqlite-rag-schema-migration', name: 'sqlite rag schema migration', description: 'Safe SQL schema migration and rollback.', instructions: 'Plan a database table migration and backup before the query.' },
+  { slug: 'security-audit', name: 'security audit', description: 'Audit secrets, tokens and permissions.', instructions: 'Review policies for secret leakage and redact findings.' },
+]
+for (const query of [
+  'Zbuduj landing page w React',
+  'Napisz dokumentację techniczną projektu',
+  'Bezpieczny audyt repozytorium',
+  'Migracja schematu SQL z rollbackiem',
+  'Jaka jest pogoda jutro?',
+  'frontend design',
+]) {
+  assert.deepEqual(
+    consoleRecommendSkill(paritySkills, query),
+    recommendSkill(paritySkills, query),
+    `console and server recommendSkill must agree for "${query}"`,
+  )
+}
+const dojoSource = await readFile(new URL('../src/views/DojoRunsView.tsx', import.meta.url), 'utf8')
+assert.equal(dojoSource.includes('agent-env-mcp-server'), false, 'DojoRunsView must not import a server module')
+const lightSource = await readFile(new URL('../src/lib/skill-recommend.ts', import.meta.url), 'utf8')
+assert.equal(/from\s+['"]node:/.test(lightSource), false, 'skill-recommend must have no Node imports')
+assert.match(dojoSource, /from '\.\.\/lib\/skill-recommend'/, 'DojoRunsView must import the light recommender')

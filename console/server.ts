@@ -90,6 +90,7 @@ import {
 } from './agent-env-mcp-server/src/store/feedback.js'
 import { markUntrustedObject } from './agent-env-mcp-server/src/lib/untrusted.js'
 import { describeError } from './agent-env-mcp-server/src/lib/result.js'
+import { formatSafeError, logSafeError } from './agent-env-mcp-server/src/lib/safe-log.js'
 import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib/list-order.js'
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
@@ -554,11 +555,23 @@ export async function createMcpAioApp(
   // requests with the same caller token, so a tool call in one POST notifies
   // a listener opened by another GET. Bounded so tokens cannot grow memory.
   const modernBuses = new Map<string, InMemoryServerEventBus>()
+  // R206 (L5): log the error class/code and a redacted message; store secret
+  // values are redacted whenever the secret store is readable.
+  const logServerWarning = (label: string, error: unknown): void => {
+    void stores.secrets
+      .rawValues()
+      .then((extraSecrets) => {
+        console.warn(`${label}: ${formatSafeError(error, { extraSecrets, includeMessage: true })}`)
+      })
+      .catch(() => {
+        console.warn(`${label}: ${formatSafeError(error)}`)
+      })
+  }
   const modernBusFor = (ownerKey: string): InMemoryServerEventBus => {
     let bus = modernBuses.get(ownerKey)
     if (!bus) {
       bus = new InMemoryServerEventBus((error) => {
-        console.warn(`[mcp] resource event error: ${describeError(error)}`)
+        logServerWarning('[mcp] resource event error', error)
       })
       modernBuses.set(ownerKey, bus)
       if (modernBuses.size > 200) {
@@ -2234,7 +2247,7 @@ export async function createMcpAioApp(
             responseMode: 'auto',
             bus: modernBusFor(ownerKey),
             onerror: (error) => {
-              console.warn(`[mcp] handler error: ${describeError(error)}`)
+              logServerWarning('[mcp] handler error', error)
             },
           })
 
@@ -14478,7 +14491,7 @@ async function startServer() {
   // R180: a rejected promise in a background consumer must not stop the
   // process. Log it and keep serving the console behind the proxy.
   process.on('unhandledRejection', (reason) => {
-    process.stderr.write(`[unhandled-rejection] ${describeError(reason)}\n`)
+    logSafeError('[unhandled-rejection]', reason, { includeMessage: true })
   })
   const { app, stores, autoUpdate, stopBackground } = await createMcpAioApp()
   startupDiag('app-ready')
@@ -14546,7 +14559,7 @@ async function startServer() {
     if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
     process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
-      process.stderr.write(`[auto-update] boot mark failed: ${error instanceof Error ? error.message : String(error)}\n`)
+      logSafeError('[auto-update] boot mark failed', error)
     })
     autoUpdate.start()
   })
@@ -14557,7 +14570,7 @@ const isDirectExecution =
 
 if (isDirectExecution) {
   startServer().catch((err) => {
-    process.stderr.write(`Failed to start MCP-AIO server: ${describeError(err)}\n`)
+    logSafeError('Failed to start MCP-AIO server', err, { includeMessage: true })
     process.exit(1)
   })
 }

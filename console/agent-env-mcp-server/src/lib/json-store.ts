@@ -14,6 +14,7 @@ import { basename, dirname, resolve } from 'node:path'
 
 import { corruptionRegistry, type CorruptReason } from '../store/quarantine.js'
 import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from './bounded-read.js'
+import { redactText } from './redact.js'
 
 export const STATE_FILE_MAX_BYTES_DEFAULT = 64 * 1024 * 1024
 
@@ -101,7 +102,7 @@ async function quarantineCorruptFile(
     at: new Date().toISOString(),
   })
   process.stderr.write(
-    `[agent-env-mcp] corrupt state file quarantined: store=${store} file=${basename(abs)} copy=${basename(target)}\n`,
+    `[agent-env-mcp] corrupt state file quarantined: store=${store} file=${redactText(basename(abs))} copy=${redactText(basename(target))}\n`,
   )
   return { quarantineFile: target, error: new CorruptStateFileError(store, abs, target, reason) }
 }

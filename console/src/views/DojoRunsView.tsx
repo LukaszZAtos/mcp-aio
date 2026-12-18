@@ -1,4 +1,4 @@
-import { recommendSkill } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
+import { recommendSkill } from '../lib/skill-recommend'
 import { __t } from '../lib/i18n'
 import { useViewSearchField } from '../lib/view-state'
 import {

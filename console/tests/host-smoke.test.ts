@@ -40,7 +40,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -228,6 +228,11 @@ interface StreamHandle {
 }
 
 async function main(): Promise<void> {
+  // R206 (L6): the root package and console copies of the host matrix must stay
+  // identical; a change in one copy alone fails this check.
+  const rootMatrix = await readFile(join(process.cwd(), '..', 'agent-env-mcp-server', 'src', 'lib', 'host-matrix.ts'), 'utf8')
+  const consoleMatrix = await readFile(join(process.cwd(), 'agent-env-mcp-server', 'src', 'lib', 'host-matrix.ts'), 'utf8')
+  assert.equal(consoleMatrix, rootMatrix, 'host-matrix.ts copies must stay identical (R197/R206 L6)')
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR
