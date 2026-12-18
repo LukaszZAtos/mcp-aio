@@ -234,13 +234,14 @@ export function McpJsonRpcTelemetryDrawer({
           {/* Tool Picker + Live JSON-RPC Dispatch Probe */}
           <div className="p-3.5 rounded-lg border border-line bg-raised/60 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-5">
+              <div className="min-w-0 md:col-span-6">
                 <label
                   htmlFor="jsonrpc-drawer-tool-select"
                   className="block text-xs font-medium text-ink mb-1"
                 >
                   {__t('sledzone-narzedzie-mcp-we-flocie-9pdcp6')}</label>
                 <select aria-label={__t('szuflada-telemetrii-json-rpc-2-6pbfg4')}
+                  title={activeToolName}
                   id="jsonrpc-drawer-tool-select"
                   value={activeToolName}
                   onChange={(e) => {
@@ -250,14 +251,14 @@ export function McpJsonRpcTelemetryDrawer({
                   className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-surface border border-line"
                 >
                   {availableTools.map((t) => (
-                    <option key={`${t.serverId}:${t.toolName}`} value={t.toolName}>
+                    <option key={`${t.serverId}:${t.toolName}`} value={t.toolName} title={`${t.toolName} (${t.toolGroup})`}>
                       {t.toolName} ({t.toolGroup})
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="md:col-span-4 flex items-center gap-3 pb-1">
+              <div className="min-w-0 md:col-span-3 flex items-center gap-3 pb-1">
                 <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
                   <input
                     type="checkbox"
@@ -327,7 +328,7 @@ export function McpJsonRpcTelemetryDrawer({
               </div>
               <div className="p-2.5 rounded border border-line bg-raised/50">
                 <div className="text-micro text-muted-ink">{__t('serwer-docelowy-wt6yhr')}</div>
-                <div className="text-xs font-semibold truncate text-ink">
+                <div className="text-xs font-semibold truncate text-ink" title={telemetry.serverName}>
                   {telemetry.serverName}
                 </div>
               </div>
@@ -361,7 +362,7 @@ export function McpJsonRpcTelemetryDrawer({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                          <span className="font-semibold text-ink truncate">
+                          <span className="font-semibold text-ink truncate" title={frame.jsonRpcId}>
                             {frame.jsonRpcId}
                           </span>
                           <span
@@ -378,7 +379,10 @@ export function McpJsonRpcTelemetryDrawer({
                           <span>Agent: {frame.agentId}</span>
                           <span>{frame.requestBytes + frame.responseBytes} B</span>
                         </div>
-                        <div className="text-micro font-mono text-muted-ink truncate">
+                        <div
+                          className="text-micro font-mono text-muted-ink truncate"
+                          title={`SHA-256: ${frame.payloadSha256.slice(0, 18)}… · ${formatTimestamp(frame.capturedAt)}`}
+                        >
                           SHA-256: {frame.payloadSha256.slice(0, 18)}… · {formatTimestamp(frame.capturedAt)}
                         </div>
                       </button>

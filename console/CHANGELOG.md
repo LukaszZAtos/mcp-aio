@@ -24,6 +24,27 @@ extend `console/tests/large-results.test.ts` and the P5/R168 section of
 `console/docs/proof/r173-console-ownership.md`. Version stays 0.1.72, 378
 tools in 52 groups, 88 suites, no new dependency.
 
+### Console widths: no clipped tool names in the mcp-fleet view (R174, L8 round 19)
+
+The `Console widths` layout QA failure for `dojo_export_session_report` at 1024 px
+in `pl/de/es/uk/fr` came from the top-tools name in
+`console/src/views/McpFleetOverviewView.tsx` using `truncate`; the localized
+view loaded later than the English baseline, so the same node was clipped only
+outside English. The name now wraps (`break-words`) with the full name in
+`title`, and the table button carries the same `title`. The same class of defect
+was fixed in the `mcp-fleet` drawer and audit modal:
+`console/src/components/McpJsonRpcTelemetryDrawer.tsx` gives the tool selector
+a wider `md:col-span-6` column and full-name `title` on the select and options,
+and its truncated server name, frame id and SHA line have `title`;
+`console/src/components/McpFleetAuditExportModal.tsx` gives the export-history
+row `min-w-0 flex-1` and `title` and lets the frame tool name wrap. No threshold,
+route or QA rule changed. The layout guard in
+`console/tests/self-improvement.test.ts` (block 75f R174) now forbids a
+`truncate` without `title` in these three components and the old truncated
+top-tools class. Proof in `console/docs/proof/r174-console-widths.md`; the
+refreshed Chromium table is `console/docs/proof-i18n/widths.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Read guards for in-memory store caches (R171, follow-up R163)
 
 Read getters of four whole-file stores now throw the stored

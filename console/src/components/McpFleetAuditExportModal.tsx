@@ -416,7 +416,10 @@ export function McpFleetAuditExportModal({
                             key={item.reportId}
                             className="p-2 rounded bg-surface border border-line flex items-center justify-between gap-2 text-xs font-mono"
                           >
-                            <div className="truncate">
+                            <div
+                              className="min-w-0 flex-1 truncate"
+                              title={`${item.reportId} · ${item.scopeServerName}`}
+                            >
                               <span className="font-semibold text-ink">
                                 {item.reportId}
                               </span>{' '}
@@ -451,7 +454,7 @@ export function McpFleetAuditExportModal({
                           >
                             {frame.status}
                           </span>
-                          <span className="font-semibold text-accent">
+                          <span className="font-semibold text-accent break-words" title={frame.toolName}>
                             {frame.toolName}
                           </span>
                           <span className="text-muted-ink">({frame.serverId})</span>

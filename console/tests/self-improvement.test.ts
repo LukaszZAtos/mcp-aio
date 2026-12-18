@@ -23021,6 +23021,39 @@ async function runConsoleLayoutSuite(): Promise<void> {
     shell.includes('ref={setSyncBannerSlot}') && shell.includes('bannerSlot={syncBannerSlot}'),
     'App must keep the in-flow banner slot under the header',
   )
+
+  // 75f. R174: the fleet view must never cut a tool name with an ellipsis.
+  // At 1024 px the top-tools name used `truncate`; when the Polish (and de/es/uk/fr)
+  // labels loaded after the English baseline, layout QA saw the deltas as clipped.
+  // The name now wraps, and every remaining `truncate` in the three mcp-fleet
+  // components carries a `title` with the full text, so no user loses the name.
+  const fleetView = await readFile(new URL('../src/views/McpFleetOverviewView.tsx', import.meta.url), 'utf8')
+  const telemetryDrawer = await readFile(new URL('../src/components/McpJsonRpcTelemetryDrawer.tsx', import.meta.url), 'utf8')
+  assert.ok(
+    fleetView.includes('className="font-semibold text-accent hover:underline cursor-pointer text-left break-words"'),
+    'the mcp-fleet top-tools name must wrap instead of truncating (R174)',
+  )
+  assert.ok(!fleetView.includes('hover:underline truncate cursor-pointer'), 'the old truncated top-tools name must not return')
+  assert.ok(fleetView.includes('title={tool.toolName}'), 'the mcp-fleet tool name buttons must carry the full name as title')
+  assert.ok(
+    telemetryDrawer.includes('title={activeToolName}') &&
+      telemetryDrawer.includes('title={`${t.toolName} (${t.toolGroup})`}'),
+    'the telemetry drawer must put the full tool name in a title on the selector and its options',
+  )
+  assert.ok(telemetryDrawer.includes('md:col-span-6'), 'the telemetry tool selector must get the wider column (R174)')
+  const fleetSources: Array<[string, string]> = [
+    ['src/views/McpFleetOverviewView.tsx', fleetView],
+    ['src/components/McpJsonRpcTelemetryDrawer.tsx', telemetryDrawer],
+    ['src/components/McpFleetAuditExportModal.tsx', await readFile(new URL('../src/components/McpFleetAuditExportModal.tsx', import.meta.url), 'utf8')],
+  ]
+  for (const [file, source] of fleetSources) {
+    const lines = source.split('\n')
+    for (let i = 0; i < lines.length; i += 1) {
+      if (!lines[i]!.includes('truncate')) continue
+      const tag = lines.slice(i, i + 4).join(' ')
+      assert.ok(tag.includes('title='), `${file}:${i + 1} truncates text without a title with the full value: ${lines[i]!.trim()}`)
+    }
+  }
 }
 
 /**
