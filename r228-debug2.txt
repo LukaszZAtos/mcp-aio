@@ -1,0 +1,22 @@
+download link found: yes
+-rw-r--r-- 1 runner runner 33533 Dec 18 22:40 /tmp/r228-push2.zip
+/tmp/r228-payload/r228-push2.bundle is okay
+The bundle contains this ref:
+b5aab98d46d86055a565534500527feb4b6b2d72 refs/heads/main
+The bundle requires this ref:
+251866171c771c1acde36fd4da4ff2c5d1def95e 
+The bundle uses this hash algorithm: sha1
+From /tmp/r228-payload/r228-push2.bundle
+ * [new branch]        main       -> payload/main
+Switched to a new branch 'r228-push'
+Rebasing (1/4)Rebasing (2/4)Rebasing (3/4)Rebasing (4/4)Successfully rebased and updated refs/heads/r228-push.
+[r228-push 988f47b3] docs(proof): record R228 release trust work (T12, T13, T14)
+ Author: Freebuff <freebuff@users.noreply.github.com>
+ Date: Fri Dec 18 22:22:15 2026 +0000
+ 4 files changed, 155 insertions(+), 71 deletions(-)
+ delete mode 100644 .github/workflows/r228-push.yml
+ create mode 100644 console/docs/proof/r228-r29-release-trust.md
+ delete mode 100644 r228-debug.txt
+To https://github.com/LukaszZAtos/mcp-aio
+ ! [remote rejected]   r228-push -> main (refusing to allow a GitHub App to create or update workflow `.github/workflows/distribution.yml` without `workflows` permission)
+error: failed to push some refs to 'https://github.com/LukaszZAtos/mcp-aio'
