@@ -1,12 +1,13 @@
 # Resources and prompts
 
-Tools are actions; resources are data a host can attach to the conversation without the agent asking for it. This server exposes three resource kinds and one prompt.
+Tools are actions; resources are data a host can attach to the conversation without the agent asking for it. This server exposes four resource kinds and one prompt.
 
 ## Resources
 
 | URI | MIME type | Contents |
 | --- | --- | --- |
 | `agentenv://manual` | `text/markdown` | The environment manual: roots, the working loop, memory key conventions, skill format, sandbox rules, the browser, Docker hosting, traces and handovers, tokens and the dashboard, path rules. A short summary of it (not the whole text) is sent as the server's `instructions` at initialize. |
+| `agentenv://setup` | `application/json` | The connection recipe, the same shape as `GET /.well-known/mcp-setup.json` in the console: `version: 1`, `server`, `headers`, `auth` (OAuth 2.1, scope `mcp:call`), `profile` (`gateway`), `resources` and `next`. The base URL comes from `APP_URL` or `AGENT_ENV_DEPLOY_URL` (default `https://mcp.zielu.uk`), the version from this package; no token, tool list or host names. |
 | `agentenv://memory/{key}` | `application/json` | One memory record: `key`, `value`, `tags`, `author`, `authors`, `sessionId`, `createdAt`, `updatedAt`. |
 | `agentenv://skills/{name}` | `text/markdown` | One skill: frontmatter, instructions, and a list of its extra files. |
 
@@ -15,6 +16,7 @@ The memory and skill resources are templates: `resources/list` enumerates every 
 ```ts
 // Reading one, from a client
 const manual = await client.readResource({ uri: 'agentenv://manual' })
+const setup = await client.readResource({ uri: 'agentenv://setup' })
 const note = await client.readResource({ uri: `agentenv://memory/${encodeURIComponent('project/stack')}` })
 const skill = await client.readResource({ uri: 'agentenv://skills/release-checklist' })
 ```

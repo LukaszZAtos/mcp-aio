@@ -117,8 +117,10 @@ async function main(): Promise<void> {
   ) as Manifest
 
   // Discovery tile copy must agree with the R101 evidence in the repository.
+  // R156: canonical shared identity lives in the standalone package; the
+  // console mirror re-exports it.
   const serverIdentity = await readFile(
-    join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'server-identity.ts'),
+    join(root, 'agent-env-mcp-server', 'src', 'lib', 'server-identity.ts'),
     'utf8',
   )
   assert.ok(serverIdentity.includes(`export const SERVER_CARD_NAME = '${SERVER_INFO}'`), 'server card name evidence')

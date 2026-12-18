@@ -244,6 +244,7 @@ const transport = new StdioClientTransport({
   env: {
     ...process.env,
     AGENT_ENV_HOME: home,
+    APP_URL: 'https://smoke.example',
     AGENT_ENV_WORKSPACE_DIR: workspace,
     AGENT_ENV_SANDBOX_DIR: sandbox,
     AGENT_ENV_ALLOW_UNSAFE_COMMANDS: '',
@@ -5777,10 +5778,52 @@ try {
 
   const { resources } = await client.listResources()
   const uris = resources.map((resource) => resource.uri)
-  check('resources listed', uris.includes('agentenv://manual') && uris.some((uri) => uri.startsWith('agentenv://memory/')), uris.join(', '))
+  check(
+    'resources listed',
+    uris.includes('agentenv://manual') && uris.includes('agentenv://setup') && uris.some((uri) => uri.startsWith('agentenv://memory/')),
+    uris.join(', '),
+  )
 
   const manual = await client.readResource({ uri: 'agentenv://manual' })
   check('manual resource readable', manual.contents.some((part) => String(part.text ?? '').includes('# agent-env manual')))
+
+  const setupResource = await client.readResource({ uri: 'agentenv://setup' })
+  const setupPart = setupResource.contents[0]
+  const setupText = String(setupPart?.text ?? '')
+  let setupRecipe = null
+  try {
+    setupRecipe = JSON.parse(setupText)
+  } catch {
+    setupRecipe = null
+  }
+  const setupAgain = await client.readResource({ uri: 'agentenv://setup' })
+  const pkg = JSON.parse(await readFile(join(here, 'package.json'), 'utf8'))
+  check(
+    'agentenv://setup returns the shared recipe shape',
+    setupPart?.mimeType === 'application/json' &&
+      setupRecipe?.version === 1 &&
+      setupRecipe?.server?.name === 'io.github.LukaszZAtos/agent-env' &&
+      setupRecipe?.server?.version === pkg.version &&
+      setupRecipe?.server?.endpoint === 'https://smoke.example/mcp?profile=gateway' &&
+      setupRecipe?.server?.transport === 'streamable-http' &&
+      setupRecipe?.auth?.type === 'oauth2' &&
+      setupRecipe?.auth?.resource_metadata === 'https://smoke.example/.well-known/oauth-protected-resource' &&
+      setupRecipe?.auth?.scope === 'mcp:call' &&
+      setupRecipe?.auth?.adminByDefault === false &&
+      setupRecipe?.profile?.recommended === 'gateway' &&
+      setupRecipe?.resources?.setup === 'agentenv://setup' &&
+      setupRecipe?.resources?.manual === 'agentenv://manual' &&
+      Array.isArray(setupRecipe?.next) &&
+      setupRecipe.next.length >= 3,
+    setupText.slice(0, 300),
+  )
+  check(
+    'agentenv://setup is deterministic and has no token',
+    String(setupAgain.contents[0]?.text ?? '') === setupText &&
+      !/aenv_[0-9a-f]{8}_[0-9a-f]{32}/.test(setupText) &&
+      !/Bearer (?!<token>)[A-Za-z0-9._-]{8,}/.test(setupText),
+    setupText.slice(0, 200),
+  )
 
   const memoryResource = await client.readResource({ uri: `agentenv://memory/${encodeURIComponent('project/stack')}` })
   check('memory resource readable', memoryResource.contents.some((part) => String(part.text ?? '').includes('vitest')))

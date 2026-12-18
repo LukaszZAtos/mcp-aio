@@ -30,6 +30,14 @@ answers `E404` today. Until then the same three commands work from a checkout:
 packed archive is proven in CI, and the owner's publish path is in
 [releasing](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/releasing.md).
 
+No-config setup recipe: `GET https://mcp.zielu.uk/.well-known/mcp-setup.json`
+needs no token and returns the endpoint, OAuth 2.1 metadata, default profile
+`gateway`, scope `mcp:call`, resources and next steps. The standalone server
+also serves the same JSON without network access as the MCP resource
+`agentenv://setup` (listed in `resources/list`, base URL from `APP_URL` or
+`AGENT_ENV_DEPLOY_URL`, version from this package), and the remote Server Card
+points to the recipe in `_meta["io.github.LukaszZAtos/setup"]`.
+
 Remote OAuth entry (recommended; no token needed, the host opens the browser
 consent page on first use):
 
@@ -117,7 +125,7 @@ A session token lives in the tab's `sessionStorage`, which is per origin: `local
 
 Knowledge is shared, not per-session: two agents pointed at the same `AGENT_ENV_HOME` read and write the same memory, skills and handovers, each record says which agent wrote it, and concurrent appends are locked so no line is lost. Details: [Sharing knowledge](https://github.com/LukaszZAtos/mcp-aio/blob/main/agent-env-mcp-server/docs/sharing.md).
 
-88 tools. Resources: `agentenv://manual` (how to work here), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
+88 tools. Resources: `agentenv://manual` (how to work here), `agentenv://setup` (the same connection recipe as `GET /.well-known/mcp-setup.json`), `agentenv://memory/{key}`, `agentenv://skills/{name}`. Prompt: `briefing` — opens a session with roots, the plan, the secret names (never values), the newest handovers, relevant memories, skills, the workspace top level and the working rules.
 
 ## The dashboard
 
@@ -231,7 +239,7 @@ Those commands, the full stdio session (tools, resources, prompt) and the dashbo
 cd agent-env-mcp-server
 npm install
 npm run build         # tsc -> dist/
-npm test              # build + 555 end-to-end checks over stdio and HTTP
+npm test              # build + 557 end-to-end checks over stdio and HTTP
 npm run verify:docs   # every doc link, anchor and tool count, checked against src/tools/env.ts
 npm run verify:install # pack, install into an empty folder, then walk the documented first session
 npm run verify:hosting # real Docker daemon: deploy, URL, logs, stop/start, compose (exit 2 = no daemon)
@@ -370,7 +378,7 @@ src/
   index.ts        entry point, CLI (stdio server, dashboard, tokens), signals
   config.ts       every root and limit, from environment variables
   manual.ts       the manual resource and initialize instructions
-  resources.ts    agentenv:// resources (manual, memory, skills)
+  resources.ts    agentenv:// resources (manual, setup, memory, skills)
   prompts.ts      the briefing prompt
   hostconfig.ts   --print-host-config snippets per host
   apps/manager.ts Docker hosting: build, run, compose, ports, logs, cleanup
@@ -378,7 +386,7 @@ src/
   store/          memory, skills, sources, traces, handovers, tokens, apps
   tools/          memory, skills, sources, workspace, sandbox, traces, handovers, tokens, apps, env
   ui/             page.ts (one self-contained document), server.ts (JSON API + auth)
-  lib/            path guard, atomic writes, exec, docker CLI, output caps, command guard, tracing
+  lib/            path guard, atomic writes, exec, docker CLI, output caps, command guard, tracing, setup recipe
 ```
 
 ## Try it in one message

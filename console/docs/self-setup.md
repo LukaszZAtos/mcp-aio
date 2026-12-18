@@ -84,8 +84,11 @@ terminala: `curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json`.
 Ten sam przepis (z bazą `APP_URL` albo `AGENT_ENV_DEPLOY_URL`) zwraca zasób
 `agentenv://setup` przez `resources/read` bez sieci; jest wpisany w
 `resources/list` i oznaczony jako zaufany zasób repo. Źródło prawdy to
-`console/agent-env-mcp-server/src/lib/setup-recipe.ts`; buduje z niego zarówno
-`console/src/server/server-card.ts`, jak i `resources.ts`.
+`agent-env-mcp-server/src/lib/setup-recipe.ts` (R156); buduje z niego zarówno
+`console/src/server/server-card.ts`, jak i `resources.ts`. Lustro
+`console/agent-env-mcp-server/src/lib/setup-recipe.ts` i `server-identity.ts`
+re-eksportują tę samą implementację, a pakiet standalone rejestruje
+`agentenv://setup` w swoich `resources/list` i `resources/read`.
 
 ## 3. `next_step` w błędach pierwszego kontaktu
 

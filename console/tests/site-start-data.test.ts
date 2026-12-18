@@ -311,8 +311,10 @@ async function main(): Promise<void> {
   assert.ok(recipeBlock, 'R154 zero-config has a copyable setup recipe block')
   assert.equal(recipeBlock!.code, 'curl -s https://mcp.zielu.uk/.well-known/mcp-setup.json')
   assert.ok(!/Authorization|aenv_|token=/i.test(recipeBlock!.code), 'R154 recipe fetch needs no token')
+  // R156: the canonical recipe lives in the standalone package; the console
+  // mirror re-exports it.
   const recipeSource = await readFile(
-    join(root, 'console', 'agent-env-mcp-server', 'src', 'lib', 'setup-recipe.ts'),
+    join(root, 'agent-env-mcp-server', 'src', 'lib', 'setup-recipe.ts'),
     'utf8',
   )
   for (const marker of [

@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Standalone package setup recipe and resource (R156)
+
+The canonical `buildSetupRecipe` and server identity now live in the standalone
+package (`agent-env-mcp-server/src/lib/setup-recipe.ts` and
+`server-identity.ts`); the console mirror files re-export them, so the Server
+Card `_meta["io.github.LukaszZAtos/setup"]`, `GET /.well-known/mcp-setup.json`
+and both `agentenv://setup` resources use one implementation. The root
+`agent-env-mcp-server` registers `agentenv://setup` in `resources/list` and
+`resources/read` with the same shape (`version: 1`, `server`, `headers`,
+`auth`, `profile`, `resources`, `next`), base URL from `APP_URL` or
+`AGENT_ENV_DEPLOY_URL` (default `https://mcp.zielu.uk`) and its own `0.2.0`
+version from config; no token, tool list or host names. README (repo root and
+package) and `docs/resources-and-prompts.md` name `GET
+/.well-known/mcp-setup.json` and `agentenv://setup`; `console/docs/self-setup.md`
+points to the shared source. Tests extend the existing `scripts/smoke.mjs`;
+no new tool (`378/52`), no dependency, version stays `0.1.72`, the package
+stays `0.2.0` and nothing is published. Proof in
+`console/docs/proof/r156-standalone-setup-resource.md`.
+
 ### Setup recipe link in the zero-config section (R154)
 
 The `#zero-config` block in `#start` now names `GET /.well-known/mcp-setup.json`

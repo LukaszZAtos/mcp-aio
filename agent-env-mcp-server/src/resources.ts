@@ -2,6 +2,7 @@ import { ResourceTemplate } from '@modelcontextprotocol/server'
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
+import { buildSetupRecipe } from './lib/setup-recipe.js'
 import { MANUAL } from './manual.js'
 import type { MemoryStore } from './store/memory.js'
 import type { SkillStore } from './store/skills.js'
@@ -11,8 +12,8 @@ function first(value: string | string[] | undefined): string {
   return value ?? ''
 }
 
-/** Memory notes and skills are readable by URI, so a host can attach them without a tool call. */
-export function registerResources(server: McpServer, _config: Config, memory: MemoryStore, skills: SkillStore): void {
+/** Memory notes, skills and the setup recipe are readable by URI, so a host can attach them without a tool call. */
+export function registerResources(server: McpServer, config: Config, memory: MemoryStore, skills: SkillStore): void {
   server.registerResource(
     'manual',
     'agentenv://manual',
@@ -22,6 +23,24 @@ export function registerResources(server: McpServer, _config: Config, memory: Me
       mimeType: 'text/markdown',
     },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MANUAL }] }),
+  )
+
+  server.registerResource(
+    'setup',
+    'agentenv://setup',
+    {
+      title: 'MCP connection setup recipe',
+      description:
+        'Machine-readable connection recipe: endpoint with profile gateway, OAuth 2.1 metadata, scope mcp:call, resources and next steps. Same contract as /.well-known/mcp-setup.json.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const base = (process.env.APP_URL?.trim() || config.deployUrl).replace(/\/+$/, '')
+      const recipe = buildSetupRecipe({ baseUrl: base, version: config.version })
+      return {
+        contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(recipe, null, 2) }],
+      }
+    },
   )
 
   server.registerResource(
