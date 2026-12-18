@@ -18,6 +18,7 @@ import { computeCloudflareAssetHash } from '../agent-env-mcp-server/src/cloudfla
 import { config, type Config } from '../agent-env-mcp-server/src/config.js'
 import { createUnifiedStores } from '../agent-env-mcp-server/src/runtime.js'
 import { EvalStore } from '../agent-env-mcp-server/src/store/evals.js'
+import { GoalStore } from '../agent-env-mcp-server/src/store/goals.js'
 import { GraphStore } from '../agent-env-mcp-server/src/store/graph.js'
 import { validateInferenceBaseUrl, validateSafeEnvVarName } from '../agent-env-mcp-server/src/store/inference.js'
 import { McpBridgeService } from '../agent-env-mcp-server/src/store/bridge.js'
@@ -17612,6 +17613,69 @@ async function runOptimizationAdviceSuite(tempRoot: string): Promise<void> {
     assert.equal(listed.skippedLines, 1)
     assert.equal((await store.list({ decision: 'do_not_optimize' })).total, 1)
     assert.equal((await store.list({ decision: 'optimize' })).total, 0)
+
+    // R195: AdviceStore caps the file, prunes the oldest lines on append and
+    // refuses to read an oversized file with a clear error.
+    const capped = new AdviceStore(join(base, 'advice-capped.jsonl'), { maxBytes: 900 })
+    for (let i = 0; i < 20; i += 1) {
+      await capped.append({ advice: short, durationMs: i, ledgerId: `out_${i}` })
+    }
+    assert.ok((await stat(capped.filePath)).size <= 900, 'advice file stays at or below maxBytes')
+    const cappedList = await capped.list({ limit: 100 })
+    assert.ok(cappedList.total > 0 && cappedList.total < 20, 'oldest advice lines were pruned')
+    assert.equal(cappedList.records[0]!.ledgerId, 'out_19', 'newest advice is kept first')
+    await appendFile(capped.filePath, `${'x'.repeat(2000)}\n`, 'utf8')
+    await assert.rejects(() => capped.list(), /too large to read/i)
+    await assert.rejects(() => capped.list(), /AGENT_ENV_ADVICE_MAX_BYTES/)
+    const pruned = await capped.append({ advice: short, durationMs: 21, ledgerId: 'out_20' })
+    assert.equal(pruned.ledgerId, 'out_20')
+    assert.ok((await stat(capped.filePath)).size <= 900, 'append prunes an oversized file back under the limit')
+    assert.equal((await capped.list({ limit: 100 })).records[0]!.ledgerId, 'out_20')
+  }
+
+  // 68a-2. R195: goal file_exists does not read a workspace file over the limit
+  // (even when the pattern is present, the criterion fails with a clear reason).
+  {
+    const base = join(tempRoot, 'goal-bounded')
+    const workspace = join(base, 'workspace')
+    await mkdir(workspace, { recursive: true })
+    const goalStore = new GoalStore(join(base, 'goals.json'))
+    await goalStore.init()
+    const goal = await goalStore.create({
+      title: 'Bounded goal check',
+      objective: 'Check pattern without reading oversized files',
+      criteria: [{ title: 'pattern in big file', kind: 'file_exists', target: 'big.txt', expectedText: 'NEEDLE' }],
+    })
+    await writeFile(join(workspace, 'big.txt'), `${'x'.repeat(200)}NEEDLE`)
+    const deps = {
+      config: { workspaceDir: workspace },
+      tasks: { list: async () => [] },
+      memory: { get: async () => null },
+      skills: { read: async () => null },
+      evals: {},
+    } as never
+    const prev = process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES
+    process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES = '64'
+    try {
+      const result = await goalStore.verify(goal.id, deps)
+      assert.equal(result.failedCount, 1)
+      const crit = result.goal.criteria[0]!
+      assert.equal(crit.status, 'failed')
+      assert.match(crit.evidence ?? '', /za duzy do sprawdzenia wzorca/)
+      assert.match(crit.evidence ?? '', /AGENT_ENV_GOAL_FILE_MAX_BYTES/)
+    } finally {
+      if (prev === undefined) delete process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES
+      else process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES = prev
+    }
+    process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES = '1024'
+    try {
+      const result = await goalStore.verify(goal.id, deps)
+      assert.equal(result.passedCount, 1)
+      assert.equal(result.goal.criteria[0]!.status, 'passed')
+    } finally {
+      if (prev === undefined) delete process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES
+      else process.env.AGENT_ENV_GOAL_FILE_MAX_BYTES = prev
+    }
   }
 
   // 68b. Integration: three task classes each get a "do not optimize" with its

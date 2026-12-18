@@ -108,6 +108,35 @@ arguments or secrets. Cron/offline/Governor logic is unchanged. A unit test in
 closed in `console/docs/research/round21-2026-12.md`; proof in
 `console/docs/proof/r196-inspector-docs-dojo-catch.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
+### Bound whole-file reads and stream backup hashes (R195, L4 round 21)
+
+Added `readTextFileCapped(path, maxBytes, hintEnv?)` in
+`console/agent-env-mcp-server/src/lib/bounded-read.ts`: it checks `stat().size`
+before `readFile` and throws a controlled `FileTooLargeError` with the limit and
+env hint without loading the file. `readJsonStateFile` uses it with
+`AGENT_ENV_STATE_MAX_BYTES` (64 MiB default) and returns
+`{ ok: false, corrupt: false, tooLarge: true, error }` for an oversized store
+(no quarantine, no parse); `AdviceStore` gets `AGENT_ENV_ADVICE_MAX_BYTES`
+(8 MiB), a lock and prune-to-limit on `append` plus a capped `list`;
+`FeedbackStore` reads with its 1 MiB cap; workflows use
+`AGENT_ENV_WORKFLOW_STATE_MAX_BYTES` (16 MiB) and webhooks/deliveries use
+`AGENT_ENV_WEBHOOK_STATE_MAX_BYTES` (1 MiB). `goals` `file_exists` with
+`expectedText` fails with evidence `plik ... za duzy do sprawdzenia wzorca`
+when the file is over `AGENT_ENV_GOAL_FILE_MAX_BYTES` (8 MiB) without reading
+it. `state-archive` checks the archive size before `readFile`
+(`AGENT_ENV_STATE_ARCHIVE_MAX_BYTES`, 512 MiB), caps each exported/restored
+file (`AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES`, 64 MiB) and the export total
+(no partial archive on error), and hashes files with `createReadStream` +
+`createHash` in `buildBackupManifest` and `verifyBackupAgainstManifest`
+(schema detection reads up to `AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES`, 16 MiB;
+larger files get `schemaVersion: null`). Sparse-file (`truncate`) tests in
+`console/tests/state.test.ts` and `console/tests/self-improvement.test.ts`;
+`state export/import/verify` and existing `state.test.ts` /
+`self-improvement.test.ts` pass. Limits documented in `console/docs/state.md`
+and `console/docs/large-results.md`; L4 marked closed in
+`console/docs/research/round21-2026-12.md`; proof in
+`console/docs/proof/r195-bounded-reads.md`. Version stays 0.1.72, 378 tools
+in 52 groups, 88 suites, no new dependency.
 
 ### Isolate artifacts on `/api/runs/:id` and `/api/traces/:id` (R193, L1 round 21)
 

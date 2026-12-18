@@ -262,6 +262,35 @@ The archive is one JSON file:
 - On success the restore CLI writes one confirmation line to stderr
   (`State restored from ...`) next to the JSON result.
 
+- **Bounded reads and streaming backup hashes (R195):** whole-file reads now
+  check `stat().size` before `readFile` through
+  `readTextFileCapped(path, maxBytes)`
+  (`console/agent-env-mcp-server/src/lib/bounded-read.ts`); an oversized file
+  fails with a controlled error that names the limit and the env var to raise,
+  without loading the file and without quarantine or a partial archive. Limits
+  (all configurable in bytes):
+  - `AGENT_ENV_STATE_MAX_BYTES` — JSON state stores read through
+    `readJsonStateFile`, default **64 MiB** (`console/agent-env-mcp-server/src/lib/json-store.ts`).
+  - `AGENT_ENV_WORKFLOW_STATE_MAX_BYTES` — workflows state file, default
+    **16 MiB** (`console/agent-env-mcp-server/src/store/workflows.ts`).
+  - `AGENT_ENV_WEBHOOK_STATE_MAX_BYTES` — `webhooks.json` and
+    `webhook-deliveries.json`, default **1 MiB** (4× the 256 KiB write cap;
+    `console/agent-env-mcp-server/src/store/webhooks.ts`).
+  - `AGENT_ENV_STATE_ARCHIVE_MAX_BYTES` — archive read (verify/import/restore),
+    total `state export`, and total restore source directory, default
+    **512 MiB** (`console/agent-env-mcp-server/src/store/state-archive.ts`).
+  - `AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES` — one exported file, one restored
+    backup-directory file, and `backup-manifest.json`, default **64 MiB**.
+  - `AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES` — schema-version detection for backup
+    manifest/verification, default **16 MiB**; a larger `.json`/`.jsonl`/`SKILL.md`
+    file keeps streaming checksum and size but records `schemaVersion: null`
+    (never guessed from a partial read).
+  `buildBackupManifest` and `verifyBackupAgainstManifest` hash every file with
+  `createReadStream` + `createHash` (SHA-256) instead of loading it into memory.
+  A file over a limit during export writes nothing; a backup manifest that
+  fails verification leaves no partial backup. See
+  `console/docs/large-results.md` for the agent-facing limits.
+
 ### Backup example
 
 ```sh

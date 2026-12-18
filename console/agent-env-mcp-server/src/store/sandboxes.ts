@@ -6,7 +6,7 @@ import vm from 'node:vm'
 
 import type { Config } from '../config.js'
 import { ensureDir, pathExists, removeTree, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
-import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { checkCommand } from '../lib/guard.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
@@ -456,7 +456,7 @@ export class SandboxStore {
     sandboxes: [],
     executions: [],
   }
-  private corruptError: CorruptStateFileError | null = null
+  private corruptError: Error | null = null
 
   constructor(private readonly config: Config) {
     this.filePath = join(config.home, 'sandboxes.json')

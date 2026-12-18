@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 
+import { byteLimitFromEnv, FileTooLargeError, hashFileStream, readTextFileCapped } from '../lib/bounded-read.js'
 import { withLock } from '../lib/lock.js'
 import {
   assertKnownSchema,
@@ -18,6 +19,19 @@ export const STATE_ARCHIVE_VERSION = 1
 export const BACKUP_MANIFEST_FILE = 'backup-manifest.json'
 export const BACKUP_MANIFEST_FORMAT = 'agent-env-state-backup'
 export const BACKUP_MANIFEST_VERSION = 1
+
+/** R195: read/import limits. They are checked before any file is loaded. */
+export const STATE_ARCHIVE_MAX_BYTES_DEFAULT = 512 * 1024 * 1024
+export const STATE_EXPORT_FILE_MAX_BYTES_DEFAULT = 64 * 1024 * 1024
+export const BACKUP_SCHEMA_MAX_BYTES_DEFAULT = 16 * 1024 * 1024
+
+export function stateArchiveMaxBytes(): number {
+  return byteLimitFromEnv('AGENT_ENV_STATE_ARCHIVE_MAX_BYTES', STATE_ARCHIVE_MAX_BYTES_DEFAULT)
+}
+
+export function stateExportFileMaxBytes(): number {
+  return byteLimitFromEnv('AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES', STATE_EXPORT_FILE_MAX_BYTES_DEFAULT)
+}
 export const DEFAULT_BACKUP_RETENTION = 5
 
 export interface BackupManifestEntry {
@@ -489,10 +503,31 @@ function checkArchiveSchemaVersions(archive: StateArchive): {
 }
 
 async function readArchiveFile(file: string): Promise<{ raw: string; archive: StateArchive }> {
-  let raw: string
+  const limit = stateArchiveMaxBytes()
+  let raw: string | null
   try {
-    raw = await readFile(file, 'utf8')
+    const info = await stat(file)
+    if (info.isDirectory()) {
+      throw Object.assign(new Error('EISDIR'), { code: 'EISDIR' })
+    }
+    if (info.size > limit) {
+      throw new StateArchiveError(
+        `State archive "${file}" is too large to read (${info.size} bytes > limit ${limit} bytes). Nothing was read. ` +
+          'Increase AGENT_ENV_STATE_ARCHIVE_MAX_BYTES or export a smaller state archive.',
+      )
+    }
+    raw = await readTextFileCapped(file, limit, 'AGENT_ENV_STATE_ARCHIVE_MAX_BYTES')
+    if (raw === null) {
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+    }
   } catch (error) {
+    if (error instanceof StateArchiveError) throw error
+    if (error instanceof FileTooLargeError) {
+      throw new StateArchiveError(
+        `State archive "${file}" is too large to read (${error.size} bytes > limit ${error.maxBytes} bytes). Nothing was read. ` +
+          'Increase AGENT_ENV_STATE_ARCHIVE_MAX_BYTES or export a smaller state archive.',
+      )
+    }
     const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : String(error)
     throw new StateArchiveError(`Cannot read state archive "${file}": ${code}.`)
   }
@@ -522,12 +557,23 @@ export async function exportState(
   const allExcluded: string[] = []
   const tokenMap = new Map<string, { id: string; label: string; prefix: string; sha256: string }>()
   let redactedWebhookSecrets = 0
+  const fileLimit = stateExportFileMaxBytes()
+  const totalLimit = stateArchiveMaxBytes()
+  let totalBytes = 0
   for (const rel of files.sort()) {
     const full = join(target, rel)
     let content: string
     try {
-      content = await readFile(full, 'utf8')
-    } catch {
+      const raw = await readTextFileCapped(full, fileLimit, 'AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES')
+      if (raw === null) continue
+      content = raw
+    } catch (error) {
+      if (error instanceof FileTooLargeError) {
+        throw new StateArchiveError(
+          `File "${rel}" is too large to export (${error.size} bytes > limit ${error.maxBytes} bytes). Nothing was written. ` +
+            'Increase AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES or remove or shrink the file.',
+        )
+      }
       continue
     }
     if (basename(rel) === 'tokens.json') {
@@ -542,6 +588,13 @@ export async function exportState(
       content = redactRawTokens(content)
     }
     payload.files[rel] = { content, sha256: sha256Hex(content) }
+    totalBytes += Buffer.byteLength(content, 'utf8')
+    if (totalBytes > totalLimit) {
+      throw new StateArchiveError(
+        `State export is too large (${totalBytes} bytes > limit ${totalLimit} bytes). Nothing was written. ` +
+          'Increase AGENT_ENV_STATE_ARCHIVE_MAX_BYTES or export a smaller state.',
+      )
+    }
   }
   if (redactedWebhookSecrets > 0) {
     warnings.push(
@@ -647,10 +700,6 @@ function isTempBackupName(name: string): boolean {
   return isBackupName(name) && name.includes('.tmp-')
 }
 
-function sha256Bytes(value: Buffer): string {
-  return createHash('sha256').update(value).digest('hex')
-}
-
 function schemaVersionForBackupContent(rel: string, bytes: Buffer): number | null {
   const content = bytes.toString('utf8')
   try {
@@ -712,16 +761,32 @@ function backupManifestChecksum(manifest: Omit<BackupManifest, 'checksum'>): str
   )
 }
 
+async function backupSchemaVersionForFile(full: string, rel: string): Promise<number | null> {
+  if (!(rel.endsWith('.json') || rel.endsWith('.jsonl') || rel.endsWith('/SKILL.md') || rel === 'SKILL.md')) {
+    return null
+  }
+  try {
+    const maxBytes = byteLimitFromEnv('AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES', BACKUP_SCHEMA_MAX_BYTES_DEFAULT)
+    const raw = await readTextFileCapped(full, maxBytes, 'AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES')
+    return raw === null ? null : schemaVersionForBackupContent(rel, Buffer.from(raw, 'utf8'))
+  } catch {
+    // A file over the schema-read limit still gets a streaming checksum;
+    // its schemaVersion is null (never guessed from a partial read).
+    return null
+  }
+}
+
 async function buildBackupManifest(dir: string, source: BackupManifest['source']): Promise<BackupManifest> {
   const rels = (await collectBackupFiles(dir)).sort()
   const files: BackupManifestEntry[] = []
   for (const rel of rels) {
-    const bytes = await readFile(join(dir, rel))
+    const full = join(dir, rel)
+    const hashed = await hashFileStream(full)
     files.push({
       path: rel,
-      size: bytes.length,
-      sha256: sha256Bytes(bytes),
-      schemaVersion: schemaVersionForBackupContent(rel, bytes),
+      size: hashed.size,
+      sha256: hashed.sha256,
+      schemaVersion: await backupSchemaVersionForFile(full, rel),
     })
   }
   const base: Omit<BackupManifest, 'checksum'> = {
@@ -836,25 +901,25 @@ async function verifyBackupAgainstManifest(
     throw new StateArchiveError('Backup files do not match the backup manifest; nothing was restored.')
   }
   for (const entry of manifest.files) {
-    const bytes = await readFile(join(dir, entry.path)).catch(() => null)
-    if (!bytes) {
+    const full = join(dir, entry.path)
+    const hashed = await hashFileStream(full).catch(() => null)
+    if (!hashed) {
       throw new StateArchiveError(`Backup manifest lists "${entry.path}" but the file is missing; nothing was restored.`)
     }
-    const actualHash = sha256Bytes(bytes)
-    if (bytes.length !== entry.size || actualHash !== entry.sha256) {
+    if (hashed.size !== entry.size || hashed.sha256 !== entry.sha256) {
       throw new StateArchiveError(
-        `Backup manifest checksum mismatch for "${entry.path}": manifest says ${entry.sha256} (${entry.size} bytes), file is ${actualHash} (${bytes.length} bytes). The backup is corrupt; nothing was restored.`,
+        `Backup manifest checksum mismatch for "${entry.path}": manifest says ${entry.sha256} (${entry.size} bytes), file is ${hashed.sha256} (${hashed.size} bytes). The backup is corrupt; nothing was restored.`,
       )
     }
-    const schemaVersion = schemaVersionForBackupContent(entry.path, bytes)
+    const schemaVersion = await backupSchemaVersionForFile(full, entry.path)
     if (schemaVersion !== entry.schemaVersion) {
       throw new StateArchiveError(
         `Backup manifest schema version mismatch for "${entry.path}": manifest says ${String(entry.schemaVersion)}, file is ${String(schemaVersion)}. Nothing was restored.`,
       )
     }
     if (sourceDir) {
-      const sourceBytes = await readFile(join(sourceDir, entry.path)).catch(() => null)
-      if (!sourceBytes || sourceBytes.length !== entry.size || sha256Bytes(sourceBytes) !== entry.sha256) {
+      const sourceHashed = await hashFileStream(join(sourceDir, entry.path)).catch(() => null)
+      if (!sourceHashed || sourceHashed.size !== entry.size || sourceHashed.sha256 !== entry.sha256) {
         throw new StateArchiveError(`Backup verification failed for "${entry.path}": the copied file does not match the source; no backup was kept.`)
       }
     }
@@ -868,10 +933,18 @@ async function loadBackupManifest(dir: string): Promise<BackupManifest | null> {
   if (!info.isFile()) {
     throw new StateArchiveError(`Backup manifest "${BACKUP_MANIFEST_FILE}" is not a file; nothing was restored.`)
   }
-  let raw: string
+  let raw: string | null
   try {
-    raw = await readFile(manifestPath, 'utf8')
+    raw = await readTextFileCapped(manifestPath, stateExportFileMaxBytes(), 'AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES')
+    if (raw === null) {
+      throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+    }
   } catch (error) {
+    if (error instanceof FileTooLargeError) {
+      throw new StateArchiveError(
+        `Backup manifest "${BACKUP_MANIFEST_FILE}" is too large to read (${error.size} bytes > limit ${error.maxBytes} bytes). Nothing was restored.`,
+      )
+    }
     const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : String(error)
     throw new StateArchiveError(`Cannot read backup manifest "${manifestPath}": ${code}. Nothing was restored.`)
   }
@@ -1256,10 +1329,32 @@ async function loadRestoreSource(sourcePath: string): Promise<RestoreSource> {
     )
   }
   const files: Record<string, { content: string; mode: number }> = {}
+  const fileLimit = stateExportFileMaxBytes()
+  const totalLimit = stateArchiveMaxBytes()
+  let totalBytes = 0
   for (const rel of rels) {
     const full = join(abs, rel)
-    const [entry, fileInfo] = await Promise.all([readFile(full, 'utf8').catch(() => null), stat(full).catch(() => null)])
+    let entry: string | null
+    try {
+      entry = await readTextFileCapped(full, fileLimit, 'AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES')
+    } catch (error) {
+      if (error instanceof FileTooLargeError) {
+        throw new StateArchiveError(
+          `Restore source file "${rel}" is too large to read (${error.size} bytes > limit ${error.maxBytes} bytes). Nothing was changed. ` +
+            'Increase AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES or restore from a smaller backup.',
+        )
+      }
+      throw error
+    }
     if (entry === null) continue
+    totalBytes += Buffer.byteLength(entry, 'utf8')
+    if (totalBytes > totalLimit) {
+      throw new StateArchiveError(
+        `Restore source directory "${abs}" is too large (${totalBytes} bytes > limit ${totalLimit} bytes). Nothing was changed. ` +
+          'Increase AGENT_ENV_STATE_ARCHIVE_MAX_BYTES.',
+      )
+    }
+    const fileInfo = await stat(full).catch(() => null)
     const sensitive = isSecretFile(basename(rel)) || rel === 'tokens.json' || rel.startsWith('oauth-')
     const mode = sensitive ? 0o600 : ((fileInfo?.mode ?? 0o644) & 0o777) || 0o644
     files[rel] = { content: entry, mode }

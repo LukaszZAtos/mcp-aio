@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, resolveInside, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -10,6 +11,13 @@ import type { EvalStore } from './evals.js'
 import type { MemoryStore } from './memory.js'
 import type { SkillStore } from './skills.js'
 import type { TaskStore } from './tasks.js'
+
+export const GOAL_FILE_MAX_BYTES_DEFAULT = 8 * 1024 * 1024
+
+/** R195: `file_exists` with `expectedText` never reads a workspace file over this limit. */
+export function goalFileMaxBytes(): number {
+  return byteLimitFromEnv('AGENT_ENV_GOAL_FILE_MAX_BYTES', GOAL_FILE_MAX_BYTES_DEFAULT)
+}
 
 export const GOAL_STATUSES = ['active', 'achieved', 'blocked', 'paused', 'archived'] as const
 export type GoalStatus = (typeof GOAL_STATUSES)[number]
@@ -613,7 +621,40 @@ export class GoalStore {
               checkedAt: now,
             })
           } else if (c.expectedText) {
-            const raw = await readFile(abs, 'utf8')
+            const maxBytes = goalFileMaxBytes()
+            if (st.size > maxBytes) {
+              evaluatedCriteria.push({
+                ...c,
+                status: 'failed',
+                evidence: `plik "${target}" za duzy do sprawdzenia wzorca (${st.size} B > limit ${maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
+                checkedAt: now,
+              })
+              continue
+            }
+            let raw: string | null
+            try {
+              raw = await readTextFileCapped(abs, maxBytes, 'AGENT_ENV_GOAL_FILE_MAX_BYTES')
+            } catch (error) {
+              if (error instanceof FileTooLargeError) {
+                evaluatedCriteria.push({
+                  ...c,
+                  status: 'failed',
+                  evidence: `plik "${target}" za duzy do sprawdzenia wzorca (${error.size} B > limit ${error.maxBytes} B): not read; raise AGENT_ENV_GOAL_FILE_MAX_BYTES or shrink the file.`,
+                  checkedAt: now,
+                })
+                continue
+              }
+              throw error
+            }
+            if (raw === null) {
+              evaluatedCriteria.push({
+                ...c,
+                status: 'pending',
+                evidence: `Plik "${target}" nie istnieje jeszcze w przestrzeni roboczej.`,
+                checkedAt: now,
+              })
+              continue
+            }
             if (raw.includes(c.expectedText)) {
               evaluatedCriteria.push({
                 ...c,

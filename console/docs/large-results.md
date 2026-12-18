@@ -135,6 +135,30 @@ with `truncated: true`), `sandbox_exec` (a hard output limit returns
 `artifact_delete` are exempt from spilling so reading an artifact never creates
 another artifact.
 
+## Bounded file reads (R195)
+
+Whole-file reads check the file size before `readFile` (`readTextFileCapped` in
+`console/agent-env-mcp-server/src/lib/bounded-read.ts`). An oversized file
+returns a controlled error with the limit and env hint instead of exhausting
+the 192 MB heap; state JSON over the limit is not quarantined or treated as
+corrupt.
+
+| Where | Default limit | Env var | Behaviour over limit |
+| --- | --- | --- | --- |
+| `AdviceStore` (`advice.jsonl`) | 8 MiB | `AGENT_ENV_ADVICE_MAX_BYTES` | `append` keeps the newest lines that fit under a lock; `list` fails with a clear error |
+| `goals` `file_exists` + `expectedText` | 8 MiB | `AGENT_ENV_GOAL_FILE_MAX_BYTES` | criterion `failed` with evidence `plik ... za duzy do sprawdzenia wzorca`, file not read |
+| `FeedbackStore` (`feedback.jsonl`) | 1 MiB (same as write cap) | `AGENT_ENV_FEEDBACK_MAX_BYTES` | read fails with a clear error; the write cap keeps the file bounded |
+| `readJsonStateFile` / JSON state stores | 64 MiB | `AGENT_ENV_STATE_MAX_BYTES` | `{ ok: false, corrupt: false, tooLarge: true, error }`; callers throw the error, no quarantine copy |
+| workflows state | 16 MiB | `AGENT_ENV_WORKFLOW_STATE_MAX_BYTES` | read fails with a clear error |
+| webhooks + deliveries | 1 MiB | `AGENT_ENV_WEBHOOK_STATE_MAX_BYTES` | read fails with a clear error |
+| state archive read (verify/import/restore) | 512 MiB | `AGENT_ENV_STATE_ARCHIVE_MAX_BYTES` | refused before `readFile`, nothing read |
+| `state export` / restore source directory | 64 MiB per file, 512 MiB total | `AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES`, `AGENT_ENV_STATE_ARCHIVE_MAX_BYTES` | refused, no partial archive written / nothing changed |
+| backup manifest and verification | SHA-256 streaming | `AGENT_ENV_BACKUP_SCHEMA_MAX_BYTES` (default 16 MiB, schema detection only) | checksum computed from a stream for any file size; larger schema files get `schemaVersion: null` |
+
+Sparse files (`truncate`) in `console/tests/state.test.ts` and
+`console/tests/self-improvement.test.ts` cover the over-limit paths without a
+large memory allocation.
+
 ## Protocol and tests
 
 `console/tests/large-results.test.ts` runs the real app over HTTP with the

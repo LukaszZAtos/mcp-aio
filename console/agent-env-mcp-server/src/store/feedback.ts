@@ -12,9 +12,9 @@
  * trail before it reaches the file or an answer.
  */
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
@@ -226,12 +226,8 @@ export class FeedbackStore {
   }
 
   private async readEntries(): Promise<FeedbackEntry[]> {
-    try {
-      return parseEntries(await readFile(this.filePath, 'utf8'))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return []
-      throw error
-    }
+    const raw = await readTextFileCapped(this.filePath, this.maxBytes, 'AGENT_ENV_FEEDBACK_MAX_BYTES')
+    return raw === null ? [] : parseEntries(raw)
   }
 
   async submit(input: FeedbackSubmitInput): Promise<FeedbackSubmitResult> {

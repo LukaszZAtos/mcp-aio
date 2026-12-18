@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -12,7 +12,9 @@ import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-contr
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
 import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
-import { CorruptStateFileError } from '../agent-env-mcp-server/src/lib/json-store.js'
+import { CorruptStateFileError, readJsonStateFile } from '../agent-env-mcp-server/src/lib/json-store.js'
+import { readTextFileCapped, FileTooLargeError } from '../agent-env-mcp-server/src/lib/bounded-read.js'
+import { FeedbackStore } from '../agent-env-mcp-server/src/store/feedback.js'
 import { SweeperAndPrioritizerStore } from '../agent-env-mcp-server/src/store/sweeper-prioritizer.js'
 import { DojoMultimodalDriftStore } from '../agent-env-mcp-server/src/store/dojo-multimodal-drift.js'
 import { AgentEfficiencyHubStore } from '../agent-env-mcp-server/src/store/agent-efficiency-hub.js'
@@ -1406,6 +1408,95 @@ let sourceHome = ''
   const templateList = healthyTemplates.listTemplates()
   assert.ok(templateList.length > 0, 'healthy template store lists the built-in templates')
   assert.ok(healthyTemplates.getTemplate(templateList[0]!.id), 'healthy template store finds a template')
+}
+
+// R195: bounded reads refuse oversized files before readFile (sparse files allocate no real memory).
+{
+  const cappedDir = join(root, 'bounded')
+  await mkdir(cappedDir, { recursive: true })
+  const bigJson = join(cappedDir, 'big.json')
+  await writeFile(bigJson, '{"version":1,"items":[]}', 'utf8')
+  await truncate(bigJson, 4096)
+  const prevState = process.env.AGENT_ENV_STATE_MAX_BYTES
+  process.env.AGENT_ENV_STATE_MAX_BYTES = '1024'
+  try {
+    const read = await readJsonStateFile(bigJson, { store: 'bounded' })
+    assert.equal(read.ok, false)
+    if (!read.ok) {
+      assert.equal(read.corrupt, false)
+      assert.equal(read.tooLarge, true)
+      assert.ok(read.error instanceof FileTooLargeError)
+      assert.match(read.error.message, /too large to read/i)
+      assert.match(read.error.message, /AGENT_ENV_STATE_MAX_BYTES/)
+    }
+    assert.deepEqual(await readdir(cappedDir), ['big.json'], 'oversized state is not quarantined or copied')
+    await assert.rejects(() => readTextFileCapped(bigJson, 1024, 'AGENT_ENV_STATE_MAX_BYTES'), /too large to read/i)
+  } finally {
+    if (prevState === undefined) delete process.env.AGENT_ENV_STATE_MAX_BYTES
+    else process.env.AGENT_ENV_STATE_MAX_BYTES = prevState
+  }
+
+  const bigWorkflow = join(cappedDir, 'workflows.json')
+  await writeFile(bigWorkflow, JSON.stringify({ version: 1, workflows: [], runs: [] }), 'utf8')
+  await truncate(bigWorkflow, 4096)
+  const prevWorkflow = process.env.AGENT_ENV_WORKFLOW_STATE_MAX_BYTES
+  process.env.AGENT_ENV_WORKFLOW_STATE_MAX_BYTES = '1024'
+  try {
+    const workflowStore = new WorkflowStore(bigWorkflow)
+    await workflowStore.init()
+    await assert.rejects(() => workflowStore.list(), /too large to read/i)
+  } finally {
+    if (prevWorkflow === undefined) delete process.env.AGENT_ENV_WORKFLOW_STATE_MAX_BYTES
+    else process.env.AGENT_ENV_WORKFLOW_STATE_MAX_BYTES = prevWorkflow
+  }
+
+  const feedback = new FeedbackStore(join(cappedDir, 'feedback.jsonl'), { maxBytes: 4096 })
+  await writeFile(feedback.filePath, 'x', 'utf8')
+  await truncate(feedback.filePath, 8192)
+  await assert.rejects(() => feedback.list(), /too large to read/i)
+}
+
+// R195: state archive over the configured limit is refused before readFile.
+{
+  const archive = join(root, 'archive-too-large.json')
+  await writeFile(archive, '{"format":"agent-env-state"}', 'utf8')
+  await truncate(archive, 8192)
+  const prev = process.env.AGENT_ENV_STATE_ARCHIVE_MAX_BYTES
+  process.env.AGENT_ENV_STATE_ARCHIVE_MAX_BYTES = '4096'
+  try {
+    await assert.rejects(
+      () => verifyState(archive),
+      (error: unknown) => error instanceof Error && /too large to read/i.test(error.message) && /AGENT_ENV_STATE_ARCHIVE_MAX_BYTES/.test(error.message),
+    )
+  } finally {
+    if (prev === undefined) delete process.env.AGENT_ENV_STATE_ARCHIVE_MAX_BYTES
+    else process.env.AGENT_ENV_STATE_ARCHIVE_MAX_BYTES = prev
+  }
+}
+
+// R195: export refuses an oversized file and writes no partial archive.
+{
+  const source = join(root, 'export-bounded-source')
+  await put(source, 'tokens.json', currentTokens())
+  await put(source, 'events/small.jsonl', '{"id":"evt_1"}\n')
+  await mkdir(join(source, 'events'), { recursive: true })
+  const bigRel = 'events/big.jsonl'
+  await writeFile(join(source, bigRel), 'x', 'utf8')
+  await truncate(join(source, bigRel), 8192)
+  const output = join(root, 'export-bounded.json')
+  const prev = process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES
+  process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES = '1024'
+  try {
+    await assert.rejects(
+      () => exportState(source, output),
+      (error: unknown) =>
+        error instanceof Error && /events\/big\.jsonl/.test(error.message) && /too large to export/i.test(error.message) && /AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES/.test(error.message),
+    )
+    assert.equal(await stat(output).catch(() => null), null, 'no partial archive is written on a size error')
+  } finally {
+    if (prev === undefined) delete process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES
+    else process.env.AGENT_ENV_STATE_EXPORT_FILE_MAX_BYTES = prev
+  }
 }
 
 await rm(root, { recursive: true, force: true })

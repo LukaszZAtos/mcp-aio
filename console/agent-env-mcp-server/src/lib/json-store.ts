@@ -13,7 +13,14 @@ import { chmod, copyFile, stat } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 
 import { corruptionRegistry, type CorruptReason } from '../store/quarantine.js'
-import { readTextFile } from './fsx.js'
+import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from './bounded-read.js'
+
+export const STATE_FILE_MAX_BYTES_DEFAULT = 64 * 1024 * 1024
+
+/** R195: whole-file state stores refuse to load a file over this limit (64 MiB by default). */
+export function stateFileMaxBytes(): number {
+  return byteLimitFromEnv('AGENT_ENV_STATE_MAX_BYTES', STATE_FILE_MAX_BYTES_DEFAULT)
+}
 
 export class CorruptStateFileError extends Error {
   readonly store: string
@@ -106,14 +113,26 @@ export interface JsonStateOptions {
   requireObject?: boolean
   /** Rejects a parsed value that does not have the store shape (wrong root type or fields). */
   validate?: JsonStateValidator
+  /** R195: read limit in bytes; defaults to `AGENT_ENV_STATE_MAX_BYTES` or 64 MiB. */
+  maxBytes?: number
 }
 
 export type JsonStateRead =
   | { ok: true; missing: boolean; value: unknown }
   | { ok: false; corrupt: true; error: CorruptStateFileError; quarantineFile: string }
+  | { ok: false; corrupt: false; tooLarge: true; error: FileTooLargeError }
 
 export async function readJsonStateFile(file: string, options: JsonStateOptions): Promise<JsonStateRead> {
-  const raw = await readTextFile(file)
+  let raw: string | null
+  try {
+    raw = await readTextFileCapped(file, options.maxBytes ?? stateFileMaxBytes(), 'AGENT_ENV_STATE_MAX_BYTES')
+  } catch (error) {
+    if (error instanceof FileTooLargeError) {
+      // Too large is not corruption: keep the file untouched, do not quarantine or parse it.
+      return { ok: false, corrupt: false, tooLarge: true, error }
+    }
+    throw error
+  }
   if (raw === null) return { ok: true, missing: true, value: null }
   let value: unknown
   try {

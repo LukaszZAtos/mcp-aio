@@ -21,6 +21,7 @@ import https from 'node:https'
 import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 
+import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -29,6 +30,8 @@ import type { TokenStore } from './tokens.js'
 
 export const WEBHOOK_SECRET_PREFIX = 'whsec_'
 export const WEBHOOK_MAX_BYTES = 256 * 1024
+/** R195: bounded read for the webhook and delivery state files (1 MiB by default, 4x the write limit). */
+export const WEBHOOK_STATE_MAX_BYTES_DEFAULT = 4 * WEBHOOK_MAX_BYTES
 export const WEBHOOK_DEFAULT_TTL_MS = 24 * 3600_000
 export const WEBHOOK_DEFAULT_MAX_PER_TOKEN = 5
 export const WEBHOOK_DEFAULT_MAX_TOTAL = 50
@@ -340,7 +343,11 @@ export class WebhookService {
   }
 
   private async readFile(): Promise<WebhookFile> {
-    const read = await readJsonStateFile(this.filePath, { store: 'webhooks', validate: isWebhookFile })
+    const read = await readJsonStateFile(this.filePath, {
+      store: 'webhooks',
+      validate: isWebhookFile,
+      maxBytes: byteLimitFromEnv('AGENT_ENV_WEBHOOK_STATE_MAX_BYTES', WEBHOOK_STATE_MAX_BYTES_DEFAULT),
+    })
     if (!read.ok) throw read.error
     if (read.missing) return { version: 1, subscriptions: [] }
     const parsed = read.value as WebhookFile
@@ -416,7 +423,11 @@ export class WebhookService {
   }
 
   private async readDeliveries(): Promise<DeliveryFile> {
-    const read = await readJsonStateFile(this.deliveriesPath, { store: 'webhook-deliveries', validate: isDeliveryFile })
+    const read = await readJsonStateFile(this.deliveriesPath, {
+      store: 'webhook-deliveries',
+      validate: isDeliveryFile,
+      maxBytes: byteLimitFromEnv('AGENT_ENV_WEBHOOK_STATE_MAX_BYTES', WEBHOOK_STATE_MAX_BYTES_DEFAULT),
+    })
     if (!read.ok) throw read.error
     if (read.missing) return { version: 1, nextSeq: 1, entries: [] }
     const parsed = read.value as DeliveryFile

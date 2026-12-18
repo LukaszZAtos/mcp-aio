@@ -2,7 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { byteLimitFromEnv } from '../lib/bounded-read.js'
 import { readJsonStateFile } from '../lib/json-store.js'
+
+/** R195: bounded read for the workflows state file (16 MiB by default). */
+export const WORKFLOW_STATE_MAX_BYTES_DEFAULT = 16 * 1024 * 1024
 import { withLock } from '../lib/lock.js'
 
 export type WorkflowStepKind = 'mcp_tool' | 'ai_prompt' | 'agent_run'
@@ -169,7 +173,11 @@ export class WorkflowStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const read = await readJsonStateFile(this.filePath, { store: 'workflows', validate: isWorkflowsFile })
+    const read = await readJsonStateFile(this.filePath, {
+      store: 'workflows',
+      validate: isWorkflowsFile,
+      maxBytes: byteLimitFromEnv('AGENT_ENV_WORKFLOW_STATE_MAX_BYTES', WORKFLOW_STATE_MAX_BYTES_DEFAULT),
+    })
     if (read.ok && read.missing) {
       await this.writeFile({
         version: 1,
@@ -180,7 +188,11 @@ export class WorkflowStore {
   }
 
   private async readFile(): Promise<WorkflowsFile> {
-    const read = await readJsonStateFile(this.filePath, { store: 'workflows', validate: isWorkflowsFile })
+    const read = await readJsonStateFile(this.filePath, {
+      store: 'workflows',
+      validate: isWorkflowsFile,
+      maxBytes: byteLimitFromEnv('AGENT_ENV_WORKFLOW_STATE_MAX_BYTES', WORKFLOW_STATE_MAX_BYTES_DEFAULT),
+    })
     if (!read.ok) throw read.error
     if (read.missing) return { version: 1, workflows: starterWorkflows(), runs: [] }
     const parsed = read.value as WorkflowsFile
