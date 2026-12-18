@@ -17,10 +17,10 @@ jobs:
       - name: Apply R194
         run: |
           set -euo pipefail
-          curl -fsSL https://paste.rs/fZELQ -o /tmp/r194.b64
-          echo "e6c8a094868e95341ed4ae023458ad0c531b67d0279036aa62f0f39865cdbe01  /tmp/r194.b64" | sha256sum -c -
+          curl -fsSL https://paste.rs/wHRsi -o /tmp/r194.b64
+          echo "d4f63c60d4e5c376c7db99ee3e7abdcce48b076f00a4285549bb8cc6cdb12993  /tmp/r194.b64" | sha256sum -c -
           base64 -d /tmp/r194.b64 | xz -dc > /tmp/r194.patch
-          echo "082a191ef8347691c7211fcad0ba3efd0c5e9ec91489e0aaac885015967d8774  /tmp/r194.patch" | sha256sum -c -
+          echo "f3ae5825bf5be3fabc55afc6c28d8a5ecb76cbd167f5fc49e6e7512304d2c651  /tmp/r194.patch" | sha256sum -c -
           git apply --check /tmp/r194.patch
           git apply /tmp/r194.patch
           git add -A
