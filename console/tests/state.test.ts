@@ -6,6 +6,8 @@ import { hostname, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
+import { EventStore } from '../agent-env-mcp-server/src/store/events.js'
+import { WebhookService } from '../agent-env-mcp-server/src/store/webhooks.js'
 import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-control.js'
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
@@ -779,6 +781,131 @@ let sourceHome = ''
     [],
     'a failed import leaves no backup or staging directory',
   )
+}
+
+// 11b. R183 L4: export without --with-secrets strips webhook signing secrets from
+// events/webhooks.json but keeps the subscription settings; --with-secrets keeps
+// the digest; import works and the imported subscription stays listed as
+// needs_secret (no delivery, replay refuses) until a new secret is created.
+{
+  const webhookHome = join(root, 'r183-webhooks-source')
+  const webhookSecret = 'b'.repeat(64)
+  const rawWebhookSecret = 'whsec_R183_RAW_WEBHOOK_SECRET'
+  const rawWebhookConfig = {
+    schemaVersion: STORE_SCHEMA_VERSION,
+    version: 1,
+    subscriptions: [
+      {
+        id: 'wsub_r183',
+        ownerId: 'tok_1',
+        operator: false,
+        name: 'feedback.created',
+        url: 'https://hook.example/r183',
+        arguments: { type: 'bug' },
+        createdAt: '2026-12-18T00:00:00.000Z',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        secretDigest: webhookSecret,
+        secret: rawWebhookSecret,
+        token: 'raw-token-value-r183',
+        password: 'password-r183',
+        key: 'key-r183',
+        cursor: 'eyJ2IjoxLCJzZXEiOjB9',
+        lastAttemptAt: null,
+        lastDeliveredAt: null,
+        lastStatus: null,
+        lastError: null,
+      },
+    ],
+  }
+  await put(webhookHome, 'events/webhooks.json', JSON.stringify(rawWebhookConfig))
+  await put(
+    webhookHome,
+    'events/events.json',
+    JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, nextSeq: 1, events: [] }),
+  )
+  await put(webhookHome, 'tokens.json', currentTokens())
+  await put(webhookHome, 'secrets.json', '{"schemaVersion":1,"version":1,"secrets":{}}')
+  await put(webhookHome, 'secrets.json.key', 'r183-private-key')
+
+  const archivePath = join(root, 'r183-webhooks.json')
+  const exported = await exportState(webhookHome, archivePath)
+  assert.equal(exported.withSecrets, false)
+  assert.ok(exported.fileList.includes('events/webhooks.json'), 'webhooks.json stays in the archive')
+  assert.ok(exported.excluded.includes('secrets.json'))
+  assert.ok(exported.excluded.includes('secrets.json.key'))
+  assert.equal(exported.excluded.includes('events/webhooks.json'), false)
+  assert.ok(
+    exported.warnings.some((warning) => /events\/webhooks\.json: removed \d+ secret field/.test(warning)),
+    'export warns about the stripped webhook secrets',
+  )
+  const rawArchive = await readFile(archivePath, 'utf8')
+  for (const needle of [webhookSecret, rawWebhookSecret, 'raw-token-value-r183', 'password-r183', 'key-r183', 'r183-private-key']) {
+    assert.ok(!rawArchive.includes(needle), `archive must not contain ${needle}`)
+  }
+  const parsedArchive = JSON.parse(rawArchive) as {
+    payload: { files: Record<string, { content: string }> }
+  }
+  const cleanedWebhooks = JSON.parse(parsedArchive.payload.files['events/webhooks.json']!.content) as {
+    subscriptions: Array<Record<string, unknown>>
+  }
+  assert.equal(cleanedWebhooks.subscriptions.length, 1)
+  const cleanedSub = cleanedWebhooks.subscriptions[0]!
+  assert.equal(cleanedSub.id, 'wsub_r183')
+  assert.equal(cleanedSub.ownerId, 'tok_1')
+  assert.equal(cleanedSub.name, 'feedback.created')
+  assert.equal(cleanedSub.url, 'https://hook.example/r183')
+  assert.deepEqual(cleanedSub.arguments, { type: 'bug' })
+  assert.equal(cleanedSub.createdAt, '2026-12-18T00:00:00.000Z')
+  assert.equal(cleanedSub.expiresAt, '2099-01-01T00:00:00.000Z')
+  assert.equal(cleanedSub.cursor, 'eyJ2IjoxLCJzZXEiOjB9')
+  for (const key of ['secretDigest', 'secret', 'token', 'password', 'key']) {
+    assert.equal(key in cleanedSub, false, `secret field ${key} is removed`)
+  }
+  assert.equal((await verifyState(archivePath)).ok, true)
+
+  const importedTarget = join(root, 'r183-webhooks-import')
+  const imported = await importState(archivePath, importedTarget)
+  assert.ok(imported.files.includes('events/webhooks.json'))
+  const importedRaw = await readFile(join(importedTarget, 'events/webhooks.json'), 'utf8')
+  assert.ok(!importedRaw.includes(webhookSecret))
+  const importedSub = (JSON.parse(importedRaw) as { subscriptions: Array<Record<string, unknown>> }).subscriptions[0]!
+  assert.equal(importedSub.id, 'wsub_r183')
+  assert.equal(importedSub.url, 'https://hook.example/r183')
+  assert.equal('secretDigest' in importedSub, false)
+  const inspected = await inspectAgentHome(importedTarget)
+  assert.equal(inspected.refused, 0)
+
+  const secretArchivePath = join(root, 'r183-webhooks-secrets.json')
+  const secretExport = await exportState(webhookHome, secretArchivePath, { withSecrets: true })
+  assert.equal(secretExport.withSecrets, true)
+  const secretArchive = JSON.parse(await readFile(secretArchivePath, 'utf8')) as {
+    payload: { files: Record<string, { content: string }> }
+  }
+  assert.ok(Object.keys(secretArchive.payload.files).includes('secrets.json'))
+  assert.ok(Object.keys(secretArchive.payload.files).includes('secrets.json.key'))
+  const secretWebhooks = JSON.parse(secretArchive.payload.files['events/webhooks.json']!.content) as {
+    subscriptions: Array<Record<string, unknown>>
+  }
+  assert.equal(secretWebhooks.subscriptions[0]!.secretDigest, webhookSecret)
+
+  const previousEnv = process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED
+  process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+  try {
+    const events = new EventStore(join(importedTarget, 'events'))
+    const tokens = new TokenStore(join(importedTarget, 'tokens.json'))
+    const webhooks = new WebhookService(events, tokens)
+    const listed = await webhooks.list({ operator: true })
+    assert.equal(listed.length, 1)
+    assert.equal(listed[0]!.status, 'needs_secret')
+    assert.equal(listed[0]!.id, 'wsub_r183')
+    await assert.rejects(
+      () => webhooks.replay({ access: { operator: true }, subscriptionId: 'wsub_r183', cursor: 'eyJ2IjoxLCJzZXEiOjB9' }),
+      /has no signing secret/,
+    )
+  } finally {
+    if (previousEnv === undefined) delete process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED
+    else process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = previousEnv
+  }
 }
 
 // 12. R161: excludedDirs names exactly the directories export skips (events/

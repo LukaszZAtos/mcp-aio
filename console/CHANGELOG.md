@@ -5,6 +5,32 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Strip webhook signing secrets from state export (R183, L4 round 20)
+
+`state export` without `--with-secrets` kept `events/webhooks.json` as is, so
+the archive carried `secretDigest`, the raw hex HMAC key that signs webhook
+deliveries, while `console/docs/state.md` promised no secrets. In
+`console/agent-env-mcp-server/src/store/state-archive.ts` the export now
+sanitizes `events/webhooks.json`: each subscription loses every top-level
+secret field (`secretDigest`, `secret`, `secretHash`, `secretPrefix`, `token`,
+`password`, `key`, other `secret*`/`*Digest` keys) and keeps its settings
+(`id`, `ownerId`, `operator`, `name`, `url`, `arguments`, `cursor`, dates and
+last-delivery fields). The archive format and checksums are unchanged; the
+export result adds a warning with the removed field count. With `--with-secrets`
+nothing changes: the digest and `secrets.json`/`secrets.json.key` are exported.
+`events/events.json`, `events/events.jsonl` and `events/webhook-deliveries.json`
+stay unchanged. In `console/agent-env-mcp-server/src/store/webhooks.ts` a
+subscription without `secretDigest` (for example after importing a no-secrets
+archive) is read as `secretDigest: null`, listed by `events/subscriptions` with
+status `needs_secret`, skipped by the delivery loop, and `events/replay` refuses
+it with a hint to call `events/subscribe`; no unsigned delivery is sent.
+`console/tests/state.test.ts` covers the sanitized archive (no digest, rest of
+the entry kept, warning, `state verify`), a working import, `--with-secrets`
+keeping the digest and the excluded secrets files, and the imported
+`needs_secret` subscription. Docs updated in `console/docs/state.md`;
+`console/docs/research/round20-2026-12.md` marks L4 done. Proof in
+`console/docs/proof/r183-state-export-secrets.md`. Version stays 0.1.72, 378
+
 ### Kiro CLI #12852 note and gateway tool counts in docs (R187, L5 and L8 round 20)
 
 `console/docs/hosts/kiro.md` now records in "Hot reload and limits" that Kiro

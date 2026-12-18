@@ -194,7 +194,8 @@ interface StoredWebhookSubscription {
   arguments: Record<string, unknown>
   createdAt: string
   expiresAt: string
-  secretDigest: string
+  /** R183: null after a no-secrets state import; such a subscription is listed but sends nothing until recreated. */
+  secretDigest: string | null
   cursor: string
   lastAttemptAt: string | null
   lastDeliveredAt: string | null
@@ -214,7 +215,7 @@ export interface PublicWebhookSubscription {
   arguments: Record<string, unknown>
   createdAt: string
   expiresAt: string
-  status: 'active' | 'expired'
+  status: 'active' | 'expired' | 'needs_secret'
   lastAttemptAt: string | null
   lastDeliveredAt: string | null
   lastStatus: string | null
@@ -267,7 +268,7 @@ function publicView(sub: StoredWebhookSubscription, now: number): PublicWebhookS
     arguments: sub.arguments,
     createdAt: sub.createdAt,
     expiresAt: sub.expiresAt,
-    status: Date.parse(sub.expiresAt) <= now ? 'expired' : 'active',
+    status: Date.parse(sub.expiresAt) <= now ? 'expired' : sub.secretDigest ? 'active' : 'needs_secret',
     lastAttemptAt: sub.lastAttemptAt,
     lastDeliveredAt: sub.lastDeliveredAt,
     lastStatus: sub.lastStatus,
@@ -306,14 +307,20 @@ export class WebhookService {
     if (!read.ok) throw read.error
     if (read.missing) return { version: 1, subscriptions: [] }
     const parsed = read.value as WebhookFile
-    const subscriptions = parsed.subscriptions.filter((item): item is StoredWebhookSubscription => {
-      if (!item || typeof item !== 'object') return false
-      const sub = item as Partial<StoredWebhookSubscription>
-      return typeof sub.id === 'string' && typeof sub.ownerId === 'string' &&
-        typeof sub.name === 'string' && typeof sub.url === 'string' &&
-        typeof sub.createdAt === 'string' && typeof sub.expiresAt === 'string' &&
-        typeof sub.secretDigest === 'string' && typeof sub.cursor === 'string'
-    })
+    const subscriptions = parsed.subscriptions
+      .filter((item): item is StoredWebhookSubscription => {
+        if (!item || typeof item !== 'object') return false
+        const sub = item as Partial<StoredWebhookSubscription>
+        const digestOk = sub.secretDigest === undefined || sub.secretDigest === null || typeof sub.secretDigest === 'string'
+        return typeof sub.id === 'string' && typeof sub.ownerId === 'string' &&
+          typeof sub.name === 'string' && typeof sub.url === 'string' &&
+          typeof sub.createdAt === 'string' && typeof sub.expiresAt === 'string' &&
+          digestOk && typeof sub.cursor === 'string'
+      })
+      .map((sub) => ({
+        ...sub,
+        secretDigest: typeof sub.secretDigest === 'string' && sub.secretDigest.length > 0 ? sub.secretDigest : null,
+      }))
     return { version: 1, subscriptions }
   }
 
@@ -714,6 +721,11 @@ export class WebhookService {
   }
 
   private async deliverOnce(sub: StoredWebhookSubscription, event: EventRecord, attempt: number, replay = false): Promise<DeliveryAttemptResult> {
+    if (!sub.secretDigest) {
+      throw new WebhookError(-32602, `Webhook subscription "${sub.id}" has no signing secret; create a new subscription with events/subscribe.`, {
+        hint: 'Call events/subscribe to get a new secret, then events/unsubscribe the old subscription.',
+      })
+    }
     const webhookId = replay
       ? `msg_replay_${sub.id}_${event.seq}_${randomBytes(4).toString('hex')}`
       : `msg_${sub.id}_${event.seq}`
@@ -778,6 +790,7 @@ export class WebhookService {
   }
 
   private async processSubscription(sub: StoredWebhookSubscription): Promise<void> {
+    if (!sub.secretDigest) return
     const maxAttempts = envInt('AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS', WEBHOOK_DEFAULT_MAX_ATTEMPTS)
     const baseBackoff = envInt('AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS', WEBHOOK_DEFAULT_BACKOFF_MS)
     const page = await this.events.list({
@@ -879,6 +892,11 @@ export class WebhookService {
         hint: 'Create a new subscription with events/subscribe.',
       })
     }
+    if (!sub.secretDigest) {
+      throw new WebhookError(-32602, `Webhook subscription "${input.subscriptionId}" has no signing secret; create a new subscription with events/subscribe.`, {
+        hint: 'Call events/subscribe to get a new secret, then events/unsubscribe the old subscription.',
+      })
+    }
     const access: EventAccess = sub.operator ? { operator: true } : { ownerId: sub.ownerId }
     const targets: EventRecord[] = []
     if (input.webhookId !== undefined && input.webhookId !== '') {
@@ -959,7 +977,7 @@ export class WebhookService {
     const file = await this.readFile()
     const now = this.now
     for (const sub of file.subscriptions) {
-      if (this.queues.has(sub.id) || Date.parse(sub.expiresAt) <= now) continue
+      if (this.queues.has(sub.id) || Date.parse(sub.expiresAt) <= now || !sub.secretDigest) continue
       const task = this.enqueue(sub.id, () => this.processSubscription(sub))
         .catch(() => undefined)
         .then(() => undefined)
