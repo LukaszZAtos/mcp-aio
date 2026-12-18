@@ -453,7 +453,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
           {
             step: 2 as SetupWizardStep,
             title: __t('2-katalog-narzedzi-mcp-mhbkbz'),
-            sub: `${catalogMetrics.estimatedToolCount} narz. · ~${catalogMetrics.estimatedSchemaTokens} tok.`,
+            sub: __t('r130.toolTokenEstimate', { tools: catalogMetrics.estimatedToolCount, tokens: catalogMetrics.estimatedSchemaTokens }),
             icon: Boxes,
           },
           {
@@ -818,7 +818,7 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
                           <div className="flex items-center justify-between font-mono font-semibold">
                             <span className="truncate">{grp.group}</span>
                             <span className="text-xs font-normal text-muted-ink tabular-nums">
-                              {grp.toolCount} narz.
+                              {__t('r130.mcpToolCount', { count: grp.toolCount })}
                             </span>
                           </div>
                           <div className="mt-0.5 truncate font-mono text-micro text-muted-ink">

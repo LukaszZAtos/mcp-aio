@@ -717,14 +717,27 @@ export default function App() {
     setMobileMenuOpen(false)
   }
 
-  // Some label tables are built once per load (module-level `__t` calls), so a
-  // switch saves the language and starts a fresh load instead of leaving those
-  // labels in the old language.
+  // The language switches in place: every `t()` reads the current language on
+  // render and `<main>` is keyed by it, while the session stays in memory. A
+  // pinned `?lang=` in the URL follows the choice so the next load agrees.
   function selectLang(next: Lang) {
     if (next === lang) return
     saveLang(next)
+    setLang(next)
     setLangState(next)
-    window.location.reload()
+    try {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('lang')) {
+        url.searchParams.set('lang', next)
+        window.history.replaceState(null, '', url)
+      }
+    } catch {
+      // Without a URL (jsdom or a locked-down window) the saved choice still applies.
+    }
+    if (session) {
+      // Let the new render commit the language before refreshing server-localized overview data.
+      window.setTimeout(() => void fetchOverview(), 0)
+    }
   }
 
   function triggerGlobalSync() {

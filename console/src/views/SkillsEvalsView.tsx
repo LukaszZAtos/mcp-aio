@@ -930,7 +930,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold font-mono truncate">{s.name}</span>
+                      <span className="text-xs font-semibold font-mono truncate" title={s.name}>{s.name}</span>
                       <span className="text-xs font-mono tabular-nums text-muted-ink shrink-0">
                         {semHit ? (
                           <span className="text-accent font-semibold mr-1.5">

@@ -827,7 +827,7 @@ export function SkillBuilderModal({
                   <div className="flex items-center gap-2">
                     <FileCheck2 className="w-4 h-4 text-accent" />
                     <h4 className="text-xs font-semibold text-ink">
-                      {__t('wygenerowana-specyfikacja-rpa5j3')}{' '}<code className="font-mono">SKILL.md</code> z certyfikatem
+                      {__t('wygenerowana-specyfikacja-rpa5j3')}{' '}<code className="font-mono">SKILL.md</code> {__t('r130.skillMdCertified')}
                     </h4>
                   </div>
                   <span className="text-micro font-mono text-muted-ink">

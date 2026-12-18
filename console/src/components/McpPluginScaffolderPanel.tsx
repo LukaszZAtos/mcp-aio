@@ -318,7 +318,7 @@ export function McpPluginScaffolderPanel({
                     {tmpl.transport}
                   </span>
                   <span className="text-micro font-mono text-muted-ink">
-                    {tmpl.defaultTools.length} narz.
+                    {__t('r130.mcpToolCount', { count: tmpl.defaultTools.length })}
                   </span>
                 </div>
                 <div className="text-xs font-semibold text-ink mt-1.5 line-clamp-1">

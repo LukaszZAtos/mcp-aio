@@ -561,7 +561,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
             <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-0.5">
               <div className="flex min-w-0 items-baseline gap-2">
                 <h2 className="shrink-0 whitespace-nowrap text-h2 font-semibold">{t('tools.groups.title')}</h2>
-                <p className="truncate text-micro text-muted-ink">
+                <p className="truncate text-micro text-muted-ink" title={`${groups.length} ${__t('grup-fzzp0h')} · ${data.totalTools} ${__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}`}>
                   {groups.length} {__t('grup-fzzp0h')}{' '}· {data.totalTools} {__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}</p>
               </div>
               <button
@@ -718,11 +718,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                   {(profilesData?.profiles ?? []).length > 0 ? (
                     profilesData!.profiles.map((prof) => (
                       <option key={prof.id} value={prof.id}>
-                        {prof.name} ({prof.toolCount} narz.)
+                        {prof.name} ({__t('r130.mcpToolCount', { count: prof.toolCount })})
                       </option>
                     ))
                   ) : (
-                    <option value="full">{__t('pelny-8mx72d')}{data.totalTools} narz.)</option>
+                    <option value="full">{__t('pelny-8mx72d')}{__t('r130.mcpToolCount', { count: data.totalTools })})</option>
                   )}
                 </select>
               </label>

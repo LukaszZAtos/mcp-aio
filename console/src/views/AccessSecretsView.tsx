@@ -288,7 +288,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     <td className="py-2.5 pr-3 font-mono text-ink">{sess.tokenLabel}</td>
                     <td className="py-2.5 pr-3">
                       <div className="font-mono tabular-nums">
-                        {sess.profileId} ({sess.toolCount} narz.)
+                        {sess.profileId} ({__t('r130.mcpToolCount', { count: sess.toolCount })})
                       </div>
                       {sess.clampedByToken && (
                         <div className="text-warn">{__t('ograniczony-polityka-tokenu-y3pshd')}</div>
@@ -296,7 +296,7 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
                       <div>
-                        {sess.toolCallCount} narz. / {sess.requestCount} {__t('zadan-70mssf')}{' '}</div>
+                        {__t('r130.toolCallCount', { count: sess.toolCallCount })} / {sess.requestCount} {__t('zadan-70mssf')}{' '}</div>
                       {(sess.errorCount > 0 || sess.approvalWaitCount > 0) && (
                         <div className="text-warn">
                           {__t('bledy-1ohlfn')}{' '}{sess.errorCount} {__t('zgody-omlsx1')}{' '}{sess.approvalWaitCount}

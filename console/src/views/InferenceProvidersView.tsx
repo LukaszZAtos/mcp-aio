@@ -392,7 +392,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           },
         })
         setFeedback(
-          __t('dodano-dostawce-0-1-klucz-04i3op', { 0: res.provider.name, 1: res.provider.defaultModel }),
+          apiKeyInput.trim()
+            ? __t('dodano-dostawce-0-1-klucz-04i3op', { 0: res.provider.name, 1: res.provider.defaultModel })
+            : __t('r130.providerAdded', { name: res.provider.name, model: res.provider.defaultModel }),
         )
         setPlayProviderId(res.provider.id)
       }
@@ -599,10 +601,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 className="px-3 py-2 text-left rounded-md border border-line bg-raised hover:border-accent transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-semibold truncate">{preset.name}</span>
+                  <span className="text-xs font-semibold truncate" title={preset.name}>{preset.name}</span>
                   <Plus className="w-3.5 h-3.5 text-accent shrink-0" />
                 </div>
-                <span className="text-xs font-mono text-muted-ink truncate block mt-0.5">
+                <span className="text-xs font-mono text-muted-ink truncate block mt-0.5" title={preset.defaultModel}>
                   {preset.defaultModel}
                 </span>
               </button>
@@ -720,7 +722,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-xs text-muted-ink block">
                 {__t('najszybszy-endpoint-modelu-em0vnr')}</span>
-              <span className="text-sm font-semibold font-mono truncate block">
+              <span className="text-sm font-semibold font-mono truncate block" title={fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}>
                 {fastestEndpoint ? `${fastestEndpoint.providerName} (${fastestEndpoint.model})` : '—'}
               </span>
               <span className="text-xs font-mono text-ok block">
@@ -937,7 +939,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
           </div>
 
           {/* Per-Endpoint Telemetry Comparison Table */}
-          <div className="overflow-x-auto border border-line rounded-lg">
+          <div tabIndex={0} className="overflow-x-auto border border-line rounded-lg">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-line bg-raised text-xs font-mono text-muted-ink">
@@ -1017,7 +1019,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             <div>
               <label htmlFor="inf-name" className="block text-xs font-medium mb-1">
                 {__t('nazwa-wyswietlana-toehsw')}</label>
-              <input aria-label={__t('wykres-d3-wydajnosci-modeli-ai-w56qlk')}
+              <input aria-label={__t('nazwa-wyswietlana-toehsw')}
                 id="inf-name"
                 type="text"
                 required

@@ -71,6 +71,60 @@ keeping the digest and the excluded secrets files, and the imported
 `needs_secret` subscription. Docs updated in `console/docs/state.md`;
 `console/docs/research/round20-2026-12.md` marks L4 done. Proof in
 `console/docs/proof/r183-state-export-secrets.md`. Version stays 0.1.72, 378
+### Audyt UI konsoli: 8 motywów, 6 języków i 3 szerokości (R188)
+
+Audyt operatorski konsoli na zbudowanym serwerze produkcyjnym (demo home,
+`AGENT_ENV_DEMO=1`) objął wszystkie 50 tras w 8 motywach, 6 językach
+(EN/DE/ES/FR/UK/PL) i szerokościach 390/1024/1440 px: macierz EN 450 stanów
+(3 motywy × 3 szerokości × 50 tras, axe w każdym stanie) oraz macierz językowa
+750 stanów (PL/DE/ES/FR/UK × phosphor × 3 szerokości × 50 tras), a także
+interakcje operatora przez UI i API (rejestracja agenta i limit, zapis persony
+w Dojo, wyszukiwarka, discovery, deliveries, workspace, provider bez klucza,
+feedback: submit → reviewed → quarantine → restore, przełączanie języka,
+motywów, skip-link, focus w modalu, drawer 390 px).
+
+Naprawione błędy:
+
+- i18n: dodano brakujące klucze w 6 katalogach
+  (`aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq`, przywrócone 4 klucze
+  `agent-limit-*-r155` z commita R155 oraz `r130.toolCallCount`,
+  `r130.skillMdCertified`, `r130.providerAdded`); usunięto twarde polskie
+  fragmenty (`narz.` w `AccessSecretsView.tsx`, `AgentSetupAssistantView.tsx`,
+  `OverviewView.tsx`, `McpPluginScaffolderPanel.tsx`; `z certyfikatem` w
+  `SkillBuilderModal.tsx`) i allowlistę `z certyfikatem` w
+  `scripts/i18n-allow-hardcoded.json`; poprawiono sklejoną spację w komunikacie
+  zapisu persony (`AgentPersonaModelerPanel.tsx`); nazwa profilu `coding` w
+  `agent-env-mcp-server/src/tools/env.ts` jest po angielsku
+  (`Coding and Sandbox (Cursor ≤40)`).
+- obcinanie tekstów: dodano `title` (lub istniejące dostępne pełne teksty) w
+  `CostAttributionVaultView.tsx`, `PerformanceHeatmapView.tsx`,
+  `InferenceProvidersView.tsx`, `OverviewView.tsx`, `PromptsProcessesView.tsx`,
+  `ReflectionsTracesView.tsx`, `SecureSandboxesView.tsx`, `SkillsEvalsView.tsx`,
+  `AutomatedBenchmarkingSuitePanel.tsx`, `TeamSkillMatrixView.tsx`,
+  `TrainingSessionsView.tsx`, `DojoTaskPrioritizerPanel.tsx`,
+  `McpCatalogBridgeView.tsx`.
+- `InferenceProvidersView.tsx`: tabela telemetrii w kontenerze
+  `overflow-x-auto` ma `tabIndex={0}` (naprawia axe
+  `scrollable-region-focusable` na 1024 px we wszystkich motywach); pole
+  `#inf-name` ma poprawne `aria-label` (`nazwa-wyswietlana-toehsw`, wcześniej
+  klucz wykresu D3); dodanie providera bez klucza pokazuje komunikat
+  `r130.providerAdded` zamiast fałszywego „klucz zaszyfrowany w sejfie”.
+- język: przełączanie w `App.tsx` działa bez przeładowania strony (sesja
+  operatora zostaje w pamięci, a nie wylogowuje po zmianie języka), aktualizuje
+  przypięty parametr `?lang=` w URL i odświeża dane overview serwera w nowym
+  języku; `document.documentElement.lang`, `console.lang` i widok zmieniają się
+  natychmiast.
+- fokus: `SettingsModal.tsx` ma pułapkę fokusa Tab/Shift+Tab wewnątrz dialogu
+  i przywraca fokus do przycisku otwierającego po Escape/zamknięciu;
+  skip-link `#main` jest pierwszym elementem Tab z widocznym obrysem 2 px.
+- testy: `console/tests/feedback-view.test.ts` zyskuje sekcję R188 (obecność
+  nowych kluczy w 6 katalogach, skan wszystkich literalnych `t('…')`/`__t('…')`
+  w `src`, brak twardych `narz.`/`z certyfikatem`, aktualizacja `?lang=` bez
+  `window.location.reload()`, pułapka fokusa w ustawieniach).
+
+Bez zmian: 378 narzędzi w 52 grupach, 88 suit, wersja 0.1.72, brak zmian API,
+rankingu, progów, bramek i strony `#quality`. Proof w
+`console/docs/proof/r188-console-ui.md` (zrzuty w `console/docs/proof/r188/`).
 
 ### Kiro CLI #12852 note and gateway tool counts in docs (R187, L5 and L8 round 20)
 

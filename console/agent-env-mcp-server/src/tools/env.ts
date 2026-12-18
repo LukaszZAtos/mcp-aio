@@ -480,7 +480,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
   },
   {
     id: 'coding',
-    name: 'Kodowanie i Sandbox (Cursor ≤40)',
+    name: 'Coding and Sandbox (Cursor ≤40)',
     description:
       'Files, Git, tests, sandbox, memory, skills and artifacts, optimized for the 40-tool limit in Cursor and Claude Code. Task planning lives in the orchestration profile.',
     recommendedFor: 'Cursor, Claude Code, Windsurf, VS Code',

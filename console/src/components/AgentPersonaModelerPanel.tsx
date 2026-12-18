@@ -180,7 +180,7 @@ export function AgentPersonaModelerPanel({
         modifierSha256: res.persona.modifierSha256,
       })
       setFeedback(
-        __t('zapisano-i-skompilowano-archetyp-yaml-qywyea', { 0: res.persona.name, 1: res.persona.slug, 2: res.persona.modifierSha256.slice(0, 12), 3: res.persona.autoInjectInDojo ? __t('aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq') : '.' }),
+        __t('zapisano-i-skompilowano-archetyp-yaml-qywyea', { 0: res.persona.name, 1: res.persona.slug, 2: res.persona.modifierSha256.slice(0, 12), 3: res.persona.autoInjectInDojo ? ' ' + __t('aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq') : '.' }),
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('blad-zapisu-szablonu-yaml-persony-u6vf7n'))

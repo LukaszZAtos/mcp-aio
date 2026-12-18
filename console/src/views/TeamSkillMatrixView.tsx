@@ -630,7 +630,7 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
                   <th className="px-4 py-2.5 min-w-[200px]">{__t('agent-zespolu-s486es')}</th>
                   {skillsCatalog.map((sk) => (
                     <th key={sk.slug} className="px-3 py-2.5 min-w-[140px]">
-                      <span className="font-mono text-xs text-ink block truncate max-w-[150px]">
+                      <span className="font-mono text-xs text-ink block truncate max-w-[150px]" title={sk.slug}>
                         {sk.slug}
                       </span>
                       <span className="text-micro font-normal text-muted-ink font-mono tabular-nums block">

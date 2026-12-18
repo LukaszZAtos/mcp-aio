@@ -137,5 +137,13 @@
   "r130.procedureStepsPlaceholder": "# Кроки процедури...",
   "r130.workflowsAnalyzed": "{workflows} проаналізованих workflow · {agents} агентів",
   "r130.broadcastSync": "Синхронізація стану BroadcastChannel (рев. #{rev})",
-  "r130.cfAccountDescription": "ID облікового запису Cloudflare"
+  "r130.cfAccountDescription": "ID облікового запису Cloudflare",
+  "aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq": "Автоматичне вставлення в нові сесії Dojo активне.",
+  "r130.toolCallCount": "{count} викликів інструментів",
+  "r130.skillMdCertified": "із сертифікатом",
+  "agent-limit-available-r155": "У межах денного ліміту",
+  "agent-limit-blocked-r155": "Денний ліміт досягнуто — нові виклики інструментів заблоковано",
+  "agent-limit-usage-r155": "Сьогодні: витрати {cost} · завдання {tasks}",
+  "agent-limit-resets-r155": "Скидання о {at}",
+  "r130.providerAdded": "Додано постачальника \"{name}\" ({model})."
 }

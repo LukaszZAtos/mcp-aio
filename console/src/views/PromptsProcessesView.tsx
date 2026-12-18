@@ -458,8 +458,8 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                   {resources.map((r) => (
                     <div key={r.uri} className="px-4 py-2 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-mono text-accent truncate">{r.uri}</p>
-                        <p className="text-xs text-muted-ink truncate">{r.title}</p>
+                        <p className="font-mono text-accent truncate" title={r.uri}>{r.uri}</p>
+                        <p className="text-xs text-muted-ink truncate" title={r.title}>{r.title}</p>
                       </div>
                       <span className="font-mono text-xs text-muted-ink shrink-0">{r.mimeType}</span>
                     </div>
@@ -548,8 +548,8 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate">{proc.name}</p>
-                        <p className="text-xs font-mono text-muted-ink truncate">
+                        <p className="text-xs font-semibold truncate" title={proc.name}>{proc.name}</p>
+                        <p className="text-xs font-mono text-muted-ink truncate" title={`${proc.id} · PID ${proc.pid ?? '—'} · ${proc.status} · ${proc.logLinesCount} ${__t('linii-mrcf8e')}`}>
                           {proc.id} · PID {proc.pid ?? '—'} · {proc.status} · {proc.logLinesCount} {__t('linii-mrcf8e')}{' '}</p>
                       </div>
                       {proc.status === 'running' && (

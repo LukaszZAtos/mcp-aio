@@ -216,7 +216,7 @@ export function AutomatedBenchmarkingSuitePanel({
               <div className="text-xs text-muted-ink">
                 {__t('lider-rankingu-dokladnosci-i-tokenow-hzz27t')}</div>
               <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="text-sm font-semibold text-ink truncate">
+                <span className="text-sm font-semibold text-ink truncate" title={overview.summary.topRankedAgentName}>
                   {overview.summary.topRankedAgentName}
                 </span>
                 <span className="text-xs font-mono text-ok shrink-0">

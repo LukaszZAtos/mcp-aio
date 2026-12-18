@@ -25002,5 +25002,25 @@
  {
   "key": "zywa-komorka-piaskownicy-i-metadane-3v764o",
   "pl": "Żywa komórka piaskownicy i metadane Skilla"
+ },
+ {
+  "key": "aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq",
+  "pl": "Aktywne automatyczne wstrzykiwanie do nowych sesji Dojo."
+ },
+ {
+  "key": "agent-limit-available-r155",
+  "pl": "W dziennym limicie"
+ },
+ {
+  "key": "agent-limit-blocked-r155",
+  "pl": "Dzienny limit osiągnięty — nowe wywołania narzędzi są zablokowane"
+ },
+ {
+  "key": "agent-limit-usage-r155",
+  "pl": "Dziś: koszt {cost} · zadania {tasks}"
+ },
+ {
+  "key": "agent-limit-resets-r155",
+  "pl": "Reset o {at}"
  }
 ]

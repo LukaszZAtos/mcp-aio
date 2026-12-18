@@ -232,7 +232,7 @@ export const DojoTaskPrioritizerPanel: React.FC<DojoTaskPrioritizerPanelProps> =
         <div className="rounded border border-line-strong bg-raised/70 p-3">
           <div className="text-xs uppercase tracking-wider text-muted-ink">
             {__t('lider-archetypu-q-table-sbzdl4')}</div>
-          <div className="mt-1 font-mono text-sm font-semibold text-accent truncate">
+          <div className="mt-1 font-mono text-sm font-semibold text-accent truncate" title={overview.qTable[0]?.label ?? '—'}>
             {overview.qTable[0]?.label ?? '—'}
           </div>
           <div className="mt-1 font-mono text-xs text-ok">

@@ -725,10 +725,10 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-sm font-semibold block truncate">
+                        <span className="text-sm font-semibold block truncate" title={sess.skillName}>
                           {sess.skillName}
                         </span>
-                        <span className="text-xs font-mono text-muted-ink block truncate">
+                        <span className="text-xs font-mono text-muted-ink block truncate" title={`skill:${sess.skillSlug} · ${sess.initialVersion} → ${sess.latestVersion}`}>
                           skill:{sess.skillSlug} · {sess.initialVersion} → {sess.latestVersion}
                         </span>
                       </div>
@@ -770,7 +770,7 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
 
                     <div className="flex items-center justify-between text-xs font-mono text-muted-ink">
                       <span>{sess.checkpointsCount} checkpoint(y)</span>
-                      <span className="truncate">
+                      <span className="truncate" title={`${__t('parametry-pl76ek')} ${Array.isArray(sess.tweakedParameters) ? sess.tweakedParameters.join(', ') : ''}`}>
                         {__t('parametry-pl76ek')}{' '}{Array.isArray(sess.tweakedParameters) ? sess.tweakedParameters.join(', ') : ''}
                       </span>
                     </div>

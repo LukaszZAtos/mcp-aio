@@ -689,7 +689,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                       className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 py-1.5 border-b border-line last:border-b-0 text-xs"
                     >
                       <div className="sm:col-span-4 min-w-0">
-                        <p className="font-medium truncate">{row.stage.label}</p>
+                        <p className="font-medium truncate" title={row.stage.label}>{row.stage.label}</p>
                         <p className="text-xs text-muted-ink font-mono tabular-nums">
                           {row.calls} {__t('wywolan-bledy-oqz4j7')}{' '}{row.errorRate}% ({row.errors})
                         </p>
@@ -810,7 +810,7 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
                     <div className="divide-y divide-line text-xs">
                       {activeInspectCell.topTools.map((t) => (
                         <div key={t.tool} className="py-1.5 flex items-center justify-between gap-2 font-mono tabular-nums">
-                          <span className="truncate text-ink">{t.tool}</span>
+                          <span className="truncate text-ink" title={t.tool}>{t.tool}</span>
                           <span className="text-xs text-muted-ink shrink-0">
                             {t.calls}x · p95 {t.p95LatencyMs} ms{t.errors > 0 ? ` · ${t.errors} err` : ''}
                           </span>

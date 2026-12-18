@@ -261,10 +261,6 @@
       "reason": "execution mode label with a code snippet"
     },
     {
-      "text": "z certyfikatem",
-      "reason": "sentence fragment after an interpolated value; translation would break word order"
-    },
-    {
       "text": "● Port A2A →",
       "reason": "list/legend fragment with a symbol and arrow"
     },

@@ -1,5 +1,5 @@
 import { Check, Languages, Palette, RefreshCw, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { apiRequest } from '../lib/api'
 import { formatDate, LANGS, langLabel, t, type Lang } from '../lib/i18n'
@@ -37,14 +37,58 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
   const [autoUpdate, setAutoUpdate] = useState<AutoUpdateStatus | null>(null)
   const [autoUpdateError, setAutoUpdateError] = useState<'forbidden' | 'unavailable' | null>(null)
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  // Capture the trigger before React's autoFocus moves focus to the Close
+  // button during the open commit, so Escape/Close returns focus to the opener.
+  const openerRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
+  if (open && !wasOpenRef.current) {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  wasOpenRef.current = open
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const root = dialogRef.current
+      if (!root) return
+      const focusable = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      if (event.shiftKey) {
+        if (active === first || !root.contains(active)) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !root.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      const opener = openerRef.current
+      openerRef.current = null
+      if (opener && document.contains(opener)) opener.focus()
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -80,6 +124,7 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-bg/60 p-4 sm:p-8">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t('settings.dialogLabel')}

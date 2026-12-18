@@ -464,7 +464,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                     <p className="text-xs font-mono tabular-nums text-muted-ink mt-1">
                       {__t('waga-ntey9p')}{' '}{rep.severity} {__t('pewnosc-jzrapn')}{' '}{rep.confidence} {__t('status-et0hdu')}{' '}{rep.verificationStatus}
                     </p>
-                    <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5 truncate">
+                    <p className="text-xs font-mono tabular-nums text-muted-ink mt-0.5 truncate" title={`${rep.id} ${__t('sesja-gbu7mk')} ${rep.sessionId} ${__t('dowody-wbtpd0')} ${rep.evidence.length}`}>
                       {rep.id} {__t('sesja-gbu7mk')}{' '}{rep.sessionId} {__t('dowody-wbtpd0')}{' '}{rep.evidence.length}
                     </p>
                   </button>

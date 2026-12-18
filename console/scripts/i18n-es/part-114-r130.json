@@ -137,5 +137,13 @@
   "r130.procedureStepsPlaceholder": "# Pasos del procedimiento...",
   "r130.workflowsAnalyzed": "{workflows} workflows analizados · {agents} agentes",
   "r130.broadcastSync": "Sincronización de estado de BroadcastChannel (rev. #{rev})",
-  "r130.cfAccountDescription": "ID de cuenta Cloudflare"
+  "r130.cfAccountDescription": "ID de cuenta Cloudflare",
+  "aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq": "La inyección automática en nuevas sesiones de Dojo está activada.",
+  "r130.toolCallCount": "{count} llamadas a herramientas",
+  "r130.skillMdCertified": "con certificado",
+  "agent-limit-available-r155": "Dentro del límite diario",
+  "agent-limit-blocked-r155": "Límite diario alcanzado: las nuevas llamadas a herramientas están bloqueadas",
+  "agent-limit-usage-r155": "Hoy: coste {cost} · tareas {tasks}",
+  "agent-limit-resets-r155": "Se restablece a las {at}",
+  "r130.providerAdded": "Proveedor \"{name}\" añadido ({model})."
 }

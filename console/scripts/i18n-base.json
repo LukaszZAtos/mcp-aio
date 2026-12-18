@@ -6793,5 +6793,20 @@
     "key": "search.lists.placeholder",
     "pl": "Szukaj list",
     "en": "Search lists"
+  },
+  {
+    "key": "r130.toolCallCount",
+    "pl": "{count} wywołań narzędzi",
+    "en": "{count} tool calls"
+  },
+  {
+    "key": "r130.skillMdCertified",
+    "pl": "z certyfikatem",
+    "en": "with certificate"
+  },
+  {
+    "key": "r130.providerAdded",
+    "pl": "Dodano dostawcę \"{name}\" ({model}).",
+    "en": "Added provider \"{name}\" ({model})."
   }
 ]

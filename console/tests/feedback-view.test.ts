@@ -1797,6 +1797,41 @@ for (const file of r130SourceFiles) {
   assert.equal(source.includes('Zresetowane i ponowione'), false, `${file} has no hardcoded retry summary`)
 }
 
+// --- R188: no missing console keys and no hardcoded Polish unit fragments ---
+for (const file of r130SourceFiles) {
+  const source = readFileSync(file, 'utf8')
+  assert.equal(/narz\./.test(source), false, `${file} has no hardcoded narz. unit`)
+  assert.equal(source.includes('z certyfikatem'), false, `${file} has no hardcoded z certyfikatem fragment`)
+}
+const r188Keys = [
+  'aktywne-automatyczne-wstrzykiwanie-do-nowych-zzh7kq',
+  'agent-limit-available-r155',
+  'agent-limit-blocked-r155',
+  'agent-limit-usage-r155',
+  'agent-limit-resets-r155',
+  'r130.toolCallCount',
+  'r130.skillMdCertified',
+]
+for (const key of r188Keys) {
+  for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+    const value = (consentCatalogs[lang] as Record<string, string>)[key]
+    assert.ok(value && value.trim(), `${lang} catalog has R188 key ${key}`)
+    if (lang !== 'pl') assert.equal(/[ąćęłńśźż]/i.test(value), false, `${lang} R188 text ${key} has no Polish-only letters`)
+  }
+}
+const r188Missing: string[] = []
+for (const file of r130SourceFiles) {
+  const source = readFileSync(file, 'utf8')
+  for (const match of source.matchAll(/(?:__t|\bt)\(\s*'([^'\n]+)'/g)) {
+    const key = match[1]
+    if (key === '…') continue
+    for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+      if (!(consentCatalogs[lang] as Record<string, string>)[key]) r188Missing.push(`${lang}:${key} (${file})`)
+    }
+  }
+}
+assert.deepEqual(r188Missing, [], `every literal t()/__t() key exists in all six catalogs: ${r188Missing.slice(0, 8).join(', ')}`)
+
 // --- R147: UI polish regressions ---------------------------------------------
 const r147Keys = ['app.skipToMain', 'search.lists.placeholder']
 for (const key of r147Keys) {
@@ -1813,6 +1848,9 @@ for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
   assert.equal(/not empty|nicht leer|no está vacía|n’est pas vide|не порожній|nie jest pusta/i.test(help), false, `${lang} disabled consent help no longer claims the list is not empty`)
 }
 assert.ok(/hidden|ukryta|ausgeblendet|oculta|masquée|приховано/i.test((consentCatalogs.en as Record<string, string>)['consents.disabled.help']), 'English disabled help says the list is hidden')
+assert.ok(appSource.includes("url.searchParams.set('lang', next)"), 'language switch updates a pinned ?lang query')
+assert.ok(!appSource.includes('window.location.reload()'), 'language switch stays in place and keeps the in-memory session')
+assert.ok(readFileSync(join(consoleRoot, 'src', 'components', 'SettingsModal.tsx'), 'utf8').includes('dialogRef'), 'settings dialog traps focus and restores it on close')
 assert.ok(appSource.includes('className="skip-link"'), 'App has a skip-to-main link')
 assert.ok(appSource.includes('id="main" tabIndex={-1}'), 'main is the skip-link target')
 assert.ok(appSource.includes('navShort.${currentNav.id}'), 'header route title uses the short rail label with the full name in title')

@@ -587,7 +587,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold truncate">{sbx.name}</span>
+                        <span className="text-xs font-semibold truncate" title={sbx.name}>{sbx.name}</span>
                         <span
                           className={`text-xs font-mono px-1.5 py-0.5 rounded ${
                             sbx.profile === 'strict'
@@ -921,7 +921,7 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <FileText className="w-3.5 h-3.5 shrink-0 text-muted-ink" />
-                          <span className="font-mono truncate">{file.path}</span>
+                          <span className="font-mono truncate" title={file.path}>{file.path}</span>
                         </span>
                         <span className="font-mono text-xs text-muted-ink shrink-0">{file.size} B</span>
                       </button>

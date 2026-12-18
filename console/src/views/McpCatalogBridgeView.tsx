@@ -1013,7 +1013,7 @@ export function McpCatalogBridgeView({
                             >
                               {tool.title || tool.name}
                             </span>
-                            <span className="block text-[11px] font-mono text-muted-ink truncate">{tool.name}</span>
+                            <span className="block text-[11px] font-mono text-muted-ink truncate" title={tool.name}>{tool.name}</span>
                           </span>
                         </span>
                         {hasStructuredOutput(tool) ? (
@@ -1719,7 +1719,7 @@ export function McpCatalogBridgeView({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-mono font-medium truncate">{t.name}</p>
+                            <p className="text-xs font-mono font-medium truncate" title={t.name}>{t.name}</p>
                             {t.schemaHash && (
                               <span className="text-micro font-mono tabular-nums text-muted-ink shrink-0">
                                 sha256:{t.schemaHash.slice(0, 10)}
