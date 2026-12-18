@@ -4093,3 +4093,44 @@ tryb tylko raport, limit USD, trwałość licznika po restarcie aplikacji, izola
 widoku (token bez `admin` nie widzi budżetów) i operator bez limitu. Proof:
 `console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 378 narzędzi / 52
 grupy / 88 suit bez zmian.
+
+## 56. Agent panel for a token or host (R212, G4)
+
+`AgentPanelView` (`console/src/views/AgentPanelView.tsx`, navigation id
+`agent-panel`, URL `?view=agent-panel`) is one admin-only screen per token or
+host. The view passes `isAdmin` from the operator session (role `admin` or
+scope `admin`). A non-admin session sees only the Admin only notice and the
+view does not request admin routes; existing admin routes still answer 403 for
+a non-admin token.
+
+Data sources are existing console routes: `/api/access` (tokens, scopes,
+profiles, `mcpHttpBaseUrl`), `/api/token-budgets`, `/api/costs` (`report.byToken`),
+`/api/consents/oob?all=1`, `/api/tasks?jobFilter=active&jobLimit=20`,
+`/api/mcp/sessions`, `/api/events/subscriptions`, `/api/events/deliveries`,
+`/api/traces?status=error&limit=100`, `POST /api/tokens` and
+`DELETE /api/tokens/:id`. Parsers live in `console/src/lib/agent-panel.ts` and
+keep only safe display fields; the selected token filters OOB approvals, MCP
+streams and errors. Tasks and Events are operator-wide views because existing
+routes do not expose token ownership for tasks and webhooks.
+
+Identity shows label, role, scopes, MCP profile, allowed groups, default
+session, created, expires, last activity and uses. Usage and budget use the
+R199 cost report and the R210 per-token period budget (tokens and USD progress,
+remaining amounts, state, period, mode, warning threshold, reset). Pending OOB
+approvals can be approved or rejected with `POST /api/consents/oob/:id/decide`.
+The host selector offers the 14 hosts documented in `console/docs/hosts/`
+(`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `gemini-cli`,
+`copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`, `continue`,
+`hermes`, `kiro`). Each template is OAuth-first, carries the endpoint with the
+selected token profile (`?profile=gateway` by default) and contains no token
+value. Copy uses the clipboard API with a visible status message. The view
+can create an agent or admin token with scopes and profile; the raw token is
+shown once in a banner with Copy and Dismiss and is not stored in the view
+model after dismissal. Revoking the selected active token uses inline
+confirmation and immediately blocks host access.
+
+Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
+`agentPanel.*` in all six languages; the 8 themes are unchanged. Proof:
+`console/docs/proof/r212-agent-panel.md` and screenshots in
+`console/docs/proof/r212/`.
+

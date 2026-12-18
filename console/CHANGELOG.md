@@ -67,6 +67,37 @@ stays 0.1.72, 378 tools in 52 groups, 88 suites.
 
 Checked the live documentation and READMEs against the current repository: console version 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles, 14 hosts in `SETUP_HOSTS` and the host pages, and the npm state (`npm view agent-env-mcp-server version` and the registry answer `E404`, so every "not on npm yet" note is current). Fixed the stale facts found: `console/README.md` now gives the current measured schema tokens (2,443 for gateway, 186,101 for full, about 467 tokens for a typical search answer) and points to the frozen 48-query evaluation table; the language paragraph describes all six languages (`pl`, `en`, `de`, `es`, `uk`, `fr`), the six locale files, the Intl tags and the i18n suite in `self-improvement.test.ts`; the stdio sample uses `AGENT_ENV_WORKSPACE_DIR` (not `AGENT_ENV_WORKSPACE`); the overview heading and directory comment say 50 console views and 52 tool groups; the six playbook titles match `playbooks.ts` (First run, Fix a failing test, Research with RAG, Deploy, Triage PR/issue, Security / OWASP audit). `console/docs/doctor.md` now names the server `mcp-aio` (not `agent-env`), shows `mcp-aio` in the example snippet and lists all fourteen hosts in the `config <host>` unknown-host message. `console/docs/hosts/inspector.md` has the English heading "OAuth and DPoP". `agent-env-mcp-server/README.md` lists `zed` and `continue` in the `--print-host-config` host list (all 14 hosts plus `json` and `all`). `console/docs/operator-runbook.md` uses 378 tools in the `tools/list` comment, no longer quotes the old `ALL 60 … PASSED` output, and links the R209 host matrix (`console/docs/host-matrix.md`, `console/docs/hosts/README.md`) from section 2 and the R211 release manifest design (`console/docs/release-manifest.md`) from section 48; section 55 for the R210 per-token budgets stays linked to its proof. Root `README.md` fixes one literal ("all 88 tools"). Link and anchor check over the READMEs, `console/docs`, `console/docs/hosts`, `agent-env-mcp-server/docs` and `docs`: 330 relative links/anchors, 0 broken; 39 GitHub URLs, all targets and anchors exist. Docs only: no code, tests, thresholds, version or numbers changed; version stays 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles. Proof in `console/docs/proof/r216-docs-truth.md`.
 
+### Agent panel: one admin view per token and host (R212, G4 / Z4 round 26)
+
+Added the admin-only `AgentPanelView` (`?view=agent-panel`, navigation key
+`nav.agent-panel`, icon `Bot`) with a token selector and host selector. The
+view shows identity (label, role, scopes, MCP profile, allowed groups, default
+session, created, expires, last activity, uses), per-token usage and period
+budget from R199 and R210, pending out-of-band approvals with Approve/Reject
+actions, active tasks, active MCP streams for the selected token, Events
+subscriptions and recent deliveries, recent errors with a derived error code,
+and copyable host configuration for all 14 hosts from `console/docs/hosts/`.
+The host templates are OAuth-first and contain no token value; only an endpoint
+with `?profile=<profile>` and technical file paths. The view can create an agent
+or admin token (raw token shown once in a one-time banner with Copy and
+Dismiss) and revoke the selected token with inline confirmation. All data comes
+from existing routes (`/api/access`, `/api/token-budgets`, `/api/costs`,
+`/api/consents/oob?all=1`, `/api/tasks?jobFilter=active`, `/api/mcp/sessions`,
+`/api/events/subscriptions`, `/api/events/deliveries`, `/api/traces`,
+`POST/DELETE /api/tokens`); no new MCP tools, no server route changes and no
+dependency changes. Non-admin sessions see only an Admin only notice and the
+view does not call admin routes; the existing routes still return 403 for a
+token without `admin`. New helper library `console/src/lib/agent-panel.ts`
+contains defensive parsers (no raw tokens, secrets, digests or request payloads
+in the view model). Texts use 122 new i18n keys in all six languages
+(`en`, `pl`, `de`, `es`, `fr`, `uk`, 7,795 keys total, 0 gaps); the 8 themes
+(including Retro terminal) are unchanged. Browser proof: 6 languages x 3
+widths (1024, 1440, 390 px) x 8 themes = 144 checks, axe-core WCAG 2.0/2.1
+A + AA 0 violations, horizontal overflow 0 px, plus 16 screenshots in
+`console/docs/proof/r212/` and the proof in
+`console/docs/proof/r212-agent-panel.md`. Version stays 0.1.72, 378 tools in
+52 groups, 88 suites, 7 profiles.
+
 ### Signed release manifest design and fixture test (R211, Z7 part without D3)
 
 Designed `release-manifest.json` for release `v<version>`: schema 1 with

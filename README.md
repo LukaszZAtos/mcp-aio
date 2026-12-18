@@ -23,7 +23,7 @@
 
 **MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 378 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
 
-Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro. Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; its README documents all 88 tools with arguments, returns and errors.
+Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro. Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; All 88 tools with arguments, returns and errors are documented in its README.
 
 ## Why MCP-AIO
 

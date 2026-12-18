@@ -38,6 +38,7 @@ export type NavSection =
   | 'sandboxes'
   | 'cloudflare'
   | 'access'
+  | 'agent-panel'
   | 'optimization-journal'
   | 'skill-matrix'
   | 'cost-attribution'
