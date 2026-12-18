@@ -6655,7 +6655,7 @@ export const pl = {
   'wpisy-w-skarbcu-wiedzy-rxc3fn': 'Wpisy w Skarbcu Wiedzy (',
   'wpisz-cel-zadania-dla-agenta-j15fhk': 'Wpisz cel zadania dla agenta, aby automatycznie dobrać optymalny pakiet roli, dodatkowe narzędzia MCP, skille z biblioteki oraz klucze na tablicy Blackboard.',
   'wpisz-collaboration-id-zu2i6m': 'Wpisz Collaboration ID',
-  'wpisz-fraze-wyszukiwania-wymagana-dla-ww7s5t': 'Wpisz frazę wyszukiwania (wymagana dla skills.sh, np. playwright)…',
+  'wpisz-fraze-wyszukiwania-wymagana-dla-ww7s5t': 'Wpisz frazę wyszukiwania (np. playwright)…',
   'wpisz-tekst-e1cg2r': 'Wpisz tekst',
   'wpisz-tresc-promptu-do-optymalizacji-s3a231': 'Wpisz treść promptu do optymalizacji (min. 4 znaki).',
   'wpisz-wiadomosc-dla-wspolpracujacych-agentow-3yatqs': 'Wpisz wiadomość dla współpracujących agentów (min. 2 znaki).',
