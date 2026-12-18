@@ -5,6 +5,31 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Honest quality signal: real-model task-success harness and per-stage frozen sets (R231 / T27, T28)
+
+Added the real-model task-success harness (`console/scripts/real-model-eval.mts`,
+core in `console/scripts/lib/real-model-eval.mts`) with a frozen 17-task set in
+`console/scripts/real-model-eval-tasks.json` and a committed `.sha256` sidecar
+(`77befb3a52bc0af57b75b68943da0fff168042adc7c0dde0e1bbe205264e5600`). The set
+covers tool search, tool selection, correct arguments, reading results back
+and two-to-four-step chains; every task checks logical tool choice (with
+gateway `tool_dispatch` unwrapped), argument values, a non-empty result and the
+final answer. The harness records model id, temperature, max tokens, date,
+server version, task-set hash, call shape (direct/gateway/code mode), tokens,
+duration, per-task pass/fail reasons, failures and averages; the API key,
+base URL and model name come only from env (`EVAL_MODEL_API_KEY` or
+`OPENAI_API_KEY`, `EVAL_MODEL_BASE_URL`, `EVAL_MODEL`). No key was present, so
+the first real-model result stays **pending key**; the deterministic `--fake`
+fixture proves the harness, server execution, scoring and result validation
+end to end without being reported as a model measurement. Documented the
+per-stage frozen-set rule (new blind set per stage, hash before first run,
+existing sets read-only, first result published unchanged, failures next to
+averages) in `console/docs/tool-search-quality.md` and referenced it from the
+round 24 research. Added tests to `console/tests/tool-search-quality.test.ts`
+for checksum validation, the fake run, scoring failures, result validation
+and env-only model settings. Version stays 0.1.72, 378 tools in 52 groups,
+88 suites, 7 profiles; no ranking changes, no new tools, no publish or tag.
+
 ### Release trust: surface digest pin in the release manifest (R228 / T14)
 
 The signed Server Card, well-known manifest and Trust Manifest now carry the

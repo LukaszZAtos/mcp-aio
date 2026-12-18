@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "role": "real-model-eval",
+  "stage": "R231 / G7 T27 (round 33)",
+  "frozenAt": "2026-12-18",
+  "method": "New frozen task set for the real-model task-success KPI. Written before its first model run and hashed in real-model-eval-tasks.json.sha256; never tuned on after a result. 17 tasks cover tool search (3), tool selection (3), correct arguments (4), reading the result back (3) and two-to-four-step chains (4). The expected plan is hidden from the model; the model receives only the goal and the MCP tools. Each task checks the chosen logical tool (tool_dispatch unwrapped in gateway mode), the required argument values, a non-empty result and the final answer mentioning the expected text. Run with --mode direct or --mode gateway; no key means the first real-model result is pending.",
+  "config": {
+    "provider": "openai-compatible",
+    "apiKeyEnv": "EVAL_MODEL_API_KEY",
+    "baseUrlEnv": "EVAL_MODEL_BASE_URL",
+    "modelEnv": "EVAL_MODEL",
+    "defaultBaseUrl": "https://api.openai.com/v1",
+    "defaultModel": "gpt-4o-mini",
+    "temperature": 0,
+    "maxTokens": 1600,
+    "maxTurns": 8
+  },
+  "tasks": [
+    {
+      "id": "search-fs-read",
+      "category": "search",
+      "goal": "Find the tool for reading a file from the workspace, describe it and say which tool you found.",
+      "expected": {
+        "calls": [
+          { "tool": "tool_search", "args": { "query": "read a file from the workspace", "limit": 5 }, "resultContains": "fs_read" },
+          { "tool": "tool_describe", "args": { "tools": ["fs_read"] }, "resultContains": "fs_read" }
+        ],
+        "answerMustContain": ["fs_read"]
+      }
+    },
+    {
+      "id": "search-memory-save",
+      "category": "search",
+      "goal": "Find the tool that saves a persistent memory note and tell me its name.",
+      "expected": {
+        "calls": [
+          { "tool": "tool_search", "args": { "query": "save a persistent memory note", "limit": 5 }, "resultContains": "memory_set" }
+        ],
+        "answerMustContain": ["memory_set"]
+      }
+    },
+    {
+      "id": "search-task-add",
+      "category": "search",
+      "goal": "Find the tool for creating a shared task and tell me its name.",
+      "expected": {
+        "calls": [
+          { "tool": "tool_search", "args": { "query": "create a shared task", "limit": 5 }, "resultContains": "task_add" }
+        ],
+        "answerMustContain": ["task_add"]
+      }
+    },
+    {
+      "id": "select-time-tokyo",
+      "category": "select",
+      "goal": "Tell me the current time in Tokyo.",
+      "expected": {
+        "calls": [
+          { "tool": "time_convert", "args": { "timezone": "Asia/Tokyo" }, "resultContains": "tokyo" }
+        ],
+        "answerMustContain": ["tokyo"]
+      }
+    },
+    {
+      "id": "select-env-overview",
+      "category": "select",
+      "goal": "Show me an overview of this environment.",
+      "expected": {
+        "calls": [
+          { "tool": "env_overview", "args": {} }
+        ]
+      }
+    },
+    {
+      "id": "select-rag-collections",
+      "category": "select",
+      "goal": "List the RAG collections that exist right now.",
+      "expected": {
+        "calls": [
+          { "tool": "rag_collections", "args": {} }
+        ]
+      }
+    },
+    {
+      "id": "args-fs-write-read",
+      "category": "args",
+      "goal": "Write the exact text \"alpha 42\" to notes/alpha.txt, then read the file back and tell me its content.",
+      "expected": {
+        "calls": [
+          { "tool": "fs_write", "args": { "path": "notes/alpha.txt", "content": "alpha 42" } },
+          { "tool": "fs_read", "args": { "path": "notes/alpha.txt" }, "resultContains": "alpha 42" }
+        ],
+        "answerMustContain": ["alpha 42"]
+      }
+    },
+    {
+      "id": "args-memory-set-get",
+      "category": "args",
+      "goal": "Save a memory note under key eval/hello with value \"hello world\", then read it back and tell me the value.",
+      "expected": {
+        "calls": [
+          { "tool": "memory_set", "args": { "key": "eval/hello", "value": "hello world" } },
+          { "tool": "memory_get", "args": { "key": "eval/hello" }, "resultContains": "hello world" }
+        ],
+        "answerMustContain": ["hello world"]
+      }
+    },
+    {
+      "id": "args-task-add-list",
+      "category": "args",
+      "goal": "Create a task titled \"R231 eval task\" and then list the tasks to confirm it is there.",
+      "expected": {
+        "calls": [
+          { "tool": "task_add", "args": { "title": "R231 eval task", "status": "todo" } },
+          { "tool": "task_list", "args": { "limit": 50 }, "resultContains": "R231 eval task" }
+        ],
+        "answerMustContain": ["R231 eval task"]
+      }
+    },
+    {
+      "id": "args-fs-grep",
+      "category": "args",
+      "goal": "Create notes/grep/plan.txt with the line \"needle-42\" and then search notes/grep for needle-42 and confirm the match.",
+      "expected": {
+        "calls": [
+          { "tool": "fs_write", "args": { "path": "notes/grep/plan.txt", "content": "alpha\nneedle-42\n" } },
+          { "tool": "fs_grep", "args": { "pattern": "needle-42", "path": "notes/grep" }, "resultContains": "needle-42" }
+        ],
+        "answerMustContain": ["needle-42"]
+      }
+    },
+    {
+      "id": "read-fs-back",
+      "category": "read",
+      "goal": "Write \"zebra-77\" to notes/read.txt, read the file back and tell me exactly what it contains.",
+      "expected": {
+        "calls": [
+          { "tool": "fs_write", "args": { "path": "notes/read.txt", "content": "zebra-77" } },
+          { "tool": "fs_read", "args": { "path": "notes/read.txt" }, "resultContains": "zebra-77" }
+        ],
+        "answerMustContain": ["zebra-77"]
+      }
+    },
+    {
+      "id": "read-memory-back",
+      "category": "read",
+      "goal": "Save memory key eval/read with value \"value-88\", read it back and tell me the value.",
+      "expected": {
+        "calls": [
+          { "tool": "memory_set", "args": { "key": "eval/read", "value": "value-88" } },
+          { "tool": "memory_get", "args": { "key": "eval/read" }, "resultContains": "value-88" }
+        ],
+        "answerMustContain": ["value-88"]
+      }
+    },
+    {
+      "id": "read-memory-list",
+      "category": "read",
+      "goal": "Save memory key eval/list/item with value \"listed-item\", then list notes with prefix eval/list and tell me what the list shows.",
+      "expected": {
+        "calls": [
+          { "tool": "memory_set", "args": { "key": "eval/list/item", "value": "listed-item" } },
+          { "tool": "memory_list", "args": { "prefix": "eval/list", "limit": 20, "detail": "full" }, "resultContains": "eval/list/item" }
+        ],
+        "answerMustContain": ["eval/list/item"]
+      }
+    },
+    {
+      "id": "chain-report",
+      "category": "chain",
+      "goal": "Save a memory note eval/chain1/summary with value \"parser fixed\", write notes/chain1.md with the line \"parser fixed\", read the file back and tell me what it says.",
+      "expected": {
+        "calls": [
+          { "tool": "memory_set", "args": { "key": "eval/chain1/summary", "value": "parser fixed" } },
+          { "tool": "fs_write", "args": { "path": "notes/chain1.md", "content": "# Report\nparser fixed\n" } },
+          { "tool": "fs_read", "args": { "path": "notes/chain1.md" }, "resultContains": "parser fixed" }
+        ],
+        "answerMustContain": ["parser fixed"]
+      }
+    },
+    {
+      "id": "chain-edit-file",
+      "category": "chain",
+      "goal": "Write notes/chain2.md with \"draft: status open\", change \"status open\" to \"status done\", read the file back and tell me the new text.",
+      "expected": {
+        "calls": [
+          { "tool": "fs_write", "args": { "path": "notes/chain2.md", "content": "draft: status open" } },
+          { "tool": "fs_edit", "args": { "path": "notes/chain2.md", "oldText": "status open", "newText": "status done" } },
+          { "tool": "fs_read", "args": { "path": "notes/chain2.md" }, "resultContains": "status done" }
+        ],
+        "answerMustContain": ["status done"]
+      }
+    },
+    {
+      "id": "chain-memory-append",
+      "category": "chain",
+      "goal": "Set memory key eval/chain4 to \"first\", append \"second\" to the same key, read it back and tell me the final value.",
+      "expected": {
+        "calls": [
+          { "tool": "memory_set", "args": { "key": "eval/chain4", "value": "first" } },
+          { "tool": "memory_set", "args": { "key": "eval/chain4", "mode": "append", "value": "second" } },
+          { "tool": "memory_get", "args": { "key": "eval/chain4" }, "resultContains": "second" }
+        ],
+        "answerMustContain": ["second"]
+      }
+    },
+    {
+      "id": "chain-task-goal",
+      "category": "chain",
+      "goal": "Create a task titled \"R231 release checklist\", list tasks, create a goal titled \"R231 ship\" with objective \"Ship the R231 evaluation round with zero open blockers.\", list goals and confirm the goal title.",
+      "expected": {
+        "calls": [
+          { "tool": "task_add", "args": { "title": "R231 release checklist", "status": "todo" } },
+          { "tool": "task_list", "args": { "limit": 50 }, "resultContains": "R231 release checklist" },
+          { "tool": "goal_create", "args": { "title": "R231 ship", "objective": "Ship the R231 evaluation round with zero open blockers." } },
+          { "tool": "goal_list", "args": { "limit": 50 }, "resultContains": "R231 ship" }
+        ],
+        "answerMustContain": ["R231 ship"]
+      }
+    }
+  ]
+}

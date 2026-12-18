@@ -56,3 +56,37 @@ also respects `prefers-reduced-motion`.
 - `docs/proof/quality-en-1440.png` — English screen.
 - `docs/proof/quality-a11y.md` — axe and width results for all themes and
   languages.
+
+## Per-stage frozen-set rule (R221 / R231 T28)
+
+Every evaluation stage opens a **new blind set** before its first run. The
+rule applies to query sets (`control1`–`control12`, R221) and to task sets
+such as the R231 real-model task set.
+
+1. **New set per stage.** A new stage writes a new set with a new method. It
+does not reuse an older set, and it does not edit one.
+2. **Hash before first run.** The set file gets a `.sha256` sidecar committed
+before any measurement. The harness verifies it and refuses to run when the
+hash differs. The sidecar is not refreshed when the set is edited after a
+result.
+3. **Existing sets are read-only.** The tuning and measurement sets from R2
+and R221 (`control1`–`control12`, `agent-ux-r221-blind-queries.json` and the
+other `agent-ux-*` sets) are never tuned on or changed. If a stage needs a new
+case, it opens a new set instead.
+4. **First result published without changes.** The first run of a frozen set
+is the blind result and is published as measured, including misses. A rerun
+after a fix is a regression value, not a new first-run number; it does not
+replace the blind baseline.
+5. **Failures next to averages.** Every report lists each failed task or
+query with its reason beside the average, pass rate, tokens and time. It does
+not hide failures, drop tasks or lower a threshold to make a number look
+better.
+6. **Honest pending state.** If a real-model run has no key or endpoint, the
+report says `pending key` and gives the run command; a deterministic fake
+fixture is labelled as a fixture and is never reported as a model result.
+
+R231 / T27 harness: `scripts/real-model-eval.mts` (core in
+`scripts/lib/real-model-eval.mts`), frozen task set in
+`scripts/real-model-eval-tasks.json` with its `.sha256` sidecar. Run from
+`console/` with `EVAL_MODEL_API_KEY=... npx tsx scripts/real-model-eval.mts
+--mode gateway` (or `--mode direct`).

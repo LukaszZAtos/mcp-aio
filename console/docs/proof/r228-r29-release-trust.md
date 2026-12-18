@@ -24,7 +24,8 @@ behavior are unchanged.
   directory; exits 1 when either is missing or empty. It does not enable signed
   manifest enforcement (that is T11/D3).
 - `.github/workflows/release.yml`: the tag workflow packs the tarball first,
-  records its SHA-256, generates and validates `release/sbom.cdx.json`, attaches
+  records its SHA-256, generates and validates the SBOM file `sbom.cdx.json`
+  in the `release` directory, attaches
   a GitHub SBOM attestation with `actions/attest-sbom@v2` bound to the tarball
   digest, publishes the exact packed tarball, uploads the SBOM/manifest
   artifacts, and runs the presence check before the registry publish step.
