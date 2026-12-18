@@ -3079,6 +3079,7 @@ export function buildMcpServerInstance(
   registerMemoryTools(server, stores.memory, stores.config, context)
   registerSkillTools(server, stores.skills, stores.config, context, stores.skillGate)
   registerSourceTools(server, stores.sources, stores.skills, stores.config, context, {
+    skillGate: stores.skillGate,
     bridge: stores.bridge,
     getToolCatalog: () => dispatchCatalogRegistry,
     usage: stores.usageLearning,

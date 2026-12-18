@@ -1827,6 +1827,7 @@ export const es: Record<keyof typeof pl, string> = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Subasta resuelta: la tarea fue para el agente "{0}" (puntuación: {1}%) y se guardó en la pizarra con la clave "{2}".',
   'aukcje-zadan-handoff-sha-256-sao38x': ', subastas de tareas y traspaso SHA-256 (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Asignación de tareas por subasta según competencia, herramientas y ventana de contexto libre (subasta de tareas puntuada por capacidad)',
+  'skillRouting.approved': 'solo habilidades aprobadas',
   'auto-540b06': 'Auto',
   'auto-assign-training-0-92-ixhwe2': 'Asignación automática de formación ({0}% → 92%)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Asignar automáticamente entrenamiento a cada laguna ({0})',

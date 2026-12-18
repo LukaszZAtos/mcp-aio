@@ -1824,6 +1824,7 @@ export const pl = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Aukcja rozstrzygnięta: zadanie przydzielono agentowi "{0}" (wynik: {1}%) i zapisano na Blackboardzie pod kluczem "{2}".',
   'aukcje-zadan-handoff-sha-256-sao38x': '), Aukcje Zadań & Handoff SHA-256 (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Aukcyjny Przydział Zadań wg Kompetencji, Narzędzi i Wolnego Okna Kontekstowego (Capability-Scored Task Auction)',
+  'skillRouting.approved': 'tylko zatwierdzone skille',
   'auto-540b06': 'Auto',
   'auto-assign-training-0-92-ixhwe2': 'Auto-przydzielanie szkolenia ({0}% → 92%)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Auto-Assign Training dla wszystkich luk ({0})',

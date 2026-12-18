@@ -1827,6 +1827,7 @@ export const de: Record<keyof typeof pl, string> = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Auktion entschieden: Die Aufgabe ging an Agent „{0}“ (Wert: {1} %) und wurde im Blackboard unter dem Schlüssel „{2}“ gespeichert.',
   'aukcje-zadan-handoff-sha-256-sao38x': ', Aufgabenauktionen und SHA-256-Übergabe (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Vergabe von Aufgaben per Auktion nach Kompetenz, Werkzeugen und freiem Kontextfenster (kompetenzbewertete Aufgabenauktion)',
+  'skillRouting.approved': 'nur freigegebene Skills',
   'auto-540b06': 'Auto',
   'auto-assign-training-0-92-ixhwe2': 'Training automatisch zuweisen ({0}% → 92%)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Automatische Zuweisung von Trainings für jede Lücke ({0})',

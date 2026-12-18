@@ -1,3 +1,4 @@
+import { recommendSkill } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
 import { __t } from '../lib/i18n'
 import { useViewSearchField } from '../lib/view-state'
 import {
@@ -141,7 +142,12 @@ export function DojoRunsView({
   const [prompt, setPrompt] = useState(
     __t('sprawdz-strukture-projektu-przez-narzedzia-bt8q3u'),
   )
-  const [chosenSkill, setChosenSkill] = useState<string>('workspace-audit-protocol')
+  const [chosenSkill, setChosenSkill] = useState('')
+  const [autoSelectSkill, setAutoSelectSkill] = useState(true)
+  const suggestion = useMemo(() => {
+    if (!autoSelectSkill || chosenSkill || !prompt.trim()) return null
+    return recommendSkill(skills.map(skill => ({ ...skill, dir: '', instructions: '' })), prompt)?.skill
+  }, [autoSelectSkill, chosenSkill, prompt, skills])
   const [chosenVersion, setChosenVersion] = useState<string>('latest')
   const [selectedGroups, setSelectedGroups] = useState<string[]>([
     'environment',
@@ -167,6 +173,7 @@ export function DojoRunsView({
     previousGroups: string[]
     previousMaxSteps: number
     previousSkill: string
+    previousVersion: string
   } | null>(null)
 
   // Dojo Skill Suggestion Engine (Universal Registry Unutilized Tools) state
@@ -284,8 +291,9 @@ export function DojoRunsView({
     setDraftIdemKey(`idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
     setTitle(initialDraft.title)
     setPrompt(initialDraft.prompt)
-    if (initialDraft.skillSlug !== undefined) setChosenSkill(initialDraft.skillSlug ?? '')
-    if (initialDraft.skillVersion !== undefined) setChosenVersion(initialDraft.skillVersion ?? 'latest')
+    setAutoSelectSkill(initialDraft.skillSlug === undefined)
+    setChosenSkill(initialDraft.skillSlug ?? '')
+    setChosenVersion(initialDraft.skillVersion ?? 'latest')
     if (initialDraft.allowedToolGroups && initialDraft.allowedToolGroups.length > 0) {
       setSelectedGroups(initialDraft.allowedToolGroups)
     }
@@ -565,7 +573,9 @@ export function DojoRunsView({
       setDraftIdemKey(`idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
       setTitle(deployed.prefillDraft.title)
       setPrompt(deployed.prefillDraft.prompt)
-      if (deployed.prefillDraft.skillSlug !== undefined) setChosenSkill(deployed.prefillDraft.skillSlug ?? '')
+      setAutoSelectSkill(deployed.prefillDraft.skillSlug === undefined)
+      setChosenSkill(deployed.prefillDraft.skillSlug ?? '')
+      setChosenVersion('latest')
       if (deployed.prefillDraft.allowedToolGroups?.length) {
         setSelectedGroups(deployed.prefillDraft.allowedToolGroups)
       }
@@ -705,13 +715,13 @@ export function DojoRunsView({
 
   // Load versions when chosenSkill changes
   useEffect(() => {
-    if (!chosenSkill) {
-      setSkillVersions([])
-      return
-    }
-    apiRequest<{ versions: SkillVersionRecord[] }>(`/api/skills/${encodeURIComponent(chosenSkill)}`)
-      .then((res) => setSkillVersions(res.versions))
-      .catch(() => setSkillVersions([]))
+    setSkillVersions([])
+    if (!chosenSkill) return
+    const controller = new AbortController()
+    apiRequest<{ versions: SkillVersionRecord[] }>(`/api/skills/${encodeURIComponent(chosenSkill)}`, { signal: controller.signal })
+      .then(res => { if (!controller.signal.aborted) setSkillVersions(res.versions) })
+      .catch(() => undefined)
+    return () => controller.abort()
   }, [chosenSkill])
 
   const loadRunDetail = useCallback(async (id: string, isBackgroundPoll = false) => {
@@ -839,6 +849,7 @@ export function DojoRunsView({
       previousGroups: selectedGroups,
       previousMaxSteps: maxSteps,
       previousSkill: chosenSkill,
+      previousVersion: chosenVersion,
     }
     try {
       const res = await apiRequest<OptimizePromptResult>('/api/traces/prompt-optimizer/optimize', {
@@ -856,9 +867,9 @@ export function DojoRunsView({
         setSelectedGroups(res.optimization.recommendedToolGroups)
       }
       setMaxSteps(Math.min(20, Math.max(1, res.optimization.recommendedMaxSteps)))
-      if (res.matchedSkill?.slug) {
+      if (autoSelectSkill && !chosenSkill && res.matchedSkill?.slug) {
         setChosenSkill(res.matchedSkill.slug)
-        setChosenVersion('latest')
+        setChosenVersion(res.matchedSkill.version)
       }
       setInlineOptimization({
         result: res,
@@ -880,6 +891,7 @@ export function DojoRunsView({
     setSelectedGroups(inlineOptimization.previousGroups)
     setMaxSteps(inlineOptimization.previousMaxSteps)
     setChosenSkill(inlineOptimization.previousSkill)
+    setChosenVersion(inlineOptimization.previousVersion)
     setInlineOptimization(null)
   }
 
@@ -999,7 +1011,8 @@ export function DojoRunsView({
           title: title.trim() || prompt.trim().slice(0, 80),
           prompt: prompt.trim(),
           skillSlug: chosenSkill || null,
-          skillVersion: chosenVersion === 'latest' ? null : chosenVersion,
+          autoSelectSkill: autoSelectSkill && !chosenSkill,
+          skillVersion: !chosenSkill || chosenVersion === 'latest' ? null : chosenVersion,
           personaSlug: chosenPersonaSlug || undefined,
           allowedToolGroups: selectedGroups,
           providerId: selectedProviderId || undefined,
@@ -4000,13 +4013,15 @@ export function DojoRunsView({
                     {__t('aktywny-skill-procedura-fcwbc3')}</label>
                   <select aria-label={__t('aktywny-skill-procedura-fcwbc3')}
                     id="run-skill"
-                    value={chosenSkill}
+                    value={chosenSkill || (autoSelectSkill ? '@auto' : '')}
                     onChange={(e) => {
-                      setChosenSkill(e.target.value)
+                      setAutoSelectSkill(e.target.value === '@auto')
+                      setChosenSkill(e.target.value === '@auto' ? '' : e.target.value)
                       setChosenVersion('latest')
                     }}
                     className="w-full px-3 py-2 text-sm rounded-md bg-raised border border-line"
                   >
+                    <option value="@auto">{__t('auto-540b06')} · {__t('skillRouting.approved')}</option>
                     <option value="">{__t('brak-przypietego-skilla-28ijgm')}</option>
                     {skills.map((s) => (
                       <option key={s.slug} value={s.slug}>
@@ -4014,6 +4029,12 @@ export function DojoRunsView({
                       </option>
                     ))}
                   </select>
+                  {suggestion && (
+                    <button type="button" className="mt-1 text-xs text-accent underline" title={suggestion.description}
+                      onClick={() => { setChosenSkill(suggestion.slug); setChosenVersion(suggestion.latestVersion ?? 'latest') }}>
+                      {__t('r130.suggested', { value: suggestion.name })}
+                    </button>
+                  )}
                 </div>
 
                 <div>

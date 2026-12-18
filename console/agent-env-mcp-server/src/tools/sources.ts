@@ -8,6 +8,7 @@ import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js
 import { loadCatalog } from '../sources/catalog.js'
 import { entryFor, importSkillEntry } from '../sources/import.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
+import type { SkillGateService } from '../store/skill-gate.js'
 import type { SkillStore } from '../store/skills.js'
 import type { SourceStore } from '../store/sources.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
@@ -33,6 +34,7 @@ export function registerSourceTools(
   config: Config,
   context: AgentContext,
   extra?: {
+    skillGate?: SkillGateService
     bridge?: McpBridgeService
     getToolCatalog?: () => RegisteredToolCatalogEntry[]
     /** R54: local usage counters, ranking bonus and gateway auto-pinning. */
@@ -179,6 +181,7 @@ export function registerSourceTools(
           agent: context.agent,
           overwrite: args.overwrite,
         })
+        await extra?.skillGate?.registerCandidate(imported.name, imported.slug)
         return okJson({ imported })
       } catch (error) {
         return fail(describeError(error))
@@ -204,7 +207,9 @@ export function registerSourceTools(
           if (!source) continue
           try {
             const loaded = await loadCatalog({ source, store: sources, config, refresh: true })
-            results.push({ id: source.id, ok: true, count: loaded.catalog.entries.length })
+            results.push({ id: source.id, ok: !loaded.fromCache, count: loaded.catalog.entries.length,
+              ...(loaded.fromCache ? { error: 'Refresh failed. Showing cached catalog.' } : {}),
+            })
           } catch (error) {
             results.push({ id: source.id, ok: false, error: describeError(error) })
           }

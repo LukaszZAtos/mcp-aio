@@ -131,6 +131,7 @@ import {
 } from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
+import { approvedVersion, recommendSkill } from './agent-env-mcp-server/src/lib/skill-vectors.js'
 import { loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
 import {
@@ -2864,6 +2865,7 @@ export async function createMcpAioApp(
       idempotencyKey: z.string().max(120).optional(),
       title: z.string().min(2).max(160),
       prompt: z.string().min(4).max(12_000),
+      autoSelectSkill: z.boolean().optional(),
       skillSlug: z.string().max(120).nullable().optional(),
       skillVersion: z.string().max(20).nullable().optional(),
       personaSlug: z.string().max(120).nullable().optional(),
@@ -2881,7 +2883,18 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const { replayForkId, ...runPayload } = parsed.data
+      const { replayForkId, autoSelectSkill, ...runPayload } = parsed.data
+      if (autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion) {
+        const skills = (await stores.skills.list()).map(s => ({ ...s, instructions: '' }))
+        const hit = recommendSkill(skills, runPayload.prompt)
+        if (hit) {
+          const version = approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)
+          if (version) {
+            runPayload.skillSlug = hit.skill.slug
+            runPayload.skillVersion = version
+          }
+        }
+      }
       const result = await runner.startRun({
         ...runPayload,
         lang: resolveServerLang(req.query.lang, req.header('accept-language')),
@@ -4823,6 +4836,7 @@ export async function createMcpAioApp(
         ...parsed.data,
         author: caller.label,
       })
+      await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
       if (isGeminiConfigured()) {
         void indexEntityEmbedding(stores, {
           kind: 'skill',
@@ -6353,6 +6367,7 @@ export async function createMcpAioApp(
         agent: caller.label,
         overwrite: parsed.data.overwrite,
       })
+      await stores.skillGate.registerCandidate(imported.name, imported.slug)
       sendRedactedJson(res, 201, { imported })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })

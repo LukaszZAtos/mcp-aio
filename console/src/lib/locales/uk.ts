@@ -1827,6 +1827,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Аукціон завершено: завдання перейшло агенту "{0}" (оцінка: {1}%) і збережено на дошці (Blackboard) під ключем "{2}".',
   'aukcje-zadan-handoff-sha-256-sao38x': ', аукціони завдань і передачі SHA-256 (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Аукціонний розподіл завдань за компетентністю, інструментами й вільним вікном контексту (аукціон завдань за компетентностями)',
+  'skillRouting.approved': 'лише схвалені навички',
   'auto-540b06': 'Авто',
   'auto-assign-training-0-92-ixhwe2': 'Автоматичне призначення навчання ({0}% → 92%)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Автопризначення тренування для кожної прогалини ({0})',
