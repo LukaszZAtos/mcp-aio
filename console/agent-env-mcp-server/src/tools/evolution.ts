@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
 import { describeError, fail, okJson } from '../lib/result.js'
-import { searchSkillsLocalVector } from '../lib/skill-vectors.js'
+import { recommendSkill, searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
@@ -881,7 +881,7 @@ export function registerEvolutionTools(
         )
         const bestSkill = args.skillSlug
           ? (loadedSkills.find((s) => s.slug === args.skillSlug) ?? null)
-          : (searchSkillsLocalVector(loadedSkills, args.prompt, 1, 0.04)[0]?.skill ?? null)
+          : (recommendSkill(loadedSkills, args.prompt)?.skill ?? null)
 
         const recommendedSteps = Math.min(args.maxSteps ?? 5, 5)
         const optimizedPrompt = [

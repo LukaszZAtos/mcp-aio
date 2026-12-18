@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { readTextFile, writeFileAtomic } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { analyzeAgentExecutionPatterns } from '../../agent-env-mcp-server/src/lib/profiler.js'
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
-import { searchSkillsLocalVector } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
+import { approvedVersion, recommendSkill } from '../../agent-env-mcp-server/src/lib/skill-vectors.js'
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import type { SkillRecord } from '../../agent-env-mcp-server/src/store/skills.js'
 import { TOOL_GROUPS } from '../../agent-env-mcp-server/src/tools/env.js'
@@ -387,13 +387,13 @@ export class TracePromptOptimizerStore {
         }
       }
     } else if (loadedSkills.length > 0) {
-      const vectorHits = searchSkillsLocalVector(loadedSkills, rawPrompt, 1, 0.04)
-      if (vectorHits[0]) {
+      const hit = recommendSkill(loadedSkills, rawPrompt)
+      if (hit && approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)) {
         matchedSkill = {
-          slug: vectorHits[0].skill.slug,
-          name: vectorHits[0].skill.name,
-          version: vectorHits[0].skill.latestVersion ?? 'v1',
-          similarityPct: vectorHits[0].similarityPct,
+          slug: hit.skill.slug,
+          name: hit.skill.name,
+          version: hit.skill.latestVersion ?? 'v1',
+          similarityPct: hit.similarityPct,
         }
       }
     }

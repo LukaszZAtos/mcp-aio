@@ -2,13 +2,40 @@ import type { Config } from '../config.js'
 import type { SkillRecord, SkillStore } from '../store/skills.js'
 import type { CatalogEntry, SourceRecord } from '../store/sources.js'
 
-export function entryFor(entries: CatalogEntry[], name: string): CatalogEntry | null {
+export function entryFor(entries: CatalogEntry[], name: string, path?: string): CatalogEntry | null {
   const needle = name.trim().toLowerCase()
-  return (
-    entries.find((e) => e.name.toLowerCase() === needle) ??
-    entries.find((e) => e.name.toLowerCase().includes(needle)) ??
-    null
-  )
+  const matches = entries.filter(e => e.name.toLowerCase() === needle && (!path || e.path === path))
+  if (matches.length > 1) throw new Error('Ambiguous skill name. Specify the catalog path.')
+  return matches[0] ?? null
+}
+
+// skills.sh indexes skill IDs, not repository paths. Cache only the public
+// file index, never downloaded instructions or failed requests.
+const indexes = new Map<string, { expires: number; paths: Promise<string[]> }>()
+
+async function resolveSkillPath(entry: CatalogEntry, config: Config, download: (url: string) => Promise<Response>) {
+  const match = /^([\w.-]+\/[\w.-]+)\/([\w.-]+)$/.exec(entry.path ?? '')
+  if (!match || match[2] !== entry.name || match[1].split('/').some(s => /^\.+$/.test(s))) return
+  const repo = match[1]
+  const key = config.githubApi + '/repos/' + repo + '/git/trees/HEAD?recursive=1'
+  let cached = indexes.get(key)
+  if (!cached || cached.expires <= Date.now()) {
+    const paths = download(key).then(async response => {
+      if (!response.ok) throw new Error('GitHub skill index HTTP ' + response.status)
+      const { tree } = await response.json() as { tree: { type: string; path: string }[] }
+      return tree.filter(e => e.type === 'blob' && e.path.endsWith('/SKILL.md'))
+        .map(e => e.path).filter(path => path.split('/').every(part => /^[\w.-]+$/.test(part) && !/^\.+$/.test(part)))
+    })
+    if (indexes.size >= 64) indexes.delete(indexes.keys().next().value!)
+    cached = { expires: Date.now() + 600_000, paths }
+    indexes.set(key, cached)
+    paths.catch(() => { if (indexes.get(key)?.paths === paths) indexes.delete(key) })
+  }
+  const paths = await cached.paths
+  const exact = paths.filter(path => path.split('/').at(-2) === entry.name)
+  const candidates = exact.length ? exact : paths.filter(path => entry.name.endsWith('-' + path.split('/').at(-2)))
+  if (candidates.length !== 1) return
+  return config.githubRaw + '/' + repo + '/HEAD/' + candidates[0]
 }
 
 export async function importSkillEntry(options: {
@@ -20,15 +47,33 @@ export async function importSkillEntry(options: {
   overwrite?: boolean
 }): Promise<SkillRecord> {
   let instructions = options.entry.instructions ?? ''
-  if (!instructions && options.entry.url) {
-    const res = await fetch(options.entry.url, {
+  let sourceUrl = options.entry.url
+  if (!instructions && sourceUrl) {
+    const download = (url: string) => fetch(url, {
       headers: { 'user-agent': `${options.config.name}/${options.config.version}` },
       signal: AbortSignal.timeout(options.config.fetchTimeoutMs),
     })
+    let res = await download(sourceUrl)
+    if (res.status === 404 && options.source.kind === 'skills-sh' &&
+        options.source.target.replace(/\/+$/, '') === 'https://skills.sh/api') {
+      const resolved = await resolveSkillPath(options.entry, options.config, download)
+      if (resolved && resolved !== sourceUrl) {
+        sourceUrl = resolved
+        res = await download(sourceUrl)
+      }
+    }
     if (!res.ok) {
       throw new Error(`Failed to download skill "${options.entry.name}" (HTTP ${res.status}).`)
     }
     instructions = await res.text()
+    if (sourceUrl !== options.entry.url) {
+      const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(instructions)?.[1]
+      const name = /^name:\s*["']?([\w.-]+)["']?\s*$/m.exec(header ?? '')?.[1]
+      if (name !== options.entry.name) throw new Error('Resolved SKILL.md does not match the catalog name')
+    }
+  }
+  if (options.source.kind === 'skills-sh' && (!instructions.trim() || /^\s*<(?:!doctype|html)/i.test(instructions))) {
+    throw new Error('Missing SKILL.md instructions')
   }
   if (!instructions.trim()) {
     instructions = `# ${options.entry.name}\n\n${options.entry.description || 'Imported skill.'}`
@@ -41,7 +86,7 @@ export async function importSkillEntry(options: {
     overwrite: options.overwrite ?? true,
     author: options.agent ?? options.config.agentLabel,
     source: options.source.id,
-    sourceUrl: options.entry.url ?? options.source.target,
+    sourceUrl: sourceUrl ?? options.source.target,
     reason: `Imported from source ${options.source.label}`,
   })
   return saved.record

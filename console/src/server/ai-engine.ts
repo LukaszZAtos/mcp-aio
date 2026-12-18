@@ -18,7 +18,7 @@ import { buildMcpServerInstance, type UnifiedStores } from '../../agent-env-mcp-
 import type { EvalAssertionOutcome, EvalRunRecord, EvalSuite } from '../../agent-env-mcp-server/src/store/evals.js'
 import { nodeRef } from '../../agent-env-mcp-server/src/store/graph.js'
 import type { ReflectionReport } from '../../agent-env-mcp-server/src/store/reflections.js'
-import type { AgentRunRecord } from '../../agent-env-mcp-server/src/store/runs.js'
+import { TERMINAL_RUN_STATUSES, type AgentRunRecord } from '../../agent-env-mcp-server/src/store/runs.js'
 import { newSessionId } from '../../agent-env-mcp-server/src/tools/telemetry.js'
 import { serverNumber, st, type ServerLang } from './i18n-server.js'
 
@@ -474,6 +474,7 @@ export class AgentRunnerManager {
     let client: Client | null = null
     let mcpClose: (() => Promise<void>) | null = null
 
+    let appliedSkillVersion: string | null = null
     let runnerLabel = 'ai-runner'
 
     try {
@@ -497,7 +498,7 @@ export class AgentRunnerManager {
           providerId: resolved.provider.id,
           providerName: resolved.provider.name,
           model: chosenModel,
-          skillSlug: initialRun.skillSlug ?? 'none',
+          requestedSkillSlug: initialRun.skillSlug ?? null,
           skillVersion: initialRun.skillVersion ?? 'latest',
         },
       })
@@ -539,16 +540,18 @@ export class AgentRunnerManager {
           ? await this.stores.skills.getVersion(initialRun.skillSlug, initialRun.skillVersion)
           : (await this.stores.skills.listVersions(initialRun.skillSlug))[0] ?? null
         if (snap) {
+          appliedSkillVersion = snap.versionId
           skillContextBlock = st(lang, 'ai-active-skill-version', {
             0: snap.name,
             1: snap.versionId,
             2: snap.instructions,
           })
         } else {
+          if (initialRun.skillVersion) throw new Error('Requested skill version is unavailable')
           const liveSkill = await this.stores.skills.read(initialRun.skillSlug)
-          if (liveSkill) {
-            skillContextBlock = st(lang, 'ai-active-skill', { 0: liveSkill.name, 1: liveSkill.instructions })
-          }
+          if (!liveSkill) throw new Error('Requested skill is unavailable')
+          appliedSkillVersion = liveSkill.latestVersion ?? 'latest'
+          skillContextBlock = st(lang, 'ai-active-skill', { 0: liveSkill.name, 1: liveSkill.instructions })
         }
       }
 
@@ -838,13 +841,25 @@ export class AgentRunnerManager {
     } finally {
       this.controllers.delete(runId)
       this.runLangs.delete(runId)
+      const finalRun = await this.stores.runs.get(runId).catch(() => null)
+      const completed = finalRun && TERMINAL_RUN_STATUSES.has(finalRun.status)
+      const calls = finalRun?.steps.filter(step => step.kind === 'tool_result' || (step.kind === 'error' && step.tool)) ?? []
+      const failedTool = calls.some(step => step.kind === 'error')
       this.stores.traces.record({
         sessionId: initialRun.sessionId,
         agent: runnerLabel,
         kind: 'session-end',
-        status: 'ok',
+        status: finalRun?.status === 'succeeded' && !failedTool ? 'ok' : 'error',
         durationMs: Date.now() - startedAtMs,
-        meta: { runId },
+        meta: {
+          runId,
+          ...(completed && appliedSkillVersion && initialRun.skillSlug ? {
+            skillSlug: initialRun.skillSlug, skillVersion: appliedSkillVersion, skillRunId: runId,
+            calls: calls.length, cancelledByUser: finalRun.status === 'cancelled',
+            budgetStop: finalRun.budgetExceeded === 'tokens',
+          } : {}),
+        },
+        ...(completed && appliedSkillVersion ? { resultTokens: calls.reduce((sum, step) => sum + (step.tokens ?? 0), 0) } : {}),
       })
       await client?.close().catch(() => undefined)
       await mcpClose?.().catch(() => undefined)

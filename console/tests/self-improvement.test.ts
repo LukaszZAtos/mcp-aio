@@ -5583,6 +5583,12 @@ async function runTests(): Promise<void> {
         }
         const provBody = (await provRes.json()) as { provider: { id: string } }
 
+        await stores.skills.save({
+          name: 'workspace-audit-protocol',
+          description: 'Workflow sub-agent test procedure',
+          instructions: 'Report the requested audit status.',
+          overwrite: true,
+        })
         // 2. Test Workflow REST persistence (skillSlug, maxSteps, waitForCompletion) + in-place edit + execution
         const wfSaveRes = await fetch(`${base}/api/workflows`, {
           method: 'POST',
@@ -10917,7 +10923,7 @@ async function runTests(): Promise<void> {
                   }
                   assert.equal(effOverview.summary.totalPillarsActive, 10)
                   assert.equal(effOverview.auditPillars.length, 10)
-                  assert.ok(effOverview.summary.totalTokensSavedByHub > 0)
+                  assert.equal(effOverview.summary.totalTokensSavedByHub, 0)
 
                   // 37.1 Pillar #1: Fuzzy AST/Line Patch Anchor & Whitespace Healer
                   const fuzzyRes = await fetch(`${base}/api/agent-efficiency/fuzzy-patch`, {
@@ -11020,7 +11026,7 @@ async function runTests(): Promise<void> {
                     hypotheses: Array<{ id: string }>
                   }
                   assert.equal(hypBody.activeHypothesis.status, 'confirmed')
-                  assert.ok(hypBody.hypotheses.length >= 3)
+                  assert.deepEqual(hypBody.hypotheses.map(h => h.id), [hypBody.activeHypothesis.id])
 
                   // 37.5 Pillar #5: Token-Budgeted Smart Context Packer
                   const packRes = await fetch(`${base}/api/agent-efficiency/context-pack`, {

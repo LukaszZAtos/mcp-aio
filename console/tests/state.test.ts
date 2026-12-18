@@ -1395,7 +1395,9 @@ let sourceHome = ''
   await mkdir(join(healthy, 'hub'), { recursive: true })
   const healthyHub = new AgentEfficiencyHubStore(join(healthy, 'hub'))
   await healthyHub.init()
-  assert.ok(healthyHub.getHypothesis('hyp_auth_token_clamp_01'), 'healthy efficiency hub serves a hypothesis')
+  assert.equal(healthyHub.getHypothesis('hyp_auth_token_clamp_01'), null, 'fresh hub has no demo records')
+  await healthyHub.manageHypothesisLedger({ action: 'propose', id: 'hyp_healthy', hypothesisStatement: 'verify state' })
+  assert.ok(healthyHub.getHypothesis('hyp_healthy'), 'healthy efficiency hub serves a saved hypothesis')
   assert.equal(healthyHub.getOverviewReport().summary.totalPillarsActive, 10, 'healthy efficiency hub serves its report')
 
   await mkdir(join(healthy, 'templates'), { recursive: true })

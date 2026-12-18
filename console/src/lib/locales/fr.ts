@@ -1830,6 +1830,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Enchère conclue : la tâche a été attribuée à l’agent « {0} » (score : {1} %) et enregistrée sur le tableau noir sous la clé « {2} ».',
   'aukcje-zadan-handoff-sha-256-sao38x': ', enchères de tâches et transfert SHA-256 (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Attribution des tâches par enchère selon les compétences, les outils et la fenêtre de contexte libre (enchère de tâches notée par compétences)',
+  'skillRouting.approved': 'compétences approuvées uniquement',
   'auto-540b06': 'Auto',
   'auto-assign-training-0-92-ixhwe2': 'Attribution automatique de formation ({0}% → 92 %)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Attribuer automatiquement une formation pour chaque écart ({0})',

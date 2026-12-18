@@ -906,6 +906,7 @@ export function SkillsEvalsView({ refreshSignal, onNavigate }: SkillsEvalsViewPr
         <div className="lg:col-span-4 bg-surface border border-line rounded-lg overflow-hidden">
           <div className="px-4 py-3.5 border-b border-line">
             <h2 className="text-sm font-semibold">{__t('biblioteka-skilli-7n7g3f')}{skills.length})</h2>
+            <a className="text-xs text-accent underline" href="?view=workspace&tab=sources">{__t('przegladaj-katalog-zrb9eg')} · skills.sh / Anthropic</a>
           </div>
           {loading ? (
             <div className="p-4 space-y-2">

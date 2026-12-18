@@ -1344,7 +1344,10 @@ async function main(): Promise<void> {
         type: 'bug', message: 'draft webhook delivery check', tool: 'fs_read',
       })
       const draftFeedbackId = JSON.parse(draftFeedback.content?.[0]?.text ?? '{}').id as string
-      const draftEvent = await waitForReceived((entry) => entry.path === '/draft-ok' && entry.body.includes(draftFeedbackId))
+      // Both subscriptions share the callback. Delivery order is not guaranteed.
+      const draftEvent = await waitForReceived((entry) =>
+        entry.path === '/draft-ok' && entry.headers['x-mcp-subscription-id'] === draftId && entry.body.includes(draftFeedbackId),
+      )
       assert.equal(verifySignature(draftSecret2, draftEvent.headers, draftEvent.body), true, 'draft delivery is signed with the client key')
       const draftPayload = JSON.parse(draftEvent.body) as Record<string, any>
       assert.deepEqual(Object.keys(draftPayload).sort(), ['cursor', 'data', 'eventId', 'name', 'timestamp'])

@@ -23,6 +23,29 @@ async function fetchJson(url: string, config: Config): Promise<unknown> {
 
 async function fetchCatalogEntries(source: SourceRecord, config: Config, query?: string): Promise<CatalogEntry[]> {
   if (source.kind === 'skills-sh') {
+    if (source.target.replace(/\/+$/, '') === 'https://skills.sh/api') {
+      const url = new URL('https://skills.sh/api/search')
+      url.searchParams.set('q', query?.trim() || 'agent')
+      url.searchParams.set('limit', String(config.sourceMaxSkills))
+      const data = await fetchJson(url.href, config) as { skills?: Record<string, unknown>[] }
+      if (!Array.isArray(data.skills)) throw new Error('Invalid skills.sh response')
+      const entries: CatalogEntry[] = []
+      const seen = new Set<string>()
+      for (const item of data.skills.slice(0, config.sourceMaxSkills)) {
+        const repo = String(item.source ?? '')
+        const name = String(item.skillId ?? '')
+        if (!/^[\w-]+\/[\w-][\w.-]*$/.test(repo) || !/^[\w-][\w.-]{0,119}$/.test(name)) continue
+        const path = repo + '/' + name
+        if (seen.has(path)) continue
+        seen.add(path)
+        entries.push({
+          name, path, sourceId: source.id, description: repo,
+          url: `${config.githubRaw}/${repo}/HEAD/skills/${name}/SKILL.md`,
+        })
+      }
+      if (!query && !entries.length) throw new Error('Empty skills.sh directory')
+      return entries
+    }
     const q = query ? `?q=${encodeURIComponent(query)}` : ''
     const url = `${source.target.replace(/\/+$/, '')}/skills${q}`
     const data = (await fetchJson(url, config)) as { skills?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>
@@ -119,10 +142,13 @@ export async function loadCatalog(options: {
       fetchedAt: new Date().toISOString(),
       entries,
     }
+    // A search result is not the full directory.
+    if (options.query) return { catalog, fromCache: false }
     await options.store.writeCatalog(options.source.id, catalog)
     await options.store.markSync(options.source.id, null)
     return { catalog, fromCache: false }
   } catch (error) {
+    if (options.query) throw error
     const message = error instanceof Error ? error.message : String(error)
     await options.store.markSync(options.source.id, message)
     if (cached) {
@@ -130,4 +156,22 @@ export async function loadCatalog(options: {
     }
     throw error
   }
+}
+
+export function startCatalogSync(store: SourceStore, config: Config): void {
+  async function refresh() {
+    try {
+      for (const source of await store.list()) {
+        if (!source.builtin || source.kind === 'mcp') continue
+        await loadCatalog({ source, store, config, refresh: true }).catch(() => {
+          console.warn('[catalog] sync failed', source.id)
+        })
+      }
+    } catch {
+      console.warn('[catalog] cannot list sources')
+    } finally {
+      setTimeout(refresh, 6 * 60 * 60_000).unref()
+    }
+  }
+  void refresh()
 }

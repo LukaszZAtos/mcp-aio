@@ -1,6 +1,6 @@
 import type { SkillRecord } from '../store/skills.js'
 
-const VECTOR_DIM = 256
+const VECTOR_DIM = 1024
 
 /**
  * Bilingual (PL/EN) domain concept clusters so intent queries like
@@ -58,7 +58,13 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
     'backup',
     'kopia',
   ],
+  documentation: ['documentation', 'docs', 'doc', 'dokumentac', 'coauthor', 'readme', 'proposal', 'specification', 'specyfikac', 'podrecznik'],
+  orchestration: ['orchestrat', 'orkiestr', 'delegat', 'delegow', 'subagent', 'koordynac', 'rownolegl'],
+  sandbox: ['sandbox', 'piaskownic', 'izolowan'],
+  workspace: ['workspace', 'repozytor', 'repository', 'codebase', 'struktur'],
+  mcp_setup: ['aio', 'konfigurac', 'skonfigur', 'configure', 'setup', 'connect', 'podlacz'],
   frontend_ui: [
+    'interfejs', 'interface', 'landing', 'witryn', 'internetow', 'responsyw', 'typography', 'typografi',
     'frontend',
     'ui',
     'ux',
@@ -172,8 +178,6 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
     'context',
     'kontekst',
     'rag',
-    'document',
-    'dokument',
     'search',
     'szukaj',
     'wyszuk',
@@ -222,7 +226,6 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
     'zadani',
     'integration',
     'integracj',
-    'mcp',
     'bridge',
     'most',
     'client',
@@ -234,6 +237,11 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
 const CONCEPT_LABEL_PL: Record<string, string> = {
   security_audit: 'security and audit',
   database_sql: 'databases and SQL migrations',
+  documentation: 'documentation and writing',
+  orchestration: 'multi-agent coordination',
+  sandbox: 'sandbox',
+  workspace: 'workspace and repository',
+  mcp_setup: 'configuration and setup',
   frontend_ui: 'UI and accessibility',
   git_repo: 'repository and Git',
   testing_eval: 'testy i ewaluacja',
@@ -270,9 +278,9 @@ function fnv1aHash(str: string): number {
 
 function addFeature(vec: Float64Array, feature: string, weight: number): void {
   const h1 = fnv1aHash(feature)
-  const h2 = fnv1aHash(`${feature}#sign`)
   const idx = h1 % VECTOR_DIM
-  const sign = (h2 & 1) === 0 ? 1 : -1
+  // The bucket already fixes the low bit. Use a separate bit for the sign.
+  const sign = (h1 >>> 31) === 0 ? 1 : -1
   vec[idx] += sign * weight
 }
 
@@ -281,7 +289,7 @@ export function extractConcepts(text: string): string[] {
   const found = new Set<string>()
   for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
     for (const tok of tokens) {
-      if (stems.some((stem) => tok.startsWith(stem) || (stem.length >= 4 && tok.includes(stem)))) {
+      if (stems.some((stem) => tok === stem || (stem.length >= 4 && tok.startsWith(stem)))) {
         found.add(concept)
         break
       }
@@ -324,7 +332,7 @@ export function buildLocalSemanticVector(text: string): number[] {
   for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
     let matches = 0
     for (const tok of tokens) {
-      if (stems.some((stem) => tok.startsWith(stem) || (stem.length >= 4 && tok.includes(stem)))) {
+      if (stems.some((stem) => tok === stem || (stem.length >= 4 && tok.startsWith(stem)))) {
         matches += 1
       }
     }
@@ -441,12 +449,31 @@ export function searchSkillsLocalVector(
 
   const qVec = buildLocalSemanticVector(trimmed)
   const scored: LocalSkillMatch[] = []
+  const ignored = new Set(['the','and','with','for','from','this','that','can','you','how','use','using','please','help','what','write','make','create','build','check','your','into','jest','jak','dla','czy','oraz','napisz','zrob','sprawdz','projektu','projekt','project','plik','file','agent','agenta','skill','mcp'])
+  const terms = [...new Set(tokenize(trimmed).filter(t => t.length >= 3 && !ignored.has(t)))]
+  const concepts = extractConcepts(trimmed)
+  const phrase = tokenize(trimmed).join(' ')
+
 
   for (const skill of skills) {
     const docText = buildSkillDocumentText(skill)
-    const sVec = buildLocalSemanticVector(docText)
-    const similarity = cosineSimilarity(qVec, sVec)
-    if (similarity < minSimilarity) continue
+    const title = skill.slug + ' ' + skill.name
+    const metadata = title + ' ' + skill.description
+    const names = new Set(tokenize(title))
+    const words = new Set(tokenize(metadata))
+    const nameHits = terms.filter(t => names.has(t)).length
+    const wordHits = terms.filter(t => words.has(t)).length
+    const nameConcepts = extractConcepts(title).filter(c => concepts.includes(c))
+    const metaConcepts = extractConcepts(metadata).filter(c => concepts.includes(c))
+    const explicit = (' ' + phrase + ' ').includes(' ' + tokenize(skill.slug).join(' ') + ' ')
+    // A random projection collision alone is never evidence of relevance.
+    if (!explicit && !nameHits && !nameConcepts.length && !metaConcepts.length && !wordHits) continue
+    const cosine = Math.max(0, cosineSimilarity(qVec, buildLocalSemanticVector(docText)))
+    const similarity = explicit ? 1 : Math.min(0.99,
+      cosine * 0.35 + Math.min(0.48, nameHits * 0.24) + Math.min(0.24, wordHits * 0.08) +
+      Math.min(0.42, nameConcepts.length * 0.21) + Math.min(0.2, metaConcepts.length * 0.1))
+
+    if (similarity < Math.max(minSimilarity, 0.18)) continue
     const reason = buildSkillMatchReason(trimmed, skill)
     scored.push({
       skill,
@@ -460,4 +487,18 @@ export function searchSkillsLocalVector(
 
   return scored.sort((a, b) => b.similarity - a.similarity).slice(0, Math.max(1, Math.min(limit, 30)))
   // i18n-data-end
+}
+
+// Automatic routing is stricter than browsing. An ambiguous query should not
+// silently select a procedure, even if it happens to rank first.
+export function recommendSkill(skills: SkillRecord[], query: string): LocalSkillMatch | null {
+  const [first, second] = searchSkillsLocalVector(skills, query, 2)
+  if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
+  return first
+}
+
+export function approvedVersion(skill: SkillRecord, promoted: { slug: string; promotedAt: string | null }[]): string | null {
+  const approval = promoted.find(entry => entry.slug === skill.slug)
+  if (!approval?.promotedAt || !skill.latestVersion || !(Date.parse(skill.updatedAt) <= Date.parse(approval.promotedAt))) return null
+  return skill.latestVersion
 }

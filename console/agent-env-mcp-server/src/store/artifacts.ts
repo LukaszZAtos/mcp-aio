@@ -15,6 +15,7 @@ export const DEFAULT_MAX_ARTIFACT_STORE_BYTES = 128 * 1024 * 1024
 export const DEFAULT_MAX_ARTIFACT_ENTRIES = 200
 
 export interface ArtifactStoreOptions {
+  now?: () => number
   ttlMs?: number
   maxArtifactBytes?: number
   maxTotalBytes?: number
@@ -160,7 +161,7 @@ export class ArtifactSpillStore {
     this.maxTotalBytes = positiveInt(options.maxTotalBytes, DEFAULT_MAX_ARTIFACT_STORE_BYTES)
     this.maxEntries = positiveInt(options.maxEntries, DEFAULT_MAX_ARTIFACT_ENTRIES)
     this.onEvent = options.onEvent
-    this.now = () => Date.now()
+    this.now = options.now ?? (() => Date.now())
   }
 
   private get lockDir(): string {

@@ -55,6 +55,7 @@ import { usePaletteShortcut } from './lib/use-palette-shortcut'
 import { AuthGate } from './components/AuthGate'
 import {
   apiRequest,
+  ApiRequestError,
   formatRelativeSeconds,
   openRealtimeEventStream,
   setMemoryBearerToken,
@@ -640,11 +641,28 @@ export default function App() {
     let active = true
     void fetchOverview()
 
+    let retryTimer: number | undefined
+    let failures = 0
+    const reconnect = () => {
+      if (!active || retryTimer !== undefined) return
+      setSseConnected(false)
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5))
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined
+        if (active) void connect()
+      }, delay)
+    }
+
     const connect = async () => {
       try {
         const closeFn = await openRealtimeEventStream({
           onOpen: () => {
             if (!active) return
+            if (failures > 0) {
+              failures = 0
+              setRefreshSignal(s => s + 1)
+              void fetchOverview()
+            }
             setSseConnected(true)
             setLastSyncIso(new Date().toISOString())
           },
@@ -656,24 +674,27 @@ export default function App() {
               void fetchOverview()
             }
           },
-          onDisconnect: () => {
-            if (!active) return
-            setSseConnected(false)
-          },
+          onDisconnect: reconnect,
         })
         if (!active) {
           closeFn()
         } else {
           streamCleanupRef.current = closeFn
         }
-      } catch {
-        if (active) setSseConnected(false)
+      } catch (error) {
+        if (!active) return
+        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
+          setSseConnected(false)
+          return
+        }
+        reconnect()
       }
     }
 
     void connect()
     return () => {
       active = false
+      window.clearTimeout(retryTimer)
       streamCleanupRef.current?.()
       streamCleanupRef.current = null
     }

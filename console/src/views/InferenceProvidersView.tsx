@@ -99,7 +99,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       const res = await apiRequest<InferenceProvidersResponse>('/api/inference/providers')
       setData(res)
       setError(null)
-      setPlayProviderId((prev) => prev || res.defaultProviderId || res.providers[0]?.id || '')
+      setPlayProviderId((prev) => res.providers.some(p => p.id === prev) ? prev : res.defaultProviderId || res.providers[0]?.id || '')
       const monRes = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor').catch(
         () => null,
       )
@@ -313,6 +313,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setTitleHeader(preset.presetId === 'openrouter' ? 'MCP-AIO' : '')
     setSetAsDefault(true)
     setShowForm(true)
+    requestAnimationFrame(() => document.getElementById('inf-apikey')?.focus())
     setError(null)
     setFeedback(null)
   }
@@ -332,6 +333,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setTitleHeader(provider.extraHeaders['X-Title'] ?? '')
     setSetAsDefault(provider.isDefault)
     setShowForm(true)
+    requestAnimationFrame(() => document.getElementById('inf-apikey')?.focus())
     setError(null)
     setFeedback(null)
   }
@@ -372,6 +374,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             method: 'POST',
           })
         }
+        if (setAsDefault) setPlayProviderId(res.provider.id)
+        if (setAsDefault || playProviderId === res.provider.id) setPlayModel('')
         setFeedback(__t('zaktualizowano-dostawce-0-zijiig', { 0: res.provider.name }))
       } else {
         const res = await apiRequest<{ provider: InferenceProviderView }>('/api/inference/providers', {
@@ -397,6 +401,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             : __t('r130.providerAdded', { name: res.provider.name, model: res.provider.defaultModel }),
         )
         setPlayProviderId(res.provider.id)
+        setPlayModel('')
       }
       setApiKeyInput('')
       setShowForm(false)
@@ -417,6 +422,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         `/api/inference/providers/${encodeURIComponent(id)}/default`,
         { method: 'POST' },
       )
+      setPlayProviderId(id)
+      setPlayModel('')
       setFeedback(__t('ustawiono-0-jako-domyslnego-dostawce-30kddk', { 0: res.provider.name }))
       await loadData()
     } catch (err) {
@@ -498,6 +505,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setFeedback(null)
     try {
       await apiRequest(`/api/inference/providers/${encodeURIComponent(provider.id)}`, { method: 'DELETE' })
+      if (playProviderId === provider.id) setPlayModel('')
       setFeedback(__t('usunieto-konfiguracje-dostawcy-0-mfq3v1', { 0: provider.name }))
       await loadData()
     } catch (err) {
@@ -613,7 +621,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         </div>
       </section>
 
-      {error && (
+      {error && !showForm && (
         <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -630,7 +638,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       )}
 
       {/* Real-Time D3.js Latency & Token-per-Second Monitor Dashboard */}
-      {monitor && (
+      {monitor && !showForm && (
         <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
@@ -1184,6 +1192,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 {__t('anuluj-kr93jw')}</button>
+              {error && <span role="alert" className="text-xs text-danger">{error}</span>}
               <button
                 type="submit"
                 disabled={saving}
@@ -1360,7 +1369,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
             <div>
               <label htmlFor="play-provider" className="block text-xs font-medium mb-1">
                 {__t('dostawca-ai-ubck5f')}</label>
-              <select aria-label={__t('domyslny-model-gemini-m7d5v0')}
+              <select aria-label={__t('dostawca-ai-ubck5f')}
                 id="play-provider"
                 value={playProviderId}
                 onChange={(e) => {

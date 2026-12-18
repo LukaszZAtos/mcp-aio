@@ -131,7 +131,8 @@ import {
 } from './agent-env-mcp-server/src/lib/authorization-denial.js'
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
-import { loadCatalog } from './agent-env-mcp-server/src/sources/catalog.js'
+import { approvedVersion, recommendSkill } from './agent-env-mcp-server/src/lib/skill-vectors.js'
+import { loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
 import {
   buildAgentExecutiveSummary,
@@ -2864,6 +2865,7 @@ export async function createMcpAioApp(
       idempotencyKey: z.string().max(120).optional(),
       title: z.string().min(2).max(160),
       prompt: z.string().min(4).max(12_000),
+      autoSelectSkill: z.boolean().optional(),
       skillSlug: z.string().max(120).nullable().optional(),
       skillVersion: z.string().max(20).nullable().optional(),
       personaSlug: z.string().max(120).nullable().optional(),
@@ -2881,7 +2883,18 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const { replayForkId, ...runPayload } = parsed.data
+      const { replayForkId, autoSelectSkill, ...runPayload } = parsed.data
+      if (autoSelectSkill && !runPayload.skillSlug && !runPayload.skillVersion) {
+        const skills = (await stores.skills.list()).map(s => ({ ...s, instructions: '' }))
+        const hit = recommendSkill(skills, runPayload.prompt)
+        if (hit) {
+          const version = approvedVersion(hit.skill, (await stores.skillGate.report()).promoted)
+          if (version) {
+            runPayload.skillSlug = hit.skill.slug
+            runPayload.skillVersion = version
+          }
+        }
+      }
       const result = await runner.startRun({
         ...runPayload,
         lang: resolveServerLang(req.query.lang, req.header('accept-language')),
@@ -3284,7 +3297,7 @@ export async function createMcpAioApp(
         timeout,
         (async () => {
           const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-          const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false })
+          const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, internalCatalog: true })
           await server.connect(serverTransport)
           cleanup.closeServer = () => server.close()
           const catalogClient = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
@@ -3408,6 +3421,7 @@ export async function createMcpAioApp(
         : null
       const { server } = buildMcpServerInstance(stores, {
         enforcePolicyGates: false,
+        internalCatalog: true,
         callerId,
         artifactOperator,
       })
@@ -4822,6 +4836,7 @@ export async function createMcpAioApp(
         ...parsed.data,
         author: caller.label,
       })
+      await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
       if (isGeminiConfigured()) {
         void indexEntityEmbedding(stores, {
           kind: 'skill',
@@ -6317,7 +6332,7 @@ export async function createMcpAioApp(
         refresh,
       })
       const entries = result.catalog.entries
-      const skills = query
+      const skills = query && source.kind !== 'skills-sh'
         ? entries.filter((s) => s.name.toLowerCase().includes(query) || s.description.toLowerCase().includes(query))
         : entries
       sendRedactedJson(res, 200, { source, fetchedAt: result.catalog.fetchedAt, skills: skills.slice(0, 80) })
@@ -6329,6 +6344,8 @@ export async function createMcpAioApp(
   app.post('/api/sources/:id/import', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(120),
+      path: z.string().max(512).optional(),
+      query: z.string().max(200).optional(),
       overwrite: z.boolean().default(true),
     })
     const parsed = schema.safeParse(req.body)
@@ -6347,9 +6364,10 @@ export async function createMcpAioApp(
         source,
         store: stores.sources,
         config: stores.config,
+        query: source.kind === 'skills-sh' ? parsed.data.query : undefined,
         refresh: false,
       })
-      const entry = entryFor(catalogRes.catalog.entries, parsed.data.name)
+      const entry = entryFor(catalogRes.catalog.entries, parsed.data.name, parsed.data.path)
       if (!entry) {
         sendRedactedJson(res, 404, { error: `Nie znaleziono skilla "${parsed.data.name}" w tym źródle.` })
         return
@@ -6362,6 +6380,7 @@ export async function createMcpAioApp(
         agent: caller.label,
         overwrite: parsed.data.overwrite,
       })
+      await stores.skillGate.registerCandidate(imported.name, imported.slug)
       sendRedactedJson(res, 201, { imported })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
@@ -14322,7 +14341,7 @@ async function startServer() {
   process.on('unhandledRejection', (reason) => {
     process.stderr.write(`[unhandled-rejection] ${describeError(reason)}\n`)
   })
-  const { app, autoUpdate, stopBackground } = await createMcpAioApp()
+  const { app, stores, autoUpdate, stopBackground } = await createMcpAioApp()
   startupDiag('app-ready')
   const port = Number.parseInt(process.env.PORT ?? '3000', 10) || 3000
   const httpServer = createHttpServer(app)
@@ -14385,6 +14404,7 @@ async function startServer() {
 
   httpServer.listen(port, '0.0.0.0', () => {
     startupDiag('listening')
+    if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
     process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {
       process.stderr.write(`[auto-update] boot mark failed: ${error instanceof Error ? error.message : String(error)}\n`)

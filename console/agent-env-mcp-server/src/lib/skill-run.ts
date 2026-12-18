@@ -20,6 +20,7 @@ export type SkillRunFailureReason =
   | 'token_budget_exceeded'
 
 export interface SkillRunTraceInput {
+  kind?: string
   id: string
   ts: string
   sessionId?: string
@@ -90,6 +91,7 @@ export function evaluateSkillRun(
 
 export function skillMarkerOf(event: SkillRunTraceInput): { slug: string | null; name: string | null } | null {
   const meta = (event.meta ?? {}) as Record<string, unknown>
+  if (event.kind === 'session-start') return null
   if (meta.skillGateEvent === true || event.tool === 'skill_gate') return null
   const slug = typeof meta.skillSlug === 'string' && meta.skillSlug.trim() ? meta.skillSlug.trim() : null
   const name = typeof meta.skillName === 'string' && meta.skillName.trim() ? meta.skillName.trim() : null

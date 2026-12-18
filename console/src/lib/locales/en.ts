@@ -1829,6 +1829,7 @@ export const en: Record<keyof typeof pl, string> = {
   'aukcja-rozstrzygnieta-zadanie-przydzielono-agent-t9mdmn': 'Auction settled: the task went to agent "{0}" (score: {1}%) and was saved on the Blackboard under the key "{2}".',
   'aukcje-zadan-handoff-sha-256-sao38x': ', task auctions and SHA-256 handoff (',
   'aukcyjny-przydzial-zadan-wg-kompetencji-ihdzdj': 'Auction task assignment by competence, tools and free context window (capability-scored task auction)',
+  'skillRouting.approved': 'approved skills only',
   'auto-540b06': 'Auto',
   'auto-assign-training-0-92-ixhwe2': 'Auto-Assign Training ({0}% → 92%)',
   'auto-assign-training-dla-wszystkich-1e0bg1': 'Auto-assign training for every gap ({0})',
