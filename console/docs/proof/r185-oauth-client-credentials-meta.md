@@ -5,8 +5,10 @@ research (`44406dce`); `git pull --rebase origin main` before push brought
 R180 (`ef322bdb`), R187 (`7db8dfac`, `01afb049`) and R183 (`ab12e72d`), with
 conflicts only in `console/CHANGELOG.md`, the round 20 summary/table and the
 regenerated `console/docs/proof-security/dependency-scan.md`, resolved to keep
-both changes (L3, L4, L5 and L8 closed; tests, scan and docs checks rerun on
-the merged tree). Scope: round 20 gap L3 (P2). Version stays 0.1.72, 378 tools in 52
+both changes (L3, L4, L5 and L8 closed). Full console tests, lint, build and
+i18n were run after the R180/R187 merge; after the final R183 rebase, lint,
+`security:scan`, `verify:docs` and `check:facts` were rerun (R183 touches state
+export and stores, not OAuth metadata or the extension advertisement). Scope: round 20 gap L3 (P2). Version stays 0.1.72, 378 tools in 52
 groups, 88 suites, no new dependency.
 
 ## Problem
