@@ -6670,6 +6670,7 @@ export const en: Record<keyof typeof pl, string> = {
   'w-kolejce-oom-j9eigy': ') · In the OOM queue:',
   'w-kolejce-rur5pv': 'Queued',
   'w-kolejce-xbp6xf': 'QUEUED',
+  'catalog-refresh-failed-cache': 'Refresh failed. Showing cached results from {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'In the working memory:',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'in the arena to search for external MCP integrations.',
   'w-poligonie-ge6qc1': ') in the Playground',

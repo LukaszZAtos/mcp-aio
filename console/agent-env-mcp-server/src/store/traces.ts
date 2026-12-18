@@ -729,7 +729,13 @@ export class TraceStore {
   }
 
   async analyze(filter: TraceReadFilter = {}, handedOverSessions: Set<string> = new Set()): Promise<TraceAnalysis> {
-    const events = (await this.read({ ...filter, limit: filter.limit ?? 1000 })).reverse()
+    const recent = await this.read({ ...filter, limit: filter.limit ?? 1000 })
+    return this.analyzeSnapshot(recent, handedOverSessions)
+  }
+
+  /** Accept the newest-first result of read(), already scoped to the caller. */
+  analyzeSnapshot(recent: readonly TraceEvent[], handedOverSessions: Set<string> = new Set()): TraceAnalysis {
+    const events = [...recent].reverse()
     const toolEvents = events.filter((e) => e.kind === 'tool')
     const durations = toolEvents.map((e) => e.durationMs ?? 0)
     const calls = toolEvents.length

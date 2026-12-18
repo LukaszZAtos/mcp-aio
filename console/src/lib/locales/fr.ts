@@ -6671,6 +6671,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'w-kolejce-oom-j9eigy': ') · Dans la file OOM :',
   'w-kolejce-rur5pv': 'En file',
   'w-kolejce-xbp6xf': 'EN FILE',
+  'catalog-refresh-failed-cache': 'Échec de l’actualisation. Résultats en cache du {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'Dans la mémoire de travail :',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'dans le terrain d’essai pour rechercher des intégrations MCP externes.',
   'w-poligonie-ge6qc1': ') dans le terrain d’essai',

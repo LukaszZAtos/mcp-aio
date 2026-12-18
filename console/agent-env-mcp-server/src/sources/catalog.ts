@@ -82,8 +82,10 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
     const ref = source.ref || 'main'
     const apiUrl = `${config.githubApi.replace(/\/+$/, '')}/repos/${repo}/contents/${subPath}?ref=${encodeURIComponent(ref)}`
     const data = await fetchJson(apiUrl, config)
-    const items = Array.isArray(data) ? data : []
-    return items
+    if (!Array.isArray(data) || data.some(entry =>
+      typeof entry?.type !== 'string' || typeof entry.name !== 'string' || !entry.name.trim()
+    )) throw new Error('Invalid GitHub directory response')
+    return data
       .filter((entry: Record<string, unknown>) => entry.type === 'dir' || String(entry.name ?? '').endsWith('.md'))
       .slice(0, config.sourceMaxSkills)
       .map((entry: Record<string, unknown>) => {
@@ -128,11 +130,11 @@ export async function loadCatalog(options: {
   config: Config
   query?: string
   refresh?: boolean
-}): Promise<{ catalog: CachedCatalog; fromCache: boolean }> {
+}): Promise<{ catalog: CachedCatalog; fromCache: boolean; refreshFailed: boolean }> {
   const cached = await options.store.readCatalog(options.source.id)
   const fresh = cached && Date.now() - Date.parse(cached.fetchedAt) < CACHE_TTL_MS
   if (fresh && !options.refresh && !options.query) {
-    return { catalog: cached, fromCache: true }
+    return { catalog: cached, fromCache: true, refreshFailed: false }
   }
 
   try {
@@ -143,16 +145,16 @@ export async function loadCatalog(options: {
       entries,
     }
     // A search result is not the full directory.
-    if (options.query) return { catalog, fromCache: false }
+    if (options.query) return { catalog, fromCache: false, refreshFailed: false }
     await options.store.writeCatalog(options.source.id, catalog)
     await options.store.markSync(options.source.id, null)
-    return { catalog, fromCache: false }
+    return { catalog, fromCache: false, refreshFailed: false }
   } catch (error) {
     if (options.query) throw error
     const message = error instanceof Error ? error.message : String(error)
     await options.store.markSync(options.source.id, message)
     if (cached) {
-      return { catalog: cached, fromCache: true }
+      return { catalog: cached, fromCache: true, refreshFailed: true }
     }
     throw error
   }
@@ -163,9 +165,12 @@ export function startCatalogSync(store: SourceStore, config: Config): void {
     try {
       for (const source of await store.list()) {
         if (!source.builtin || source.kind === 'mcp') continue
-        await loadCatalog({ source, store, config, refresh: true }).catch(() => {
+        try {
+          const result = await loadCatalog({ source, store, config, refresh: true })
+          if (result.refreshFailed) console.warn('[catalog] sync failed, retaining cache', source.id)
+        } catch {
           console.warn('[catalog] sync failed', source.id)
-        })
+        }
       }
     } catch {
       console.warn('[catalog] cannot list sources')

@@ -6671,6 +6671,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'w-kolejce-oom-j9eigy': ') · У черзі OOM:',
   'w-kolejce-rur5pv': 'У черзі',
   'w-kolejce-xbp6xf': 'У ЧЕРЗІ',
+  'catalog-refresh-failed-cache': 'Не вдалося оновити. Показано кешовані дані за {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'У робочій пам’яті:',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'на арені, щоб шукати зовнішні інтеграції MCP.',
   'w-poligonie-ge6qc1': ') на полігоні',

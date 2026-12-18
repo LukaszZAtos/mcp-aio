@@ -322,7 +322,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     setError(null)
     setFeedback(null)
     try {
-      const res = await apiRequest<{ skills: CatalogBrowseItem[] }>(
+      const res = await apiRequest<{ skills: CatalogBrowseItem[]; refreshFailed?: boolean; fetchedAt: string }>(
         `/api/sources/${encodeURIComponent(selectedSourceId)}/browse`,
         {
           method: 'POST',
@@ -332,6 +332,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       if (request !== browseRequest.current) return
       setSubmittedQuery(query)
       setCatalogSkills(res.skills)
+      if (res.refreshFailed) setError(__t('catalog-refresh-failed-cache', { 0: res.fetchedAt }))
       setFeedback(__t('znaleziono-0-pozycji-w-zrodle-7g7mrk', { 0: res.skills.length, 1: selectedSourceId }))
     } catch (err) {
       if (request !== browseRequest.current) return

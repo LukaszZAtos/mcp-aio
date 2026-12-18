@@ -6671,6 +6671,7 @@ export const es: Record<keyof typeof pl, string> = {
   'w-kolejce-oom-j9eigy': ') · En la cola OOM:',
   'w-kolejce-rur5pv': 'En cola',
   'w-kolejce-xbp6xf': 'EN COLA',
+  'catalog-refresh-failed-cache': 'Error al actualizar. Se muestran los datos guardados del {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'En la memoria de trabajo:',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'en la arena para buscar integraciones MCP externas.',
   'w-poligonie-ge6qc1': ') en el Playground',

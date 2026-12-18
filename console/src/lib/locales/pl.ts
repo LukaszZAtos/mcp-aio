@@ -6668,6 +6668,7 @@ export const pl = {
   'w-kolejce-oom-j9eigy': ') · W kolejce OOM:',
   'w-kolejce-rur5pv': 'W kolejce',
   'w-kolejce-xbp6xf': 'W KOLEJCE',
+  'catalog-refresh-failed-cache': 'Odświeżenie nie powiodło się. Pokazano kopię z {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'W pamięci podręcznej:',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'w Poligonie, aby wyszukać zewnętrzne integracje MCP.',
   'w-poligonie-ge6qc1': ') w Poligonie',

@@ -6671,6 +6671,7 @@ export const de: Record<keyof typeof pl, string> = {
   'w-kolejce-oom-j9eigy': ') · In der OOM-Warteschlange:',
   'w-kolejce-rur5pv': 'Eingereiht',
   'w-kolejce-xbp6xf': 'EINGEREIHT',
+  'catalog-refresh-failed-cache': 'Aktualisierung fehlgeschlagen. Ergebnisse aus dem Cache vom {0}.',
   'w-pamieci-podrecznej-ysjs3w': 'Im Arbeitsspeicher:',
   'w-poligonie-aby-wyszukac-zewnetrzne-7cksvh': 'in der Arena, um nach externen MCP-Integrationen zu suchen.',
   'w-poligonie-ge6qc1': ') im Playground',

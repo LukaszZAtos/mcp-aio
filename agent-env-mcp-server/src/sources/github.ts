@@ -82,8 +82,10 @@ export async function githubTree(config: Config, owner: string, repo: string, re
     { timeoutMs: config.fetchTimeoutMs, headers: headers(config) },
   )
   const data = (response.data ?? {}) as { tree?: { path?: string; type?: string; size?: number }[]; truncated?: boolean }
-  const entries = (data.tree ?? [])
-    .filter((entry) => typeof entry.path === 'string')
+  if (!Array.isArray(data.tree) || data.tree.some(entry =>
+    typeof entry?.path !== 'string' || !entry.path.trim() || typeof entry.type !== 'string'
+  )) throw new Error('Invalid GitHub tree response')
+  const entries = data.tree
     .map((entry) => ({ path: entry.path!, type: entry.type ?? 'blob', size: entry.size ?? 0 }))
   return { entries, truncated: Boolean(data.truncated) }
 }

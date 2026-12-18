@@ -32,7 +32,35 @@ try {
   assert.deepEqual((await loadCatalog(options)).catalog.entries, entries)
   globalThis.fetch = async () => { throw new Error('offline') }
   await assert.rejects(loadCatalog({ ...options, query: 'react' }), /offline/)
-  assert.deepEqual((await loadCatalog({ ...options, refresh: true })).catalog.entries, entries)
+  const offline = await loadCatalog({ ...options, refresh: true })
+  assert.deepEqual(offline.catalog.entries, entries)
+  assert.equal(offline.refreshFailed, true)
+
+  const github = { store, source: (await store.get('anthropic-skills'))!, config: cfg }
+  globalThis.fetch = async () => Response.json({ message: 'unexpected response' })
+  await assert.rejects(loadCatalog(github), /Invalid GitHub directory/)
+  assert.equal(await store.readCatalog(github.source.id), null)
+  globalThis.fetch = async () => Response.json([{ type: 'dir', name: 'lint', path: 'skills/lint' }])
+  const valid = await loadCatalog(github)
+  assert.equal(valid.catalog.entries[0]?.name, 'lint')
+  assert.equal(valid.refreshFailed, false)
+  const hit = await loadCatalog(github)
+  assert.equal(hit.fromCache, true)
+  assert.equal(hit.refreshFailed, false)
+  for (const payload of [{ message: 'wrong format' }, [{}], [null]]) {
+    globalThis.fetch = async () => Response.json(payload)
+    const fallback = await loadCatalog({ ...github, refresh: true })
+    assert.equal(fallback.fromCache, true)
+    assert.equal(fallback.refreshFailed, true)
+    assert.deepEqual(fallback.catalog, valid.catalog)
+    assert.deepEqual(await store.readCatalog(github.source.id), valid.catalog)
+    assert.match((await store.get(github.source.id))!.lastError!, /Invalid GitHub directory/)
+  }
+  globalThis.fetch = async () => Response.json([])
+  const recovered = await loadCatalog({ ...github, refresh: true })
+  assert.equal(recovered.refreshFailed, false)
+  assert.deepEqual(recovered.catalog.entries, [])
+  assert.equal((await store.get(github.source.id))!.lastError, null)
   console.log('PASS external catalog, identity, cache isolation and offline fallback')
 } finally {
   globalThis.fetch = originalFetch

@@ -3486,13 +3486,14 @@ export async function createMcpAioApp(
           // matcher. Calling evaluateToolCall 378 times re-read the same files
           // (policies and approvals) on every tool, which made the catalog a
           // slow disk-heavy request under the small production heap.
-          const [{ tools }, bridgeServers, traceAnalysis, recentTraceEvents, policyRules] = await Promise.all([
+          const [{ tools }, bridgeServers, scopedEvents, policyRules] = await Promise.all([
             catalogClient.listTools(),
             stores.bridge.list(),
-            stores.traces.analyze({ limit: 1000, access: ownerAccessFor(req) }),
-            stores.traces.read({ limit: 240, access: ownerAccessFor(req) }),
+            stores.traces.read({ limit: 1000, access: ownerAccessFor(req) }),
             stores.policies.listRules(),
           ])
+          const traceAnalysis = stores.traces.analyzeSnapshot(scopedEvents)
+          const recentTraceEvents = scopedEvents.slice(0, 240)
           const statsByTool = new Map(traceAnalysis.tools.map((item) => [item.tool, item]))
           const recentTracesByTool = new Map<string, typeof recentTraceEvents>()
           for (const ev of recentTraceEvents) {
@@ -6655,6 +6656,7 @@ export async function createMcpAioApp(
       sources: sources.map((s) => ({
         ...s,
         cachedCount: catalogInfo.get(s.id)?.count ?? null,
+        cachedAt: catalogInfo.get(s.id)?.fetchedAt ?? null,
       })),
     })
   })
@@ -6679,7 +6681,13 @@ export async function createMcpAioApp(
       const skills = query && source.kind !== 'skills-sh'
         ? entries.filter((s) => s.name.toLowerCase().includes(query) || s.description.toLowerCase().includes(query))
         : entries
-      sendRedactedJson(res, 200, { source, fetchedAt: result.catalog.fetchedAt, skills: skills.slice(0, 80) })
+      sendRedactedJson(res, 200, {
+        source: (await stores.sources.get(source.id)) ?? source,
+        fromCache: result.fromCache,
+        refreshFailed: result.refreshFailed,
+        fetchedAt: result.catalog.fetchedAt,
+        skills: skills.slice(0, 80),
+      })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

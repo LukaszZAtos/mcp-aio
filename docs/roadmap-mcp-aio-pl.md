@@ -6,7 +6,7 @@ Celem jest skrócenie drogi od pytania użytkownika do poprawnie wykonanego zada
 
 Na produkcji przed zmianami odczytano 378 narzędzi, 18 skilli i 125 dokumentów RAG. Pojedynczy odczyt katalogu trwał 7,8 s. To próbka diagnostyczna, a nie percentyl. Włączono ranking. Dziewięć zapytań w raporcie to za mało, aby ocenić jego wpływ.
 
-- [MCP tools/list](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) przewiduje paginację. Konsola i symulator wyszukiwania czytały tylko pierwszą stronę. Sprawdzamy też błędny kursor i przerwanie operacji.
+- [MCP tools/list](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) przewiduje paginację. Zainstalowany klient SDK sam pobiera kolejne strony w listTools() bez kursora. Zachowujemy tę obsługę i sprawdzamy ją testem integracyjnym.
 - [Agent Skills](https://agentskills.io/specification) opisuje stopniowe ładowanie informacji. Najpierw dopasowujemy nazwę i opis. Instrukcje i pliki czytamy dopiero po wyborze skilla.
 - [Ewaluacja narzędzi przez Anthropic](https://www.anthropic.com/engineering/writing-tools-for-agents) uzasadnia testy realistycznych zadań. Mierzymy ukończenie zadania osobno od kliknięcia i samego wyszukania.
 - [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) umożliwia kontrolę list i wywołań. Przy wydaniu sprawdzamy także rzeczywistego klienta SDK w obu transportach.
@@ -15,7 +15,7 @@ Na produkcji przed zmianami odczytano 378 narzędzi, 18 skilli i 125 dokumentów
 
 | Etap i odpowiedzialność | Zakres | Warunek przejścia |
 | --- | --- | --- |
-| 1. Katalog, koordynator | Pełna lista w katalogu i symulatorze, jeden odczyt historii z zachowaniem izolacji właściciela | Testy wielu stron, błędów i filtrowania. Identyczna lista przy jednej stronie |
+| 1. Katalog, koordynator | Pełna lista w katalogu i symulatorze, jeden odczyt historii z zachowaniem izolacji właściciela | Testy wielu stron i filtrowania. Identyczna lista przy jednej stronie |
 | 2. Dopasowanie, routing i metrics | Testy PL i EN, wersje, brak dopasowania, poprawność liczenia wyborów | Testy regresji, rozdzielenie wyników bez wyboru od sukcesu |
 | 3. Źródła, sync | Audyt źródeł i harmonogramu. W izolacji sprawdzić import, ponowienie, konflikt z lokalną edycją, awarię dostawcy i odzyskanie. Pokazać czas ostatniego sukcesu i powód pominięcia | Powtórzenie nie tworzy duplikatów. Awaria nie usuwa ostatniej dobrej wersji. Brak automatycznej aktywacji niezaufanych instrukcji |
 | 4. Ocena skuteczności, metrics | Zestaw 100 zadań PL/EN z oczekiwanym wynikiem, w tym 20 bez właściwego narzędzia. Porównać ranking statyczny z uczonym na tych samych zadaniach | Publikować trafność top 1 i top 3, błędne aktywacje, koszt i wynik zadania. Włączyć nowy ranking po poprawie top 3 o 5 punktów procentowych bez wzrostu błędnych aktywacji |
