@@ -10917,7 +10917,7 @@ async function runTests(): Promise<void> {
                   }
                   assert.equal(effOverview.summary.totalPillarsActive, 10)
                   assert.equal(effOverview.auditPillars.length, 10)
-                  assert.ok(effOverview.summary.totalTokensSavedByHub > 0)
+                  assert.equal(effOverview.summary.totalTokensSavedByHub, 0)
 
                   // 37.1 Pillar #1: Fuzzy AST/Line Patch Anchor & Whitespace Healer
                   const fuzzyRes = await fetch(`${base}/api/agent-efficiency/fuzzy-patch`, {

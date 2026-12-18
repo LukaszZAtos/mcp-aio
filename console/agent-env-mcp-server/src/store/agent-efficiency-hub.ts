@@ -269,6 +269,7 @@ export interface IdempotencyCheckResponse {
 }
 
 export interface AgentEfficiencyHubStateFile {
+  demoBaselineRemoved?: boolean
   hypotheses: AgentHypothesisRecord[]
   checkpointQueues: ResumableCheckpointQueue[]
   idempotencyLedger: IdempotencyLedgerRecord[]
@@ -301,7 +302,7 @@ export interface AgentEfficiencyHubOverviewReport {
     refutedDeadEndsBlocked: number
     activeCheckpointQueuesCount: number
     idempotencyDeduplicatedReplays: number
-    averageGroundingScorePct: number
+    averageGroundingScorePct: number | null
   }
   auditPillars: AgentEfficiencyAuditPillar[]
   hypotheses: AgentHypothesisRecord[]
@@ -354,381 +355,64 @@ export class AgentEfficiencyHubStore {
 
   constructor(homeDir: string) {
     this.filePath = join(homeDir, 'agent-efficiency-hub.json')
-    this.state = this.buildDefaultSeedState()
+    this.state = this.emptyState()
   }
 
-  private buildDefaultSeedState(): AgentEfficiencyHubStateFile {
-    const now = '2026-12-07T09:15:00.000Z'
+  private emptyState(): AgentEfficiencyHubStateFile {
     return {
-      hypotheses: [
-        {
-          id: 'hyp_auth_token_clamp_01',
-          sessionId: 'sess_audit_security_01',
-          agentId: 'security-delta',
-          title: 'Verify the tool-group ceiling bypass when switching the profile',
-          observation:
-            'An external MCP client sent a ?profile=full request with a token limited to [environment, memory].',
-          hypothesisStatement:
-            'The /mcp HTTP gateway allows privilege escalation through the query parameter ?profile=full.',
-          status: 'refuted',
-          confidencePct: 98,
-          supportingEvidenceRefs: [],
-          contradictingEvidenceRefs: [
-            'server.ts:resolveEffectiveMcpSessionPolicy (X-MCP-Token-Policy-Clamped: true)',
-            'agent-env-mcp-server/src/runtime.ts:dispatchCatalogRegistry',
-          ],
-          nextVerificationTool: 'policy_status',
-          createdAt: now,
-          updatedAt: now,
-        },
-        {
-          id: 'hyp_oom_parallel_dojo_02',
-          sessionId: 'sess_perf_tuning_02',
-          agentId: 'architect-alpha',
-          title: 'Throughput drop above 4 parallel Dojo runs without auto-scale',
-          observation: 'During the batch run memory usage rose to 84% and the step p95 exceeded 1450 ms.',
-          hypothesisStatement:
-            'Enabling auto-scale concurrency with minAvailableMemoryMb=512 MB will remove the OOM errors and stabilize p95 latency.',
-          status: 'confirmed',
-          confidencePct: 96,
-          supportingEvidenceRefs: [
-            'src/server/ai-engine.ts:evaluateAdmissionAndTargetConcurrency',
-            'kv_chunk_autoscale_guard',
-          ],
-          contradictingEvidenceRefs: [],
-          nextVerificationTool: 'resource_governor_status',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ],
-      checkpointQueues: [
-        {
-          queueId: 'ckpt_security_scan_batch_01',
-          title: 'Policy and contract audit in 5 main server modules',
-          agentId: 'security-delta',
-          totalItems: 5,
-          completedCount: 3,
-          failedCount: 0,
-          remainingCount: 2,
-          progressPct: 60,
-          currentIndex: 3,
-          nextPendingItem: 'agent-env-mcp-server/src/store/sandboxes.ts',
-          status: 'in_progress',
-          items: [
-            {
-              index: 0,
-              item: 'server.ts',
-              status: 'completed',
-              resultSummary: 'Verified token SHA-256 and the X-MCP-Token-Policy-Clamped ceiling.',
-              updatedAt: now,
-            },
-            {
-              index: 1,
-              item: 'agent-env-mcp-server/src/runtime.ts',
-              status: 'completed',
-              resultSummary: 'Verified the OrchestratorStore write leases and the approval gate.',
-              updatedAt: now,
-            },
-            {
-              index: 2,
-              item: 'agent-env-mcp-server/src/store/context-guard.ts',
-              status: 'completed',
-              resultSummary: 'Verified secret redaction and SHA-256 artifact handover.',
-              updatedAt: now,
-            },
-            {
-              index: 3,
-              item: 'agent-env-mcp-server/src/store/sandboxes.ts',
-              status: 'pending',
-              resultSummary: null,
-              updatedAt: null,
-            },
-            {
-              index: 4,
-              item: 'agent-env-mcp-server/src/store/snapshots.ts',
-              status: 'pending',
-              resultSummary: null,
-              updatedAt: null,
-            },
-          ],
-          createdAt: now,
-          updatedAt: now,
-        },
-      ],
-      idempotencyLedger: [
-        {
-          idempotencyKey: 'idem_vault_commit_security_baseline_v2',
-          toolName: 'knowledge_vault_commit',
-          argsSha256: createHash('sha256').update('{"slug":"security-baseline-v2"}').digest('hex'),
-          agentId: 'security-delta',
-          status: 'committed',
-          executionCount: 1,
-          deduplicatedHits: 2,
-          cachedOutcome: {
-            ok: true,
-            slug: 'security-baseline-v2',
-            version: 1,
-            note: 'Returned the canonical result with no duplicate vault version.',
-          },
-          createdAt: now,
-          updatedAt: now,
-          expiresAt: '2026-12-08T09:15:00.000Z',
-        },
-      ],
-      recentFuzzyPatches: [
-        {
-          id: 'fpatch_seed_01',
-          path: 'src/server/ai-engine.ts',
-          matched: true,
-          matchStrategy: 'whitespace_canonical',
-          matchConfidencePct: 97,
-          matchedStartLine: 42,
-          matchedEndLine: 49,
-          indentationHealed: true,
-          appliedToDisk: false,
-          tokensSavedVsFullRewrite: 2450,
-          diffPreview:
-            '@@ -42,4 +42,4 @@\n-    const maxConcurrent = 2\n+    const maxConcurrent = this.computeDynamicConcurrencyLimit()',
-          repairedContentExcerpt: '    const maxConcurrent = this.computeDynamicConcurrencyLimit()',
-          createdAt: now,
-        },
-      ],
-      recentSymbolSkeletons: [
-        {
-          id: 'skel_seed_01',
-          path: 'src/types.ts',
-          totalLines: 1420,
-          symbolsCount: 84,
-          originalChars: 48200,
-          skeletonChars: 5120,
-          originalEstimatedTokens: 12050,
-          skeletonEstimatedTokens: 1280,
-          compressionRatioPct: 89.4,
-          symbols: [
-            {
-              kind: 'type',
-              name: 'NavSection',
-              exported: true,
-              lineStart: 1,
-              lineEnd: 34,
-              signature: 'export type NavSection = "overview" | "agent-setup" | "dojo" | ...',
-            },
-            {
-              kind: 'interface',
-              name: 'OverviewResponse',
-              exported: true,
-              lineStart: 112,
-              lineEnd: 145,
-              signature: 'export interface OverviewResponse { environment: ...; stats: ... }',
-            },
-          ],
-          skeletonText:
-            'L1-34: export type NavSection\nL112-145: export interface OverviewResponse\nL147-182: export interface AgentRunRecord',
-          createdAt: now,
-        },
-      ],
-      recentDryRuns: [
-        {
-          id: 'dryrun_seed_01',
-          agentId: 'coder-beta',
-          sessionId: 'sess_refactor_01',
-          readinessScorePct: 100,
-          canProceedWithoutBlocker: true,
-          totalSteps: 2,
-          readyStepsCount: 2,
-          approvalGatesTriggered: 0,
-          leaseConflictsCount: 0,
-          missingPathsCount: 0,
-          totalEstimatedTokens: 920,
-          steps: [
-            {
-              stepIndex: 1,
-              tool: 'fs_read',
-              targetPath: 'package.json',
-              verdict: 'ready',
-              policyAction: 'allow',
-              leaseAllowed: true,
-              fileExistsOnDisk: true,
-              estimatedTokens: 480,
-              reason: 'The file exists on disk and no policy blocks it.',
-            },
-            {
-              stepIndex: 2,
-              tool: 'memory_set',
-              targetPath: null,
-              verdict: 'ready',
-              policyAction: 'allow',
-              leaseAllowed: true,
-              fileExistsOnDisk: null,
-              estimatedTokens: 440,
-              reason: 'Working memory write allowed without the approval gate.',
-            },
-          ],
-          remediationAdvice: 'All preconditions are met (100%). The plan is ready for safe execution.',
-          createdAt: now,
-        },
-      ],
-      recentContextPacks: [
-        {
-          id: 'cpack_seed_01',
-          query: 'auto-scale concurrency OOM memory budget',
-          maxTokenBudget: 1000,
-          totalTokensUsed: 740,
-          budgetUtilizationPct: 74,
-          includedChunksCount: 3,
-          omittedChunksCount: 4,
-          packedChunks: [
-            {
-              sourceType: 'knowledge_vault',
-              keyOrSlug: 'dojo-autoscale-guard-policy',
-              title: 'Auto-scale concurrency and OOM protection rules',
-              relevanceScore: 0.96,
-              estimatedTokens: 310,
-              excerpt: 'Safety threshold minAvailableMemoryMb=512 MB and the parallel token budget ceiling.',
-            },
-            {
-              sourceType: 'goal',
-              keyOrSlug: 'goal_zero_oom_dojo',
-              title: 'Goal: zero OOM failures during parallel Dojo runs',
-              relevanceScore: 0.89,
-              estimatedTokens: 220,
-              excerpt: 'Kryterium akceptacji: aktywna kolejka FIFO pendingQueue w AgentRunnerManager.',
-            },
-            {
-              sourceType: 'skill',
-              keyOrSlug: 'workspace-audit-protocol',
-              title: 'Skill: Workspace Audit Protocol v2',
-              relevanceScore: 0.82,
-              estimatedTokens: 210,
-              excerpt: 'Narrow the tool groups to [environment, files, memory] to cut schema overhead.',
-            },
-          ],
-          compiledContextMarkdown:
-            '### [Context bundle: 740 / 1000 tok]\n1. **[Vault] dojo-autoscale-guard-policy**: threshold minAvailableMemoryMb=512 MB.\n2. **[Goal] goal_zero_oom_dojo**: FIFO queue pendingQueue.\n3. **[Skill] workspace-audit-protocol**: narrowed tool groups.',
-          createdAt: now,
-        },
-      ],
-      recentGroundingReports: [
-        {
-          id: 'ground_seed_01',
-          groundingScorePct: 100,
-          totalReferencesChecked: 3,
-          verifiedCount: 3,
-          hallucinatedCount: 0,
-          isSafeToPublish: true,
-          verifiedReferences: [
-            {
-              refType: 'file_path',
-              rawReference: 'package.json',
-              exists: true,
-              closestValidSuggestion: null,
-              verificationSource: 'workspace_fs',
-            },
-            {
-              refType: 'mcp_tool',
-              rawReference: 'env_overview',
-              exists: true,
-              closestValidSuggestion: null,
-              verificationSource: 'TOOL_GROUPS',
-            },
-            {
-              refType: 'mcp_tool',
-              rawReference: 'knowledge_vault_verify',
-              exists: true,
-              closestValidSuggestion: null,
-              verificationSource: 'TOOL_GROUPS',
-            },
-          ],
-          hallucinatedReferences: [],
-          summary: 'Verified 3/3 references (100% grounded in the repository and MCP catalogue reality).',
-          createdAt: now,
-        },
-      ],
-      recentModelRoutes: [
-        {
-          id: 'mroute_seed_01',
-          taskPromptExcerpt: 'Format the JSON status table and print 3 memory keys.',
-          complexityClassification: 'trivial_formatting',
-          recommendedTier: 'economy_fast',
-          primaryModel: 'gemini-2.5-flash-lite',
-          primaryProviderId: 'gemini-builtin',
-          failoverModel: 'gemini-2.5-flash',
-          failoverProviderId: 'gemini-builtin',
-          failoverTriggered: false,
-          estimatedInputTokens: 1200,
-          estimatedCostUsd: 0.00018,
-          baselineFrontierCostUsd: 0.0042,
-          costSavingsPct: 95.7,
-          rationale:
-            'A deterministic JSON transformation task does not need a frontier model: economy_fast was used with 95.7% cost savings.',
-          createdAt: now,
-        },
-      ],
-      recentJsonRepairs: [
-        {
-          id: 'jrepair_seed_01',
-          wasMalformed: true,
-          isValidAfterRepair: true,
-          repairsApplied: ['stripped_markdown_code_fences', 'removed_trailing_commas', 'coerced_numeric_strings'],
-          originalRaw: '```json\n{\n  "path": "package.json",\n  "maxLines": "120",\n}\n```',
-          repairedJsonString: '{\n  "path": "package.json",\n  "maxLines": 120\n}',
-          parsedObject: { path: 'package.json', maxLines: 120 },
-          createdAt: now,
-        },
-      ],
-      pillarStats: {
-        fuzzy_ast_patch: {
-          usageCount: 14,
-          tokensSavedTotal: 34200,
-          preventedFailuresTotal: 11,
-        },
-        symbol_skeleton_indexer: {
-          usageCount: 29,
-          tokensSavedTotal: 148500,
-          preventedFailuresTotal: 6,
-        },
-        pre_exec_dry_run: {
-          usageCount: 18,
-          tokensSavedTotal: 21600,
-          preventedFailuresTotal: 9,
-        },
-        hypothesis_ledger: {
-          usageCount: 22,
-          tokensSavedTotal: 31000,
-          preventedFailuresTotal: 14,
-        },
-        budgeted_context_packer: {
-          usageCount: 35,
-          tokensSavedTotal: 89400,
-          preventedFailuresTotal: 8,
-        },
-        anti_hallucination_grounding: {
-          usageCount: 19,
-          tokensSavedTotal: 15200,
-          preventedFailuresTotal: 12,
-        },
-        adaptive_model_tier_router: {
-          usageCount: 41,
-          tokensSavedTotal: 64000,
-          preventedFailuresTotal: 5,
-        },
-        malformed_json_auto_repair: {
-          usageCount: 24,
-          tokensSavedTotal: 28800,
-          preventedFailuresTotal: 24,
-        },
-        resumable_checkpoint_cursor: {
-          usageCount: 16,
-          tokensSavedTotal: 42000,
-          preventedFailuresTotal: 10,
-        },
-        idempotency_side_effect_guard: {
-          usageCount: 27,
-          tokensSavedTotal: 19500,
-          preventedFailuresTotal: 15,
-        },
-      },
+      hypotheses: [], checkpointQueues: [], idempotencyLedger: [],
+      recentFuzzyPatches: [], recentSymbolSkeletons: [], recentDryRuns: [],
+      recentContextPacks: [], recentGroundingReports: [], recentModelRoutes: [],
+      recentJsonRepairs: [], pillarStats: {},
     }
+  }
+
+  // Old installations included translated demo records and nonzero counters.
+  // Match immutable IDs and timestamps, never localized text or user titles.
+  private removeDemoData(): void {
+    const state = this.state
+    if (state.demoBaselineRemoved) return
+    const timestamp = '2026-12-07T09:15:00.000Z'
+    const demo = (item: { createdAt: string; updatedAt?: string }) =>
+      item.createdAt === timestamp && (!item.updatedAt || item.updatedAt === timestamp)
+    const baseline: Record<string, [number, number, number]> = {
+      fuzzy_ast_patch: [14, 34200, 11],
+      symbol_skeleton_indexer: [29, 148500, 6],
+      pre_exec_dry_run: [18, 21600, 9],
+      hypothesis_ledger: [22, 31000, 14],
+      budgeted_context_packer: [35, 89400, 8],
+      anti_hallucination_grounding: [19, 15200, 12],
+      adaptive_model_tier_router: [41, 64000, 5],
+      malformed_json_auto_repair: [24, 28800, 24],
+      resumable_checkpoint_cursor: [16, 42000, 10],
+      idempotency_side_effect_guard: [27, 19500, 15],
+    }
+    const countRecords = () => Object.values(state).reduce<number>((sum, items) =>
+      sum + (Array.isArray(items) ? items.length : 0), 0)
+    const before = countRecords()
+    state.hypotheses = state.hypotheses.filter(r => !(demo(r) && ['hyp_auth_token_clamp_01', 'hyp_oom_parallel_dojo_02'].includes(r.id)))
+    state.checkpointQueues = state.checkpointQueues.filter(r => !(demo(r) && r.queueId === 'ckpt_security_scan_batch_01'))
+    state.idempotencyLedger = state.idempotencyLedger.filter(r => !(demo(r) && r.idempotencyKey === 'idem_vault_commit_security_baseline_v2'))
+    state.recentFuzzyPatches = state.recentFuzzyPatches.filter(r => !(demo(r) && r.id === 'fpatch_seed_01'))
+    state.recentSymbolSkeletons = state.recentSymbolSkeletons.filter(r => !(demo(r) && r.id === 'skel_seed_01'))
+    state.recentDryRuns = state.recentDryRuns.filter(r => !(demo(r) && r.id === 'dryrun_seed_01'))
+    state.recentContextPacks = state.recentContextPacks.filter(r => !(demo(r) && r.id === 'cpack_seed_01'))
+    state.recentGroundingReports = state.recentGroundingReports.filter(r => !(demo(r) && r.id === 'ground_seed_01'))
+    state.recentModelRoutes = state.recentModelRoutes.filter(r => !(demo(r) && r.id === 'mroute_seed_01'))
+    state.recentJsonRepairs = state.recentJsonRepairs.filter(r => !(demo(r) && r.id === 'jrepair_seed_01'))
+    const rows = Object.entries(baseline)
+    if (countRecords() < before && rows.every(([key, [calls, tokens, failures]]) => {
+      const row = state.pillarStats[key]
+      return row && row.usageCount >= calls && row.tokensSavedTotal >= tokens && row.preventedFailuresTotal >= failures
+    })) {
+      for (const [key, [calls, tokens, failures]] of rows) {
+        const row = state.pillarStats[key]!
+        row.usageCount -= calls
+        row.tokensSavedTotal -= tokens
+        row.preventedFailuresTotal -= failures
+      }
+    }
+    state.demoBaselineRemoved = true
   }
 
   async init(): Promise<void> {
@@ -738,14 +422,16 @@ export class AgentEfficiencyHubStore {
       return
     }
     if (read.missing) {
+      this.state.demoBaselineRemoved = true
       await this.persist()
       return
     }
     const loaded = read.value as AgentEfficiencyHubStateFile
     this.state = {
-      ...this.buildDefaultSeedState(),
+      ...this.emptyState(),
       ...loaded,
     }
+    this.removeDemoData()
   }
 
   private async persist(): Promise<void> {
@@ -2085,9 +1771,9 @@ export class AgentEfficiencyHubStore {
     assertStateReadable(this.corruptError)
     const stat = (id: string) =>
       this.state.pillarStats[id] ?? {
-        usageCount: 1,
-        tokensSavedTotal: 1000,
-        preventedFailuresTotal: 1,
+        usageCount: 0,
+        tokensSavedTotal: 0,
+        preventedFailuresTotal: 0,
       }
 
     const auditPillars: AgentEfficiencyAuditPillar[] = [
@@ -2249,7 +1935,7 @@ export class AgentEfficiencyHubStore {
             this.state.recentGroundingReports.reduce((acc, r) => acc + r.groundingScorePct, 0) /
               this.state.recentGroundingReports.length,
           )
-        : 100
+        : null
 
     return {
       generatedAt: new Date().toISOString(),

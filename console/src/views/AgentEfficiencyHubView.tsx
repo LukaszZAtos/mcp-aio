@@ -462,7 +462,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-xs text-muted-ink block">{__t('zaoszczedzone-tokeny-kontekstu-b4gro8')}</span>
+              <span className="text-xs text-muted-ink block">{__t('zaoszczedzone-tokeny-kontekstu-b4gro8')} ({__t('costs.budget.estimated')})</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ink">
                 {summary.totalTokensSavedByHub.toLocaleString('pl-PL')} tok
               </span>
@@ -471,7 +471,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             </div>
 
             <div className="p-3 rounded-md bg-raised border border-line">
-              <span className="text-xs text-muted-ink block">{__t('unikniete-bledy-i-petle-agentow-7psd0f')}</span>
+              <span className="text-xs text-muted-ink block">{__t('unikniete-bledy-i-petle-agentow-7psd0f')} ({__t('costs.budget.estimated')})</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-accent">
                 {summary.totalPreventedAgentFailures} {__t('awarii-8agg7g')}{' '}</span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
@@ -490,7 +490,7 @@ export function AgentEfficiencyHubView({ refreshSignal, onNavigate }: AgentEffic
             <div className="p-3 rounded-md bg-raised border border-line">
               <span className="text-xs text-muted-ink block">{__t('uziemienie-referencji-grounding-r5gc4y')}</span>
               <span className="text-sm font-mono tabular-nums font-semibold text-ok">
-                {__t('r130.truthPct', { pct: summary.averageGroundingScorePct })}
+                {summary.averageGroundingScorePct == null ? '—' : __t('r130.truthPct', { pct: summary.averageGroundingScorePct })}
               </span>
               <span className="block text-micro font-mono tabular-nums text-muted-ink">
                 {__t('weryfikacja-sciezek-i-narzedzi-mcp-vyf4uh')}</span>
