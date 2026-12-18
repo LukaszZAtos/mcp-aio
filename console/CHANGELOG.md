@@ -5,6 +5,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research round 21 gap review (R190)
+
+Added `console/docs/research/round21-2026-12.md`, a fresh review of the whole
+product after R183–R189 (HEAD `da547123`, with R184 merged during the round).
+It records 7 gaps — 2 × P1, 4 × P2, 1 × P3 — each with priority, cost, files,
+evidence, impact, proposal, risk and acceptance criteria: `/api/runs/:id` and
+`/api/traces/:id` still list session artifacts without `access` (R182 leftover);
+`traces:read` read routes return other tokens'/operator data because trace and
+run records have no owner; operator routes (elevations, OOB approvals, MCP
+profiles/sessions, overview) require only `traces:read`; several stores read
+whole files without a size limit (advice, goals, state archive, json-store);
+host docs overstate Inspector OAuth Client Credentials support and omit the
+Inspector's default `legacy` protocol era; the `#quality` and `ProfileGuide`
+scroll tables lack keyboard focus (known 1024 px / page overflow issue, R188 in
+progress); and the dojo-scheduler timer runs `tickDueTasks()` without a
+`.catch`. The report also lists R180/R182/R183/R184/R185/R187 closures, MCP
+2026-07-28 and client-matrix status, 4 feature proposals (per-token cost
+attribution and budgets, host capability matrix in doctor, Events for OOB
+approvals/tasks, draft file uploads), open decisions from rounds 17–20, and
+what can be done without them. This is a docs-only research round: no product
+code, tests, thresholds or website changes, no new dependency; version stays
+0.1.72, 378 tools in 52 groups, 88 suites. Access date and sources are in the
+report (2026-12-18).
+
 ### Strip webhook signing secrets from state export (R183, L4 round 20)
 
 `state export` without `--with-secrets` kept `events/webhooks.json` as is, so
