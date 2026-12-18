@@ -3749,7 +3749,7 @@ export async function createMcpAioApp(
   // --- Optimization Journal & Agent Insight Engine ---
   // D6: the product view and the product_metrics tool answer from the same module,
   // so the screen cannot show a number the files do not hold.
-  app.get('/api/product/metrics', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/product/metrics', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     // The console sends Accept-Language; the notes come back in that language.
     const lang = (req.header('accept-language') ?? '').toLowerCase().startsWith('en') ? 'en' : 'pl'
     try {
@@ -3804,7 +3804,7 @@ export async function createMcpAioApp(
   })
 
   // --- Agent Pattern Analyzer & Macro-Tools ---
-  app.get('/api/pattern-analyzer', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/pattern-analyzer', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const report = await stores.patternAnalyzer.analyze(stores.traces, stores.runs)
       sendRedactedJson(res, 200, report)
@@ -3986,7 +3986,7 @@ export async function createMcpAioApp(
   })
 
   // --- Executive FinOps ROI & Purchase Justification Ledger + Cross-Agent Semantic Tool Cache ---
-  app.get('/api/roi/business-case', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/roi/business-case', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const report = await stores.roiEngine.buildBusinessCaseReport({
         traces: stores.traces,
@@ -5253,7 +5253,7 @@ export async function createMcpAioApp(
 
   // R54: local usage learning report, same data as usage_learning_report.
   // Read-only; the store lives in AGENT_ENV_HOME and nothing leaves the machine.
-  app.get('/api/usage-learning', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/usage-learning', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10
       const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 10
@@ -9074,7 +9074,7 @@ export async function createMcpAioApp(
   })
 
   // --- Team Skill Matrix, Knowledge Gaps & Auto-Assign Training ---
-  app.get('/api/skill-matrix', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/skill-matrix', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const report = await stores.teamSkillMatrix.evaluateMatrix({
         skills: stores.skills,

@@ -1112,7 +1112,7 @@ ten sam home odpowiada inaczej dla 7 i 30 dni.
   `7 dni` / `30 dni`, listę alertów, pięć kart metryk i tabelę źródeł. Działa
   na wszystkich szerokościach: karty idą od jednej kolumny do trzech, a tabele
   przewijają się w poziomie.
-- `GET /api/product/metrics` (zakres `traces:read`) zwraca ten sam raport.
+- `GET /api/product/metrics` (zakres `traces:read` i `admin`; sesja operatora lub token z `admin`) zwraca ten sam raport; token bez `admin` dostaje 403.
 - Narzędzie `product_metrics` (grupa `product`, w profilu `ops` i `full`) ma
   parametr `window: 7 | 30 | "both"`.
 

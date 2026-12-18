@@ -757,7 +757,11 @@ async function testServerWiring(): Promise<void> {
     )
     assert.ok(withHints.json.failures.example?.description, 'report must include one English failure example')
 
-    const api = await fetch(`${base}/api/usage-learning?limit=5`, { headers: { Authorization: `Bearer ${token}` } })
+    // R202: operator analytics routes need the admin scope; the operator
+    // session has it, while the narrow token is denied (tested in large-results).
+    const api = await fetch(`${base}/api/usage-learning?limit=5`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    })
     assert.equal(api.status, 200, 'GET /api/usage-learning must answer 200')
     const apiBody = (await api.json()) as Record<string, any>
     assert.equal(apiBody.ok, true)

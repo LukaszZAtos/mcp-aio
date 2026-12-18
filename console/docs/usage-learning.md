@@ -256,7 +256,8 @@ The read-only tool `usage_learning_report` (group `traces`, profile `ops` and
   wrong step; the controlled simulation measures the actual difference).
 
 The HTTP endpoint takes an optional `limit` query parameter (1–50, default 10)
-and requires the `traces:read` scope.
+and requires the `traces:read` and `admin` scopes (operator session or a token
+with `admin`); a token without `admin` gets 403.
 
 ## Environment variables
 

@@ -5,6 +5,32 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Global analytics routes require `admin` (R202, L1 round 22)
+
+`GET /api/pattern-analyzer`, `GET /api/roi/business-case`,
+`GET /api/product/metrics`, `GET /api/skill-matrix` and
+`GET /api/usage-learning` now run the R198 `requireAdminScope` middleware after
+`requireScope('traces:read')`. A token with only `traces:read` (including a token
+with the admin role but no `admin` scope) gets 403 `AUTH_SCOPE_REQUIRED` with
+`requiredScopes: ['admin']`, a clear hint and no operator/session data; the
+admin token and operator session keep the unchanged reports. The safe R198
+route-level variant was chosen instead of an `access` filter because several
+sources of these aggregates (usage learning, outcomes, receipts, approvals,
+team skill matrix, macros) have no per-token owner field, so filtering only
+traces/runs would still expose global operator aggregates. `requireScope`
+globally and public routes are unchanged; the MCP tools are unchanged. The
+R202 sequence in `console/tests/large-results.test.ts` seeds distinct tool
+sequences for tokens A and B, checks 403 and no session leak for A/B and a
+role-admin token without `admin`, and checks 200 for the admin token and
+operator session, including the admin pattern report with both sessions, the
+ROI report with both runs, product metrics, the skill matrix and usage
+learning. `console/tests/usage-learning.test.ts` reads the API with the
+operator session. L1 is marked closed in
+`console/docs/research/round22-2026-12.md`; docs `operator-runbook.md` and
+`usage-learning.md` name the admin requirement. Proof in
+`console/docs/proof/r202-aggregate-routes.md`. Version stays 0.1.72, 378 tools
+in 52 groups, 88 suites, no new dependency.
+
 ### Research: round 22 gap review after R191–R200 (R201)
 
 Added `console/docs/research/round22-2026-12.md`: a full-product review after

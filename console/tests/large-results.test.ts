@@ -826,6 +826,96 @@ async function main(): Promise<void> {
       'admin overview shows operator tasks',
     )
 
+    // R202 (L1 round 22): global analytics routes require the admin scope.
+    // Two tokens own distinct tool sequences; neither token can read the
+    // aggregates, while the admin token and operator session see both.
+    const r202SessionA = 'r202-agg-a'
+    const r202SessionB = 'r202-agg-b'
+    for (let step = 0; step < 3; step += 1) {
+      for (const tool of ['fs_list', 'fs_grep']) {
+        legacyTraceStore.record({
+          sessionId: r202SessionA,
+          agent: 'r202-reader-a',
+          kind: 'tool',
+          tool,
+          status: 'ok',
+          durationMs: 120,
+          tokenId: apiReaderADetails.tokenId,
+        })
+      }
+      for (const tool of ['git_status', 'git_diff']) {
+        legacyTraceStore.record({
+          sessionId: r202SessionB,
+          agent: 'r202-reader-b',
+          kind: 'tool',
+          tool,
+          status: 'ok',
+          durationMs: 120,
+          tokenId: apiReaderBDetails.tokenId,
+        })
+      }
+    }
+    await legacyTraceStore.waitForPending()
+    const { run: runB } = await runStore.create({
+      sessionId: r202SessionB,
+      tokenId: apiReaderBDetails.tokenId,
+      title: 'R202 aggregate run B',
+      prompt: 'R202 aggregate isolation run for token B',
+    })
+    const aggregateRoutes = [
+      '/api/pattern-analyzer',
+      '/api/roi/business-case',
+      '/api/product/metrics',
+      '/api/skill-matrix',
+      '/api/usage-learning',
+    ]
+    for (const path of aggregateRoutes) {
+      for (const token of [apiReaderA, apiReaderB, readOnlyAdminToken]) {
+        const denied = await restJson(token, path)
+        assert.equal(denied.status, 403, `${path} must reject a traces:read token without admin`)
+        assert.equal(denied.body.denial?.code, 'AUTH_SCOPE_REQUIRED', `${path} denial code`)
+        assert.ok(
+          Array.isArray(denied.body.denial?.requiredScopes) && denied.body.denial.requiredScopes.includes('admin'),
+          `${path} denial names the admin scope`,
+        )
+        assert.ok(
+          typeof denied.body.denial?.remediation?.hint === 'string' &&
+            denied.body.denial.remediation.hint.includes('admin'),
+          `${path} denial carries an admin hint`,
+        )
+        assert.ok(typeof denied.body.error === 'string' && denied.body.error.length > 0)
+        assert.equal(JSON.stringify(denied.body).includes(r202SessionA), false, `${path} leaks token A session`)
+        assert.equal(JSON.stringify(denied.body).includes(r202SessionB), false, `${path} leaks token B session`)
+      }
+      assert.equal((await restJson(adminToken, path)).status, 200, `${path} allows the admin token`)
+      assert.equal((await restJson(sessionToken, path)).status, 200, `${path} allows the operator session`)
+    }
+    const patternAdmin = await restJson(adminToken, '/api/pattern-analyzer')
+    assert.equal(patternAdmin.status, 200)
+    const patternSessions = (
+      patternAdmin.body.patterns as Array<{ affectedSessionIds?: string[] }>
+    ).flatMap((pattern) => pattern.affectedSessionIds ?? [])
+    assert.ok(patternSessions.includes(r202SessionA), 'admin pattern report sees token A session')
+    assert.ok(patternSessions.includes(r202SessionB), 'admin pattern report sees token B session')
+    const runsAdminAfter = await restJson(adminToken, '/api/runs')
+    assert.equal(runsAdminAfter.status, 200)
+    assert.ok(
+      (runsAdminAfter.body.runs as Array<{ id: string }>).some((run) => run.id === runB.id),
+      'admin sees both token runs',
+    )
+    const roiAdmin = await restJson(adminToken, '/api/roi/business-case')
+    assert.equal(roiAdmin.status, 200)
+    assert.ok((roiAdmin.body.observedMetrics?.totalDojoRuns as number) >= 2, 'admin ROI report sees both runs')
+    const productAdmin = await restJson(adminToken, '/api/product/metrics')
+    assert.equal(productAdmin.status, 200)
+    assert.ok((productAdmin.body.sources?.traces?.events as number) >= 12, 'admin product metrics counts traces')
+    const matrixAdmin = await restJson(adminToken, '/api/skill-matrix')
+    assert.equal(matrixAdmin.status, 200)
+    assert.ok((matrixAdmin.body.summary?.totalAgents as number) >= 4, 'admin skill matrix report is complete')
+    const usageAdmin = await restJson(adminToken, '/api/usage-learning')
+    assert.equal(usageAdmin.status, 200)
+    assert.equal(usageAdmin.body.ok, true, 'admin usage learning report is complete')
+
     // 5. A client that declares resources gets the same artifact envelope with
     // clientSupportsResources:true and no old-client fallback.
     const modern = await callTool(agentAToken, 'profile=full&session=r86-modern&maxOutputChars=1000', 'fs_read', {
