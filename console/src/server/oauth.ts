@@ -2088,9 +2088,16 @@ ${adminWarning}
         return invalid('invalid_client', 'The client authentication failed.', 401)
       }
     }
-    const resourceRaw = typeof input.body.resource === 'string' && input.body.resource.trim() !== ''
-      ? input.body.resource.trim()
-      : null
+    // R228/T13 (RFC 8707): when the resource parameter is present it must be a
+    // non-empty string; it is compared with the refresh record's bound resource
+    // below. Missing parameters keep using the recorded resource.
+    let resourceRaw: string | null = null
+    if (input.body.resource !== undefined) {
+      if (typeof input.body.resource !== 'string' || input.body.resource.trim() === '') {
+        return invalid('invalid_target', 'The resource parameter is invalid.')
+      }
+      resourceRaw = input.body.resource.trim()
+    }
     const scopeRaw = typeof input.body.scope === 'string' && input.body.scope.trim() !== ''
       ? input.body.scope.trim()
       : null

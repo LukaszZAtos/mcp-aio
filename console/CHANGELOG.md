@@ -22,6 +22,22 @@ against its docs file, the FAQ host list in six languages, the measured gateway
 title and the command notes. Full proof, gates and deferred items:
 `console/docs/proof/r222-bug-hunt.md`.
 
+### Release trust: RFC 8707 resource and audience checks (R228 / T13)
+
+Audited every OAuth token path in `console/src/server/oauth.ts` against
+RFC 8707. The authorization endpoint, authorization code exchange, refresh
+rotation, client_credentials grant and ID-JAG exchange all bind tokens to this
+server's `<base>/mcp` resource and expected audience. Refresh token exchange
+now rejects an empty or non-string `resource` parameter with `invalid_target`
+instead of ignoring it; valid tokens behave as before. Extended
+`console/tests/oauth-discovery.test.ts` with negative cases for foreign
+`resource`/`aud` on the authorization code exchange, refresh grant,
+client_credentials grant, ID-JAG `resource` claim and request parameter, plus
+an ID-JAG assertion presented as a bearer token. Documented the checks and
+their limits (opaque tokens have no JWT `aud`; one `AGENT_ENV_HOME` serves one
+resource) in `console/docs/operator-runbook.md` section 38. No new MCP tool,
+version stays 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles.
+
 ### Release trust: CycloneDX SBOM and release artifact check (R228 / T12)
 
 Added `agent-env-mcp-server/scripts/sbom.mjs`, a dependency-free CycloneDX 1.5

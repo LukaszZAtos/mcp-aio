@@ -507,12 +507,29 @@ async function main(): Promise<void> {
     })
     assert.equal(wrongRedirect.status, 400, 'token exchange must reject an unregistered redirect_uri')
     assert.equal(((await wrongRedirect.json()) as { error?: string }).error, 'invalid_grant')
+    // R228/T13: a code bound to this resource is not exchanged for another resource.
+    for (const [label, resource] of [
+      ['foreign resource', 'https://other.example/mcp'],
+      ['empty resource', ''],
+    ] as const) {
+      const badTarget = await exchange(base, {
+        grant_type: 'authorization_code',
+        code: code1!,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+        code_verifier: pkce1.verifier,
+        resource,
+      })
+      assert.equal(badTarget.status, 400, `authorization_code ${label} must be 400`)
+      assert.equal(((await badTarget.json()) as { error?: string }).error, 'invalid_target')
+    }
     const tokenRes = await exchange(base, {
       grant_type: 'authorization_code',
       code: code1!,
       redirect_uri: redirectUri,
       client_id: clientId,
       code_verifier: pkce1.verifier,
+      resource: `${base}/mcp`,
     })
     assert.equal(tokenRes.status, 200, `token exchange failed: ${await tokenRes.clone().text()}`)
     assert.equal(tokenRes.headers.get('cache-control'), 'no-store')
@@ -2092,6 +2109,30 @@ async function runIdjagSuite(): Promise<void> {
     // Claim checks: unknown iss, bad aud, expired, nbf/iat in future, unknown claim scope.
     await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { iss: 'https://evil.example' }).token), 'invalid_grant', 'unknown issuer')
     await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { aud: 'https://other.example' }).token), 'invalid_grant', 'bad audience')
+    await expectError(
+      await exchangeIdjag(makeToken('RS256', rsa.privateKey, { aud: base, resource: 'https://other.example/mcp' }).token),
+      'invalid_grant',
+      'resource claim for another resource',
+    )
+    await expectError(
+      await exchangeIdjag(makeToken('RS256', rsa.privateKey).token, { resource: 'https://other.example/mcp' }),
+      'invalid_request',
+      'request resource for another resource',
+    )
+    const foreignAssertion = makeToken('RS256', rsa.privateKey, {
+      aud: 'https://other.example',
+      resource: 'https://other.example/mcp',
+    })
+    assert.equal(
+      (await rpcToolsList(base, foreignAssertion.token)).status,
+      401,
+      'an ID-JAG assertion for another audience is never accepted as a bearer access token',
+    )
+    assert.equal(
+      (await rpcToolsList(base, makeToken('RS256', rsa.privateKey).token)).status,
+      401,
+      'an unexchanged ID-JAG assertion is not an access token',
+    )
     await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { exp: nowSec() - 120 }).token), 'invalid_grant', 'expired')
     await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { nbf: nowSec() + 300 }).token), 'invalid_grant', 'nbf in future')
     await expectError(await exchangeIdjag(makeToken('RS256', rsa.privateKey, { iat: nowSec() + 300 }).token), 'invalid_grant', 'iat in future')
@@ -3140,6 +3181,14 @@ async function runLifecycleSuite(): Promise<void> {
     })
     assert.equal(wrongResource.res.status, 400)
     assert.equal(wrongResource.json.error, 'invalid_target')
+    const emptyResource = await tokenReq({
+      grant_type: 'refresh_token',
+      refresh_token: refresh2,
+      client_id: clientA,
+      resource: '',
+    })
+    assert.equal(emptyResource.res.status, 400, 'a malformed resource must be invalid_target, not ignored')
+    assert.equal(emptyResource.json.error, 'invalid_target')
     const wrongScope = await tokenReq({
       grant_type: 'refresh_token',
       refresh_token: refresh2,
@@ -3711,6 +3760,15 @@ async function runClientCredentialsSuite(): Promise<void> {
       ccReq(
         base,
         { grant_type: 'client_credentials', resource: `${base}/mcp/other` },
+        { basic: { id: 'svc_basic', secret: secretBasic } },
+      ),
+      400,
+      'invalid_target',
+    )
+    await expectError(
+      ccReq(
+        base,
+        { grant_type: 'client_credentials', resource: '' },
         { basic: { id: 'svc_basic', secret: secretBasic } },
       ),
       400,

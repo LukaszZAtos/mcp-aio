@@ -3261,6 +3261,45 @@ Metadane `/.well-known/oauth-authorization-server` ogłaszają profil ID-JAG tyl
 
 **RFC 9207 `iss` (R145):** metadane AS ogłaszają `authorization_response_iss_parameter_supported: true`, a każde przekierowanie na zweryfikowany `redirect_uri` (sukces `code`+`state`, `access_denied`, `invalid_request`, `invalid_scope`, `invalid_target`, `unsupported_response_type`) zawiera `iss` równe `issuer` (publiczny `base` bez końcowego slasha). Przy złym lub nieznanym `redirect_uri` serwer nie przekierowuje i nie dodaje `iss` do strony błędu; `iss` nie trafia do HTML ani logów. Za reverse proxy `issuer`, endpointy i `iss` liczą się z tego samego publicznego `base` (`APP_URL` albo `X-Forwarded-Proto`/`X-Forwarded-Host`).
 
+**RFC 8707 resource and audience validation (R228 / T13):** every token path in
+`console/src/server/oauth.ts` binds the grant to this server's single resource,
+`<base>/mcp`:
+
+- `/authorize` rejects a `resource` parameter that is present and not exactly
+  `<base>/mcp` with `invalid_target`; if it is absent, the request uses and
+  stores `<base>/mcp`.
+- Authorization code exchange rejects an explicit `resource` that differs from
+  the code's resource (including an empty or non-string value) with 400
+  `invalid_target`, without consuming the code; an absent `resource` uses the
+  code's resource.
+- Refresh token exchange rejects an explicit `resource` that differs from the
+  refresh record's bound resource (and any empty or non-string value) with 400
+  `invalid_target`; rotation keeps the same resource binding.
+- `client_credentials` rejects a client record whose `resource` differs from
+  `<base>/mcp` and an explicit request `resource` that is empty, non-string or
+  different, with 400 `invalid_target`.
+- ID-JAG checks `aud` against `AGENT_ENV_OAUTH_IDJAG_AUDIENCE` (default
+  `<base>`), an optional `resource` claim against `<base>/mcp`, and an optional
+  request `resource` against `<base>/mcp` (`invalid_request` for a foreign
+  request resource, `invalid_grant` for a foreign `aud` or claim). An ID-JAG
+  assertion is never accepted directly as a bearer token at `/mcp`; only the
+  exchanged `aenv_...` access token works.
+
+Limits: issued access tokens are opaque `TokenStore` records (`aenv_...`) and
+have no JWT `aud` claim; RFC 8707 is enforced where tokens are requested, and the
+server mints only for its own `<base>/mcp` resource. The `/mcp` resource server
+accepts any active token in the shared `AGENT_ENV_HOME` token store, so one
+`AGENT_ENV_HOME` must serve one resource: do not share a token store between
+different resources, hostnames or public bases; use a separate
+`AGENT_ENV_HOME` per resource. Console operator tokens and OAuth tokens share
+that store and are not resource-scoped. DPoP binds a token to a key, not to an
+audience. Keep the public base stable (`APP_URL` or `X-Forwarded-Proto` +
+`X-Forwarded-Host`); a different base changes the expected ID-JAG audience and
+the default resource. Negative tests for foreign `resource`/`aud` on the
+authorization, code exchange, refresh, client_credentials and ID-JAG paths,
+and for an ID-JAG assertion used as a bearer token, are in
+`console/tests/oauth-discovery.test.ts`.
+
 **Wariant z tokenem:** utwórz token w konsoli (`POST /api/tokens`) i wyślij `Authorization: Bearer aenv_...`. Token z `mcp:call` daje dostęp do `/mcp`; na profilach `gateway`/`minimal` `mcp:call` + `mcp:write` pozwala na zapis bez podnoszenia zakresu; `admin` daje wszystkie uprawnienia. Token z tymi samymi zakresami ma ten sam dostęp niezależnie od tego, czy powstał przez OAuth, czy przez `POST /api/tokens`.
 
 **401 na `/mcp`:** odpowiedź ma nagłówek `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource", scope="mcp:call"` (ten sam nagłówek jest na `/api/mcp/elevate`), a koperta `authorizationDenial` ma `hint` o OAuth 2.1 i `remediation.url` = `<base>/.well-known/mcp-setup.json`. **403 `insufficient_scope`** na narzędziu zapisu ma `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write", resource_metadata="<base>/.well-known/oauth-protected-resource", error_description="..."`, a koperta `MCP_SCOPE_ELEVATION_REQUIRED` wskazuje `POST /api/mcp/elevate`. Bazę wyznacza `APP_URL`, a bez niego `X-Forwarded-Proto`/`X-Forwarded-Host` albo host żądania, więc klient w publicznym wdrożeniu dostaje `https://mcp.zielu.uk/...`.
