@@ -11,6 +11,7 @@
  *
  * Run from `console/`:
  *   npx tsx scripts/agent-ux-bench.mts
+ *   npx tsx scripts/agent-ux-bench.mts --holdout
  *   npx tsx scripts/agent-ux-bench.mts --catalog-only
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -290,6 +291,15 @@ async function main(): Promise<void> {
       version: number
       queries: QueryEntry[]
     }
+    const holdout = process.argv.includes('--holdout')
+    if (holdout) {
+      querySet.queries = []
+      for (const fixture of ['r221-blind', 'control12']) {
+        const path = join(consoleRoot, 'scripts', `agent-ux-${fixture}-queries.json`)
+        const data = JSON.parse(await readFile(path, 'utf8')) as { queries: QueryEntry[] }
+        querySet.queries.push(...data.queries)
+      }
+    }
     // Warm-up call keeps connection and lazy store setup out of the average.
     await rpc('gateway', 'tools/call', { name: 'tool_search', arguments: { query: 'memory', limit: 5 } }, 'tool_search')
 
@@ -362,9 +372,21 @@ async function main(): Promise<void> {
       hitsTop1: rows.filter((row) => row.top1).length,
       hitsTop3: rows.filter((row) => row.top3).length,
     })
+    if (holdout) {
+      const tasks = results.filter(row => row.expected.length)
+      const negatives = results.filter(row => !row.expected.length)
+      if (!tasks.length || !negatives.length) throw new Error('Missing holdout class')
+      console.log(JSON.stringify({
+        tasks: summarize(tasks),
+        noToolQueries: negatives.length,
+        falseSuggestions: negatives.filter(row => row.matched > 0).map(row => row.id),
+        outsideTop3: tasks.filter(row => !row.top3).map(row => row.id),
+      }))
+      return
+    }
     const toolSearch = {
       profile: 'gateway',
-      limit: 20,
+      limit: 8,
       queryFile: 'scripts/agent-ux-bench-queries.json',
       method:
         'Each command is sent as-is as tool_search({ query, limit: 8 }) through /mcp?profile=gateway. A query is a hit at rank r when any expected tool appears at rank r (1-based) in matches[]. MRR is the mean of 1/rank (0 when no expected tool is returned). Latency is the HTTP round trip in ms; one warm-up call is excluded.',
