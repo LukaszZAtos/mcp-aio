@@ -46,6 +46,22 @@ recalibration after a separate decision) are in
 `console/docs/proof/r215-memory-gate-instrument.md`, with a short note in
 `console/docs/operator-runbook.md`. Version stays 0.1.72, 378 tools in 52
 groups, 88 suites, 7 profiles.
+### Round 23 research with next-stage plan (R213)
+
+Added `console/docs/research/round23-2026-12.md` in English. It reviews the
+state after R209, R210 and R211, records measured schema and five-task cost
+baselines, and gives December 2026 research with dated sources on Code Mode
+and token saving, MCP Apps and the 2026 specification (current revision
+2026-07-28, next target 2027-03-30), distribution (npm, registry, AI Catalog,
+OCI/MCPB, signed manifest), security and trust (Zotero release hijack, MIOU
+trojanized servers, tool poisoning, SDK and server CVEs), operator cost
+observability, 2026 hosts and evaluation realism. It lists seven gaps G1–G7
+for rounds 27+ with priority, cost, risk, acceptance criteria and decision
+dependencies, a proposed plan (Path A distribution-first if D3/D4 are yes;
+Path B proof-first without new decisions), eight KPIs with current baselines,
+what will not be done, and the decisions needed from Lukasz. No code, test,
+ranking, threshold, version or publication changed; report only. Version
+stays 0.1.72, 378 tools in 52 groups, 88 suites.
 
 ### Signed release manifest design and fixture test (R211, Z7 part without D3)
 
