@@ -773,6 +773,38 @@ async function main(): Promise<void> {
       assert.equal((await restJson(sessionToken, path)).status, 200, `${path} allows the operator session`)
     }
 
+    // R203 (L2 round 22): operator config and state routes reject a traces:read
+    // token without the admin scope; the admin token and operator session work.
+    const operatorConfigRoutes = [
+      '/api/policies',
+      '/api/mcp-bridge/servers',
+      '/api/automations',
+      '/api/browser/sessions',
+      '/api/inference/providers',
+      '/api/mcp/guards',
+      '/api/state-sync/status',
+      '/api/mcp/fleet-overview',
+    ]
+    for (const path of operatorConfigRoutes) {
+      for (const token of [apiReaderA, apiReaderB, readOnlyAdminToken]) {
+        const denied = await restJson(token, path)
+        assert.equal(denied.status, 403, `${path} must reject a traces:read token without admin`)
+        assert.equal(denied.body.denial?.code, 'AUTH_SCOPE_REQUIRED', `${path} denial code`)
+        assert.ok(
+          Array.isArray(denied.body.denial?.requiredScopes) && denied.body.denial.requiredScopes.includes('admin'),
+          `${path} denial names the admin scope`,
+        )
+        assert.ok(
+          typeof denied.body.denial?.remediation?.hint === 'string' &&
+            denied.body.denial.remediation.hint.includes('admin'),
+          `${path} denial carries an admin hint`,
+        )
+        assert.ok(typeof denied.body.error === 'string' && denied.body.error.length > 0)
+      }
+      assert.equal((await restJson(adminToken, path)).status, 200, `${path} allows the admin token`)
+      assert.equal((await restJson(sessionToken, path)).status, 200, `${path} allows the operator session`)
+    }
+
     // R198: non-operator overview hides operator-only counts and metadata.
     const secretRes = await restJson(adminToken, '/api/secrets', {
       method: 'POST',

@@ -3623,7 +3623,7 @@ export async function createMcpAioApp(
   })
 
   // --- Context Budget Guard (Auto Spill-to-Artifact, Loop Breaker & Read Cache) ---
-  app.get('/api/mcp/guards', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/guards', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const status = await stores.contextGuard.getStatus()
       sendRedactedJson(res, 200, status)
@@ -4190,7 +4190,7 @@ export async function createMcpAioApp(
   })
 
   // --- Policies & Approval Gates ---
-  app.get('/api/policies', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/policies', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     const status = typeof req.query.status === 'string' ? (req.query.status as 'pending' | 'approved' | 'rejected' | 'expired') : undefined
     const [rules, approvals] = await Promise.all([
       stores.policies.listRules(),
@@ -7547,7 +7547,7 @@ export async function createMcpAioApp(
   })
 
   // --- External MCP Bridge ---
-  app.get('/api/mcp-bridge/servers', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp-bridge/servers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const servers = await stores.bridge.list()
     sendRedactedJson(res, 200, { servers })
   })
@@ -7950,7 +7950,7 @@ export async function createMcpAioApp(
   agentBehaviorAuditTimer?.unref()
 
   // --- Automations REST API ---
-  app.get('/api/automations', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/automations', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const all = await stores.automations.listAll()
     sendRedactedJson(res, 200, {
       ...all,
@@ -8110,7 +8110,7 @@ export async function createMcpAioApp(
   })
 
   // --- Interactive Browser Sessions REST API ---
-  app.get('/api/browser/sessions', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/browser/sessions', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const info = await browserInfo(stores.config.browserBin, stores.config.browserTimeoutMs)
     sendRedactedJson(res, 200, {
       browserAvailable: info.available,
@@ -8187,7 +8187,7 @@ export async function createMcpAioApp(
   })
 
   // --- Multi-Provider AI Inference REST API ---
-  app.get('/api/inference/providers', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/inference/providers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const [state, secretMeta] = await Promise.all([stores.inference.list(), stores.secrets.list()])
     sendRedactedJson(res, 200, {
       ...state,
@@ -13204,7 +13204,7 @@ export async function createMcpAioApp(
   })
 
   // --- Cross-Tab BroadcastChannel & Multi-Instance Agent State Sync Service ---
-  app.get('/api/state-sync/status', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/state-sync/status', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const sinceRaw = typeof req.query.sinceRevision === 'string' ? Number.parseInt(req.query.sinceRevision, 10) : undefined
       const limitRaw = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : undefined
@@ -13625,7 +13625,7 @@ export async function createMcpAioApp(
   })
 
   // --- MCP Fleet Overview (Active Server Connections, Tool Call Success Rates & Avg Latency per Tool) ---
-  app.get('/api/mcp/fleet-overview', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/fleet-overview', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     try {
       const overview = await stores.coordinationHub.getMcpFleetOverviewReport(
         {

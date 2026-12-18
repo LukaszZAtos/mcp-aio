@@ -31,6 +31,26 @@ operator session. L1 is marked closed in
 `console/docs/proof/r202-aggregate-routes.md`. Version stays 0.1.72, 378 tools
 in 52 groups, 88 suites, no new dependency.
 
+### Operator config and state routes require `admin` (R203, L2 round 22)
+
+`GET /api/policies`, `GET /api/mcp-bridge/servers`, `GET /api/automations`,
+`GET /api/browser/sessions`, `GET /api/inference/providers`, `GET /api/mcp/guards`,
+`GET /api/state-sync/status` and `GET /api/mcp/fleet-overview` now run the R198
+`requireAdminScope` middleware after `requireScope('traces:read')` in
+`console/server.ts`. A token with only `traces:read` (also a role-admin token
+without the `admin` scope) gets 403 `AUTH_SCOPE_REQUIRED` with
+`requiredScopes: ['admin']` and an admin hint; an admin token and the operator
+session keep access. The console UI logs in as an operator session (`admin`),
+so its views keep working; `/api/inference/providers` uses the `admin` variant
+(not a field-stripped variant), while `GET /api/inference/providers/:id/models`
+stays on `traces:read` for the R192 model picker. `/api/mcp/fleet-overview/*`
+subroutes and all mutations keep their existing scopes. Test in
+`console/tests/large-results.test.ts` (403 for tokens A/B and a role-admin
+token without `admin`, 200 for the admin token and operator session). L2 is
+marked closed in `console/docs/research/round22-2026-12.md`; proof in
+`console/docs/proof/r203-operator-config-routes.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Research: round 22 gap review after R191–R200 (R201)
 
 Added `console/docs/research/round22-2026-12.md`: a full-product review after
