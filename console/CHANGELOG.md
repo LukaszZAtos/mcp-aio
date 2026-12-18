@@ -5,6 +5,21 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research: round 22 gap review after R191–R200 (R201)
+
+Added `console/docs/research/round22-2026-12.md`: a full-product review after
+R191–R200 (starting point `fc52f26a`; R197/R198/R200 and R199, which landed
+during the review, are included). It records 7 new gaps (0 × P1, 4 × P2, 3 × P3): global analytics
+routes still reading all tokens' traces/runs on `traces:read`; operator config
+routes still on `traces:read` after R198; remaining whole-file reads outside
+R195; append-only journals without lock/limit; unredacted error messages in
+logs; R197 host-matrix duplication without a drift test; and `DojoRunsView`
+importing a server module into the console bundle. It reviews the Codex
+`c63f958c` area (external skills, webhook deliveries, SSE reconnect, dashboard
+retry), live MCP 2026-07-28 and client-matrix status (PR #3664), updated
+product proposals (F1–F5) and open decisions from rounds 17–21. Docs only: no
+code, tests, thresholds or version change; 378 tools in 52 groups, 88 suites.
+
 ### Operator metadata routes require `admin`; `/api/overview` hides operator data (R198, L3 round 21)
 
 `GET /api/mcp/elevations`, `GET /api/mcp/resilience`, `GET /api/mcp/profiles`,
