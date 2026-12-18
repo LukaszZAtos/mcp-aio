@@ -578,9 +578,9 @@ export class ArtifactSpillStore {
     })
   }
 
-  async stats(): Promise<ArtifactStoreStats> {
+  async stats(access?: ArtifactAccess): Promise<ArtifactStoreStats> {
     await this.pruneExpired()
-    const all = await this.loadIndex()
+    const all = await this.pruneUnauthorized(await this.loadIndex(), access)
     let totalBytesStored = 0
     let totalSavedChars = 0
     let totalSavedEstimatedTokens = 0

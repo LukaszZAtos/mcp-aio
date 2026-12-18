@@ -33,14 +33,15 @@ export function registerArtifactTools(
     },
     async (args) => {
       try {
+        const access = { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true }
         const [items, stats, guardStatus] = await Promise.all([
           deps.artifacts.list({
             sessionId: args.sessionId,
             tool: args.tool,
             limit: args.limit,
-            access: { ownerId: context.ownerId ?? null, operator: context.artifactOperator === true },
+            access,
           }),
-          deps.artifacts.stats(),
+          deps.artifacts.stats(access),
           deps.contextGuard.getStatus(),
         ])
         return okJson({

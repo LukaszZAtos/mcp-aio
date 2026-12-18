@@ -152,6 +152,8 @@ async function main(): Promise<void> {
     const adminToken = await mint('r86-admin', 'admin', ['mcp:call', 'mcp:write', 'traces:read', 'admin'])
     const agentAToken = await mint('r86-agent-a', 'agent', ['mcp:call'])
     const agentBToken = await mint('r86-agent-b', 'agent', ['mcp:call'])
+    const apiReaderA = await mint('r182-reader-a', 'agent', ['mcp:call', 'traces:read'])
+    const apiReaderB = await mint('r182-reader-b', 'agent', ['mcp:call', 'traces:read'])
 
     interface RpcReply {
       status: number
@@ -380,6 +382,85 @@ async function main(): Promise<void> {
     // The existing operator endpoint can read the same artifact.
     const apiRead = await fetch(`${base}/api/artifacts/${env.artifactId}`, { headers: { Authorization: `Bearer ${adminToken}` } })
     assert.equal(apiRead.status, 200)
+
+    // 4b. R182: REST /api/artifacts* uses the same per-token view as R173.
+    // Token A and token B each own one artifact; they cannot list, read or grep
+    // each other's; admin sees both; owners see their own responses unchanged.
+    const restArtifact = async (token: string, session: string): Promise<{ id: string; totalBytes: number }> => {
+      const reply = await callTool(token, `profile=full&session=${session}&maxOutputChars=1000`, 'fs_read', { path: 'big.txt' })
+      assert.equal(reply.result.isError, undefined, reply.text)
+      const envelope = envelopeOf(reply)
+      assert.equal(envelope.spilledToArtifact, true)
+      return { id: String(envelope.artifactId), totalBytes: Number(envelope.totalBytes) }
+    }
+    const restA = await restArtifact(apiReaderA, 'r182-rest-a')
+    const restB = await restArtifact(apiReaderB, 'r182-rest-b')
+    assert.notEqual(restA.id, restB.id)
+    const restJson = async (
+      token: string,
+      path: string,
+      init: { method?: string; body?: unknown } = {},
+    ): Promise<{ status: number; body: Record<string, any> }> => {
+      const response = await fetch(`${base}${path}`, {
+        method: init.method ?? 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      })
+      return { status: response.status, body: (await response.json()) as Record<string, any> }
+    }
+    const listA = await restJson(apiReaderA, '/api/artifacts')
+    assert.equal(listA.status, 200)
+    assert.ok((listA.body.artifacts as Array<{ id: string }>).some((a) => a.id === restA.id))
+    assert.equal((listA.body.artifacts as Array<{ id: string }>).some((a) => a.id === restB.id), false)
+    assert.equal(listA.body.stats.totalArtifacts, 1)
+    assert.equal(listA.body.stats.totalBytesStored, restA.totalBytes)
+    const listB = await restJson(apiReaderB, '/api/artifacts')
+    assert.equal(listB.status, 200)
+    assert.ok((listB.body.artifacts as Array<{ id: string }>).some((a) => a.id === restB.id))
+    assert.equal((listB.body.artifacts as Array<{ id: string }>).some((a) => a.id === restA.id), false)
+    assert.equal(listB.body.stats.totalArtifacts, 1)
+    assert.equal(listB.body.stats.totalBytesStored, restB.totalBytes)
+    const foreignGetA = await restJson(apiReaderA, `/api/artifacts/${restB.id}`)
+    assert.equal(foreignGetA.status, 404)
+    assert.equal(foreignGetA.body.artifact, undefined)
+    const foreignGetB = await restJson(apiReaderB, `/api/artifacts/${restA.id}`)
+    assert.equal(foreignGetB.status, 404)
+    assert.equal(foreignGetB.body.artifact, undefined)
+    const foreignGrepA = await restJson(apiReaderA, `/api/artifacts/${restB.id}/grep`, {
+      method: 'POST',
+      body: { pattern: 'LINE_111', regex: false },
+    })
+    assert.equal(foreignGrepA.status, 404)
+    assert.equal(foreignGrepA.body.artifact, undefined)
+    const foreignGrepB = await restJson(apiReaderB, `/api/artifacts/${restA.id}/grep`, {
+      method: 'POST',
+      body: { pattern: 'LINE_111', regex: false },
+    })
+    assert.equal(foreignGrepB.status, 404)
+    assert.equal(foreignGrepB.body.artifact, undefined)
+    const ownGetA = await restJson(apiReaderA, `/api/artifacts/${restA.id}`)
+    assert.equal(ownGetA.status, 200)
+    assert.equal(ownGetA.body.artifact.id, restA.id)
+    assert.ok(String(ownGetA.body.content).includes(NEEDLE))
+    const ownGrepA = await restJson(apiReaderA, `/api/artifacts/${restA.id}/grep`, {
+      method: 'POST',
+      body: { pattern: NEEDLE, regex: false },
+    })
+    assert.equal(ownGrepA.status, 200)
+    assert.equal(ownGrepA.body.artifact.id, restA.id)
+    assert.ok(ownGrepA.body.totalMatches >= 1)
+    const adminRestList = await restJson(adminToken, '/api/artifacts')
+    assert.equal(adminRestList.status, 200)
+    assert.ok((adminRestList.body.artifacts as Array<{ id: string }>).some((a) => a.id === restA.id))
+    assert.ok((adminRestList.body.artifacts as Array<{ id: string }>).some((a) => a.id === restB.id))
+    assert.ok(adminRestList.body.stats.totalArtifacts >= 2)
+    assert.equal((await restJson(adminToken, `/api/artifacts/${restA.id}`)).status, 200)
+    assert.equal((await restJson(adminToken, `/api/artifacts/${restB.id}`)).status, 200)
+    assert.equal((await restJson(adminToken, `/api/artifacts/${restA.id}/grep`, { method: 'POST', body: { pattern: NEEDLE } })).status, 200)
+    assert.equal((await restJson(apiReaderA, `/api/artifacts/${restB.id}`, { method: 'DELETE' })).status, 403)
 
     // 5. A client that declares resources gets the same artifact envelope with
     // clientSupportsResources:true and no old-client fallback.

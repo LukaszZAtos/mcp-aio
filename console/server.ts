@@ -671,6 +671,16 @@ export async function createMcpAioApp(
     return createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 24)
   }
 
+  // R182: the REST artifact routes use the same per-token view as the R173
+  // explorer. Admin/operator sees all; a token sees only its own artifacts.
+  function artifactAccessFor(req: Request): { ownerId: string | null; operator: boolean } {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const operator = caller?.role === 'admin'
+    if (operator) return { ownerId: null, operator: true }
+    const ownerId = caller?.tokenId ?? `tok_${bearerHash(req)}`
+    return { ownerId, operator: false }
+  }
+
   function hasStandingWriteGrant(caller: AuthenticatedCaller): boolean {
     if (hasScope(caller, WRITE_SCOPE)) return true
     return caller.scopes.some((scope) => STANDING_WRITE_SCOPES.has(scope))
@@ -3521,9 +3531,10 @@ export async function createMcpAioApp(
       const tool = typeof req.query.tool === 'string' && req.query.tool.trim() ? req.query.tool.trim() : undefined
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 50
       const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 50
+      const access = artifactAccessFor(req)
       const [artifacts, stats] = await Promise.all([
-        stores.artifacts.list({ sessionId, tool, limit }),
-        stores.artifacts.stats(),
+        stores.artifacts.list({ sessionId, tool, limit, access }),
+        stores.artifacts.stats(access),
       ])
       sendRedactedJson(res, 200, { artifacts, stats })
     } catch (error) {
@@ -3540,6 +3551,7 @@ export async function createMcpAioApp(
         offsetLine: Number.isFinite(offsetLine) ? offsetLine : 1,
         limitLines: Number.isFinite(limitLines) ? limitLines : 120,
         maxChars: Number.isFinite(maxChars) ? maxChars : 16_000,
+        access: artifactAccessFor(req),
       })
       if (!slice) {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono artefaktu.' })
@@ -3565,7 +3577,7 @@ export async function createMcpAioApp(
       return
     }
     try {
-      const result = await stores.artifacts.grep(req.params.id!, parsed.data)
+      const result = await stores.artifacts.grep(req.params.id!, { ...parsed.data, access: artifactAccessFor(req) })
       if (!result) {
         sendRedactedJson(res, 404, { error: 'Nie znaleziono artefaktu.' })
         return

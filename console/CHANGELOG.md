@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Isolate artifacts per token on REST `/api/artifacts*` (R182, L1 round 20)
+
+`GET /api/artifacts`, `GET /api/artifacts/:id` and `POST /api/artifacts/:id/grep`
+now pass the caller identity to the artifact store (`artifactAccessFor(req)`):
+an admin/operator sees all artifacts, a token with `traces:read` sees only its
+own. Another token's list entry is absent and its `:id` or `grep` request
+returns 404 without contents; `DELETE /api/artifacts/:id` still requires
+`admin`. `ArtifactSpillStore.stats(access?)` filters before summing, so the
+REST `stats` (and `artifact_list` and the `agentenv://artifacts` board) count
+only visible artifacts; callers without `access` keep the global operator
+view. Owner and admin response shapes are unchanged. Tests extend
+`console/tests/large-results.test.ts` section 4b (two `traces:read` tokens,
+list, GET and grep isolation, owner/admin reads, agent DELETE 403); docs updated
+in `console/docs/large-results.md`, `console/docs/operator-runbook.md` section 52
+and L1 marked closed in `console/docs/research/round20-2026-12.md`; proof in
+`console/docs/proof/r182-artifacts-isolation.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
+
 ### Research round 20 gap review (R179, L1–L8)
 
 Added `console/docs/research/round20-2026-12.md` with the gap review after

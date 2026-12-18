@@ -781,7 +781,7 @@ export function registerResources(
       async (uri) => {
         const [items, stats, guardStatus] = await Promise.all([
           artifacts.list({ limit: 50, access: access() }),
-          artifacts.stats(),
+          artifacts.stats(access()),
           contextGuard ? contextGuard.getStatus() : Promise.resolve(null),
         ])
         return {

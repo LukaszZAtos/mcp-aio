@@ -3910,3 +3910,21 @@ wszystkie. `resources/read` na `/mcp`, ranking narzędzi i
 `enforcePolicyGates: false` eksploratora bez zmian. Testy w
 `console/tests/large-results.test.ts` i `console/tests/self-improvement.test.ts`
 (sekcja P5/R168). Proof: `console/docs/proof/r173-console-ownership.md`.
+
+## 52. Izolacja artefaktów na REST `/api/artifacts*` (R182, L1 rundy 20)
+
+Endpointy `GET /api/artifacts`, `GET /api/artifacts/:id` i
+`POST /api/artifacts/:id/grep` liczą dostęp jak R173: `artifactAccessFor(req)`
+zwraca `operator: true` dla `role: admin` (widzi wszystkie artefakty) albo
+`ownerId` z `caller.tokenId` (z fallbackiem `tok_<hash>` dla tokenu bez id).
+`list`, `readLines` i `grep` dostają ten sam obiekt `access`, więc token widzi
+tylko własne artefakty, a cudzy identyfikator daje 404 (nie 403 i bez treści).
+`ArtifactSpillStore.stats(access?)` filtruje zbiór przed sumami, więc `stats`
+w `GET /api/artifacts`, w narzędziu `artifact_list` i na planszy
+`agentenv://artifacts` liczy tylko widoczne artefakty; wywołania bez `access`
+(operator/kontekst globalny) działają jak dotąd. `DELETE /api/artifacts/:id`
+nadal wymaga `admin`. Kształt odpowiedzi dla właściciela i admina bez zmian;
+`GET /api/mcp/resources` i `/api/tasks` z R173 bez zmian. Testy w
+`console/tests/large-results.test.ts` (sekcja 4b: tokeny `traces:read` A i B,
+listy, `GET`/`grep` cudzego 404, właściciel 200, admin widzi oba, `DELETE`
+agenta 403). Proof: `console/docs/proof/r182-artifacts-isolation.md`.
