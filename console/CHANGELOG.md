@@ -76,6 +76,29 @@ in `console/docs/state.md` and `console/docs/operator-runbook.md`; proof in
 `console/docs/proof/r161-state-restore-excluded-dirs.md`. Version stays 0.1.72,
 378 tools in 52 groups, no new dependency.
 
+### Resource list change notifications (R164, L3)
+
+`subscriptions/listen` already acknowledged `resourcesListChanged: true`,
+but the server never published `notifications/resources/list_changed` when a
+dynamic resource appeared, was renamed or disappeared. The runtime now has an
+`onResourceListChanged` callback: legacy calls
+`server.sendResourceListChanged()` on the connected session, modern publishes
+`{ kind: 'resources_list_changed' }` on the same per-token
+`InMemoryServerEventBus` as `resource_updated`. The SDK listen router filters
+by `resourcesListChanged`, so a listener without the flag or another token
+gets nothing, and the list `ttlMs` is unchanged. Writes call it only when the
+dynamic list changes (`memory_set` for a new key, `memory_delete`,
+`skill_create`/`skill_delete`, `task_add`/`task_remove`,
+`goal_create`/`goal_delete`, `handover_save`, `prompt_save`/`prompt_delete`,
+`workflow_save`/`workflow_delete`); a content-only update sends only
+`resources/updated`. Tests extend `console/tests/capability-gaps.test.ts`
+(modern listen with and without the flag, same subscriptionId, another token
+isolated, legacy list_changed, content update without list_changed; still 88
+suites). Docs updated in `console/docs/client-compatibility.md` and
+`console/docs/operator-runbook.md` section 50; proof in
+`console/docs/proof/r164-resources-list-changed.md`. Version stays 0.1.72,
+378 tools in 52 groups, no new dependency.
+
 ### URL-mode elicitation aligned with MCP 2026-07-28 (R162, L1)
 
 MCP 2026-07-28 removed the `elicitationId` field from URL-mode

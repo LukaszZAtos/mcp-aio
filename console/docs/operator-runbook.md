@@ -3793,6 +3793,17 @@ zmian `nightly` i strony.
   Stabilne zasoby (`agentenv://setup`, `manual`, `playbooks*`, `profiles`,
   `ui://*`) są odrzucane z `-32602`; subskrybuj zmienne, np.
   `agentenv://tasks`, `agentenv://memory/<key>`, `agentenv://skills/<slug>`.
+- **Zmiany listy zasobów (R164):** udany zapis, który dodaje, zmienia nazwę
+  lub usuwa dynamiczny zasób (`memory_set` nowego klucza, `memory_delete`,
+  `skill_create`/`skill_delete`, `task_add`/`task_remove`,
+  `goal_create`/`goal_delete`, `handover_save`, `prompt_save`/`prompt_delete`,
+  `workflow_save`/`workflow_delete`), wysyła
+  `notifications/resources/list_changed`. Modern: publikacja na tym samym
+  busie per token; dostaje ją tylko strumień `subscriptions/listen` z
+  `resourcesListChanged: true` (z tym samym `subscriptionId`). Legacy:
+  `sendResourceListChanged()` tylko na połączonej sesji. Aktualizacja samej
+  treści daje `resources/updated` bez `list_changed`; inny token nic nie
+  dostaje, a `ttlMs` listy bez zmian.
 - **Sampling:** domyślnie wyłączony. `AGENT_ENV_SAMPLING_ENABLED=1` pozwala
   `ai_complete` na fallback do modelu klienta, gdy brak skonfigurowanego
   providera. Zgoda jest po stronie klienta; żądanie nie zawiera narzędzi

@@ -47,7 +47,7 @@ import {
 } from './lib/tool-surface.js'
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
-import { isSubscribableResourceUri, resourceUrisForToolCall } from './lib/resource-subscriptions.js'
+import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -313,6 +313,8 @@ export interface McpRequestState {
   resourceSubscriptionMode?: 'legacy' | 'modern'
   /** R159: per-request notification sender (modern bus or legacy session). */
   onResourceUpdated?: (uri: string) => void | Promise<void>
+  /** R164: per-request sender for notifications/resources/list_changed. */
+  onResourceListChanged?: () => void | Promise<void>
   /** R159: per-session set of subscribed URIs (legacy). */
   subscribedResourceUris?: Set<string>
   /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
@@ -334,6 +336,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'onApprovalRequired',
   'resourceSubscriptionMode',
   'onResourceUpdated',
+  'onResourceListChanged',
   'subscribedResourceUris',
 ])
 
@@ -1567,6 +1570,8 @@ function installPolicyGuardAndFilter(
     toolReadOnlyRegistry?: Map<string, boolean>
     /** R159: per-session subscribed URIs when no console request state is present. */
     subscribedResourceUris?: Set<string>
+    /** R164: sender for notifications/resources/list_changed on this server. */
+    onResourceListChanged?: () => void | Promise<void>
     /** Canonical definitions of the registered tools, hashed into toolsDigest. */
     toolDefinitionRegistry?: ToolDefinitionForDigest[]
     /**
@@ -2182,6 +2187,23 @@ function installPolicyGuardAndFilter(
               // A notification is best-effort and never fails the tool result.
             }
           }
+          // R164: a new, renamed or removed dynamic resource also changes the
+          // list. Modern clients get it only when their listen filter asks for
+          // resourcesListChanged; legacy sends it on the connected session.
+          if (toolCallChangesResourceList(name, rawArgs, marked)) {
+            try {
+              const onListChanged = requestState?.onResourceListChanged ?? options.onResourceListChanged
+              if (mode === 'modern') {
+                await onListChanged?.()
+              } else if (onListChanged) {
+                await onListChanged()
+              } else {
+                await server.server.sendResourceListChanged()
+              }
+            } catch {
+              // A notification is best-effort and never fails the tool result.
+            }
+          }
         }
         return marked
       }
@@ -2638,6 +2660,8 @@ export function buildMcpServerInstance(
     clientRootsRegistry?: ClientRootsRegistry
     /** R159: called after a successful tool call on the modern era; the bus filters by subscription. */
     onResourceUpdated?: (uri: string) => void | Promise<void>
+    /** R164: called after a successful write that changes the dynamic resource list. */
+    onResourceListChanged?: () => void | Promise<void>
     /** R159: legacy uses resources/subscribe per session; modern uses subscriptions/listen on the shared bus. */
     resourceSubscriptionMode?: 'legacy' | 'modern'
     /** R159: local subscription set for direct/stdio servers without a console request state. */
@@ -2885,6 +2909,7 @@ export function buildMcpServerInstance(
       registrationSink,
       catalogPrepopulated: Boolean(options?.lazyArtifactBuild),
       subscribedResourceUris: localSubscribedResourceUris,
+      onResourceListChanged: options?.onResourceListChanged,
       tokenBudget,
       traceProfile,
     })

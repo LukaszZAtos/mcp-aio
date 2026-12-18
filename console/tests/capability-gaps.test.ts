@@ -486,7 +486,8 @@ async function main(): Promise<void> {
     }
 
     await runR159Tests()
-    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol')
+    await runR164Tests()
+    console.log('PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol, R164 resources list_changed')
   } finally {
     await server.close()
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
@@ -641,6 +642,25 @@ async function runR159Tests(): Promise<void> {
       await other.close()
     }
 
+    // R164: a new resource sends resources/list_changed on the legacy session
+    // (sendResourceListChanged), while a content update does not.
+    const legacyList = await openPair('list-changed', cfg, { resources: { subscribe: true } })
+    try {
+      let legacyListChanges = 0
+      legacyList.client.setNotificationHandler('notifications/resources/list_changed', () => {
+        legacyListChanges += 1
+      })
+      const legacyNote = await callClient(legacyList.client, 'memory_set', { key: 'r164-legacy-note', value: 'new note' })
+      assert.equal(legacyNote.isError, false, legacyNote.text)
+      await waitFor(() => legacyListChanges >= 1)
+      const legacyUpdate = await callClient(legacyList.client, 'memory_set', { key: 'r164-legacy-note', value: 'updated' })
+      assert.equal(legacyUpdate.isError, false, legacyUpdate.text)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      assert.equal(legacyListChanges, 1, 'updated content must not send list_changed again')
+    } finally {
+      await legacyList.close()
+    }
+
     // Sampling: opt-in fallback, redacted prompt, no tools, one request, no loop.
     const secret = 'sk-1234567890abcdefghijklmnop'
     const sampled = await callClient(pair.client, 'ai_complete', { prompt: `Explain this key ${secret} please` })
@@ -682,6 +702,130 @@ async function runR159Tests(): Promise<void> {
     }
   } finally {
     await pair.close()
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+/** R164: modern subscriptions/listen honors resourcesListChanged per token and filter. */
+async function runR164Tests(): Promise<void> {
+  const root = join('/tmp', `r164-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const httpServer = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => httpServer.once('listening', () => done()))
+  const address = httpServer.address()
+  if (!address || typeof address !== 'object') throw new Error('R164 app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  const clients: Array<{ client: any; transport: any }> = []
+  const openModern = async (name: string, token: string) => {
+    const transport = new StreamableHTTPClientTransport(
+      new URL(`${base}/mcp?profile=full&session=${encodeURIComponent(name)}`),
+      { requestInit: { headers: { Authorization: `Bearer ${token}` } } },
+    )
+    const client = new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+    await client.connect(transport)
+    const entry = { client, transport }
+    clients.push(entry)
+    return entry
+  }
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'r164-capability-gaps-password' }),
+    })
+    assert.equal(claim.status, 201, 'R164 auth claim must succeed')
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const mintRes = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({ label: 'r164-resources-list-changed', role: 'admin' }),
+    })
+    assert.equal(mintRes.status, 201, 'R164 token must be minted')
+    const { token } = (await mintRes.json()) as { token: string }
+
+    const listener = await openModern('r164-listen', token)
+    const listChanged: Array<Record<string, any>> = []
+    const updated: Array<Record<string, any>> = []
+    listener.client.setNotificationHandler('notifications/resources/list_changed', (notification: any) => {
+      listChanged.push(notification as Record<string, any>)
+    })
+    listener.client.setNotificationHandler('notifications/resources/updated', (notification: any) => {
+      updated.push(notification as Record<string, any>)
+    })
+    const subscription = await listener.client.listen({
+      resourcesListChanged: true,
+      resourceSubscriptions: ['agentenv://memory/r164-note'],
+    })
+    assert.equal(subscription.honoredFilter.resourcesListChanged, true, 'ack must honor resourcesListChanged')
+    assert.deepEqual(subscription.honoredFilter.resourceSubscriptions, ['agentenv://memory/r164-note'])
+
+    const writer = await openModern('r164-writer', token)
+    const firstWrite = await callClient(writer.client, 'memory_set', { key: 'r164-note', value: 'first' })
+    assert.equal(firstWrite.isError, false, firstWrite.text)
+    await waitFor(() => listChanged.length >= 1 && updated.length >= 1)
+    const subscriptionIdKey = 'io.modelcontextprotocol/subscriptionId'
+    const listSubId = listChanged[0]?.params?._meta?.[subscriptionIdKey]
+    const updatedSubId = updated[0]?.params?._meta?.[subscriptionIdKey]
+    assert.ok(listSubId !== undefined, 'list_changed must carry subscriptionId')
+    assert.equal(updatedSubId, listSubId, 'updated and list_changed share the listen subscriptionId')
+    assert.equal(listChanged[0]?.method, 'notifications/resources/list_changed')
+    assert.equal(JSON.stringify(listChanged[0]).includes('first'), false, 'list_changed must not carry resource content')
+
+    // Updating the same key sends resources/updated again but not list_changed.
+    const secondWrite = await callClient(writer.client, 'memory_set', { key: 'r164-note', value: 'second' })
+    assert.equal(secondWrite.isError, false, secondWrite.text)
+    await waitFor(() => updated.length >= 2)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(listChanged.length, 1, 'content update must not send list_changed again')
+
+    // A listener without resourcesListChanged gets nothing, even for the same token.
+    const noFlag = await openModern('r164-no-flag', token)
+    const noFlagList: unknown[] = []
+    noFlag.client.setNotificationHandler('notifications/resources/list_changed', (notification: any) => {
+      noFlagList.push(notification)
+    })
+    const noFlagSub = await noFlag.client.listen({ resourceSubscriptions: ['agentenv://memory/r164-other'] })
+    assert.equal(noFlagSub.honoredFilter.resourcesListChanged, undefined)
+    const otherWrite = await callClient(writer.client, 'memory_set', { key: 'r164-other', value: 'other' })
+    assert.equal(otherWrite.isError, false, otherWrite.text)
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert.equal(noFlagList.length, 0, 'listen without resourcesListChanged must get no list_changed')
+    await noFlagSub.close()
+
+    // Another token never receives this token's list_changed.
+    const claimB = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({ label: 'r164-other-token', role: 'admin' }),
+    })
+    assert.equal(claimB.status, 201)
+    const { token: tokenB } = (await claimB.json()) as { token: string }
+    const otherToken = await openModern('r164-other-token', tokenB)
+    const otherTokenList: unknown[] = []
+    otherToken.client.setNotificationHandler('notifications/resources/list_changed', (notification: any) => {
+      otherTokenList.push(notification)
+    })
+    const otherTokenSub = await otherToken.client.listen({ resourcesListChanged: true })
+    assert.equal(otherTokenSub.honoredFilter.resourcesListChanged, true)
+    const thirdWrite = await callClient(writer.client, 'memory_set', { key: 'r164-second-new', value: 'new key' })
+    assert.equal(thirdWrite.isError, false, thirdWrite.text)
+    await waitFor(() => listChanged.length >= 2)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(otherTokenList.length, 0, 'list_changed must not leak to another token')
+    await otherTokenSub.close()
+    await subscription.close()
+  } finally {
+    for (const entry of clients) {
+      await entry.client.close().catch(() => undefined)
+    }
+    await stopBackground().catch(() => undefined)
+    httpServer.closeAllConnections?.()
+    await new Promise<void>((done) => httpServer.close(() => done()))
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
 }

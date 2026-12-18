@@ -128,3 +128,44 @@ export function resourceUrisForToolCall(
 
   return uris
 }
+
+/**
+ * R164: whether a successful write changed the list of dynamic resources
+ * (a new resource appeared, was renamed or disappeared), not only its body.
+ * One write may send both resources/updated and resources/list_changed.
+ */
+export function toolCallChangesResourceList(
+  tool: string,
+  args: Record<string, unknown>,
+  result?: unknown,
+): boolean {
+  const parsed = resultObject(result)
+  const createdTimestampDiffers = (record: Record<string, unknown> | undefined): boolean =>
+    typeof record?.createdAt === 'string' &&
+    typeof record?.updatedAt === 'string' &&
+    record.createdAt !== record.updatedAt
+
+  if (tool === 'memory_set') {
+    const record = parsed.record as Record<string, unknown> | undefined
+    return !createdTimestampDiffers(record)
+  }
+  if (tool === 'memory_delete') return true
+  if (tool === 'skill_create') {
+    const skill = parsed.skill as Record<string, unknown> | undefined
+    return skill?.created === true
+  }
+  if (tool === 'skill_delete') return parsed.deleted === true
+  if (tool === 'task_add') return true
+  if (tool === 'task_remove') return parsed.removed === true
+  if (tool === 'goal_create') return true
+  if (tool === 'goal_delete') return parsed.removed === true
+  if (tool === 'handover_save') return true
+  if (tool === 'prompt_save') {
+    if (!stringField(args.slug)) return false
+    return !createdTimestampDiffers(parsed)
+  }
+  if (tool === 'prompt_delete') return parsed.deleted === true
+  if (tool === 'workflow_save') return !createdTimestampDiffers(parsed)
+  if (tool === 'workflow_delete') return parsed.deleted === true
+  return false
+}

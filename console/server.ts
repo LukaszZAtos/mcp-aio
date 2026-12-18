@@ -263,6 +263,8 @@ interface LegacyMcpSession {
   subscribedResourceUris: Set<string>
   /** R159: send notifications/resources/updated to this session only. */
   sendResourceUpdated: (uri: string) => Promise<void>
+  /** R164: send notifications/resources/list_changed to this session only. */
+  sendResourceListChanged: () => Promise<void>
   ensureTools?: () => number
   eventView: ReturnType<LegacyEventBuffer['view']>
   createdAt: number
@@ -2048,6 +2050,14 @@ export async function createMcpAioApp(
           }
           return undefined
         },
+        onResourceListChanged: () => {
+          if (requestIsModern) {
+            modernBusFor(ownerKey).publish({ kind: 'resources_list_changed' })
+            return
+          }
+          if (presentedLegacySession) return presentedLegacySession.sendResourceListChanged()
+          return undefined
+        },
         subscribedResourceUris: presentedLegacySession?.subscribedResourceUris,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
@@ -2091,6 +2101,9 @@ export async function createMcpAioApp(
           resourceSubscriptionMode: requestIsModern ? 'modern' : 'legacy',
           onResourceUpdated: (uri) => {
             modernBusFor(ownerKey).publish({ kind: 'resource_updated', uri })
+          },
+          onResourceListChanged: () => {
+            modernBusFor(ownerKey).publish({ kind: 'resources_list_changed' })
           },
           cacheRegistrations: true,
           deferLazyTools: creatingLegacySession,
@@ -2297,6 +2310,10 @@ export async function createMcpAioApp(
           sendResourceUpdated: async (uri: string) => {
             const raw = (server as unknown as { server?: { sendResourceUpdated?: (params: { uri: string }) => Promise<void> } }).server
             if (raw?.sendResourceUpdated) await raw.sendResourceUpdated({ uri })
+          },
+          sendResourceListChanged: async () => {
+            const raw = (server as unknown as { server?: { sendResourceListChanged?: () => Promise<void> } }).server
+            if (raw?.sendResourceListChanged) await raw.sendResourceListChanged()
           },
           ...(ensureLegacyTools ? { ensureTools: ensureLegacyTools } : {}),
           eventView,

@@ -90,7 +90,18 @@ without changing `tools/list` (378 tools in 52 groups) or adding a dependency.
   `-32602`; subscribe to changing resources such as `agentenv://tasks`,
   `agentenv://memory/<key>`, `agentenv://skills/<slug>`, goals, handovers,
   prompts, workflows, RAG collections, orchestrator projects, governance
-  policies, resume and artifacts.
+  policies, resume and artifacts. Since R164 a successful write that adds,
+  renames or removes a dynamic resource (`memory_set` for a new key,
+  `memory_delete`, `skill_create`/`skill_delete`, `task_add`/`task_remove`,
+  `goal_create`/`goal_delete`, `handover_save`, `prompt_save`/`prompt_delete`,
+  `workflow_save`/`workflow_delete`) also sends
+  `notifications/resources/list_changed`: on 2026-07-28 it is published on the
+  same per-token bus and delivered only to a `subscriptions/listen` stream
+  whose filter asks for `resourcesListChanged: true` (with the same
+  `subscriptionId`), and on the legacy era the connected session receives it
+  through `sendResourceListChanged()`. A content-only update sends
+  `resources/updated` without `list_changed`; another token receives nothing,
+  and the list `ttlMs` is unchanged.
 - **Sampling (`sampling/createMessage`)** - off by default; set
   `AGENT_ENV_SAMPLING_ENABLED=1` to allow `ai_complete` to fall back to the
   client model when no AI provider is configured. The client shows its own
