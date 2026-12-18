@@ -15,7 +15,7 @@ import {
   SchemaTooNewError,
   STORE_SCHEMA_VERSION,
 } from '../agent-env-mcp-server/src/store/schema.js'
-import { exportState, importState, verifyState } from '../agent-env-mcp-server/src/store/state-archive.js'
+import { exportState, importState, restoreState, verifyState } from '../agent-env-mcp-server/src/store/state-archive.js'
 
 const root = await mkdtemp(join(tmpdir(), 'aenv-state-test-'))
 const sha = (value: string): string => createHash('sha256').update(value).digest('hex')
@@ -703,6 +703,199 @@ let sourceHome = ''
     [],
     'a failed import leaves no backup or staging directory',
   )
+}
+
+// 12. R161: excludedDirs names exactly the directories export skips (events/
+// is state and stays in), and state restore brings back a state-backup-* folder,
+// an upgrade backup or an export archive with the same state lock, hidden
+// staging, backup and rollback; R155 quarantine files stay in the home.
+{
+  const lockArchiveModule = await import('../agent-env-mcp-server/src/store/state-archive.js')
+  const { EXPORT_EXCLUDED_DIRS } = lockArchiveModule
+  const exHome = join(root, 'excluded-home')
+  await put(exHome, 'tokens.json', currentTokens())
+  const exEvents = JSON.stringify({
+    schemaVersion: STORE_SCHEMA_VERSION,
+    version: 1,
+    nextSeq: 2,
+    events: [{ seq: 1, type: 'task.updated' }],
+  })
+  await put(exHome, 'events/events.json', exEvents)
+  for (const dir of ['artifacts', 'snapshots', 'apps', 'sandbox', 'databases', 'browser', 'sources-cache', 'test-runs']) {
+    await put(exHome, `${dir}/skip.txt`, 'not state')
+  }
+  await put(exHome, 'state-backup-2026-01-01T00-00-00-000Z/old.txt', 'older backup')
+  await put(exHome, '.import-2026-01-01/staging.txt', 'staging')
+  await put(exHome, '.locks/leftover.lock', '{}')
+  await put(exHome, '.quarantine/events/q.json', '{}')
+  await put(exHome, 'tokens.json.corrupt-2026-01-01T00-00-00-000Z', '{"tokens":[')
+  const exArchive = join(root, 'state-excluded.json')
+  const exportedEx = await exportState(exHome, exArchive)
+  for (const dir of ['artifacts', 'snapshots', 'apps', 'sandbox', 'databases', 'browser', 'sources-cache', 'test-runs', '.locks', '.quarantine', 'state-backup-*', '.import-*']) {
+    assert.ok(exportedEx.excludedDirs.includes(dir), `excludedDirs names ${dir}`)
+  }
+  assert.ok(!exportedEx.excludedDirs.includes('events'), 'events/ is state, not excluded')
+  assert.deepEqual(exportedEx.excludedDirs, [...EXPORT_EXCLUDED_DIRS])
+  assert.ok(exportedEx.fileList.includes('events/events.json'))
+  assert.ok(
+    !exportedEx.fileList.some(
+      (rel) =>
+        rel.startsWith('artifacts/') ||
+        rel.startsWith('snapshots/') ||
+        rel.startsWith('state-backup-') ||
+        rel.startsWith('.import-') ||
+        rel.startsWith('.quarantine/') ||
+        rel.startsWith('.locks/'),
+    ),
+  )
+  assert.ok(!exportedEx.fileList.some((rel) => rel.includes('.corrupt-')))
+  const parsedEx = JSON.parse(await readFile(exArchive, 'utf8')) as { excludedDirs: string[] }
+  assert.deepEqual(parsedEx.excludedDirs, exportedEx.excludedDirs)
+  const verifiedEx = await verifyState(exArchive)
+  assert.deepEqual(verifiedEx.excludedDirs, exportedEx.excludedDirs)
+  const importedEx = await importState(exArchive, join(root, 'excluded-target'))
+  assert.deepEqual(importedEx.excludedDirs, exportedEx.excludedDirs)
+
+  // Target home with original state and R155 quarantine, then import another state.
+  const restoreHome = join(root, 'restore-home')
+  const originalTokens = currentTokens({ label: 'original' })
+  const originalEvents = JSON.stringify({
+    schemaVersion: STORE_SCHEMA_VERSION,
+    version: 1,
+    nextSeq: 3,
+    events: [{ seq: 2, type: 'original' }],
+  })
+  await put(restoreHome, 'tokens.json', originalTokens)
+  await put(restoreHome, 'events/events.json', originalEvents)
+  await put(restoreHome, 'original.txt', 'keep original')
+  await put(restoreHome, 'artifacts/current.txt', 'artifact stays')
+  const quarantineCopy = 'tokens.json.corrupt-2026-12-18T00-00-00-000Z'
+  await put(restoreHome, quarantineCopy, '{"tokens":[')
+  await put(restoreHome, '.quarantine/events/q.json', '{"q":true}')
+  const incomingHome = join(root, 'restore-incoming')
+  const incomingTokens = currentTokens({ label: 'incoming' })
+  await put(incomingHome, 'tokens.json', incomingTokens)
+  await put(
+    incomingHome,
+    'events/events.json',
+    JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION, version: 1, nextSeq: 2, events: [{ seq: 1, type: 'incoming' }] }),
+  )
+  await put(incomingHome, 'incoming.txt', 'from archive')
+  const incomingArchive = join(root, 'state-incoming.json')
+  await exportState(incomingHome, incomingArchive)
+  const firstImport = await importState(incomingArchive, restoreHome, { force: true })
+  assert.ok(firstImport.backup && firstImport.backup.includes('state-backup-'))
+  const backupDir = firstImport.backup
+  assert.equal(await readFile(join(restoreHome, 'tokens.json'), 'utf8'), incomingTokens)
+  assert.equal(await readFile(join(restoreHome, quarantineCopy), 'utf8'), '{"tokens":[')
+  assert.equal(await readFile(join(restoreHome, '.quarantine/events/q.json'), 'utf8'), '{"q":true}')
+  const backupsBefore = (await readdir(restoreHome)).filter((name) => name.startsWith('state-backup-')).length
+  await put(restoreHome, 'tokens.json', currentTokens({ label: 'mutated' }))
+  await put(restoreHome, 'extra.txt', 'remove me')
+  const beforeDryTokens = await readFile(join(restoreHome, 'tokens.json'), 'utf8')
+
+  const dry = await restoreState(backupDir, restoreHome, { dryRun: true })
+  assert.equal(dry.dryRun, true)
+  assert.equal(dry.sourceKind, 'backup')
+  assert.equal(dry.restored, 0)
+  assert.equal(dry.backup, null)
+  assert.ok(dry.files.includes('tokens.json'))
+  assert.ok(dry.files.includes('original.txt'))
+  assert.ok(dry.files.includes('events/events.json'))
+  assert.ok(dry.removed.includes('extra.txt'))
+  assert.equal(await readFile(join(restoreHome, 'tokens.json'), 'utf8'), beforeDryTokens, 'dry run writes nothing')
+  assert.equal(await readFile(join(restoreHome, 'extra.txt'), 'utf8'), 'remove me')
+  assert.equal((await readdir(restoreHome)).filter((name) => name.startsWith('state-backup-')).length, backupsBefore)
+  assert.equal((await readdir(restoreHome)).some((name) => name.startsWith('.import-')), false)
+
+  const restored = await restoreState(backupDir, restoreHome)
+  assert.equal(restored.ok, true)
+  assert.equal(restored.sourceKind, 'backup')
+  assert.ok(restored.backup && restored.backup !== backupDir)
+  assert.ok(restored.files.includes('tokens.json'))
+  assert.ok(restored.removed.includes('extra.txt'))
+  assert.equal(await readFile(join(restoreHome, 'tokens.json'), 'utf8'), originalTokens)
+  assert.equal(await readFile(join(restoreHome, 'events/events.json'), 'utf8'), originalEvents)
+  assert.equal(await readFile(join(restoreHome, 'original.txt'), 'utf8'), 'keep original')
+  await assert.rejects(() => readFile(join(restoreHome, 'extra.txt'), 'utf8'), /ENOENT/)
+  await assert.rejects(() => readFile(join(restoreHome, 'incoming.txt'), 'utf8'), /ENOENT/)
+  assert.equal(await readFile(join(restoreHome, quarantineCopy), 'utf8'), '{"tokens":[')
+  assert.equal(await readFile(join(restoreHome, '.quarantine/events/q.json'), 'utf8'), '{"q":true}')
+  assert.equal(await readFile(join(restoreHome, 'artifacts/current.txt'), 'utf8'), 'artifact stays')
+  assert.equal((await readdir(restoreHome)).some((name) => name.startsWith('.import-')), false)
+  assert.equal((await readdir(restoreHome)).filter((name) => name.startsWith('state-backup-')).length, backupsBefore + 1)
+
+  // Restore directly from an export archive file.
+  const fromArchive = await restoreState(incomingArchive, restoreHome)
+  assert.equal(fromArchive.sourceKind, 'archive')
+  assert.equal(fromArchive.checksum, (JSON.parse(await readFile(incomingArchive, 'utf8')) as { checksum: { value: string } }).checksum.value)
+  assert.equal(await readFile(join(restoreHome, 'tokens.json'), 'utf8'), incomingTokens)
+  assert.equal(await readFile(join(restoreHome, 'incoming.txt'), 'utf8'), 'from archive')
+  assert.equal(await readFile(join(restoreHome, quarantineCopy), 'utf8'), '{"tokens":[')
+
+  // Restore from an upgrade-style backup folder whose state.json is an archive.
+  const upgradeBackup = join(root, 'upgrade-backup-2026-12-18')
+  await mkdir(upgradeBackup, { recursive: true })
+  const upgradeSource = join(root, 'upgrade-source')
+  await put(upgradeSource, 'tokens.json', currentTokens({ label: 'upgrade-backup' }))
+  await put(upgradeSource, 'events/events.json', originalEvents)
+  await exportState(upgradeSource, join(upgradeBackup, 'state.json'))
+  await put(upgradeBackup, 'artifacts/from-backup.txt', 'not restored')
+  const fromUpgradeBackup = await restoreState(upgradeBackup, restoreHome)
+  assert.equal(fromUpgradeBackup.sourceKind, 'backup')
+  assert.ok(fromUpgradeBackup.checksum)
+  assert.match(await readFile(join(restoreHome, 'tokens.json'), 'utf8'), /upgrade-backup/)
+  assert.equal(await readFile(join(restoreHome, 'events/events.json'), 'utf8'), originalEvents)
+  assert.equal(await readFile(join(restoreHome, 'artifacts/current.txt'), 'utf8'), 'artifact stays')
+  await assert.rejects(() => readFile(join(restoreHome, 'artifacts/from-backup.txt'), 'utf8'), /ENOENT/)
+
+  // Clear errors for bad sources and a failed swap; nothing in the home changes.
+  const snapshotBefore = async (): Promise<Record<string, string>> => {
+    const names = (await readdir(restoreHome)).filter((name) => name !== '.locks' && !name.startsWith('state-backup-')).sort()
+    const map: Record<string, string> = {}
+    for (const name of names) {
+      const full = join(restoreHome, name)
+      const info = await stat(full)
+      map[name] = info.isFile() ? await readFile(full, 'utf8') : '(dir)'
+    }
+    return map
+  }
+  const stateBefore = await snapshotBefore()
+  await assert.rejects(() => restoreState(join(root, 'missing-backup'), restoreHome), /does not exist/)
+  const invalidDir = join(root, 'invalid-backup-dir')
+  await put(invalidDir, 'tokens.json', '{"tokens":[')
+  await assert.rejects(() => restoreState(invalidDir, restoreHome), /not valid JSON/)
+  const badStateJsonDir = join(root, 'bad-state-json-dir')
+  await put(
+    badStateJsonDir,
+    'state.json',
+    JSON.stringify({
+      format: 'agent-env-state',
+      version: 1,
+      schemaVersion: 1,
+      checksum: { algorithm: 'sha256', value: '0'.repeat(64) },
+      payload: { files: {} },
+    }),
+  )
+  await assert.rejects(() => restoreState(badStateJsonDir, restoreHome), /not a valid state archive/)
+  const newerBackupDir = join(root, 'newer-backup-dir')
+  await put(newerBackupDir, 'events/events.json', JSON.stringify({ schemaVersion: STORE_SCHEMA_VERSION + 1, version: 1, events: [] }))
+  await assert.rejects(() => restoreState(newerBackupDir, restoreHome), /newer than this release supports/)
+  const emptyBackupDir = join(root, 'empty-backup-dir')
+  await put(emptyBackupDir, 'artifacts/only.txt', 'skip')
+  await assert.rejects(() => restoreState(emptyBackupDir, restoreHome), /no state files/)
+  await assert.rejects(
+    () =>
+      restoreState(incomingArchive, restoreHome, {
+        onBeforeSwap: () => {
+          throw new Error('simulated restore failure')
+        },
+      }),
+    /simulated restore failure/,
+  )
+  assert.deepEqual(await snapshotBefore(), stateBefore, 'bad or failed restore leaves the home unchanged')
+  assert.equal((await readdir(restoreHome)).some((name) => name.startsWith('.import-')), false)
+  assert.equal(await readFile(join(restoreHome, quarantineCopy), 'utf8'), '{"tokens":[')
 }
 
 await rm(root, { recursive: true, force: true })

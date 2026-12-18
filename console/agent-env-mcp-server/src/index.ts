@@ -269,6 +269,7 @@ async function main(): Promise<void> {
         `  npx tsx agent-env-mcp-server/src/index.ts state export <file> [--with-secrets]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state import <file> [--force]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts state verify <file>\n` +
+        `  npx tsx agent-env-mcp-server/src/index.ts state restore <backupDir|archiveFile> [--dry-run]\n` +
         `  npx tsx agent-env-mcp-server/src/index.ts events deliveries [--subscriptionId <id>] [--outcome <outcome|delivered|failed>] [--limit <n>] [--cursor <cursor>]\n`,
     )
     return

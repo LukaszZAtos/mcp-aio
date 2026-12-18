@@ -1418,8 +1418,21 @@ bez treści pliku, tokenów ani sekretów.
 - `env_overview` pokazuje wpisy w istniejącym podsumowaniu `corrupt`, a
   `state export` pomija `.quarantine/` i wszystkie kopie `*.corrupt-*`.
 - Naprawa: popraw JSON w kopii, przenieś ją z powrotem na oryginalną ścieżkę
-  (albo `state import --force` z archiwum), potem zrestartuj konsolę. Szczegóły
-  i lista magazynów: `console/docs/state.md`.
+  (albo `state import --force` z archiwum, albo `state restore <backupDir|archiveFile>`
+  z kopii `state-backup-*` lub archiwum eksportu), potem zrestartuj konsolę.
+  Szczegóły i lista magazynów: `console/docs/state.md`.
+- `state restore` (R161) działa pod tą samą blokadą `state` i przez ukryty
+  staging: najpierw weryfikuje źródło (sumy i schematy archiwum albo JSON-e
+  katalogu kopii), zapisuje `state-backup-<czas>/` z bieżącego stanu, podmienia
+  pliki przez `rename` z rollbackiem. Kwarantanna R155 (`.quarantine/`,
+  `*.corrupt-*`) zostaje w home i nie jest podmieniana ani usuwana; katalogi z
+  `excludedDirs` (`artifacts`, `snapshots`, `sandbox`, `databases`, `apps`,
+  `browser`, `sources-cache`, `test-runs`, `.locks`, `.quarantine`, backupy i
+  staging) nie są brane z kopii ani usuwane; `events/` jest przywracany jak
+  każdy plik stanu. `--dry-run` pokazuje listę plików do przywrócenia i
+  usunięcia bez zapisu; po sukcesie CLI pisze na stderr `State restored from`.
+  Błąd źródła (brak ścieżki, zły JSON, nowszy schemat, pusty katalog kopii) nic
+  nie zmienia i kończy się kodem 1.
 - Zapis plików jest atomowy (`writeFileAtomic`); kwarantanna nie zmienia
   formatu plików ani wersji schematu.
 

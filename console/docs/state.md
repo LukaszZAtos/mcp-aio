@@ -111,13 +111,15 @@ scripts: `{ ok, exitCode, next, version, durationMs, lines, checks, state }`.
 `state` has `{ schemaVersion, files: [{ file, kind, schemaVersion, from, to, action, reason }], migration: { pending, adopted, migrated, unchanged, skipped, refused, last } }`.
 Exit code is `0` when `ok` is `true`, otherwise `1`.
 
-## Export, verify and import
+## Export, verify, import and restore
 
 ```sh
 npx agent-env-mcp-server state export state.json
 npx agent-env-mcp-server state verify state.json
 npx agent-env-mcp-server state import state.json
 npx agent-env-mcp-server state import state.json --force
+npx agent-env-mcp-server state restore ~/agent-env/state-backup-2026-12-16T10-05-00-000Z
+npx agent-env-mcp-server state restore state.json --dry-run
 ```
 
 The archive is one JSON file:
@@ -130,6 +132,7 @@ The archive is one JSON file:
   "exportedAt": "2026-12-16T10:00:00.000Z",
   "withSecrets": false,
   "excluded": ["secrets.json", "secrets.json.key"],
+  "excludedDirs": [".git", ".import-*", ".locks", ".quarantine", "apps", "artifacts", "browser", "databases", "node_modules", "sandbox", "snapshots", "sources-cache", "state-backup-*", "test-runs"],
   "checksum": { "algorithm": "sha256", "value": "<sha256 of canonical payload>" },
   "tokens": [{ "id": "tok_1", "label": "agent", "prefix": "aenv_12345678", "sha256": "<token hash>" }],
   "payload": { "files": { "tokens.json": { "content": "...", "sha256": "<file sha256>" } } }
@@ -141,6 +144,14 @@ The archive is one JSON file:
   records keep only prefixes and hashes, and raw token strings in any file are
   replaced with `sha256:<hash>`. `secrets.json` and `secrets.json.key` are
   excluded by default.
+- **`excludedDirs` (R161):** every export result, `state verify` and archive
+  JSON name the directories that are not in the archive: `.git`, `.import-*`,
+  `.locks`, `.quarantine`, `apps`, `artifacts`, `browser`, `databases`,
+  `node_modules`, `sandbox`, `snapshots`, `sources-cache`, `state-backup-*`
+  and `test-runs`. The list comes from the same `EXPORT_EXCLUDED_DIRS` constant
+  that `state export` uses to walk the home, so it matches the files actually
+  left out. `events/` is state and is not excluded: export, import, verify,
+  migration and restore all include it.
 - `state export <file> --with-secrets` includes the encrypted secrets store and
   its key file. The command prints a warning to stderr and records a
   `WARNING: --with-secrets ...` field in the archive; keep that archive private.
@@ -164,6 +175,24 @@ The archive is one JSON file:
   untouched. After the backup, each file moves into place with an atomic
   rename. If a rename fails, moved files are removed and the backup is copied
   back. The staging directory is always removed before the command returns.
+- **`state restore <backupDir|archiveFile>` (R161):** restores state from a
+  `state-backup-<time>/` directory inside the home (the raw copy written by
+  `state import --force`, or the `upgrade` backup whose `state.json` is a
+  checksummed archive) or directly from an export archive file. It uses the same
+  `state` lock, hidden `.import-<time>/` staging, migration of the staged copy,
+  backup `state-backup-<time>/` of the current home and atomic rename swap as
+  `state import`; a failed rename rolls back from the backup. Every source is
+  verified first (checksum and schema for an archive, JSON and schema for a
+  backup directory); a missing path, a file that is not an archive, an empty
+  backup folder, invalid JSON or a newer schema fails with a clear error and
+  changes nothing. `events/` is restored with the other state files; excluded
+  directories are not read from a backup directory and stay as they are in the
+  home. R155 quarantine is kept: `.quarantine/` and `*.corrupt-*` files stay in
+  the home and are never replaced or removed. Existing secrets files stay when
+  the source has none. `--dry-run` validates the source and prints the files
+  that would be restored and removed, without writing anything. On success the
+  CLI writes one confirmation line to stderr (`State restored from ...`) next to
+  the JSON result.
 
 ### Backup example
 
@@ -176,8 +205,10 @@ npx agent-env-mcp-server state verify ~/agent-env-before-upgrade.json
 npx agent-env-mcp-server state import ~/agent-env-before-upgrade.json --force
 # -> state-backup-2026-12-16T10-05-00-000Z/ in AGENT_ENV_HOME
 
-# 3. Restore from that backup if needed: move the backup contents back.
-#    (Import the exported archive again, or copy files from the backup folder.)
+# 3. Restore from that backup, an upgrade backup or an archive if needed.
+npx agent-env-mcp-server state restore ~/agent-env/state-backup-2026-12-16T10-05-00-000Z --dry-run
+npx agent-env-mcp-server state restore ~/agent-env/state-backup-2026-12-16T10-05-00-000Z
+# -> a fresh state-backup-<time>/ is made first; quarantine copies stay in place
 ```
 
 ## Upgrade and the state archive
@@ -205,4 +236,8 @@ package, both offline:
 - `import` without `--force` on a non-empty home refused, nothing changed;
 - full `export` -> `import` into an empty home preserves tokens (hash and
   prefix), skills and tasks, and `--force` writes a `state-backup-*` folder;
-- startup migration visible in `doctor` and in `doctor --json`.
+- startup migration visible in `doctor` and in `doctor --json`;
+- R161: `excludedDirs` matches the directories left out of export and includes
+  no `events/`; `state restore` from a `state-backup-*` folder, from an export
+  archive and from an upgrade backup (`state.json`), `--dry-run`, rollback on a
+  failed swap, clear errors for bad sources, and R155 quarantine kept in place.

@@ -86,6 +86,7 @@ Usage:
   agent-env-mcp state export <file> [--with-secrets]   one archive with checksum and versions
   agent-env-mcp state import <file> [--force]          restore an archive (backup on overwrite)
   agent-env-mcp state verify <file>                    check checksum and schema versions
+  agent-env-mcp state restore <backupDir|file> [--dry-run]  restore from a state-backup-* folder or archive (backup first)
   agent-env-mcp upgrade [--check|--dry-run]           back up state, install the latest version, run doctor
                                     and roll back on failure
   agent-env-mcp support [--out <file>] [--yes]        local support tar.gz for a problem report

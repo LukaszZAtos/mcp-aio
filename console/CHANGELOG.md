@@ -5,6 +5,37 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### State restore and excludedDirs (R161, L4 completion)
+
+`state restore <backupDir|archiveFile>` completes the backup/restore gap from
+research round 16. It restores state from a `state-backup-<time>/` directory
+(raw copy written by `state import --force`, or the `upgrade` backup whose
+`state.json` is a checksummed archive) or from an export archive file. It uses
+the same `state` file lock, hidden `.import-<time>/` staging, migration of the
+staged copy, `state-backup-<time>/` backup of the current home and atomic
+rename swap as `state import`, with rollback from the backup on a failed
+rename. Archives are verified by checksum and schema; backup directories are
+checked for JSON validity and schema versions before anything is written;
+missing paths, a non-archive file, an empty backup folder, bad JSON or a newer
+schema fail with a clear error and no change. `--dry-run` validates the source
+and lists the files that would be restored and removed without writing. `events/`
+is restored with the other state files; excluded directories are not read from
+a backup folder; R155 quarantine (`.quarantine/`, `*.corrupt-*`) stays in the
+home and is never replaced or removed; existing secrets stay when the source
+has none; the CLI prints a `State restored from ...` confirmation line on
+stderr next to the JSON result.
+
+`state export`, `state verify`, the archive JSON and `state import` now expose
+`excludedDirs`, derived from one `EXPORT_EXCLUDED_DIRS` constant that matches
+the directories export skips (`.git`, `.import-*`, `.locks`, `.quarantine`,
+`apps`, `artifacts`, `browser`, `databases`, `node_modules`, `sandbox`,
+`snapshots`, `sources-cache`, `state-backup-*`, `test-runs`); `events/` is
+state and is not in the list. Tests extend `console/tests/state.test.ts` and
+`agent-env-mcp-server/scripts/state-cli.test.mjs` (still 88 suites); docs updated
+in `console/docs/state.md` and `console/docs/operator-runbook.md`; proof in
+`console/docs/proof/r161-state-restore-excluded-dirs.md`. Version stays 0.1.72,
+378 tools in 52 groups, no new dependency.
+
 ### URL-mode elicitation completion notification (R158, L8)
 
 `console/agent-env-mcp-server/src/lib/elicitation.ts` now gives every URL-mode
