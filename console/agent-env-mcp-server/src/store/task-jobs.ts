@@ -19,6 +19,9 @@ import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 
 type QueueDiagnostics = { skipped: number }
 
+/** R177: how long an expired terminal task stays on disk for diagnosis. */
+export const TASK_JOB_RETENTION_MS = 24 * 60 * 60 * 1000
+
 export type TaskJobStatus = 'working' | 'input_required' | 'completed' | 'cancelled' | 'failed'
 
 /** The tools/call result a finished task carries. */
@@ -151,9 +154,10 @@ export class TaskJobStore {
     return withLock(join(this.dir, '.locks'), taskId, async () => fn(await this.read(taskId)))
   }
 
-  /** Creates the directory and closes every task a dead process left working. */
+  /** Creates the directory, prunes expired terminal tasks and closes every task a dead process left working. */
   async init(): Promise<void> {
     await ensureDir(this.dir)
+    await this.pruneExpired()
     const now = new Date().toISOString()
     for await (const candidate of this.records()) {
       if (candidate.status !== 'working' || ownerAlive(candidate.owner)) continue
@@ -170,6 +174,36 @@ export class TaskJobStore {
         await this.emitFinished(recovered)
       })
     }
+  }
+
+  /**
+   * R177: removes terminal task files that are past their TTL and older than
+   * the retention window (TTL + TASK_JOB_RETENTION_MS). Active tasks
+   * (working/input_required) and unreadable files are left alone. Returns the
+   * number of removed task files.
+   */
+  async pruneExpired(now = Date.now()): Promise<number> {
+    const expiredBefore = now - TASK_JOB_RETENTION_MS
+    const candidates: string[] = []
+    for await (const record of this.records()) {
+      if (record.status === 'working' || record.status === 'input_required') continue
+      if (!this.isExpired(record, expiredBefore)) continue
+      candidates.push(record.taskId)
+    }
+    let removed = 0
+    for (const taskId of candidates) {
+      const deleted = await this.transition(taskId, async record => {
+        if (!record) return false
+        if (record.status === 'working' || record.status === 'input_required') return false
+        if (!this.isExpired(record, expiredBefore)) return false
+        this.release(taskId)
+        await rm(this.fileOf(taskId), { force: true })
+        this.rows.delete(taskId)
+        return true
+      })
+      if (deleted) removed += 1
+    }
+    return removed
   }
 
   /** A new task is on disk before the caller can answer with its id. */

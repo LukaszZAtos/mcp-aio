@@ -27,6 +27,12 @@ Not state (skipped by migration and export): `sandbox/`, `browser/`,
 `.import-*/` staging directory that `state import` removes before it returns.
 `events/` (`events.json`, `watches.json`, `webhooks.json`, `events.jsonl`) is
 state: export and import include it and migration checks its schema versions.
+`tasks/` (one JSON file per Tasks-extension task, `home/tasks/<taskId>.json`)
+is state too and is not excluded from export; `state export` includes the task
+files still on disk. `TaskJobStore.init()` prunes terminal task files older
+than `ttlMs + 24 h` (`TASK_JOB_RETENTION_MS`) before closing working tasks, so
+old expired results are not carried into later archives; active tasks and
+expired tasks inside the retention window are exported as before.
 
 ## Migration rules
 

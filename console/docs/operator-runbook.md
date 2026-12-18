@@ -2654,9 +2654,14 @@ TTL i tworzenie/restart zadań bez zmian.
 
 Zadania leżą w `AGENT_ENV_HOME/tasks/`, po jednym pliku JSON na zadanie, zapis
 atomowy, wspólne dla instancji na tym samym home. Rekord jest utrwalony **przed**
-wysłaniem odpowiedzi. `TaskJobStore.init()` przy starcie domyka każde `working`
-należące do innego właściciela jako `failed` z komunikatem o restarcie, więc nic
-nie wisi. Druga instancja na tym samym home robi to samo pierwszej.
+wysłaniem odpowiedzi. `TaskJobStore.init()` przy starcie najpierw woła
+`pruneExpired(now)`: usuwa pliki zadań zakończonych (`completed`, `cancelled`,
+`failed`), które są po TTL i starsze niż okno retencji `ttlMs + 24 h`
+(`TASK_JOB_RETENTION_MS`) na diagnostykę. Zadania `working`/`input_required`,
+pliki uszkodzone i zadania wygasłe w oknie retencji zostają. Następnie `init()`
+domyka każde `working` należące do innego właściciela jako `failed` z
+komunikatem o restarcie, więc nic nie wisi. Druga instancja na tym samym home
+robi to samo pierwszej.
 
 ### MRTR przed zadaniem
 
@@ -2672,6 +2677,7 @@ zadania-widma po odrzuconej zgodzie.
 | nieznany `taskId` | `-32602`, `Task not found` |
 | cudze zadanie (inny token) | `-32602`, `Task not found` (bez ujawniania rekordu) |
 | `taskId` po TTL | `-32602`, `Task has expired` |
+| `taskId` usunięty przez `pruneExpired` (TTL + 24 h) | `-32602`, `Task not found` |
 | `tasks/*` bez capability | `-32021` z `data.requiredCapabilities.extensions` |
 | `tasks/*` w erze 2025 | `-32601` |
 

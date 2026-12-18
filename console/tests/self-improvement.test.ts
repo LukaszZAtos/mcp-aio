@@ -20738,6 +20738,39 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
       headers: { Authorization: `Bearer ${readerToken.token}` },
     })
     assert.equal(readerCancelOwner.status, 403, 'traces:read still cannot cancel')
+
+    // R177 (L7): an expired terminal task older than the retention window is
+    // pruned; tasks/get reports -32602 Task not found and GET /api/tasks hides it.
+    const retentionTask = await main.stores.taskJobs.create({
+      tool: 'sandbox_exec',
+      args: { command: 'node -e "process.exit(0)"', scope: 'sandbox' },
+      ttlMs: 1_000,
+      pollIntervalMs: 500,
+      profile: 'full',
+      tokenId: null,
+    })
+    await main.stores.taskJobs.cancel(retentionTask.taskId)
+    const retentionPath = join(home, 'tasks', `${retentionTask.taskId}.json`)
+    const retentionRecord = JSON.parse(await readFile(retentionPath, 'utf8')) as Record<string, unknown>
+    const oldStamp = new Date(Date.now() - 1_000 - 24 * 3600_000 - 60_000).toISOString()
+    await writeFile(
+      retentionPath,
+      `${JSON.stringify({ ...retentionRecord, createdAt: oldStamp, lastUpdatedAt: oldStamp, finishedAt: oldStamp }, null, 2)}\n`,
+    )
+    assert.ok((await main.stores.taskJobs.pruneExpired(Date.now())) >= 1)
+    const prunedGet = await mcp.taskRequest('tasks/get', { taskId: retentionTask.taskId }, true, main.adminToken)
+    assert.equal(prunedGet.error?.code, -32602)
+    assert.match(String(prunedGet.error?.message), /Task not found/)
+    const afterPrune = await fetch(`${main.base}/api/tasks`, {
+      headers: { Authorization: `Bearer ${main.adminToken}` },
+    })
+    assert.equal(afterPrune.status, 200)
+    const afterPruneBody = (await afterPrune.json()) as { taskJobs: Array<{ taskId: string }> }
+    assert.equal(
+      afterPruneBody.taskJobs.some((task) => task.taskId === retentionTask.taskId),
+      false,
+      'a pruned task must not appear in GET /api/tasks',
+    )
   } finally {
     await main.close()
   }

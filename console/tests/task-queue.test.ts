@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { TaskJobStore, type TaskJobStatus } from '../agent-env-mcp-server/src/store/task-jobs.js'
+import { TASK_JOB_RETENTION_MS, TaskJobStore, type TaskJobStatus } from '../agent-env-mcp-server/src/store/task-jobs.js'
 
 const input = { tool: 'demo', args: {}, profile: 'full', tokenId: null, ttlMs: 120000, pollIntervalMs: 10 }
 
@@ -163,6 +164,48 @@ test('paused tasks release their continuation at expiry', async t => {
   t.mock.timers.tick(input.ttlMs)
   assert.equal(a['live'].size, 0)
   assert.equal((await a.answer(job.taskId, {}))?.expired, true)
+})
+
+test('R177 pruneExpired removes old terminal tasks and keeps active, fresh and corrupt files', async t => {
+  const { a } = await setup(t)
+  const base = Date.now()
+  const ttl = 1_000
+  const pruneNow = base + ttl + TASK_JOB_RETENTION_MS + 1_000
+  const oldTerminal = await a.create({ ...input, ttlMs: ttl, now: base })
+  await a.cancel(oldTerminal.taskId)
+  const recentTerminal = await a.create({
+    ...input,
+    ttlMs: ttl,
+    now: pruneNow - ttl - Math.floor(TASK_JOB_RETENTION_MS / 2),
+  })
+  await a.cancel(recentTerminal.taskId)
+  const active = await a.create({ ...input, ttlMs: ttl, now: base })
+  const paused = await a.create({ ...input, ttlMs: ttl, now: base })
+  await a.pause(paused.taskId, { choose: {} }, null)
+  const corruptPath = join(a.dir, 'task_corrupt.json')
+  await writeFile(corruptPath, '{"taskId":')
+
+  assert.equal(await a.pruneExpired(pruneNow), 1)
+  assert.equal(await a.get(oldTerminal.taskId), null)
+  assert.equal(existsSync(join(a.dir, oldTerminal.taskId + '.json')), false)
+  assert.equal((await a.get(recentTerminal.taskId))?.status, 'cancelled')
+  assert.equal((await a.get(active.taskId))?.status, 'working')
+  assert.equal((await a.get(paused.taskId))?.status, 'input_required')
+  assert.equal(await readFile(corruptPath, 'utf8'), '{"taskId":')
+})
+
+test('R177 init prunes tasks past TTL and retention without touching active work', async t => {
+  const { a, b } = await setup(t)
+  const base = Date.now()
+  const ttl = 1_000
+  const oldTerminal = await a.create({ ...input, ttlMs: ttl, now: base })
+  await a.cancel(oldTerminal.taskId)
+  const active = await a.create({ ...input, ttlMs: ttl, now: base })
+  const later = base + ttl + TASK_JOB_RETENTION_MS + 1_000
+  t.mock.timers.enable({ apis: ['Date'], now: later })
+  await b.init()
+  assert.equal(existsSync(join(a.dir, oldTerminal.taskId + '.json')), false)
+  assert.equal(existsSync(join(a.dir, active.taskId + '.json')), true)
 })
 
 test('queue reports skipped records across filters and recovers after repair', async t => {

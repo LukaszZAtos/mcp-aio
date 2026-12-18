@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Prune expired task records on startup (R177, L7)
+
+`TaskJobStore` now removes terminal task files that are past their TTL and
+older than the 24 h retention window (`TASK_JOB_RETENTION_MS`) on
+`init()` via `pruneExpired(now)`. Active tasks (`working`, `input_required`),
+fresh expired tasks inside the retention window, and unreadable files are
+left in place. A pruned task is reported by `tasks/get` as `-32602 Task not
+found` (not `Task has expired`) and is no longer listed by `GET /api/tasks`.
+`state export` still includes `tasks/` files; after the startup prune only
+active and retained task files remain to be exported. Tests extend
+`console/tests/task-queue.test.ts` and the P5 suite in
+`console/tests/self-improvement.test.ts`; docs updated in
+`console/docs/operator-runbook.md` section 33 and `console/docs/state.md`;
+proof in `console/docs/proof/r177-task-jobs-prune.md`. Version stays 0.1.72,
+378 tools in 52 groups, 88 suites, no new dependency.
+
 ### Broadcast tools/list_changed and bridge catalog triggers (R175, L2 and L3)
 
 `notifications/tools/list_changed` for shared catalog changes is now broadcast
