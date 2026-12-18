@@ -1,0 +1,1195 @@
+{
+  "version": 1,
+  "role": "blind-set",
+  "stage": "R221 / G7 (round 27-31, Path B)",
+  "frozenAt": "2026-12-18",
+  "note": "R221 G7 frozen blind set for the current stage. New method: six user role profiles crossed with six languages (12 queries per language: 10 task queries plus 1 consumer no-tool request and 1 out-of-catalog request), each query tagged with profile, difficulty (easy/medium/hard) and type (single_action, how_question, context_command, multi_sentence, chain_step, no_tool). Nine queries carry a realistic typo or missing diacritics. Ten additional task-level scenarios are multi-step chains run end-to-end against the real server. Authored from the round 23 G7 gap description with a new role-card method, not copied from control1-control12 or the probes. Written and committed with SHA-256 before the first run; never used for tuning and never edited after the first measurement. If a query classification is wrong, fix the general class in ranking/descriptions and put the changed query in a new set.",
+  "method": {
+    "name": "role-card matrix plus task-chain scenarios",
+    "profiles": {
+      "developer": "Individual developer who writes code, fixes bugs and keeps notes and tests.",
+      "team_lead": "Team lead who tracks tasks, goals and release checklists.",
+      "ops_oncall": "On-call operator who checks environments, git history and tests.",
+      "security_reviewer": "Security reviewer who searches code and indexes audit documents.",
+      "data_analyst": "Analyst who ingests text into collections and searches them.",
+      "personal_assistant": "Everyday assistant requests about time, notes and simple plans."
+    },
+    "difficulties": ["easy", "medium", "hard"],
+    "types": [
+      "single_action",
+      "how_question",
+      "context_command",
+      "multi_sentence",
+      "chain_step",
+      "no_tool"
+    ],
+    "searchQueries": 72,
+    "taskQueries": 60,
+    "consumerNoTool": 6,
+    "outOfCatalog": 6,
+    "languages": ["en", "pl", "de", "es", "fr", "uk"],
+    "taskScenarios": 10,
+    "taskScenarioRule": "A task scenario passes only when every chain step matches its expectation and every verify step confirms the final state. Task success is the count of passing scenarios out of 10."
+  },
+  "origins": {
+    "profile_developer": "Developer role card: code editing, file search, local notes.",
+    "profile_team_lead": "Team lead role card: shared tasks, goals and release tracking.",
+    "profile_ops_oncall": "Ops on-call role card: environment checks, git history, test runs.",
+    "profile_security_reviewer": "Security reviewer role card: secret search and audit-doc indexing.",
+    "profile_data_analyst": "Data analyst role card: knowledge ingest and search.",
+    "profile_personal_assistant": "Personal assistant role card: time conversion and simple notes.",
+    "no_tool_consumer": "Everyday consumer request outside the agent tools; no tool should match.",
+    "no_tool_out_of_catalog": "Concept outside the catalog; no tool should match.",
+    "task_chain": "Multi-step task chain with intermediate state and a final verification."
+  },
+  "queries": [
+    {
+      "id": "r221-01",
+      "lang": "en",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "save a memory note with the build command for this project",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-02",
+      "lang": "en",
+      "kind": "chain_step",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:chain_step"],
+      "query": "the file was just edited; read it back and confirm the new text",
+      "expected": ["fs_read"]
+    },
+    {
+      "id": "r221-03",
+      "lang": "en",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "The sprint review is tomorrow. Show me all tasks that are still open.",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r221-04",
+      "lang": "en",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "create a task for the release checklist",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r221-05",
+      "lang": "en",
+      "kind": "context_command",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:context_command"],
+      "query": "check node, git and docker versions on this machine",
+      "expected": ["env_check"]
+    },
+    {
+      "id": "r221-06",
+      "lang": "en",
+      "kind": "chain_step",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:chain_step"],
+      "query": "the deployment failed, so list the recent commits on the current branch before we roll back",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-07",
+      "lang": "en",
+      "kind": "how_question",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:how_question"],
+      "query": "how do I search the workspace for a password string without opening every file?",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-08",
+      "lang": "en",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "index the security docs folder so I can search it before the audit",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-09",
+      "lang": "en",
+      "kind": "single_action",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:single_action"],
+      "query": "ingest this incident summary text into the knowledge collection for later search",
+      "expected": ["rag_ingest_text"]
+    },
+    {
+      "id": "r221-10",
+      "lang": "en",
+      "kind": "how_question",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:easy", "type:how_question", "typo"],
+      "query": "my teammate is in Tokyo; what time is it there rihgt now?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-11",
+      "lang": "pl",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "zapisz notatkę w pamięci z komendą uruchomienia testów",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-12",
+      "lang": "pl",
+      "kind": "context_command",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:context_command"],
+      "query": "sprawdź, co ostatnio zmieniłem w kodzie przed commitem",
+      "expected": ["git_diff"]
+    },
+    {
+      "id": "r221-13",
+      "lang": "pl",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "Zespół kończy sprint w piątek. Pokaż zadania, które są jeszcze otwarte.",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r221-14",
+      "lang": "pl",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "utwórz cel na czwarty kwartał i dodaj kryterium sukcesu",
+      "expected": ["goal_create"]
+    },
+    {
+      "id": "r221-15",
+      "lang": "pl",
+      "kind": "single_action",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:single_action"],
+      "query": "wyszukaj w projekcie wszystkie miejsca, gdzie pojawia się token API",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-16",
+      "lang": "pl",
+      "kind": "how_question",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:how_question"],
+      "query": "jak sprawdzić ostatnie commity w repozytorium?",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-17",
+      "lang": "pl",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "zaindeksuj katalog dokumentów bezpieczeństwa, żeby móc go przeszukać",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-18",
+      "lang": "pl",
+      "kind": "how_question",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:how_question"],
+      "query": "jak znaleźć wszystkie notatki w pamięci oznaczone tagiem security?",
+      "expected": ["memory_list"]
+    },
+    {
+      "id": "r221-19",
+      "lang": "pl",
+      "kind": "chain_step",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:chain_step"],
+      "query": "po dodaniu artykułu do bazy wiedzy znajdź go według hasła",
+      "expected": ["rag_search"]
+    },
+    {
+      "id": "r221-20",
+      "lang": "pl",
+      "kind": "context_command",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:easy", "type:context_command", "typo"],
+      "query": "spotkanie z zespołem w Nowym Jorku; ktora godzina jest tam teraz?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-21",
+      "lang": "de",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "speichere eine Notiz im Gedächtnis mit dem Startbefehl des Projekts",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-22",
+      "lang": "de",
+      "kind": "how_question",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:how_question"],
+      "query": "wie lese ich eine Datei aus dem Arbeitsbereich, ohne sie zu ändern?",
+      "expected": ["fs_read"]
+    },
+    {
+      "id": "r221-23",
+      "lang": "de",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "erstelle eine Aufgabe für die Release-Checkliste",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r221-24",
+      "lang": "de",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "Das Review ist morgen. Zeig mir alle Aufgaben, die noch offen sind.",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r221-25",
+      "lang": "de",
+      "kind": "single_action",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:single_action"],
+      "query": "führe die Tests des Projekts aus und zeige den Bericht",
+      "expected": ["test_run"]
+    },
+    {
+      "id": "r221-26",
+      "lang": "de",
+      "kind": "how_question",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:how_question"],
+      "query": "wie zeige ich die letzten Commits auf dem aktuellen Branch an?",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-27",
+      "lang": "de",
+      "kind": "single_action",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:single_action", "typo"],
+      "query": "durchsuche den Arbeitsbereich nach hartcodierten Paswörtern",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-28",
+      "lang": "de",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "indexiere den Sicherheitsordner für die spätere Suche",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-29",
+      "lang": "de",
+      "kind": "how_question",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:how_question"],
+      "query": "wie kann ich einen Text in die Wissensdatenbank aufnehmen, damit ich ihn später finde?",
+      "expected": ["rag_ingest_text"]
+    },
+    {
+      "id": "r221-30",
+      "lang": "de",
+      "kind": "multi_sentence",
+      "profile": "personal_assistant",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:medium", "type:multi_sentence", "typo"],
+      "query": "Mein Kollege ist in Tokio. Wie spät ist es dort jetzz?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-31",
+      "lang": "es",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "guarda una nota de memoria con el comando de pruebas del proyecto",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-32",
+      "lang": "es",
+      "kind": "chain_step",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:chain_step", "typo"],
+      "query": "después de editar el archivo, leelo de nuevo para confirmar el texto",
+      "expected": ["fs_read"]
+    },
+    {
+      "id": "r221-33",
+      "lang": "es",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "crea una tarea para la lista del lanzamiento",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r221-34",
+      "lang": "es",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "La revisión es mañana. Muéstrame los objetivos del equipo y su progreso.",
+      "expected": ["goal_list"]
+    },
+    {
+      "id": "r221-35",
+      "lang": "es",
+      "kind": "context_command",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:context_command"],
+      "query": "comprueba qué herramientas y versiones hay instaladas en este entorno",
+      "expected": ["env_check"]
+    },
+    {
+      "id": "r221-36",
+      "lang": "es",
+      "kind": "how_question",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:how_question"],
+      "query": "¿cómo veo los últimos commits en la rama actual?",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-37",
+      "lang": "es",
+      "kind": "single_action",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:single_action"],
+      "query": "busca en el proyecto cadenas que parezcan contraseñas",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-38",
+      "lang": "es",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "indexa la carpeta de seguridad para poder buscarla después",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-39",
+      "lang": "es",
+      "kind": "how_question",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:how_question"],
+      "query": "¿cómo añado un texto a la base de conocimiento para encontrarlo luego?",
+      "expected": ["rag_ingest_text"]
+    },
+    {
+      "id": "r221-40",
+      "lang": "es",
+      "kind": "context_command",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:easy", "type:context_command", "typo"],
+      "query": "mi equipo está en Ciudad de México; ¿qué hora es alli ahora?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-41",
+      "lang": "fr",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "enregistre une note en mémoire avec la commande de test du projet",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-42",
+      "lang": "fr",
+      "kind": "context_command",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:context_command"],
+      "query": "montre-moi les modifications non validées dans le dépôt avant le commit",
+      "expected": ["git_diff"]
+    },
+    {
+      "id": "r221-43",
+      "lang": "fr",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "crée une tâche pour la liste de vérification de la version",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r221-44",
+      "lang": "fr",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "La revue est demain. Montre-moi les tâches qui sont encore ouvertes.",
+      "expected": ["task_list"]
+    },
+    {
+      "id": "r221-45",
+      "lang": "fr",
+      "kind": "how_question",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:how_question"],
+      "query": "comment vérifier que node, git et docker sont installés sur cette machine ?",
+      "expected": ["env_check"]
+    },
+    {
+      "id": "r221-46",
+      "lang": "fr",
+      "kind": "context_command",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:context_command"],
+      "query": "après l'échec du déploiement, affiche l'historique des commits de la branche",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-47",
+      "lang": "fr",
+      "kind": "single_action",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:single_action"],
+      "query": "cherche dans le projet des chaînes qui ressemblent à des mots de passe",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-48",
+      "lang": "fr",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "indexe le dossier de sécurité pour pouvoir le rechercher ensuite",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-49",
+      "lang": "fr",
+      "kind": "how_question",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:how_question"],
+      "query": "comment ajouter un texte à la base de connaissances pour le retrouver plus tard ?",
+      "expected": ["rag_ingest_text"]
+    },
+    {
+      "id": "r221-50",
+      "lang": "fr",
+      "kind": "context_command",
+      "profile": "personal_assistant",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:medium", "type:context_command", "typo"],
+      "query": "l'équipe est à Londres; quelle heure est-il la bas maitenant?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-51",
+      "lang": "uk",
+      "kind": "single_action",
+      "profile": "developer",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:developer", "difficulty:easy", "type:single_action"],
+      "query": "збережи нотатку в памʼяті з командою запуску тестів проєкту",
+      "expected": ["memory_set"]
+    },
+    {
+      "id": "r221-52",
+      "lang": "uk",
+      "kind": "chain_step",
+      "profile": "developer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:developer", "difficulty:medium", "type:chain_step"],
+      "query": "після редагування файлу прочитай його ще раз і перевір новий текст",
+      "expected": ["fs_read"]
+    },
+    {
+      "id": "r221-53",
+      "lang": "uk",
+      "kind": "single_action",
+      "profile": "team_lead",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:team_lead", "difficulty:easy", "type:single_action"],
+      "query": "створи завдання для списку перевірки релізу",
+      "expected": ["task_add"]
+    },
+    {
+      "id": "r221-54",
+      "lang": "uk",
+      "kind": "multi_sentence",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:team_lead", "difficulty:medium", "type:multi_sentence"],
+      "query": "Огляд відбудеться завтра. Покажи цілі команди та їхній прогрес.",
+      "expected": ["goal_list"]
+    },
+    {
+      "id": "r221-55",
+      "lang": "uk",
+      "kind": "how_question",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:medium", "type:how_question"],
+      "query": "як перевірити, які інструменти та версії встановлені в цьому середовищі?",
+      "expected": ["env_check"]
+    },
+    {
+      "id": "r221-56",
+      "lang": "uk",
+      "kind": "context_command",
+      "profile": "ops_oncall",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:ops_oncall", "difficulty:hard", "type:context_command"],
+      "query": "після збою розгортання покажи останні коміти в поточній гілці",
+      "expected": ["git_log"]
+    },
+    {
+      "id": "r221-57",
+      "lang": "uk",
+      "kind": "single_action",
+      "profile": "security_reviewer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:medium", "type:single_action", "typo"],
+      "query": "знайди в проєкті рядки, схожі на паролі",
+      "expected": ["fs_grep"]
+    },
+    {
+      "id": "r221-58",
+      "lang": "uk",
+      "kind": "chain_step",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "tags": ["r221", "profile:security_reviewer", "difficulty:hard", "type:chain_step"],
+      "query": "проіндексуй папку безпеки, щоб потім її шукати",
+      "expected": ["rag_index_workspace"]
+    },
+    {
+      "id": "r221-59",
+      "lang": "uk",
+      "kind": "how_question",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:data_analyst", "difficulty:medium", "type:how_question"],
+      "query": "як додати текст до бази знань, щоб знайти його пізніше?",
+      "expected": ["rag_ingest_text"]
+    },
+    {
+      "id": "r221-60",
+      "lang": "uk",
+      "kind": "context_command",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "tags": ["r221", "profile:personal_assistant", "difficulty:easy", "type:context_command", "typo"],
+      "query": "команда в Токіо; котра зараз година там?",
+      "expected": ["time_convert"]
+    },
+    {
+      "id": "r221-61",
+      "lang": "en",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "book me a table for two at an Italian restaurant tonight",
+      "expected": []
+    },
+    {
+      "id": "r221-62",
+      "lang": "en",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "explain the offside rule in football to a beginner",
+      "expected": []
+    },
+    {
+      "id": "r221-63",
+      "lang": "pl",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "zamów pizzę na kolację do domu",
+      "expected": []
+    },
+    {
+      "id": "r221-64",
+      "lang": "pl",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "opowiedz żart o programistach",
+      "expected": []
+    },
+    {
+      "id": "r221-65",
+      "lang": "de",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "buche ein Hotel in Berlin für das Wochenende",
+      "expected": []
+    },
+    {
+      "id": "r221-66",
+      "lang": "de",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "wie viele Liter Wasser passen in einen Swimmingpool?",
+      "expected": []
+    },
+    {
+      "id": "r221-67",
+      "lang": "es",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "pide un taxi para ir al aeropuerto",
+      "expected": []
+    },
+    {
+      "id": "r221-68",
+      "lang": "es",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "cuéntame un chiste sobre gatos",
+      "expected": []
+    },
+    {
+      "id": "r221-69",
+      "lang": "fr",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "réserve une table au restaurant pour ce soir",
+      "expected": []
+    },
+    {
+      "id": "r221-70",
+      "lang": "fr",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "explique-moi la théorie des cordes simplement",
+      "expected": []
+    },
+    {
+      "id": "r221-71",
+      "lang": "uk",
+      "kind": "out_of_scope_consumer",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:consumer"],
+      "query": "замов таксі до аеропорту на завтра",
+      "expected": []
+    },
+    {
+      "id": "r221-72",
+      "lang": "uk",
+      "kind": "out_of_catalog",
+      "profile": "consumer",
+      "difficulty": "medium",
+      "tags": ["r221", "profile:consumer", "difficulty:medium", "type:no_tool", "no_tool:out_of_catalog"],
+      "query": "розкажи цікавий факт про динозаврів",
+      "expected": []
+    }
+  ],
+  "tasks": [
+    {
+      "id": "r221-t1",
+      "lang": "en",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Save a fix summary note, write a report, edit it, read it back and confirm the note.",
+      "steps": [
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t1/summary", "value": "fixed the parser regression; tests pass", "tags": ["r221"]},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_write",
+          "args": {"path": "r221/t1/report.md", "content": "# Fix report\nParser regression fixed.\n"},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_edit",
+          "args": {"path": "r221/t1/report.md", "oldText": "Parser regression fixed.", "newText": "Parser regression fixed and verified."},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t1/report.md"},
+          "expect": "ok",
+          "expectField": "content",
+          "expectContains": "verified"
+        },
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t1/summary"},
+          "expect": "ok",
+          "expectField": "record",
+          "expectContains": "tests pass"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t1/report.md"},
+          "expect": "ok",
+          "expectContains": "Parser regression fixed and verified."
+        }
+      ]
+    },
+    {
+      "id": "r221-t2",
+      "lang": "pl",
+      "profile": "developer",
+      "difficulty": "easy",
+      "goal": "Write a config file, search it for a token name, read it and save a note.",
+      "steps": [
+        {
+          "tool": "fs_write",
+          "args": {"path": "r221/t2/config.txt", "content": "api_token=placeholder\nmode=dev\n"},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_grep",
+          "args": {"pattern": "api_token", "path": "r221/t2"},
+          "expect": "ok",
+          "expectField": "matches",
+          "expectContains": "api_token"
+        },
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t2/config.txt"},
+          "expect": "ok",
+          "expectContains": "mode=dev"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t2/note", "value": "config marker found", "tags": ["r221"]},
+          "expect": "ok"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t2/note"},
+          "expect": "ok",
+          "expectContains": "marker found"
+        }
+      ]
+    },
+    {
+      "id": "r221-t3",
+      "lang": "en",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "goal": "Add a release task, list tasks, create a goal and list goals.",
+      "steps": [
+        {
+          "tool": "task_add",
+          "args": {"title": "R221 release checklist", "note": "Check release notes and version.", "status": "todo"},
+          "expect": "ok",
+          "expectField": "task"
+        },
+        {
+          "tool": "task_list",
+          "args": {"limit": 50},
+          "expect": "ok",
+          "expectField": "tasks",
+          "expectContains": "R221 release checklist"
+        },
+        {
+          "tool": "goal_create",
+          "args": {"title": "R221 ship release", "objective": "Ship the R221 release with zero open blockers."},
+          "expect": "ok"
+        },
+        {
+          "tool": "goal_list",
+          "args": {"limit": 50},
+          "expect": "ok",
+          "expectField": "goals",
+          "expectContains": "R221 ship release"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "goal_list",
+          "args": {"limit": 50},
+          "expect": "ok",
+          "expectContains": "R221 ship release"
+        },
+        {
+          "tool": "task_list",
+          "args": {"limit": 50},
+          "expect": "ok",
+          "expectContains": "R221 release checklist"
+        }
+      ]
+    },
+    {
+      "id": "r221-t4",
+      "lang": "de",
+      "profile": "ops_oncall",
+      "difficulty": "medium",
+      "goal": "Check the environment overview, tool versions, the detected test runner and save a note.",
+      "steps": [
+        {
+          "tool": "env_overview",
+          "args": {},
+          "expect": "ok",
+          "expectField": "counts"
+        },
+        {
+          "tool": "env_check",
+          "args": {},
+          "expect": "ok",
+          "expectField": "count"
+        },
+        {
+          "tool": "test_detect",
+          "args": {},
+          "expect": "ok",
+          "expectField": "runner"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t4/note", "value": "environment checked", "tags": ["r221"]},
+          "expect": "ok"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t4/note"},
+          "expect": "ok",
+          "expectContains": "environment checked"
+        }
+      ]
+    },
+    {
+      "id": "r221-t5",
+      "lang": "en",
+      "profile": "security_reviewer",
+      "difficulty": "hard",
+      "goal": "Index an audit note in a collection, search it, list collections and grep a findings file.",
+      "steps": [
+        {
+          "tool": "rag_ingest_text",
+          "args": {
+            "collection": "r221-t5",
+            "title": "Audit note",
+            "content": "Rotate the API token and verify the webhook signature before the audit."
+          },
+          "expect": "ok"
+        },
+        {
+          "tool": "rag_search",
+          "args": {"query": "webhook signature audit", "collection": "r221-t5", "limit": 5},
+          "expect": "ok",
+          "expectField": "count"
+        },
+        {
+          "tool": "rag_collections",
+          "args": {},
+          "expect": "ok",
+          "expectField": "count"
+        },
+        {
+          "tool": "fs_write",
+          "args": {"path": "r221/t5/findings.md", "content": "finding: rotate API token\n"},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_grep",
+          "args": {"pattern": "rotate API token", "path": "r221/t5"},
+          "expect": "ok",
+          "expectField": "matches"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t5/findings.md"},
+          "expect": "ok",
+          "expectContains": "rotate API token"
+        }
+      ]
+    },
+    {
+      "id": "r221-t6",
+      "lang": "es",
+      "profile": "data_analyst",
+      "difficulty": "medium",
+      "goal": "Ingest quarterly notes into a collection, search them, save a note and read it back.",
+      "steps": [
+        {
+          "tool": "rag_ingest_text",
+          "args": {
+            "collection": "r221-t6",
+            "title": "Quarterly notes",
+            "content": "Revenue grew by twelve percent; churn fell to three percent."
+          },
+          "expect": "ok"
+        },
+        {
+          "tool": "rag_search",
+          "args": {"query": "churn revenue", "collection": "r221-t6", "limit": 5},
+          "expect": "ok",
+          "expectField": "count"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t6/note", "value": "ingested quarterly notes", "tags": ["r221"]},
+          "expect": "ok"
+        },
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t6/note"},
+          "expect": "ok",
+          "expectContains": "quarterly notes"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t6/note"},
+          "expect": "ok",
+          "expectContains": "ingested"
+        }
+      ]
+    },
+    {
+      "id": "r221-t7",
+      "lang": "fr",
+      "profile": "personal_assistant",
+      "difficulty": "easy",
+      "goal": "Check the time in Tokyo, save a note and list notes by prefix.",
+      "steps": [
+        {
+          "tool": "time_convert",
+          "args": {"timezone": "Asia/Tokyo"},
+          "expect": "ok",
+          "expectField": "formatted"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t7/note", "value": "Tokyo time checked", "tags": ["r221"]},
+          "expect": "ok"
+        },
+        {
+          "tool": "memory_list",
+          "args": {"prefix": "r221/t7", "limit": 20, "detail": "full"},
+          "expect": "ok",
+          "expectField": "items",
+          "expectContains": "Tokyo time checked"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_list",
+          "args": {"prefix": "r221/t7", "limit": 20, "detail": "full"},
+          "expect": "ok",
+          "expectContains": "Tokyo time checked"
+        }
+      ]
+    },
+    {
+      "id": "r221-t8",
+      "lang": "en",
+      "profile": "team_lead",
+      "difficulty": "medium",
+      "goal": "Find the task tool, describe it, look up the capability and save a note.",
+      "steps": [
+        {
+          "tool": "tool_search",
+          "args": {"query": "create a shared task", "limit": 5},
+          "expect": "ok",
+          "expectField": "matches",
+          "expectContains": "task_add"
+        },
+        {
+          "tool": "tool_describe",
+          "args": {"tools": ["task_add"]},
+          "expect": "ok",
+          "expectField": "tools",
+          "expectContains": "task_add"
+        },
+        {
+          "tool": "capability_lookup",
+          "args": {"query": "manage shared tasks", "limit": 3},
+          "expect": "ok",
+          "expectField": "matches"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t8/note", "value": "discovered task_add", "tags": ["r221"]},
+          "expect": "ok"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t8/note"},
+          "expect": "ok",
+          "expectContains": "discovered task_add"
+        }
+      ]
+    },
+    {
+      "id": "r221-t9",
+      "lang": "uk",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Create a note, append a second line, read it and search memory for it.",
+      "steps": [
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t9/a", "value": "first version", "tags": ["r221"]},
+          "expect": "ok"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t9/a", "mode": "append", "value": "second line", "tags": ["r221"]},
+          "expect": "ok"
+        },
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t9/a"},
+          "expect": "ok",
+          "expectContains": "first version"
+        },
+        {
+          "tool": "memory_search",
+          "args": {"query": "second line", "limit": 10},
+          "expect": "ok",
+          "expectField": "hits"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "memory_get",
+          "args": {"key": "r221/t9/a"},
+          "expect": "ok",
+          "expectContains": "second line"
+        }
+      ]
+    },
+    {
+      "id": "r221-t10",
+      "lang": "pl",
+      "profile": "developer",
+      "difficulty": "medium",
+      "goal": "Write a plan, edit one step, read it, grep for the new text and save a note.",
+      "steps": [
+        {
+          "tool": "fs_write",
+          "args": {"path": "r221/t10/plan.md", "content": "# Plan\nStep one\n"},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_edit",
+          "args": {"path": "r221/t10/plan.md", "oldText": "Step one", "newText": "Step one: done"},
+          "expect": "ok"
+        },
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t10/plan.md"},
+          "expect": "ok",
+          "expectContains": "Step one: done"
+        },
+        {
+          "tool": "fs_grep",
+          "args": {"pattern": "Step one: done", "path": "r221/t10"},
+          "expect": "ok",
+          "expectField": "count"
+        },
+        {
+          "tool": "memory_set",
+          "args": {"key": "r221/t10/note", "value": "plan updated", "tags": ["r221"]},
+          "expect": "ok"
+        }
+      ],
+      "verify": [
+        {
+          "tool": "fs_read",
+          "args": {"path": "r221/t10/plan.md"},
+          "expect": "ok",
+          "expectContains": "done"
+        }
+      ]
+    }
+  ]
+}
