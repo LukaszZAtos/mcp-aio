@@ -19,7 +19,8 @@ languages; both now use `MEASURED.manifest.gateway.tools` and
 `MEASURED.manifest.gateway.tokens`. `setup` command notes now list all fourteen
 hosts. `console/tests/site-start-data.test.ts` checks every host card and snippet
 against its docs file, the FAQ host list in six languages, the measured gateway
-title and the command notes.
+title and the command notes. Full proof, gates and deferred items:
+`console/docs/proof/r222-bug-hunt.md`.
 
 ### Test isolation: dirty-tree diff, temp-dir races, timing budget and leaked fixture (R222)
 
