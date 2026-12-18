@@ -5,6 +5,29 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Kiro CLI #12852 note and gateway tool counts in docs (R187, L5 and L8 round 20)
+
+`console/docs/hosts/kiro.md` now records in "Hot reload and limits" that Kiro
+CLI v3 3.10.3 ignores `notifications/tools/list_changed` ([Kiro issue
+#12852](https://github.com/kirodotdev/Kiro/issues/12852), 2026-12-15): after a
+catalog or bridge change, reconnect MCP (`/mcp`) or restart the CLI session,
+while hot reload of `mcp.json` still works. `console/docs/client-compatibility.md`
+carries the same short host note; `console/docs/proof/r178-kiro-host.md` is
+unchanged. Current docs now describe the `gateway` profile as five tools (four
+meta-tools plus `submit_feedback`, 2,443 measured tokens) in
+`console/docs/usage-learning.md`, `console/docs/doctor.md` (example output and
+default-profile text), `console/docs/hosts/README.md`,
+`console/docs/agent-ux.md`, `console/docs/operator-runbook.md`, the host guides
+(`console/docs/hosts/codex.md`, `console/docs/hosts/gemini-cli.md`,
+`console/docs/hosts/windsurf.md`, `console/docs/hosts/cursor.md`,
+`console/docs/hosts/vscode.md`, `console/docs/hosts/claude-code.md`) and
+`console/docs/proof-security/README.md`; historical
+`console/docs/proof-agent-ux/` is untouched. L5 and L8 are marked closed in
+`console/docs/research/round20-2026-12.md`; proof in
+`console/docs/proof/r187-docs-kiro-gateway-counts.md`. This is a docs-only
+change: version stays 0.1.72, 378 tools in 52 groups, 88 suites, no product
+code, tests or website changes, no new dependency.
+
 ### Isolate artifacts per token on REST `/api/artifacts*` (R182, L1 round 20)
 
 `GET /api/artifacts`, `GET /api/artifacts/:id` and `POST /api/artifacts/:id/grep`

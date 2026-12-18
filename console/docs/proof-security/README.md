@@ -37,8 +37,9 @@ From `console/`:
   tool-count phrases.
 - CI jobs in `.github/workflows/ci.yml`: `console` (lint, build, tests),
   `console-image` (Docker build, read-only container with a test token,
-  `tools/list` on `/mcp?profile=gateway` returns three meta-tools, one
-  `tool_search` call returns matches, image size printed) and `security-scan`
+  `tools/list` on `/mcp?profile=gateway` returns five tools (four meta-tools and
+  `submit_feedback`), one `tool_search` call returns matches, image size printed)
+  and `security-scan`
   (dependency and surface scan plus committed-report check).
 
 ## Console "Zdrowie wywołań" view (call health)

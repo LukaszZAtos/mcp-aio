@@ -46,7 +46,7 @@ the token out of the file.
    `~/.gemini/settings.json` for every project.
 4. Start `gemini` in a trusted folder and run `/mcp` (or `gemini mcp list`) to
    check the connection.
-5. Confirm that `mcp-aio` exposes three tools.
+5. Confirm that `mcp-aio` exposes five tools.
 
 ## One command (alternative)
 

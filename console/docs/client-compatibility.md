@@ -19,6 +19,11 @@ drop a live stream and reconnect.
 | Caddy 2.10.2 | HTTP proxy: SSE, session, headers | 2025-11-25 | pass | 2026-12-16 |
 | Caddy 2.10.2 | HTTP proxy: Origin and version headers | 2026-07-28 | pass | 2026-12-16 |
 
+Known host limit: Kiro CLI v3 3.10.3 ignores `notifications/tools/list_changed`
+([Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852),
+2026-12-15). After a catalog or bridge change, reconnect MCP (`/mcp`) or restart
+the session; hot reload of `mcp.json` still works.
+
 ## What the run measured
 
 Local run on Node 24.22.1 and Python 3.12.3 with nginx 1.24.0. CI runs the

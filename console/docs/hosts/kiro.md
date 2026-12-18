@@ -125,6 +125,12 @@ supports `disabled`, `autoApprove` and `disabledTools` on an entry; the
 `submit_feedback`). Widen with `?profile=coding` or `?profile=full` only when
 needed.
 
+Known issue: Kiro CLI v3 3.10.3 ignores `notifications/tools/list_changed`
+([Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852),
+2026-12-15). After a catalog or bridge change, reconnect MCP (for example
+`/mcp`) or restart the Kiro CLI session; hot reload of `mcp.json` still works.
+The server still broadcasts the notification.
+
 ## Steps
 
 1. OAuth path (default): add the JSON entry with `url` to
