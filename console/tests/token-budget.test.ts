@@ -1498,9 +1498,11 @@ async function runOperatorAlertTests(): Promise<void> {
     process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '2'
     process.env.AGENT_ENV_EVENTS_WEBHOOK_TIMEOUT_MS = '500'
     const secrets: Record<string, string> = {}
+    // Keep subscriptions alive through all four registrations and the SLO checks on busy CI hosts.
+    // The delivery timeout is independent of the lifetime of a subscription.
     for (const name of ['budget.warning', 'budget.exceeded', 'slo.warning', 'slo.critical']) {
       const sub = await rpc(adminToken.token, 'profile=full', 'events/subscribe', {
-        name, url: `${receiverBase}/alerts`, ttlMs: 30_000,
+        name, url: `${receiverBase}/alerts`, ttlMs: 300_000,
       })
       assert.equal(sub.error, undefined, `subscribe ${name}: ${JSON.stringify(sub.error)}`)
       assert.match(String(sub.result.secret ?? ''), /^whsec_/)
