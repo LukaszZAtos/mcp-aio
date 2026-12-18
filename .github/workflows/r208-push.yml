@@ -29,6 +29,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "fix(i18n): remove Polish product text outside PL (R208)" -m "Localise role packs, playbooks and product data by id/slug for six languages, translate server seed messages and hardcoded console strings, and add a regression scan for Polish-only text in non-PL catalogs with six-language browser proof." -m "🤖 Generated with Codebuff
-Co-Authored-By: Codebuff <noreply@codebuff.com>"
+          git commit -m "fix(i18n): remove Polish product text outside PL (R208)" -m "Localise role packs, playbooks and product data by id/slug for six languages, translate server seed messages and hardcoded console strings, and add a regression scan for Polish-only text in non-PL catalogs with six-language browser proof." -m "Generated with Codebuff / Co-Authored-By: Codebuff <noreply@codebuff.com>"
           git push origin main
