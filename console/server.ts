@@ -2852,7 +2852,7 @@ export async function createMcpAioApp(
       stores.snapshots.list(80),
       stores.reflections.list(run.sessionId),
       stores.evals.listResults({ limit: 120 }),
-      stores.artifacts.list({ sessionId: run.sessionId, limit: 50 }),
+      stores.artifacts.list({ sessionId: run.sessionId, limit: 50, access: artifactAccessFor(req) }),
     ])
     const snapshots = allSnapshots.filter((s) => s.runId === run.id || s.sessionId === run.sessionId)
     const evalRuns = allEvalResults.filter((er) => er.runId === run.id || er.sessionId === run.sessionId)
@@ -5441,7 +5441,7 @@ export async function createMcpAioApp(
       sendRedactedJson(res, 404, { error: `Nie znaleziono śladu ${targetId}.` })
       return
     }
-    const sessionArtifacts = await stores.artifacts.list({ sessionId: event.sessionId, limit: 50 })
+    const sessionArtifacts = await stores.artifacts.list({ sessionId: event.sessionId, limit: 50, access: artifactAccessFor(req) })
     sendRedactedJson(res, 200, { event, sessionArtifacts })
   })
 

@@ -99,7 +99,8 @@ silent preview.
   sees only its own artifacts in `resources/list`, `resources/read`,
   `artifact_list`, `artifact_read`, `artifact_grep` and `artifact_delete`,
   and on the console REST routes `GET /api/artifacts`, `GET /api/artifacts/:id`
-  and `POST /api/artifacts/:id/grep` (R182). Another token gets "not found"
+  and `POST /api/artifacts/:id/grep` (R182), and in the run/trace detail
+  routes `GET /api/runs/:id` and `GET /api/traces/:id` (R193). Another token gets "not found"
   (REST 404) and cannot tell that the artifact exists; list and `stats` count
   only the caller's artifacts. The operator (admin token or the console
   endpoint) sees all artifacts. A legacy record without an owner is visible

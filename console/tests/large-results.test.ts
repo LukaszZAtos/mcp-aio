@@ -31,6 +31,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { ArtifactSpillStore, ArtifactTooLargeError } from '../agent-env-mcp-server/src/store/artifacts.js'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
+import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -462,6 +463,46 @@ async function main(): Promise<void> {
     assert.equal((await restJson(adminToken, `/api/artifacts/${restB.id}`)).status, 200)
     assert.equal((await restJson(adminToken, `/api/artifacts/${restA.id}/grep`, { method: 'POST', body: { pattern: NEEDLE } })).status, 200)
     assert.equal((await restJson(apiReaderA, `/api/artifacts/${restB.id}`, { method: 'DELETE' })).status, 403)
+
+    // R193 (L1 round 21): /api/runs/:id and /api/traces/:id also use the same
+    // per-token artifact view; token B cannot see A's artifact in A's session.
+    const runStore = new RunStore(join(home, 'runs.json'))
+    const { run: runA } = await runStore.create({
+      sessionId: 'r182-rest-a',
+      title: 'R193 artifact visibility',
+      prompt: 'R193 run for artifact isolation',
+    })
+    const artifactIds = (value: unknown): string[] =>
+      Array.isArray(value) ? value.map((item) => String((item as { id?: unknown }).id ?? '')) : []
+    const runForA = await restJson(apiReaderA, `/api/runs/${runA.id}`)
+    assert.equal(runForA.status, 200)
+    assert.ok(artifactIds(runForA.body.artifacts).includes(restA.id), 'the run owner sees its artifact')
+    assert.equal(artifactIds(runForA.body.artifacts).includes(restB.id), false)
+    const runForB = await restJson(apiReaderB, `/api/runs/${runA.id}`)
+    assert.equal(runForB.status, 200)
+    assert.equal(artifactIds(runForB.body.artifacts).includes(restA.id), false, 'a foreign token must not list run artifacts')
+    assert.equal(artifactIds(runForB.body.artifacts).includes(restB.id), false)
+    const runForAdmin = await restJson(adminToken, `/api/runs/${runA.id}`)
+    assert.equal(runForAdmin.status, 200)
+    assert.ok(artifactIds(runForAdmin.body.artifacts).includes(restA.id), 'the admin sees the run artifact')
+
+    const traceList = await restJson(apiReaderA, '/api/traces?sessionId=r182-rest-a&limit=50')
+    assert.equal(traceList.status, 200)
+    const traceA = (traceList.body.events as Array<{ id?: string; sessionId?: string }>).find(
+      (event) => event.sessionId === 'r182-rest-a' && typeof event.id === 'string',
+    )
+    assert.ok(traceA?.id, 'the fs_read call must leave a trace in the session')
+    const traceForA = await restJson(apiReaderA, `/api/traces/${traceA.id}`)
+    assert.equal(traceForA.status, 200)
+    assert.ok(artifactIds(traceForA.body.sessionArtifacts).includes(restA.id), 'the trace owner sees its artifact')
+    assert.equal(artifactIds(traceForA.body.sessionArtifacts).includes(restB.id), false)
+    const traceForB = await restJson(apiReaderB, `/api/traces/${traceA.id}`)
+    assert.equal(traceForB.status, 200)
+    assert.equal(artifactIds(traceForB.body.sessionArtifacts).includes(restA.id), false, 'a foreign token must not list trace artifacts')
+    assert.equal(artifactIds(traceForB.body.sessionArtifacts).includes(restB.id), false)
+    const traceForAdmin = await restJson(adminToken, `/api/traces/${traceA.id}`)
+    assert.equal(traceForAdmin.status, 200)
+    assert.ok(artifactIds(traceForAdmin.body.sessionArtifacts).includes(restA.id), 'the admin sees the trace artifact')
 
     // 5. A client that declares resources gets the same artifact envelope with
     // clientSupportsResources:true and no old-client fallback.

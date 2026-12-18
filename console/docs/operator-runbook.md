@@ -3927,7 +3927,13 @@ nadal wymaga `admin`. Kształt odpowiedzi dla właściciela i admina bez zmian;
 `GET /api/mcp/resources` i `/api/tasks` z R173 bez zmian. Testy w
 `console/tests/large-results.test.ts` (sekcja 4b: tokeny `traces:read` A i B,
 listy, `GET`/`grep` cudzego 404, właściciel 200, admin widzi oba, `DELETE`
-agenta 403). Proof: `console/docs/proof/r182-artifacts-isolation.md`.
+agenta 403). R193 (L1 rundy 21) przekazuje ten sam `artifactAccessFor(req)`
+w `GET /api/runs/:id` i `GET /api/traces/:id` przy `stores.artifacts.list(...)`,
+więc lista artefaktów w szczegółach runu/śladu też jest per token (właściciel
+widzi swoje, admin wszystkie, obcy token nie widzi cudzych); test w sekcji 4b
+`console/tests/large-results.test.ts` obejmuje oba endpointy. Proof:
+`console/docs/proof/r182-artifacts-isolation.md` i
+`console/docs/proof/r193-runs-traces-artifacts.md`.
 
 ## 53. Webhooki Events zgodne z draftem ChatGPT (R184, L2 rundy 20)
 

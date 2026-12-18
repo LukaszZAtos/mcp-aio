@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Isolate artifacts on `/api/runs/:id` and `/api/traces/:id` (R193, L1 round 21)
+
+`GET /api/runs/:id` and `GET /api/traces/:id` now pass
+`artifactAccessFor(req)` to `stores.artifacts.list(...)` (the same per-token
+view as R182 on `/api/artifacts*`). A token with `traces:read` no longer sees
+another token's artifact metadata in the run or trace detail; the owner sees
+its own artifacts and admin sees all, unchanged. A search of `console/server.ts`
+and `console/agent-env-mcp-server/src/runtime.ts` found no other artifact list
+call without `access` (`artifact_list`, `agentenv://artifacts` and
+`/api/artifacts*` already had it). `console/tests/large-results.test.ts`
+section 4b now creates a run in token A's session, fetches a trace from
+`GET /api/traces?sessionId=...` and asserts `/api/runs/:id` and
+`/api/traces/:id` hide A's artifact from token B while owner A and admin see it;
+R182/R173/R86 tests are not weakened. L1 is marked closed in
+`console/docs/research/round21-2026-12.md`; proof in
+`console/docs/proof/r193-runs-traces-artifacts.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
+
 ### Fix the two red CI jobs on `main`: packed tarball install check and scan report (R189)
 
 `Packed tarball` has been red since R178 added the `kiro` host: `SETUP_HOSTS` grew to 14,
