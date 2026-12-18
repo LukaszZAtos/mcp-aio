@@ -5,6 +5,23 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Fix the two red CI jobs on `main`: packed tarball install check and scan report (R189)
+
+`Packed tarball` has been red since R178 added the `kiro` host: `SETUP_HOSTS` grew to 14,
+`agent-env-mcp-server/scripts/doctor-config.test.mjs` was updated, but
+`agent-env-mcp-server/scripts/verify-install.mjs` still expected 13 candidates from
+`setup --print --json`, so `npm run verify:install` failed on
+`setup --print --json without a host lists candidates`. The check now expects 14 candidates
+and includes `kiro` among the named hosts; server code, hosts, docs and thresholds are
+unchanged. `Dependency and surface scan` was red on `ef322bdb` because
+the committed `console/docs/proof-security/dependency-scan.md` recorded
+`Source lines scanned | 156697` while the scan on that tree counts `156843`; current `main`
+(R183, `ab12e72d`) already carries the refreshed report, and `npm run security:scan` now
+reports `high=0 medium=74 files=285 packages=391` with no diff. Proof in
+`console/docs/proof/r189-ci-red.md`. This change touches one check script and the
+changelog: version stays 0.1.72, 378 tools in 52 groups, 88 suites, no product code, tests
+or workflow thresholds changed.
+
 ### Research round 21 gap review (R190)
 
 Added `console/docs/research/round21-2026-12.md`, a fresh review of the whole
