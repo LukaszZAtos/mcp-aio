@@ -146,6 +146,11 @@ corrupt.
 | Where | Default limit | Env var | Behaviour over limit |
 | --- | --- | --- | --- |
 | `AdviceStore` (`advice.jsonl`) | 8 MiB | `AGENT_ENV_ADVICE_MAX_BYTES` | `append` keeps the newest lines that fit under a lock; `list` fails with a clear error |
+| `BudgetStore` (`budgets.jsonl`) | 16 MiB | `AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES` | locked append; over the limit the oldest lines are dropped; read fails with a clear error |
+| `ConsentStore` (`consents/consents.jsonl`) | 16 MiB | `AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES` | locked append; over the limit the oldest lines are dropped; read fails with a clear error |
+| `RouteStore` / `ReceiptStore` (`routing/routes.jsonl`, `routing/receipts.jsonl`) | 16 MiB / 32 MiB | `AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES`, `AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES` | locked append; over the limit the oldest lines are dropped; read fails with a clear error |
+| `OutcomeStore` (`outcomes/outcomes.jsonl`) | 16 MiB | `AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES` | locked append; over the limit the oldest lines are dropped; read fails with a clear error |
+| `GroundedReflectionStore` (`reflections/grounded.jsonl`) | 16 MiB | `AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES` | locked append; over the limit the oldest lines are dropped; read fails with a clear error |
 | `goals` `file_exists` + `expectedText` | 8 MiB | `AGENT_ENV_GOAL_FILE_MAX_BYTES` | criterion `failed` with evidence `plik ... za duzy do sprawdzenia wzorca`, file not read |
 | `FeedbackStore` (`feedback.jsonl`) | 1 MiB (same as write cap) | `AGENT_ENV_FEEDBACK_MAX_BYTES` | read fails with a clear error; the write cap keeps the file bounded |
 | `readJsonStateFile` / JSON state stores | 64 MiB | `AGENT_ENV_STATE_MAX_BYTES` | `{ ok: false, corrupt: false, tooLarge: true, error }`; callers throw the error, no quarantine copy |
@@ -170,6 +175,19 @@ corrupt.
 Sparse files (`truncate`) in `console/tests/state.test.ts` and
 `console/tests/self-improvement.test.ts` cover the over-limit paths without a
 large memory allocation.
+
+## Locked, bounded journals (R205)
+
+The append-only journals above (budgets, consents, routing decisions and
+receipts, outcomes, grounded reflections) share one helper,
+`appendJsonlLine` in `console/agent-env-mcp-server/src/lib/append-log.ts`. It
+holds `withLock` (one lock name per journal, inside the journal directory) for
+the whole write, appends a line while it fits the limit, and when the limit
+would be passed it drops the oldest lines and replaces the file atomically.
+Two processes writing at the same time do not lose lines; an oversized file
+left by an older release is pruned on the next append and reads fail with the
+clear `too large to read` error until then. Line format and file paths stay
+the same.
 
 ## Protocol and tests
 

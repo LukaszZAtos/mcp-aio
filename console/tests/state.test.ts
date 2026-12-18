@@ -1549,8 +1549,10 @@ let sourceHome = ''
   await expectOverLimit('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', () => new OutcomeStore(outcomeJournal).scanCorruption())
 
   const groundedJournal = await sparse('grounded.jsonl')
-  const grounded = new GroundedReflectionStore(groundedJournal, new OutcomeStore(join(dir, 'empty-outcomes.jsonl')), {} as never)
-  await expectOverLimit('AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES', () => grounded.list())
+  await expectOverLimit(
+    'AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES',
+    () => new GroundedReflectionStore(groundedJournal, new OutcomeStore(join(dir, 'empty-outcomes.jsonl')), {} as never).list(),
+  )
 
   const usageFile = await sparse('usage-learning.json')
   const usage = new UsageLearningStore(usageFile, { enabled: true, ranking: true, rankingWeight: 4, decayHalfLifeMs: 7 * 24 * 3600_000, ttlMs: 30 * 24 * 3600_000, maxBytes: 1024, pinLimit: 5 })
@@ -1573,6 +1575,187 @@ let sourceHome = ''
   const listed = await sandboxes.listFiles(sbx.id)
   const bigEntry = listed.find((entry) => entry.path === 'big.bin')
   assert.ok(bigEntry && bigEntry.sha256.length === 64, 'listFiles still hashes an oversized sandbox file from a stream')
+}
+
+// R205: append-only journals take one shared lock, a size limit and tail
+// pruning; reads use the same limit with a clear error.
+{
+  const journalRoot = join(root, 'journals-r205')
+  await mkdir(journalRoot, { recursive: true })
+
+  // Two processes grant consents into one file through the same lock: no lost
+  // lines, every line parses, every grant is listed.
+  const consentFile = join(journalRoot, 'consents-p', 'consents.jsonl')
+  const childScript = join(process.cwd(), 'tests', 'fixtures', 'consent-append-child.ts')
+  const tsxBin = join(process.cwd(), 'node_modules', '.bin', 'tsx')
+  const startAt = Date.now() + 120
+  const runChild = (prefix: string): Promise<{ code: number | null; stderr: string }> =>
+    new Promise((resolve, reject) => {
+      const child = spawn(tsxBin, [childScript, consentFile, prefix, '15', String(startAt)], {
+        cwd: process.cwd(),
+        stdio: ['ignore', 'ignore', 'pipe'],
+      })
+      let stderr = ''
+      child.stderr.on('data', (chunk) => {
+        stderr += String(chunk)
+      })
+      child.on('error', reject)
+      child.on('exit', (code) => resolve({ code, stderr }))
+    })
+  const [childA, childB] = await Promise.all([runChild('a'), runChild('b')])
+  assert.equal(childA.code, 0, childA.stderr)
+  assert.equal(childB.code, 0, childB.stderr)
+  const rawConsents = await readFile(consentFile, 'utf8')
+  const consentLines = rawConsents.trim().split('\n')
+  assert.equal(consentLines.length, 30, 'two processes must not lose consent lines')
+  for (const line of consentLines) JSON.parse(line)
+  const consentList = await new ConsentStore(consentFile).list({ includeInactive: true })
+  assert.equal(consentList.consents.length, 30)
+  assert.equal(new Set(consentList.consents.map((record) => record.grantedBy)).size, 30)
+
+  // In-process concurrency on budgets: two store instances, no lost events.
+  const budgetStoreA = new BudgetStore(join(journalRoot, 'budgets.json'), join(journalRoot, 'budgets-p', 'budgets.jsonl'))
+  const budgetStoreB = new BudgetStore(join(journalRoot, 'budgets.json'), join(journalRoot, 'budgets-p', 'budgets.jsonl'))
+  await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      Promise.all([
+        budgetStoreA.appendEvent({ type: 'set', envelopeId: null, taskId: `a-${i}`, agent: null, spendUsd: 0, limitUsd: 1, estimateUsd: null, reason: 'r205', ledgerId: null }),
+        budgetStoreB.appendEvent({ type: 'set', envelopeId: null, taskId: `b-${i}`, agent: null, spendUsd: 0, limitUsd: 1, estimateUsd: null, reason: 'r205', ledgerId: null }),
+      ]),
+    ),
+  )
+  const budgetEvents = await budgetStoreA.events(200)
+  assert.equal(budgetEvents.total, 24, 'concurrent budget appends must not lose events')
+  assert.equal(new Set(budgetEvents.events.map((event) => event.taskId)).size, 24)
+
+  // Consent limit via env: a sparse oversized file is a controlled read error,
+  // and the next grant prunes the oldest lines back under the limit.
+  const sparseFile = join(journalRoot, 'consents-sparse', 'consents.jsonl')
+  await mkdir(dirname(sparseFile), { recursive: true })
+  await writeFile(sparseFile, '', 'utf8')
+  await truncate(sparseFile, 8192)
+  const prevConsentEnv = process.env.AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES
+  process.env.AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES = '700'
+  try {
+    const capped = new ConsentStore(sparseFile)
+    await assert.rejects(() => capped.list({}), /too large to read/i)
+    await assert.rejects(() => capped.list({}), /AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES/)
+    for (let i = 0; i < 10; i += 1) {
+      await capped.grant({ action: 'deploy', grantedBy: `op-${i}`, ttlMs: 60_000 })
+    }
+    assert.ok((await stat(sparseFile)).size <= 700, 'consent journal is pruned under the limit')
+    const afterPrune = await capped.list({ includeInactive: true })
+    assert.ok(afterPrune.consents.length >= 1 && afterPrune.consents.length <= 10)
+    assert.ok(afterPrune.consents.some((record) => record.grantedBy === 'op-9'), 'newest grant is kept')
+    assert.ok(!afterPrune.consents.some((record) => record.grantedBy === 'op-0'), 'oldest lines are dropped')
+  } finally {
+    if (prevConsentEnv === undefined) delete process.env.AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES
+    else process.env.AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES = prevConsentEnv
+  }
+
+  // Routing decisions and receipts: bounded, locked, oldest lines pruned.
+  const routes = new RouteStore(join(journalRoot, 'routing', 'routes.jsonl'), { maxBytes: 1200 })
+  const routeInput = {
+    taskClass: 'unit',
+    model: 'm',
+    tier: null,
+    reason: 'r205',
+    fallback: false,
+    qualityFloorPct: null,
+    ab: { enabled: false, bucket: 0, arm: 'control' as const, challenger: null },
+    alternatives: [],
+    evidence: { goldenRuns: 0, receipts: 0, perModel: [] },
+    estimatedCostUsd: null,
+    baselineCostUsd: null,
+    savingPct: null,
+  }
+  let lastRouteId = ''
+  for (let i = 0; i < 10; i += 1) lastRouteId = (await routes.append(routeInput)).id
+  assert.ok((await stat(routes.filePath)).size <= 1200)
+  const routeList = await routes.list(100)
+  assert.ok(routeList.total > 0 && routeList.total < 10, 'oldest routing decisions were pruned')
+  assert.equal(routeList.routes[0]!.id, lastRouteId, 'newest routing decision is first')
+
+  const receipts = new ReceiptStore(join(journalRoot, 'routing', 'receipts.jsonl'), { maxBytes: 1200 })
+  for (let i = 0; i < 10; i += 1) {
+    const stored = await receipts.append({
+      routeId: null,
+      taskClass: 'unit',
+      model: 'm',
+      taskId: `t-${i}`,
+      agent: null,
+      tokensIn: 10,
+      tokensOut: 5,
+      price: { inputPerMTok: 1, outputPerMTok: 1 },
+      baselineModel: 'm',
+      baselinePrice: null,
+      durationMs: 1,
+      outcome: 'success',
+      regression: null,
+      ledgerId: null,
+    })
+    assert.equal(stored.stored, true)
+  }
+  assert.ok((await stat(receipts.filePath)).size <= 1200)
+  const receiptList = await receipts.list({ limit: 100 })
+  assert.ok(receiptList.total > 0 && receiptList.total < 10, 'oldest receipts were pruned')
+  assert.equal(receiptList.receipts[0]!.taskId, 't-9', 'newest receipt is first')
+
+  // Outcomes: bounded write and a controlled read error over the limit.
+  const outcomeFile = join(journalRoot, 'outcomes', 'outcomes.jsonl')
+  const outcomes = new OutcomeStore(outcomeFile, { maxBytes: 1100 })
+  for (let i = 0; i < 10; i += 1) {
+    const saved = await outcomes.record({ source: 'test', kind: 'test_run', outcome: 'success', evidence: { taskId: `o-${i}` } })
+    assert.equal(saved.ok, true)
+  }
+  assert.ok((await stat(outcomeFile)).size <= 1100, 'outcome journal is pruned under the limit')
+  const outcomeResult = await outcomes.query({ limit: 100 })
+  assert.ok(outcomeResult.total > 0 && outcomeResult.total < 10)
+  assert.equal(outcomeResult.records[0]!.evidence.taskId, 'o-9')
+  const cappedOutcomeFile = join(journalRoot, 'outcomes-capped', 'outcomes.jsonl')
+  const cappedOutcomes = new OutcomeStore(cappedOutcomeFile, { maxBytes: 500 })
+  await mkdir(dirname(cappedOutcomeFile), { recursive: true })
+  await writeFile(cappedOutcomeFile, '', 'utf8')
+  await truncate(cappedOutcomeFile, 4096)
+  await assert.rejects(() => cappedOutcomes.query({}), /too large to read/i)
+  await assert.rejects(() => cappedOutcomes.query({}), /AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES/)
+  const recovered = await cappedOutcomes.record({ source: 'test', kind: 'test_run', outcome: 'success' })
+  assert.equal(recovered.ok, true)
+  assert.ok((await stat(cappedOutcomeFile)).size <= 500, 'an oversized outcome journal is pruned on append')
+
+  // Grounded reflections: bounded write and the same read limit.
+  const reflectionFile = join(journalRoot, 'reflections', 'grounded.jsonl')
+  const reflectionOutcomes = new OutcomeStore(join(journalRoot, 'outcomes', 'outcomes.jsonl'))
+  const reflections = new GroundedReflectionStore(
+    reflectionFile,
+    reflectionOutcomes,
+    { read: async () => [] } as never,
+    { maxBytes: 1600 },
+  )
+  const known = (await reflectionOutcomes.query({ limit: 1 })).records[0]!
+  for (let i = 0; i < 6; i += 1) {
+    const saved = await reflections.save({
+      kind: 'lesson',
+      claim: `Lesson number ${i} about the ledger.`,
+      rationale: 'The outcome record exists, so the claim is grounded in the ledger.',
+      evidence: [{ kind: 'outcome', id: known.id }],
+    })
+    assert.equal(saved.stored, true)
+  }
+  assert.ok((await stat(reflectionFile)).size <= 1600, 'grounded reflection journal is pruned under the limit')
+  const reflectionList = await reflections.list({ limit: 100 })
+  assert.ok(reflectionList.total > 0 && reflectionList.total < 6)
+  assert.match(reflectionList.records[0]!.claim, /Lesson number 5/)
+  const cappedReflections = new GroundedReflectionStore(
+    join(journalRoot, 'reflections-capped', 'grounded.jsonl'),
+    reflectionOutcomes,
+    { read: async () => [] } as never,
+    { maxBytes: 500 },
+  )
+  await mkdir(dirname(cappedReflections.filePath), { recursive: true })
+  await writeFile(cappedReflections.filePath, '', 'utf8')
+  await truncate(cappedReflections.filePath, 4096)
+  await assert.rejects(() => cappedReflections.list({}), /AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES/)
 }
 
 await rm(root, { recursive: true, force: true })

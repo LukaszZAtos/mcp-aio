@@ -5,14 +5,19 @@
  * with the numbers behind it. Spend is never guessed: it is the sum of the C6
  * receipts that carry the same task or agent.
  */
-import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
+import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
+import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import type { Receipt } from './routing.js'
+
+export const BUDGETS_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES',
+  defaultBytes: 16 * 1024 * 1024,
+}
 
 export type BudgetScope = 'task' | 'agent' | 'run' | 'project'
 export type BudgetState = 'ok' | 'degrade' | 'stop'
@@ -64,10 +69,15 @@ export interface EnvelopeStatus {
 }
 
 export class BudgetStore {
+  readonly journalMaxBytes: number
+
   constructor(
     readonly filePath: string,
     readonly journalPath: string,
-  ) {}
+    options?: { maxJournalBytes?: number },
+  ) {
+    this.journalMaxBytes = journalMaxBytes(BUDGETS_JOURNAL_LIMIT, options?.maxJournalBytes)
+  }
 
   async init(): Promise<void> {
     await this.read().catch((error) => {
@@ -137,8 +147,12 @@ export class BudgetStore {
       at: new Date().toISOString(),
       ...input,
     }
-    await ensureDir(dirname(this.journalPath))
-    await appendFile(this.journalPath, `${JSON.stringify(event)}\n`, 'utf8')
+    await appendJsonlLine(this.journalPath, JSON.stringify(event), {
+      lockName: 'budgets',
+      envName: BUDGETS_JOURNAL_LIMIT.envName,
+      defaultBytes: BUDGETS_JOURNAL_LIMIT.defaultBytes,
+      maxBytes: this.journalMaxBytes,
+    })
     return event
   }
 
@@ -147,7 +161,7 @@ export class BudgetStore {
     try {
       raw = (await readTextFileCapped(
         this.journalPath,
-        byteLimitFromEnv('AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.journalMaxBytes,
         'AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {

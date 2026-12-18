@@ -12,11 +12,11 @@
  * skipped and counted, never fatal: a broken line must not hide the rest of the
  * history, and a failed ledger write must not change a tool's result.
  */
-import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
+import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
+import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import {
   corruptionSummary,
@@ -115,6 +115,11 @@ export interface OutcomeTrend {
   bySource: Array<{ source: string; runs: number; green: number; red: number; unknown: number }>
 }
 
+export const OUTCOMES_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES',
+  defaultBytes: 16 * 1024 * 1024,
+}
+
 const MAX_FAILURES = 20
 const MAX_MESSAGE = 500
 const MAX_EVIDENCE_BYTES = 8_000
@@ -147,8 +152,14 @@ function median(values: number[]): number | null {
 
 export class OutcomeStore {
   private writeQueue: Promise<void> = Promise.resolve()
+  readonly maxBytes: number
 
-  constructor(readonly filePath: string) {}
+  constructor(
+    readonly filePath: string,
+    options?: { maxBytes?: number },
+  ) {
+    this.maxBytes = journalMaxBytes(OUTCOMES_JOURNAL_LIMIT, options?.maxBytes)
+  }
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
@@ -170,7 +181,7 @@ export class OutcomeStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {
@@ -229,8 +240,12 @@ export class OutcomeStore {
     this.writeQueue = this.writeQueue
       .catch(() => undefined)
       .then(async () => {
-        await ensureDir(dirname(this.filePath))
-        await appendFile(this.filePath, `${JSON.stringify(record)}\n`, 'utf8')
+        await appendJsonlLine(this.filePath, JSON.stringify(record), {
+          lockName: 'outcomes',
+          envName: OUTCOMES_JOURNAL_LIMIT.envName,
+          defaultBytes: OUTCOMES_JOURNAL_LIMIT.defaultBytes,
+          maxBytes: this.maxBytes,
+        })
       })
 
     return record
@@ -261,7 +276,7 @@ export class OutcomeStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {

@@ -313,6 +313,32 @@ The archive is one JSON file:
   fails verification leaves no partial backup. See
   `console/docs/large-results.md` for the agent-facing limits.
 
+- **Locked, bounded append-only journals (R205, L4 round 22):** the JSONL
+  journals below write through `appendJsonlLine`
+  (`console/agent-env-mcp-server/src/lib/append-log.ts`): one line at a time
+  under the shared `withLock` lock (one lock name per journal, in the journal
+  directory), so two processes never race a read-modify-write (`revoke`, prune,
+  repair). While the new line fits, the write is one plain append; when it
+  would pass the limit, the oldest lines are dropped and the newest lines plus
+  the new line are written atomically (`writeFileAtomic`). A single line larger
+  than the whole limit fails with `FileTooLargeError` and nothing is written.
+  Line format and existing files are unchanged. The write limit is the same
+  variable and default as the R204 read limit for that journal (see the list
+  above): `AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES`,
+  `AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES`, `AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES`,
+  `AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES`, `AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES`
+  and `AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES`. Retention is generous (16 MiB for
+  consents, outcomes and grounded reflections, 32 MiB for receipts,
+  configurable in bytes) and pruning drops only the oldest lines, so the
+  newest lines and the latest state per consent id stay readable; the reads
+  still use `readTextFileCapped`, so a file left over the limit by an older
+  release returns the controlled error until the next append prunes it.
+  `OutcomeStore.scanCorruption()` keeps the R204 behaviour on an oversized
+  journal (it fails with a clear error and touches nothing), so startup
+  repair never loads it whole. Tests in `console/tests/state.test.ts` cover two
+  processes granting consents into one file (30 lines, no loss), concurrent
+  budget appends, pruning under the limit and sparse oversized files.
+
 ### Backup example
 
 ```sh

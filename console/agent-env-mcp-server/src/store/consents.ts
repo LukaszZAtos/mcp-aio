@@ -7,12 +7,17 @@
  * calls. A revoke is a new line for the same id, so history stays readable and
  * a torn line cannot hide the rest of the file.
  */
-import { appendFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { dirname } from 'node:path'
 
-import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
+import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
+import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir } from '../lib/fsx.js'
+
+export const CONSENTS_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES',
+  defaultBytes: 16 * 1024 * 1024,
+}
 
 export const CONSENT_MIN_TTL_MS = 1_000
 export const CONSENT_MAX_TTL_MS = 7 * 24 * 60 * 60_000
@@ -71,7 +76,23 @@ export function clampConsentTtl(ttlMs: number | undefined): number {
 }
 
 export class ConsentStore {
-  constructor(readonly filePath: string) {}
+  readonly maxBytes: number
+
+  constructor(
+    readonly filePath: string,
+    options?: { maxBytes?: number },
+  ) {
+    this.maxBytes = journalMaxBytes(CONSENTS_JOURNAL_LIMIT, options?.maxBytes)
+  }
+
+  private writeLine(text: string): Promise<void> {
+    return appendJsonlLine(this.filePath, text, {
+      lockName: 'consents',
+      envName: CONSENTS_JOURNAL_LIMIT.envName,
+      defaultBytes: CONSENTS_JOURNAL_LIMIT.defaultBytes,
+      maxBytes: this.maxBytes,
+    })
+  }
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
@@ -83,7 +104,7 @@ export class ConsentStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {
@@ -157,7 +178,7 @@ export class ConsentStore {
       revokedBy: null,
     }
     await this.init()
-    await appendFile(this.filePath, `${JSON.stringify(record)}\n`, 'utf8')
+    await this.writeLine(JSON.stringify(record))
     return view(record, now)
   }
 
@@ -173,7 +194,7 @@ export class ConsentStore {
       note: input.note?.trim() || existing.note,
     }
     await this.init()
-    await appendFile(this.filePath, `${JSON.stringify(revoked)}\n`, 'utf8')
+    await this.writeLine(JSON.stringify(revoked))
     return view(revoked, now)
   }
 

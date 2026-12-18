@@ -12,11 +12,11 @@
  * Lines are appended to one JSONL file. A reader skips a torn or foreign line
  * and counts it, so one bad write cannot hide the rest.
  */
-import { appendFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
+import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
+import { FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir } from '../lib/fsx.js'
 import { OutcomeStore } from './outcomes.js'
 import type { TraceStore } from './traces.js'
@@ -100,6 +100,11 @@ export interface ReflectionVerification {
   resolvedEvidence: ResolvedEvidence[]
 }
 
+export const REFLECTIONS_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES',
+  defaultBytes: 16 * 1024 * 1024,
+}
+
 const MIN_CLAIM = 10
 const MIN_RATIONALE = 20
 const MAX_EVIDENCE = 10
@@ -110,12 +115,16 @@ function refLabel(ref: ReflectionEvidenceRef): string {
 
 export class GroundedReflectionStore {
   private writeQueue: Promise<void> = Promise.resolve()
+  readonly maxBytes: number
 
   constructor(
     readonly filePath: string,
     private readonly outcomes: OutcomeStore,
     private readonly traces: TraceStore,
-  ) {}
+    options?: { maxBytes?: number },
+  ) {
+    this.maxBytes = journalMaxBytes(REFLECTIONS_JOURNAL_LIMIT, options?.maxBytes)
+  }
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
@@ -253,8 +262,12 @@ export class GroundedReflectionStore {
 
     let error: string | undefined
     this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
-      await ensureDir(dirname(this.filePath))
-      await appendFile(this.filePath, `${JSON.stringify(record)}\n`, 'utf8')
+      await appendJsonlLine(this.filePath, JSON.stringify(record), {
+        lockName: 'grounded-reflections',
+        envName: REFLECTIONS_JOURNAL_LIMIT.envName,
+        defaultBytes: REFLECTIONS_JOURNAL_LIMIT.defaultBytes,
+        maxBytes: this.maxBytes,
+      })
     })
     try {
       await this.writeQueue
@@ -270,7 +283,7 @@ export class GroundedReflectionStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {

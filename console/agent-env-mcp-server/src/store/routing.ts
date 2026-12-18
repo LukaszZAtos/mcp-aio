@@ -9,12 +9,22 @@
  * Every decision is one line in `routing/routes.jsonl`, every finished call is
  * one line in `routing/receipts.jsonl`. A torn line is counted, not hidden.
  */
-import { appendFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
+import { appendJsonlLine, journalMaxBytes, type JournalLimit } from '../lib/append-log.js'
 import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+
+export const ROUTES_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES',
+  defaultBytes: 16 * 1024 * 1024,
+}
+
+export const RECEIPTS_JOURNAL_LIMIT: JournalLimit = {
+  envName: 'AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES',
+  defaultBytes: 32 * 1024 * 1024,
+}
 
 export interface ModelPrice {
   inputPerMTok: number
@@ -196,8 +206,14 @@ function normalizeCatalog(raw: unknown, where: string): PriceCatalog {
 
 export class RouteStore {
   private writeQueue: Promise<void> = Promise.resolve()
+  readonly maxBytes: number
 
-  constructor(readonly filePath: string) {}
+  constructor(
+    readonly filePath: string,
+    options?: { maxBytes?: number },
+  ) {
+    this.maxBytes = journalMaxBytes(ROUTES_JOURNAL_LIMIT, options?.maxBytes)
+  }
 
   async append(decision: Omit<RouteDecision, 'version' | 'id' | 'at'>): Promise<RouteDecision> {
     const record: RouteDecision = {
@@ -209,8 +225,12 @@ export class RouteStore {
     this.writeQueue = this.writeQueue
       .catch(() => undefined)
       .then(async () => {
-        await ensureDir(dirname(this.filePath))
-        await appendFile(this.filePath, `${JSON.stringify(record)}\n`, 'utf8')
+        await appendJsonlLine(this.filePath, JSON.stringify(record), {
+          lockName: 'routing-routes',
+          envName: ROUTES_JOURNAL_LIMIT.envName,
+          defaultBytes: ROUTES_JOURNAL_LIMIT.defaultBytes,
+          maxBytes: this.maxBytes,
+        })
       })
     await this.writeQueue.catch(() => undefined)
     return record
@@ -222,7 +242,7 @@ export class RouteStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES', 16 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {
@@ -283,8 +303,14 @@ export interface ReceiptInput {
 
 export class ReceiptStore {
   private writeQueue: Promise<void> = Promise.resolve()
+  readonly maxBytes: number
 
-  constructor(readonly filePath: string) {}
+  constructor(
+    readonly filePath: string,
+    options?: { maxBytes?: number },
+  ) {
+    this.maxBytes = journalMaxBytes(RECEIPTS_JOURNAL_LIMIT, options?.maxBytes)
+  }
 
   async append(input: ReceiptInput): Promise<{ receipt: Receipt; stored: boolean; error?: string }> {
     const costUsd = PriceStore.cost(input.price, input.tokensIn, input.tokensOut)
@@ -318,8 +344,12 @@ export class ReceiptStore {
     this.writeQueue = this.writeQueue
       .catch(() => undefined)
       .then(async () => {
-        await ensureDir(dirname(this.filePath))
-        await appendFile(this.filePath, `${JSON.stringify(receipt)}\n`, 'utf8')
+        await appendJsonlLine(this.filePath, JSON.stringify(receipt), {
+          lockName: 'routing-receipts',
+          envName: RECEIPTS_JOURNAL_LIMIT.envName,
+          defaultBytes: RECEIPTS_JOURNAL_LIMIT.defaultBytes,
+          maxBytes: this.maxBytes,
+        })
       })
     try {
       await this.writeQueue
@@ -335,7 +365,7 @@ export class ReceiptStore {
     try {
       raw = (await readTextFileCapped(
         this.filePath,
-        byteLimitFromEnv('AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES', 32 * 1024 * 1024),
+        this.maxBytes,
         'AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES',
       )) ?? ''
     } catch (error) {

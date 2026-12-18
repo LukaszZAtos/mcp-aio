@@ -86,6 +86,34 @@ saving it. Tests cover sparse files over each limit (`state.test.ts`,
 - **L6 host matrix:** `console/tests/host-smoke.test.ts` compares both `host-matrix.ts` copies byte for byte; `console/docs/host-matrix.md` states the scope (14 hosts; PR #3664 frameworks/SDKs are out of scope) and the 2026-12-18 check date. `hosts/` docs untouched.
 - **L7 console import:** `recommendSkill` and the vector helpers moved to the pure `console/src/lib/skill-recommend.ts` (no Node imports). `console/agent-env-mcp-server/src/lib/skill-vectors.ts` re-exports it (`approvedVersion` stays on the server) and `DojoRunsView.tsx` imports the light module. Parity and no-server-import checks in `console/tests/skill-routing.test.ts`; Vite build and JS budget unchanged. Proof: `console/docs/proof/r206-l5-l6-l7.md`. Version stays 0.1.72, 378 tools in 52 groups, 88 suites.
 
+### Locked, bounded append-only journals (R205, L4 round 22)
+
+New shared helper `appendJsonlLine`
+(`console/agent-env-mcp-server/src/lib/append-log.ts`) writes one JSONL line
+under `withLock` (one lock name per journal, in the journal directory) and
+keeps each journal at or below a configurable byte limit
+(`AGENT_ENV_*_MAX_BYTES`): while the line fits it is one plain append; when it
+would pass the limit the oldest lines are dropped and the newest lines plus the
+new line replace the file atomically. A single line over the limit fails with
+`FileTooLargeError` and nothing is written. Applied to `BudgetStore.appendEvent`
+(`AGENT_ENV_BUDGET_JOURNAL_MAX_BYTES`, 16 MiB), `ConsentStore.grant`/`revoke`
+(`AGENT_ENV_CONSENT_JOURNAL_MAX_BYTES`, 16 MiB), `RouteStore.append` and
+`ReceiptStore.append` (`AGENT_ENV_ROUTE_JOURNAL_MAX_BYTES` 16 MiB,
+`AGENT_ENV_RECEIPT_JOURNAL_MAX_BYTES` 32 MiB), `OutcomeStore`
+(`AGENT_ENV_OUTCOME_JOURNAL_MAX_BYTES`, 16 MiB) and `GroundedReflectionStore.save`
+(`AGENT_ENV_GROUNDED_JOURNAL_MAX_BYTES`, 16 MiB). Writes share the R204 env vars and defaults, so read and write limits are
+one variable per journal; reads keep `readTextFileCapped` and a file over the
+limit still returns the clear error until the next append prunes it. Line format, paths and
+compatibility with existing files are unchanged. Tests in
+`console/tests/state.test.ts` (plus `console/tests/fixtures/consent-append-child.ts`)
+cover two processes granting consents into one file (30 lines, no loss),
+concurrent budget appends, pruning under the limit and sparse oversized files
+(controlled read error, pruned on next append) for every journal. Existing
+budgets, consents, routing, outcomes and reflection tests pass. Docs:
+`console/docs/state.md` and `console/docs/large-results.md`. Version stays
+0.1.72, 378 tools in 52 groups, 88 suites; no new dependency, no new MCP tool.
+Proof in `console/docs/proof/r205-append-logs.md`.
+
 ### Research: round 22 gap review after R191–R200 (R201)
 
 Added `console/docs/research/round22-2026-12.md`: a full-product review after
