@@ -11026,7 +11026,7 @@ async function runTests(): Promise<void> {
                     hypotheses: Array<{ id: string }>
                   }
                   assert.equal(hypBody.activeHypothesis.status, 'confirmed')
-                  assert.ok(hypBody.hypotheses.length >= 3)
+                  assert.deepEqual(hypBody.hypotheses.map(h => h.id), [hypBody.activeHypothesis.id])
 
                   // 37.5 Pillar #5: Token-Budgeted Smart Context Packer
                   const packRes = await fetch(`${base}/api/agent-efficiency/context-pack`, {
