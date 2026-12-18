@@ -157,7 +157,7 @@ export const TOOL_GROUPS: ToolGroupEntry[] = [
   },
   {
     group: 'optimization_advice',
-    tools: ['optimization_advice', 'optimization_advice_history'],
+    tools: ['optimization_advice', 'optimization_advice_history', 'context_optimizer'],
   },
   {
     group: 'sqlite',
@@ -492,7 +492,9 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
     // profiles; leaving them out keeps this profile at the Cursor 40-tool cap.
     // discovery and tasks are not in this profile, so capability_lookup and
     // planning_notebook cannot enter it either.
-    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search'],
+    excludeTools: ['time_convert', 'doc_to_markdown', 'archive_read', 'symbol_search', 'sandbox_info'],
+    // R225: one context-optimizer tool keeps this profile at the 40-tool cap.
+    extraTools: ['context_optimizer'],
     access: 'write',
   },
   {
@@ -539,6 +541,7 @@ export const MCP_CLIENT_PROFILES: McpClientProfile[] = [
       'optimization_journal',
       'feedback',
     ],
+    extraTools: ['context_optimizer'],
     access: 'read',
   },
   {

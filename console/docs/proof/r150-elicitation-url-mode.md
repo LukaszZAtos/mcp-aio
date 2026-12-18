@@ -1,6 +1,6 @@
 # R150 — Elicitation URL mode dla płatnych wyzwań i wrażliwych linków (luka L4)
 
-Data: 2026-12-17. Wersja produktu bez zmian: 0.1.72, 381 narzędzi w 52 grupach,
+Data: 2026-12-17. Wersja produktu bez zmian: 0.1.72, 382 narzędzia w 52 grupach,
 88 suit testowych (bez nowej suity). Bez zmian `server.json`, rejestru,
 `nightly`, strony i `tools/list`; bez publikacji, tagu i force push.
 
@@ -75,7 +75,7 @@ Rozszerzono istniejące suity, bez nowej suity (88):
 | `npm run security:scan` | OK: high=0, medium=74, files=281, packages=391; świeży `console/docs/proof-security/dependency-scan.md` |
 | `npm run verify:docs` (w `agent-env-mcp-server/`) | OK, 0 problemów |
 | `npm run verify:hosting -- --docs-only` | nie uruchomiono lokalnie (`agent-env-mcp-server/node_modules` nie jest zainstalowane); uruchamia CI |
-| `node scripts/check-facts.mjs` (root) | OK: 0.1.72, 381 tools in 52 groups, 88 test suites, 7 client profiles |
+| `node scripts/check-facts.mjs` (root) | OK: 0.1.72, 382 tools in 52 groups, 88 test suites, 7 client profiles |
 
 Uwaga: po rebase na `552a5f1` pełny `npm test` zatrzymał się na
 `console/tests/self-improvement.test.ts` (strażnik 75a oczekiwał
@@ -87,7 +87,7 @@ pełnego `npm test` zatrzymał się na `console/tests/lazy-tools.test.ts`
 `tool-surface.ts`, a snapshot `console/docs/proof-agent-ux/tools-snapshot.json`
 nie został odświeżony. Snapshot wygenerowano ponownie przez
 `npx tsx scripts/agent-ux-snapshot.mts --write` (zmiana tylko opisów R147,
-381 narzędzi i 52 grupy bez zmian, `tools/list` R150 nie zmienia); to również
+382 narzędzia i 52 grupy bez zmian, `tools/list` R150 nie zmienia); to również
 osobny commit porządkowy. Pełny `npm test` uruchomiono ponownie po tej
 poprawce.
 

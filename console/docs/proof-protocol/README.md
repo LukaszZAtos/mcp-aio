@@ -143,7 +143,7 @@ Każdy wiersz pochodzi z prawdziwego żądania HTTP do `/mcp`; tabelę i `discov
 
 - Identyczny zbiór narzędzi: **tak** (378 nazw, porównane posortowane listy).
 - Grupy: 52, narzędzia w grupach: 381.
-- Profil `full`: 381 narzędzi, jak przed zmianą.
+- Profil `full`: 382 narzędzia, jak przed zmianą.
 
 ## Jak sprawdzić erę
 

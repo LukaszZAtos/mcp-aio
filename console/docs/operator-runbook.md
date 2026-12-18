@@ -144,7 +144,7 @@ const transport = new StreamableHTTPClientTransport(
 )
 const client = new Client({ name: 'operator-check', version: '1.0.0' })
 await client.connect(transport)
-const { tools } = await client.listTools()          // 381 narzędzi w pełnym profilu
+const { tools } = await client.listTools()          // 382 narzędzia w pełnym profilu
 await client.callTool({ name: 'env_overview', arguments: {} })
 await client.close()
 ```
@@ -3514,7 +3514,7 @@ Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/pr
 
 ### Tool and skill description scan (R219)
 
-`npm run security:scan` also runs a warn-only poisoning scanner over the 378
+`npm run security:scan` also runs a warn-only poisoning scanner over the 382
 registered tool descriptions, the published skill texts and bridge-pinned
 descriptions. The report lists each finding with a class and a reason; nothing
 is blocked by tool name. `doctor` prints `poisoning tools`, `poisoning skills`,
@@ -3529,6 +3529,27 @@ npm run surface:pin   # writes console/surface-pin.json for the release manifest
 
 Rules, classes, false-positive budget and the surface pin for R211 are in
 [poisoning-scanner.md](poisoning-scanner.md).
+
+### Context optimizer (R225)
+
+`context_optimizer` is one task-start orchestrator over local prompt history,
+handovers, handoff capsules, repeated trace patterns, memory, verified facts,
+reflections, skills, knowledge vault entries and RAG hits. Call it with
+`action: "pack"`, a task `query` and an optional `tokenBudget` (default 900, from
+`AGENT_ENV_CONTEXT_PACK_BUDGET`, hard limit 200-4000) at the start of a complex
+task, after a handover or after a long pause. It returns a cited markdown
+`package`, its items, package vs source tokens and rejected item counts; every
+item carries a source citation, duplicates are dropped and secrets are redacted.
+
+Short prompt history entries (hash, redacted first 200 characters, profile,
+tools, tokens, outcome, duration) are written to
+`$AGENT_ENV_HOME/prompt-history.jsonl`; full prompt text is never stored.
+`AGENT_ENV_PROMPT_HISTORY=0` disables it. After the task, call
+`action: "feedback"` with the used item ids and the outcome (`success`,
+`partial`, `failed`, `unknown`) to update source-type and query-term weights and
+append an outcome ledger entry. No rule keys on a tool id or name.
+
+Rules, storage, security and tests are in [context-optimizer.md](context-optimizer.md).
 
 ## 42. Ciągłość zadań i handoveru po restarcie (R8a)
 
@@ -3902,7 +3923,7 @@ wiązania odpowiedzi podpisanym `requestState`; proof:
 `console/docs/proof/r150-elicitation-url-mode.md`,
 `console/docs/proof/r158-elicitation-complete.md` i
 `console/docs/proof/r162-elicitation-2026-07-28.md`.
-Wersja 0.1.72, 381 narzędzi w 52 grupach, bez publikacji, tagu, force push,
+Wersja 0.1.72, 382 narzędzia w 52 grupach, bez publikacji, tagu, force push,
 zmian `nightly` i strony.
 
 ## 50. Sampling, roots i subskrypcje zasobów klienta (R159, luka L7)
@@ -3973,7 +3994,7 @@ Kod: `console/agent-env-mcp-server/src/lib/client-roots.ts`,
 `console/agent-env-mcp-server/src/resources.ts`, `console/server.ts`.
 Testy: `console/tests/capability-gaps.test.ts` (istniejąca suita). Proof:
 `console/docs/proof/r159-sampling-roots-subscriptions.md`. Wersja 0.1.72,
-381 narzędzi w 52 grupach, bez nowych zależności.
+382 narzędzia w 52 grupach, bez nowych zależności.
 
 ## 51. Eksplorator zasobów i promptów konsoli (R173)
 
@@ -4050,7 +4071,7 @@ dla właściciela wywołującego, jest idempotentny dla draftu (brak rekordu to
 `removed: false`) i nie anuluje subskrypcji innego tokenu. Testy: sekcja 9b
 `console/tests/events-extension.test.ts`; docs: `console/docs/events.md`;
 proof: `console/docs/proof/r184-events-webhooks-draft.md`. Wersja 0.1.72,
-381 narzędzi w 52 grupach, 88 suit, bez nowej zależności.
+382 narzędzia w 52 grupach, 88 suit, bez nowej zależności.
 
 ## 54. Izolacja REST Events i 128-bitowe `taskId` (R186, L6 i L7 rundy 20)
 
@@ -4148,7 +4169,7 @@ Testy: `console/tests/token-budget.test.ts` (sekcja R210) — dwa tokeny (jeden 
 budżetem, drugi bez), egzekwowanie na `/mcp` i przed handlerem, próg ostrzeżenia,
 tryb tylko raport, limit USD, trwałość licznika po restarcie aplikacji, izolacja
 widoku (token bez `admin` nie widzi budżetów) i operator bez limitu. Proof:
-`console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 381 narzędzi / 52
+`console/docs/proof/r210-token-budgets.md`. Wersja 0.1.72, 382 narzędzia / 52
 grupy / 88 suit bez zmian.
 
 ## 56. Agent panel for a token or host (R212, G4)
@@ -4197,7 +4218,7 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `ui://mcp-aio/token-budget` on `mcp_apps_budget` and
   `ui://mcp-aio/oob-approvals` on `mcp_apps_status` (five `ui://` resources in
   total). The existing `_meta.ui.resourceUri` mapping of the three tools is
-  unchanged and no new MCP tool is registered (381 tools in 52 groups).
+  unchanged and no new MCP tool is registered (382 tools in 52 groups).
 - The server-status and budget views include the new sections: pending OOB
   approvals on `mcp_apps_status` and per-token budgets with `forecast` on
   `mcp_apps_budget`. Token budget data and OOB approval data are returned only
@@ -4337,7 +4358,7 @@ delivery per threshold per period with HMAC verification, payload redaction,
 forecast in `_meta` and status/event, SLO aggregation, admin-only read,
 resource access, OTel names/attributes), plus updated Events list counts in
 `events-extension.test.ts` and `host-smoke.test.ts`. Proof:
-`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (381 tools,
+`console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (382 tools,
 52 groups, 88 suites, 7 profiles).
 
 ### Prometheus `/metrics` (R230 / R31 T21)

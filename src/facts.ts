@@ -7,7 +7,7 @@
 */
 export const FACTS = {
   version: '0.1.72',
-  tools: 381,
+  tools: 382,
   groups: 52,
   suites: 88,
   profiles: 7,
@@ -17,29 +17,29 @@ export const REPO_REF = 'main'
 
 /*
   Measurements, each with the place it came from. The profile token costs are
-  from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.72, 16 Dec
+  from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.72, 18 Dec
   2026): tokens are measured with gpt-tokenizer r50k_base from the server tools/list trace (tokensMeasured: true; see tasks.json).
   `check:facts` compares every entry with the measured schema tokens in tasks.json and regenerates
   src/cost-data.ts, so a profile change cannot leave these numbers stale.
   Tool-selection accuracy is the R2 run in console/docs/proof-agent-ux/surface.md
-  (15 Dec 2026, commit a051114). The registry lists 384 entries in 52 groups
+  (15 Dec 2026, commit a051114). The registry lists 385 entries in 52 groups
   because three tools (agent_inbox, agent_command_ack, agent_command_result)
-  sit in two groups, so the full profile answers with 381 distinct tools.
+  sit in two groups, so the full profile answers with 382 distinct tools.
   `resultCap` and `embedding` are defaults read from
   console/agent-env-mcp-server/src/config.ts. CI is not pinned here: the page
   says only that the suites run on every push to main.
 */
 export const MEASURED = {
-  ref: '8fa860b',
+  ref: 'f9feaf6',
   date: '18 Dec 2026',
   manifest: {
     gateway: { tools: 5, tokens: 2533 },
     minimal: { tools: 21, tokens: 11485 },
-    coding: { tools: 40, groups: 8, tokens: 20666 },
+    coding: { tools: 40, groups: 8, tokens: 20601 },
     orchestrator: { tools: 57, tokens: 32544 },
-    research: { tools: 179, tokens: 88674 },
-    ops: { tools: 226, tokens: 112855 },
-    full: { tools: 381, tokens: 190017 },
+    research: { tools: 180, tokens: 89267 },
+    ops: { tools: 227, tokens: 113448 },
+    full: { tools: 382, tokens: 190610 },
   },
   selection: {
     ref: 'a051114',

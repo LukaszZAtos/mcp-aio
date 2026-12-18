@@ -1,0 +1,325 @@
+/**
+ * R225: context optimizer suite.
+ *
+ * Covers hard token budget, deduplication and citations, redaction, empty
+ * state, prompt history without full content, feedback weight direction and a
+ * small frozen before/after measurement (raw source dump vs packed context).
+ */
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import {
+  estimateTokens,
+  rankAndPack,
+  type ContextCandidate,
+} from '../agent-env-mcp-server/src/lib/context-optimizer.js'
+import { ContextOptimizerStore } from '../agent-env-mcp-server/src/store/context-optimizer.js'
+import {
+  extractPromptFromArgs,
+  PromptHistoryStore,
+} from '../agent-env-mcp-server/src/store/prompt-history.js'
+import { MCP_CLIENT_PROFILES, TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
+
+async function main(): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'r225-context-'))
+  try {
+    // 1. Tool registration: existing group, not a new group; coding/research/ops reach it.
+    const group = TOOL_GROUPS.find((entry) => entry.group === 'optimization_advice')
+    assert.ok(group?.tools.includes('context_optimizer'), 'context_optimizer sits in optimization_advice')
+    const coding = MCP_CLIENT_PROFILES.find((profile) => profile.id === 'coding')
+    const research = MCP_CLIENT_PROFILES.find((profile) => profile.id === 'research')
+    const ops = MCP_CLIENT_PROFILES.find((profile) => profile.id === 'ops')
+    assert.ok(coding?.extraTools?.includes('context_optimizer'), 'coding profile exposes context_optimizer')
+    assert.ok(research?.extraTools?.includes('context_optimizer'), 'research profile exposes context_optimizer')
+    assert.ok(ops?.groups.includes('optimization_advice'), 'ops profile reaches context_optimizer through its group')
+
+    // 2. Budget, deduplication, citation and rejection counts.
+    const candidates: ContextCandidate[] = [
+      {
+        sourceType: 'handover',
+        sourceRef: 'hnd_deploy',
+        title: 'Deploy handover',
+        excerpt: 'Run the release manifest check and verify the deployment health endpoint before closing.',
+        timestamp: '2026-12-17T10:00:00.000Z',
+      },
+      {
+        sourceType: 'memory',
+        sourceRef: 'release/checklist',
+        title: 'Release checklist',
+        excerpt: 'Release checklist: run tests, verify facts and check docs before deploy.',
+        timestamp: '2026-12-16T10:00:00.000Z',
+      },
+      {
+        sourceType: 'knowledge',
+        sourceRef: 'release-policy',
+        title: 'Release policy',
+        excerpt: 'Release policy requires a green test run and a manifest digest before deploy.',
+        timestamp: '2026-12-15T10:00:00.000Z',
+      },
+      {
+        sourceType: 'skill',
+        sourceRef: 'deploy-skill',
+        title: 'Deploy skill',
+        excerpt: 'Deploy steps: plan, run, check status and record outcome for release work.',
+      },
+      // Duplicate content in another source must not be included twice.
+      {
+        sourceType: 'rag',
+        sourceRef: 'release-notes#0',
+        title: 'Release notes chunk',
+        excerpt: 'Release policy requires a green test run and a manifest digest before deploy.',
+      },
+      {
+        sourceType: 'prompt_history',
+        sourceRef: 'ph_1',
+        title: 'Prompt: deploy release',
+        excerpt: 'deploy release verify manifest docs',
+        contentHash: 'a'.repeat(64),
+      },
+      {
+        sourceType: 'trace_pattern',
+        sourceRef: 'fs_read>test_run>git_commit',
+        title: 'Repeated successful trace pattern',
+        excerpt: 'repeated successful path: fs_read -> test_run -> git_commit support 3',
+      },
+    ]
+    const packed = rankAndPack({ query: 'deploy release check policy tests docs', maxTokenBudget: 160, candidates })
+    assert.ok(packed.metrics.packageTokens <= 160, `package ${packed.metrics.packageTokens} exceeds 160`)
+    assert.equal(estimateTokens(packed.package), packed.metrics.packageTokens)
+    assert.ok(packed.items.length > 0, 'pack contains items')
+    assert.ok(packed.metrics.rejectedBy.duplicate >= 1, 'duplicate excerpt was rejected')
+    assert.equal(
+      packed.metrics.includedItems + packed.metrics.rejectedItems,
+      candidates.length,
+      'every candidate is included or rejected exactly once',
+    )
+    assert.equal(
+      packed.metrics.rejectedItems,
+      packed.metrics.rejectedBy.duplicate + packed.metrics.rejectedBy.lowRelevance + packed.metrics.rejectedBy.budget,
+      'rejected item count matches its breakdown',
+    )
+    const citations = new Set<string>()
+    for (const item of packed.items) {
+      assert.ok(item.sourceRef.length > 0, 'item has source reference')
+      assert.ok(item.citation.startsWith(`${item.sourceType}:`), 'item has citation')
+      assert.ok(packed.package.includes(`[source: ${item.citation}; relevance`), `package cites ${item.citation}`)
+      assert.ok(!citations.has(item.citation), 'no duplicate citation')
+      citations.add(item.citation)
+    }
+    assert.ok(packed.metrics.sourceTokens > packed.metrics.packageTokens, 'package is smaller than source excerpts')
+    assert.ok(packed.metrics.reductionPct > 0, 'reduction percent is positive')
+
+    // 3. Redaction in package, query and source reference.
+    const secret = 'sk-proj-ABCDEFGHIJKLMNOPQRSTUVWX123456'
+    const bearer = 'Bearer abcdefghijklmnopqrstuvwxyz123456'
+    const redacted = rankAndPack({
+      query: `find secret ${secret} release`,
+      maxTokenBudget: 300,
+      candidates: [
+        {
+          sourceType: 'memory',
+          sourceRef: 'notes/api',
+          title: 'API note',
+          excerpt: `Use ${secret} and ${bearer} for the release check.`,
+        },
+      ],
+    })
+    assert.ok(!redacted.package.includes(secret), 'api key not in package')
+    assert.ok(!redacted.package.includes('abcdefghijklmnopqrstuvwxyz123456'), 'bearer token not in package')
+    assert.ok(redacted.package.includes('[REDACTED'), 'redaction marker present')
+    assert.ok(!redacted.package.includes(secret.slice(0, 12)), 'partial secret prefix not in package')
+
+    // 4. Empty state.
+    const empty = rankAndPack({ query: 'nothing stored here', maxTokenBudget: 200, candidates: [] })
+    assert.equal(empty.items.length, 0)
+    assert.equal(empty.metrics.includedItems, 0)
+    assert.equal(empty.metrics.rejectedItems, 0)
+    assert.ok(empty.metrics.packageTokens <= 200)
+    assert.ok(empty.package.includes('No matching context found'))
+
+    // 5. Prompt history: whitelist, snippet cap, redaction, disabled switch.
+    const historyFile = join(dir, 'prompt-history.jsonl')
+    const history = new PromptHistoryStore(historyFile)
+    const longPrompt = `Check release ${secret} ${'x'.repeat(260)} UNIQUE_TAIL_SHOULD_NOT_BE_STORED`
+    const recorded = await history.record({
+      prompt: longPrompt,
+      profile: 'coding',
+      tool: 'context_optimizer',
+      toolsUsed: ['context_optimizer', 'git_status'],
+      inputTokens: 123,
+      outputTokens: 45,
+      durationMs: 17,
+      outcome: 'success',
+      sessionId: 'ses-r225',
+      agent: 'tester',
+    })
+    assert.ok(recorded)
+    assert.equal(recorded!.snippet.length <= 200, true, 'snippet is capped at 200 characters')
+    assert.match(recorded!.contentHash, /^[0-9a-f]{64}$/)
+    assert.equal(recorded!.toolsUsed.length, 2)
+    const rawHistory = await readFile(historyFile, 'utf8')
+    assert.ok(!rawHistory.includes(secret), 'secret is not stored in prompt history')
+    assert.ok(!rawHistory.includes('UNIQUE_TAIL_SHOULD_NOT_BE_STORED'), 'full prompt text is not stored')
+    const parsedLine = JSON.parse(rawHistory.trim()) as Record<string, unknown>
+    assert.deepEqual(
+      Object.keys(parsedLine).sort(),
+      [
+        'agent',
+        'contentHash',
+        'durationMs',
+        'id',
+        'inputTokens',
+        'outcome',
+        'outputTokens',
+        'profile',
+        'sessionId',
+        'snippet',
+        'source',
+        'tool',
+        'toolsUsed',
+        'ts',
+        'version',
+      ].sort(),
+    )
+    const listed = await history.list({ limit: 5 })
+    assert.equal(listed.entries.length, 1)
+    assert.equal(listed.entries[0]!.outcome, 'success')
+    assert.equal(listed.skippedLines, 0)
+    const disabledFile = join(dir, 'prompt-history-disabled.jsonl')
+    const disabled = new PromptHistoryStore(disabledFile, { enabled: false })
+    assert.equal(
+      await disabled.record({
+        prompt: 'should not write',
+        profile: 'full',
+        tool: 'memory_set',
+        inputTokens: 1,
+        outputTokens: 1,
+        durationMs: 1,
+        outcome: 'success',
+      }),
+      null,
+    )
+    await assert.rejects(() => readFile(disabledFile, 'utf8'))
+    assert.deepEqual(await disabled.list(), { entries: [], skippedLines: 0 })
+    assert.equal(extractPromptFromArgs({ query: 'deploy release' }), 'deploy release')
+    assert.equal(extractPromptFromArgs({ memoryKey: 'no-prompt' }), null)
+
+    // 6. Feedback changes source and term weights in the expected direction.
+    const optimizer = new ContextOptimizerStore(join(dir, 'context-optimizer.json'))
+    const pack = await optimizer.savePack({
+      sessionId: 'ses-r225',
+      queryHash: 'f'.repeat(64),
+      queryTerms: ['deploy', 'release'],
+      maxTokenBudget: 300,
+      packageTokens: 120,
+      sourceTokens: 500,
+      includedItems: 2,
+      rejectedItems: 3,
+      items: [
+        { id: 'item-1', sourceType: 'handover', sourceRef: 'hnd_1', tokens: 50, relevance: 0.9 },
+        { id: 'item-2', sourceType: 'memory', sourceRef: 'mem_1', tokens: 50, relevance: 0.6 },
+      ],
+    })
+    const success = await optimizer.applyFeedback({
+      packId: pack.id,
+      usedItemIds: ['item-1'],
+      outcome: 'success',
+    })
+    assert.ok(success.ok && success.weights)
+    assert.ok((success.weights!.sourceWeights.handover ?? 1) > 1, 'used handover source weight rises on success')
+    assert.ok((success.weights!.sourceWeights.memory ?? 1) < 1, 'unused source weight falls on success')
+    assert.ok((success.weights!.termWeights.deploy ?? 1) > 1, 'query term weight rises on used success')
+    const afterSuccess = success.weights!.sourceWeights.handover ?? 1
+    const failed = await optimizer.applyFeedback({
+      packId: pack.id,
+      usedItemIds: ['item-1'],
+      outcome: 'failed',
+    })
+    assert.ok(failed.ok && failed.weights)
+    assert.ok(
+      (failed.weights!.sourceWeights.handover ?? 1) < afterSuccess,
+      'used source weight falls on failure',
+    )
+    assert.ok((failed.weights!.termWeights.deploy ?? 1) < (success.weights!.termWeights.deploy ?? 1))
+    const latest = await optimizer.getPack(undefined, 'ses-r225')
+    assert.equal(latest?.id, pack.id, 'latest pack for session is found')
+    const unknown = await optimizer.applyFeedback({ packId: pack.id, usedItemIds: [], outcome: 'unknown' })
+    assert.deepEqual(unknown.weights, failed.weights, 'unknown outcome leaves weights unchanged')
+    const missing = await optimizer.applyFeedback({ packId: 'missing-pack', usedItemIds: [], outcome: 'success' })
+    assert.equal(missing.ok, false)
+
+    // 7. Small frozen before/after measurement (not tuned after the first run).
+    // Frozen set: 4 tasks, one matching source excerpt per task. Before = dump
+    // every source excerpt. After = context_optimizer package at 400 tokens.
+    const frozenTasks = [
+      { id: 'release', query: 'release manifest digest check', expect: 'manifest digest alpha' },
+      { id: 'billing', query: 'billing invoice reconciliation', expect: 'invoice ledger beta' },
+      { id: 'incident', query: 'incident postmortem timeline', expect: 'postmortem timeline gamma' },
+      { id: 'onboarding', query: 'onboarding checklist access', expect: 'onboarding access delta' },
+    ]
+    const frozenSources: ContextCandidate[] = [
+      {
+        sourceType: 'knowledge',
+        sourceRef: 'release/policy',
+        title: 'Release policy',
+        excerpt: 'manifest digest alpha must be checked before release.',
+        timestamp: '2026-12-17T12:00:00.000Z',
+      },
+      {
+        sourceType: 'knowledge',
+        sourceRef: 'billing/ledger',
+        title: 'Billing ledger',
+        excerpt: 'invoice ledger beta reconciliation runs after closing.',
+        timestamp: '2026-12-16T12:00:00.000Z',
+      },
+      {
+        sourceType: 'handover',
+        sourceRef: 'hnd_incident',
+        title: 'Incident handover',
+        excerpt: 'postmortem timeline gamma is required for the incident report.',
+        timestamp: '2026-12-15T12:00:00.000Z',
+      },
+      {
+        sourceType: 'skill',
+        sourceRef: 'onboarding',
+        title: 'Onboarding skill',
+        excerpt: 'onboarding access delta checklist for the new agent.',
+        timestamp: '2026-12-14T12:00:00.000Z',
+      },
+      // Unrelated workspace notes make the raw dump realistic. They do not
+      // match the frozen queries and are expected to fall out of the pack.
+      ...Array.from({ length: 10 }, (_, index) => ({
+        sourceType: 'memory' as const,
+        sourceRef: `archive/note-${index}`,
+        title: `Archive note ${index}`,
+        excerpt: `Historical workspace note ${index} about archived dashboards, legacy scripts, old changelogs, meeting minutes and other unrelated background material kept for reference.`,
+        timestamp: '2026-11-01T12:00:00.000Z',
+      })),
+    ]
+    let beforeTokens = 0
+    let afterTokens = 0
+    let hitsBefore = 0
+    let hitsAfter = 0
+    for (const task of frozenTasks) {
+      const rawDump = frozenSources.map((source) => `${source.title}: ${source.excerpt}`).join('\n')
+      beforeTokens += estimateTokens(rawDump)
+      if (rawDump.toLowerCase().includes(task.expect)) hitsBefore += 1
+      const result = rankAndPack({ query: task.query, maxTokenBudget: 400, candidates: frozenSources })
+      afterTokens += result.metrics.packageTokens
+      if (result.package.toLowerCase().includes(task.expect)) hitsAfter += 1
+      assert.ok(result.metrics.packageTokens <= 400, `frozen task ${task.id} stays in budget`)
+    }
+    assert.ok(afterTokens < beforeTokens, 'packed context uses fewer tokens than the source dump')
+    assert.equal(hitsAfter, hitsBefore, 'packed context keeps every required frozen fact')
+
+    process.stdout.write(
+      `PASS R225 context optimizer: budget=ok dedupe=ok citations=ok redaction=ok feedback=ok empty=ok frozenTasks=${frozenTasks.length} beforeTokens=${beforeTokens} afterTokens=${afterTokens} hitsBefore=${hitsBefore} hitsAfter=${hitsAfter}\n`,
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+await main()

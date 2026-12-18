@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/LukaszZAtos/mcp-aio/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ff9f2e?style=for-the-badge&labelColor=0b1416"></a>
   <img alt="Version 0.1.72" src="https://img.shields.io/badge/version-0.1.72-ff9f2e?style=for-the-badge&labelColor=0b1416">
-  <img alt="381 tools in 52 groups" src="https://img.shields.io/badge/381%20tools%20%C2%B7%2052%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
+  <img alt="382 tools in 52 groups" src="https://img.shields.io/badge/382%20tools%20%C2%B7%2052%20groups-ff9f2e?style=for-the-badge&labelColor=0b1416">
   <img alt="6 languages" src="https://img.shields.io/badge/6%20languages-ff9f2e?style=for-the-badge&labelColor=0b1416">
 </p>
 
@@ -21,7 +21,7 @@
 
 # MCP-AIO
 
-**MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 381 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
+**MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 382 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
 
 Built for 20 agent hosts: Claude Code, Cursor, VS Code, Codex, Devin Desktop (formerly Windsurf), Gemini CLI, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman, Microsoft 365 Copilot and more (see the host matrix). Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; All 88 tools with arguments, returns and errors are documented in its README.
 
@@ -87,13 +87,13 @@ Every connection picks a profile. Start with `gateway` and widen only when a tas
 
 | Profile | Best for | Size | Schema tokens (`tools/list`) |
 | --- | --- | --- | --- |
-| `gateway` | General work through `tool_search` and `tool_dispatch` (includes `submit_feedback`) | 5 entries | 2,443 |
+| `gateway` | General work through `tool_search` and `tool_dispatch` (includes `submit_feedback`) | 5 entries | 2,533 |
 | `minimal` | The smallest useful core set | 21 entries | 11,485 |
-| `coding` | Files, tests and sandboxes | 40 entries | 20,666 |
+| `coding` | Files, tests and sandboxes | 40 entries | 20,601 |
 | `orchestrator` | Multi-agent work | 57 entries | 32,544 |
-| `research` | Search, RAG and sources | 179 entries | 88,674 |
-| `ops` | Operations and hosting | 226 entries | 112,855 |
-| `full` | Everything in the registry | 381 entries | 186,101 |
+| `research` | Search, RAG and sources | 180 entries | 89,267 |
+| `ops` | Operations and hosting | 227 entries | 113,448 |
+| `full` | Everything in the registry | 382 entries | 190,610 |
 
 Choose the profile with `?profile=<id>` on the URL or `X-MCP-Profile: <id>`. A token locked to a profile or group list cannot be widened. See [console/docs/tool-discovery.md](console/docs/tool-discovery.md) and [console/docs/tool-search-quality.md](console/docs/tool-search-quality.md).
 
@@ -117,7 +117,7 @@ More detail for each area is in [console/docs](console/docs), with the full oper
 
 ```mermaid
 flowchart LR
-  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes · Kiro"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>381 tools · 52 groups"]
+  Host["Agent host<br/>Claude Code · Cursor · Codex · Hermes · Kiro"] -->|"OAuth 2.1 or Bearer<br/>Streamable HTTP /mcp"| Core["MCP-AIO server<br/>382 tools · 52 groups"]
   Console["Operator console<br/>6 languages · 8 themes"] --> Core
   Core --> Store["Workspace store<br/>memory · skills · traces · artifacts"]
   Core --> Exec["Sandbox · browser · Docker"]

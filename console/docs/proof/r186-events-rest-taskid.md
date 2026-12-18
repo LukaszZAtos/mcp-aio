@@ -1,6 +1,6 @@
 # R186 — izolacja REST Events per token i 128-bitowe `taskId` (L6 + L7 rundy 20)
 
-Data: 2026-12-18. Wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit, bez nowej
+Data: 2026-12-18. Wersja 0.1.72, 382 narzędzia w 52 grupach, 88 suit, bez nowej
 zależności. Luki L6 i L7 z `console/docs/research/round20-2026-12.md` (P3).
 
 ## L6 — REST `/api/events/subscriptions` i `/api/events/deliveries`

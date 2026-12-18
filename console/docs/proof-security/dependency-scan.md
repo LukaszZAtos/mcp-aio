@@ -15,9 +15,9 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 311 |
-| Source lines scanned | 169000 |
-| `server.registerTool(` registrations | 265 |
+| Source files scanned | 315 |
+| Source lines scanned | 170286 |
+| `server.registerTool(` registrations | 266 |
 | `fetch(` call sites | 89 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 34 |
@@ -71,12 +71,12 @@ private key / provider token literal, or non-registry dependency was found.
 | dependency-install-script | `node_modules/protobufjs` | Package runs an install lifecycle script; review or allowlist it. |
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/config.ts:436` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/config.ts:450` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/doctor.ts:419` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:72,80,87` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3230,5338,8012,14408` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3230,5344,8018,14414` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:218` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:142,143,144,145` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -128,13 +128,13 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 | Surface | Scanned | Blocking | Warnings |
 | --- | ---: | ---: | ---: |
-| Tool descriptions | 381 | 0 | 0 |
+| Tool descriptions | 382 | 0 | 0 |
 | Skill texts | 6 | 0 | 0 |
 | Bridge-pinned tools | 0 | 0 | 0 |
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 
-- Tool descriptions digest: `b4605cc9773e2bc1dccf07427bab141c675befe1047a7af5915237316b648dea`
+- Tool descriptions digest: `5036a36ff4f3a52565ca1ff7ac55fb3888fb76c13ef9847010eec59c84caa2e0`
 - Skill texts digest: `6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

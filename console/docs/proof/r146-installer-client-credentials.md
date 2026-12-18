@@ -75,7 +75,7 @@ All after rebasing on `origin/main` at `688cc35` (R144):
 | `cd console && npm run lint` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run typecheck` (`tsc --noEmit`) | exit 0 |
 | `cd console && npm run build` | exit 0 (`dist-server/` wrote server/stdio bundles) |
-| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 381 tools in 52 groups, 88 test suites, 7 client profiles (github main)` |
+| root `npm run check:facts` | exit 0: `facts match: 0.1.72 with 382 tools in 52 groups, 88 test suites, 7 client profiles (github main)` |
 | `cd console && npm run security:scan` (after the last rebase) | exit 0; `high=0 medium=73 files=281 packages=391 report=docs/proof-security/dependency-scan.md`; fresh report committed (source lines 153421 -> 153541) |
 | `cd console && npm test` | Not completed inside the 5-minute command window on this VM; reached `PASS OAuth ...` and the tail showed passing security/OAuth suites, then the command was stopped by the sandbox timeout. CI runs the full console suite. |
 

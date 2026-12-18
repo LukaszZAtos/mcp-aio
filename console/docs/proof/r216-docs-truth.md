@@ -8,7 +8,7 @@ repository and the product site facts. No code, tests, thresholds, version or
 
 - Version: `console/package.json` is `0.1.72`; root `README.md` badge and the
   site `src/facts.ts` state `0.1.72`; the standalone package stays `0.2.0`.
-- Counts: 381 tools in 52 groups, 88 suites, 7 profiles (`src/facts.ts`,
+- Counts: 382 tools in 52 groups, 88 suites, 7 profiles (`src/facts.ts`,
   `console/package.json`, `README.md`, `console/README.md`,
   `agent-env-mcp-server/README.md` 88 tools in 22 groups, `SETUP_HOSTS` 14).
 - Hosts: `SETUP_HOSTS` has 14 hosts (`claude-code`, `codex`, `cursor`, `vscode`,
@@ -44,7 +44,7 @@ repository and the product site facts. No code, tests, thresholds, version or
 | `console/docs/doctor.md` | "The server name is `agent-env`", example `"agent-env": {`, unknown-host list with nine hosts | server name `mcp-aio`, example `"mcp-aio": {`, full list of all fourteen hosts in the actual order |
 | `console/docs/hosts/inspector.md` | heading "OAuth i DPoP (Inspector 2.19.0+)" | "OAuth and DPoP (Inspector 2.19.0+)" |
 | `agent-env-mcp-server/README.md` | `--print-host-config` list missed `zed` and `continue` | full list: 14 hosts plus `json` and `all` |
-| `console/docs/operator-runbook.md` (tools/list comment) | `298 narzędzi w audycie` | `381 narzędzi w pełnym profilu` |
+| `console/docs/operator-runbook.md` (tools/list comment) | `298 narzędzi w audycie` | `382 narzędzia w pełnym profilu` |
 | `console/docs/operator-runbook.md` (test runner) | `ok: true` after `ALL 60 … PASSED` | `ok: true` when all 88 suites pass (each prints its own `ALL … PASSED`) |
 | `console/docs/operator-runbook.md` (section 2) | no link to the host matrix | sentence linking `console/docs/host-matrix.md` and `console/docs/hosts/README.md` |
 | `console/docs/operator-runbook.md` (section 48) | no link to the manifest design | sentence linking `console/docs/release-manifest.md` and noting enforcement waits for D3 |

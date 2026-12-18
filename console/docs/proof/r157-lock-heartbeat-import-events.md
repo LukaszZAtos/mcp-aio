@@ -3,7 +3,7 @@
 Data: 2026-12-18. Zakres: luki L3 (blokada plikowa nie odbiera żywej blokady
 ani nie zwalnia cudzej) i L4 (import/migracja stanu obejmuje `events/`, import
 jest atomowy i zachowuje kwarantannę R155) z
-`console/docs/research/round16-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
+`console/docs/research/round16-2026-12.md`. Wersja 0.1.72, 382 narzędzia w 52
 grupach, 88 suit, bez nowej zależności, bez zmian `tools/list` i rankingu.
 
 ## L3 — co zmieniono
@@ -112,7 +112,7 @@ grupach, 88 suit, bez nowej zależności, bez zmian `tools/list` i rankingu.
 | `cd console && npm test` | pass — exit 0 (88 suit, log `/tmp/r157-test2.log`) |
 | `cd agent-env-mcp-server && npm run build && node --test scripts/state-cli.test.mjs` | pass (1/1) |
 | `cd agent-env-mcp-server && npm run verify:docs` | pass |
-| `npm run check:facts` (root) | pass — 0.1.72, 381 tools / 52 groups, 88 suites, 7 profiles |
+| `npm run check:facts` (root) | pass — 0.1.72, 382 tools / 52 groups, 88 suites, 7 profiles |
 | `cd console && npm run security:scan` | pass — high 0, medium 74, files 282, packages 391; `console/docs/proof-security/dependency-scan.md` regenerated |
 
 ## CI

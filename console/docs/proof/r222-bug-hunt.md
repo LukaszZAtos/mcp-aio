@@ -1,6 +1,6 @@
 # R222 bug hunt — proof
 
-Date: 2026-12-18. Branch: `main`. Version unchanged: `0.1.72`, 381 tools in
+Date: 2026-12-18. Branch: `main`. Version unchanged: `0.1.72`, 382 tools in
 52 groups, 88 suites, 7 client profiles.
 
 ## Fixed defects
@@ -51,7 +51,7 @@ defect was found, so no code was changed there.
 | `cd console && npm test` | exit 0 (full suite, includes R219/R220) |
 | `cd agent-env-mcp-server && npm test` | exit 0: 557 passed, 0 failed |
 | `cd console && npm run security:scan` | exit 0: high=0 medium=78 files=302 packages=391 poisoningTools=378 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0 poisoningWarnings=0 surfacePin=match |
-| `npm run check:facts` | exit 0: 0.1.72, 381 tools in 52 groups, 88 test suites, 7 client profiles |
+| `npm run check:facts` | exit 0: 0.1.72, 382 tools in 52 groups, 88 test suites, 7 client profiles |
 | `cd agent-env-mcp-server && npm run verify:docs` | exit 0: links, anchors, registry numbers, catalogue and unpublished versions agree |
 | `npm run build` (root site) | exit 0: `main JS 100 kB gzip of 100 kB`, `EN page 112.1 kB of 120 kB`, `within budget` |
 

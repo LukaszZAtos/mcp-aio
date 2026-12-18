@@ -1,7 +1,7 @@
 # R175 — `tools/list_changed` do wszystkich tokenów/sesji legacy i dla zmian mostka (L2 i L3)
 
 Data: 2026-12-18. Zakres: luki L2 (P2) i L3 (P2) z
-`console/docs/research/round19-2026-12.md`. Wersja 0.1.72, 381 narzędzi w 52
+`console/docs/research/round19-2026-12.md`. Wersja 0.1.72, 382 narzędzia w 52
 grupach, 88 suit, bez nowej zależności, bez zmian kontraktu REST mostka,
 odpowiedzi mostka, `LIST_CACHE_HINTS`, reguły wyboru narzędzi, `resources/read`
 ani rankingu.
@@ -73,7 +73,7 @@ Stan na 2026-12-18 (katalog `console/`):
 - `npm run security:scan` — exit 0 (`high=0`).
 - `npm test` w `agent-env-mcp-server/` — exit 0 (build, testy gate,
   verify:registry, verify:docs, smoke).
-- `npm run check:facts` (katalog główny repo) — exit 0 (381 narzędzi, 52 grupy,
+- `npm run check:facts` (katalog główny repo) — exit 0 (382 narzędzia, 52 grupy,
   88 suit, 0.1.72).
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0.
 

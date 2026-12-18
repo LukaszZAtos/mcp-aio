@@ -4,7 +4,7 @@ Celem jest skrócenie drogi od pytania użytkownika do poprawnie wykonanego zada
 
 ## Punkt wyjścia i badania
 
-Na produkcji przed zmianami odczytano 381 narzędzi, 18 skilli i 125 dokumentów RAG. Pojedynczy odczyt katalogu trwał 7,8 s. To próbka diagnostyczna, a nie percentyl. Włączono ranking. Dziewięć zapytań w raporcie to za mało, aby ocenić jego wpływ.
+Na produkcji przed zmianami odczytano 382 narzędzia, 18 skilli i 125 dokumentów RAG. Pojedynczy odczyt katalogu trwał 7,8 s. To próbka diagnostyczna, a nie percentyl. Włączono ranking. Dziewięć zapytań w raporcie to za mało, aby ocenić jego wpływ.
 
 - [MCP tools/list](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) przewiduje paginację. Zainstalowany klient SDK sam pobiera kolejne strony w listTools() bez kursora. Zachowujemy tę obsługę i sprawdzamy ją testem integracyjnym.
 - [Agent Skills](https://agentskills.io/specification) opisuje stopniowe ładowanie informacji. Najpierw dopasowujemy nazwę i opis. Instrukcje i pliki czytamy dopiero po wyborze skilla.

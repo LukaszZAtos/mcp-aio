@@ -1,7 +1,7 @@
 # R158 — notyfikacja zakończenia elicitation URL mode (L8)
 
 Data: 2026-12-18. Zakres: luka L8 z `console/docs/research/round16-2026-12.md`
-(`notifications/elicitation/complete` po URL mode). Wersja 0.1.72, 381 narzędzi
+(`notifications/elicitation/complete` po URL mode). Wersja 0.1.72, 382 narzędzia
 w 52 grupach, bez nowej zależności, bez zmian rankingu, `tools/list` i
 `eval:agent-ux`.
 
@@ -56,7 +56,7 @@ Stan na 2026-12-18 (Node 24.22.1, katalog `console/`):
 - `npx tsx tests/execution-security.test.ts` — exit 0
   (`PASS R150 paid URL elicitation...`, `ALL EXECUTION SECURITY TESTS PASSED`).
 - `npm run verify:docs` (z `agent-env-mcp-server/`) — exit 0 (29 plików,
-  170 linków, 88 narzędzi, 381 narzędzi w 52 grupach).
+  170 linków, 88 narzędzi, 382 narzędzia w 52 grupach).
 - `npm run check:facts` — exit 0.
 - `npm run security:scan` — exit 0 (`high=0 medium=74 files=282 packages=391`);
   odświeżony `console/docs/proof-security/dependency-scan.md` jest w commicie.

@@ -28,7 +28,7 @@ is not flagged by name; it is flagged only when the text matches a rule.
 
 ## What is scanned
 
-- **Our tool surface:** all 378 descriptions from the full profile
+- **Our tool surface:** all 382 descriptions from the full profile
   (`tools/list` equivalent, registered definitions).
 - **Published skill texts:** the six repository playbooks and any promoted
   skills from the local skill gate.
@@ -38,7 +38,7 @@ is not flagged by name; it is flagged only when the text matches a rule.
 
 ## Results on this repository (2026-12-18)
 
-- Tool descriptions: **378 scanned, 0 blocking, 0 warnings**.
+- Tool descriptions: **382 scanned, 0 blocking, 0 warnings**.
 - Skill texts: **6 scanned, 0 blocking, 0 warnings**.
 - Bridge-pinned tools in the repository home: **0 scanned**; a malicious
   bridge fixture is detected in the test (see below).
@@ -106,9 +106,9 @@ It contains:
 {
   "schemaVersion": 1,
   "algorithm": "sha256",
-  "toolDescriptionsDigest": "f9ec436046e8f7315d56cf6e1d1085f8f0339d0d5e6ba1977ba80f176e32b7fe",
+  "toolDescriptionsDigest": "5036a36ff4f3a52565ca1ff7ac55fb3888fb76c13ef9847010eec59c84caa2e0",
   "skillsDigest": "6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8",
-  "toolCount": 378,
+  "toolCount": 382,
   "skillCount": 6
 }
 ```

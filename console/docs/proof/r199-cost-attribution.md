@@ -2,7 +2,7 @@
 
 Data: 2026-12-18. Punkt wyjścia: `d798131d` (R195, zawiera R194) na `main`.
 Zakres: pierwszy krok F1 z `console/docs/research/round21-2026-12.md` — raport
-kosztów per token, bez twardych budżetów. Wersja 0.1.72, 381 narzędzi / 52
+kosztów per token, bez twardych budżetów. Wersja 0.1.72, 382 narzędzia / 52
 grupy / 88 suit bez zmian; bez nowej zależności, nowego narzędzia MCP, zmian
 profili, rankingu ani progów.
 
@@ -34,7 +34,7 @@ profili, rankingu ani progów.
   narzędzi i grupy bez zmian. Opcjonalny parametr zmienia schemat istniejącego
   narzędzia, więc odświeżono `console/docs/proof-agent-ux/tools-snapshot.json`
   (`npx tsx scripts/agent-ux-snapshot.mts --write`): zmieniają się tylko hashe
-  profili `ops` i `full` (nadal 223 i 381 narzędzi; składy profili bez zmian).
+  profili `ops` i `full` (nadal 223 i 382 narzędzia; składy profili bez zmian).
 
 ### REST (`console/server.ts`)
 

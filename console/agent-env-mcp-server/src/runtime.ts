@@ -179,6 +179,7 @@ import { registerEvaluationTools } from './tools/evaluation.js'
 import { registerRoutingTools } from './tools/routing.js'
 import { registerBudgetTools } from './tools/budget.js'
 import { registerOptimizationTools } from './tools/optimization.js'
+import { registerContextOptimizerTool } from './tools/context-optimizer.js'
 import { GoldenRunStore } from './store/golden.js'
 import { registerGoalTools } from './tools/goals.js'
 import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
@@ -214,6 +215,8 @@ import { registerSymbolTools } from './tools/symbols.js'
 import { registerPlanningNotebookTool } from './tools/notebook.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
+import { PromptHistoryStore } from './store/prompt-history.js'
+import { ContextOptimizerStore } from './store/context-optimizer.js'
 
 /** Homes whose quarantine report already reached the log in this process. */
 const loggedQuarantineHomes = new Set<string>()
@@ -230,6 +233,9 @@ export interface UnifiedStores {
   skillGate: SkillGateService
   /** R78: local agent feedback entries from submit_feedback. */
   feedback: FeedbackStore
+  /** R225: short redacted prompt history and learned context relevance weights. */
+  promptHistory: PromptHistoryStore
+  contextOptimizer: ContextOptimizerStore
   /** R89: durable lightweight event log for the Events extension. */
   events: EventStore
   /** R94: opt-in webhook subscriptions and delivery for the Events extension. */
@@ -956,6 +962,11 @@ export async function createUnifiedStores(
   const events = new EventStore(join(cfg.home, 'events'))
   await events.init()
   const feedback = new FeedbackStore(join(cfg.home, 'feedback.jsonl'))
+  const promptHistory = new PromptHistoryStore(cfg.promptHistoryFile, {
+    enabled: cfg.promptHistoryEnabled,
+    maxBytes: cfg.promptHistoryMaxBytes,
+  })
+  const contextOptimizer = new ContextOptimizerStore(cfg.contextOptimizerFile)
   const traces = new TraceStore(cfg.tracesDir, cfg.traceRetention, {
     maxEntries: cfg.traceCacheMaxEntries,
     maxBytes: cfg.traceCacheMaxBytes,
@@ -1091,6 +1102,8 @@ export async function createUnifiedStores(
     usageLearning.init(),
     skillGate.init(),
     feedback.init(),
+    promptHistory.init(),
+    contextOptimizer.init(),
     tokens.init(),
     appStore.init(),
     agentControl.init(),
@@ -1166,6 +1179,8 @@ export async function createUnifiedStores(
     usageLearning,
     skillGate,
     feedback,
+    promptHistory,
+    contextOptimizer,
     events,
     webhooks,
     tokens,
@@ -2351,6 +2366,8 @@ function installPolicyGuardAndFilter(
         traceProfile,
         true,
         stores.usageLearning,
+        options.mrtr?.tokenId ?? null,
+        stores.promptHistory,
       )
       const validatedDispatchHandler = async (rawInput: unknown, ctxInput?: unknown) => {
         const ctx = ctxInput as ServerContext | undefined
@@ -2966,6 +2983,7 @@ export function buildMcpServerInstance(
     traceProfile,
     stores.usageLearning,
     traceTokenId,
+    stores.promptHistory,
   )
   if (options?.lazyArtifactBuild) {
     ;(server as unknown as { __onlyTool?: string }).__onlyTool = options.onlyTool ?? undefined
@@ -3326,6 +3344,26 @@ export function buildMcpServerInstance(
     config: stores.config,
     outcomes: outcomeStore,
   })
+  registerContextOptimizerTool(
+    server,
+    {
+      config: stores.config,
+      optimizer: stores.contextOptimizer,
+      promptHistory: stores.promptHistory,
+      handovers: stores.handovers,
+      traces: stores.traces,
+      memory: stores.memory,
+      skills: stores.skills,
+      reflections: stores.reflections,
+      groundedReflections,
+      knowledgeVault: stores.knowledgeVault,
+      rag: stores.rag,
+      coordinationHub: stores.coordinationHub,
+      secrets: stores.secrets,
+      outcomes: outcomeStore,
+    },
+    context,
+  )
   registerSqliteTools(server, stores.sqlite)
   registerBridgeTools(server, stores.bridge)
   // Dynamically mount enabled external MCP Bridge tools when server.exposeNativeTools is enabled and NOT quarantined

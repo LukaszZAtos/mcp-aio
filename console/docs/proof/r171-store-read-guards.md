@@ -62,11 +62,11 @@ Stan na 2026-12-18 (katalog `console/`, o ile nie podano inaczej):
   `console/docs/proof-security/dependency-scan.md` odświeżony (156559 linii).
 - `npm test` w `agent-env-mcp-server/` (katalog główny repo) — exit 0, build +
   `test:gate` + `verify:registry` + `verify:docs` + smoke: `557 passed, 0 failed`.
-- `npm run check:facts` (katalog główny repo) — pass (381 narzędzi, 52 grupy,
+- `npm run check:facts` (katalog główny repo) — pass (382 narzędzia, 52 grupy,
   88 suit, 7 profili, 0.1.72).
 - `npm run verify:docs` (katalog główny repo, `agent-env-mcp-server/`) — pass:
   29 plików, 170 linków (59 z anchorami), 88 udokumentowanych narzędzi,
-  381 narzędzi w 52 grupach.
+  382 narzędzia w 52 grupach.
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,
 bez zmian progów i zestawów pomiarowych, bez `npm publish`, tagu i force push.

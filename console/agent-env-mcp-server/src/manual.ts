@@ -1,14 +1,15 @@
 import { PLAYBOOK_TITLES_LINE } from './lib/playbooks.js'
 
 export const FIRST_CONTACT_INSTRUCTIONS =
-  'First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback.'
+  'First connection: use profile gateway (default; ?profile or stdio --profile <id> to widen). OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource or Authorization: Bearer <token>. Call tool_search; missing something? call submit_feedback.'
 
 export const MANUAL_SUMMARY = [
   FIRST_CONTACT_INSTRUCTIONS,
   'MCP-AIO is a persistent agent environment.',
-  'Call env_overview or knowledge_context to orient; after a restart read agentenv://resume.',
-  'Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals.',
+  'Call env_overview to orient; after restart read agentenv://resume.',
+  'Use fs_list/fs_grep before reads, fs_edit, SecretStore ({{secret:name}}), Policy Gate approvals.',
   'On gateway: tool_search, tool_describe, tool_dispatch for one call; code_mode_exec for chains and fan-out (mcp.callProjected).',
+  'Use context_optimizer action pack at task start, handover or long pause.',
   PLAYBOOK_TITLES_LINE,
 ].join(' ')
 
@@ -21,6 +22,7 @@ export const MANUAL = `# MCP-AIO Operator & Agent Manual
 4. **Governance & Policy Gate**: High-risk actions (\`sandbox_exec\`, mutating \`http_request\`, \`git_commit\`, SQL writes, cron jobs, external MCP bridge calls, Cloudflare Pages deploys) may require operator approval bound to the canonical parameter SHA-256 hash.
 5. **Secrets**: Store credentials with \`secret_set\` and reference them via \`{{secret:name}}\` so secrets never leak into logs or transcripts.
 6. **Handovers & Traces**: Record off-tool milestones with \`trace_record\`, diagnose bottlenecks with \`trace_analyze\`, and finish sessions with \`handover_save\`.
+7. **Task-start context**: At the start of a complex task, after a handover, or after a long pause, call \`context_optimizer\` with \`action: "pack"\` and the task query. It ranks similar prompt history, handovers, handoff capsules, repeated trace paths, memory, reflections, skills, knowledge vault and RAG within a hard token budget, cites every item, and removes duplicates. After the task, call it again with \`action: "feedback"\`, the used item ids and the outcome so source-type and term weights learn from results.
 
 ## Playbooks (start here for common tasks)
 The start instructions carry only the short title list. The full macro prompt is one resource read away, so the whole set never fills the context.
@@ -40,6 +42,7 @@ The start instructions carry only the short title list. The full macro prompt is
 1. **Search first.** Call \`tool_search({ query: "save a memory note" })\` to get up to 8 compact hits with the exact tool name, a one-sentence description and when to use it (Polish queries work too). Call \`tool_describe({ tools: ["memory_set"] })\` for up to 5 names to get the full \`inputSchema\` and an example call.
 2. **Dispatch next.** Call \`tool_dispatch({ tool: "memory_set", args: { key: "release/notes", value: "..." } })\`. Arguments are validated against the schema: \`INVALID_ARGUMENTS\` names the field, type and allowed values. A gated action returns \`input_required\` (MRTR) or \`APPROVAL_REQUIRED\` while it waits for consent; it does not report success.
 3. **Chain in code mode.** Use \`tool_dispatch\` for a single call; use \`code_mode_exec\` for chains and fan-out (several calls in one turn) and return only the fields you need. \`mcp.callProjected(tool, args, fields)\` calls a tool and returns only the selected fields: use dots for nested objects and \`[]\` for arrays, for example \`const r = await mcp.callProjected("memory_search", { query: "release" }, ["total", "hits[].key"]); return r;\`. A missing field is omitted instead of throwing; a tool error returns the normal \`{ ok: false, isError: true, data, text }\` envelope. \`mcp.call(tool, args)\` returns the full result envelope; the sandbox also exposes \`mcp.search(query)\`. Approval, budget and Token Policy Ceiling are enforced on every call.
+4. **Task-start context.** On gateway, start a complex task, a handover or a long pause with \`tool_search({"query": "context pack prompt history handover trace"})\`, then \`tool_dispatch\` to \`context_optimizer\` with \`action: "pack"\`. Close the task with \`action: "feedback"\`.
 
 ## MCP Apps views (optional)
 \`mcp_apps_status\`, \`mcp_apps_diff\` and \`mcp_apps_budget\` return normal text and \`structuredContent\` on every host. When the host declares the \`io.modelcontextprotocol/ui\` extension, their tool definitions also carry \`_meta.ui.resourceUri\` and the host may render the matching \`ui://mcp-aio/...\` view. Without that capability the tools stay text-only, and calling \`mcp_apps_diff\` without \`path\` asks for it with \`input_required\` on a client that supports elicitation.

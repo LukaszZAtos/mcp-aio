@@ -91,6 +91,13 @@ export interface Config {
   ragIndexFile: string
   testRunsDir: string
   outcomesFile: string
+  /** R225: short redacted prompt history JSONL; enabled by default, disabled with AGENT_ENV_PROMPT_HISTORY=0. */
+  promptHistoryFile: string
+  promptHistoryEnabled: boolean
+  promptHistoryMaxBytes: number
+  /** R225: context optimizer packs and learned relevance weights. */
+  contextOptimizerFile: string
+  contextOptimizerBudget: number
   groundedReflectionsFile: string
   promotionsFile: string
   candidatesFile: string
@@ -312,6 +319,13 @@ export const config: Config = {
   ragIndexFile: resolve(process.env.AGENT_ENV_RAG_FILE?.trim() || join(home, 'rag-index.json')),
   testRunsDir: resolve(process.env.AGENT_ENV_TEST_RUNS_DIR?.trim() || join(home, 'test-runs')),
   outcomesFile: resolve(process.env.AGENT_ENV_OUTCOMES_FILE?.trim() || join(home, 'outcomes', 'outcomes.jsonl')),
+  promptHistoryFile: resolve(process.env.AGENT_ENV_PROMPT_HISTORY_FILE?.trim() || join(home, 'prompt-history.jsonl')),
+  promptHistoryEnabled: boolEnv('AGENT_ENV_PROMPT_HISTORY', true),
+  promptHistoryMaxBytes: intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024),
+  contextOptimizerFile: resolve(
+    process.env.AGENT_ENV_CONTEXT_OPTIMIZER_FILE?.trim() || join(home, 'context-optimizer.json'),
+  ),
+  contextOptimizerBudget: Math.min(4000, Math.max(200, intEnv('AGENT_ENV_CONTEXT_PACK_BUDGET', 900))),
   groundedReflectionsFile: resolve(
     process.env.AGENT_ENV_GROUNDED_REFLECTIONS_FILE?.trim() || join(home, 'reflections', 'grounded.jsonl'),
   ),

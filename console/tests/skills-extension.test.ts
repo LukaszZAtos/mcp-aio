@@ -10,7 +10,7 @@
  * - an unknown skill answers with a hint, not a silent empty result;
  * - a changed file answers SKILL_DIGEST_MISMATCH until skills/get refreshes
  *   the manifest;
- * - no tool is added to tools/list (gateway 5, minimal 21, full 381), so the
+ * - no tool is added to tools/list (gateway 5, minimal 21, full 382), so the
  *   gateway token count is unchanged;
  * - the repository playbooks pass the secret scan.
  *
@@ -316,7 +316,7 @@ async function main(): Promise<void> {
     }
     assert.equal((await listTools('gateway')).length, 5, 'gateway stays at 5 tools (four meta-tools and submit_feedback)')
     assert.equal((await listTools('minimal')).length, 21, 'minimal stays at 21 tools')
-    assert.equal((await listTools('full')).length, 381, 'full stays at 381 tools')
+    assert.equal((await listTools('full')).length, 382, 'full stays at 382 tools')
     const fullNames = (await listTools('full')).map((tool) => tool.name)
     assert.equal(fullNames.includes('skills/list') || fullNames.includes('skills/get'), false, 'skills methods are not tools')
 

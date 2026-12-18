@@ -4457,6 +4457,12 @@ export class AgentCoordinationAndEnvHubStore {
   // 7. ZERO-LOSS CONTEXT HANDOFF CAPSULES (SHA-256 + SEMANTIC LOCK TRANSFER)
   // ==========================================================================
 
+  async listHandoffCapsules(limit = 20): Promise<ContextHandoffCapsule[]> {
+    const state = await this.load()
+    const max = Math.max(1, Math.min(limit, 100))
+    return state.handoffCapsules.slice(0, max).map(cloneHandoffCapsule)
+  }
+
   async createHandoffCapsule(
     deps: { memory?: MemoryStore },
     input: {

@@ -1561,7 +1561,8 @@ const codingFacts = factsSource.match(/coding:\s*\{\s*tools:\s*(\d+),\s*groups:\
 const codingProfile = profiles.find((p) => p.id === 'coding')
 const codingTools = codingProfile
   ? codingProfile.groups.reduce((sum, id) => sum + (groups.find((g) => g.group === id)?.tools.length ?? 0), 0) -
-    codingProfile.excludes.length
+    codingProfile.excludes.length +
+    codingProfile.extras.length
   : 0
 const unknownGroups = profiles.flatMap((p) => p.groups.filter((id) => !knownGroups.has(id)))
 

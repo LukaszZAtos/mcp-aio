@@ -2767,7 +2767,7 @@
     },
     "coding": {
       "count": 40,
-      "hash": "b35a0bca70c89fc20c14753208627ed6c7d2d8d4ba7ad1599e20115a8999ed7d",
+      "hash": "19cb001d2d15f98f8849bcd8ce2d3c2718adace84fcf65825b6015148f3252eb",
       "tools": [
         {
           "name": "artifact_delete",
@@ -3077,6 +3077,79 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "context_optimizer",
+          "title": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge",
+          "description": "One orchestrator. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "default": "pack",
+                "enum": [
+                  "pack",
+                  "feedback",
+                  "history"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "outcome": {
+                "description": "Task outcome for action \"feedback\".",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "packId": {
+                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              },
+              "query": {
+                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              },
+              "usedItemIds": {
+                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -4968,171 +5041,6 @@
             "idempotentHint": false,
             "openWorldHint": false,
             "readOnlyHint": false
-          }
-        },
-        {
-          "name": "sandbox_info",
-          "title": "Inspect sandbox directory and shell settings",
-          "description": "Show sandbox path, shell. When to use: read data; not other tasks (use sandbox_list). Returns: outputSchema. Side effects: read-only. Retry safety: safe_read_only.",
-          "inputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "additionalProperties": false,
-            "properties": {},
-            "type": "object"
-          },
-          "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "anyOf": [
-              {
-                "additionalProperties": {},
-                "properties": {
-                  "commandTimeoutMs": {
-                    "type": "number"
-                  },
-                  "fileCount": {
-                    "type": "number"
-                  },
-                  "files": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "size": {
-                          "type": "number"
-                        },
-                        "type": {
-                          "enum": [
-                            "file",
-                            "directory"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path",
-                        "size",
-                        "type"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "isolatedCells": {
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "executionCount": {
-                          "type": "number"
-                        },
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "networkPolicy": {
-                          "type": "string"
-                        },
-                        "profile": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "profile",
-                        "networkPolicy",
-                        "executionCount"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  },
-                  "isolatedCellsCount": {
-                    "type": "number"
-                  },
-                  "maxTimeoutMs": {
-                    "type": "number"
-                  },
-                  "sandboxDir": {
-                    "type": "string"
-                  },
-                  "shell": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "sandboxDir",
-                  "shell",
-                  "commandTimeoutMs",
-                  "maxTimeoutMs",
-                  "isolatedCellsCount",
-                  "isolatedCells",
-                  "fileCount",
-                  "files"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": {},
-                "properties": {
-                  "artifactId": {
-                    "type": "string"
-                  },
-                  "inlineBudgetChars": {
-                    "type": "number"
-                  },
-                  "nextActions": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "readLines": {
-                        "type": "string"
-                      },
-                      "search": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "readLines",
-                      "search"
-                    ],
-                    "type": "object"
-                  },
-                  "reason": {
-                    "type": "string"
-                  },
-                  "resourceUri": {
-                    "type": "string"
-                  },
-                  "totalChars": {
-                    "type": "number"
-                  },
-                  "trimmed": {
-                    "const": true,
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "trimmed",
-                  "reason",
-                  "artifactId",
-                  "resourceUri",
-                  "totalChars",
-                  "inlineBudgetChars",
-                  "nextActions"
-                ],
-                "type": "object"
-              }
-            ],
-            "type": "object"
-          },
-          "annotations": {
-            "destructiveHint": false,
-            "idempotentHint": true,
-            "openWorldHint": false,
-            "readOnlyHint": true
           }
         },
         {
@@ -12913,8 +12821,8 @@
       ]
     },
     "research": {
-      "count": 179,
-      "hash": "447851878bd06ba2b0c764e6b043fb2c1cfdb818f2cf8c67e142c4d485259c07",
+      "count": 180,
+      "hash": "6afdd6fa1c4c30b300c07027f880e5e36b0a56387d8ff7fe235805f7882917a8",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -17118,6 +17026,79 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "context_optimizer",
+          "title": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge",
+          "description": "One orchestrator. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "default": "pack",
+                "enum": [
+                  "pack",
+                  "feedback",
+                  "history"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "outcome": {
+                "description": "Task outcome for action \"feedback\".",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "packId": {
+                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              },
+              "query": {
+                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              },
+              "usedItemIds": {
+                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -26481,8 +26462,8 @@
       ]
     },
     "ops": {
-      "count": 226,
-      "hash": "a9d28957fa59684918f02369b4a2424ae8799d1032659a4fc8321ab7ff801ae9",
+      "count": 227,
+      "hash": "1e559911bf45d7bcc587a52e2203c1c597855067b9787b29992de33aed4a0f02",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -31528,6 +31509,79 @@
             "idempotentHint": true,
             "openWorldHint": false,
             "readOnlyHint": true
+          }
+        },
+        {
+          "name": "context_optimizer",
+          "title": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge",
+          "description": "One orchestrator. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "default": "pack",
+                "enum": [
+                  "pack",
+                  "feedback",
+                  "history"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "outcome": {
+                "description": "Task outcome for action \"feedback\".",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "packId": {
+                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              },
+              "query": {
+                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              },
+              "usedItemIds": {
+                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
           }
         },
         {
@@ -43625,8 +43679,8 @@
       ]
     },
     "full": {
-      "count": 381,
-      "hash": "3e2ec656ee7423fd94405fee0ea41075f3b6042f242f656686956001645eaeb1",
+      "count": 382,
+      "hash": "810e734967c6af0d8c1571f712879ccc0c5c8121767de1cc3c665a177d1b8f1d",
       "tools": [
         {
           "name": "agent_activity",
@@ -50743,6 +50797,79 @@
             "destructiveHint": false,
             "idempotentHint": false,
             "openWorldHint": true,
+            "readOnlyHint": false
+          }
+        },
+        {
+          "name": "context_optimizer",
+          "title": "Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge",
+          "description": "One orchestrator. When to use: modify state; not other tasks (use tool_search). Returns: saved record or id. Side effects: write; changes state. Retry safety: never_retry (retry only with the same Idempotency-Key).",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "default": "pack",
+                "enum": [
+                  "pack",
+                  "feedback",
+                  "history"
+                ],
+                "type": "string"
+              },
+              "limit": {
+                "description": "Maximum entries returned by action \"history\". Minimum value: 1. Maximum value: 50.",
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "outcome": {
+                "description": "Task outcome for action \"feedback\".",
+                "enum": [
+                  "success",
+                  "partial",
+                  "failed",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "packId": {
+                "description": "Pack id returned by action \"pack\"; defaults to the latest pack for this session. Minimum length: 3. Maximum length: 80.",
+                "maxLength": 80,
+                "minLength": 3,
+                "type": "string"
+              },
+              "query": {
+                "description": "Task query used to rank and compress context for action \"pack\". Minimum length: 2. Maximum length: 500.",
+                "maxLength": 500,
+                "minLength": 2,
+                "type": "string"
+              },
+              "tokenBudget": {
+                "description": "Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900). Minimum value: 200. Maximum value: 4000.",
+                "maximum": 4000,
+                "minimum": 200,
+                "type": "integer"
+              },
+              "usedItemIds": {
+                "description": "Item ids from the pack that were actually used (for example [\"item-1\", \"item-2\"]). Maximum items: 100.",
+                "items": {
+                  "description": "Minimum length: 1. Maximum length: 80.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": null,
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
             "readOnlyHint": false
           }
         },

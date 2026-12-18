@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
+import type { PromptHistoryStore } from '../store/prompt-history.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
@@ -174,6 +175,7 @@ export function wrapToolHandlerWithTracing(
   nested = false,
   usage?: UsageLearningStore,
   tokenId?: string | null | (() => string | null),
+  promptHistory?: PromptHistoryStore,
 ): (...callArgs: unknown[]) => Promise<unknown> {
   return async (...callArgs: unknown[]) => {
     const currentSessionId = typeof sessionId === 'function' ? sessionId() : sessionId
@@ -414,6 +416,22 @@ export function wrapToolHandlerWithTracing(
           tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
         )
         recordPrometheusToolCall({ tool: name, profile, status: event.status, durationMs, tokens, costUsd: estimatedCostUsd })
+        if (promptHistory?.enabled) {
+          await promptHistory
+            .recordFromToolCall({
+              rawArgs,
+              profile,
+              tool: name,
+              inputTokens: inputCount.tokens,
+              outputTokens: outputCount.tokens,
+              durationMs,
+              outcome: isError ? 'failed' : 'success',
+              sessionId: currentSessionId,
+              agent: currentAgent,
+              extraSecrets,
+            })
+            .catch(() => null)
+        }
         if (otel?.enabled) {
           void emitOtelSpan(
             {
@@ -553,6 +571,22 @@ export function wrapToolHandlerWithTracing(
           tokens,
           costUsd: roundUsd(tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens })),
         })
+        if (promptHistory?.enabled) {
+          await promptHistory
+            .recordFromToolCall({
+              rawArgs,
+              profile,
+              tool: name,
+              inputTokens: inputCount.tokens,
+              outputTokens: outputCount.tokens,
+              durationMs,
+              outcome: 'failed',
+              sessionId: currentSessionId,
+              agent: currentAgent,
+              extraSecrets,
+            })
+            .catch(() => null)
+        }
         if (otel?.enabled) {
           void emitOtelSpan(
             {
@@ -693,6 +727,7 @@ export function installToolTracing(
   profile = 'stdio',
   usage?: UsageLearningStore,
   tokenId?: string | null | (() => string | null),
+  promptHistory?: PromptHistoryStore,
 ): void {
   const target = server as unknown as PatchableServer
   const original = target.registerTool.bind(server)
@@ -713,6 +748,7 @@ export function installToolTracing(
       false,
       usage,
       tokenId,
+      promptHistory,
     )
     return original(name, toolConfig, wrapped)
   }

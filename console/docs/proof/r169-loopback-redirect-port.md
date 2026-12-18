@@ -5,7 +5,7 @@ Data: 2026-12-18. Baza: `main` na `915e4e14` (po R166 CIMD cache i
 commitem). Zakres: luka L2 z `console/docs/research/round18-2026-12.md` —
 serwer OAuth wymagał dokładnego stringowego dopasowania `redirect_uri`, także
 dla `http://` na loopback, więc natywny klient (RFC 8252 §7.3) z losowym
-portem dostawał 400. Bez zmian: wersja 0.1.72, 88 suit, 381 narzędzi w 52
+portem dostawał 400. Bez zmian: wersja 0.1.72, 88 suit, 382 narzędzia w 52
 grupach, zero nowych zależności, CIMD cache i `private_key_jwt` z R166,
 `validRedirectUri` dla HTTPS, `iss`, DPoP, progi/bramki/pomiary oraz
 `src/lib/tasks-extension.ts`, `runtime.ts`, `console/server.ts` (R168 w innym
@@ -75,7 +75,7 @@ czacie).
 - `npm run i18n:gate` — pass: 103 UI files + server files, 96 allowlisted
   texts, 3 allowlisted paths.
 - `npm run verify:docs` (w `agent-env-mcp-server/`) — pass: 378/52, 88 suit.
-- `npm run check:facts` (w katalogu głównym) — pass: 0.1.72, 381 narzędzi w
+- `npm run check:facts` (w katalogu głównym) — pass: 0.1.72, 382 narzędzia w
   52 grupach, 88 suit, 7 profili.
 - `npm run security:scan` (w `console/`) — pass: `high=0 medium=74 files=285
   packages=391`; raport `console/docs/proof-security/dependency-scan.md` bez

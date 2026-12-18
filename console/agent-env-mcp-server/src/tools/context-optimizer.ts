@@ -1,0 +1,362 @@
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Config } from '../config.js'
+import type { AgentContext } from '../lib/context.js'
+import {
+  estimateTokens,
+  rankAndPack,
+  tokenizeContext,
+  type ContextCandidate,
+} from '../lib/context-optimizer.js'
+import { describeError, fail, okJson } from '../lib/result.js'
+import type { AgentCoordinationAndEnvHubStore } from '../store/agent-coordination-hub.js'
+import type { ContextOptimizerStore } from '../store/context-optimizer.js'
+import type { KnowledgeVaultStore } from '../store/cost-attribution-vault.js'
+import type { GroundedReflectionStore } from '../store/grounded-reflections.js'
+import type { HandoverStore } from '../store/handovers.js'
+import type { MemoryStore } from '../store/memory.js'
+import type { OutcomeStore } from '../store/outcomes.js'
+import type { PromptHistoryStore } from '../store/prompt-history.js'
+import type { RagStore } from '../store/rag.js'
+import type { ReflectionStore } from '../store/reflections.js'
+import type { SecretStore } from '../store/secrets.js'
+import type { SkillRecord, SkillStore } from '../store/skills.js'
+import type { TraceStore } from '../store/traces.js'
+import { mineToolSequences } from '../trajectory/mine.js'
+
+export interface ContextOptimizerDeps {
+  config: Config
+  optimizer: ContextOptimizerStore
+  promptHistory: PromptHistoryStore
+  handovers: HandoverStore
+  traces: TraceStore
+  memory: MemoryStore
+  skills: SkillStore
+  reflections: ReflectionStore
+  groundedReflections: GroundedReflectionStore
+  knowledgeVault: KnowledgeVaultStore
+  rag: RagStore
+  coordinationHub: AgentCoordinationAndEnvHubStore
+  secrets: SecretStore
+  outcomes: OutcomeStore
+}
+
+async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await promise
+  } catch {
+    return fallback
+  }
+}
+
+export function registerContextOptimizerTool(
+  server: McpServer,
+  deps: ContextOptimizerDeps,
+  context: AgentContext,
+): void {
+  server.registerTool(
+    'context_optimizer',
+    {
+      title: 'Build a cited, budgeted context pack from prompt history, handovers, traces and workspace knowledge',
+      description:
+        'One orchestrator for task-start context. Use it at the start of a complex task, after a handover, or after a long pause. It collects similar prompt history entries, handovers, handoff capsules, repeated successful trace patterns, memory, verified facts, reflections, skills, knowledge vault entries and RAG hits; ranks them; removes duplicates; redacts secrets; and compresses them into one package strictly within a token budget (default about 900, configurable 200-4000). Every item carries its source citation. Returns the ready-to-inject package plus package vs source token counts and rejected item counts. Action "feedback" records which pack items were used and the task outcome, then changes source-type and term relevance weights (never rules by tool id or name) and appends an outcome ledger entry. Action "history" lists the short redacted prompt history entries; full prompt text is never stored. Reads only local workspace stores and never makes a network call.',
+      inputSchema: z.object({
+        action: z.enum(['pack', 'feedback', 'history']).default('pack'),
+        query: z.string().trim().min(2).max(500).optional().describe('Task query used to rank and compress context for action "pack".'),
+        tokenBudget: z
+          .number()
+          .int()
+          .min(200)
+          .max(4000)
+          .optional()
+          .describe('Hard token budget for the package (default from AGENT_ENV_CONTEXT_PACK_BUDGET, normally 900).'),
+        limit: z.number().int().min(1).max(50).optional().describe('Maximum entries returned by action "history".'),
+        packId: z.string().min(3).max(80).optional().describe('Pack id returned by action "pack"; defaults to the latest pack for this session.'),
+        usedItemIds: z
+          .array(z.string().min(1).max(80))
+          .max(100)
+          .optional()
+          .describe('Item ids from the pack that were actually used (for example ["item-1", "item-2"]).'),
+        outcome: z.enum(['success', 'partial', 'failed', 'unknown']).optional().describe('Task outcome for action "feedback".'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      try {
+        if (args.action === 'history') {
+          const listed = await deps.promptHistory.list({ limit: args.limit ?? 20 })
+          const queryLower = (args.query ?? '').trim().toLowerCase()
+          const terms = queryLower ? tokenizeContext(queryLower) : []
+          const entries = listed.entries
+            .filter((entry) => {
+              if (!queryLower) return true
+              const text = `${entry.snippet} ${entry.toolsUsed.join(' ')} ${entry.profile}`.toLowerCase()
+              return text.includes(queryLower) || terms.some((term) => text.includes(term))
+            })
+            .slice(0, args.limit ?? 20)
+          return okJson({
+            ok: true,
+            action: 'history',
+            enabled: deps.promptHistory.enabled,
+            count: entries.length,
+            entries,
+            skippedLines: listed.skippedLines,
+            fullContentStored: false,
+          })
+        }
+
+        if (args.action === 'feedback') {
+          if (!args.outcome) {
+            return fail('Give outcome (success, partial, failed or unknown) for action "feedback".', 'Use the verdict from outcome_record or submit_feedback when available.')
+          }
+          const result = await deps.optimizer.applyFeedback({
+            packId: args.packId,
+            sessionId: context.sessionId,
+            usedItemIds: args.usedItemIds ?? [],
+            outcome: args.outcome,
+          })
+          if (!result.ok || !result.pack || !result.feedback) {
+            return fail(result.error ?? 'Could not apply context optimizer feedback.')
+          }
+          const ledger = deps.outcomes.append({
+            source: 'context_optimizer',
+            kind: 'context_pack_feedback',
+            outcome: args.outcome,
+            ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+            ...(context.agent ? { agent: context.agent } : {}),
+            evidence: {
+              packId: result.pack.id,
+              usedItemIds: result.feedback.usedItemIds,
+              unusedItemIds: result.feedback.unusedItemIds,
+              sourceDeltas: result.feedback.sourceDeltas,
+              termDelta: result.feedback.termDelta,
+              workPerformed: false,
+            },
+          })
+          await deps.outcomes.waitForPending()
+          return okJson({
+            ok: true,
+            action: 'feedback',
+            packId: result.pack.id,
+            outcome: args.outcome,
+            usedItemIds: result.feedback.usedItemIds,
+            unusedItemIds: result.feedback.unusedItemIds,
+            feedback: result.feedback,
+            weights: result.weights,
+            outcomeLedgerId: ledger.id,
+          })
+        }
+
+        const query = (args.query ?? '').trim()
+        if (query.length < 2) {
+          return fail('Give a task query (query) for action "pack".', 'Pass the user task or a short description of the work you are starting.')
+        }
+        const maxTokenBudget = args.tokenBudget ?? deps.config.contextOptimizerBudget ?? 900
+        const extraSecrets = await safe(deps.secrets.rawValues(), [])
+
+        const [historyListed, handoverList, capsules, traces, memoryHits, factRecords, reflections, grounded, skillMetas, vaultEntries, ragResult] =
+          await Promise.all([
+            safe(deps.promptHistory.list({ limit: 200 }), { entries: [], skippedLines: 0 }),
+            safe(deps.handovers.list(40), []),
+            safe(deps.coordinationHub.listHandoffCapsules(20), []),
+            safe(deps.traces.read({ limit: 2000 }), []),
+            safe(deps.memory.search({ query, limit: 12 }), { hits: [], total: 0 }),
+            Promise.all([
+              safe(deps.memory.list({ tag: 'fact' }), []),
+              safe(deps.memory.list({ tag: 'verified' }), []),
+            ]),
+            safe(deps.reflections.list(), []),
+            safe(deps.groundedReflections.list({ status: 'grounded', limit: 30 }), {
+              records: [],
+              total: 0,
+              skippedLines: 0,
+              byStatus: { grounded: 0, rejected: 0 },
+              file: '',
+            }),
+            safe(deps.skills.list(), []),
+            safe(deps.knowledgeVault.listEntries(), []),
+            safe(deps.rag.search({ query, limit: 6 }), { query, collection: null, totalCandidates: 0, hits: [] }),
+          ])
+
+        const candidates: ContextCandidate[] = []
+        for (const entry of historyListed.entries) {
+          candidates.push({
+            sourceType: 'prompt_history',
+            sourceRef: entry.id,
+            title: `Prompt: ${entry.snippet.slice(0, 70)}`,
+            excerpt: `"${entry.snippet}" | profile ${entry.profile} | tool ${entry.tool} | outcome ${entry.outcome} | tokens ${entry.inputTokens}/${entry.outputTokens}`,
+            timestamp: entry.ts,
+            contentHash: entry.contentHash,
+          })
+        }
+        for (const handover of handoverList) {
+          const parts = [
+            handover.summary,
+            handover.done.length > 0 ? `done: ${handover.done.slice(0, 3).join('; ')}` : '',
+            handover.next.length > 0 ? `next: ${handover.next.slice(0, 3).join('; ')}` : '',
+            handover.blockers.length > 0 ? `blockers: ${handover.blockers.slice(0, 2).join('; ')}` : '',
+          ].filter(Boolean)
+          candidates.push({
+            sourceType: 'handover',
+            sourceRef: handover.id,
+            title: `Handover: ${handover.title}`,
+            excerpt: parts.join(' | '),
+            timestamp: handover.updatedAt,
+          })
+        }
+        for (const capsule of capsules) {
+          const parts = [
+            capsule.executiveSummary,
+            capsule.completedDeliverables.length > 0 ? `done: ${capsule.completedDeliverables.slice(0, 3).join('; ')}` : '',
+            capsule.nextStepChecklist.length > 0 ? `next: ${capsule.nextStepChecklist.slice(0, 3).join('; ')}` : '',
+          ].filter(Boolean)
+          candidates.push({
+            sourceType: 'handoff_capsule',
+            sourceRef: capsule.id,
+            title: `Handoff capsule: ${capsule.taskTitle}`,
+            excerpt: parts.join(' | '),
+            timestamp: capsule.createdAt,
+            contentHash: capsule.capsuleSha256,
+          })
+        }
+        const mined = mineToolSequences(traces, {
+          minLength: 2,
+          maxLength: 5,
+          minSupport: 2,
+          limit: 20,
+          groupBy: 'timeline',
+        })
+        for (const pattern of mined.patterns) {
+          candidates.push({
+            sourceType: 'trace_pattern',
+            sourceRef: pattern.key,
+            title: `Repeated successful trace pattern (${pattern.length} steps)`,
+            excerpt: `repeated successful path: ${pattern.tools.join(' -> ')} | support ${pattern.support} | sessions ${pattern.sessions.length}`,
+            timestamp: pattern.lastAt,
+          })
+        }
+
+        const factByKey = new Map<string, (typeof factRecords)[number][number]>()
+        for (const fact of [...factRecords[0], ...factRecords[1]]) factByKey.set(fact.key, fact)
+        for (const fact of factByKey.values()) {
+          candidates.push({
+            sourceType: 'fact',
+            sourceRef: fact.key,
+            title: `Verified fact: ${fact.key}`,
+            excerpt: fact.value,
+            timestamp: fact.updatedAt,
+          })
+        }
+        for (const hit of memoryHits.hits) {
+          if (factByKey.has(hit.key)) continue
+          candidates.push({
+            sourceType: 'memory',
+            sourceRef: hit.key,
+            title: `Memory: ${hit.key}`,
+            excerpt: hit.excerpt,
+            timestamp: hit.updatedAt,
+          })
+        }
+        for (const reflection of reflections.slice(0, 40)) {
+          candidates.push({
+            sourceType: 'reflection',
+            sourceRef: reflection.id,
+            title: `Reflection: ${reflection.title}`,
+            excerpt: `${reflection.observations.slice(0, 3).join('; ')} | hypothesis: ${reflection.rootCauseHypothesis} | status ${reflection.verificationStatus}`,
+            timestamp: reflection.updatedAt,
+          })
+        }
+        for (const reflection of grounded.records) {
+          candidates.push({
+            sourceType: 'reflection',
+            sourceRef: reflection.id,
+            title: `Grounded reflection: ${reflection.claim.slice(0, 90)}`,
+            excerpt: `${reflection.claim} | why: ${reflection.rationale} | evidence: ${reflection.resolvedEvidence.slice(0, 2).map((ev) => ev.excerpt ?? ev.ref).join('; ')}`,
+            timestamp: reflection.at,
+          })
+        }
+        const loadedSkills = (
+          await Promise.all(skillMetas.slice(0, 20).map((meta) => safe(deps.skills.read(meta.slug), null)))
+        ).filter((skill): skill is SkillRecord => skill !== null)
+        for (const skill of loadedSkills) {
+          candidates.push({
+            sourceType: 'skill',
+            sourceRef: skill.slug,
+            title: `Skill: ${skill.name}`,
+            excerpt: `${skill.description} | ${skill.instructions.slice(0, 320)}`,
+            timestamp: skill.updatedAt,
+          })
+        }
+        for (const entry of vaultEntries) {
+          const latest = entry.versions[entry.versions.length - 1]
+          if (!latest) continue
+          candidates.push({
+            sourceType: 'knowledge',
+            sourceRef: entry.slug,
+            title: `Knowledge: ${entry.title}`,
+            excerpt: `${latest.summary} | ${latest.content.slice(0, 320)}`,
+            timestamp: latest.committedAt,
+          })
+        }
+        for (const hit of ragResult.hits) {
+          candidates.push({
+            sourceType: 'rag',
+            sourceRef: `${hit.docId}#${hit.chunkIndex}`,
+            title: `RAG: ${hit.title}`,
+            excerpt: hit.excerpt,
+          })
+        }
+
+        const weights = await deps.optimizer.weights()
+        const packed = rankAndPack({
+          query,
+          maxTokenBudget,
+          candidates,
+          weights,
+          extraSecrets,
+        })
+        const pack = await deps.optimizer.savePack({
+          sessionId: context.sessionId,
+          queryHash: packed.queryHash,
+          queryTerms: packed.queryTerms,
+          maxTokenBudget: packed.metrics.maxTokenBudget,
+          packageTokens: packed.metrics.packageTokens,
+          sourceTokens: packed.metrics.sourceTokens,
+          includedItems: packed.metrics.includedItems,
+          rejectedItems: packed.metrics.rejectedItems,
+          items: packed.items.map((item) => ({
+            id: item.id,
+            sourceType: item.sourceType,
+            sourceRef: item.sourceRef,
+            tokens: item.tokens,
+            relevance: item.relevance,
+          })),
+        })
+        const sourcesUsed: Record<string, number> = {}
+        for (const item of packed.items) sourcesUsed[item.sourceType] = (sourcesUsed[item.sourceType] ?? 0) + 1
+
+        return okJson({
+          ok: true,
+          action: 'pack',
+          packId: pack.id,
+          package: packed.package,
+          items: packed.items,
+          metrics: packed.metrics,
+          sourcesUsed,
+          promptHistory: {
+            enabled: deps.promptHistory.enabled,
+            entriesConsidered: historyListed.entries.length,
+            skippedLines: historyListed.skippedLines,
+          },
+          weightsUsed: weights,
+          howToUse: 'Inject the package text at the start of the task. After the task, call action "feedback" with the pack items you actually used and the outcome.',
+        })
+      } catch (error) {
+        return fail(describeError(error))
+      }
+    },
+  )
+}
+
+export { estimateTokens }

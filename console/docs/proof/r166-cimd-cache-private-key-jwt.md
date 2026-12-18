@@ -14,7 +14,7 @@ zostało dodane** (strona zgody jest jednym statycznym szablonem angielskim; bra
 taniej ścieżki na komunikat w sześciu językach). Bez zmian: domyślne
 `client_id_metadata_document_supported`, DCR (nadal tylko `none`), DPoP,
 ID-JAG, tokeny i pliki `store/` (R163/R165 nietknięte). Wersja 0.1.72 bez
-podbijania, 88 suit, 381 narzędzi w 52 grupach, zero nowych zależności.
+podbijania, 88 suit, 382 narzędzia w 52 grupach, zero nowych zależności.
 
 ## Co zmieniono
 
@@ -95,7 +95,7 @@ podbijania, 88 suit, 381 narzędzi w 52 grupach, zero nowych zależności.
   texts, 3 allowlisted paths.
 - `npm run verify:docs` (w `agent-env-mcp-server/`) — pass: 378/52, 88 suit,
   linki i wersje OK.
-- `npm run check:facts` (w katalogu głównym) — pass: 0.1.72, 381 narzędzi w
+- `npm run check:facts` (w katalogu głównym) — pass: 0.1.72, 382 narzędzia w
   52 grupach, 88 suit, 7 profili.
 - `npm run security:scan` (w `console/`) — pass: `high=0 medium=74 files=285
   packages=391`; raport `console/docs/proof-security/dependency-scan.md` bez

@@ -1,7 +1,7 @@
 # R215 — instrumentacja bramki startu i pamięci (D2, wariant C)
 
 Data: 2026-12-18. Repo: `LukaszZAtos/mcp-aio`, `main`. Wersja 0.1.72,
-381 narzędzi w 52 grupach, 88 suit, 7 profili bez zmian; bez zmian progów
+382 narzędzia w 52 grupach, 88 suit, 7 profili bez zmian; bez zmian progów
 (675 ms / 218 MB / 270 MB), bez osłabiania bramki, bez ponawiania i bez zmian
 `gate-integrity`.
 

@@ -3,7 +3,7 @@
 Data: 2026-12-18. Punkt wyjścia: `main` po `git pull --rebase origin main`
 (`ef322bd`, zawiera R178, R179, R180 i R182). Zakres: luki L5 i L8 (P3) z
 `console/docs/research/round20-2026-12.md`. Zmiana wyłącznie dokumentacyjna:
-bez kodu i testów produktu, wersja 0.1.72, 381 narzędzi w 52 grupach, 88 suit,
+bez kodu i testów produktu, wersja 0.1.72, 382 narzędzia w 52 grupach, 88 suit,
 bez nowej zależności.
 
 ## L5 — Kiro CLI #12852
@@ -60,10 +60,10 @@ Stan na 2026-12-18:
 
 - `npm run verify:docs` w `agent-env-mcp-server/` — exit 0: wszystkie linki i
   anchory się rozwiązują, 26 liczb zgadza się z rejestrem, 88 udokumentowanych
-  narzędzi dla 88 zarejestrowanych, konsola i strona zgodne (381 narzędzi w
+  narzędzi dla 88 zarejestrowanych, konsola i strona zgodne (382 narzędzia w
   52 grupach, 88 suit), statusy niepublikowanych wersji OK.
 - `npm run check:facts` w katalogu głównym — exit 0:
-  `facts match: 0.1.72 with 381 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
+  `facts match: 0.1.72 with 382 tools in 52 groups, 88 test suites, 7 client profiles (github main)`.
 - `grep` w bieżącej dokumentacji poza historycznymi `console/docs/proof-agent-ux/`
   i `console/docs/research/`: brak fraz `3-tool`, `three tools`,
   `three meta-tools`, `3 narzędzia` i `4 meta-tools` jako liczby wszystkich
