@@ -54,6 +54,26 @@ region focusable in all 6 languages at 1024 px; 1280 px also 0 overflow. Proof a
 screenshots in `console/docs/proof/r191-site-a11y-1024.md` and
 `console/docs/proof/r191-shots/`. Version stays 0.1.72, 378 tools in 52 groups, 88
 suites; budgets and thresholds unchanged; no deploy.
+### CI repaired after the Codex merge `c63f958c` (R200)
+
+Three red jobs on `c63f958c` came from the `fix/external-skills` merge: the
+`Agent UX evaluation` job hit a stale `skill_import` schema in
+`docs/proof-agent-ux/tools-snapshot.json` (minimal, research and full
+profiles); the `Operator console` job failed `i18n:gate` on three server-side
+strings (`Session changed` in `src/lib/api.ts`, `Requested skill version is
+unavailable` and `Requested skill is unavailable` in
+`src/server/ai-engine.ts`) and then `tests/lazy-tools.test.ts` on the same
+snapshot; the `Dependency and surface scan` job saw the committed
+`docs/proof-security/dependency-scan.md` report say 157179 source lines while
+the scanner generated 157073. The repairs landed in R192 (`ef3ff4c3`): a
+snapshot refresh with `scripts/agent-ux-snapshot.mts --write`, three narrow
+allowlist entries for the server strings, and a refreshed security report
+(`high=0`). R200 re-ran all three jobs' commands on the current `main` and
+checked R180–R197 behaviour: lint, build, `i18n:gate`, full `npm test` (88
+suites), snapshot/eval/control checks, `security:scan`, `agent-env-mcp-server`
+tests, `check:facts` and `verify:docs` all exit 0. Proof in
+`console/docs/proof/r200-ci-codex-merge.md`. Version stays 0.1.72, 378 tools in
+52 groups, 88 suites, no thresholds or workflows changed.
 
 ### Readable workflow blocks on every theme and provider models in Setup / Costs (R192)
 
