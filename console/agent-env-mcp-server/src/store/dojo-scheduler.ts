@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import { computeNextRunIso, validateCronExpression } from './automations.js'
@@ -77,24 +78,18 @@ export class DojoScheduleStore {
   }
 
   private async load(): Promise<DojoSchedulesFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, tasks: [], executions: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<DojoSchedulesFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, tasks: [], executions: [] }
-      }
-      return {
-        version: 1,
-        tasks: Array.isArray(parsed.tasks)
-          ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string')
-          : [],
-        executions: Array.isArray(parsed.executions)
-          ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string')
-          : [],
-      }
-    } catch {
-      return { version: 1, tasks: [], executions: [] }
+    const read = await readJsonStateFile(this.filePath, { store: 'dojo-schedules', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, tasks: [], executions: [] }
+    const parsed = read.value as Partial<DojoSchedulesFile>
+    return {
+      version: 1,
+      tasks: Array.isArray(parsed.tasks)
+        ? parsed.tasks.filter((t): t is DojoScheduledTaskRecord => typeof t?.id === 'string')
+        : [],
+      executions: Array.isArray(parsed.executions)
+        ? parsed.executions.filter((e): e is DojoScheduleExecutionRecord => typeof e?.id === 'string')
+        : [],
     }
   }
 

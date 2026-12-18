@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 
@@ -102,15 +103,12 @@ export class RunStore {
   }
 
   private async loadAll(): Promise<AgentRunRecord[]> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<RunsFile>
-      if (!Array.isArray(parsed.runs)) return []
-      return parsed.runs.filter((r): r is AgentRunRecord => typeof r?.id === 'string' && typeof r?.status === 'string')
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.file, { store: 'runs', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as Partial<RunsFile>
+    if (!Array.isArray(parsed.runs)) return []
+    return parsed.runs.filter((r): r is AgentRunRecord => typeof r?.id === 'string' && typeof r?.status === 'string')
   }
 
   private async saveAll(runs: AgentRunRecord[]): Promise<void> {

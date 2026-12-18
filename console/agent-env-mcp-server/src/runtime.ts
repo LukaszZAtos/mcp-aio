@@ -54,7 +54,7 @@ import { registerResources } from './resources.js'
 import { attachSkillsExtension } from './lib/skills-extension.js'
 import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
-import { AgentControlStore } from './store/agent-control.js'
+import { AgentControlStore, collectAgentActivity } from './store/agent-control.js'
 import { AppStore } from './store/apps.js'
 import { ArtifactSpillStore } from './store/artifacts.js'
 import { AutomationStore } from './store/automations.js'
@@ -300,6 +300,8 @@ export interface McpRequestState {
   callerId?: string | null
   /** R127: token id used only as input to sha256 for caller-scoped usage spaces. */
   tokenId?: string | null
+  /** R155: Agent Control Center agent bound to the caller token, if any. */
+  agentId?: string | null
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** Abrupt stop for a legacy request cancelled by notifications/cancelled or session close. */
   cancelSignal?: AbortSignal
@@ -316,6 +318,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
   'idempotencyKey',
   'callerId',
   'tokenId',
+  'agentId',
   'onApprovalRequired',
 ])
 
@@ -2564,6 +2567,16 @@ export function buildMcpServerInstance(
     idempotencyKey?: string | null
     /** R8c: caller identity for idempotency deduplication. */
     callerId?: string | null
+    /** R155: agent bound to the caller token; its daily cost/task limits are enforced on tools/call. */
+    agentId?: string | null
+    /** R155: notified when an agent limit denies a tools/call (SSE/audit). */
+    onAgentLimitDenied?: (info: {
+      agentId: string
+      tool: string
+      reason: string | null
+      day: string
+      resetsAt: string
+    }) => void
     /** Skip the tools digest on requests that never serialize capabilities. */
     skipToolsDigest?: boolean
     /** R125: called when tools/call is refused by the rate limiter (HTTP Retry-After). */
@@ -3504,6 +3517,102 @@ export function buildMcpServerInstance(
           scope: rateDecision.scope ?? 'token',
         })
         return refusal
+      }
+    }
+    // R155 (L2): hard daily cost/task limits for the agent bound to this token.
+    // Checked before read-only, authorization and paid preflight, so a refused
+    // call runs no handler and spends no paid budget. Inbox/ack/result stay
+    // open so a limited agent can still receive and close its commands.
+    if (name && !['agent_inbox', 'agent_command_ack', 'agent_command_result'].includes(name)) {
+      const agentId = mcpRequestStateStorage.getStore()?.agentId ?? options?.agentId ?? null
+      if (agentId) {
+        const limitAgent = await stores.agentControl.getAgent(agentId).catch(() => null)
+        const hasLimit = Boolean(
+          limitAgent && (limitAgent.limits.maxCostUsd !== null || limitAgent.limits.maxTasksPerDay !== null),
+        )
+        if (limitAgent && hasLimit) {
+          const activity = await collectAgentActivity(limitAgent, agentSources, { limit: 1 }).catch(() => null)
+          const limitStatus = activity?.limitStatus ?? null
+          if (limitStatus && !limitStatus.allowed) {
+            const kind = limitStatus.reason === 'cost_limit' ? 'cost_usd' : 'tasks_per_day'
+            const limitValue = kind === 'cost_usd' ? (limitAgent.limits.maxCostUsd ?? 0) : (limitAgent.limits.maxTasksPerDay ?? 0)
+            const usedValue = kind === 'cost_usd' ? limitStatus.used.costUsd : limitStatus.used.tasks
+            const hint =
+              limitStatus.next_step ??
+              `Increase the agent limit in Agent Control Center, or wait until ${limitStatus.resetsAt} (00:00 UTC), then retry.`
+            const message =
+              kind === 'cost_usd'
+                ? `Agent "${limitAgent.name}" reached its daily cost limit (${usedValue} / ${limitValue} USD). Tool "${name}" was not run.`
+                : `Agent "${limitAgent.name}" reached its daily task limit (${usedValue} / ${limitValue}). Tool "${name}" was not run.`
+            const baseDenial = makeAuthorizationDenial({
+              code: 'AGENT_LIMIT_EXCEEDED',
+              reason: limitStatus.reason ?? 'agent_limit',
+              requestable: false,
+              retryable: true,
+              approvable: false,
+              legacyCode: 'AGENT_LIMIT_EXCEEDED',
+              next_step: hint,
+              remediation: { hint, command: null, url: null },
+            })
+            const denial: AuthorizationDenial = {
+              ...baseDenial,
+              agentLimit: {
+                kind,
+                limit: limitValue,
+                used: usedValue,
+                day: limitStatus.day,
+                resetsAt: limitStatus.resetsAt,
+              },
+            }
+            stores.traces.record({
+              sessionId,
+              agent,
+              kind: 'tool',
+              tool: name,
+              status: 'error',
+              durationMs: 0,
+              error: 'AGENT_LIMIT_EXCEEDED',
+              outputChars: 0,
+              outputBytes: 0,
+              tokens: 0,
+              resultTokens: 0,
+              tokensMeasured: false,
+              tokenizer: 'none',
+              tokenizerVersion: 'none',
+              tokenEstimateReason: 'call refused by agent daily limit before execution; no payload was measured',
+              profile: traceProfile,
+              meta: {
+                agentLimit: {
+                  result: 'denied',
+                  tool: name,
+                  agentId: limitAgent.id,
+                  agentName: limitAgent.name,
+                  reason: limitStatus.reason,
+                  limit: limitValue,
+                  used: usedValue,
+                  day: limitStatus.day,
+                  resetsAt: limitStatus.resetsAt,
+                },
+              },
+            })
+            writeLog({
+              level: 'warning',
+              msg: `tools/call agent limit: agent=${limitAgent.id} tool=${name} result=AGENT_LIMIT_EXCEEDED reason=${limitStatus.reason}`,
+              method: 'tools/call',
+              tool: name,
+              durationMs: 0,
+              status: 'error',
+            })
+            options?.onAgentLimitDenied?.({
+              agentId: limitAgent.id,
+              tool: name,
+              reason: limitStatus.reason,
+              day: limitStatus.day,
+              resetsAt: limitStatus.resetsAt,
+            })
+            return attachAuthorizationDenial(failCode('AGENT_LIMIT_EXCEEDED', message, hint), denial)
+          }
+        }
       }
     }
     if (name && readOnlyRefusals.has(name)) {

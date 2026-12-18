@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 281 |
-| Source lines scanned | 154252 |
+| Source files scanned | 282 |
+| Source lines scanned | 154615 |
 | `server.registerTool(` registrations | 262 |
 | `fetch(` call sites | 77 |
 | `shell: false` occurrences | 12 |
@@ -75,7 +75,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3224,5335,8009,14405` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:140,141,142,143` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:141,142,143,144` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-bench.mts:149` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -103,7 +103,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-sandbox-container.ts:294` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/verify-test-tools.mjs:14` | Plain HTTP URL literal in source; check localhost-only use. |
-| vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:413,770` | node:vm context is used for the JavaScript sandbox. |
+| vm-sandbox-use | `agent-env-mcp-server/src/store/sandboxes.ts:414,781` | node:vm context is used for the JavaScript sandbox. |
 | vm-sandbox-use | `agent-env-mcp-server/src/tools/gateway.ts:415` | node:vm context is used for the JavaScript sandbox. |
 
 ## Dependency notes

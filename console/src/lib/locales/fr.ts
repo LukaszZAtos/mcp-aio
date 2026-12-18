@@ -7614,4 +7614,8 @@ export const fr: Record<keyof typeof pl, string> = {
   'zysk-tokenow-1ivhkl': 'Gain de jetons',
   'zysk-tokenow-35u0k5': 'Gain de jetons',
   'zywa-komorka-piaskownicy-i-metadane-3v764o': 'Cellule de bac à sable en direct et métadonnées des compétences',
+  'agent-limit-available-r155': 'Dans la limite quotidienne',
+  'agent-limit-blocked-r155': 'Limite quotidienne atteinte — les nouveaux appels d’outils sont bloqués',
+  'agent-limit-usage-r155': 'Aujourd’hui : coût {cost} · tâches {tasks}',
+  'agent-limit-resets-r155': 'Réinitialisation à {at}',
 }

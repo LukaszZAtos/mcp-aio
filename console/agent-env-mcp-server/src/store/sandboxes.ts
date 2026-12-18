@@ -5,7 +5,8 @@ import { dirname, join, relative } from 'node:path'
 import vm from 'node:vm'
 
 import type { Config } from '../config.js'
-import { ensureDir, pathExists, readTextFile, removeTree, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, pathExists, removeTree, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { checkCommand } from '../lib/guard.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
@@ -455,6 +456,7 @@ export class SandboxStore {
     sandboxes: [],
     executions: [],
   }
+  private corruptError: CorruptStateFileError | null = null
 
   constructor(private readonly config: Config) {
     this.filePath = join(config.home, 'sandboxes.json')
@@ -469,20 +471,21 @@ export class SandboxStore {
   async init(): Promise<void> {
     await ensureDir(this.config.sandboxDir)
     await ensureDir(this.instancesRootDir)
-    const raw = await readTextFile(this.filePath)
-    let loaded: SandboxesPersistenceFile | null = null
-    if (raw) {
-      try {
-        loaded = JSON.parse(raw) as SandboxesPersistenceFile
-      } catch {
-        loaded = null
-      }
+    const read = await readJsonStateFile(this.filePath, { store: 'sandboxes', requireObject: true })
+    if (!read.ok) {
+      // Keep the corrupt copy in quarantine and do not create/write a default
+      // sandbox over it; every read and write below rejects with the same error.
+      this.corruptError = read.error
+      return
     }
-    if (loaded && Array.isArray(loaded.sandboxes)) {
-      this.state = {
-        version: 1,
-        sandboxes: loaded.sandboxes,
-        executions: Array.isArray(loaded.executions) ? loaded.executions.slice(0, 300) : [],
+    if (!read.missing) {
+      const loaded = read.value as Partial<SandboxesPersistenceFile>
+      if (Array.isArray(loaded.sandboxes)) {
+        this.state = {
+          version: 1,
+          sandboxes: loaded.sandboxes,
+          executions: Array.isArray(loaded.executions) ? loaded.executions.slice(0, 300) : [],
+        }
       }
     }
 
@@ -536,20 +539,28 @@ export class SandboxStore {
     }
   }
 
+  private assertReadable(): void {
+    if (this.corruptError) throw this.corruptError
+  }
+
   private async persist(): Promise<void> {
+    this.assertReadable()
     this.state.executions = this.state.executions.slice(0, 300)
     await writeFileAtomic(this.filePath, JSON.stringify(this.state, null, 2))
   }
 
   list(): SandboxInstance[] {
+    this.assertReadable()
     return [...this.state.sandboxes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
   get(id: string): SandboxInstance | null {
+    this.assertReadable()
     return this.state.sandboxes.find((s) => s.id === id) ?? null
   }
 
   listExecutions(sandboxId?: string, limit = 50): SandboxExecutionRecord[] {
+    this.assertReadable()
     const filtered = sandboxId ? this.state.executions.filter((e) => e.sandboxId === sandboxId) : this.state.executions
     return filtered.slice(0, Math.max(1, Math.min(200, limit)))
   }

@@ -7611,4 +7611,8 @@ export const pl = {
   'zysk-tokenow-1ivhkl': 'Zysk Tokenów',
   'zysk-tokenow-35u0k5': 'Zysk tokenów',
   'zywa-komorka-piaskownicy-i-metadane-3v764o': 'Żywa komórka piaskownicy i metadane Skilla',
+  'agent-limit-available-r155': 'W dziennym limicie',
+  'agent-limit-blocked-r155': 'Dzienny limit osiągnięty — nowe wywołania narzędzi są zablokowane',
+  'agent-limit-usage-r155': 'Dziś: koszt {cost} · zadania {tasks}',
+  'agent-limit-resets-r155': 'Reset o {at}',
 } as const

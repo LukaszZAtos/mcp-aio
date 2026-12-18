@@ -55,6 +55,44 @@ Not state (skipped by migration and export): `sandbox/`, `browser/`,
 A file with `schemaVersion: 9` or `schema_version: 3` is refused with
 `SchemaTooNewError` and its bytes stay unchanged.
 
+## Corrupt files and quarantine (R155)
+
+A state file that exists but cannot be parsed is never read as an empty store
+and is never overwritten by the next save. On the first failed read the store
+copies the file next to the original as `<name>.corrupt-<timestamp>` (for
+example `tokens.json.corrupt-2026-12-17T12-00-00-000Z`) with mode `0600`, adds
+an entry to the shared quarantine registry (store, file name, copy path, reason,
+time — never the file content) and writes one log line with file and copy names
+only. The original bytes stay in place, so ``state export`` keeps the same view
+and ``state import --force`` can still back them up.
+
+Covered whole-file stores: `tokens.json`, `agents.json`, `sources.json`,
+`sandboxes.json`, `dojo-schedules.json` and `runs.json`.
+
+- **Missing file:** unchanged — first start creates defaults or an empty store.
+- **Corrupt `tokens.json`:** the token store refuses `list`, `create` and
+  `revoke` with `State file "tokens.json" is corrupt (...)` naming the
+  quarantine copy; `verify` returns `null` (no token authenticates) and the file
+  is not overwritten. `init()` quarantines at startup and keeps the console
+  reachable so the operator can restore the file.
+- **Corrupt `agents.json`:** `init()` quarantines and logs; `agent_list`,
+  `agent_create`, `agent_update` and the REST `/api/agents` routes return the
+  same readable error instead of an empty registry.
+- **Other stores:** corrupt `sources.json`, `sandboxes.json`,
+  `dojo-schedules.json` or `runs.json` raises the same error on read/write and
+  never writes defaults over the damaged file.
+- **Registry, API and log:** `env_overview` reports the entries in its existing
+  `corrupt` summary (`byStore` names the affected stores); the startup log has
+  one `[agent-env-mcp] record quarantine: ...` line and the first detection logs
+  `[agent-env-mcp] corrupt state file quarantined: store=... file=... copy=...`.
+  No token, secret or note content is printed or stored in the registry.
+- **Export/import:** `state export` skips `.quarantine/` and every
+  `*.corrupt-*` copy; `state verify` still works on existing archives.
+
+Recover: open the `*.corrupt-*` copy, fix the JSON, move it back over the
+original path (or restore the file with `state import --force`), then restart
+the console. A fresh process clears the in-memory quarantine registry.
+
 ## doctor
 
 `npx agent-env-mcp-server doctor` shows one `schema` line per state file (its

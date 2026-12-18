@@ -23,6 +23,8 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
     migrateAgentStoreDocument,
     collectAgentActivity,
     collectFleetReport,
+    agentLimitState,
+    utcDayWindow,
     AGENT_STORE_VERSION,
   } = await import('../agent-env-mcp-server/src/store/agent-control.js')
   const { TokenStore } = await import('../agent-env-mcp-server/src/store/tokens.js')
@@ -198,6 +200,51 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   assert.equal(activity.runs, 1)
   assert.equal(activity.lastTask, 'Audit the repository')
   assert.equal(activity.timeline.length, 1)
+  assert.equal(activity.todayCostUsd, 0.125, 'daily cost counts only this agent and today')
+  assert.equal(activity.todayTasks, 1, 'daily tasks count only this agent and today')
+  assert.equal(activity.limitStatus.allowed, true)
+  assert.equal(activity.limitStatus.used.tasks, 1)
+
+  // 77e2. R155: pure limit state, boundary = limit, UTC midnight reset.
+  const dayNow = Date.UTC(2026, 11, 17, 23, 59, 59)
+  const dayWindow = utcDayWindow(dayNow)
+  assert.equal(dayWindow.day, '2026-12-17')
+  assert.equal(dayWindow.resetsAt, '2026-12-18T00:00:00.000Z')
+  const noLimit = agentLimitState(
+    { name: 'Free', limits: { maxCostUsd: null, maxTasksPerDay: null } },
+    { todayCostUsd: 12, todayTasks: 99, now: dayNow },
+  )
+  assert.equal(noLimit.allowed, true)
+  assert.equal(noLimit.reason, null)
+  assert.deepEqual(noLimit.remaining, { costUsd: null, tasks: null })
+  const underTaskLimit = agentLimitState(
+    { name: 'Alpha', limits: { maxCostUsd: null, maxTasksPerDay: 1 } },
+    { todayCostUsd: 0, todayTasks: 0, now: dayNow },
+  )
+  assert.equal(underTaskLimit.allowed, true)
+  assert.equal(underTaskLimit.remaining.tasks, 1)
+  const overTaskLimit = agentLimitState(
+    { name: 'Alpha', limits: { maxCostUsd: null, maxTasksPerDay: 1 } },
+    { todayCostUsd: 0, todayTasks: 1, now: dayNow },
+  )
+  assert.equal(overTaskLimit.allowed, false)
+  assert.equal(overTaskLimit.reason, 'task_limit')
+  assert.equal(overTaskLimit.remaining.tasks, 0)
+  assert.match(overTaskLimit.next_step ?? '', /Agent Control Center/)
+  assert.match(overTaskLimit.next_step ?? '', /00:00 UTC/)
+  assert.equal(overTaskLimit.resetsAt, '2026-12-18T00:00:00.000Z')
+  const atCostLimit = agentLimitState(
+    { name: 'Alpha', limits: { maxCostUsd: 0.5, maxTasksPerDay: null } },
+    { todayCostUsd: 0.5, todayTasks: 0, now: dayNow },
+  )
+  assert.equal(atCostLimit.allowed, false, 'cost equal to the limit blocks the next call')
+  assert.equal(atCostLimit.reason, 'cost_limit')
+  assert.equal(atCostLimit.remaining.costUsd, 0)
+  const underCostLimit = agentLimitState(
+    { name: 'Alpha', limits: { maxCostUsd: 0.5, maxTasksPerDay: null } },
+    { todayCostUsd: 0.49, todayTasks: 0, now: dayNow },
+  )
+  assert.equal(underCostLimit.allowed, true)
 
   const fleet = await collectFleetReport(
     await store.listAgents(),
@@ -286,14 +333,20 @@ export async function runAgentControlToolsSuite(tempRoot: string, configFor: Con
     assert.ok(String(created.json.token).startsWith('aenv_'))
     assert.equal(created.json.agent.tokenPrefix, String(created.json.token).slice(0, 12))
     assert.equal(created.json.agent.history.length, 2, 'registration and token issue are both in the history')
+    assert.equal(created.json.limitStatus.allowed, true)
+    assert.equal(created.json.limitStatus.used.tasks, 0)
+    assert.equal(created.json.limitStatus.limits.maxCostUsd, 3)
 
     const list = await call('agent_list', {})
     assert.equal(list.json.count, 1)
     const fetched = await call('agent_get', { agentId })
     assert.equal(fetched.json.agent.id, agentId)
+    assert.equal(fetched.json.limitStatus.allowed, true)
+    assert.equal(fetched.json.todayUsage.tasks, 0)
 
     const updated = await call('agent_update', { agentId, role: 'lead source reader' })
     assert.equal(updated.json.agent.role, 'lead source reader')
+    assert.equal(updated.json.limitStatus.allowed, true)
     assert.ok(updated.json.agent.history.some((entry: Record<string, any>) => entry.action === 'updated'))
 
     // 78b. A normal command travels through the inbox.
@@ -443,6 +496,8 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
     const agentId = createdBody.agent.id as string
     const rawToken = createdBody.token as string
     assert.ok(rawToken.startsWith('aenv_'))
+    assert.equal(createdBody.limitStatus.allowed, true)
+    assert.equal(createdBody.limitStatus.limits.maxTasksPerDay, 12)
     assert.equal(createdBody.agent.sessionId, agentId)
     assert.deepEqual(createdBody.agent.allowedGroups, ['files', 'memory'])
 
@@ -470,6 +525,9 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
     const detailBody = (await detailRes.json()) as Record<string, any>
     assert.equal(detailBody.agent.id, agentId)
     assert.equal(detailBody.stats.agentId, agentId)
+    assert.equal(detailBody.stats.limitStatus.allowed, true)
+    assert.equal(typeof detailBody.stats.todayTasks, 'number')
+    assert.equal(typeof detailBody.stats.todayCostUsd, 'number')
 
     // 79e. Commands: normal, privileged (428), then the inbox and result routes.
     const commandRes = await fetch(`${base}/api/agents/${agentId}/commands`, {

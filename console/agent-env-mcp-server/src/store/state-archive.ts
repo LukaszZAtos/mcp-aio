@@ -138,6 +138,10 @@ function isBackupName(name: string): boolean {
   return name.startsWith('state-backup-')
 }
 
+function isQuarantineCopy(name: string): boolean {
+  return name.includes('.corrupt-')
+}
+
 function redactRawTokens(text: string): string {
   // A raw token is aenv_ plus a long secret. Short prefixes stay readable.
   return text.replace(/aenv_[A-Za-z0-9_-]{24,}/g, (match) => `sha256:${sha256Hex(match)}`)
@@ -217,6 +221,7 @@ async function walkFiles(home: string, relativeDir = '', includeSecrets: boolean
       continue
     }
     if (!entry.isFile()) continue
+    if (isQuarantineCopy(entry.name)) continue
     if (excluded.has(resolve(full))) continue
     if (!includeSecrets && isSecretFile(entry.name)) continue
     out.push(toPosix(rel))
@@ -499,7 +504,7 @@ async function copyTree(source: string, destination: string, skipNames: Set<stri
   await mkdir(destination, { recursive: true, mode: 0o700 })
   const entries = await readdir(source, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
-    if (skipNames.has(entry.name) || isBackupName(entry.name)) continue
+    if (skipNames.has(entry.name) || isBackupName(entry.name) || isQuarantineCopy(entry.name)) continue
     if (entry.name === '.locks') continue
     const from = join(source, entry.name)
     const to = join(destination, entry.name)

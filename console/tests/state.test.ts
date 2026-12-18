@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
+import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-control.js'
+import { corruptionSummary } from '../agent-env-mcp-server/src/store/quarantine.js'
 import {
   inspectAgentHome,
   migrateAgentHome,
@@ -414,6 +416,50 @@ let sourceHome = ''
   assert.equal(hostLine.status, 'ok')
   assert.match(hostLine.detail, /mcp-aio/)
   assert.ok(!JSON.stringify(doctorReport).includes('DO_NOT_PRINT_ME'), 'doctor never prints header values')
+}
+
+// 9. R155: corrupt tokens.json/agents.json are quarantined next to the
+// original (0600), never read as empty and never overwritten by an empty save.
+{
+  const qHome = join(root, 'quarantine-home')
+  await mkdir(qHome, { recursive: true })
+  const brokenTokens = '{"schemaVersion":1,"tokens":[{"id":"tok_keep","label":"keep"'
+  await put(qHome, 'tokens.json', brokenTokens)
+  const tokenStore = new TokenStore(join(qHome, 'tokens.json'))
+  await tokenStore.init()
+  assert.equal(await readFile(join(qHome, 'tokens.json'), 'utf8'), brokenTokens)
+  const tokenCopies = (await readdir(qHome)).filter((name) => name.startsWith('tokens.json.corrupt-'))
+  assert.equal(tokenCopies.length, 1, 'one quarantine copy of tokens.json')
+  assert.equal((await stat(join(qHome, tokenCopies[0]!))).mode & 0o777, 0o600)
+  assert.equal(await readFile(join(qHome, tokenCopies[0]!), 'utf8'), brokenTokens)
+  await assert.rejects(() => tokenStore.list(), /corrupt/i)
+  await assert.rejects(() => tokenStore.create({ label: 'new-agent' }), /corrupt/i)
+  assert.equal(await tokenStore.verify(rawToken), null)
+  assert.equal(await readFile(join(qHome, 'tokens.json'), 'utf8'), brokenTokens, 'corrupt file is not overwritten')
+
+  const brokenAgents = '{"version":1,"agents":[{"id":"agt_keep","name":"Keep"'
+  await put(qHome, 'agents.json', brokenAgents)
+  const agentStore = new AgentControlStore(join(qHome, 'agents.json'))
+  await agentStore.init()
+  assert.equal(await readFile(join(qHome, 'agents.json'), 'utf8'), brokenAgents)
+  const agentCopies = (await readdir(qHome)).filter((name) => name.startsWith('agents.json.corrupt-'))
+  assert.equal(agentCopies.length, 1, 'one quarantine copy of agents.json')
+  assert.equal((await stat(join(qHome, agentCopies[0]!))).mode & 0o777, 0o600)
+  await assert.rejects(() => agentStore.listAgents(), /corrupt/i)
+  await assert.rejects(() => agentStore.createAgent({ name: 'New', role: 'helper' }, 'operator'), /corrupt/i)
+  assert.equal(await readFile(join(qHome, 'agents.json'), 'utf8'), brokenAgents, 'corrupt file is not overwritten')
+
+  const summary = corruptionSummary()
+  assert.ok(summary.count >= 2)
+  assert.ok((summary.byStore.tokens ?? 0) >= 1)
+  assert.ok((summary.byStore.agents ?? 0) >= 1)
+  assert.equal(JSON.stringify(summary).includes(rawToken), false, 'the registry never contains a token secret')
+
+  const archive = join(root, 'quarantine-export.json')
+  const exported = await exportState(qHome, archive)
+  assert.ok(exported.fileList.includes('tokens.json'))
+  assert.ok(!exported.fileList.some((name) => name.includes('.corrupt-')), 'quarantine copies stay out of export')
+  assert.ok(!exported.fileList.some((name) => name.startsWith('.quarantine/')))
 }
 
 await rm(root, { recursive: true, force: true })

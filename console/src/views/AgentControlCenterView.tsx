@@ -109,6 +109,16 @@ interface SwarmRecord {
   memberRuns: SwarmMemberRun[]
 }
 
+interface AgentLimitStatus {
+  allowed: boolean
+  reason: 'cost_limit' | 'task_limit' | null
+  used: { costUsd: number; tasks: number }
+  remaining: { costUsd: number | null; tasks: number | null }
+  day: string
+  resetsAt: string
+  next_step: string | null
+}
+
 interface AgentStats {
   agentId: string
   agentName: string
@@ -128,6 +138,9 @@ interface AgentStats {
   runs: number
   failedRuns: number
   openCommands: number
+  todayCostUsd: number
+  todayTasks: number
+  limitStatus: AgentLimitStatus
 }
 
 interface FleetResponse {
@@ -1046,6 +1059,17 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
                     <dd>
                       {AGENT_TEXT.registry.costLimit}: {selected.agent.limits.maxCostUsd === null ? AGENT_TEXT.registry.noLimit : formatUsd(selected.agent.limits.maxCostUsd)} ·{' '}
                       {AGENT_TEXT.registry.taskLimit}: {selected.agent.limits.maxTasksPerDay ?? AGENT_TEXT.registry.noLimit}
+                    </dd>
+                    <dd className={`mt-1 text-micro ${selected.stats.limitStatus.allowed ? 'text-ok' : 'text-danger'}`}>
+                      {selected.stats.limitStatus.allowed ? AGENT_TEXT.registry.limitAvailable : AGENT_TEXT.registry.limitBlocked}
+                      {' · '}
+                      {__t('agent-limit-usage-r155', {
+                        cost: formatUsd(selected.stats.limitStatus.used.costUsd),
+                        tasks: selected.stats.limitStatus.used.tasks,
+                      })}
+                      {!selected.stats.limitStatus.allowed && selected.stats.limitStatus.resetsAt
+                        ? ` · ${__t('agent-limit-resets-r155', { at: selected.stats.limitStatus.resetsAt })}`
+                        : ''}
                     </dd>
                   </div>
                   <div className="min-w-0">

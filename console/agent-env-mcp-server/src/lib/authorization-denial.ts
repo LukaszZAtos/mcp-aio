@@ -34,6 +34,7 @@ export type AuthorizationDenialCode =
   | 'RATE_LIMITED'
   | 'PROFILE_UNKNOWN'
   | 'TOOL_NOT_IN_PROFILE'
+  | 'AGENT_LIMIT_EXCEEDED'
 
 export type AuthorizationDenialStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'expired' | 'consumed'
 
@@ -56,6 +57,14 @@ export interface AuthorizationDenial {
   retryAfterSeconds?: number
   /** R135: short English next step for first-contact errors. */
   next_step?: string
+  /** R155: own-agent usage when a daily cost/task limit blocks the call. */
+  agentLimit?: {
+    kind: 'cost_usd' | 'tasks_per_day'
+    limit: number
+    used: number
+    day: string
+    resetsAt: string
+  }
   remediation: {
     hint: string | null
     command: string | null

@@ -16,7 +16,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { OutcomeRecord } from './outcomes.js'
 import type { AgentRunRecord } from './runs.js'
@@ -79,6 +80,79 @@ export interface AgentRecord {
   updatedAt: string
   disabledAt: string | null
   history: AgentHistoryEntry[]
+}
+
+export type AgentLimitReason = 'cost_limit' | 'task_limit'
+
+export interface AgentLimitStatus {
+  allowed: boolean
+  reason: AgentLimitReason | null
+  limits: AgentLimits
+  used: { costUsd: number; tasks: number }
+  remaining: { costUsd: number | null; tasks: number | null }
+  /** UTC calendar day the counters belong to (YYYY-MM-DD). */
+  day: string
+  /** Next 00:00 UTC, when the daily counters reset. */
+  resetsAt: string
+  next_step: string | null
+}
+
+function roundUsd(value: number): number {
+  return Math.round(value * 10000) / 10000
+}
+
+/** UTC day window: the daily counters reset at 00:00 UTC, never at local midnight. */
+export function utcDayWindow(now = Date.now()): { day: string; startMs: number; endMs: number; resetsAt: string } {
+  const date = new Date(now)
+  const startMs = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  const endMs = startMs + 86_400_000
+  return {
+    day: new Date(startMs).toISOString().slice(0, 10),
+    startMs,
+    endMs,
+    resetsAt: new Date(endMs).toISOString(),
+  }
+}
+
+/**
+ * Pure limit check for one agent. A limit equal to the used value blocks the
+ * next call (`used >= limit`); a null limit means no change. No I/O here, so
+ * the store, the runtime and the tests all read the same rule.
+ */
+export function agentLimitState(
+  agent: { name?: string; limits: AgentLimits },
+  input: { todayCostUsd: number; todayTasks: number; now?: number },
+): AgentLimitStatus {
+  const now = input.now ?? Date.now()
+  const window = utcDayWindow(now)
+  const costUsd = roundUsd(Math.max(0, Number.isFinite(input.todayCostUsd) ? input.todayCostUsd : 0))
+  const tasks = Math.max(0, Math.floor(Number.isFinite(input.todayTasks) ? input.todayTasks : 0))
+  const maxCostUsd = agent.limits.maxCostUsd
+  const maxTasksPerDay = agent.limits.maxTasksPerDay
+  const costExceeded = maxCostUsd !== null && maxCostUsd !== undefined && costUsd >= maxCostUsd
+  const taskExceeded = maxTasksPerDay !== null && maxTasksPerDay !== undefined && tasks >= maxTasksPerDay
+  const reason: AgentLimitReason | null = costExceeded ? 'cost_limit' : taskExceeded ? 'task_limit' : null
+  const remaining = {
+    costUsd:
+      maxCostUsd !== null && maxCostUsd !== undefined ? roundUsd(Math.max(0, maxCostUsd - costUsd)) : null,
+    tasks:
+      maxTasksPerDay !== null && maxTasksPerDay !== undefined ? Math.max(0, Math.floor(maxTasksPerDay - tasks)) : null,
+  }
+  const next_step =
+    reason === null
+      ? null
+      : `Increase ${reason === 'cost_limit' ? 'maxCostUsd' : 'maxTasksPerDay'} for agent "${agent.name ?? 'this agent'}" ` +
+        `in Agent Control Center, or wait until ${window.resetsAt} (00:00 UTC), then retry.`
+  return {
+    allowed: reason === null,
+    reason,
+    limits: { maxCostUsd: maxCostUsd ?? null, maxTasksPerDay: maxTasksPerDay ?? null },
+    used: { costUsd, tasks },
+    remaining,
+    day: window.day,
+    resetsAt: window.resetsAt,
+    next_step,
+  }
 }
 
 export interface AgentCommandRecord {
@@ -159,6 +233,10 @@ export interface AgentActivityReport {
   runs: number
   failedRuns: number
   openCommands: number
+  /** R155: usage counted from the same sources, only for the current UTC day. */
+  todayCostUsd: number
+  todayTasks: number
+  limitStatus: AgentLimitStatus
 }
 
 export interface AgentActivitySources {
@@ -442,6 +520,18 @@ export async function collectAgentActivity(
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-14)
 
+  const dayWindow = utcDayWindow(now)
+  const inToday = (stamp: string | undefined | null): boolean => {
+    if (!stamp) return false
+    const ms = Date.parse(stamp)
+    return Number.isFinite(ms) && ms >= dayWindow.startMs && ms < dayWindow.endMs
+  }
+  const todayCostUsd = roundUsd(
+    costRecords.filter((record) => inToday(record.recordedAt)).reduce((sum, record) => sum + record.costUsd, 0),
+  )
+  const todayTasks = agentRuns.filter((run) => inToday(run.createdAt ?? run.updatedAt)).length
+  const limitStatus = agentLimitState(agent, { todayCostUsd, todayTasks, now })
+
   const openCommands = 0
   let state: AgentActivityState = 'idle'
   if (agent.status === 'disabled') state = 'idle'
@@ -487,6 +577,9 @@ export async function collectAgentActivity(
     runs: agentRuns.length,
     failedRuns: agentRuns.filter((run) => run.status === 'failed').length,
     openCommands,
+    todayCostUsd,
+    todayTasks,
+    limitStatus,
   }
 }
 
@@ -499,18 +592,18 @@ export class AgentControlStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    await this.load()
+    // Quarantine a corrupt file at startup without making the console unable
+    // to start; list/create/update still reject until the operator repairs it.
+    await this.load().catch((error) => {
+      if (!(error instanceof CorruptStateFileError)) throw error
+    })
   }
 
   private async load(): Promise<AgentStoreFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return migrateAgentStoreDocument(null)
-    try {
-      return migrateAgentStoreDocument(JSON.parse(raw))
-    } catch (error) {
-      if (error instanceof SyntaxError) return migrateAgentStoreDocument(null)
-      throw error
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'agents', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return migrateAgentStoreDocument(null)
+    return migrateAgentStoreDocument(read.value)
   }
 
   private async save(document: AgentStoreFile): Promise<void> {

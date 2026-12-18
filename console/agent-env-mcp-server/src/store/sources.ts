@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { ensureDir, readTextFile, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export type SourceKind = 'github' | 'git' | 'url' | 'skills-sh' | 'mcp'
@@ -91,21 +92,18 @@ export class SourceStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
     await ensureDir(this.cacheDir)
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'sources', requireObject: true })
+    if (read.ok && read.missing) {
       await writeFileAtomic(this.filePath, JSON.stringify({ version: 1, sources: this.defaults }, null, 2))
     }
   }
 
   private async load(): Promise<SourceRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return [...this.defaults]
-    try {
-      const parsed = JSON.parse(raw) as Partial<SourcesFileShape>
-      return Array.isArray(parsed.sources) ? parsed.sources : [...this.defaults]
-    } catch {
-      return [...this.defaults]
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'sources', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return [...this.defaults]
+    const parsed = read.value as Partial<SourcesFileShape>
+    return Array.isArray(parsed.sources) ? parsed.sources : [...this.defaults]
   }
 
   private async persist(sources: SourceRecord[]): Promise<void> {

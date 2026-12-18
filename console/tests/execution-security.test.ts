@@ -2028,6 +2028,158 @@ async function testR150PaidUrlElicitation(): Promise<void> {
   console.log('PASS R150 paid URL elicitation: URL mode, fallbacks, URL validation, retry preflight, audit clean')
 }
 
+async function testR155AgentLimitsHttp(): Promise<void> {
+  const home = join('/tmp', `exec-sec-r155-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const app = await startApp(testConfig(home, workspace))
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` }
+    const createAgent = async (body: Record<string, unknown>): Promise<Record<string, any>> => {
+      const res = await fetch(`${app.base}/api/agents`, {
+        method: 'POST',
+        headers: adminHeaders,
+        body: JSON.stringify(body),
+      })
+      assert.equal(res.status, 201, `agent create failed: ${await res.clone().text()}`)
+      return (await res.json()) as Record<string, any>
+    }
+
+    // Agent with maxTasksPerDay: 1. One run today already counts as one task.
+    const taskAgent = await createAgent({
+      name: 'R155 Task Scout',
+      role: 'reader',
+      allowedGroups: ['memory'],
+      maxTasksPerDay: 1,
+      maxCostUsd: null,
+    })
+    assert.equal(taskAgent.limitStatus.allowed, true)
+    assert.equal(taskAgent.limitStatus.used.tasks, 0)
+    const taskAgentId = taskAgent.agent.id as string
+    const taskToken = taskAgent.token as string
+    const nowIso = new Date().toISOString()
+    await writeFile(
+      join(home, 'runs.json'),
+      JSON.stringify({
+        version: 1,
+        runs: [
+          {
+            id: 'run_r155_today',
+            sessionId: taskAgentId,
+            title: 'Today task',
+            prompt: '',
+            status: 'succeeded',
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+        ],
+      }),
+      'utf8',
+    )
+
+    // API shows the blocked limit state and today's counters.
+    const detailRes = await fetch(`${app.base}/api/agents/${taskAgentId}`, { headers: adminHeaders })
+    assert.equal(detailRes.status, 200)
+    const detail = (await detailRes.json()) as Record<string, any>
+    assert.equal(detail.stats.limitStatus.allowed, false)
+    assert.equal(detail.stats.limitStatus.reason, 'task_limit')
+    assert.ok(detail.stats.todayTasks >= 1, 'today tasks come from runs.json')
+    assert.equal(detail.stats.limitStatus.agentLimit, undefined)
+
+    const callAgent = rpcCall(app.base, taskToken, 'full')
+    const callAdmin = rpcCall(app.base, adminToken, 'full')
+
+    // A tool call over the task limit gets the R114-style envelope and does not run.
+    const blocked = await callAgent(
+      'tools/call',
+      { name: 'memory_set', arguments: { key: 'r155/blocked', value: 'must-not-exist' } },
+      'memory_set',
+    )
+    assert.equal(blocked.status, 200)
+    const blockedResult = (blocked.payload.result ?? {}) as Record<string, any>
+    assert.equal(blockedResult.isError, true)
+    const envelope = blockedResult.structuredContent as Record<string, any>
+    assert.equal(envelope?.code, 'AGENT_LIMIT_EXCEEDED')
+    assert.equal(envelope?.reason, 'task_limit')
+    assert.equal(envelope?.retryable, true)
+    assert.equal(envelope?.requestable, false)
+    assert.equal(envelope?.agentLimit?.kind, 'tasks_per_day')
+    assert.equal(envelope?.agentLimit?.limit, 1)
+    assert.ok(Number(envelope?.agentLimit?.used) >= 1)
+    assert.match(String(envelope?.agentLimit?.resetsAt), /T00:00:00\.000Z$/)
+    assert.equal(typeof envelope?.next_step, 'string')
+    assert.match(envelope?.next_step, /Agent Control Center/)
+    assert.deepEqual(blockedResult._meta?.[AUTHORIZATION_DENIAL_META_KEY], envelope)
+    assert.equal(JSON.stringify(blocked.payload).includes(taskToken), false, 'no raw token in the refusal')
+
+    // Inbox/ack/result are exempt so a limited agent can still close commands.
+    const inbox = await callAgent('tools/call', { name: 'agent_inbox', arguments: { agentId: taskAgentId } }, 'agent_inbox')
+    const inboxResult = (inbox.payload.result ?? {}) as Record<string, any>
+    assert.notEqual(inboxResult.structuredContent?.code, 'AGENT_LIMIT_EXCEEDED')
+    assert.equal(Boolean(inboxResult.isError), false, 'agent_inbox stays open for a limited agent')
+
+    // Operator token without agentId is not blocked; the refused write never landed.
+    const operatorWrite = await callAdmin(
+      'tools/call',
+      { name: 'memory_set', arguments: { key: 'r155/operator', value: 'ok' } },
+      'memory_set',
+    )
+    const operatorWriteResult = (operatorWrite.payload.result ?? {}) as Record<string, any>
+    assert.notEqual(operatorWriteResult.structuredContent?.code, 'AGENT_LIMIT_EXCEEDED')
+    assert.equal(Boolean(operatorWriteResult.isError), false, 'operator without agentId is not limited')
+    const missing = await callAdmin(
+      'tools/call',
+      { name: 'memory_get', arguments: { key: 'r155/blocked' } },
+      'memory_get',
+    )
+    const missingResult = (missing.payload.result ?? {}) as Record<string, any>
+    assert.equal(missingResult.isError, true, 'the blocked memory_set must not have written the key')
+    assert.notEqual(missingResult.structuredContent?.code, 'AGENT_LIMIT_EXCEEDED')
+
+    // Audit: one trace event with the denial, own agent id and no token secret.
+    let limitEvent: Record<string, any> | undefined
+    for (let attempt = 0; attempt < 20 && !limitEvent; attempt += 1) {
+      const res = await fetch(`${app.base}/api/traces?tool=memory_set&limit=50`, { headers: adminHeaders })
+      assert.equal(res.status, 200)
+      const body = (await res.json()) as { events?: Array<Record<string, any>> }
+      limitEvent = (body.events ?? []).find((event) => event.error === 'AGENT_LIMIT_EXCEEDED')
+      if (!limitEvent) await new Promise((done) => setTimeout(done, 50))
+    }
+    assert.ok(limitEvent, 'the agent limit denial must be recorded in the trace')
+    assert.equal(limitEvent?.meta?.agentLimit?.result, 'denied')
+    assert.equal(limitEvent?.meta?.agentLimit?.agentId, taskAgentId)
+    assert.equal(limitEvent?.meta?.agentLimit?.reason, 'task_limit')
+    assert.equal(JSON.stringify(limitEvent).includes(taskToken), false, 'the trace must not contain the raw agent token')
+
+    // Cost limit: maxCostUsd 0 blocks even the first call (used 0 >= limit 0).
+    const costAgent = await createAgent({
+      name: 'R155 Cost Scout',
+      role: 'reader',
+      allowedGroups: ['memory'],
+      maxCostUsd: 0,
+      maxTasksPerDay: null,
+    })
+    const costToken = costAgent.token as string
+    const callCost = rpcCall(app.base, costToken, 'full')
+    const costBlocked = await callCost('tools/call', { name: 'memory_list', arguments: {} }, 'memory_list')
+    const costResult = (costBlocked.payload.result ?? {}) as Record<string, any>
+    assert.equal(costResult.isError, true)
+    assert.equal(costResult.structuredContent?.code, 'AGENT_LIMIT_EXCEEDED')
+    assert.equal(costResult.structuredContent?.reason, 'cost_limit')
+    assert.equal(costResult.structuredContent?.agentLimit?.kind, 'cost_usd')
+    assert.equal(costResult.structuredContent?.agentLimit?.limit, 0)
+    const costDetail = await fetch(`${app.base}/api/agents/${costAgent.agent.id}`, { headers: adminHeaders })
+    const costDetailBody = (await costDetail.json()) as Record<string, any>
+    assert.equal(costDetailBody.stats.limitStatus.allowed, false)
+    assert.equal(costDetailBody.stats.limitStatus.reason, 'cost_limit')
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+  console.log('PASS R155 agent limits: task/cost limits, envelope, exceptions, API, audit, no raw token')
+}
+
 async function main(): Promise<void> {
   testDigestPure()
   testUntrustedCorpus()
@@ -2052,6 +2204,7 @@ async function main(): Promise<void> {
   await testR125ToolsRateLimitHttp()
   await testR135FirstContactErrors()
   await testR150PaidUrlElicitation()
+  await testR155AgentLimitsHttp()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

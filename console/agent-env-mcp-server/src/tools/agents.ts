@@ -120,8 +120,10 @@ export function registerAgentControlTools(
           context.agent,
         )
         const issued = await issueToken(agent, args.tokenExpiresInDays ?? null)
+        const limitStatus = (await collectAgentActivity(issued.agent, deps.sources, { limit: 1 })).limitStatus
         return okJsonFreshSecret({
           agent: summarizeHistory(issued.agent),
+          limitStatus,
           token: issued.token,
           tokenRecord: issued.record,
           notice: 'Copy this token now; it cannot be retrieved again. Rotate it with agent_rotate_token.',
@@ -185,7 +187,8 @@ export function registerAgentControlTools(
       try {
         const agent = await resolveAgent(deps.agents, args.agentId)
         if (!agent) return fail(`Agent "${args.agentId}" was not found.`, 'Call agent_list to read the registered ids.')
-        return okJson({ agent: summarizeHistory(agent) })
+        const stats = await collectAgentActivity(agent, deps.sources, { limit: 1 })
+        return okJson({ agent: summarizeHistory(agent), limitStatus: stats.limitStatus, todayUsage: { costUsd: stats.todayCostUsd, tasks: stats.todayTasks } })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -214,7 +217,8 @@ export function registerAgentControlTools(
     async (args) => {
       try {
         const agent = await deps.agents.updateAgent(args.agentId, args, context.agent)
-        return okJson({ agent: summarizeHistory(agent) })
+        const limitStatus = (await collectAgentActivity(agent, deps.sources, { limit: 1 })).limitStatus
+        return okJson({ agent: summarizeHistory(agent), limitStatus })
       } catch (error) {
         return fail(describeError(error))
       }

@@ -7613,4 +7613,8 @@ export const en: Record<keyof typeof pl, string> = {
   'zysk-tokenow-1ivhkl': 'Token gain',
   'zysk-tokenow-35u0k5': 'Token gain',
   'zywa-komorka-piaskownicy-i-metadane-3v764o': 'Live sandbox cell and skill metadata',
+  'agent-limit-available-r155': 'Within daily limit',
+  'agent-limit-blocked-r155': 'Daily limit reached — new tool calls are blocked',
+  'agent-limit-usage-r155': 'Today: {cost} cost · {tasks} tasks',
+  'agent-limit-resets-r155': 'Resets at {at}',
 }

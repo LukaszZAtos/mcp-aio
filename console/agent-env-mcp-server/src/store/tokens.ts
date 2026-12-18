@@ -1,7 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 import { MCP_PROFILE_IDS, sanitizeSessionId, TOOL_GROUPS, type McpProfileId } from '../tools/env.js'
@@ -107,18 +108,19 @@ export class TokenStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    // Detect and quarantine a corrupt file at startup, but keep the server
+    // reachable so the operator can repair it; every read/write below still
+    // refuses to treat the file as empty.
+    await this.load().catch((error) => {
+      if (!(error instanceof CorruptStateFileError)) throw error
+    })
   }
 
   private async load(): Promise<StoredTokenRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    let parsed: Partial<TokensFileShape> | null
-    try {
-      parsed = JSON.parse(raw) as Partial<TokensFileShape>
-    } catch {
-      return []
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    const read = await readJsonStateFile(this.filePath, { store: 'tokens', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as Partial<TokensFileShape>
     assertKnownSchema(parsed, join('store', 'tokens.json'))
     const tokens = Array.isArray(parsed.tokens) ? (parsed.tokens as TokenRecordOnDisk[]) : []
     return tokens
@@ -261,7 +263,15 @@ export class TokenStore {
   async verify(rawToken: string): Promise<TokenPublicRecord | null> {
     if (!rawToken.startsWith('aenv_')) return null
     const incomingHash = Buffer.from(sha256Hex(rawToken), 'hex')
-    const tokens = await this.load()
+    let tokens: StoredTokenRecord[]
+    try {
+      tokens = await this.load()
+    } catch (error) {
+      // A corrupt token file has its copy in quarantine and is never overwritten;
+      // no token can be verified until the operator fixes or restores it.
+      if (error instanceof CorruptStateFileError) return null
+      throw error
+    }
     const match = tokens.find((t) => {
       if (typeof t.tokenHash !== 'string' || t.tokenHash.length === 0) return false
       const candidate = Buffer.from(t.tokenHash, 'hex')

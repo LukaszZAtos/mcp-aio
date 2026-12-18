@@ -7614,4 +7614,8 @@ export const es: Record<keyof typeof pl, string> = {
   'zysk-tokenow-1ivhkl': 'Ganancia de tokens',
   'zysk-tokenow-35u0k5': 'Ganancia en tokens',
   'zywa-komorka-piaskownicy-i-metadane-3v764o': 'Celda de sandbox en vivo y metadatos de habilidades',
+  'agent-limit-available-r155': 'Dentro del límite diario',
+  'agent-limit-blocked-r155': 'Límite diario alcanzado: las nuevas llamadas a herramientas están bloqueadas',
+  'agent-limit-usage-r155': 'Hoy: coste {cost} · tareas {tasks}',
+  'agent-limit-resets-r155': 'Se restablece a las {at}',
 }

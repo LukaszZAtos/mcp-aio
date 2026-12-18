@@ -107,6 +107,7 @@ import type { GitService } from './agent-env-mcp-server/src/git/service.js'
 import { GroundedReflectionStore } from './agent-env-mcp-server/src/store/grounded-reflections.js'
 import { OutcomeStore } from './agent-env-mcp-server/src/store/outcomes.js'
 import {
+  agentLimitState,
   collectAgentActivity,
   collectFleetReport,
   SWARM_MODES,
@@ -229,6 +230,7 @@ interface AuthenticatedCaller {
   label: string
   scopes: Scope[]
   tokenId?: string | null
+  agentId?: string | null
   mcpProfile?: McpProfileId | null
   mcpAllowedGroups?: string[] | null
   defaultSessionId?: string | null
@@ -720,6 +722,7 @@ export async function createMcpAioApp(
         label: record.label,
         scopes: record.scopes,
         tokenId: record.id,
+        agentId: record.agentId,
         mcpProfile: record.mcpProfile,
         mcpAllowedGroups: record.mcpAllowedGroups,
         defaultSessionId: record.defaultSessionId,
@@ -2007,6 +2010,7 @@ export async function createMcpAioApp(
         idempotencyKey,
         callerId: resilienceCallerId,
         tokenId: caller.tokenId ?? null,
+        agentId: caller.agentId ?? null,
         ...(cancelSignal ? { cancelSignal } : {}),
         onApprovalRequired,
       })
@@ -2032,6 +2036,11 @@ export async function createMcpAioApp(
           // R8c: idempotency key (HTTP header) and stable caller identity.
           idempotencyKey,
           callerId: resilienceCallerId,
+          agentId: caller.agentId ?? null,
+          // R155: a denied daily agent limit is visible on the Agent Control Center SSE stream.
+          onAgentLimitDenied: (info) => {
+            hub.publish('agents_updated', { action: 'limit_exceeded', ...info })
+          },
           // R125: surface the tools/call limit as HTTP 429 + Retry-After. The
           // callback reads the per-exchange state, so a cached legacy session
           // reports the limit on the request that actually hit it.
@@ -6546,6 +6555,7 @@ export async function createMcpAioApp(
       agentEvent('created', { agentId: agent.id })
       res.status(201).setHeader('Cache-Control', 'no-store').json({
         agent: issued.agent,
+        limitStatus: agentLimitState(issued.agent, { todayCostUsd: 0, todayTasks: 0 }),
         token: issued.token,
         tokenRecord: issued.record,
         notice: 'Copy this token now; it cannot be retrieved again.',
@@ -6615,7 +6625,8 @@ export async function createMcpAioApp(
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const agent = await stores.agentControl.updateAgent(req.params.id!, parsed.data, caller.label)
       agentEvent('updated', { agentId: agent.id })
-      sendRedactedJson(res, 200, { agent })
+      const stats = await collectAgentActivity(agent, agentSources, { limit: 1 })
+      sendRedactedJson(res, 200, { agent, limitStatus: stats.limitStatus })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

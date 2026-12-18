@@ -7614,4 +7614,8 @@ export const uk: Record<keyof typeof pl, string> = {
   'zysk-tokenow-1ivhkl': 'Виграш токенів',
   'zysk-tokenow-35u0k5': 'Виграш токенів',
   'zywa-komorka-piaskownicy-i-metadane-3v764o': 'Жива комірка пісочниці й метадані навички',
+  'agent-limit-available-r155': 'У межах денного ліміту',
+  'agent-limit-blocked-r155': 'Денний ліміт досягнуто — нові виклики інструментів заблоковано',
+  'agent-limit-usage-r155': 'Сьогодні: витрати {cost} · завдання {tasks}',
+  'agent-limit-resets-r155': 'Скидання о {at}',
 }

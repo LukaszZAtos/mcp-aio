@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 import { ensureDir } from '../lib/fsx.js'
 
-export type CorruptReason = 'invalid JSON' | 'record does not match the schema' | 'unsupported record version'
+export type CorruptReason = 'invalid JSON' | 'record does not match the schema' | 'unsupported record version' | 'file does not match the store shape'
 
 export interface CorruptEntry {
   store: string

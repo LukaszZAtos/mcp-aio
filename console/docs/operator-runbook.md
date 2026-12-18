@@ -1361,6 +1361,68 @@ każdej innej akcji nieodwracalnej (Bramka Zgód albo `--consent grant`).
 Token bez `agents:read` dostaje `403`. Token agenta widzi swoją skrzynkę i
 swoje statystyki; cudze wpisy w rejestrze wymagają szerszego zakresu.
 
+### Twarde limity agenta (R155)
+
+`maxCostUsd` i `maxTasksPerDay` nie są już tylko etykietą: są egzekwowane przy
+każdym `tools/call` tokenu z `agentId` (`/mcp`). Sprawdzenie idzie po
+uwierzytelnieniu tokenu, przed trybem read-only, bramką uprawnień i preflight
+płatnych narzędzi, więc odmowa nie uruchamia handlera i nie zużywa płatnego
+budżetu. Brak limitu (`null`) oznacza zachowanie bez zmian.
+
+- **Dzień UTC:** liczniki obejmują bieżący dzień od 00:00 UTC do następnego
+  00:00 UTC (`resetsAt` w odpowiedzi). Nie ma drugiego licznika: koszt bierze się
+  z ledgera kosztów (`recordedAt`), zadania z `runs` (`createdAt`/`updatedAt`) i
+  te same źródła co `agent_activity`/`agent_stats`.
+- **Próg:** `used >= limit` blokuje następne wywołanie (koszt równy limitowi albo
+  liczba zadań równa limitowi). Oba limity ustawione → najpierw zgłaszany jest
+  limit kosztu.
+- **Koperta błędu (styl R114):** `isError: true`, `structuredContent` i `_meta`
+  z `code: "AGENT_LIMIT_EXCEEDED"`, `reason: "cost_limit" | "task_limit"`,
+  `retryable: true`, `next_step` (zwiększ limit w Agent Control Center albo
+  poczekaj do `resetsAt` 00:00 UTC), `agentLimit: { kind, limit, used, day,
+  resetsAt }`. Kwoty dotyczą wyłącznie agenta wywołującego; nie ma tam kwot
+  innych agentów ani surowego tokenu.
+- **Wyjątki:** `agent_inbox`, `agent_command_ack` i `agent_command_result`
+  zostają otwarte, żeby ograniczony agent mógł odebrać polecenie i zamknąć
+  wynik. Operator (token bez `agentId`) nie jest blokowany.
+- **API, konsola i audyt:** `GET /api/agents`, `GET /api/agents/stats`,
+  `GET /api/agents/:id`, `agent_get`, `agent_activity`, `agent_stats`,
+  `agent_create`, `agent_update` i `POST/PATCH /api/agents` zwracają
+  `limitStatus` (oraz `todayCostUsd`/`todayTasks` w statystykach). Widok Agent
+  Control Center pokazuje w szczegółach agenta stan limitu i dzienne użycie w
+  sześciu językach. Każda odmowa zapisuje trace z `error:
+  "AGENT_LIMIT_EXCEEDED"` i `meta.agentLimit` (wynik `denied`, `agentId`, `tool`,
+  `reason`, `limit`, `used`, `day`, `resetsAt`) oraz linię logu; konsola wysyła
+  SSE `agents_updated` z `action: "limit_exceeded"`.
+- **Kod:** `console/agent-env-mcp-server/src/store/agent-control.ts`
+  (`agentLimitState`, `utcDayWindow`, `collectAgentActivity`),
+  `console/agent-env-mcp-server/src/runtime.ts` (middleware `tools/call`),
+  `console/agent-env-mcp-server/src/lib/authorization-denial.ts` (kod koperty),
+  `console/server.ts` (przekazanie `agentId` z tokenu), `console/src/views/
+  AgentControlCenterView.tsx`.
+
+### Kwarantanna uszkodzonych plików stanu (R155, L1)
+
+Uszkodzony `tokens.json`, `agents.json`, `sources.json`, `sandboxes.json`,
+`dojo-schedules.json` albo `runs.json` nie jest już po cichu czytany jako pusty
+i nie jest nadpisywany pustym stanem. Przy pierwszym błędzie parsowania plik
+jest kopiowany obok oryginału jako `<nazwa>.corrupt-<timestamp>` (tryb `0600`),
+wpis trafia do wspólnego rejestru kwarantanny i do logu
+(`[agent-env-mcp] corrupt state file quarantined: store=... file=... copy=...`)
+bez treści pliku, tokenów ani sekretów.
+
+- Odczyt/zapis uszkodzonego magazynu zwraca czytelny błąd z nazwą kopii
+  (`State file "..." is corrupt (...)`); `verify` tokenu zwraca `null`, więc żaden
+  token nie przejdzie, a plik zostaje nietknięty.
+- Brakujący plik zachowuje dzisiejsze zachowanie (pierwszy start).
+- `env_overview` pokazuje wpisy w istniejącym podsumowaniu `corrupt`, a
+  `state export` pomija `.quarantine/` i wszystkie kopie `*.corrupt-*`.
+- Naprawa: popraw JSON w kopii, przenieś ją z powrotem na oryginalną ścieżkę
+  (albo `state import --force` z archiwum), potem zrestartuj konsolę. Szczegóły
+  i lista magazynów: `console/docs/state.md`.
+- Zapis plików jest atomowy (`writeFileAtomic`); kwarantanna nie zmienia
+  formatu plików ani wersji schematu.
+
 ### Sprawdzenie
 
 1. `npm test` — suity 77-80: magazyn i migracja, narzędzia MCP z bramką zgód,
@@ -1370,6 +1432,12 @@ swoje statystyki; cudze wpisy w rejestrze wymagają szerszego zakresu.
    `swarm_status`. Wszystkie odpowiedzi po angielsku, liczby z prawdziwych źródeł.
 3. W konsoli: cztery szerokości (375 / 768 / 1440 / 2560 px), brak poziomego
    przewijania strony, tabele przewijają się w swoich ramkach.
+4. R155: `tests/state.test.ts` (uszkodzone `tokens.json`/`agents.json` → kopia
+   `.corrupt-*` 0600, błąd odczytu, brak nadpisania, eksport bez kopii),
+   `tests/agent-control-suite.ts` (stan limitu, próg `used >= limit`, reset
+   00:00 UTC, dzienne źródła), `tests/execution-security.test.ts` (token agenta
+   po limicie dostaje kopertę i nie wykonuje narzędzia; operator bez limitu;
+   `agent_inbox` dozwolone; audyt bez tokenu).
 
 Dowód z 0.1.26 leży w `console/docs/proof-agent-control/`:
 `agent-control-375.png`, `agent-control-768.png`, `agent-control-1440.png`,

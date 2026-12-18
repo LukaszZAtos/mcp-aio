@@ -173,6 +173,12 @@ export const AGENT_TEXT = {
     get noLimit() {
       return __t('bez-limitu-8fzg3o')
     },
+    get limitAvailable() {
+      return __t('agent-limit-available-r155')
+    },
+    get limitBlocked() {
+      return __t('agent-limit-blocked-r155')
+    },
     get profile() {
       return __t('profil-mcp-l6zvhn')
     },

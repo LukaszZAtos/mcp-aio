@@ -24,6 +24,44 @@ no new tool (`378/52`), no dependency, version stays `0.1.72`, the package
 stays `0.2.0` and nothing is published. Proof in
 `console/docs/proof/r156-standalone-setup-resource.md`.
 
+### State quarantine and enforced agent limits (R155, L1 + L2)
+
+A corrupt whole-file JSON store is never read as empty and never overwritten by
+an empty save. `console/agent-env-mcp-server/src/lib/json-store.ts` adds a shared
+reader for `tokens.json`, `agents.json`, `sources.json`, `sandboxes.json`,
+`dojo-schedules.json` and `runs.json`: a missing file keeps the old first-start
+behaviour; invalid JSON or an unexpected root shape copies the file next to the
+original as `<name>.corrupt-<timestamp>` (mode `0600`), adds it to the shared
+quarantine registry (`env_overview.corrupt`, `byStore`) and logs store/file/copy
+names only, then returns `State file "..." is corrupt (...)` with the copy path.
+Token `verify` returns `null` on a corrupt file (no token passes), while
+`list`/`create`/`revoke`, agent reads/writes and the other stores reject and
+leave the original bytes intact; startup `init()` quarantines and keeps the
+console reachable. `state export` skips `.quarantine/` and `*.corrupt-*` copies.
+Agent Control Center limits `maxCostUsd` and `maxTasksPerDay` are now enforced
+at `tools/call` for tokens carrying `agentId` (passed from `/mcp` auth through
+`McpRequestState`), before read-only/authorization/paid preflight so a refusal
+runs no handler and spends no paid budget. `agentLimitState` and `utcDayWindow`
+in `console/agent-env-mcp-server/src/store/agent-control.ts` are pure: daily
+counters come from the existing cost ledger (`recordedAt`) and runs
+(`createdAt`/`updatedAt`) and reset at 00:00 UTC; `used >= limit` blocks; null
+limits change nothing. The refusal is the R114 envelope (`code:
+"AGENT_LIMIT_EXCEEDED"`, `reason: "cost_limit" | "task_limit"`, `retryable`,
+`next_step`, `agentLimit: { kind, limit, used, day, resetsAt }`, own agent only,
+no raw token); `agent_inbox`, `agent_command_ack` and `agent_command_result`
+stay open, operator tokens without `agentId` are not blocked. Denials write a
+trace (`error: "AGENT_LIMIT_EXCEEDED"`, `meta.agentLimit`) and an
+`agents_updated` SSE event (`action: "limit_exceeded"`). `limitStatus` is
+returned by `agent_get`, `agent_activity`, `agent_stats`, `agent_create`,
+`agent_update` and REST `/api/agents` responses, and shown in the Agent Control
+Center details with new texts in all six languages. Tests extend
+`console/tests/state.test.ts`, `console/tests/agent-control-suite.ts` and
+`console/tests/execution-security.test.ts` (still 88 suites); docs updated in
+`console/docs/state.md`, `console/docs/operator-runbook.md` section 21 and
+`console/README.md`; proof in
+`console/docs/proof/r155-state-quarantine-agent-limits.md`. Version stays
+0.1.72, 378 tools in 52 groups, no new dependency.
+
 ### Setup recipe link in the zero-config section (R154)
 
 The `#zero-config` block in `#start` now names `GET /.well-known/mcp-setup.json`
