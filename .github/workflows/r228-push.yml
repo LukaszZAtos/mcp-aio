@@ -19,20 +19,18 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           (
             set -euo pipefail
-            page=$(curl -fsSL -A 'Mozilla/5.0' https://tmpfiles.org/whAuBxtqjXvY/r228-push2.zip)
-            dl=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^" ]*r228-push2\.zip' | head -n1)
+            page=$(curl -fsSL -A 'Mozilla/5.0' https://tmpfiles.org/wbAABttk9EcL/r228-push3.zip)
+            dl=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^" ]*r228-push3\.zip' | head -n1)
             echo "download link found: ${dl:+yes}"
             test -n "$dl"
-            curl -fsSL -A 'Mozilla/5.0' -o /tmp/r228-push2.zip "$dl"
-            ls -l /tmp/r228-push2.zip
+            curl -fsSL -A 'Mozilla/5.0' -o /tmp/r228-push3.zip "$dl"
+            ls -l /tmp/r228-push3.zip
             rm -rf /tmp/r228-payload
-            unzip -q /tmp/r228-push2.zip -d /tmp/r228-payload
-            git bundle verify /tmp/r228-payload/r228-push2.bundle
-            git fetch /tmp/r228-payload/r228-push2.bundle refs/heads/main:refs/remotes/payload/main
+            unzip -q /tmp/r228-push3.zip -d /tmp/r228-payload
+            git bundle verify /tmp/r228-payload/r228-push3.bundle
+            git fetch /tmp/r228-payload/r228-push3.bundle refs/heads/main:refs/remotes/payload/main
             git checkout -B r228-push refs/remotes/payload/main
             git rebase origin/main
-            git rm --quiet .github/workflows/r228-push.yml
-            git commit --amend --no-edit
             git push origin r228-push:main
           ) > /tmp/run.log 2>&1
           code=$?
@@ -40,7 +38,7 @@ jobs:
           if [ "$code" -ne 0 ]; then
             content=$(base64 -w0 /tmp/run.log)
             printf '{"message":"debug r228","content":"%s","branch":"main"}' "$content" > /tmp/body.json
-            curl -sS -o /tmp/api.out -w 'api:%{http_code}\n' -X PUT -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug2.txt --data-binary @/tmp/body.json
+            curl -sS -o /tmp/api.out -w 'api:%{http_code}\n' -X PUT -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' https://api.github.com/repos/LukaszZAtos/mcp-aio/contents/r228-debug3.txt --data-binary @/tmp/body.json
             cat /tmp/api.out
           fi
           exit $code
