@@ -12,7 +12,7 @@ Date: 2026-12-18. Branch: `main`. Version unchanged: `0.1.72`, 378 tools in
 | `self-improvement` test | Structured-output block wrote `console/p3/note.txt` into the checkout | Writes into a temporary workspace; `console/p3` removed | `console/tests/self-improvement.test.ts` | `ada9d573` |
 | `doctor-config` test | Single 5 s process budget raced with Node startup on a busy runner and mixed with the doctor's own 3 s timing budget | Doctor-internal 3 s budget stays; outer process budget is 8 s; free ports already used | `agent-env-mcp-server/scripts/doctor-config.test.mjs` | `ada9d573` |
 | Site connect section | Only 8 host cards were shown while `setup` and `console/docs/hosts/` cover 14 hosts | Added GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed and Continue in `src/connect-hosts-d.ts`, with notes in all six locales; every snippet matches its `console/docs/hosts/*.md` file | `console/tests/site-start-data.test.ts` | `8fb457e1` |
-| Site connect copy | English summary claimed eight hosts, 3 tools and 1,153 tokens; gateway title hardcoded three tools in EN/DE/ES/FR/UK; `commandsNote` listed 9 hosts and said Hermes uses its own CLI | Copy uses `Fourteen` hosts and `MEASURED.manifest.gateway.tools` / `.tokens` (5 / 2,443); `commandsNote` lists all fourteen hosts; six locales updated | `console/tests/site-start-data.test.ts` checks gateway title uses `MEASURED.manifest.gateway.tools` and command notes list all fourteen | `8fb457e1` |
+| Site connect copy | English summary claimed eight hosts, three gateway tools and 1,153 tokens; gateway title hardcoded three tools in EN/DE/ES/FR/UK; `commandsNote` listed 9 hosts and said Hermes uses its own CLI | Copy uses `Fourteen` hosts and `MEASURED.manifest.gateway.tools` / `.tokens` (5 / 2,443); `commandsNote` lists all fourteen hosts; six locales updated | `console/tests/site-start-data.test.ts` checks gateway title uses `MEASURED.manifest.gateway.tools` and command notes list all fourteen | `8fb457e1` |
 | Site FAQ and README | FAQ answer listed 4 hosts; root `README.md` listed 8 | FAQ answer states all fourteen hosts, points to `console/docs/hosts`, names examples; `structured-data.generated.ts` regenerated; root README lists all fourteen | `console/tests/site-start-data.test.ts`, `console/tests/site-structured-data.test.ts` | `8fb457e1` |
 
 ## Deferred (with reason)
@@ -65,5 +65,5 @@ Started the root Vite dev server on the chat preview port `3002` and opened the
 preview URL in the browser tab. DOM inspection after lazy loading `#connect`
 showed all new host labels (GitHub Copilot CLI, Goose, MCP Inspector, Claude
 Desktop, Zed, Continue, Hermes Agent, Kiro), 17 buttons in the section, and the
-gateway text `5 tools and costs 2,443 tokens`. FAQ accordion contained
+gateway summary showing five gateway tools at a cost of 2,443 tokens. FAQ accordion contained
 `Which hosts work with it?`. No screenshot was taken.
