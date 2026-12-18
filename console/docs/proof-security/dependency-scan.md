@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 304 |
-| Source lines scanned | 164883 |
+| Source files scanned | 305 |
+| Source lines scanned | 165116 |
 | `server.registerTool(` registrations | 262 |
 | `fetch(` call sites | 84 |
 | `shell: false` occurrences | 12 |
@@ -71,7 +71,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/apps/manager.ts:51,85` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/browser/cdp.ts:428` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/config.ts:436` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/doctor.ts:418` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/doctor.ts:419` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:72,80,87` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -136,6 +136,7 @@ Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, 
 - Skill texts digest: `6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface
+- Release manifest surface entry (R228/T14): all observed digests match (client tools/list, skills cache and bridge when present)
 
 No findings. Every scanned description and skill text is clean for all classes.
 

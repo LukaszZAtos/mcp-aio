@@ -1,22 +1,0 @@
-download link found: yes
--rw-r--r-- 1 runner runner 33341 Dec 18 22:36 /tmp/r228-push.zip
-/tmp/r228-payload/r228-push.bundle is okay
-The bundle contains this ref:
-8feba82eabf62565d1737413628e08d865d8f75e refs/heads/main
-The bundle requires this ref:
-d9684053bca9ce16a02a4e5cdd350756679d46e8 
-The bundle uses this hash algorithm: sha1
-From /tmp/r228-payload/r228-push.bundle
- * [new branch]        main       -> payload/main
-Switched to a new branch 'r228-push'
-Rebasing (1/4)Rebasing (2/4)Rebasing (3/4)Auto-merging console/CHANGELOG.md
-Auto-merging console/docs/proof-security/dependency-scan.md
-CONFLICT (content): Merge conflict in console/docs/proof-security/dependency-scan.md
-Auto-merging console/server.ts
-error: could not apply 25e65767... feat(release): pin surface digests in the release manifest (R228/T14)
-hint: Resolve all conflicts manually, mark them as resolved with
-hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
-hint: You can instead skip this commit: run "git rebase --skip".
-hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
-hint: Disable this message with "git config set advice.mergeConflict false"
-Could not apply 25e65767... # feat(release): pin surface digests in the release manifest (R228/T14)
