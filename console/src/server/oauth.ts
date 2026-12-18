@@ -304,6 +304,33 @@ export function validRedirectUri(raw: unknown): string | null {
   return null
 }
 
+/**
+ * R169 (RFC 8252 section 7.3): registered and requested redirect URIs must match
+ * exactly, except that an http loopback URI (localhost, 127.0.0.1, [::1]) may
+ * use any port. Protocol, loopback host, path and query must still match, and
+ * https or non-loopback URIs never get the port exception.
+ */
+export function redirectUriMatches(registered: string, requested: string, client: OAuthClient): boolean {
+  if (!registered || !requested) return false
+  if (registered === requested) return true
+  if (client.application_type === 'web') return false
+  let reg: URL
+  let req: URL
+  try {
+    reg = new URL(registered)
+    req = new URL(requested)
+  } catch {
+    return false
+  }
+  if (reg.protocol !== 'http:' || req.protocol !== 'http:') return false
+  if (reg.username || reg.password || reg.hash || req.username || req.password || req.hash) return false
+  if (!isLoopbackHttpHost(reg.hostname) || !isLoopbackHttpHost(req.hostname)) return false
+  const regHost = reg.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  const reqHost = req.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (regHost !== reqHost) return false
+  return reg.pathname === req.pathname && reg.search === req.search
+}
+
 function adminScopeWarning(scopes: Scope[]): string {
   return scopes.includes('admin')
     ? `<div class="warn"><strong>Administrator scope requested.</strong> The client asks for <code>admin</code>, which grants full access to every scope and tool. Approve only if you trust this client.</div>
@@ -1288,11 +1315,11 @@ ${adminWarning}
     const redirectUri = get('redirect_uri') ?? ''
     const isCimd = looksLikeCimdClientId(clientId)
     const client = await this.findClient(clientId)
-    if (!client || !redirectUri || !client.redirect_uris.includes(redirectUri)) {
+    if (!client || !redirectUri || !client.redirect_uris.some((registered) => redirectUriMatches(registered, redirectUri, client))) {
       if (isCimd) return this.cimdRequestError(!client ? 'invalid_client' : 'invalid_request')
       return this.errorPage(
         'Invalid OAuth request',
-        'The client_id is unknown or the redirect_uri does not exactly match a URI registered for that client.',
+        'The client_id is unknown or the redirect_uri does not match a URI registered for that client.',
         400,
       )
     }
@@ -1633,7 +1660,11 @@ ${adminWarning}
         if (codeHash) delete state.codes[codeHash]
         return { ok: false, error: 'invalid_grant', description: 'The authorization code is invalid, expired or already used.' }
       }
-      if (code.clientId !== clientId || !client.redirect_uris.includes(redirectUri) || code.redirectUri !== redirectUri) {
+      if (
+        code.clientId !== clientId ||
+        !client.redirect_uris.some((registered) => redirectUriMatches(registered, redirectUri, client)) ||
+        code.redirectUri !== redirectUri
+      ) {
         // A code is bound to its client and exact redirect URI; do not reveal which check failed.
         return { ok: false, error: 'invalid_grant', description: 'The authorization code is invalid, expired or already used.' }
       }

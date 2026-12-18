@@ -165,7 +165,8 @@ Clients that support OAuth discovery connect without pasting a token:
    HTTPS URL as `client_id`; the console fetches that JSON metadata document
    (HTTPS only, no redirects, private/metadata addresses blocked, timeout and
    5 KiB limit), validates `client_id`, `client_name`, `redirect_uris` (HTTPS
-   or HTTP loopback), `grant_types`/`response_types` and
+   or HTTP loopback; HTTP loopback accepts any port at the request, RFC 8252,
+   same host/path/query, R169), `grant_types`/`response_types` and
    `token_endpoint_auth_method` (`none` or `private_key_jwt` with `jwks` or
    an HTTPS `jwks_uri` fetched with the same SSRF/size/timeout guards; such a
    client authenticates `authorization_code` and `refresh_token` with
@@ -173,7 +174,8 @@ Clients that support OAuth discovery connect without pasting a token:
    shortened or skipped by `Cache-Control`/`Expires`).
    With **DCR** it registers itself at `POST /oauth/register` (RFC 7591 public
    client, no `client_secret`; redirect URIs must be HTTPS or HTTP loopback and
-   are matched exactly; optional `application_type` is validated as `native`
+   are matched exactly (except the port of an HTTP loopback URI, R169);
+   optional `application_type` is validated as `native`
    for HTTP loopback redirect URIs or `web` for HTTPS redirect URIs, and older
    clients that omit it stay accepted; registration is capped by
    `AGENT_ENV_OAUTH_MAX_CLIENTS`, default 50, and rate-limited to 10 per 15

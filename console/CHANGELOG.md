@@ -5,6 +5,32 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Loopback redirect_uri with any port (R169, L2 round 18)
+
+Native OAuth clients can now use any port for an `http://` loopback
+`redirect_uri` (RFC 8252 section 7.3). A new shared predicate
+`redirectUriMatches(registered, requested, client)` in
+`console/src/server/oauth.ts` keeps exact string matching for `https:` and
+non-loopback URIs, and for `http:` with a loopback host (`127.0.0.1`,
+`[::1]`, `localhost`) compares protocol, normalized host (IPv6 normalized by
+URL parsing), path and exact query while ignoring only the port. The
+registered URI must also be HTTP loopback, `application_type: web` gets no
+port exception, and `127.0.0.1` and `localhost` are not interchangeable. The
+predicate is used in `beginAuthorization` and `exchangeToken` for both DCR and
+CIMD clients; the authorization code stays bound to the exact requested
+`redirect_uri` (including the client port), so a token exchange on another
+port fails with `invalid_grant`, and the login/consent pages and redirect use
+the exact client URI. PKCE S256 stays required; `validRedirectUri` for HTTPS,
+`iss`, DPoP, CIMD cache policy and `private_key_jwt` are unchanged.
+`console/tests/oauth-discovery.test.ts` adds a loopback suite covering DCR
+`127.0.0.1:41000` with port 42000, `localhost` without a port with a random
+port, IPv6 normalization, rejection of another host/path/query and of
+`https:` with another port, wrong-port token exchange rejected, and CIMD
+loopback without a port with an ephemeral port. Docs updated in
+`console/docs/operator-runbook.md` and `console/docs/hosts/README.md`; proof in
+`console/docs/proof/r169-loopback-redirect-port.md`. No new suite (88), tool
+(378/52), dependency or version change.
+
 ### CIMD cache headers and private_key_jwt (R166, L5)
 
 CIMD now follows HTTP cache headers and accepts `private_key_jwt` clients.

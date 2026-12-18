@@ -1317,6 +1317,178 @@ function cimdDocument(clientId: string, overrides: Record<string, unknown> = {})
   }
 }
 
+async function runLoopbackRedirectSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-loopback-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = ['AGENT_ENV_OAUTH_CIMD_ENABLED', 'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP', 'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE']
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const jsonRoute = (body: unknown): MetadataRoute => (_req, res) => {
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(body))
+  }
+  try {
+    for (const key of envKeys) delete process.env[key]
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    const service = new OAuthService({
+      home,
+      maxClients: 20,
+      verifyOperatorCredential: async () => ({ label: 'operator', role: 'admin' }),
+      issueToken: async () => ({ token: 'aenv_loopback_test', record: { expiresAt: null } }),
+    })
+    const baseUrl = 'https://mcp.example'
+    const clientKey = '127.0.0.1'
+    const register = async (redirectUris: string[], applicationType?: 'native' | 'web') => {
+      const res = await service.registerClient(
+        { client_name: 'Loopback Client', redirect_uris: redirectUris, ...(applicationType ? { application_type: applicationType } : {}) },
+        clientKey,
+      )
+      assert.equal(res.status, 201, `loopback DCR failed: ${JSON.stringify(res.json)}`)
+      return String((res.json as { client_id: string }).client_id)
+    }
+    const begin = (clientId: string, redirectUri: string, state: string) => {
+      const pkce = makePkce()
+      return {
+        pkce,
+        result: service.beginAuthorization({
+          query: {
+            response_type: 'code',
+            client_id: clientId,
+            redirect_uri: redirectUri,
+            scope: 'mcp:call',
+            state,
+            code_challenge: pkce.challenge,
+            code_challenge_method: 'S256',
+          },
+          baseUrl,
+          clientKey,
+          session: null,
+        }),
+      }
+    }
+    const approve = async (clientId: string, redirectUri: string, state: string) => {
+      const { pkce, result } = begin(clientId, redirectUri, state)
+      const auth = await result
+      assert.equal(auth.status, 200, `loopback authorize failed for ${redirectUri}: ${JSON.stringify(auth.json)}`)
+      assert.ok(String(auth.html).includes(redirectUri), `login page must show the exact requested redirect_uri ${redirectUri}`)
+      const login = await service.login({
+        body: { request_id: extractRequestId(String(auth.html)), passcode: 'op-pass', decision: 'approve' },
+        clientKey,
+        baseUrl,
+      })
+      assert.equal(login.status, 302, `loopback approval failed for ${redirectUri}: ${JSON.stringify(login.json)}`)
+      const location = String(login.location)
+      assert.ok(location.startsWith(redirectUri), `approval must redirect to the exact requested URI ${redirectUri}, got ${location}`)
+      const code = new URL(location).searchParams.get('code')
+      assert.ok(code, 'loopback approval must issue a code')
+      return { code: code!, pkce }
+    }
+    const exchange = (clientId: string, redirectUri: string, code: string, verifier: string) =>
+      service.exchangeToken({
+        body: {
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          client_id: clientId,
+          code_verifier: verifier,
+        },
+        clientKey,
+        baseUrl,
+      })
+    const expectAuthorizeRejected = async (clientId: string, redirectUri: string, state: string) => {
+      const { result } = begin(clientId, redirectUri, state)
+      const res = await result
+      assert.equal(res.status, 400, `redirect_uri must be rejected at /authorize: ${redirectUri}`)
+    }
+
+    // DCR: registered with a fixed loopback port, request uses an ephemeral port.
+    const fixedPortClient = await register(['http://127.0.0.1:41000/callback'], 'native')
+    const flow = await approve(fixedPortClient, 'http://127.0.0.1:42000/callback', 'lo-dcr-1')
+    const token = await exchange(fixedPortClient, 'http://127.0.0.1:42000/callback', flow.code, flow.pkce.verifier)
+    assert.equal(token.status, 200, `loopback DCR token exchange failed: ${JSON.stringify(token.json)}`)
+    assert.equal((token.json as { token_type?: string }).token_type, 'Bearer')
+    // The code is bound to the exact port from the authorization request.
+    const bound = await approve(fixedPortClient, 'http://127.0.0.1:42000/callback', 'lo-dcr-2')
+    const wrongPortExchange = await exchange(fixedPortClient, 'http://127.0.0.1:43000/callback', bound.code, bound.pkce.verifier)
+    assert.equal(wrongPortExchange.status, 400)
+    assert.equal((wrongPortExchange.json as { error?: string }).error, 'invalid_grant')
+    const rightPortExchange = await exchange(fixedPortClient, 'http://127.0.0.1:42000/callback', bound.code, bound.pkce.verifier)
+    assert.equal(rightPortExchange.status, 200, 'the code must still work on the exact authorized port')
+
+    // DCR: registered localhost without a port, request uses a random port (and the portless form).
+    const localhostClient = await register(['http://localhost/callback'], 'native')
+    const localhostFlow = await approve(localhostClient, 'http://localhost:43111/callback', 'lo-localhost-1')
+    const localhostToken = await exchange(localhostClient, 'http://localhost:43111/callback', localhostFlow.code, localhostFlow.pkce.verifier)
+    assert.equal(localhostToken.status, 200, 'localhost loopback with a random port must exchange')
+    const portlessFlow = await approve(localhostClient, 'http://localhost/callback', 'lo-localhost-2')
+    const portlessToken = await exchange(localhostClient, 'http://localhost/callback', portlessFlow.code, portlessFlow.pkce.verifier)
+    assert.equal(portlessToken.status, 200, 'exact portless localhost redirect_uri must keep working')
+
+    // DCR: IPv6 loopback host is compared after normalization; only the port differs.
+    const ipv6Client = await register(['http://[0:0:0:0:0:0:0:1]:41000/callback'], 'native')
+    const ipv6Flow = await approve(ipv6Client, 'http://[::1]:42000/callback', 'lo-ipv6-1')
+    const ipv6Token = await exchange(ipv6Client, 'http://[::1]:42000/callback', ipv6Flow.code, ipv6Flow.pkce.verifier)
+    assert.equal(ipv6Token.status, 200, 'IPv6 loopback normalized to ::1 must exchange on another port')
+
+    // DCR: host, path, query and https port must still match exactly.
+    await expectAuthorizeRejected(fixedPortClient, 'http://localhost:42000/callback', 'lo-reject-host')
+    await expectAuthorizeRejected(fixedPortClient, 'http://127.0.0.1:42000/other', 'lo-reject-path')
+    await expectAuthorizeRejected(fixedPortClient, 'http://127.0.0.1:42000/callback?x=1', 'lo-reject-query')
+    const pathPairClient = await register(['http://127.0.0.1:41000/a'], 'native')
+    await expectAuthorizeRejected(pathPairClient, 'http://127.0.0.1:42000/b', 'lo-reject-ab')
+    const queryClient = await register(['http://127.0.0.1:41000/cb?a=1'], 'native')
+    await expectAuthorizeRejected(queryClient, 'http://127.0.0.1:42000/cb?a=2', 'lo-reject-query-value')
+    const queryFlow = await approve(queryClient, 'http://127.0.0.1:42001/cb?a=1', 'lo-query-ok')
+    const queryToken = await exchange(queryClient, 'http://127.0.0.1:42001/cb?a=1', queryFlow.code, queryFlow.pkce.verifier)
+    assert.equal(queryToken.status, 200, 'loopback redirect with the same query and another port must work')
+    const httpsClient = await register(['https://loop.example/callback'], 'web')
+    await expectAuthorizeRejected(httpsClient, 'https://loop.example:444/callback', 'lo-reject-https-port')
+    const httpsPortClient = await register(['https://loop.example:444/callback'], 'web')
+    await expectAuthorizeRejected(httpsPortClient, 'https://loop.example:445/callback', 'lo-reject-https-other-port')
+    const httpsFlow = await approve(httpsClient, 'https://loop.example/callback', 'lo-https-exact')
+    const httpsToken = await exchange(httpsClient, 'https://loop.example/callback', httpsFlow.code, httpsFlow.pkce.verifier)
+    assert.equal(httpsToken.status, 200, 'exact https redirect_uri must keep working')
+
+    // CIMD: document registers loopback without a port; request uses an ephemeral port.
+    const cimdLoopbackUrl = `${metadata.base}/loopback.json`
+    metadata.routes.set(
+      '/loopback.json',
+      jsonRoute(cimdDocument(cimdLoopbackUrl, { redirect_uris: ['http://127.0.0.1/callback'] })),
+    )
+    const cimdFlow = await approve(cimdLoopbackUrl, 'http://127.0.0.1:43210/callback', 'lo-cimd-1')
+    const cimdToken = await exchange(cimdLoopbackUrl, 'http://127.0.0.1:43210/callback', cimdFlow.code, cimdFlow.pkce.verifier)
+    assert.equal(cimdToken.status, 200, `CIMD loopback ephemeral port exchange failed: ${JSON.stringify(cimdToken.json)}`)
+    const cimdBound = await approve(cimdLoopbackUrl, 'http://127.0.0.1:43210/callback', 'lo-cimd-2')
+    const cimdWrongPort = await exchange(cimdLoopbackUrl, 'http://127.0.0.1:43211/callback', cimdBound.code, cimdBound.pkce.verifier)
+    assert.equal(cimdWrongPort.status, 400)
+    assert.equal((cimdWrongPort.json as { error?: string }).error, 'invalid_grant')
+    const cimdLocalhostUrl = `${metadata.base}/loopback-localhost.json`
+    metadata.routes.set(
+      '/loopback-localhost.json',
+      jsonRoute(cimdDocument(cimdLocalhostUrl, { redirect_uris: ['http://localhost/callback'] })),
+    )
+    const cimdLocalhostFlow = await approve(cimdLocalhostUrl, 'http://localhost:43212/callback', 'lo-cimd-3')
+    const cimdLocalhostToken = await exchange(cimdLocalhostUrl, 'http://localhost:43212/callback', cimdLocalhostFlow.code, cimdLocalhostFlow.pkce.verifier)
+    assert.equal(cimdLocalhostToken.status, 200, 'CIMD localhost without a port must work with an ephemeral port')
+    const cimdBeginWrongHost = begin(cimdLoopbackUrl, 'http://localhost:43210/callback', 'lo-cimd-wrong-host')
+    const cimdWrongHost = await cimdBeginWrongHost.result
+    assert.equal(cimdWrongHost.status, 400, 'CIMD loopback must not accept another loopback host')
+    assert.equal((cimdWrongHost.json as { error?: string }).error, 'invalid_request')
+
+    console.log('PASS OAuth loopback redirect: RFC 8252 any port for http loopback (DCR + CIMD), exact https/host/path/query, code bound to requested port')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function runCimdSuite(): Promise<void> {
   const home = join('/tmp', `oauth-cimd-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(home, { recursive: true })
@@ -3770,6 +3942,7 @@ async function runClientCredentialsSuite(): Promise<void> {
 }
 
 await main()
+await runLoopbackRedirectSuite()
 await runPersistenceSuite()
 await runStateLimitsSuite()
 await runCimdSuite()
