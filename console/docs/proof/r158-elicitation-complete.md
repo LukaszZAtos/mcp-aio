@@ -62,4 +62,10 @@ Stan na 2026-12-18 (Node 24.22.1, katalog `console/`):
   odświeżony `console/docs/proof-security/dependency-scan.md` jest w commicie.
 
 Bez nowej suity (88), bez nowego narzędzia (378/52), bez nowej zależności,
-bez `npm publish`, tagu i force push. Stan CI: do uzupełnienia po pushu.
+bez `npm publish`, tagu i force push.
+
+## CI
+
+Commit `3e8224ba` na `main`: 23/23 checków zielonych, 0 błędów (w tym
+`Server startup and memory gate`, `Dependency and surface scan`, `Console widths`,
+`Node 20/22/24`, `Real Docker` i `Real Chromium`).
