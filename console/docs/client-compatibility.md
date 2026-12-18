@@ -112,9 +112,11 @@ without changing `tools/list` (378 tools in 52 groups) or adding a dependency.
   on 2026-07-28 it is delivered only to `subscriptions/listen` streams with
   `toolsListChanged: true` (same `subscriptionId`, no tool details), and legacy
   sessions receive `sendToolListChanged()`. A normal `memory_set`, a read or a
-  rejected REST bridge request triggers nothing. `promptsListChanged` is acknowledged, but the
-  native prompt list is fixed to five built-in prompts, so no empty
-  `notifications/prompts/list_changed` is sent; saved Prompt Studio templates
+  rejected REST bridge request triggers nothing. The server advertises `prompts: {}`
+  without `listChanged` (R176), so a `subscriptions/listen` filter with
+  `promptsListChanged: true` is not acknowledged; the native prompt list is
+  fixed to five built-in prompts and no `notifications/prompts/list_changed` is
+  sent; saved Prompt Studio templates
   are available through `prompt_list`/`prompt_get` and the native `template`
   prompt (`slug`, `variables_json`), not through `prompts/list`. The server
   does not advertise `completions` in `server/discover` or `initialize`.

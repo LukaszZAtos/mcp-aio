@@ -1,14 +1,64 @@
 {
   "modern": {
     "io.modelcontextprotocol/serverInfo": {
-      "name": "mcp-aio",
-      "version": "0.6.0"
+      "name": "io.github.LukaszZAtos/agent-env",
+      "version": "0.1.72",
+      "icons": [
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-light-48.png",
+          "mimeType": "image/png",
+          "sizes": [
+            "48x48"
+          ],
+          "theme": "light"
+        },
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-light-96.png",
+          "mimeType": "image/png",
+          "sizes": [
+            "96x96"
+          ],
+          "theme": "light"
+        },
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-light.svg",
+          "mimeType": "image/svg+xml",
+          "sizes": [
+            "any"
+          ],
+          "theme": "light"
+        },
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-dark-48.png",
+          "mimeType": "image/png",
+          "sizes": [
+            "48x48"
+          ],
+          "theme": "dark"
+        },
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-dark-96.png",
+          "mimeType": "image/png",
+          "sizes": [
+            "96x96"
+          ],
+          "theme": "dark"
+        },
+        {
+          "src": "https://mcp-aio.freebuff.site/icons/server-dark.svg",
+          "mimeType": "image/svg+xml",
+          "sizes": [
+            "any"
+          ],
+          "theme": "dark"
+        }
+      ]
     }
   },
   "modernToolCall": {
     "io.modelcontextprotocol/serverInfo": {
-      "name": "mcp-aio",
-      "version": "0.6.0"
+      "name": "io.github.LukaszZAtos/agent-env",
+      "version": "0.1.72"
     }
   },
   "resultTypeToolCall": "complete",
@@ -43,6 +93,6 @@
     "discoverMethod": "server/discover"
   },
   "sameToolSetBothEras": true,
-  "toolCount": 357,
-  "groupCount": 47
+  "toolCount": 378,
+  "groupCount": 52
 }

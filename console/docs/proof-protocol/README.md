@@ -1,21 +1,21 @@
 # Protokół na `/mcp`: dwie ery, jeden serwer
 
-Run 2026-12-14T14:35:16.789Z na zbudowanej konsoli, konto demo, profil `full` (token bez ograniczeń profilu).
+Run 2026-12-18T10:20:41.033Z na zbudowanej konsoli, konto demo, profil `full` (token bez ograniczeń profilu).
 Każdy wiersz pochodzi z prawdziwego żądania HTTP do `/mcp`; tabelę i `discover.json` pisze `scripts/protocol-proof.mts`.
 
 | Era | Żądanie | HTTP | Wersja protokołu | resultType | Narzędzia | `serverInfo` | Uwaga |
 | --- | --- | ---: | --- | --- | ---: | --- | --- |
-| modern | `server/discover` | 200 | — | complete | — | mcp-aio 0.6.0 | no initialize, envelope only |
-| modern | `tools/list` | 200 | — | complete | 357 | mcp-aio 0.6.0 | resultType in the result |
-| modern | `tools/call memory_set` | 200 | — | complete | — | mcp-aio 0.6.0 | tool result carries resultType |
+| modern | `server/discover` | 200 | — | complete | — | io.github.LukaszZAtos/agent-env 0.1.72 | no initialize, envelope only |
+| modern | `tools/list` | 200 | — | complete | 378 | io.github.LukaszZAtos/agent-env 0.1.72 | resultType in the result |
+| modern | `tools/call memory_set` | 200 | — | complete | — | io.github.LukaszZAtos/agent-env 0.1.72 | tool result carries resultType |
 | modern | `tools/list, version 2025-01-01` | 400 | — | — | — | —  | error -32022 supported ["2026-07-28"] |
 | modern | `tools/list, envelope without MCP-Protocol-Version header` | 400 | — | — | — | —  | error -32020: headers and body must agree |
-| legacy | `initialize 2025-11-25` | 200 | 2025-11-25 | — | — | mcp-aio 0.6.0 | no envelope, no _meta; the requested revision is echoed |
-| legacy | `initialize 2025-06-18` | 200 | 2025-06-18 | — | — | mcp-aio 0.6.0 | no envelope, no _meta; the requested revision is echoed |
-| legacy | `initialize 2025-03-26` | 200 | 2025-03-26 | — | — | mcp-aio 0.6.0 | no envelope, no _meta; the requested revision is echoed |
-| legacy | `initialize 2024-11-05` | 200 | 2024-11-05 | — | — | mcp-aio 0.6.0 | no envelope, no _meta; the requested revision is echoed |
-| legacy | `tools/list after initialize` | 200 | — | — | 357 | —  | no resultType, no _meta: the 2025 shape |
-| legacy | `tools/list without initialize` | 200 | — | — | 357 | —  | stateless per-request call, as before |
+| legacy | `initialize 2025-11-25` | 200 | 2025-11-25 | — | — | io.github.LukaszZAtos/agent-env 0.1.72 | no envelope, no _meta; the requested revision is echoed |
+| legacy | `initialize 2025-06-18` | 200 | 2025-06-18 | — | — | io.github.LukaszZAtos/agent-env 0.1.72 | no envelope, no _meta; the requested revision is echoed |
+| legacy | `initialize 2025-03-26` | 200 | 2025-03-26 | — | — | io.github.LukaszZAtos/agent-env 0.1.72 | no envelope, no _meta; the requested revision is echoed |
+| legacy | `initialize 2024-11-05` | 200 | 2024-11-05 | — | — | io.github.LukaszZAtos/agent-env 0.1.72 | no envelope, no _meta; the requested revision is echoed |
+| legacy | `tools/list after initialize` | 200 | — | — | 378 | —  | no resultType, no _meta: the 2025 shape |
+| legacy | `tools/list without initialize` | 200 | — | — | 378 | —  | stateless per-request call, as before |
 
 ## `server/discover` dosłownie
 
@@ -26,25 +26,103 @@ Każdy wiersz pochodzi z prawdziwego żądania HTTP do `/mcp`; tabelę i `discov
       "2026-07-28"
     ],
     "capabilities": {
+      "logging": {},
+      "extensions": {
+        "io.modelcontextprotocol/tasks": {},
+        "io.modelcontextprotocol/events": {
+          "delivery": [
+            "poll",
+            "stream"
+          ],
+          "methods": [
+            "events/list",
+            "events/poll",
+            "events/stream"
+          ]
+        },
+        "io.modelcontextprotocol/skills": {}
+      },
       "tools": {
         "listChanged": true
       },
       "resources": {
-        "listChanged": true
+        "listChanged": true,
+        "subscribe": true
       },
-      "completions": {},
-      "prompts": {
-        "listChanged": true
+      "prompts": {},
+      "experimental": {
+        "io.github.LukaszZAtos/mcp-aio": {
+          "toolsDigest": "b5fb6c84e927328c9096464a7d5d1297b434d95fe12a2681c4900182460e9379",
+          "toolsCount": 378,
+          "hashAlgorithm": "sha256",
+          "definitionFields": [
+            "name",
+            "description",
+            "inputSchema",
+            "outputSchema",
+            "annotations"
+          ]
+        }
       }
     },
-    "instructions": "You are connected to MCP-AIO, an all-in-one persistent agent environment. Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers. Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.",
+    "instructions": "First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback. MCP-AIO is a persistent agent environment. Call env_overview or knowledge_context to orient; after a restart read agentenv://resume. Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals. On gateway call tool_search, then tool_describe, then tool_dispatch with exact name and args; use code_mode_exec for chains. Playbooks (ready macros, full body on demand): first-run = First run; fix-test = Fix a failing test; research-rag = Research with RAG; deploy = Deploy; triage-pr-issue = Triage PR/issue; security-owasp = Security / OWASP audit. Read one with the resource agentenv://playbooks/<id> (index: agentenv://playbooks).",
     "resultType": "complete",
     "ttlMs": 0,
     "cacheScope": "private",
     "_meta": {
       "io.modelcontextprotocol/serverInfo": {
-        "name": "mcp-aio",
-        "version": "0.6.0"
+        "name": "io.github.LukaszZAtos/agent-env",
+        "version": "0.1.72",
+        "icons": [
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light-48.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "48x48"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light-96.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "96x96"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light.svg",
+            "mimeType": "image/svg+xml",
+            "sizes": [
+              "any"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark-48.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "48x48"
+            ],
+            "theme": "dark"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark-96.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "96x96"
+            ],
+            "theme": "dark"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark.svg",
+            "mimeType": "image/svg+xml",
+            "sizes": [
+              "any"
+            ],
+            "theme": "dark"
+          }
+        ]
       }
     }
   },
@@ -63,9 +141,9 @@ Każdy wiersz pochodzi z prawdziwego żądania HTTP do `/mcp`; tabelę i `discov
 
 ## Ten sam serwer w obu erach
 
-- Identyczny zbiór narzędzi: **tak** (357 nazw, porównane posortowane listy).
-- Grupy: 47, narzędzia w grupach: 360.
-- Profil `full`: 360 narzędzi, jak przed zmianą.
+- Identyczny zbiór narzędzi: **tak** (378 nazw, porównane posortowane listy).
+- Grupy: 52, narzędzia w grupach: 381.
+- Profil `full`: 381 narzędzi, jak przed zmianą.
 
 ## Jak sprawdzić erę
 

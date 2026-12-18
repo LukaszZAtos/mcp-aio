@@ -1518,6 +1518,8 @@ export async function createMcpAioApp(
         await oauthService.revokeTokenRequest({
           body: oauthFormBody(req),
           clientKey: oauthClientKey(req),
+          baseUrl: requestBaseUrl(req),
+          authorizationHeader: firstHeaderValue(req.headers.authorization),
         }),
       )
     } catch {

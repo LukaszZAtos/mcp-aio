@@ -3759,7 +3759,7 @@ async function runClientCredentialsSuite(): Promise<void> {
     const revokeRes = await fetch(`${base}/oauth/revoke`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token: revokeAccess, client_id: 'svc_post' }).toString(),
+      body: new URLSearchParams({ token: revokeAccess, client_id: 'svc_post', client_secret: secretPost }).toString(),
     })
     assert.equal(revokeRes.status, 200)
     assert.equal((await rpcToolsList(base, revokeAccess)).status, 401, '/oauth/revoke must revoke a client_credentials token')
@@ -3782,6 +3782,132 @@ async function runClientCredentialsSuite(): Promise<void> {
     })
     assert.equal(consoleDelete.status, 200)
     assert.equal((await rpcToolsList(base, consoleAccess)).status, 401, 'console revocation must revoke a client_credentials token')
+
+    // R176 (L6): /oauth/revoke authenticates confidential clients, binds an
+    // access token to its issuing client and is rate-limited.
+    const postRevokeForm = async (body: Record<string, string>, headers: Record<string, string> = {}) =>
+      fetch(`${base}/oauth/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+        body: new URLSearchParams(body).toString(),
+      })
+    const basicAuthHeader = (id: string, secret: string) =>
+      `Basic ${Buffer.from(`${id}:${secret}`, 'utf8').toString('base64')}`
+    const issueForSvcPost = async () => {
+      const issued = await ccReq(base, {
+        grant_type: 'client_credentials',
+        client_id: 'svc_post',
+        client_secret: secretPost,
+        resource: `${base}/mcp`,
+      })
+      assert.equal(issued.res.status, 200, `R176 svc_post issue failed: ${issued.text}`)
+      return String(issued.json.access_token)
+    }
+    const r176TokenA = await issueForSvcPost()
+    const r176BasicRes = await ccReq(
+      base,
+      { grant_type: 'client_credentials', resource: `${base}/mcp` },
+      { basic: { id: 'svc_basic', secret: secretBasic } },
+    )
+    assert.equal(r176BasicRes.res.status, 200, `R176 svc_basic issue failed: ${r176BasicRes.text}`)
+    const r176TokenB = String(r176BasicRes.json.access_token)
+
+    // Confidential clients: missing or wrong secret, missing or foreign assertion.
+    const missingSecret = await postRevokeForm({ token: r176TokenA, client_id: 'svc_post' })
+    assert.equal(missingSecret.status, 401, 'client_secret_post without client_secret must get 401')
+    assert.equal(((await missingSecret.json()) as { error?: string }).error, 'invalid_client')
+    const wrongSecret = await postRevokeForm({ token: r176TokenA, client_id: 'svc_post', client_secret: 'wrong-secret' })
+    assert.equal(wrongSecret.status, 401, 'client_secret_post with a wrong secret must get 401')
+    assert.equal(((await wrongSecret.json()) as { error?: string }).error, 'invalid_client')
+    const wrongBasicRevoke = await postRevokeForm(
+      { token: r176TokenB, client_id: 'svc_basic' },
+      { Authorization: basicAuthHeader('svc_basic', 'wrong-secret') },
+    )
+    assert.equal(wrongBasicRevoke.status, 401, 'client_secret_basic with a wrong secret must get 401')
+    const missingAssertion = await postRevokeForm({ token: r176TokenA, client_id: 'svc_ec' })
+    assert.equal(missingAssertion.status, 401, 'private_key_jwt without an assertion must get 401')
+    assert.equal(((await missingAssertion.json()) as { error?: string }).error, 'invalid_client')
+    const foreignAssertion = signJwt('ES256', ecKey.privateKey, { kid: 'cc-ec-1' }, {
+      iss: 'svc_rsa',
+      sub: 'svc_rsa',
+      aud: base,
+      jti: `r176-foreign-${randomBytes(8).toString('hex')}`,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+    })
+    const foreignAssertionRes = await postRevokeForm({
+      token: r176TokenA,
+      client_id: 'svc_rsa',
+      client_assertion_type: assertionType,
+      client_assertion: foreignAssertion,
+    })
+    assert.equal(foreignAssertionRes.status, 401, 'private_key_jwt signed by another client must get 401')
+    assert.equal(((await foreignAssertionRes.json()) as { error?: string }).error, 'invalid_client')
+    assert.equal((await rpcToolsList(base, r176TokenA)).status, 200, 'failed client auth must not revoke the token')
+
+    // Client A cannot revoke B's access token; each client can revoke its own.
+    const crossRevoke = await postRevokeForm({ token: r176TokenB, client_id: 'svc_post', client_secret: secretPost })
+    assert.equal(crossRevoke.status, 200, 'a foreign access token still answers 200 without effect')
+    assert.equal((await rpcToolsList(base, r176TokenB)).status, 200, 'client A must not revoke client B access token')
+    const ownRevoke = await postRevokeForm({ token: r176TokenA, client_id: 'svc_post', client_secret: secretPost })
+    assert.equal(ownRevoke.status, 200)
+    assert.equal((await rpcToolsList(base, r176TokenA)).status, 401, 'client A revoking its own token must stop it')
+    const ownBasicRevoke = await postRevokeForm(
+      { token: r176TokenB, client_id: 'svc_basic' },
+      { Authorization: basicAuthHeader('svc_basic', secretBasic) },
+    )
+    assert.equal(ownBasicRevoke.status, 200)
+    assert.equal((await rpcToolsList(base, r176TokenB)).status, 401, 'client_secret_basic may revoke its own token')
+
+    // private_key_jwt can revoke its own token with a fresh assertion.
+    const issueAssertion = signJwt('ES256', ecKey.privateKey, { kid: 'cc-ec-1' }, {
+      iss: 'svc_ec',
+      sub: 'svc_ec',
+      aud: base,
+      jti: `r176-issue-${randomBytes(8).toString('hex')}`,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+    })
+    const jwtTokenRes = await ccReq(base, {
+      grant_type: 'client_credentials',
+      client_id: 'svc_ec',
+      client_assertion_type: assertionType,
+      client_assertion: issueAssertion,
+      resource: `${base}/mcp`,
+    })
+    assert.equal(jwtTokenRes.res.status, 200, `R176 svc_ec issue failed: ${jwtTokenRes.text}`)
+    const jwtToken = String(jwtTokenRes.json.access_token)
+    const revokeAssertion = signJwt('ES256', ecKey.privateKey, { kid: 'cc-ec-1' }, {
+      iss: 'svc_ec',
+      sub: 'svc_ec',
+      aud: base,
+      jti: `r176-revoke-${randomBytes(8).toString('hex')}`,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+    })
+    const ownJwtRevoke = await postRevokeForm({
+      token: jwtToken,
+      client_id: 'svc_ec',
+      client_assertion_type: assertionType,
+      client_assertion: revokeAssertion,
+    })
+    assert.equal(ownJwtRevoke.status, 200, 'private_key_jwt may revoke its own token')
+    assert.equal((await rpcToolsList(base, jwtToken)).status, 401)
+
+    // Rate limit on /oauth/revoke: 429 with Retry-After once the bucket is full.
+    let limited: Response | null = null
+    for (let attempt = 0; attempt < 70 && !limited; attempt += 1) {
+      const res = await postRevokeForm({
+        token: `aenv_${randomBytes(8).toString('hex')}`,
+        client_id: 'svc_post',
+        client_secret: secretPost,
+      })
+      if (res.status === 429) limited = res
+      else assert.equal(res.status, 200, `revoke attempt ${attempt} must answer 200 until the limit`)
+    }
+    assert.ok(limited, 'the revoke endpoint must rate-limit after 60 requests')
+    assert.ok(Number(limited!.headers.get('retry-after')) >= 1, '429 must carry Retry-After')
+    assert.equal(((await limited!.json()) as { error?: string }).error, 'rate_limited')
 
     // (9) No secrets or tokens in errors, clients file, state or trace; audit has the 16-char hash.
     const allSecrets = [secretBasic, secretPost, secretDefault, secretDisabled, secretAdmin]
@@ -3887,7 +4013,10 @@ async function runClientCredentialsSuite(): Promise<void> {
     assert.equal((await rpcToolsList(replicaB.base, replicaAccess)).status, 200, 'token issued by one replica must work on the other')
     const replicaRevoke = await fetch(`${replicaB.base}/oauth/revoke`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`svc_replica_secret:${replicaSecret}`, 'utf8').toString('base64')}`,
+      },
       body: new URLSearchParams({ token: replicaAccess, client_id: 'svc_replica_secret' }).toString(),
     })
     assert.equal(replicaRevoke.status, 200)

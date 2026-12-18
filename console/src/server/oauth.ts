@@ -110,6 +110,12 @@ interface RateBucket {
   resetAt: number
 }
 
+/** R176 (L6): OAuth client that got an access token, keyed by its TokenStore id. */
+interface AccessTokenOwner {
+  clientId: string
+  expiresAt: number
+}
+
 /** R131: refresh token metadata; the record key is sha256(raw refresh token). */
 interface RefreshTokenRecord {
   familyId: string
@@ -142,6 +148,7 @@ interface OAuthState {
   idjagReplay: Record<string, number>
   dpopReplay: Record<string, number>
   refreshTokens: Record<string, RefreshTokenRecord>
+  accessTokenOwners: Record<string, AccessTokenOwner>
   clientAssertionReplay: Record<string, number>
 }
 
@@ -211,6 +218,7 @@ const MAX_RATE_BUCKETS = 2_000
 const MAX_IDJAG_REPLAY = 2_000
 const MAX_DPOP_REPLAY = 2_000
 const MAX_REFRESH_TOKENS = 2_000
+const MAX_ACCESS_TOKEN_OWNERS = 2_000
 const MAX_CLIENT_ASSERTION_REPLAY = 2_000
 /** Max serialized size of oauth-state.json; oldest entries are dropped first. */
 const MAX_STATE_BYTES = 1_000_000
@@ -221,6 +229,7 @@ const RATE_WINDOWS = {
   login: { limit: 20, windowMs: 5 * 60_000 },
   consent: { limit: 60, windowMs: 5 * 60_000 },
   token: { limit: 60, windowMs: 5 * 60_000 },
+  revoke: { limit: 60, windowMs: 5 * 60_000 },
   register: { limit: 10, windowMs: 15 * 60_000 },
 } as const
 
@@ -396,6 +405,7 @@ function emptyState(now: number): OAuthState {
     idjagReplay: {},
     dpopReplay: {},
     refreshTokens: {},
+    accessTokenOwners: {},
     clientAssertionReplay: {},
   }
 }
@@ -469,6 +479,13 @@ function normalizeCode(raw: unknown): AuthorizationCode | null {
     expiresAt: raw.expiresAt,
     operator: raw.operator,
   }
+}
+
+function normalizeAccessTokenOwner(raw: unknown): AccessTokenOwner | null {
+  if (!isRecord(raw)) return null
+  if (typeof raw.clientId !== 'string' || !raw.clientId) return null
+  if (typeof raw.expiresAt !== 'number' || !Number.isFinite(raw.expiresAt)) return null
+  return { clientId: raw.clientId, expiresAt: raw.expiresAt }
 }
 
 function normalizeRefreshToken(raw: unknown): RefreshTokenRecord | null {
@@ -687,6 +704,9 @@ export class OAuthService {
     for (const [key, refresh] of Object.entries(state.refreshTokens)) {
       if (!refresh || refresh.expiresAt <= now) delete state.refreshTokens[key]
     }
+    for (const [key, owner] of Object.entries(state.accessTokenOwners)) {
+      if (!owner || owner.expiresAt <= now) delete state.accessTokenOwners[key]
+    }
     for (const [key, expiresAt] of Object.entries(state.clientAssertionReplay)) {
       if (!Number.isFinite(expiresAt) || expiresAt <= now) delete state.clientAssertionReplay[key]
     }
@@ -697,6 +717,7 @@ export class OAuthService {
     trimRecord(state.idjagReplay, MAX_IDJAG_REPLAY, (value) => value)
     trimRecord(state.dpopReplay, MAX_DPOP_REPLAY, (value) => value)
     trimRecord(state.refreshTokens, MAX_REFRESH_TOKENS, (value) => value.expiresAt)
+    trimRecord(state.accessTokenOwners, MAX_ACCESS_TOKEN_OWNERS, (value) => value.expiresAt)
     trimRecord(state.clientAssertionReplay, MAX_CLIENT_ASSERTION_REPLAY, (value) => value)
   }
 
@@ -754,6 +775,12 @@ export class OAuthService {
             if (refresh) state.refreshTokens[hash] = refresh
           }
         }
+        if (isRecord(parsed.accessTokenOwners)) {
+          for (const [key, item] of Object.entries(parsed.accessTokenOwners)) {
+            const owner = normalizeAccessTokenOwner(item)
+            if (owner) state.accessTokenOwners[key] = owner
+          }
+        }
         if (isRecord(parsed.clientAssertionReplay)) {
           for (const [key, item] of Object.entries(parsed.clientAssertionReplay)) {
             if (typeof item === 'number' && Number.isFinite(item)) state.clientAssertionReplay[key] = item
@@ -771,7 +798,7 @@ export class OAuthService {
     state.updatedAt = new Date(now).toISOString()
     let text = JSON.stringify(state)
     if (Buffer.byteLength(text, 'utf8') <= MAX_STATE_BYTES) return text
-    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay' | 'refreshTokens' | 'clientAssertionReplay'; key: string; age: number }
+    type Drop = { category: 'pending' | 'codes' | 'sessions' | 'rateBuckets' | 'idjagReplay' | 'dpopReplay' | 'refreshTokens' | 'accessTokenOwners' | 'clientAssertionReplay'; key: string; age: number }
     const candidates: Drop[] = []
     for (const [key, value] of Object.entries(state.pending)) candidates.push({ category: 'pending', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.codes)) candidates.push({ category: 'codes', key, age: value.expiresAt })
@@ -780,6 +807,7 @@ export class OAuthService {
     for (const [key, value] of Object.entries(state.idjagReplay)) candidates.push({ category: 'idjagReplay', key, age: value })
     for (const [key, value] of Object.entries(state.dpopReplay)) candidates.push({ category: 'dpopReplay', key, age: value })
     for (const [key, value] of Object.entries(state.refreshTokens)) candidates.push({ category: 'refreshTokens', key, age: value.expiresAt })
+    for (const [key, value] of Object.entries(state.accessTokenOwners)) candidates.push({ category: 'accessTokenOwners', key, age: value.expiresAt })
     for (const [key, value] of Object.entries(state.clientAssertionReplay)) candidates.push({ category: 'clientAssertionReplay', key, age: value })
     candidates.sort((a, b) => a.age - b.age)
     let index = 0
@@ -1707,6 +1735,13 @@ ${adminWarning}
       throw error
     }
     if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
+    const codeAccessId = issued.record.id
+    if (codeAccessId) {
+      const ownerExpiresAt = this.now() + accessTtlMs
+      await this.withState((state) => {
+        state.accessTokenOwners[codeAccessId] = { clientId: client.client_id, expiresAt: ownerExpiresAt }
+      })
+    }
     let refreshToken: string | null = null
     if (refreshEnabled()) {
       const rawRefresh = `rt_${randomBytes(32).toString('base64url')}`
@@ -2003,6 +2038,13 @@ ${adminWarning}
       return invalid('server_error', 'The token could not be issued.', 500)
     }
     if (dpop) await this.auditDpopEvent('ok', 'issued', dpop.jkt)
+    const ccAccessId = issued.record.id
+    if (ccAccessId) {
+      const ownerExpiresAt = now + ttlMs
+      await this.withState((state) => {
+        state.accessTokenOwners[ccAccessId] = { clientId: client.client_id, expiresAt: ownerExpiresAt }
+      })
+    }
     const expiresIn = issued.record.expiresAt
       ? Math.max(0, Math.floor((Date.parse(issued.record.expiresAt) - this.now()) / 1000))
       : Math.round(ttlMs / 1000)
@@ -2144,6 +2186,9 @@ ${adminWarning}
         throw error
       }
       nextRecord.accessTokenId = issued.record.id ?? null
+      if (issued.record.id) {
+        state.accessTokenOwners[issued.record.id] = { clientId: record.clientId, expiresAt: now + accessTtlMs }
+      }
       return { ok: true, issued, scopes: granted }
     })
     if (!outcome.ok) {
@@ -2202,13 +2247,26 @@ ${adminWarning}
       }
       const ids: string[] = []
       for (const familyId of families) ids.push(...this.revokeFamilyInState(state, familyId, now))
+      delete state.accessTokenOwners[accessTokenId]
       return ids
     })
     await this.revokeTokenIds(revokeIds)
   }
 
-  /** RFC 7009 revocation: unknown tokens always return 200 and no token leaks in errors. */
-  async revokeTokenRequest(input: { body: Record<string, unknown>; clientKey: string }): Promise<OAuthResult> {
+  /**
+   * RFC 7009 revocation: unknown tokens always return 200 and no token leaks in errors.
+   * R176 (L6): confidential clients authenticate like at /token; the public `none`
+   * method still uses only `client_id`. An access token is revoked only for the
+   * client that owns it (refresh family binding or the issuance owner record).
+   */
+  async revokeTokenRequest(input: {
+    body: Record<string, unknown>
+    clientKey: string
+    authorizationHeader?: string | null
+    baseUrl?: string
+  }): Promise<OAuthResult> {
+    const rate = await this.allow('revoke', input.clientKey)
+    if (!rate.allowed) return this.rateLimited(rate.retryAfterSec)
     const noStore = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
     const token = typeof input.body.token === 'string' ? input.body.token : ''
     const clientId = typeof input.body.client_id === 'string' ? input.body.client_id : ''
@@ -2221,13 +2279,36 @@ ${adminWarning}
     }
     const client = await this.findClient(clientId)
     if (!client) return { status: 200, headers: noStore, json: {} }
+    if (client.token_endpoint_auth_method !== 'none') {
+      const issuer = stripTrailingSlash(input.baseUrl ?? '')
+      if (client.token_endpoint_auth_method === 'private_key_jwt' && !issuer) {
+        return {
+          status: 401,
+          headers: noStore,
+          json: { error: 'invalid_client', error_description: 'The client authentication failed.' },
+        }
+      }
+      const auth = await this.authenticateClientCredentials(
+        { body: input.body, authorizationHeader: input.authorizationHeader },
+        issuer,
+      )
+      if (!auth.ok || auth.client.client_id !== clientId) {
+        return {
+          status: 401,
+          headers: noStore,
+          json: { error: 'invalid_client', error_description: 'The client authentication failed.' },
+        }
+      }
+    }
     const refreshHash = sha256(token)
     type RevokeOutcome = { handled: boolean; revokeIds: string[] }
     const outcome = await this.withState((state, now): RevokeOutcome => {
       const record = state.refreshTokens[refreshHash]
       if (!record) return { handled: false, revokeIds: [] }
       if (record.clientId !== clientId) return { handled: true, revokeIds: [] }
-      return { handled: true, revokeIds: this.revokeFamilyInState(state, record.familyId, now) }
+      const ids = this.revokeFamilyInState(state, record.familyId, now)
+      for (const id of ids) delete state.accessTokenOwners[id]
+      return { handled: true, revokeIds: ids }
     })
     if (outcome.handled) {
       if (outcome.revokeIds.length) await this.revokeTokenIds(outcome.revokeIds)
@@ -2238,13 +2319,23 @@ ${adminWarning}
       const now = this.now()
       const accessOutcome = await this.withState((state): { allowed: boolean; revokeIds: string[] } => {
         const linked = Object.values(state.refreshTokens).filter((record) => record.accessTokenId === access.id)
-        if (linked.length > 0 && linked.some((record) => record.clientId !== clientId)) {
+        if (linked.length > 0) {
+          if (linked.some((record) => record.clientId !== clientId)) {
+            return { allowed: false, revokeIds: [] }
+          }
+          const families = new Set(linked.map((record) => record.familyId))
+          const ids: string[] = []
+          for (const familyId of families) ids.push(...this.revokeFamilyInState(state, familyId, now))
+          delete state.accessTokenOwners[access.id]
+          for (const id of ids) delete state.accessTokenOwners[id]
+          return { allowed: true, revokeIds: ids }
+        }
+        const owner = state.accessTokenOwners[access.id]
+        if (!owner || owner.expiresAt <= now || owner.clientId !== clientId) {
           return { allowed: false, revokeIds: [] }
         }
-        const families = new Set(linked.map((record) => record.familyId))
-        const ids: string[] = []
-        for (const familyId of families) ids.push(...this.revokeFamilyInState(state, familyId, now))
-        return { allowed: true, revokeIds: ids }
+        delete state.accessTokenOwners[access.id]
+        return { allowed: true, revokeIds: [] }
       })
       if (accessOutcome.allowed) {
         if (accessOutcome.revokeIds.length) await this.revokeTokenIds(accessOutcome.revokeIds)

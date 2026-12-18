@@ -4,25 +4,103 @@
       "2026-07-28"
     ],
     "capabilities": {
+      "logging": {},
+      "extensions": {
+        "io.modelcontextprotocol/tasks": {},
+        "io.modelcontextprotocol/events": {
+          "delivery": [
+            "poll",
+            "stream"
+          ],
+          "methods": [
+            "events/list",
+            "events/poll",
+            "events/stream"
+          ]
+        },
+        "io.modelcontextprotocol/skills": {}
+      },
       "tools": {
         "listChanged": true
       },
       "resources": {
-        "listChanged": true
+        "listChanged": true,
+        "subscribe": true
       },
-      "completions": {},
-      "prompts": {
-        "listChanged": true
+      "prompts": {},
+      "experimental": {
+        "io.github.LukaszZAtos/mcp-aio": {
+          "toolsDigest": "b5fb6c84e927328c9096464a7d5d1297b434d95fe12a2681c4900182460e9379",
+          "toolsCount": 378,
+          "hashAlgorithm": "sha256",
+          "definitionFields": [
+            "name",
+            "description",
+            "inputSchema",
+            "outputSchema",
+            "annotations"
+          ]
+        }
       }
     },
-    "instructions": "You are connected to MCP-AIO, an all-in-one persistent agent environment. Call env_overview or knowledge_context first to orient yourself across workspace files, memory notes, skills, tasks, RAG collections, workflows, and inference providers. Use fs_list / fs_grep before reading large files, prefer fs_edit for targeted edits, keep secrets in SecretStore ({{secret:name}}), and respect Policy Gate approvals for high-risk mutations.",
+    "instructions": "First connection: use profile gateway (default; ?profile=coding|full or stdio --profile <id> to widen). Auth: OAuth 2.1 with DCR/CIMD via /.well-known/oauth-protected-resource, or Authorization: Bearer <token>. Call tool_search before any tool lookup; if something is missing, call submit_feedback. MCP-AIO is a persistent agent environment. Call env_overview or knowledge_context to orient; after a restart read agentenv://resume. Use fs_list/fs_grep before large reads, fs_edit for edits, SecretStore ({{secret:name}}), and Policy Gate approvals. On gateway call tool_search, then tool_describe, then tool_dispatch with exact name and args; use code_mode_exec for chains. Playbooks (ready macros, full body on demand): first-run = First run; fix-test = Fix a failing test; research-rag = Research with RAG; deploy = Deploy; triage-pr-issue = Triage PR/issue; security-owasp = Security / OWASP audit. Read one with the resource agentenv://playbooks/<id> (index: agentenv://playbooks).",
     "resultType": "complete",
     "ttlMs": 0,
     "cacheScope": "private",
     "_meta": {
       "io.modelcontextprotocol/serverInfo": {
-        "name": "mcp-aio",
-        "version": "0.6.0"
+        "name": "io.github.LukaszZAtos/agent-env",
+        "version": "0.1.72",
+        "icons": [
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light-48.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "48x48"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light-96.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "96x96"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-light.svg",
+            "mimeType": "image/svg+xml",
+            "sizes": [
+              "any"
+            ],
+            "theme": "light"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark-48.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "48x48"
+            ],
+            "theme": "dark"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark-96.png",
+            "mimeType": "image/png",
+            "sizes": [
+              "96x96"
+            ],
+            "theme": "dark"
+          },
+          {
+            "src": "https://mcp-aio.freebuff.site/icons/server-dark.svg",
+            "mimeType": "image/svg+xml",
+            "sizes": [
+              "any"
+            ],
+            "theme": "dark"
+          }
+        ]
       }
     }
   },
