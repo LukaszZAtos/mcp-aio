@@ -45,7 +45,7 @@ import {
   surfaceOutputSchemaFor,
   SURFACE_OUTPUT_TOOLS,
 } from './lib/tool-surface.js'
-import { maybeElicitMissingField } from './lib/elicitation.js'
+import { completeUrlElicitationOnRetry, maybeElicitMissingField } from './lib/elicitation.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -104,7 +104,13 @@ import { ConsentStore } from './store/consents.js'
 import { guardIrreversibleCall, type AccessMode, type IrreversibleRefusalReason } from './irreversible/guard.js'
 import { paidPriceFor, priceMetadata } from './paid/catalog.js'
 import { completePaidCall, preflightPaidCall, type PaidAllowedContext, type PaidReceipt } from './paid/guard.js'
-import { isModernRequest, maybeMrtrConfirmation, mrtrCodec } from './irreversible/mrtr.js'
+import {
+  installElicitationCompleteNotify,
+  isModernRequest,
+  maybeMrtrConfirmation,
+  mrtrCodec,
+  urlElicitationSender,
+} from './irreversible/mrtr.js'
 import {
   approvalsOutOfBandEnabled,
   approvalsOutOfBandTtlMs,
@@ -1890,6 +1896,16 @@ function installPolicyGuardAndFilter(
       const rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
       // The handler context carries the era envelope and the MRTR driver fields.
       const ctx = callArgs[1] as ServerContext | undefined
+      const elicitationSender = urlElicitationSender(ctx)
+      // R158: a URL-mode answer (accept, decline or cancel) completes its
+      // elicitation once, before policy or paid preflight produce the result.
+      if (ctx) {
+        try {
+          await completeUrlElicitationOnRetry({ ctx, sender: elicitationSender })
+        } catch {
+          // A notification failure must never replace the tool result.
+        }
+      }
       // A confirmation already answered by the person at the client is the
       // approval the policy gate would otherwise ask for again.
       let confirmedByMrtr = false
@@ -2100,6 +2116,7 @@ function installPolicyGuardAndFilter(
             tokenId: options.mrtr?.tokenId ?? null,
             args: rawArgs,
             allowedHosts: stores.config.elicitationUrlAllowedHosts,
+            sender: elicitationSender,
           },
         })
         setPaidMeta(done.receipt)
@@ -2713,6 +2730,7 @@ export function buildMcpServerInstance(
       capabilities: { logging: {}, ...(deferredLazy ? { tools: { listChanged: true } } : {}) },
     },
   )
+  installElicitationCompleteNotify(server)
 
   // Roadmap P8: an old tool name still reaches its tool through `tools/call`.
   // The map is empty unless a deployment names a rename, so today nothing

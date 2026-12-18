@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { acceptedContent, inputRequired, type ServerContext } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
@@ -6,8 +8,10 @@ import {
   isModernRequest,
   mrtrCodec,
   mrtrDigest,
+  mrtrStateTtlSeconds,
   PROTOCOL_VERSION_META_KEY,
   CLIENT_CAPABILITIES_META_KEY,
+  type ElicitationCompleteSender,
 } from '../irreversible/mrtr.js'
 import { failCode } from './result.js'
 
@@ -238,6 +242,14 @@ export interface UrlElicitationInput {
   structuredContent?: Record<string, unknown>
   meta?: Record<string, unknown>
   key?: string
+  /** R158: id shared by the URL request and notifications/elicitation/complete. */
+  elicitationId?: string
+}
+
+export function urlElicitationIdFor(requestState: string, explicit?: string): string {
+  const trimmed = typeof explicit === 'string' ? explicit.trim() : ''
+  if (trimmed) return trimmed.slice(0, 128)
+  return `el_${createHash('sha256').update(requestState, 'utf8').digest('hex').slice(0, 24)}`
 }
 
 /**
@@ -252,12 +264,11 @@ export function urlElicitation(input: UrlElicitationInput): ReturnType<typeof in
   }
   const checked = validateElicitationUrl(input.url, { allowedHosts: input.allowedHosts })
   if (!checked.ok) throw new ElicitationUrlError(checked.reason, checked.message)
+  const elicitationId = urlElicitationIdFor(input.requestState, input.elicitationId)
+  const elicitParams = { message, url: checked.url, elicitationId } as { message: string; url: string }
   const base = inputRequired({
     inputRequests: {
-      [input.key ?? URL_ELICITATION_KEY]: inputRequired.elicitUrl({
-        message,
-        url: checked.url,
-      }),
+      [input.key ?? URL_ELICITATION_KEY]: inputRequired.elicitUrl(elicitParams),
     },
     requestState: input.requestState,
   })
@@ -269,3 +280,152 @@ export function urlElicitation(input: UrlElicitationInput): ReturnType<typeof in
 }
 
 export { PROTOCOL_VERSION_META_KEY, CLIENT_CAPABILITIES_META_KEY }
+
+export type UrlElicitationOutcome = 'accepted' | 'rejected' | 'timeout' | 'failed'
+
+interface TrackedUrlElicitation {
+  elicitationId: string
+  expiresAt: number
+  sent: boolean
+  sender?: ElicitationCompleteSender
+  timer?: ReturnType<typeof setTimeout>
+}
+
+const MAX_TRACKED_URL_ELICITATIONS = 256
+const urlElicitations = new Map<string, TrackedUrlElicitation>()
+
+function pruneUrlElicitations(now: number, keepId?: string): void {
+  for (const [id, entry] of urlElicitations) {
+    if (id !== keepId && entry.expiresAt <= now) {
+      if (entry.timer !== undefined) clearTimeout(entry.timer)
+      urlElicitations.delete(id)
+    }
+  }
+  while (urlElicitations.size > MAX_TRACKED_URL_ELICITATIONS) {
+    const oldest = urlElicitations.keys().next().value
+    if (oldest === undefined) break
+    const entry = urlElicitations.get(oldest)
+    if (entry?.timer !== undefined) clearTimeout(entry.timer)
+    urlElicitations.delete(oldest)
+  }
+}
+
+/**
+ * R158: remember one issued URL elicitation and schedule its timeout completion.
+ * Clients without URL mode are not tracked and never receive a notification.
+ */
+export function registerUrlElicitation(input: {
+  elicitationId: string
+  ctx: ServerContext | undefined
+  expiresAt?: number
+  sender?: ElicitationCompleteSender
+  now?: number
+}): boolean {
+  const elicitationId = input.elicitationId.trim()
+  if (!elicitationId) return false
+  if (!isModernRequest(input.ctx) || !clientSupportsElicitationMode(input.ctx, 'url')) return false
+  const now = input.now ?? Date.now()
+  pruneUrlElicitations(now)
+  if (urlElicitations.has(elicitationId)) return true
+  const expiresAt = input.expiresAt ?? now + mrtrStateTtlSeconds() * 1000
+  const entry: TrackedUrlElicitation = { elicitationId, expiresAt, sent: false, sender: input.sender }
+  const delay = expiresAt - now
+  if (entry.sender && delay > 0 && Number.isFinite(delay)) {
+    entry.timer = setTimeout(() => {
+      void completeUrlElicitation({ elicitationId, outcome: 'timeout' })
+    }, Math.min(delay, 2_147_483_647))
+    entry.timer.unref?.()
+  }
+  urlElicitations.set(elicitationId, entry)
+  while (urlElicitations.size > MAX_TRACKED_URL_ELICITATIONS) {
+    const oldest = urlElicitations.keys().next().value
+    if (oldest === undefined) break
+    const old = urlElicitations.get(oldest)
+    if (old?.timer !== undefined) clearTimeout(old.timer)
+    urlElicitations.delete(oldest)
+  }
+  return true
+}
+
+/**
+ * Send notifications/elicitation/complete once for one URL elicitation:
+ * accepted, rejected/cancelled or timed out. A closed transport or send error
+ * is swallowed so the tool call keeps its normal result.
+ */
+export async function completeUrlElicitation(input: {
+  elicitationId: string
+  outcome: UrlElicitationOutcome
+  sender?: ElicitationCompleteSender
+  now?: number
+}): Promise<boolean> {
+  const elicitationId = input.elicitationId.trim()
+  if (!elicitationId) return false
+  const now = input.now ?? Date.now()
+  pruneUrlElicitations(now, elicitationId)
+  const existing = urlElicitations.get(elicitationId)
+  if (existing?.sent) return false
+  const sender = input.sender ?? existing?.sender
+  if (!sender) return false
+  if (existing) {
+    if (existing.timer !== undefined) clearTimeout(existing.timer)
+    existing.timer = undefined
+    existing.sent = true
+    existing.sender = undefined
+    // Keep the tombstone long enough to reject a duplicate completion even
+    // after the original state TTL has elapsed.
+    existing.expiresAt = Math.max(existing.expiresAt, now + mrtrStateTtlSeconds() * 1000)
+  } else {
+    urlElicitations.set(elicitationId, {
+      elicitationId,
+      expiresAt: now + mrtrStateTtlSeconds() * 1000,
+      sent: true,
+    })
+    while (urlElicitations.size > MAX_TRACKED_URL_ELICITATIONS) {
+      const oldest = urlElicitations.keys().next().value
+      if (oldest === undefined) break
+      const old = urlElicitations.get(oldest)
+      if (old?.timer !== undefined) clearTimeout(old.timer)
+      urlElicitations.delete(oldest)
+    }
+  }
+  try {
+    await sender(elicitationId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * R158: when a modern URL-capable client retries with the answer to its URL
+ * elicitation (accept, decline or cancel), complete that elicitation. The
+ * signed state supplies the id; form MRTR state and other calls have no eid.
+ */
+export async function completeUrlElicitationOnRetry(input: {
+  ctx: ServerContext | undefined
+  sender?: ElicitationCompleteSender
+  now?: number
+}): Promise<boolean> {
+  const ctx = input.ctx
+  if (!ctx || !isModernRequest(ctx) || !clientSupportsElicitationMode(ctx, 'url')) return false
+  const responses = ctx.mcpReq?.inputResponses
+  if (!responses || typeof responses !== 'object') return false
+  const answer = responses[URL_ELICITATION_KEY] as { action?: unknown } | undefined
+  if (!answer || typeof answer !== 'object') return false
+  const action = answer.action
+  if (action !== 'accept' && action !== 'decline' && action !== 'cancel') return false
+  let state: { eid?: unknown } | undefined
+  try {
+    state = ctx.mcpReq.requestState<{ eid?: unknown }>()
+  } catch {
+    return false
+  }
+  const elicitationId = state && typeof state.eid === 'string' ? state.eid : ''
+  if (!elicitationId) return false
+  return completeUrlElicitation({
+    elicitationId,
+    outcome: action === 'accept' ? 'accepted' : 'rejected',
+    sender: input.sender,
+    now: input.now,
+  })
+}

@@ -58,6 +58,16 @@ existing tool keeps its old behaviour and no tool is added to `tools/list`
   Returning from the URL does not assume payment: the next call runs the
   normal preflight and needs a fresh one-time consent. The challenge URL is
   never written to receipts, traces or state.
+- **Completion notification for URL mode (R158, L8).** Each URL-mode
+  `elicitation/create` carries one `elicitationId` (also stored in the signed
+  `requestState` as `eid`). When the modern URL-capable client answers that
+  elicitation with `accept`, `decline` or `cancel`, or when its state times out,
+  the server sends `notifications/elicitation/complete` with the same
+  `elicitationId` once; the notification has no URL, state or secret. Clients
+  without `elicitation.url` receive no notification and keep the
+  `PAYMENT_REQUIRED` fallback at the URL-filter fallback. The answer still
+  runs the normal preflight, so returning from the URL never pays
+  automatically.
 - **One-time operator consent.** A paid call needs a consent bound to the
   tool, the maximum amount, the currency, the exact parameter fingerprint
   (`paramsHash` = SHA-256 of tool, target and arguments) and the caller
@@ -161,7 +171,10 @@ runtime refusal before the handler, trace receipt and switch-off
 compatibility; and no raw token, key, argument or header data in consents,
 receipts or the payment response. R150 adds URL-mode checks in
 `console/tests/execution-security.test.ts` and `console/tests/mcp-apps.test.ts`
-(same 88 suites): URL-only clients get `input_required` with `mode: "url"`,
+(same 88 suites): URL-only clients get `input_required` with `mode: "url"`
+and one `elicitationId`, accepted/declined answers send one
+`notifications/elicitation/complete` with the same id and no URL, timeout sends
+it once, and clients without `url` get no notification;
 form-only and no-elicitation clients keep `PAYMENT_REQUIRED` with `next_step`,
 HTTP/credential/query-token/allowlist failures fall back without showing the
 URL, a resumed call needs a fresh consent, and audit/state/trace files contain

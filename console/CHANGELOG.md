@@ -5,6 +5,29 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### URL-mode elicitation completion notification (R158, L8)
+
+`console/agent-env-mcp-server/src/lib/elicitation.ts` now gives every URL-mode
+`elicitation/create` one `elicitationId` (`urlElicitationIdFor`; the paid flow
+mints `el_...` with `newUrlElicitationId` and signs it into `requestState` as
+`eid`). A small bounded tracker (256 entries, state TTL) records issued URL
+elicitations and sends `notifications/elicitation/complete` with only
+`{ elicitationId }` once for each elicitation: after an `accept` answer, after
+`decline` or `cancel`, or on timeout. `runtime.ts` checks the answer before
+policy and paid preflight, so the existing refusal/consent path and
+`PAYMENT_REQUIRED` fallback stay unchanged; a client without
+`capabilities.elicitation.url` is never tracked and gets no notification.
+`console/agent-env-mcp-server/src/irreversible/mrtr.ts` carries the optional
+`eid`, the notification constant and a narrow Server patch that lets this one
+method pass the SDK 2.5.0 2026 era table to `ctx.mcpReq.notify` (other
+notifications keep the SDK path). The notification contains no URL,
+`requestState` or secret. Tests extend `console/tests/mcp-apps.test.ts` and
+`console/tests/execution-security.test.ts` (accepted, declined/cancelled,
+timeout, duplicate, no URL support; still 88 suites). Docs updated in
+`console/docs/paid-tools.md` and `console/docs/operator-runbook.md` section 49;
+proof in `console/docs/proof/r158-elicitation-complete.md`. Version stays
+0.1.72, 378 tools in 52 groups, no new dependency, no `eval:agent-ux` change.
+
 ### Standalone package setup recipe and resource (R156)
 
 The canonical `buildSetupRecipe` and server identity now live in the standalone

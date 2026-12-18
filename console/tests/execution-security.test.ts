@@ -1924,6 +1924,21 @@ async function testR150PaidUrlElicitation(): Promise<void> {
     assert.equal(asked.result.structuredContent?.payment_required?.paid, false)
     assert.equal(asked.result.structuredContent?.payment_required?.budgetCharged, false)
     assert.ok(asked.result._meta, 'input_required keeps protocol _meta')
+    const elicitationId = request.params?.elicitationId
+    assert.ok(typeof elicitationId === 'string' && elicitationId.length > 8, 'URL elicitation carries an id')
+    const notificationsOf = (text: string): Array<Record<string, any>> =>
+      text
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => {
+          try {
+            return JSON.parse(line.slice(5).trim()) as Record<string, any>
+          } catch {
+            return {}
+          }
+        })
+        .filter((message) => message?.method === 'notifications/elicitation/complete')
+    assert.equal(notificationsOf(asked.text).length, 0, 'the request itself is not a completion')
     assert.equal(providerHits, 1, 'the provider is called once for the challenge')
 
     // 2. After the URL is shown, a retry with accept does not pay automatically:
@@ -1937,6 +1952,35 @@ async function testR150PaidUrlElicitation(): Promise<void> {
     assert.equal(retried.result.isError, true)
     assert.equal(retried.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
     assert.equal(providerHits, 1, 'the resumed call must not hit the provider without a fresh consent')
+    const acceptedNotices = notificationsOf(retried.text)
+    assert.equal(acceptedNotices.length, 1, 'accepted URL answer must send one completion notification')
+    assert.equal(acceptedNotices[0]?.params?.elicitationId, elicitationId, 'notification carries the same elicitationId')
+    assert.deepEqual(Object.keys(acceptedNotices[0]?.params ?? {}), ['elicitationId'], 'notification carries only the id')
+    assert.equal(retried.text.includes('pay.example'), false, 'completion must not leak the checkout URL')
+    const retriedAgain = await callPaid({
+      capabilities: { elicitation: { url: {} } },
+      inputResponses: { payment: { action: 'accept' } },
+      requestState: asked.result.requestState,
+    })
+    assert.equal(notificationsOf(retriedAgain.text).length, 0, 'one elicitation must complete only once')
+
+    // Declining a URL elicitation also sends one completion notification.
+    providerMode = 'safe'
+    await grantConsent()
+    const declinedAsk = await callPaid({ capabilities: { elicitation: { url: {} } } })
+    assert.equal(declinedAsk.result.resultType, 'input_required')
+    const declinedId = declinedAsk.result.inputRequests?.payment?.params?.elicitationId
+    assert.ok(typeof declinedId === 'string' && declinedId.length > 8, 'declined elicitation has an id')
+    const declined = await callPaid({
+      capabilities: { elicitation: { url: {} } },
+      inputResponses: { payment: { action: 'decline' } },
+      requestState: declinedAsk.result.requestState,
+    })
+    assert.equal(declined.status, 200)
+    assert.equal(declined.result.structuredContent?.code, 'PAID_CONSENT_REQUIRED')
+    const declinedNotices = notificationsOf(declined.text)
+    assert.equal(declinedNotices.length, 1, 'declined URL answer must send one completion notification')
+    assert.equal(declinedNotices[0]?.params?.elicitationId, declinedId, 'declined notification carries the same id')
 
     // 3. Form-only and no-elicitation clients (Hermes) keep PAYMENT_REQUIRED with next_step.
     for (const [label, capabilities] of [
@@ -1953,8 +1997,10 @@ async function testR150PaidUrlElicitation(): Promise<void> {
       assert.equal(typeof fallback.result.structuredContent?.next_step, 'string')
       assert.ok(String(fallback.result.structuredContent?.next_step).length > 20)
       assert.equal(JSON.stringify(fallback.result).includes('"mode":"url"'), false)
+      assert.equal(fallback.text.includes('notifications/elicitation/complete'), false, `${label} must not get a completion notification`)
+      assert.equal(fallback.text.includes('elicitationId'), false, `${label} must not get an elicitation id`)
     }
-    assert.equal(providerHits, 3, 'both fallback clients reached the provider once')
+    assert.equal(providerHits, 4, 'both fallback clients and the declined URL call each reached the provider once')
 
     // 4. Unsafe challenge URLs are rejected: HTTP, credentials, token in query,
     //    and a host outside the allowlist all fall back without showing the URL.
@@ -1977,7 +2023,7 @@ async function testR150PaidUrlElicitation(): Promise<void> {
       if (mode === 'token') assert.match(rejected.result.structuredContent.next_step, /token|secret/i)
       if (mode === 'otherhost') assert.match(rejected.result.structuredContent.next_step, /allowlist/i)
     }
-    assert.equal(providerHits, 7, 'each unsafe challenge reached the provider once')
+    assert.equal(providerHits, 8, 'each unsafe challenge reached the provider once')
 
     // 5. Audit, state and traces: no secrets, provider headers, or challenge URLs.
     const receipts = await new PaidReceiptStore(paidConfig.paidReceiptsFile!).all()
