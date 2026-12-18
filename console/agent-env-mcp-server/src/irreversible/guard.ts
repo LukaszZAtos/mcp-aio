@@ -72,10 +72,10 @@ function cliEntry(): string {
   return fileURLToPath(new URL('../index.ts', import.meta.url))
 }
 
-function grantHint(action: IrreversibleAction): string {
+function grantHint(action: IrreversibleAction, portable = false): string {
   const ttl = Math.max(1, Math.round(action.consentTtlMs / 60_000))
   const entry = cliEntry()
-  const invocation = entry.endsWith('.ts') ? `npx tsx ${entry}` : `node ${entry}`
+  const invocation = portable ? 'npx agent-env-mcp-server' : entry.endsWith('.ts') ? `npx tsx ${entry}` : `node ${entry}`
   const command = `${invocation} --consent grant --action ${action.id} --ttl ${ttl}m --by operator`
   const second = action.fourEyes
     ? ' This action requires two different operators (four eyes): issue the second approval with a different --by.'
@@ -118,7 +118,8 @@ function safeRemediation(action: IrreversibleAction, requestId?: string | null) 
         url: `/api/consents/oob/${requestId}/decide`,
       }
     : {
-        hint: grantHint(action),
+        // The structured denial travels to remote clients and must not expose host paths.
+        hint: grantHint(action, true),
         command: `npx agent-env-mcp-server --consent grant --action ${action.id} --by operator`,
         url: null,
       }

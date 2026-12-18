@@ -1040,6 +1040,7 @@ async function testR114AuthorizationDenialsAndOob(): Promise<void> {
     assert.equal(legacyEnvelope.approvalId, null)
     assert.match(String(legacyEnvelope.paramsDigest), /^[a-f0-9]{64}$/)
     assert.match(String(legacyEnvelope.remediation?.command), /--consent grant --action home_delete/)
+    assert.match(String(legacyEnvelope.remediation?.hint), /npx agent-env-mcp-server --consent grant --action home_delete/)
     assertNoLeak(legacyEnvelope, [home, '/tmp/', tokenA, 'keep-me-r114'], 'consent denial envelope')
     const stillThere = await callTool(app.base, tokenA, 'memory_get', { key: 'r114/deny-note' })
     assert.equal(stillThere.result.isError, undefined, 'refused delete must not run')

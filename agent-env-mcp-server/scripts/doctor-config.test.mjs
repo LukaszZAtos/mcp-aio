@@ -627,7 +627,7 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and n
   try {
     for (const dir of [home, project, join(project, '.cursor'), join(project, '.vscode'), fakeBin]) await mkdir(dir, { recursive: true })
     await writeFile(join(project, '.cursor', 'mcp.json'), '{"mcpServers":{}}\n', 'utf8')
-    const env = cleanEnv(home, { HOME: home, PATH: `/usr/bin:/bin:${fakeBin}` })
+    const env = cleanEnv(home, { HOME: home, PATH: fakeBin })
 
     const invalid = run(['setup', '--host', 'cursor', '--url', 'http://example.com/mcp', '--json'], env, project)
     assert.equal(invalid.status, 1)
@@ -644,7 +644,7 @@ test('setup validates URL and token use, detects hosts, uses CLI commands, and n
     assert.ok(!/aenv_[0-9a-f]/.test(withRef), 'only an environment reference is written')
 
     // Detection: an explicit .cursor/mcp.json in the project selects cursor.
-    const detected = run(['setup', '--print', '--json'], cleanEnv(home, { HOME: home }), project)
+    const detected = run(['setup', '--print', '--json'], env, project)
     assert.equal(detected.status, 0, detected.stdout + detected.stderr)
     const detectedPlan = JSON.parse(detected.stdout)
     assert.equal(detectedPlan.host, 'cursor')
