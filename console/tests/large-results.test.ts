@@ -125,7 +125,7 @@ async function main(): Promise<void> {
   const workspace = join(home, 'workspace')
   await mkdir(workspace, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -164,6 +164,7 @@ async function main(): Promise<void> {
     const apiReaderADetails = await mintDetails('r182-reader-a', 'agent', ['mcp:call', 'traces:read'])
     const apiReaderB = await mint('r182-reader-b', 'agent', ['mcp:call', 'traces:read'])
     const apiReaderA = apiReaderADetails.token
+    const readOnlyAdminToken = await mint('r198-readonly-admin', 'admin', ['mcp:call', 'traces:read'])
 
     interface RpcReply {
       status: number
@@ -618,6 +619,89 @@ async function main(): Promise<void> {
     assert.equal(goalsB.status, 403, 'ownerless goals route is operator-only')
     const goalsAdmin = await restJson(adminToken, '/api/goals')
     assert.equal(goalsAdmin.status, 200)
+
+    // R198 (L3 round 21): operator metadata routes reject a traces:read token
+    // without the admin scope, while the admin token and operator session work.
+    const operatorRoutes = [
+      '/api/mcp/elevations',
+      '/api/mcp/resilience',
+      '/api/mcp/profiles',
+      '/api/mcp/sessions',
+      '/api/consents/oob',
+      '/api/consents/oob?all=1&status=approved',
+    ]
+    for (const path of operatorRoutes) {
+      for (const token of [apiReaderA, apiReaderB, readOnlyAdminToken]) {
+        const denied = await restJson(token, path)
+        assert.equal(denied.status, 403, `${path} must reject a traces:read token without admin`)
+        assert.equal(denied.body.denial?.code, 'AUTH_SCOPE_REQUIRED', `${path} denial code`)
+        assert.ok(
+          Array.isArray(denied.body.denial?.requiredScopes) && denied.body.denial.requiredScopes.includes('admin'),
+          `${path} denial names the admin scope`,
+        )
+        assert.ok(
+          typeof denied.body.denial?.remediation?.hint === 'string' &&
+            denied.body.denial.remediation.hint.includes('admin'),
+          `${path} denial carries an admin hint`,
+        )
+        assert.ok(typeof denied.body.error === 'string' && denied.body.error.length > 0)
+      }
+      assert.equal((await restJson(adminToken, path)).status, 200, `${path} allows the admin token`)
+      assert.equal((await restJson(sessionToken, path)).status, 200, `${path} allows the operator session`)
+    }
+
+    // R198: non-operator overview hides operator-only counts and metadata.
+    const secretRes = await restJson(adminToken, '/api/secrets', {
+      method: 'POST',
+      body: { name: 'r198-operator-secret', value: 'r198-operator-secret-value' },
+    })
+    assert.equal(secretRes.status, 201)
+    const operatorApproval = await stores.policies.createApprovalRequest({
+      sessionId: 'r198-operator-session',
+      agent: 'operator',
+      tool: 'fs_write',
+      args: { path: 'r198.txt', content: 'operator only' },
+      riskLevel: 'high',
+      reason: 'R198 operator approval',
+    })
+    const operatorTask = await stores.tasks.add({
+      title: 'R198 operator task',
+      note: 'operator only',
+      agent: 'operator',
+      sessionId: 'r198-operator-session',
+    })
+    const overviewBNonAdmin = await restJson(apiReaderB, '/api/overview')
+    assert.equal(overviewBNonAdmin.status, 200)
+    assert.equal(overviewBNonAdmin.body.counts.secrets, 0, 'non-admin overview hides the secret count')
+    assert.equal(overviewBNonAdmin.body.counts.tokens, 0, 'non-admin overview hides the token count')
+    assert.equal(overviewBNonAdmin.body.counts.sources, 0, 'non-admin overview hides the source count')
+    assert.equal(overviewBNonAdmin.body.counts.evalSuites, 0, 'non-admin overview hides eval suites')
+    assert.equal(overviewBNonAdmin.body.counts.evalPassRate, null, 'non-admin overview hides eval pass rate')
+    assert.equal(overviewBNonAdmin.body.activeInferenceProvider, null, 'non-admin overview hides the inference provider')
+    assert.equal(overviewBNonAdmin.body.endpoints.stdioSnippet, '', 'non-admin overview hides the stdio path')
+    const pendingIdsB = (overviewBNonAdmin.body.pendingApprovals as Array<{ id: string }>).map((a) => a.id)
+    assert.equal(pendingIdsB.includes(operatorApproval.id), false, 'non-admin overview hides foreign approvals')
+    const openTaskIdsB = (overviewBNonAdmin.body.openTasks as Array<{ id: string }>).map((t) => t.id)
+    assert.equal(openTaskIdsB.includes(operatorTask.id), false, 'non-admin overview hides foreign tasks')
+    assert.equal(JSON.stringify(overviewBNonAdmin.body).includes('r198-operator'), false, 'non-admin overview leaks no operator session data')
+    const overviewReadOnlyAdmin = await restJson(readOnlyAdminToken, '/api/overview')
+    assert.equal(overviewReadOnlyAdmin.status, 200)
+    assert.equal(overviewReadOnlyAdmin.body.counts.secrets, 0, 'admin role without admin scope hides the secret count')
+    assert.equal(overviewReadOnlyAdmin.body.counts.tokens, 0, 'admin role without admin scope hides the token count')
+    assert.equal(JSON.stringify(overviewReadOnlyAdmin.body).includes('r198-operator'), false, 'scope-less admin role overview leaks no operator data')
+    const overviewAdminMeta = await restJson(adminToken, '/api/overview')
+    assert.equal(overviewAdminMeta.status, 200)
+    assert.ok((overviewAdminMeta.body.counts.secrets as number) >= 1, 'admin overview keeps the secret count')
+    assert.ok((overviewAdminMeta.body.counts.tokens as number) >= 1, 'admin overview keeps the token count')
+    assert.notEqual(overviewAdminMeta.body.endpoints.stdioSnippet, '', 'admin overview keeps the stdio snippet')
+    assert.ok(
+      (overviewAdminMeta.body.pendingApprovals as Array<{ id: string }>).some((a) => a.id === operatorApproval.id),
+      'admin overview shows operator approvals',
+    )
+    assert.ok(
+      (overviewAdminMeta.body.openTasks as Array<{ id: string }>).some((t) => t.id === operatorTask.id),
+      'admin overview shows operator tasks',
+    )
 
     // 5. A client that declares resources gets the same artifact envelope with
     // clientSupportsResources:true and no old-client fallback.

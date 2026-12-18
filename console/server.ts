@@ -713,6 +713,32 @@ export async function createMcpAioApp(
     next()
   }
 
+  // R198: operator metadata routes need the admin scope. The caller has
+  // already passed requireScope('traces:read') on these routes; check the
+  // parsed caller here so a token with only traces:read gets a clear 403.
+  function requireAdminScope(req: Request, res: Response, next: NextFunction): void {
+    const caller = (req as Request & { caller?: AuthenticatedCaller }).caller
+    const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+    if (!caller) {
+      res.status(401).json({ error: localizeServerText('Wymagane uwierzytelnienie sesji operatora lub tokenu Bearer.', lang) })
+      return
+    }
+    const requiredScope = 'admin'
+    if (!hasScope(caller, requiredScope)) {
+      res.setHeader('Link', AGENT_FEEDBACK_LINK)
+      res.status(403).json({
+        error: localizeServerText(`Brak wymaganego uprawnienia (${requiredScope}) dla tego zasobu.`, lang),
+        denial: authDenial({
+          code: 'AUTH_SCOPE_REQUIRED',
+          requiredScopes: ['admin'],
+          remediationHint: 'Use an operator session or a token with the "admin" scope.',
+        }),
+      })
+      return
+    }
+    next()
+  }
+
   function hasStandingWriteGrant(caller: AuthenticatedCaller): boolean {
     if (hasScope(caller, WRITE_SCOPE)) return true
     return caller.scopes.some((scope) => STANDING_WRITE_SCOPES.has(scope))
@@ -1738,7 +1764,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/mcp/elevations', requireScope('traces:read'), async (_req, res) => {
+  app.get('/api/mcp/elevations', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const now = Date.now()
     const active = [...scopeElevations.values()]
       .filter((entry) => entry.expiresAt > now)
@@ -1762,7 +1788,7 @@ export async function createMcpAioApp(
   // R8c: resilience settings, circuit breaker state and per-tool reliability
   // metrics from TraceStore (calls, errors, timeouts, retries, circuit opens,
   // idempotent replays).
-  app.get('/api/mcp/resilience', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/mcp/resilience', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const service = getResilienceService(stores.config)
       // Show the shared on-disk state, including after a restart or from another replica.
@@ -2607,7 +2633,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/mcp/sessions', requireScope('traces:read'), (_req, res) => {
+  app.get('/api/mcp/sessions', requireScope('traces:read'), requireAdminScope, (_req, res) => {
     pruneLegacySessions()
     const now = Date.now()
     const sessions = [...externalMcpSessions.values()].sort(
@@ -2680,7 +2706,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.get('/api/mcp/profiles', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/mcp/profiles', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const stdioEntryPath = stdioEntry()
       const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
@@ -2748,7 +2774,13 @@ export async function createMcpAioApp(
   app.get('/api/overview', requireScope('traces:read'), async (req, res) => {
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-      const access = ownerAccessFor(req)
+      // R198: operator data in the overview requires the admin scope, not only
+      // the admin role; a role-admin token with just traces:read gets its own view.
+      const baseAccess = ownerAccessFor(req)
+      const operator = baseAccess.operator && hasScope(caller, 'admin')
+      const access = operator
+        ? baseAccess
+        : { ownerId: caller.tokenId ?? `tok_${bearerHash(req)}`, operator: false }
       const [
         memories,
         skills,
@@ -2804,28 +2836,49 @@ export async function createMcpAioApp(
       const reflections = ownSessionIds
         ? allReflections.filter((r) => ownSessionIds.has(r.sessionId))
         : allReflections
+      // R198: a non-operator sees only sessions, tasks and handovers tied to
+      // its own session ids; operator-wide counts (secrets, tokens, sources,
+      // evals, handovers) are hidden, not just filtered.
+      const visibleHandovers = ownSessionIds
+        ? handovers.filter((h) => ownSessionIds.has(h.sessionId))
+        : handovers
+      const visibleTasks = ownSessionIds
+        ? tasks.filter((t) => (t.sessionId ? ownSessionIds.has(t.sessionId) : false))
+        : tasks
+      const visibleTaskCounts = ownSessionIds
+        ? {
+            total: visibleTasks.length,
+            todo: visibleTasks.filter((t) => t.status === 'todo').length,
+            doing: visibleTasks.filter((t) => t.status === 'doing').length,
+            done: visibleTasks.filter((t) => t.status === 'done').length,
+            dropped: visibleTasks.filter((t) => t.status === 'dropped').length,
+            open: visibleTasks.filter((t) => t.status === 'todo' || t.status === 'doing').length,
+          }
+        : taskCounts
 
-      const defaultProvider =
-        inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
-        inferenceState.providers[0] ??
-        null
+      const defaultProvider = operator
+        ? (inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
+          inferenceState.providers[0] ??
+          null)
+        : null
 
       const stdioEntryPath = stdioEntry()
       const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
 
       const overviewBody = {
         caller,
-        geminiConfigured: isGeminiConfigured(),
-        aiConfigured: inferenceState.anyConfigured,
-        activeInferenceProvider: defaultProvider
-          ? {
-              id: defaultProvider.id,
-              name: defaultProvider.name,
-              apiFormat: defaultProvider.apiFormat,
-              defaultModel: defaultProvider.defaultModel,
-              configured: defaultProvider.configured,
-            }
-          : null,
+        geminiConfigured: operator ? isGeminiConfigured() : false,
+        aiConfigured: operator ? inferenceState.anyConfigured : false,
+        activeInferenceProvider:
+          operator && defaultProvider
+            ? {
+                id: defaultProvider.id,
+                name: defaultProvider.name,
+                apiFormat: defaultProvider.apiFormat,
+                defaultModel: defaultProvider.defaultModel,
+                configured: defaultProvider.configured,
+              }
+            : null,
         toolGroups: TOOL_GROUPS,
         // Some tools (agent_inbox, agent_command_ack, agent_command_result) sit
         // in two groups on purpose, so the total is the unique registry count
@@ -2833,32 +2886,32 @@ export async function createMcpAioApp(
         totalTools: new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size,
         endpoints: {
           mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
-          stdioSnippet: renderHostConfig('json', stdioEntryPath),
+          stdioSnippet: operator ? renderHostConfig('json', stdioEntryPath) : '',
         },
         counts: {
           memories: memories.length,
           skills: skills.length,
-          tasks: taskCounts,
+          tasks: visibleTaskCounts,
           traces: traceSummary,
-          handovers: handovers.length,
+          handovers: operator ? handovers.length : visibleHandovers.length,
           runs: runs.length,
           activeRuns: runs.filter((r) => ['queued', 'running', 'awaiting_approval', 'cancelling'].includes(r.status)).length,
           pendingApprovals: pendingApprovals.length,
           reflections: reflections.length,
-          evalSuites: evalSuites.length,
+          evalSuites: operator ? evalSuites.length : 0,
           evalPassRate:
-            evalResults.length > 0
+            operator && evalResults.length > 0
               ? Math.round((evalResults.filter((r) => r.passed).length / evalResults.length) * 100)
               : null,
           graphEdges: graphEdges.length,
-          sources: sources.length,
-          secrets: secrets.length,
-          tokens: tokens.filter((t) => t.active).length,
+          sources: operator ? sources.length : 0,
+          secrets: operator ? secrets.length : 0,
+          tokens: operator ? tokens.filter((t) => t.active).length : 0,
           dockerAvailable: hostedApps.engine.available,
         },
         recentRuns: runs.slice(0, 6),
         pendingApprovals: pendingApprovals.slice(0, 6),
-        openTasks: tasks.filter((t) => t.status !== 'done').slice(0, 8),
+        openTasks: visibleTasks.filter((t) => t.status !== 'done').slice(0, 8),
         recentReflections: reflections.slice(0, 4),
       }
       // Sample rows written by the bootstrap seed carry the `_seed_` marker, so the
@@ -4068,7 +4121,7 @@ export async function createMcpAioApp(
   // --- R114: Out-of-band approvals (SEP-2848) ---
   // R123: read-only fields `enabled` and `statusCounts` let the console show the
   // disabled state and per-status counts without changing the list/filter behavior.
-  app.get('/api/consents/oob', requireScope('traces:read'), async (req, res) => {
+  app.get('/api/consents/oob', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const store = new OobApprovalStore(oobApprovalsFileFor(stores.config.consentsFile))
       const status = typeof req.query.status === 'string' ? req.query.status : undefined

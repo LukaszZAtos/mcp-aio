@@ -2516,7 +2516,7 @@ npx tsx agent-env-mcp-server/src/index.ts --consent approve --id oob_... --by op
 npx tsx agent-env-mcp-server/src/index.ts --consent reject --id oob_... --by operator --note "nie teraz"
 npx tsx agent-env-mcp-server/src/index.ts --consent list --all
 
-# API konsoli (admin dla decyzji, traces:read dla listy)
+# API konsoli (admin dla decyzji i listy)
 curl -H "Authorization: Bearer $ADMIN" http://127.0.0.1:3000/api/consents/oob
 curl -X POST -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json'   -d '{"decision":"approved"}' http://127.0.0.1:3000/api/consents/oob/oob_.../decide
 ```
@@ -3406,7 +3406,7 @@ curl -fsS 'http://127.0.0.1:3000/api/mcp/elevations' \
 # 200: {"ok":true,"activeCount":1,"active":[...],"log":[{"id":"elev_...","label":"...","scope":"mcp:write","ttlSeconds":900,...}]}
 ```
 
-Endpoint `GET /api/mcp/elevations` wymaga scope `traces:read`. Każde podniesienie jest też publikowane w kanale zdarzeń konsoli jako `mcp_scope_elevated`. Tokeny z `admin` albo ze stałym scope zapisu (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) nie są pytane o podniesienie.
+Endpoint `GET /api/mcp/elevations` wymaga scope `admin` (albo sesji operatora). Każde podniesienie jest też publikowane w kanale zdarzeń konsoli jako `mcp_scope_elevated`. Tokeny z `admin` albo ze stałym scope zapisu (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) nie są pytane o podniesienie.
 
 ### Hash definicji narzędzi (`toolsDigest`)
 
@@ -3568,7 +3568,7 @@ Każdy magazyn zapisuje przez blokadę `*.lock` w katalogu `.locks` (na przykła
 
 Każde wywołanie narzędzia zapisuje zdarzenie w `TraceStore` (`console/agent-env-mcp-server/src/store/traces.ts`) z `meta`: `timeoutMs`, `attempts`, `retries`, `failure`, `timeout`, `circuitState`, `circuitOpened`, `circuitBlocked`, `dependency`, `idempotencyKey`, `argsHash`, `idempotentReplay`.
 
-`TraceStore.analyze()` zwraca w `totals` i w każdym wpisie `tools[]` pola: `calls`, `errors`, `timeouts`, `retries`, `circuitOpens`, `circuitBlocked`, `idempotentReplays`. Te same dane są w `GET /api/traces?tool=...`. Dodatkowo `GET /api/mcp/resilience` (wymaga `traces:read`) zwraca aktualne ustawienia, stan obwodów, liczbę wpisów idempotencji oraz metryki per narzędzie:
+`TraceStore.analyze()` zwraca w `totals` i w każdym wpisie `tools[]` pola: `calls`, `errors`, `timeouts`, `retries`, `circuitOpens`, `circuitBlocked`, `idempotentReplays`. Te same dane są w `GET /api/traces?tool=...`. Dodatkowo `GET /api/mcp/resilience` (wymaga `admin`/sesji operatora) zwraca aktualne ustawienia, stan obwodów, liczbę wpisów idempotencji oraz metryki per narzędzie:
 
 ```sh
 curl -fsS 'http://127.0.0.1:3000/api/mcp/resilience' \

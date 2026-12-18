@@ -5,6 +5,34 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Operator metadata routes require `admin`; `/api/overview` hides operator data (R198, L3 round 21)
+
+`GET /api/mcp/elevations`, `GET /api/mcp/resilience`, `GET /api/mcp/profiles`,
+`GET /api/mcp/sessions` and `GET /api/consents/oob` now run a new
+`requireAdminScope` middleware after `requireScope('traces:read')` in
+`console/server.ts`. It checks `hasScope(caller, 'admin')`; a token with only
+`traces:read` (even with the admin role) gets 403 `AUTH_SCOPE_REQUIRED` with
+`requiredScopes: ['admin']`, an admin-specific hint and `next_step`, while the
+admin token and the operator session keep access. `POST
+/api/consents/oob/:id/decide` still uses `requireScope('admin')`; the global
+`requireScope` helper and public routes (`/api/toolchain`, `/api/tools/catalog`)
+are unchanged. `/api/overview` stays readable with `traces:read`, but for a
+non-operator caller it now returns zero counts for `secrets`, `tokens`,
+`sources`, `evalSuites` and `handovers` for a caller without the `admin`
+scope (including a role-admin token with only `traces:read`), hides `evalPassRate`,
+`activeInferenceProvider`, `aiConfigured`, `geminiConfigured` and
+`endpoints.stdioSnippet`, and filters `pendingApprovals`, `recentReflections`,
+`recentRuns`, `openTasks` and task counts to the caller's own session ids
+(on top of the R194 filters); an admin sees the unchanged overview. The R198
+section in `console/tests/large-results.test.ts` checks 403 for tokens A/B on
+the four routes plus `/api/mcp/resilience` and OOB `?all=1&status=`, 200 for
+the admin token and operator session, the sanitized non-admin overview and the
+full admin overview. L3 is marked closed in the safe variant in
+`console/docs/research/round21-2026-12.md`; the final permissions model
+decision remains with Lukasz. Proof in
+`console/docs/proof/r198-operator-routes.md`. Version stays 0.1.72, 378 tools in
+52 groups, 88 suites, no new dependency.
+
 ### Trace/run owner and per-token filtering on `traces:read` routes (R194, L2 round 21)
 
 `TraceEvent` and `AgentRunRecord` now carry an optional `tokenId?: string | null`.

@@ -10,7 +10,7 @@ działania tras ani zapisu zgód.
 
 | Trasa | Zakres | Działanie |
 | --- | --- | --- |
-| `GET /api/consents/oob` | `traces:read` | Domyślnie zwraca tylko oczekujące zgody. `?status=pending\|approved\|rejected\|expired\|consumed` filtruje po statusie (z pierwszeństwem nad domyślnym pending), a `?all=1` (lub `?all=true`, odpowiednik CLI `--consent list --all`) zwraca pełny rejestr. |
+| `GET /api/consents/oob` | `admin` | Domyślnie zwraca tylko oczekujące zgody. `?status=pending\|approved\|rejected\|expired\|consumed` filtruje po statusie (z pierwszeństwem nad domyślnym pending), a `?all=1` (lub `?all=true`, odpowiednik CLI `--consent list --all`) zwraca pełny rejestr. |
 | `POST /api/consents/oob/:id/decide` | `admin` | Przyjmuje `{ "decision": "approved" \| "rejected", "note"?: string }`. Zwraca `200 { ok: true, approval }`, `400 INVALID_ARGUMENTS`, `404 APPROVAL_NOT_FOUND` albo `409 CONSENT_EXPIRED` / `CONSENT_ALREADY_DECIDED` z `{ ok: false, code, reason, approval, denial }`. |
 
 ### Pola tylko do odczytu dodane w R123
@@ -63,7 +63,7 @@ pokazuje też stałą notę o tym, czego nie wyświetla.
   filtrze z przyciskiem „Wyczyść filtry”, błąd z przyciskiem „Spróbuj ponownie”
   oraz stan wyłączony z komunikatem i nazwą zmiennej
   `AGENT_ENV_APPROVALS_OUT_OF_BAND_ENABLED=1` (bez filtrów i listy).
-- Czytelne błędy: lista — 401/403 (brak `traces:read` lub zakresu `console:*`),
+- Czytelne błędy: lista — 401/403 (brak `admin` lub zakresu `console:*`),
   404/405 (brak endpointu), 400, sieć, błąd serwera; decyzja — 401/403 (brak
   `admin`/`console:*`), 404, 409 (już rozstrzygnięte lub wygasłe), 400, 405,
   sieć, błąd serwera. Dialog po błędzie decyzji zostaje otwarty.
