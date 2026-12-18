@@ -73,5 +73,21 @@ publish. No tokens appear below.
 
 ## CI
 
-Pending; this section is updated in the follow-up proof commit after CI
-finishes on `main`.
+- `5aafc52` (R156 feature): `Console container image` failed while compiling the
+  console mirror in the image, because the image build context was `console/`
+  and the re-export target `agent-env-mcp-server/src/lib/*` was outside it.
+- `96d069f` (Docker context fix): `Console container image` then failed on the
+  runtime `COPY bin` (the context is the repository root, so the path is
+  `console/bin`), and `Root site` / `Every image in the build` failed
+  `check-budget: main JS is 100 kB gzip, over 100 kB` by 2 bytes after the
+  Docker command text changed; the command now ends in `./` (equivalent, and
+  the local budget check passes with 3 bytes margin).
+- `49ac254` (final code commit): **24/24 check runs `success`**, including
+  `Node 20`, `Node 22`, `Node 24`, `Packed tarball`, `Documentation claims`,
+  `Server memory load`, `Console container image`, `Root site`, `Console
+  widths`, `Scores against the budget`, `Operator console` and `Agent UX
+  evaluation`. The only local gate that was not run end to end is the full
+  console `npm test` (it exceeds the 5-minute command window); the affected
+  console suites (`server-card`, `site-start-data`, `site-gallery-data`) were
+  run directly and CI ran all of them. No threshold, test or dependency was
+  changed.
