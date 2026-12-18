@@ -58,19 +58,36 @@ state: export and import include it and migration checks its schema versions.
 A file with `schemaVersion: 9` or `schema_version: 3` is refused with
 `SchemaTooNewError` and its bytes stay unchanged.
 
-## Corrupt files and quarantine (R155)
+## Corrupt files and quarantine (R155, extended in R163)
 
-A state file that exists but cannot be parsed is never read as an empty store
-and is never overwritten by the next save. On the first failed read the store
-copies the file next to the original as `<name>.corrupt-<timestamp>` (for
-example `tokens.json.corrupt-2026-12-17T12-00-00-000Z`) with mode `0600`, adds
-an entry to the shared quarantine registry (store, file name, copy path, reason,
-time — never the file content) and writes one log line with file and copy names
-only. The original bytes stay in place, so ``state export`` keeps the same view
-and ``state import --force`` can still back them up.
+A whole-file JSON state store that exists but cannot be parsed, or whose parsed
+value does not have the store shape, is never read as an empty store and is
+never overwritten by the next save. On the first failed read `readJsonStateFile`
+(in `console/agent-env-mcp-server/src/lib/json-store.ts`) copies the file next
+to the original as `<name>.corrupt-<timestamp>` (for example
+`tokens.json.corrupt-2026-12-17T12-00-00-000Z`) with mode `0600`, adds an entry
+to the shared quarantine registry (store, file name, copy path, reason, time —
+never the file content) and writes one log line with file and copy names only.
+The original bytes stay in place, so ``state export`` keeps the same view and
+``state import --force`` can still back them up. The helper takes an optional
+shape validator; a corrupt file returns the error naming the copy, while
+`init()` swallows it so one damaged store does not block console startup.
 
-Covered whole-file stores: `tokens.json`, `agents.json`, `sources.json`,
-`sandboxes.json`, `dojo-schedules.json` and `runs.json`.
+Covered whole-file stores (R163): `policies.json`, `approvals.json`,
+`budgets.json`, `workflows.json`, `apps.json`, `goals.json`, `tasks.json`,
+`secrets.json`, `prompts.json`, `rag.json`, `graph.json`, `embeddings.json`,
+`reflections.json`, `orchestrator.json`, `evals.json`, `inference-providers.json`,
+`planning-notebook.json`, `optimization-journal.json`, `roi-engine.json`,
+`interaction-log.json`, `compliance-brainstorming.json`, `resource-notifications.json`,
+`agent-setup.json`, `cloudflare-pages.json`, `bridge.json`, `collaborations.json`,
+`dojo-health-guardian.json`, `dojo-multimodal-drift.json`,
+`sweeper-prioritizer.json`, `dojo-templates.json`, `team-skill-matrix.json`,
+`resource-governor.json`, `pattern-analyzer.json`, `mcp-value-booster.json`,
+`agent-efficiency-hub.json`, `agent-coordination-hub.json`, `context-guard.json`,
+the event log, watch, webhook and delivery JSON files under the events
+directory, `resume.json`, and the R155 stores listed below. Per-record stores (`memory`, `handovers`, `snapshots`, `artifacts`,
+`outcomes`) keep their existing R155 `.quarantine/<store>/` move behaviour and
+share the same registry.
 
 - **Missing file:** unchanged — first start creates defaults or an empty store.
 - **Corrupt `tokens.json`:** the token store refuses `list`, `create` and
@@ -81,9 +98,17 @@ Covered whole-file stores: `tokens.json`, `agents.json`, `sources.json`,
 - **Corrupt `agents.json`:** `init()` quarantines and logs; `agent_list`,
   `agent_create`, `agent_update` and the REST `/api/agents` routes return the
   same readable error instead of an empty registry.
-- **Other stores:** corrupt `sources.json`, `sandboxes.json`,
-  `dojo-schedules.json` or `runs.json` raises the same error on read/write and
-  never writes defaults over the damaged file.
+- **Corrupt `policies.json` / `approvals.json`:** `init()` no longer writes
+  default rules over the file; `listRules`, `upsertRule`, `listApprovals`,
+  approval decisions and `createApprovalRequest` return the error naming the
+  copy. Default rules are written only when the file is missing.
+- **Corrupt `budgets.json`, `workflows.json`, `apps.json`, `goals.json`,
+  `tasks.json`, `events.json` and the other R163 stores:** read/write returns
+  `State file "..." is corrupt (...)` with the copy name; no default seed,
+  starter workflow or empty catalog is persisted over the damaged file.
+- **R155 stores:** `tokens.json`, `agents.json`, `sources.json`,
+  `sandboxes.json`, `dojo-schedules.json` and `runs.json` keep the same
+  behaviour as in R155.
 - **Registry, API and log:** `env_overview` reports the entries in its existing
   `corrupt` summary (`byStore` names the affected stores); the startup log has
   one `[agent-env-mcp] record quarantine: ...` line and the first detection logs

@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export const NOTEBOOK_STATES = ['open', 'doing', 'blocked', 'done'] as const
@@ -24,6 +25,10 @@ interface NotebookFileShape {
 
 const MAX_NOTES = 500
 
+function isNotebookFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<NotebookFileShape>).notes)
+}
+
 export class PlanningNotebookStore {
   private readonly lockDir: string
 
@@ -33,17 +38,14 @@ export class PlanningNotebookStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'planning-notebook', validate: isNotebookFile })
   }
 
   private async load(): Promise<PlanningNote[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<NotebookFileShape>
-      return Array.isArray(parsed.notes) ? parsed.notes : []
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'planning-notebook', validate: isNotebookFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    return (read.value as NotebookFileShape).notes
   }
 
   private async persist(notes: PlanningNote[]): Promise<void> {

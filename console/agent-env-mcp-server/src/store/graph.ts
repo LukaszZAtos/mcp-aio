@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export type GraphEntityKind =
@@ -69,6 +70,14 @@ interface EmbeddingsFile {
   items: EmbeddingRecord[]
 }
 
+function isGraphFile(value: unknown): value is GraphFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<GraphFile>).edges)
+}
+
+function isEmbeddingsFile(value: unknown): value is EmbeddingsFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<EmbeddingsFile>).items)
+}
+
 export function nodeRef(kind: GraphEntityKind, id: string): string {
   return `${kind}:${id}`
 }
@@ -101,6 +110,8 @@ export class GraphStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(dirname(this.embeddingsFile))
+    await readJsonStateFile(this.file, { store: 'graph', validate: isGraphFile })
+    await readJsonStateFile(this.embeddingsFile, { store: 'graph-embeddings', validate: isEmbeddingsFile })
   }
 
   private get lockDir(): string {
@@ -108,23 +119,19 @@ export class GraphStore {
   }
 
   private async loadEdges(): Promise<KnowledgeEdge[]> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<GraphFile>
-      if (!Array.isArray(parsed.edges)) return []
-      return parsed.edges.filter(
-        (edge): edge is KnowledgeEdge =>
-          typeof edge?.id === 'string' &&
-          typeof edge?.fromKind === 'string' &&
-          typeof edge?.fromId === 'string' &&
-          typeof edge?.toKind === 'string' &&
-          typeof edge?.toId === 'string' &&
-          typeof edge?.relation === 'string',
-      )
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.file, { store: 'graph', validate: isGraphFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as GraphFile
+    return parsed.edges.filter(
+      (edge): edge is KnowledgeEdge =>
+        typeof edge?.id === 'string' &&
+        typeof edge?.fromKind === 'string' &&
+        typeof edge?.fromId === 'string' &&
+        typeof edge?.toKind === 'string' &&
+        typeof edge?.toId === 'string' &&
+        typeof edge?.relation === 'string',
+    )
   }
 
   private async saveEdges(edges: KnowledgeEdge[]): Promise<void> {
@@ -269,15 +276,11 @@ export class GraphStore {
   }
 
   async loadEmbeddings(): Promise<EmbeddingRecord[]> {
-    const raw = await readTextFile(this.embeddingsFile)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<EmbeddingsFile>
-      if (!Array.isArray(parsed.items)) return []
-      return parsed.items.filter((item): item is EmbeddingRecord => typeof item?.ref === 'string' && Array.isArray(item?.vector))
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.embeddingsFile, { store: 'graph-embeddings', validate: isEmbeddingsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as EmbeddingsFile
+    return parsed.items.filter((item): item is EmbeddingRecord => typeof item?.ref === 'string' && Array.isArray(item?.vector))
   }
 
   async semanticSearch(queryVector: number[], limit = 10): Promise<Array<Omit<EmbeddingRecord, 'vector'> & { similarity: number }>> {

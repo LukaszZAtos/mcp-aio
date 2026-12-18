@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export type EvalAssertionKind =
@@ -65,6 +66,12 @@ interface EvalsFile {
   results: EvalRunRecord[]
 }
 
+function isEvalsFile(value: unknown): boolean {
+  const v = value as Partial<EvalsFile> | null
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  return Array.isArray(v.suites) && Array.isArray(v.results)
+}
+
 export class EvalStore {
   private readonly file: string
 
@@ -78,20 +85,18 @@ export class EvalStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
+    await readJsonStateFile(this.file, { store: 'evals', validate: isEvalsFile })
   }
 
   private async load(): Promise<EvalsFile> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return { version: 1, suites: [], results: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<EvalsFile>
-      return {
-        version: 1,
-        suites: Array.isArray(parsed.suites) ? parsed.suites : [],
-        results: Array.isArray(parsed.results) ? parsed.results : [],
-      }
-    } catch {
-      return { version: 1, suites: [], results: [] }
+    const read = await readJsonStateFile(this.file, { store: 'evals', validate: isEvalsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, suites: [], results: [] }
+    const parsed = read.value as Partial<EvalsFile>
+    return {
+      version: 1,
+      suites: Array.isArray(parsed.suites) ? parsed.suites : [],
+      results: Array.isArray(parsed.results) ? parsed.results : [],
     }
   }
 

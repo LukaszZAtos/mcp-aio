@@ -4,7 +4,8 @@ import { isIP } from 'node:net'
 import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { SecretStore } from './secrets.js'
 
@@ -393,6 +394,11 @@ function defaultGeminiRecord(now: string): InferenceProviderRecord {
   }
 }
 
+function isInferenceFile(value: unknown): boolean {
+  const v = value as Partial<InferenceProvidersFile> | null
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v!.providers)
+}
+
 export class InferenceProviderStore {
   private readonly filePath: string
   private readonly lockDir: string
@@ -408,8 +414,9 @@ export class InferenceProviderStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'inference', validate: isInferenceFile })
+    if (!read.ok) return
+    if (read.missing) {
       const now = new Date().toISOString()
       await this.save({
         version: 1,
@@ -418,73 +425,41 @@ export class InferenceProviderStore {
       })
       return
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<InferenceProvidersFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.providers)) {
-        const now = new Date().toISOString()
-        await this.save({
-          version: 1,
-          defaultProviderId: 'gemini',
-          providers: [defaultGeminiRecord(now)],
-        })
-        return
-      }
-      if (!parsed.providers.some((p) => p.id === 'gemini')) {
-        const now = new Date().toISOString()
-        parsed.providers.unshift(defaultGeminiRecord(now))
-        await this.save({
-          version: 1,
-          defaultProviderId: parsed.defaultProviderId || 'gemini',
-          providers: parsed.providers,
-        })
-      }
-    } catch {
+    const parsed = read.value as InferenceProvidersFile
+    if (!parsed.providers.some((p) => p.id === 'gemini')) {
       const now = new Date().toISOString()
+      const providers = [defaultGeminiRecord(now), ...parsed.providers]
       await this.save({
         version: 1,
-        defaultProviderId: 'gemini',
-        providers: [defaultGeminiRecord(now)],
+        defaultProviderId: parsed.defaultProviderId || 'gemini',
+        providers,
       })
     }
   }
 
   private async load(): Promise<InferenceProvidersFile> {
-    const raw = await readTextFile(this.filePath)
+    const read = await readJsonStateFile(this.filePath, { store: 'inference', validate: isInferenceFile })
+    if (!read.ok) throw read.error
     const now = new Date().toISOString()
-    if (!raw) {
+    if (read.missing) {
       return {
         version: 1,
         defaultProviderId: 'gemini',
         providers: [defaultGeminiRecord(now)],
       }
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<InferenceProvidersFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.providers)) {
-        return {
-          version: 1,
-          defaultProviderId: 'gemini',
-          providers: [defaultGeminiRecord(now)],
-        }
-      }
-      const providers = parsed.providers.filter((p): p is InferenceProviderRecord =>
-        Boolean(p && typeof p.id === 'string'),
-      )
-      if (!providers.some((p) => p.id === 'gemini')) {
-        providers.unshift(defaultGeminiRecord(now))
-      }
-      const defaultProviderId =
-        typeof parsed.defaultProviderId === 'string' && providers.some((p) => p.id === parsed.defaultProviderId)
-          ? parsed.defaultProviderId
-          : 'gemini'
-      return { version: 1, defaultProviderId, providers }
-    } catch {
-      return {
-        version: 1,
-        defaultProviderId: 'gemini',
-        providers: [defaultGeminiRecord(now)],
-      }
+    const parsed = read.value as InferenceProvidersFile
+    const providers = parsed.providers.filter((p): p is InferenceProviderRecord =>
+      Boolean(p && typeof p.id === 'string'),
+    )
+    if (!providers.some((p) => p.id === 'gemini')) {
+      providers.unshift(defaultGeminiRecord(now))
     }
+    const defaultProviderId =
+      typeof parsed.defaultProviderId === 'string' && providers.some((p) => p.id === parsed.defaultProviderId)
+        ? parsed.defaultProviderId
+        : 'gemini'
+    return { version: 1, defaultProviderId, providers }
   }
 
   private async save(data: InferenceProvidersFile): Promise<void> {

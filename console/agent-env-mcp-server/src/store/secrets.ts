@@ -3,6 +3,7 @@ import { chmod } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export interface SecretMeta {
@@ -25,6 +26,11 @@ interface SecretsFileShape {
   secrets: Record<string, EncryptedSecretEntry>
 }
 
+function isSecretsFile(value: unknown): boolean {
+  const secrets = (value as Partial<SecretsFileShape>).secrets
+  return Boolean(secrets) && typeof secrets === 'object' && !Array.isArray(secrets)
+}
+
 export class SecretStore {
   private readonly lockDir: string
   private readonly keyFilePath: string
@@ -41,6 +47,7 @@ export class SecretStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
     await this.getMasterKey()
+    await readJsonStateFile(this.filePath, { store: 'secrets', requireObject: true, validate: isSecretsFile })
   }
 
   private async getMasterKey(): Promise<Buffer> {
@@ -70,16 +77,13 @@ export class SecretStore {
   }
 
   private async load(): Promise<SecretsFileShape> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, secrets: {} }
-    try {
-      const parsed = JSON.parse(raw) as Partial<SecretsFileShape>
-      return {
-        version: 1,
-        secrets: parsed.secrets && typeof parsed.secrets === 'object' ? parsed.secrets : {},
-      }
-    } catch {
-      return { version: 1, secrets: {} }
+    const read = await readJsonStateFile(this.filePath, { store: 'secrets', requireObject: true, validate: isSecretsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, secrets: {} }
+    const parsed = read.value as Partial<SecretsFileShape>
+    return {
+      version: 1,
+      secrets: parsed.secrets && typeof parsed.secrets === 'object' ? parsed.secrets : {},
     }
   }
 

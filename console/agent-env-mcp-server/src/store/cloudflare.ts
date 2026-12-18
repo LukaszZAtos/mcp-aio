@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export interface PagesLocalDeploymentRecord {
@@ -34,6 +35,10 @@ interface PagesStoreFile {
 const MAX_LOCAL_RECORDS = 500
 const MAX_BUILD_LOG_CHARS = 16_000
 
+function isPagesStoreFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<PagesStoreFile>).deployments)
+}
+
 export class CloudflarePagesStore {
   constructor(private readonly file: string) {}
 
@@ -43,22 +48,17 @@ export class CloudflarePagesStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
-    const raw = await readTextFile(this.file)
-    if (!raw) {
+    const read = await readJsonStateFile(this.file, { store: 'cloudflare-pages', validate: isPagesStoreFile })
+    if (read.ok && read.missing) {
       await this.writeAll([])
     }
   }
 
   private async readAll(): Promise<PagesLocalDeploymentRecord[]> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<PagesStoreFile>
-      if (!Array.isArray(parsed.deployments)) return []
-      return parsed.deployments
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.file, { store: 'cloudflare-pages', validate: isPagesStoreFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    return (read.value as PagesStoreFile).deployments
   }
 
   private async writeAll(deployments: PagesLocalDeploymentRecord[]): Promise<void> {

@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { CURSOR_TOOL_LIMIT, ESTIMATED_TOKENS_PER_TOOL_SCHEMA, MCP_CLIENT_PROFILES, TOOL_GROUPS } from '../tools/env.js'
 import type { CollaborationStore } from './collaborations.js'
@@ -285,6 +286,11 @@ function createSeededNotifications(nowIso: string): ResourceGovernorNotification
   ]
 }
 
+function isResourceNotificationFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<PersistedResourceNotificationState>).notifications)
+}
+
 export class ResourceNotificationStore {
   private readonly filePath: string
   private readonly lockDir: string
@@ -296,8 +302,9 @@ export class ResourceNotificationStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'resource-notifications', validate: isResourceNotificationFile })
+    if (!read.ok) return
+    if (read.missing) {
       const now = new Date().toISOString()
       const initial: PersistedResourceNotificationState = {
         version: 1,
@@ -310,8 +317,9 @@ export class ResourceNotificationStore {
 
   private async load(): Promise<PersistedResourceNotificationState> {
     await this.init()
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'resource-notifications', validate: isResourceNotificationFile })
+    if (!read.ok) throw read.error
+    if (read.missing) {
       const now = new Date().toISOString()
       return {
         version: 1,
@@ -319,23 +327,14 @@ export class ResourceNotificationStore {
         notifications: createSeededNotifications(now),
       }
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<PersistedResourceNotificationState>
-      return {
-        version: 1,
-        config: {
-          ...defaultResourceNotificationConfig(),
-          ...(parsed.config ?? {}),
-        },
-        notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-      }
-    } catch {
-      const now = new Date().toISOString()
-      return {
-        version: 1,
-        config: defaultResourceNotificationConfig(),
-        notifications: createSeededNotifications(now),
-      }
+    const parsed = read.value as Partial<PersistedResourceNotificationState>
+    return {
+      version: 1,
+      config: {
+        ...defaultResourceNotificationConfig(),
+        ...(parsed.config ?? {}),
+      },
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
     }
   }
 
@@ -1131,6 +1130,11 @@ export function computeCatalogToolMetrics(
   }
 }
 
+function isAgentSetupFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<PersistedAgentSetupState>).profiles)
+}
+
 export class AgentSetupAssistantStore {
   private readonly filePath: string
   private readonly lockDir: string
@@ -1142,8 +1146,9 @@ export class AgentSetupAssistantStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'agent-setup', validate: isAgentSetupFile })
+    if (!read.ok) return
+    if (read.missing) {
       const now = new Date().toISOString()
       const preset = getAgentSetupPresetTemplates()[0]!
       const metrics = computeCatalogToolMetrics(preset.selectedToolGroups, preset.selectedExtraTools)
@@ -1186,16 +1191,13 @@ export class AgentSetupAssistantStore {
 
   private async load(): Promise<PersistedAgentSetupState> {
     await this.init()
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, profiles: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<PersistedAgentSetupState>
-      return {
-        version: 1,
-        profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
-      }
-    } catch {
-      return { version: 1, profiles: [] }
+    const read = await readJsonStateFile(this.filePath, { store: 'agent-setup', validate: isAgentSetupFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, profiles: [] }
+    const parsed = read.value as Partial<PersistedAgentSetupState>
+    return {
+      version: 1,
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
     }
   }
 

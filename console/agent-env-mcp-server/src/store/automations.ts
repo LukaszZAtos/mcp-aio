@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 
@@ -158,6 +159,12 @@ export function computeNextRunIso(
   return new Date(fromMs + mins * 60_000).toISOString()
 }
 
+function isAutomationsFile(value: unknown): boolean {
+  const v = value as Partial<AutomationsFile> | null
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  return Array.isArray(v.cronJobs) && Array.isArray(v.webhooks) && Array.isArray(v.executions)
+}
+
 export class AutomationStore {
   constructor(private readonly filePath: string) {}
 
@@ -167,24 +174,19 @@ export class AutomationStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'automations', validate: isAutomationsFile })
   }
 
   private async load(): Promise<AutomationsFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<AutomationsFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, cronJobs: [], webhooks: [], executions: [] }
-      }
-      return {
-        version: 1,
-        cronJobs: Array.isArray(parsed.cronJobs) ? parsed.cronJobs : [],
-        webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
-        executions: Array.isArray(parsed.executions) ? parsed.executions : [],
-      }
-    } catch {
-      return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    const read = await readJsonStateFile(this.filePath, { store: 'automations', validate: isAutomationsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, cronJobs: [], webhooks: [], executions: [] }
+    const parsed = read.value as Partial<AutomationsFile>
+    return {
+      version: 1,
+      cronJobs: Array.isArray(parsed.cronJobs) ? parsed.cronJobs : [],
+      webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
+      executions: Array.isArray(parsed.executions) ? parsed.executions : [],
     }
   }
 

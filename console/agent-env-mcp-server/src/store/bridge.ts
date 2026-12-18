@@ -9,7 +9,8 @@ import type { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactMessage, redactText } from '../lib/redact.js'
 import type { SecretStore } from './secrets.js'
@@ -245,6 +246,10 @@ function validateStdioCommand(command: string): string {
   return clean
 }
 
+function isBridgeFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<BridgeFile>).servers)
+}
+
 export class McpBridgeService {
   private readonly filePath: string
   private readonly allowLoopback: boolean
@@ -265,7 +270,10 @@ export class McpBridgeService {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    this.cachedServers = await this.load()
+    this.cachedServers = await this.load().catch((error) => {
+      if (!(error instanceof CorruptStateFileError)) throw error
+      return []
+    })
   }
 
   private normalizeRecord(raw: BridgedServerRecord): BridgedServerRecord {
@@ -300,24 +308,16 @@ export class McpBridgeService {
   }
 
   private async load(): Promise<BridgedServerRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'bridge', validate: isBridgeFile })
+    if (!read.ok) throw read.error
+    if (read.missing) {
       this.cachedServers = []
       return []
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<BridgeFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.servers)) {
-        this.cachedServers = []
-        return []
-      }
-      const list = parsed.servers.map((s) => this.normalizeRecord(s))
-      this.cachedServers = list
-      return list
-    } catch {
-      this.cachedServers = []
-      return []
-    }
+    const parsed = read.value as BridgeFile
+    const list = parsed.servers.map((s) => this.normalizeRecord(s))
+    this.cachedServers = list
+    return list
   }
 
   private async save(servers: BridgedServerRecord[]): Promise<void> {

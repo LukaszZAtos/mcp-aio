@@ -924,12 +924,10 @@ async function runTests(): Promise<void> {
 
     // 9. All-in-One MCP Modules (Git, SQLite, External MCP Bridge, Automations, Browser Sessions) & Approval Gate Hardening
     {
-      // 9a. PolicyStore resilience when policies.json / approvals.json contain literal "null"
-      const corruptPoliciesPath = join(tempRoot, 'corrupt-policies.json')
-      const corruptApprovalsPath = join(tempRoot, 'corrupt-approvals.json')
-      await writeFile(corruptPoliciesPath, 'null', 'utf8')
-      await writeFile(corruptApprovalsPath, 'null', 'utf8')
-      const resilientPolicies = new PolicyStore(corruptPoliciesPath, corruptApprovalsPath)
+      // 9a. PolicyStore starts with defaults on missing files; R163 covers corrupt files in state.test.ts.
+      const validPoliciesPath = join(tempRoot, 'valid-policies.json')
+      const validApprovalsPath = join(tempRoot, 'valid-approvals.json')
+      const resilientPolicies = new PolicyStore(validPoliciesPath, validApprovalsPath)
       await resilientPolicies.init()
       const recoveredRules = await resilientPolicies.listRules()
       const recoveredApprovals = await resilientPolicies.listApprovals()

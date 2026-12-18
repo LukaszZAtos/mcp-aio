@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export type WorkflowStepKind = 'mcp_tool' | 'ai_prompt' | 'agent_run'
@@ -64,6 +65,12 @@ interface WorkflowsFile {
   version: 1
   workflows: WorkflowDefinition[]
   runs: WorkflowRunRecord[]
+}
+
+function isWorkflowsFile(value: unknown): value is WorkflowsFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<WorkflowsFile>).workflows) &&
+    Array.isArray((value as Partial<WorkflowsFile>).runs)
 }
 
 const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/i
@@ -162,8 +169,8 @@ export class WorkflowStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (raw === null) {
+    const read = await readJsonStateFile(this.filePath, { store: 'workflows', validate: isWorkflowsFile })
+    if (read.ok && read.missing) {
       await this.writeFile({
         version: 1,
         workflows: starterWorkflows(),
@@ -173,20 +180,14 @@ export class WorkflowStore {
   }
 
   private async readFile(): Promise<WorkflowsFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, workflows: starterWorkflows(), runs: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<WorkflowsFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, workflows: starterWorkflows(), runs: [] }
-      }
-      return {
-        version: 1,
-        workflows: Array.isArray(parsed.workflows) ? parsed.workflows : [],
-        runs: Array.isArray(parsed.runs) ? parsed.runs : [],
-      }
-    } catch {
-      return { version: 1, workflows: starterWorkflows(), runs: [] }
+    const read = await readJsonStateFile(this.filePath, { store: 'workflows', validate: isWorkflowsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, workflows: starterWorkflows(), runs: [] }
+    const parsed = read.value as WorkflowsFile
+    return {
+      version: 1,
+      workflows: Array.isArray(parsed.workflows) ? parsed.workflows : [],
+      runs: Array.isArray(parsed.runs) ? parsed.runs : [],
     }
   }
 

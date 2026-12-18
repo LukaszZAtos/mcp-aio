@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 
@@ -65,6 +66,11 @@ interface CollaborationsFile {
 
 const MAX_TURNS_STORED = 160
 
+function isCollaborationsFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<CollaborationsFile>).sessions)
+}
+
 export class CollaborationStore {
   private readonly file: string
 
@@ -78,18 +84,14 @@ export class CollaborationStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
+    await readJsonStateFile(this.file, { store: 'collaborations', validate: isCollaborationsFile })
   }
 
   private async loadAll(): Promise<CollaborationSessionRecord[]> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<CollaborationsFile>
-      if (!Array.isArray(parsed.sessions)) return []
-      return parsed.sessions.filter((s): s is CollaborationSessionRecord => typeof s?.id === 'string')
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.file, { store: 'collaborations', validate: isCollaborationsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    return (read.value as CollaborationsFile).sessions.filter((s): s is CollaborationSessionRecord => typeof s?.id === 'string')
   }
 
   private async saveAll(sessions: CollaborationSessionRecord[]): Promise<void> {

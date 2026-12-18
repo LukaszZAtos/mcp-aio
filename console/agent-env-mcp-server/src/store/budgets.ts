@@ -10,6 +10,7 @@ import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import type { Receipt } from './routing.js'
 
 export type BudgetScope = 'task' | 'agent' | 'run' | 'project'
@@ -67,18 +68,32 @@ export class BudgetStore {
     readonly journalPath: string,
   ) {}
 
+  async init(): Promise<void> {
+    await this.read().catch((error) => {
+      if (!(error instanceof CorruptStateFileError)) throw error
+    })
+  }
+
   async read(): Promise<BudgetCatalog> {
-    try {
-      const parsed = JSON.parse(await readFile(this.filePath, 'utf8')) as Partial<BudgetCatalog>
-      const envelopes: Record<string, BudgetEnvelope> = {}
-      for (const [key, value] of Object.entries(parsed.envelopes ?? {})) {
-        const envelope = normalizeEnvelope(value)
-        if (envelope) envelopes[key] = envelope
-      }
-      return { version: 1, envelopes, updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString() }
-    } catch {
-      return { version: 1, envelopes: {}, updatedAt: new Date(0).toISOString() }
+    const read = await readJsonStateFile(this.filePath, {
+      store: 'budgets',
+      validate: (value) =>
+        Boolean(value) &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        typeof (value as Partial<BudgetCatalog>).envelopes === 'object' &&
+        (value as Partial<BudgetCatalog>).envelopes !== null &&
+        !Array.isArray((value as Partial<BudgetCatalog>).envelopes),
+    })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, envelopes: {}, updatedAt: new Date(0).toISOString() }
+    const parsed = read.value as Partial<BudgetCatalog>
+    const envelopes: Record<string, BudgetEnvelope> = {}
+    for (const [key, value] of Object.entries(parsed.envelopes ?? {})) {
+      const envelope = normalizeEnvelope(value)
+      if (envelope) envelopes[key] = envelope
     }
+    return { version: 1, envelopes, updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(0).toISOString() }
   }
 
   async set(input: {

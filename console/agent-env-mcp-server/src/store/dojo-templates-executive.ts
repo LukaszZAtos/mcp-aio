@@ -404,28 +404,32 @@ const DEFAULT_BUILT_IN_TEMPLATES: DojoRunTemplate[] = [
 export class DojoTemplateLibraryStore {
   private readonly filePath: string
   private templates: DojoRunTemplate[] = []
+  private corruptError: Error | null = null
 
   constructor(baseDir: string) {
     this.filePath = path.join(baseDir, 'dojo-templates.json')
   }
 
   async init(): Promise<void> {
-    try {
-      const raw = await fs.readFile(this.filePath, 'utf-8')
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        this.templates = parsed
-      } else {
-        this.templates = DEFAULT_BUILT_IN_TEMPLATES.map(cloneTemplate)
-        await this.persist()
-      }
-    } catch {
-      this.templates = DEFAULT_BUILT_IN_TEMPLATES.map(cloneTemplate)
-      await this.persist()
+    const { readJsonStateFile } = await import('../lib/json-store.js')
+    const read = await readJsonStateFile(this.filePath, { store: 'dojo-templates', validate: (value) => Array.isArray(value) })
+    if (!read.ok) {
+      this.corruptError = read.error
+      return
     }
+    if (!read.missing) {
+      const parsed = read.value as unknown[]
+      if (parsed.length > 0) {
+        this.templates = parsed as DojoRunTemplate[]
+        return
+      }
+    }
+    this.templates = DEFAULT_BUILT_IN_TEMPLATES.map(cloneTemplate)
+    await this.persist()
   }
 
   private async persist(): Promise<void> {
+    if (this.corruptError) throw this.corruptError
     await fs.mkdir(path.dirname(this.filePath), { recursive: true })
     await fs.writeFile(this.filePath, JSON.stringify(this.templates, null, 2), 'utf-8')
   }

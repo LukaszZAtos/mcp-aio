@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
@@ -35,6 +36,10 @@ interface TasksFileShape {
   tasks: TaskRecord[]
 }
 
+function isTasksFile(value: unknown): boolean {
+  return Array.isArray((value as Partial<TasksFileShape>).tasks)
+}
+
 export class TaskStore {
   private readonly lockDir: string
 
@@ -44,18 +49,14 @@ export class TaskStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'tasks', requireObject: true, validate: isTasksFile })
   }
 
   private async load(): Promise<TaskRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    let parsed: Partial<TasksFileShape>
-    try {
-      parsed = JSON.parse(raw) as Partial<TasksFileShape>
-    } catch {
-      return []
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    const read = await readJsonStateFile(this.filePath, { store: 'tasks', requireObject: true, validate: isTasksFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as Partial<TasksFileShape>
     assertKnownSchema(parsed, join('store', 'tasks.json'))
     return Array.isArray(parsed.tasks) ? parsed.tasks : []
   }

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import { withLock } from '../lib/lock.js'
 
@@ -50,6 +51,14 @@ interface PoliciesFile {
 interface ApprovalsFile {
   version: 1
   approvals: ApprovalRequestRecord[]
+}
+
+function isPoliciesFile(value: unknown): value is PoliciesFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<PoliciesFile>).rules)
+}
+
+function isApprovalsFile(value: unknown): value is ApprovalsFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<ApprovalsFile>).approvals)
 }
 
 function canonicalStringify(value: unknown): string {
@@ -263,45 +272,35 @@ export class PolicyStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.policiesFile))
     await ensureDir(dirname(this.approvalsFile))
-    const raw = await readTextFile(this.policiesFile)
-    if (!raw) {
+    const read = await readJsonStateFile(this.policiesFile, { store: 'policies', validate: isPoliciesFile })
+    // Quarantine a corrupt approvals file at startup too, without blocking startup.
+    await readJsonStateFile(this.approvalsFile, { store: 'approvals', validate: isApprovalsFile })
+    if (!read.ok) return
+    if (read.missing) {
       await this.saveRules(defaultPolicyRules())
       return
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<PoliciesFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rules)) {
-        await this.saveRules(defaultPolicyRules())
-        return
-      }
-      // Backfill newly introduced system rules before '*' without overwriting operator edits
-      const existingIds = new Set(parsed.rules.map((r) => r.id))
-      const missingDefaults = defaultPolicyRules().filter((r) => r.toolPattern !== '*' && !existingIds.has(r.id))
-      if (missingDefaults.length > 0) {
-        const nextRules = [...parsed.rules]
-        const starIdx = nextRules.findIndex((r) => r.toolPattern === '*')
-        if (starIdx >= 0) nextRules.splice(starIdx, 0, ...missingDefaults)
-        else nextRules.push(...missingDefaults)
-        await this.saveRules(nextRules)
-      }
-    } catch {
-      await this.saveRules(defaultPolicyRules())
+    const parsed = read.value as PoliciesFile
+    // Backfill newly introduced system rules before '*' without overwriting operator edits
+    const existingIds = new Set(parsed.rules.map((r) => r.id))
+    const missingDefaults = defaultPolicyRules().filter((r) => r.toolPattern !== '*' && !existingIds.has(r.id))
+    if (missingDefaults.length > 0) {
+      const nextRules = [...parsed.rules]
+      const starIdx = nextRules.findIndex((r) => r.toolPattern === '*')
+      if (starIdx >= 0) nextRules.splice(starIdx, 0, ...missingDefaults)
+      else nextRules.push(...missingDefaults)
+      await this.saveRules(nextRules)
     }
   }
 
   async listRules(): Promise<ToolPolicyRule[]> {
     await this.init()
-    const raw = await readTextFile(this.policiesFile)
-    if (!raw) return defaultPolicyRules()
-    try {
-      const parsed = JSON.parse(raw) as Partial<PoliciesFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rules) || parsed.rules.length === 0) {
-        return defaultPolicyRules()
-      }
-      return parsed.rules
-    } catch {
-      return defaultPolicyRules()
-    }
+    const read = await readJsonStateFile(this.policiesFile, { store: 'policies', validate: isPoliciesFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return defaultPolicyRules()
+    const parsed = read.value as PoliciesFile
+    if (parsed.rules.length === 0) return defaultPolicyRules()
+    return parsed.rules
   }
 
   private async saveRules(rules: ToolPolicyRule[]): Promise<void> {
@@ -571,21 +570,17 @@ export class PolicyStore {
   }
 
   private async loadApprovals(): Promise<ApprovalRequestRecord[]> {
-    const raw = await readTextFile(this.approvalsFile)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<ApprovalsFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.approvals)) return []
-      const now = Date.now()
-      return parsed.approvals.map((item) => {
-        if (item.status === 'pending' && Date.parse(item.expiresAt) <= now) {
-          return { ...item, status: 'expired' as const }
-        }
-        return item
-      })
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.approvalsFile, { store: 'approvals', validate: isApprovalsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as ApprovalsFile
+    const now = Date.now()
+    return parsed.approvals.map((item) => {
+      if (item.status === 'pending' && Date.parse(item.expiresAt) <= now) {
+        return { ...item, status: 'expired' as const }
+      }
+      return item
+    })
   }
 
   private async saveApprovals(approvals: ApprovalRequestRecord[]): Promise<void> {

@@ -1,7 +1,8 @@
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { RunStore } from './runs.js'
 import type { TraceStore } from './traces.js'
@@ -129,6 +130,11 @@ export function compareTaskPriority(a?: TaskPriorityTier | null, b?: TaskPriorit
   return wb - wa
 }
 
+function isResourceGovernorFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Boolean((value as Partial<ResourceGovernorStateFile>).config)
+}
+
 export class GlobalResourceGovernor {
   private readonly file: string
   private stateCache: ResourceGovernorStateFile | null = null
@@ -144,35 +150,32 @@ export class GlobalResourceGovernor {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
-    await this.loadState()
+    await readJsonStateFile(this.file, { store: 'resource-governor', validate: isResourceGovernorFile })
   }
 
   private async loadState(): Promise<ResourceGovernorStateFile> {
     if (this.stateCache) return this.stateCache
-    const raw = await readTextFile(this.file)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<ResourceGovernorStateFile>
-        if (parsed.config && typeof parsed.config.maxConcurrencyCeiling === 'number') {
-          const syncedAutoScale =
-            parsed.config.autoScaleConcurrencyEnabled ??
-            parsed.config.autoThrottleEnabled ??
-            DEFAULT_CONFIG.autoScaleConcurrencyEnabled
-          this.stateCache = {
-            version: 1,
-            config: {
-              ...DEFAULT_CONFIG,
-              ...parsed.config,
-              autoThrottleEnabled: syncedAutoScale,
-              autoScaleConcurrencyEnabled: syncedAutoScale,
-            },
-            lastEffectiveLimit: parsed.lastEffectiveLimit ?? parsed.config.maxConcurrencyCeiling,
-            history: Array.isArray(parsed.history) ? parsed.history.slice(-30) : [],
-          }
-          return this.stateCache
+    const read = await readJsonStateFile(this.file, { store: 'resource-governor', validate: isResourceGovernorFile })
+    if (!read.ok) throw read.error
+    if (!read.missing) {
+      const parsed = read.value as Partial<ResourceGovernorStateFile>
+      if (parsed.config && typeof parsed.config.maxConcurrencyCeiling === 'number') {
+        const syncedAutoScale =
+          parsed.config.autoScaleConcurrencyEnabled ??
+          parsed.config.autoThrottleEnabled ??
+          DEFAULT_CONFIG.autoScaleConcurrencyEnabled
+        this.stateCache = {
+          version: 1,
+          config: {
+            ...DEFAULT_CONFIG,
+            ...parsed.config,
+            autoThrottleEnabled: syncedAutoScale,
+            autoScaleConcurrencyEnabled: syncedAutoScale,
+          },
+          lastEffectiveLimit: parsed.lastEffectiveLimit ?? parsed.config.maxConcurrencyCeiling,
+          history: Array.isArray(parsed.history) ? parsed.history.slice(-30) : [],
         }
-      } catch {
-        // Fallback to default
+        return this.stateCache
       }
     }
     this.stateCache = {

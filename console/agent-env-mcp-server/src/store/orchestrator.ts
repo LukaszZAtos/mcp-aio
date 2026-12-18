@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { MESSAGES, MESSAGE_CODES } from '../lib/messages.js'
 
@@ -751,6 +752,10 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
   }
 }
 
+function isOrchestratorState(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<PersistedOrchestratorState>).projects)
+}
+
 export class OrchestratorStore {
   private readonly lockDir: string
   private readonly filePath: string
@@ -762,17 +767,15 @@ export class OrchestratorStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'orchestrator', validate: isOrchestratorState })
   }
 
   private async load(): Promise<OrchestrationProject[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<PersistedOrchestratorState>
-      return Array.isArray(parsed.projects) ? parsed.projects.map((p) => normalizeProject(p)) : []
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'orchestrator', validate: isOrchestratorState })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as PersistedOrchestratorState
+    return Array.isArray(parsed.projects) ? parsed.projects.map((p) => normalizeProject(p)) : []
   }
 
   private async persist(projects: OrchestrationProject[]): Promise<void> {

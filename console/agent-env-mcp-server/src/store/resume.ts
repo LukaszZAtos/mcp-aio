@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
@@ -67,25 +68,19 @@ export class ResumeStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'resume', requireObject: true })
   }
 
   private async load(): Promise<ResumeFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw)
-    } catch {
-      return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'resume', requireObject: true })
+    if (!read.ok) throw read.error
+    if (read.missing) return { schemaVersion: STORE_SCHEMA_VERSION, version: 1, lastWorkedOn: null }
+    const parsed = read.value as Record<string, unknown>
     assertKnownSchema(parsed, join('store', 'resume.json'))
     return {
       schemaVersion: STORE_SCHEMA_VERSION,
       version: 1,
-      lastWorkedOn: normalizeMarker((parsed as Record<string, unknown>).lastWorkedOn),
+      lastWorkedOn: normalizeMarker(parsed.lastWorkedOn),
     }
   }
 

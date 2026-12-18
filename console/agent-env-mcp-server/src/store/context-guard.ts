@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { trimNoticeFor } from '../lib/output-schemas.js'
 import { redactText } from '../lib/redact.js'
@@ -192,6 +193,7 @@ export class ContextGuardService {
   private readonly configFile: string
   private readonly artifacts: ArtifactSpillStore
   private config: ContextGuardConfig = { ...DEFAULT_CONTEXT_GUARD_CONFIG }
+  private corruptError: Error | null = null
   private readonly sessions = new Map<string, SessionGuardState>()
   private readonly recentEvents: ContextGuardEvent[] = []
   private readonly limits: ContextGuardLimits
@@ -216,23 +218,24 @@ export class ContextGuardService {
   async init(): Promise<void> {
     await ensureDir(dirname(this.configFile))
     await ensureDir(this.lockDir)
-    const raw = await readTextFile(this.configFile)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<ContextGuardConfig>
-        this.config = clampConfig(parsed, DEFAULT_CONTEXT_GUARD_CONFIG)
-      } catch {
-        this.config = { ...DEFAULT_CONTEXT_GUARD_CONFIG }
-      }
+    const read = await readJsonStateFile(this.configFile, { store: 'context-guard', requireObject: true })
+    if (!read.ok) {
+      this.corruptError = read.error
+      return
+    }
+    if (!read.missing) {
+      this.config = clampConfig(read.value as Partial<ContextGuardConfig>, DEFAULT_CONTEXT_GUARD_CONFIG)
     }
   }
 
   getConfig(): ContextGuardConfig {
+    if (this.corruptError) throw this.corruptError
     return { ...this.config }
   }
 
   async updateConfig(patch: Partial<ContextGuardConfig>): Promise<ContextGuardConfig> {
     return withLock(this.lockDir, 'context-guard', async () => {
+      if (this.corruptError) throw this.corruptError
       this.config = clampConfig(patch, this.config)
       await writeFileAtomic(this.configFile, `${JSON.stringify(this.config, null, 2)}\n`)
       return { ...this.config }

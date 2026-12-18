@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import type { DojoScheduleStore } from './dojo-scheduler.js'
 import type { GoalStore } from './goals.js'
 import type { GraphStore, KnowledgeEdge } from './graph.js'
@@ -336,6 +337,11 @@ function buildSeededArchivedNodes(): ArchivedKnowledgeNodeRecord[] {
   ]
 }
 
+function isSweeperFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    typeof (value as Partial<PersistedSweeperPrioritizerState>).version === 'number'
+}
+
 export class SweeperAndPrioritizerStore {
   private readonly statePath: string
   private state: PersistedSweeperPrioritizerState = {
@@ -362,42 +368,42 @@ export class SweeperAndPrioritizerStore {
     appliedTaskTags: {},
   }
 
+  private corruptError: Error | null = null
+
   constructor(agentHomeDir: string) {
     this.statePath = join(agentHomeDir, 'sweeper-prioritizer.json')
   }
 
   async init(): Promise<void> {
     await ensureDir(join(this.statePath, '..'))
-    const raw = await readTextFile(this.statePath)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<PersistedSweeperPrioritizerState>
-        if (parsed && parsed.version === 1) {
-          this.state = {
-            version: 1,
-            sweeperConfig: {
-              ...this.state.sweeperConfig,
-              ...(parsed.sweeperConfig ?? {}),
-            },
-            pinnedExemptKeys: Array.isArray(parsed.pinnedExemptKeys) ? parsed.pinnedExemptKeys : ['audit/latest'],
-            archivedNodes: Array.isArray(parsed.archivedNodes) ? parsed.archivedNodes : [],
-            sweepHistory: Array.isArray(parsed.sweepHistory) ? parsed.sweepHistory : [],
-            cumulativeTokensReclaimed:
-              typeof parsed.cumulativeTokensReclaimed === 'number' ? parsed.cumulativeTokensReclaimed : 305,
-            rlConfig: {
-              ...this.state.rlConfig,
-              ...(parsed.rlConfig ?? {}),
-            },
-            qTable: Array.isArray(parsed.qTable) && parsed.qTable.length > 0 ? parsed.qTable : buildInitialQTable(),
-            recentEpisodes: Array.isArray(parsed.recentEpisodes) ? parsed.recentEpisodes : [],
-            appliedTaskTags:
-              parsed.appliedTaskTags && typeof parsed.appliedTaskTags === 'object' ? parsed.appliedTaskTags : {},
-          }
-          return
-        }
-      } catch {
-        // Fallback to seed below
+    const read = await readJsonStateFile(this.statePath, { store: 'sweeper-prioritizer', validate: isSweeperFile })
+    if (!read.ok) {
+      this.corruptError = read.error
+      return
+    }
+    if (!read.missing) {
+      const parsed = read.value as PersistedSweeperPrioritizerState
+      this.state = {
+        version: 1,
+        sweeperConfig: {
+          ...this.state.sweeperConfig,
+          ...(parsed.sweeperConfig ?? {}),
+        },
+        pinnedExemptKeys: Array.isArray(parsed.pinnedExemptKeys) ? parsed.pinnedExemptKeys : ['audit/latest'],
+        archivedNodes: Array.isArray(parsed.archivedNodes) ? parsed.archivedNodes : [],
+        sweepHistory: Array.isArray(parsed.sweepHistory) ? parsed.sweepHistory : [],
+        cumulativeTokensReclaimed:
+          typeof parsed.cumulativeTokensReclaimed === 'number' ? parsed.cumulativeTokensReclaimed : 305,
+        rlConfig: {
+          ...this.state.rlConfig,
+          ...(parsed.rlConfig ?? {}),
+        },
+        qTable: Array.isArray(parsed.qTable) && parsed.qTable.length > 0 ? parsed.qTable : buildInitialQTable(),
+        recentEpisodes: Array.isArray(parsed.recentEpisodes) ? parsed.recentEpisodes : [],
+        appliedTaskTags:
+          parsed.appliedTaskTags && typeof parsed.appliedTaskTags === 'object' ? parsed.appliedTaskTags : {},
       }
+      return
     }
 
     this.state.archivedNodes = buildSeededArchivedNodes()
@@ -456,6 +462,7 @@ export class SweeperAndPrioritizerStore {
   }
 
   private async persist(): Promise<void> {
+    if (this.corruptError) throw this.corruptError
     await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2))
   }
 

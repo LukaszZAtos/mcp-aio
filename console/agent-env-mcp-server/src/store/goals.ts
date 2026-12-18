@@ -3,7 +3,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, readTextFile, resolveInside, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, resolveInside, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { EvalStore } from './evals.js'
 import type { MemoryStore } from './memory.js'
@@ -151,6 +152,10 @@ interface GoalsFileShape {
   goals: GoalRecord[]
 }
 
+function isGoalsFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<GoalsFileShape>).goals)
+}
+
 const PRIORITY_WEIGHT: Record<GoalPriority, number> = {
   critical: 4,
   high: 3,
@@ -210,6 +215,7 @@ export class GoalStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'goals', requireObject: true, validate: isGoalsFile })
   }
 
   private normalizeGoal(raw: Partial<GoalRecord>): GoalRecord {
@@ -252,15 +258,11 @@ export class GoalStore {
   }
 
   private async load(): Promise<GoalRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<GoalsFileShape> | null
-      if (!parsed || !Array.isArray(parsed.goals)) return []
-      return parsed.goals.map((g) => this.normalizeGoal(g))
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'goals', requireObject: true, validate: isGoalsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as GoalsFileShape
+    return parsed.goals.map((g) => this.normalizeGoal(g))
   }
 
   private async persist(goals: GoalRecord[]): Promise<void> {

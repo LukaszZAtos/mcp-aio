@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { demoMode } from '../lib/demo.js'
 import { ensureDir, readTextFile, resolveInside, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { TOOL_GROUPS } from '../tools/env.js'
 import type { McpBridgeService } from './bridge.js'
@@ -3124,6 +3125,11 @@ function createInitialSyncCheckpoints(now: string): SharedEnvSyncCheckpoint[] {
   ]
 }
 
+function isCoordinationHubFile(value: unknown): boolean {
+  const v = value as Partial<CoordinationHubFileShape> | null
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v!.blackboardSlots)
+}
+
 export class AgentCoordinationAndEnvHubStore {
   private readonly lockDir: string
 
@@ -3133,8 +3139,8 @@ export class AgentCoordinationAndEnvHubStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'coordination-hub', validate: isCoordinationHubFile })
+    if (read.ok && read.missing) {
       await this.persist(this.defaultState())
     }
   }
@@ -3408,12 +3414,12 @@ export class AgentCoordinationAndEnvHubStore {
 
   private async load(): Promise<CoordinationHubFileShape> {
     await this.init()
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return this.defaultState()
-    try {
-      const parsed = JSON.parse(raw) as Partial<CoordinationHubFileShape>
-      const def = this.defaultState()
-      return {
+    const read = await readJsonStateFile(this.filePath, { store: 'coordination-hub', validate: isCoordinationHubFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return this.defaultState()
+    const parsed = read.value as Partial<CoordinationHubFileShape>
+    const def = this.defaultState()
+    return {
         version: 1,
         sharedSessionId: parsed.sharedSessionId || def.sharedSessionId,
         blackboardSlots:
@@ -3548,9 +3554,6 @@ export class AgentCoordinationAndEnvHubStore {
             ? parsed.agentBehaviorAuditTotalScans
             : def.agentBehaviorAuditTotalScans,
       }
-    } catch {
-      return this.defaultState()
-    }
   }
 
   private async persist(state: CoordinationHubFileShape): Promise<void> {

@@ -94,14 +94,20 @@ async function quarantineCorruptFile(
   return { quarantineFile: target, error: new CorruptStateFileError(store, abs, target, reason) }
 }
 
+export type JsonStateValidator = (value: unknown) => boolean
+
+export interface JsonStateOptions {
+  store: string
+  requireObject?: boolean
+  /** Rejects a parsed value that does not have the store shape (wrong root type or fields). */
+  validate?: JsonStateValidator
+}
+
 export type JsonStateRead =
   | { ok: true; missing: boolean; value: unknown }
   | { ok: false; corrupt: true; error: CorruptStateFileError; quarantineFile: string }
 
-export async function readJsonStateFile(
-  file: string,
-  options: { store: string; requireObject?: boolean },
-): Promise<JsonStateRead> {
+export async function readJsonStateFile(file: string, options: JsonStateOptions): Promise<JsonStateRead> {
   const raw = await readTextFile(file)
   if (raw === null) return { ok: true, missing: true, value: null }
   let value: unknown
@@ -112,6 +118,10 @@ export async function readJsonStateFile(
     return { ok: false, corrupt: true, error, quarantineFile }
   }
   if (options.requireObject && (value === null || typeof value !== 'object' || Array.isArray(value))) {
+    const { quarantineFile, error } = await quarantineCorruptFile(file, options.store, 'file does not match the store shape')
+    return { ok: false, corrupt: true, error, quarantineFile }
+  }
+  if (options.validate && !options.validate(value)) {
     const { quarantineFile, error } = await quarantineCorruptFile(file, options.store, 'file does not match the store shape')
     return { ok: false, corrupt: true, error, quarantineFile }
   }

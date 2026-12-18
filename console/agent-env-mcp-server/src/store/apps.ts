@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { assertKnownSchema, STORE_SCHEMA_VERSION } from './schema.js'
 
@@ -22,6 +23,10 @@ interface AppsFileShape {
   apps: AppRecord[]
 }
 
+function isAppsFile(value: unknown): boolean {
+  return Array.isArray((value as Partial<AppsFileShape>).apps)
+}
+
 export class AppStore {
   private readonly lockDir: string
 
@@ -31,18 +36,14 @@ export class AppStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'apps', requireObject: true, validate: isAppsFile })
   }
 
   private async load(): Promise<AppRecord[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    let parsed: Partial<AppsFileShape>
-    try {
-      parsed = JSON.parse(raw) as Partial<AppsFileShape>
-    } catch {
-      return []
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return []
+    const read = await readJsonStateFile(this.filePath, { store: 'apps', requireObject: true, validate: isAppsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    const parsed = read.value as Partial<AppsFileShape>
     assertKnownSchema(parsed, join('store', 'apps.json'))
     return Array.isArray(parsed.apps) ? parsed.apps : []
   }

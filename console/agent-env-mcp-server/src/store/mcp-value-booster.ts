@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 
 import { ensureDir, readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { ArtifactSpillStore } from './artifacts.js'
 import type { McpBridgeService } from './bridge.js'
@@ -438,6 +439,11 @@ function buildSynthesizedDocstring(
   }
 }
 
+function isValueBoosterFile(value: unknown): boolean {
+  const v = value as Partial<McpValueBoosterPersistentState> | null
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v!.contractChecks)
+}
+
 export class McpValueBoosterStore {
   private readonly file: string
   private cachedHealedDocstrings: Record<string, HealedToolDocstringRecord> = {}
@@ -453,8 +459,11 @@ export class McpValueBoosterStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
-    const state = await this.loadState()
-    this.cachedHealedDocstrings = { ...state.healedDocstrings }
+    const state = await this.loadState().catch((error) => {
+      if (!(error instanceof CorruptStateFileError)) throw error
+      return null
+    })
+    if (state) this.cachedHealedDocstrings = { ...state.healedDocstrings }
   }
 
   getCachedHealedDocstring(toolName: string): HealedToolDocstringRecord | null {
@@ -473,30 +482,25 @@ export class McpValueBoosterStore {
   }
 
   private async loadState(): Promise<McpValueBoosterPersistentState> {
-    const raw = await readTextFile(this.file)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<McpValueBoosterPersistentState>
-        if (parsed && typeof parsed === 'object') {
-          const healedDocstrings =
-            parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object' ? parsed.healedDocstrings : {}
-          this.cachedHealedDocstrings = { ...healedDocstrings }
-          return {
-            version: 1,
-            healedDocstrings,
-            recentDiagnoses: Array.isArray(parsed.recentDiagnoses) ? parsed.recentDiagnoses : [],
-            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-            compactedPackets: Array.isArray(parsed.compactedPackets) ? parsed.compactedPackets : [],
-            batchPipelines: Array.isArray(parsed.batchPipelines) ? parsed.batchPipelines : [],
-            injectionScans: Array.isArray(parsed.injectionScans) ? parsed.injectionScans : [],
-            blastRadiusAnalyses: Array.isArray(parsed.blastRadiusAnalyses) ? parsed.blastRadiusAnalyses : [],
-            semanticRoutes: Array.isArray(parsed.semanticRoutes) ? parsed.semanticRoutes : [],
-            watchdogScans: Array.isArray(parsed.watchdogScans) ? parsed.watchdogScans : [],
-            contractChecks: Array.isArray(parsed.contractChecks) ? parsed.contractChecks : [],
-          }
-        }
-      } catch {
-        // fall through to default state
+    const read = await readJsonStateFile(this.file, { store: 'mcp-value-booster', validate: isValueBoosterFile })
+    if (!read.ok) throw read.error
+    if (!read.missing) {
+      const parsed = read.value as Partial<McpValueBoosterPersistentState>
+      const healedDocstrings =
+        parsed.healedDocstrings && typeof parsed.healedDocstrings === 'object' ? parsed.healedDocstrings : {}
+      this.cachedHealedDocstrings = { ...healedDocstrings }
+      return {
+        version: 1,
+        healedDocstrings,
+        recentDiagnoses: Array.isArray(parsed.recentDiagnoses) ? parsed.recentDiagnoses : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        compactedPackets: Array.isArray(parsed.compactedPackets) ? parsed.compactedPackets : [],
+        batchPipelines: Array.isArray(parsed.batchPipelines) ? parsed.batchPipelines : [],
+        injectionScans: Array.isArray(parsed.injectionScans) ? parsed.injectionScans : [],
+        blastRadiusAnalyses: Array.isArray(parsed.blastRadiusAnalyses) ? parsed.blastRadiusAnalyses : [],
+        semanticRoutes: Array.isArray(parsed.semanticRoutes) ? parsed.semanticRoutes : [],
+        watchdogScans: Array.isArray(parsed.watchdogScans) ? parsed.watchdogScans : [],
+        contractChecks: Array.isArray(parsed.contractChecks) ? parsed.contractChecks : [],
       }
     }
 

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import type { AgentRunRecord, RunStore } from './runs.js'
 import type { SkillStore } from './skills.js'
@@ -319,6 +320,11 @@ function buildSeededGrounders(): DojoMultimodalGrounderRecord[] {
   ]
 }
 
+function isMultimodalDriftFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<PersistedMultimodalDriftState>).grounders)
+}
+
 export class DojoMultimodalDriftStore {
   private readonly statePath: string
   private state: PersistedMultimodalDriftState = {
@@ -327,6 +333,7 @@ export class DojoMultimodalDriftStore {
     driftReports: [],
     reanchoredSessionsCount: 0,
   }
+  private corruptError: Error | null = null
 
   constructor(agentHomeDir: string) {
     this.statePath = join(agentHomeDir, 'dojo-multimodal-drift.json')
@@ -334,29 +341,28 @@ export class DojoMultimodalDriftStore {
 
   async init(): Promise<void> {
     await ensureDir(join(this.statePath, '..'))
-    const raw = await readTextFile(this.statePath)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<PersistedMultimodalDriftState>
-        if (parsed && Array.isArray(parsed.grounders)) {
-          this.state = {
-            version: 1,
-            grounders: parsed.grounders,
-            driftReports: Array.isArray(parsed.driftReports) ? parsed.driftReports : [],
-            reanchoredSessionsCount:
-              typeof parsed.reanchoredSessionsCount === 'number' ? parsed.reanchoredSessionsCount : 0,
-          }
-          return
-        }
-      } catch {
-        // Fallback to seed below
+    const read = await readJsonStateFile(this.statePath, { store: 'dojo-multimodal-drift', validate: isMultimodalDriftFile })
+    if (!read.ok) {
+      this.corruptError = read.error
+      return
+    }
+    if (!read.missing) {
+      const parsed = read.value as Partial<PersistedMultimodalDriftState>
+      this.state = {
+        version: 1,
+        grounders: Array.isArray(parsed.grounders) ? parsed.grounders : [],
+        driftReports: Array.isArray(parsed.driftReports) ? parsed.driftReports : [],
+        reanchoredSessionsCount:
+          typeof parsed.reanchoredSessionsCount === 'number' ? parsed.reanchoredSessionsCount : 0,
       }
+      return
     }
     this.state.grounders = buildSeededGrounders()
     await this.persist()
   }
 
   private async persist(): Promise<void> {
+    if (this.corruptError) throw this.corruptError
     await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2))
   }
 

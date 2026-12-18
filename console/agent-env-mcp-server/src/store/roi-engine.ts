@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import type { ArtifactSpillStore } from './artifacts.js'
@@ -169,6 +170,11 @@ function computeJaccardSimilarity(a: string[], b: string[]): number {
   return union === 0 ? 0 : Number((intersection / union).toFixed(3))
 }
 
+function isRoiFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<RoiPersistentState>).cacheEntries)
+}
+
 export class RoiTelemetryAndCacheStore {
   private readonly file: string
 
@@ -183,11 +189,13 @@ export class RoiTelemetryAndCacheStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
+    await readJsonStateFile(this.file, { store: 'roi-engine', validate: isRoiFile })
   }
 
   private async loadState(): Promise<RoiPersistentState> {
-    const raw = await readTextFile(this.file)
-    if (!raw) {
+    const read = await readJsonStateFile(this.file, { store: 'roi-engine', validate: isRoiFile })
+    if (!read.ok) throw read.error
+    if (read.missing) {
       return {
         version: 1,
         config: { ...DEFAULT_ROI_CONFIG },
@@ -197,31 +205,20 @@ export class RoiTelemetryAndCacheStore {
         totalHistoricalSavedLatencyMs: 0,
       }
     }
-    try {
-      const parsed = JSON.parse(raw) as Partial<RoiPersistentState>
-      return {
-        version: 1,
-        config: {
-          ...DEFAULT_ROI_CONFIG,
-          ...(parsed.config ?? {}),
-        },
-        cacheEntries: Array.isArray(parsed.cacheEntries) ? parsed.cacheEntries : [],
-        totalHistoricalCacheHits:
-          typeof parsed.totalHistoricalCacheHits === 'number' ? parsed.totalHistoricalCacheHits : 0,
-        totalHistoricalSavedTokens:
-          typeof parsed.totalHistoricalSavedTokens === 'number' ? parsed.totalHistoricalSavedTokens : 0,
-        totalHistoricalSavedLatencyMs:
-          typeof parsed.totalHistoricalSavedLatencyMs === 'number' ? parsed.totalHistoricalSavedLatencyMs : 0,
-      }
-    } catch {
-      return {
-        version: 1,
-        config: { ...DEFAULT_ROI_CONFIG },
-        cacheEntries: [],
-        totalHistoricalCacheHits: 0,
-        totalHistoricalSavedTokens: 0,
-        totalHistoricalSavedLatencyMs: 0,
-      }
+    const parsed = read.value as Partial<RoiPersistentState>
+    return {
+      version: 1,
+      config: {
+        ...DEFAULT_ROI_CONFIG,
+        ...(parsed.config ?? {}),
+      },
+      cacheEntries: Array.isArray(parsed.cacheEntries) ? parsed.cacheEntries : [],
+      totalHistoricalCacheHits:
+        typeof parsed.totalHistoricalCacheHits === 'number' ? parsed.totalHistoricalCacheHits : 0,
+      totalHistoricalSavedTokens:
+        typeof parsed.totalHistoricalSavedTokens === 'number' ? parsed.totalHistoricalSavedTokens : 0,
+      totalHistoricalSavedLatencyMs:
+        typeof parsed.totalHistoricalSavedLatencyMs === 'number' ? parsed.totalHistoricalSavedLatencyMs : 0,
     }
   }
 

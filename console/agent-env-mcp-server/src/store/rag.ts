@@ -3,7 +3,8 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export interface RagChunk {
@@ -223,6 +224,12 @@ function isIndexableRelativePath(relPath: string): boolean {
   return ALLOWED_TEXT_EXTENSIONS.has(ext)
 }
 
+function isRagIndexFile(value: unknown): boolean {
+  const v = value as Partial<RagIndexFile> | null
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  return Array.isArray(v.documents) && Array.isArray(v.chunks)
+}
+
 export class RagStore {
   private readonly lockDir: string
 
@@ -235,27 +242,21 @@ export class RagStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (raw === null) {
+    const read = await readJsonStateFile(this.filePath, { store: 'rag', validate: isRagIndexFile })
+    if (read.ok && read.missing) {
       await this.writeFile({ version: 1, documents: [], chunks: [] })
     }
   }
 
   private async readFile(): Promise<RagIndexFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, documents: [], chunks: [] }
-    try {
-      const parsed = JSON.parse(raw) as Partial<RagIndexFile> | null
-      if (!parsed || typeof parsed !== 'object') {
-        return { version: 1, documents: [], chunks: [] }
-      }
-      return {
-        version: 1,
-        documents: Array.isArray(parsed.documents) ? parsed.documents : [],
-        chunks: Array.isArray(parsed.chunks) ? parsed.chunks : [],
-      }
-    } catch {
-      return { version: 1, documents: [], chunks: [] }
+    const read = await readJsonStateFile(this.filePath, { store: 'rag', validate: isRagIndexFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, documents: [], chunks: [] }
+    const parsed = read.value as RagIndexFile
+    return {
+      version: 1,
+      documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+      chunks: Array.isArray(parsed.chunks) ? parsed.chunks : [],
     }
   }
 

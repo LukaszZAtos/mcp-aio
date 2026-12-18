@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { OptimizationJournalStore } from './optimization-journal.js'
 import type { RunStore } from './runs.js'
@@ -444,6 +445,11 @@ function interpolateStepArgs(
   return out
 }
 
+function isPatternAnalyzerFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<PatternAnalyzerStateFile>).macros)
+}
+
 export class AgentPatternAnalyzerStore {
   private readonly file: string
   private stateCache: PatternAnalyzerStateFile | null = null
@@ -459,24 +465,21 @@ export class AgentPatternAnalyzerStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
-    await this.loadState()
+    await readJsonStateFile(this.file, { store: 'pattern-analyzer', validate: isPatternAnalyzerFile })
   }
 
   private async loadState(): Promise<PatternAnalyzerStateFile> {
     if (this.stateCache) return this.stateCache
-    const raw = await readTextFile(this.file)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<PatternAnalyzerStateFile>
-        if (Array.isArray(parsed.macros)) {
-          this.stateCache = {
-            version: 1,
-            macros: parsed.macros,
-          }
-          return this.stateCache
+    const read = await readJsonStateFile(this.file, { store: 'pattern-analyzer', validate: isPatternAnalyzerFile })
+    if (!read.ok) throw read.error
+    if (!read.missing) {
+      const parsed = read.value as Partial<PatternAnalyzerStateFile>
+      if (Array.isArray(parsed.macros)) {
+        this.stateCache = {
+          version: 1,
+          macros: parsed.macros,
         }
-      } catch {
-        // Fallback to empty state
+        return this.stateCache
       }
     }
     this.stateCache = { version: 1, macros: [] }

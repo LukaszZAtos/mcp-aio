@@ -7,6 +7,9 @@ import { dirname, join } from 'node:path'
 
 import { TokenStore } from '../agent-env-mcp-server/src/store/tokens.js'
 import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-control.js'
+import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
+import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
+import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
 import { corruptionSummary } from '../agent-env-mcp-server/src/store/quarantine.js'
 import {
   inspectAgentHome,
@@ -460,6 +463,57 @@ let sourceHome = ''
   const exported = await exportState(qHome, archive)
   assert.ok(exported.fileList.includes('tokens.json'))
   assert.ok(!exported.fileList.some((name) => name.includes('.corrupt-')), 'quarantine copies stay out of export')
+  assert.ok(!exported.fileList.some((name) => name.startsWith('.quarantine/')))
+}
+
+// 9b. R163: every whole-file JSON store quarantines a corrupt file instead of
+// resetting it; the file stays intact, the 0600 copy is in the registry, and
+// read/write return the error naming the copy.
+{
+  const qHome = join(root, 'quarantine-r163')
+  await mkdir(qHome, { recursive: true })
+  const brokenPolicies = '{"version":1,"rules":[{"id":"pol_keep"'
+  await put(qHome, 'policies.json', brokenPolicies)
+  await put(qHome, 'approvals.json', '{"version":1,"approvals":[{"id":"apr_keep"')
+  const policiesStore = new PolicyStore(join(qHome, 'policies.json'), join(qHome, 'approvals.json'))
+  await policiesStore.init()
+  assert.equal(await readFile(join(qHome, 'policies.json'), 'utf8'), brokenPolicies, 'policies.json is not overwritten')
+  await assert.rejects(() => policiesStore.listRules(), /corrupt.*policies\.json\.corrupt/i)
+  await assert.rejects(() => policiesStore.upsertRule({ id: 'pol_new', toolPattern: 'x', riskLevel: 'low', action: 'allow', description: 'x' }), /corrupt/i)
+  await assert.rejects(() => policiesStore.listApprovals(), /corrupt.*approvals\.json\.corrupt/i)
+  await assert.rejects(() => policiesStore.createApprovalRequest({ sessionId: 's1', agent: 'a', tool: 'fs_read', args: {}, riskLevel: 'low', reason: 'test' }), /corrupt/i)
+  assert.equal(await readFile(join(qHome, 'approvals.json'), 'utf8'), '{"version":1,"approvals":[{"id":"apr_keep"', 'approvals.json is not overwritten')
+
+  const budgetStore = new BudgetStore(join(qHome, 'budgets.json'), join(qHome, 'budgets.jsonl'))
+  await put(qHome, 'budgets.json', '{"version":1,"envelopes":{"task:keep":{"id":"task:keep","ref":"keep","limitUsd":1,"limitTokens":10}')
+  await budgetStore.init()
+  const brokenBudgets = await readFile(join(qHome, 'budgets.json'), 'utf8')
+  await assert.rejects(() => budgetStore.read(), /corrupt.*budgets\.json\.corrupt/i)
+  await assert.rejects(() => budgetStore.set({ scope: 'task', ref: 'other' }), /corrupt/i)
+  assert.equal(await readFile(join(qHome, 'budgets.json'), 'utf8'), brokenBudgets, 'budgets.json is not overwritten')
+
+  const workflowStore = new WorkflowStore(join(qHome, 'workflows.json'))
+  const brokenWorkflows = '{"version":1,"workflows":[{"id":"wf_keep"}],"runs":['
+  await put(qHome, 'workflows.json', brokenWorkflows)
+  await workflowStore.init()
+  assert.equal(await readFile(join(qHome, 'workflows.json'), 'utf8'), brokenWorkflows, 'workflows.json is not overwritten')
+  await assert.rejects(() => workflowStore.list(), /corrupt.*workflows\.json\.corrupt/i)
+  await assert.rejects(() => workflowStore.save({ name: 'x', steps: [{ id: 's1', title: 's1', kind: 'mcp_tool', toolName: 'memory_list' }] }), /corrupt/i)
+  assert.equal(await readFile(join(qHome, 'workflows.json'), 'utf8'), brokenWorkflows, 'workflows.json is still not overwritten')
+
+  for (const file of ['policies.json', 'approvals.json', 'budgets.json', 'workflows.json']) {
+    const copies = (await readdir(qHome)).filter((name) => name.startsWith(`${file}.corrupt-`))
+    assert.equal(copies.length, 1, `one quarantine copy of ${file}`)
+    assert.equal((await stat(join(qHome, copies[0]!))).mode & 0o777, 0o600, `${file} copy is 0600`)
+    assert.equal(await readFile(join(qHome, copies[0]!), 'utf8'), await readFile(join(qHome, file), 'utf8'))
+  }
+  const summary = corruptionSummary()
+  for (const store of ['policies', 'approvals', 'budgets', 'workflows']) {
+    assert.ok((summary.byStore[store] ?? 0) >= 1, `${store} is in the quarantine registry`)
+  }
+  const archive = join(root, 'quarantine-r163-export.json')
+  const exported = await exportState(qHome, archive)
+  assert.ok(!exported.fileList.some((name) => name.includes('.corrupt-')), 'R163 quarantine copies stay out of export')
   assert.ok(!exported.fileList.some((name) => name.startsWith('.quarantine/')))
 }
 

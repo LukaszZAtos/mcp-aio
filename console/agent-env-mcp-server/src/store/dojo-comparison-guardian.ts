@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { AgentRunRecord, AgentRunStatus, AgentRunStep, RunStore } from './runs.js'
 import type { TraceStore } from './traces.js'
@@ -1820,6 +1821,11 @@ function cloneLogEvent(ev: GuardianRecoveryLogEvent): GuardianRecoveryLogEvent {
   return { ...ev }
 }
 
+function isHealthGuardianFile(value: unknown): boolean {
+  const v = value as Partial<HealthGuardianFile> | null
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v!.incidents)
+}
+
 export class AgentHealthGuardianStore {
   private readonly dir: string
   private readonly filePath: string
@@ -1835,8 +1841,8 @@ export class AgentHealthGuardianStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'dojo-health-guardian', validate: isHealthGuardianFile })
+    if (read.ok && read.missing) {
       const payload: HealthGuardianFile = {
         version: 1,
         config: {
@@ -1852,8 +1858,9 @@ export class AgentHealthGuardianStore {
 
   private async loadState(): Promise<HealthGuardianFile> {
     await this.init()
-    const rawText = await readTextFile(this.filePath)
-    if (!rawText) {
+    const read = await readJsonStateFile(this.filePath, { store: 'dojo-health-guardian', validate: isHealthGuardianFile })
+    if (!read.ok) throw read.error
+    if (read.missing) {
       return {
         version: 1,
         config: { ...DEFAULT_GUARDIAN_CONFIG },
@@ -1861,33 +1868,24 @@ export class AgentHealthGuardianStore {
         recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
       }
     }
-    try {
-      const raw = JSON.parse(rawText) as Partial<HealthGuardianFile>
-      if (!raw || raw.version !== 1) {
-        return {
-          version: 1,
-          config: { ...DEFAULT_GUARDIAN_CONFIG },
-          incidents: [],
-          recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
-        }
-      }
-      const logs =
-        Array.isArray(raw.recoveryLogs) && raw.recoveryLogs.length > 0
-          ? raw.recoveryLogs.map(cloneLogEvent)
-          : BASELINE_RECOVERY_LOGS.map(cloneLogEvent)
-      return {
-        version: 1,
-        config: { ...DEFAULT_GUARDIAN_CONFIG, ...raw.config },
-        incidents: Array.isArray(raw.incidents) ? raw.incidents.map(cloneIncident) : [],
-        recoveryLogs: logs,
-      }
-    } catch {
+    const raw = read.value as Partial<HealthGuardianFile>
+    if (!raw || raw.version !== 1) {
       return {
         version: 1,
         config: { ...DEFAULT_GUARDIAN_CONFIG },
         incidents: [],
         recoveryLogs: BASELINE_RECOVERY_LOGS.map(cloneLogEvent),
       }
+    }
+    const logs =
+      Array.isArray(raw.recoveryLogs) && raw.recoveryLogs.length > 0
+        ? raw.recoveryLogs.map(cloneLogEvent)
+        : BASELINE_RECOVERY_LOGS.map(cloneLogEvent)
+    return {
+      version: 1,
+      config: { ...DEFAULT_GUARDIAN_CONFIG, ...raw.config },
+      incidents: Array.isArray(raw.incidents) ? raw.incidents.map(cloneIncident) : [],
+      recoveryLogs: logs,
     }
   }
 

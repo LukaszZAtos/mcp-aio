@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { TraceStore } from './traces.js'
 
@@ -55,6 +56,11 @@ export interface AgentInsightFinding {
   status: 'pending_review' | 'applied' | 'dismissed'
 }
 
+function isOptimizationJournalFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<OptimizationJournalFile>).optimizations)
+}
+
 export class OptimizationJournalStore {
   private readonly file: string
 
@@ -69,21 +75,17 @@ export class OptimizationJournalStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
+    await readJsonStateFile(this.file, { store: 'optimization-journal', validate: isOptimizationJournalFile })
   }
 
   private async load(): Promise<SkillOptimizationRecord[]> {
-    const raw = await readTextFile(this.file)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<OptimizationJournalFile>
-      if (!Array.isArray(parsed.optimizations)) return []
-      return parsed.optimizations.filter(
-        (item): item is SkillOptimizationRecord =>
-          Boolean(item) && typeof item.id === 'string' && typeof item.skillSlug === 'string',
-      )
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.file, { store: 'optimization-journal', validate: isOptimizationJournalFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    return (read.value as OptimizationJournalFile).optimizations.filter(
+      (item): item is SkillOptimizationRecord =>
+        Boolean(item) && typeof item.id === 'string' && typeof item.skillSlug === 'string',
+    )
   }
 
   private async save(optimizations: SkillOptimizationRecord[]): Promise<void> {

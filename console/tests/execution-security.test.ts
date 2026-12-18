@@ -50,6 +50,11 @@ import { ConsentStore } from '../agent-env-mcp-server/src/store/consents.js'
 import { PaidConsentStore } from '../agent-env-mcp-server/src/paid/consents.js'
 import { PaidReceiptStore } from '../agent-env-mcp-server/src/paid/guard.js'
 import { computeParamsHash, extractToolTarget } from '../agent-env-mcp-server/src/store/policies.js'
+import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
+import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
+import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
+import { corruptionSummary } from '../agent-env-mcp-server/src/store/quarantine.js'
+import { exportState } from '../agent-env-mcp-server/src/store/state-archive.js'
 
 const MODERN = '2026-07-28'
 const HIDDEN_CHARS =
@@ -2254,7 +2259,50 @@ async function main(): Promise<void> {
   await testR135FirstContactErrors()
   await testR150PaidUrlElicitation()
   await testR155AgentLimitsHttp()
+  await testR163QuarantineAllStores()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
+}
+
+async function testR163QuarantineAllStores(): Promise<void> {
+  const home = join('/tmp', `exec-sec-r163-${Date.now()}`)
+  await mkdir(home, { recursive: true })
+  try {
+    const policiesFile = join(home, 'policies.json')
+    const approvalsFile = join(home, 'approvals.json')
+    const budgetsFile = join(home, 'budgets.json')
+    const workflowsFile = join(home, 'workflows.json')
+    const raw = '{"version":1,"broken":['
+    await writeFile(policiesFile, raw, 'utf8')
+    await writeFile(approvalsFile, raw, 'utf8')
+    await writeFile(budgetsFile, raw, 'utf8')
+    await writeFile(workflowsFile, raw, 'utf8')
+    const policies = new PolicyStore(policiesFile, approvalsFile)
+    const budgets = new BudgetStore(budgetsFile, join(home, 'budgets.jsonl'))
+    const workflows = new WorkflowStore(workflowsFile)
+    await policies.init()
+    await budgets.init()
+    await workflows.init()
+    await assert.rejects(() => policies.listRules(), /corrupt.*policies\.json\.corrupt/i)
+    await assert.rejects(() => policies.createApprovalRequest({ sessionId: 's', agent: 'a', tool: 'fs_read', args: {}, riskLevel: 'low', reason: 'x' }), /corrupt.*approvals\.json\.corrupt/i)
+    await assert.rejects(() => budgets.set({ scope: 'task', ref: 'x' }), /corrupt.*budgets\.json\.corrupt/i)
+    await assert.rejects(() => workflows.delete('wf_x'), /corrupt.*workflows\.json\.corrupt/i)
+    for (const file of [policiesFile, approvalsFile, budgetsFile, workflowsFile]) {
+      assert.equal(await readFile(file, 'utf8'), raw, `${file} keeps the corrupt bytes`)
+      const copies = (await readdir(home)).filter((name) => name.startsWith(`${file.split('/').pop()}.corrupt-`))
+      assert.equal(copies.length, 1, `${file} has one quarantine copy`)
+      assert.equal((await stat(join(home, copies[0]!))).mode & 0o777, 0o600)
+    }
+    const summary = corruptionSummary()
+    for (const store of ['policies', 'approvals', 'budgets', 'workflows']) {
+      assert.ok((summary.byStore[store] ?? 0) >= 1, `${store} is registered`)
+    }
+    const archive = join(home, 'export.json')
+    const exported = await exportState(home, archive)
+    assert.ok(!exported.fileList.some((name) => name.includes('.corrupt-') || name.startsWith('.quarantine/')))
+    console.log('PASS R163 quarantine all stores: policies, approvals, budgets, workflows keep corrupt bytes, 0600 copy, registry, error, export skip')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 }
 
 await main()

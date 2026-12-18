@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
 export interface PromptArgumentSpec {
@@ -167,6 +168,10 @@ function builtinPrompts(): PromptTemplateRecord[] {
   ]
 }
 
+function isPromptsFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<PromptsFile>).prompts)
+}
+
 export class PromptStore {
   private readonly lockDir: string
 
@@ -176,24 +181,18 @@ export class PromptStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (raw === null) {
+    const read = await readJsonStateFile(this.filePath, { store: 'prompts', validate: isPromptsFile })
+    if (read.ok && read.missing) {
       await this.writeFile({ version: 1, prompts: builtinPrompts() })
     }
   }
 
   private async readFile(): Promise<PromptsFile> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return { version: 1, prompts: builtinPrompts() }
-    try {
-      const parsed = JSON.parse(raw) as Partial<PromptsFile> | null
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.prompts)) {
-        return { version: 1, prompts: builtinPrompts() }
-      }
-      return { version: 1, prompts: parsed.prompts }
-    } catch {
-      return { version: 1, prompts: builtinPrompts() }
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'prompts', validate: isPromptsFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, prompts: builtinPrompts() }
+    const parsed = read.value as PromptsFile
+    return { version: 1, prompts: parsed.prompts }
   }
 
   private async writeFile(data: PromptsFile): Promise<void> {

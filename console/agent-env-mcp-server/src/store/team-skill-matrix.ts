@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { GoalStore } from './goals.js'
 import type { OptimizationJournalStore } from './optimization-journal.js'
@@ -166,6 +167,11 @@ export function scoreToProficiencyLevel(score: number): SkillProficiencyLevel {
   return 'expert'
 }
 
+function isTeamSkillMatrixFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<TeamSkillMatrixPersistentState>).agents)
+}
+
 export class TeamSkillMatrixStore {
   private readonly file: string
 
@@ -180,23 +186,21 @@ export class TeamSkillMatrixStore {
   async init(): Promise<void> {
     await ensureDir(dirname(this.file))
     await ensureDir(this.lockDir)
+    await readJsonStateFile(this.file, { store: 'team-skill-matrix', validate: isTeamSkillMatrixFile })
   }
 
   private async loadState(): Promise<TeamSkillMatrixPersistentState> {
-    const raw = await readTextFile(this.file)
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as Partial<TeamSkillMatrixPersistentState>
-        if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
-          return {
-            version: 1,
-            agents: parsed.agents,
-            requirements: Array.isArray(parsed.requirements) ? parsed.requirements : [],
-            recentTrainings: Array.isArray(parsed.recentTrainings) ? parsed.recentTrainings : [],
-          }
+    const read = await readJsonStateFile(this.file, { store: 'team-skill-matrix', validate: isTeamSkillMatrixFile })
+    if (!read.ok) throw read.error
+    if (!read.missing) {
+      const parsed = read.value as Partial<TeamSkillMatrixPersistentState>
+      if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
+        return {
+          version: 1,
+          agents: parsed.agents,
+          requirements: Array.isArray(parsed.requirements) ? parsed.requirements : [],
+          recentTrainings: Array.isArray(parsed.recentTrainings) ? parsed.recentTrainings : [],
         }
-      } catch {
-        // fall through to seed default state
       }
     }
 

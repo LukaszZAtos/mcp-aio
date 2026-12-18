@@ -1401,19 +1401,30 @@ budżetu. Brak limitu (`null`) oznacza zachowanie bez zmian.
   `console/server.ts` (przekazanie `agentId` z tokenu), `console/src/views/
   AgentControlCenterView.tsx`.
 
-### Kwarantanna uszkodzonych plików stanu (R155, L1)
+### Kwarantanna uszkodzonych plików stanu (R155, L1; R163 wszystkie magazyny)
 
-Uszkodzony `tokens.json`, `agents.json`, `sources.json`, `sandboxes.json`,
-`dojo-schedules.json` albo `runs.json` nie jest już po cichu czytany jako pusty
-i nie jest nadpisywany pustym stanem. Przy pierwszym błędzie parsowania plik
-jest kopiowany obok oryginału jako `<nazwa>.corrupt-<timestamp>` (tryb `0600`),
-wpis trafia do wspólnego rejestru kwarantanny i do logu
+Uszkodzony cało-plikowy magazyn JSON (`policies.json`, `approvals.json`,
+`budgets.json`, `workflows.json`, `goals.json`, `events.json` i pozostałe z listy
+w `console/docs/state.md`) nie jest już po cichu czytany jako pusty ani
+nadpisywany domyślnym stanem. R155 objął `tokens.json`, `agents.json`,
+`sources.json`, `sandboxes.json`, `dojo-schedules.json` i `runs.json`; R163
+rozszerzył tę samą ścieżkę (`readJsonStateFile` z walidatorem kształtu) na
+wszystkie cało-plikowe magazyny `store/`. Przy pierwszym błędzie parsowania lub
+złym kształcie plik jest kopiowany obok oryginału jako
+`<nazwa>.corrupt-<timestamp>` (tryb `0600`), wpis trafia do wspólnego rejestru
+kwarantanny i do logu
 (`[agent-env-mcp] corrupt state file quarantined: store=... file=... copy=...`)
 bez treści pliku, tokenów ani sekretów.
 
 - Odczyt/zapis uszkodzonego magazynu zwraca czytelny błąd z nazwą kopii
   (`State file "..." is corrupt (...)`); `verify` tokenu zwraca `null`, więc żaden
-  token nie przejdzie, a plik zostaje nietknięty.
+  token nie przejdzie, a plik zostaje nietknięty. `init()` po kopii kończy się
+  bez wyjątku, żeby jeden plik nie blokował startu konsoli; `policies.json`,
+  `approvals.json`, `budgets.json` i `workflows.json` nie dostają domyślnych
+  danych nad uszkodzonym plikiem.
+- Magazyny per-record (`memory`, `handovers`, `snapshots`, `artifacts`,
+  `outcomes`) zachowują dotychczasowe przenoszenie do `.quarantine/<store>/`
+  i wspólny rejestr (R155/R163 bez zmiany zachowania).
 - Brakujący plik zachowuje dzisiejsze zachowanie (pierwszy start).
 - `env_overview` pokazuje wpisy w istniejącym podsumowaniu `corrupt`, a
   `state export` pomija `.quarantine/` i wszystkie kopie `*.corrupt-*`.
@@ -1445,12 +1456,13 @@ bez treści pliku, tokenów ani sekretów.
    `swarm_status`. Wszystkie odpowiedzi po angielsku, liczby z prawdziwych źródeł.
 3. W konsoli: cztery szerokości (375 / 768 / 1440 / 2560 px), brak poziomego
    przewijania strony, tabele przewijają się w swoich ramkach.
-4. R155: `tests/state.test.ts` (uszkodzone `tokens.json`/`agents.json` → kopia
-   `.corrupt-*` 0600, błąd odczytu, brak nadpisania, eksport bez kopii),
+4. R155/R163: `tests/state.test.ts` (uszkodzone `tokens.json`/`agents.json` oraz
+   `policies.json`, `approvals.json`, `budgets.json`, `workflows.json` → kopia
+   `.corrupt-*` 0600, wpis w rejestrze, błąd odczytu/zapisu, brak nadpisania,
+   eksport bez kopii), `tests/execution-security.test.ts` (R155 limity agenta;
+   R163 kwarantanna czterech magazynów i eksport bez kopii),
    `tests/agent-control-suite.ts` (stan limitu, próg `used >= limit`, reset
-   00:00 UTC, dzienne źródła), `tests/execution-security.test.ts` (token agenta
-   po limicie dostaje kopertę i nie wykonuje narzędzia; operator bez limitu;
-   `agent_inbox` dozwolone; audyt bez tokenu).
+   00:00 UTC, dzienne źródła).
 
 Dowód z 0.1.26 leży w `console/docs/proof-agent-control/`:
 `agent-control-375.png`, `agent-control-768.png`, `agent-control-1440.png`,

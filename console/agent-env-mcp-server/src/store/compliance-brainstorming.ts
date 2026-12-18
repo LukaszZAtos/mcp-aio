@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { OrchestratorStore, OrchestrationProjectView } from './orchestrator.js'
 import type { PolicyStore } from './policies.js'
@@ -527,6 +528,12 @@ function createInitialBoards(now: string): BrainstormingBoard[] {
   ]
 }
 
+function isComplianceFile(value: unknown): boolean {
+  const v = value as Partial<ComplianceBrainstormingFileShape> | null
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  return Array.isArray(v.findings) && Array.isArray(v.recentScans)
+}
+
 export class ComplianceAndBrainstormingStore {
   private readonly lockDir: string
 
@@ -536,8 +543,8 @@ export class ComplianceAndBrainstormingStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
-    const raw = await readTextFile(this.filePath)
-    if (!raw) {
+    const read = await readJsonStateFile(this.filePath, { store: 'compliance-brainstorming', validate: isComplianceFile })
+    if (read.ok && read.missing) {
       await this.persist(this.defaultState())
     }
   }
@@ -584,23 +591,20 @@ export class ComplianceAndBrainstormingStore {
 
   private async load(): Promise<ComplianceBrainstormingFileShape> {
     await this.init()
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return this.defaultState()
-    try {
-      const parsed = JSON.parse(raw) as Partial<ComplianceBrainstormingFileShape>
-      const def = this.defaultState()
-      return {
-        version: 1,
-        auditorConfig: {
-          ...def.auditorConfig,
-          ...(parsed.auditorConfig ?? {}),
-        },
-        findings: Array.isArray(parsed.findings) ? parsed.findings : def.findings,
-        recentScans: Array.isArray(parsed.recentScans) ? parsed.recentScans : def.recentScans,
-        boards: Array.isArray(parsed.boards) && parsed.boards.length > 0 ? parsed.boards : def.boards,
-      }
-    } catch {
-      return this.defaultState()
+    const read = await readJsonStateFile(this.filePath, { store: 'compliance-brainstorming', validate: isComplianceFile })
+    if (!read.ok) throw read.error
+    const def = this.defaultState()
+    if (read.missing) return def
+    const parsed = read.value as Partial<ComplianceBrainstormingFileShape>
+    return {
+      version: 1,
+      auditorConfig: {
+        ...def.auditorConfig,
+        ...(parsed.auditorConfig ?? {}),
+      },
+      findings: Array.isArray(parsed.findings) ? parsed.findings : def.findings,
+      recentScans: Array.isArray(parsed.recentScans) ? parsed.recentScans : def.recentScans,
+      boards: Array.isArray(parsed.boards) && parsed.boards.length > 0 ? parsed.boards : def.boards,
     }
   }
 

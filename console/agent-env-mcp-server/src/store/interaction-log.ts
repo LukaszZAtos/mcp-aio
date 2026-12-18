@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
-import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 import type { CollaborationSessionRecord, CollaborationStore } from './collaborations.js'
@@ -146,6 +147,11 @@ export function extractCollaborationArtifacts(
   }
 }
 
+function isInteractionLogFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<InteractionLogFile>).entries)
+}
+
 export class InteractionLogStore {
   private readonly filePath: string
 
@@ -159,18 +165,14 @@ export class InteractionLogStore {
 
   async init(): Promise<void> {
     await ensureDir(dirname(this.filePath))
+    await readJsonStateFile(this.filePath, { store: 'interaction-log', validate: isInteractionLogFile })
   }
 
   private async loadAll(): Promise<AgentInteractionEntry[]> {
-    const raw = await readTextFile(this.filePath)
-    if (!raw) return []
-    try {
-      const parsed = JSON.parse(raw) as Partial<InteractionLogFile> | null
-      if (!parsed || !Array.isArray(parsed.entries)) return []
-      return parsed.entries.filter((e): e is AgentInteractionEntry => typeof e?.id === 'string')
-    } catch {
-      return []
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'interaction-log', validate: isInteractionLogFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return []
+    return (read.value as InteractionLogFile).entries.filter((e): e is AgentInteractionEntry => typeof e?.id === 'string')
   }
 
   private async saveAll(entries: AgentInteractionEntry[]): Promise<void> {

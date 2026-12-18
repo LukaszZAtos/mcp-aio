@@ -10,10 +10,10 @@
  * lock, so a crash never leaves half a record.
  */
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactText } from '../lib/redact.js'
 
@@ -98,6 +98,15 @@ interface EventLogFile {
 interface WatchFile {
   version: 1
   watches: Record<string, WatchSnapshot>
+}
+
+function isEventLogFile(value: unknown): value is EventLogFile {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<EventLogFile>).events)
+}
+
+function isWatchFile(value: unknown): value is WatchFile {
+  const watches = (value as Partial<WatchFile> | null)?.watches
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Boolean(watches) && typeof watches === 'object' && !Array.isArray(watches)
 }
 
 function envInt(name: string, fallback: number): number {
@@ -215,6 +224,8 @@ export class EventStore {
 
   async init(): Promise<void> {
     await ensureDir(this.dir)
+    await readJsonStateFile(this.filePath, { store: 'events', validate: isEventLogFile })
+    await readJsonStateFile(this.watchPath, { store: 'events-watches', validate: isWatchFile })
   }
 
   /** Reserves one stream slot for a token; returns the reason when full. */
@@ -257,27 +268,24 @@ export class EventStore {
   }
 
   private async readLog(): Promise<EventLogFile> {
-    try {
-      const parsed = JSON.parse(await readFile(this.filePath, 'utf8')) as Partial<EventLogFile>
-      const events = Array.isArray(parsed.events)
-        ? parsed.events.filter((event): event is EventRecord => {
-            if (!event || typeof event !== 'object') return false
-            const item = event as Partial<EventRecord>
-            return typeof item.id === 'string' && typeof item.seq === 'number' &&
-              typeof item.name === 'string' && typeof item.ts === 'string' &&
-              typeof item.description === 'string' &&
-              (item.ownerId === null || typeof item.ownerId === 'string') &&
-              Boolean(item.data) && typeof item.data === 'object'
-          })
-        : []
-      const nextFromEvents = events.reduce((max, event) => Math.max(max, event.seq + 1), 1)
-      const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
-        ? Math.max(parsed.nextSeq, nextFromEvents)
-        : nextFromEvents
-      return { version: 1, nextSeq, events: events.sort((a, b) => a.seq - b.seq) }
-    } catch {
-      return { version: 1, nextSeq: 1, events: [] }
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'events', validate: isEventLogFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, nextSeq: 1, events: [] }
+    const parsed = read.value as EventLogFile
+    const events = parsed.events.filter((event): event is EventRecord => {
+      if (!event || typeof event !== 'object') return false
+      const item = event as Partial<EventRecord>
+      return typeof item.id === 'string' && typeof item.seq === 'number' &&
+        typeof item.name === 'string' && typeof item.ts === 'string' &&
+        typeof item.description === 'string' &&
+        (item.ownerId === null || typeof item.ownerId === 'string') &&
+        Boolean(item.data) && typeof item.data === 'object'
+    })
+    const nextFromEvents = events.reduce((max, event) => Math.max(max, event.seq + 1), 1)
+    const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
+      ? Math.max(parsed.nextSeq, nextFromEvents)
+      : nextFromEvents
+    return { version: 1, nextSeq, events: events.sort((a, b) => a.seq - b.seq) }
   }
 
   private prune(log: EventLogFile, now: number): EventLogFile {
@@ -368,15 +376,11 @@ export class EventStore {
   }
 
   private async readWatches(): Promise<WatchFile> {
-    try {
-      const parsed = JSON.parse(await readFile(this.watchPath, 'utf8')) as Partial<WatchFile>
-      if (parsed && typeof parsed === 'object' && parsed.watches && typeof parsed.watches === 'object') {
-        return { version: 1, watches: parsed.watches as Record<string, WatchSnapshot> }
-      }
-    } catch {
-      // No watches yet.
-    }
-    return { version: 1, watches: {} }
+    const read = await readJsonStateFile(this.watchPath, { store: 'events-watches', validate: isWatchFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, watches: {} }
+    const parsed = read.value as WatchFile
+    return { version: 1, watches: parsed.watches }
   }
 
   async getWatch(key: string): Promise<WatchSnapshot | null> {

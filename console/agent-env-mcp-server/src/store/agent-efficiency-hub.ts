@@ -4,7 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, normalize, relative, resolve } from 'node:path'
 
 import type { Config } from '../config.js'
-import { readTextFile, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
+import { writeFileAtomic } from '../lib/fsx.js'
 import { TOOL_GROUPS } from '../tools/env.js'
 import type { KnowledgeVaultStore } from './cost-attribution-vault.js'
 import type { GoalStore } from './goals.js'
@@ -339,6 +340,11 @@ function levenshteinDistance(a: string, b: string): number {
     }
   }
   return dp[s1.length][s2.length]
+}
+
+function isEfficiencyHubFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<AgentEfficiencyHubStateFile>).hypotheses)
 }
 
 export class AgentEfficiencyHubStore {
@@ -725,25 +731,22 @@ export class AgentEfficiencyHubStore {
   }
 
   async init(): Promise<void> {
-    const raw = await readTextFile(this.filePath)
-    if (raw) {
-      try {
-        const loaded = JSON.parse(raw) as AgentEfficiencyHubStateFile | null
-        if (loaded && typeof loaded === 'object' && Array.isArray(loaded.hypotheses)) {
-          this.state = {
-            ...this.buildDefaultSeedState(),
-            ...loaded,
-          }
-          return
-        }
-      } catch {
-        // Fall through to persist default seed state
-      }
+    const read = await readJsonStateFile(this.filePath, { store: 'efficiency-hub', validate: isEfficiencyHubFile })
+    if (!read.ok) return
+    if (read.missing) {
+      await this.persist()
+      return
     }
-    await this.persist()
+    const loaded = read.value as AgentEfficiencyHubStateFile
+    this.state = {
+      ...this.buildDefaultSeedState(),
+      ...loaded,
+    }
   }
 
   private async persist(): Promise<void> {
+    const read = await readJsonStateFile(this.filePath, { store: 'efficiency-hub', validate: isEfficiencyHubFile })
+    if (!read.ok) throw read.error
     await writeFileAtomic(this.filePath, JSON.stringify(this.state, null, 2))
   }
 

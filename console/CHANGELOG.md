@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Whole-file store quarantine (R163, L2)
+
+All whole-file JSON stores now use the R155 quarantine path instead of silently
+resetting a damaged file: `readJsonStateFile` accepts an optional shape
+validator and is wired into `policies.json`, `approvals.json`,
+`budgets.json`, `workflows.json`, `apps.json`, `goals.json`, `tasks.json`,
+`secrets.json`, `prompts.json`, `rag.json`, `graph.json`, `reflections.json`,
+`orchestrator.json`, `evals.json`, `inference-providers.json`,
+`collaborations.json`, `bridge.json`, events/webhooks files, and the remaining
+state stores listed in `console/docs/state.md`. A corrupt file stays untouched,
+its 0600 `.corrupt-<ts>` copy is in the shared quarantine registry, and
+read/write returns the error naming the copy; `init()` still lets the console
+start. `policies.json` and `approvals.json` no longer get defaults written over
+corrupt bytes, and `budgets.json` / `workflows.json` no longer seed defaults
+over damage. `state export` and backups still skip `.corrupt-*` and
+`.quarantine/`. Docs updated in `console/docs/state.md` and
+`console/docs/operator-runbook.md`; proof in
+`console/docs/proof/r163-quarantine-all-stores.md`. No new suite (88), tool
+(378/52), dependency or version change.
+
 ### Research round 17 (R160)
 
 `console/docs/research/round17-2026-12.md` lists the prioritized gaps after

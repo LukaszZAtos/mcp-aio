@@ -16,13 +16,13 @@
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
-import { readFile } from 'node:fs/promises'
 import http from 'node:http'
 import https from 'node:https'
 import { BlockList, isIP } from 'node:net'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
+import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { decodeEventCursor, encodeEventCursor, eventArgumentsFilter, type EventAccess, type EventName, type EventRecord, type EventStore } from './events.js'
 import type { TokenStore } from './tokens.js'
@@ -40,6 +40,16 @@ export const WEBHOOK_DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024
 export const WEBHOOK_DEFAULT_POLL_MS = 200
 export const WEBHOOK_DEFAULT_REPLAY_PER_MINUTE = 10
 export const WEBHOOK_DEFAULT_DELIVERIES_MAX_ENTRIES = 500
+
+function isWebhookFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<WebhookFile>).subscriptions)
+}
+
+function isDeliveryFile(value: unknown): boolean {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Partial<DeliveryFile>).entries)
+}
 
 export class WebhookError extends Error {
   constructor(readonly code: number, message: string, readonly data?: Record<string, unknown>) {
@@ -292,22 +302,19 @@ export class WebhookService {
   }
 
   private async readFile(): Promise<WebhookFile> {
-    try {
-      const parsed = JSON.parse(await readFile(this.filePath, 'utf8')) as Partial<WebhookFile>
-      const subscriptions = Array.isArray(parsed.subscriptions)
-        ? parsed.subscriptions.filter((item): item is StoredWebhookSubscription => {
-            if (!item || typeof item !== 'object') return false
-            const sub = item as Partial<StoredWebhookSubscription>
-            return typeof sub.id === 'string' && typeof sub.ownerId === 'string' &&
-              typeof sub.name === 'string' && typeof sub.url === 'string' &&
-              typeof sub.createdAt === 'string' && typeof sub.expiresAt === 'string' &&
-              typeof sub.secretDigest === 'string' && typeof sub.cursor === 'string'
-          })
-        : []
-      return { version: 1, subscriptions }
-    } catch {
-      return { version: 1, subscriptions: [] }
-    }
+    const read = await readJsonStateFile(this.filePath, { store: 'webhooks', validate: isWebhookFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, subscriptions: [] }
+    const parsed = read.value as WebhookFile
+    const subscriptions = parsed.subscriptions.filter((item): item is StoredWebhookSubscription => {
+      if (!item || typeof item !== 'object') return false
+      const sub = item as Partial<StoredWebhookSubscription>
+      return typeof sub.id === 'string' && typeof sub.ownerId === 'string' &&
+        typeof sub.name === 'string' && typeof sub.url === 'string' &&
+        typeof sub.createdAt === 'string' && typeof sub.expiresAt === 'string' &&
+        typeof sub.secretDigest === 'string' && typeof sub.cursor === 'string'
+    })
+    return { version: 1, subscriptions }
   }
 
   private async writeFile(file: WebhookFile): Promise<void> {
@@ -361,26 +368,23 @@ export class WebhookService {
   }
 
   private async readDeliveries(): Promise<DeliveryFile> {
-    try {
-      const parsed = JSON.parse(await readFile(this.deliveriesPath, 'utf8')) as Partial<DeliveryFile>
-      const entries = Array.isArray(parsed.entries)
-        ? parsed.entries.filter((entry): entry is WebhookDeliveryRecord => {
-            if (!entry || typeof entry !== 'object') return false
-            const item = entry as Partial<WebhookDeliveryRecord>
-            return typeof item.id === 'string' && typeof item.seq === 'number' &&
-              typeof item.subscriptionId === 'string' && typeof item.ownerId === 'string' &&
-              typeof item.webhookId === 'string' && typeof item.outcome === 'string' &&
-              typeof item.timestamp === 'string'
-          })
-        : []
-      const nextFromEntries = entries.reduce((max, entry) => Math.max(max, entry.seq + 1), 1)
-      const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
-        ? Math.max(parsed.nextSeq, nextFromEntries)
-        : nextFromEntries
-      return { version: 1, nextSeq, entries: entries.sort((a, b) => a.seq - b.seq) }
-    } catch {
-      return { version: 1, nextSeq: 1, entries: [] }
-    }
+    const read = await readJsonStateFile(this.deliveriesPath, { store: 'webhook-deliveries', validate: isDeliveryFile })
+    if (!read.ok) throw read.error
+    if (read.missing) return { version: 1, nextSeq: 1, entries: [] }
+    const parsed = read.value as DeliveryFile
+    const entries = parsed.entries.filter((entry): entry is WebhookDeliveryRecord => {
+      if (!entry || typeof entry !== 'object') return false
+      const item = entry as Partial<WebhookDeliveryRecord>
+      return typeof item.id === 'string' && typeof item.seq === 'number' &&
+        typeof item.subscriptionId === 'string' && typeof item.ownerId === 'string' &&
+        typeof item.webhookId === 'string' && typeof item.outcome === 'string' &&
+        typeof item.timestamp === 'string'
+    })
+    const nextFromEntries = entries.reduce((max, entry) => Math.max(max, entry.seq + 1), 1)
+    const nextSeq = typeof parsed.nextSeq === 'number' && Number.isFinite(parsed.nextSeq)
+      ? Math.max(parsed.nextSeq, nextFromEntries)
+      : nextFromEntries
+    return { version: 1, nextSeq, entries: entries.sort((a, b) => a.seq - b.seq) }
   }
 
   private pruneDeliveries(file: DeliveryFile, now: number): DeliveryFile {
