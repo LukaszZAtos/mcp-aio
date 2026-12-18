@@ -35,6 +35,28 @@ the active counter. New texts exist in all six catalogs (`i18n:gate` exit 0).
 `tests/console-views.test.ts` gains R192 checks for the source guards, the six
 catalogs and the contrast ratios of every node state across all eight themes.
 Proof in `console/docs/proof/r192-ui-contrast-models.md`. Version stays 0.1.72,
+### Correct Inspector host docs and catch dojo-scheduler tick errors (R196, L5 and L7 round 21)
+
+`console/docs/hosts/inspector.md` no longer claims OAuth Client Credentials
+support for MCP Inspector: checked live on 2026-12-18 against the client matrix
+(PR #3655) and releases 2.19.0/2.20.0, Inspector supports DPoP (`--dpop`),
+EMA/`private_key_jwt` (`oauth.clientPrivateKey`), static `clientId`/`clientSecret`
+and Apps/Skills/Tasks/Events, but not the `client_credentials` grant. The doc
+now has the heading `OAuth i DPoP (Inspector 2.19.0+)` and explains the
+protocol era: `legacy` by default, `--protocol-era auto|modern` for
+`server/discover` and extensions, with a CLI example. `kiro.md` drops Inspector
+from the Client Credentials hosts (Kiro CLI 3.10.1+ stays), `README.md` host
+table links the client matrix with the checked date, and the same stale claim
+is corrected in `operator-runbook.md`, `console/README.md` and the root
+README; round 20 stays historical and round 21 carries an erratum. In
+`console/src/server/dojo-scheduler.ts` the background timer now has `.catch`
+and `tickDueTasks()` catches store/governor errors and returns `{ triggered: [] }`;
+the safe log keeps only the error class name and code, never the message,
+arguments or secrets. Cron/offline/Governor logic is unchanged. A unit test in
+`console/tests/task-queue.test.ts` uses a throwing store to check no
+`unhandledRejection`, the next tick, and the redacted log. L5 and L7 are marked
+closed in `console/docs/research/round21-2026-12.md`; proof in
+`console/docs/proof/r196-inspector-docs-dojo-catch.md`. Version stays 0.1.72,
 378 tools in 52 groups, 88 suites, no new dependency.
 
 ### Isolate artifacts on `/api/runs/:id` and `/api/traces/:id` (R193, L1 round 21)

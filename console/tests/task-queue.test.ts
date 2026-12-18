@@ -250,6 +250,86 @@ test('R186 task ids carry 128 random bits and legacy ids still work', async t =>
   assert.equal(existsSync(join(a.dir, `${oldLegacyId}.json`)), false)
 })
 
+test('R196 dojo scheduler tick handles store errors without unhandled rejections', async t => {
+  const { DojoTaskSchedulerService } = await import('../src/server/dojo-scheduler.js')
+  const unhandled: unknown[] = []
+  const onUnhandled = (reason: unknown) => {
+    unhandled.push(reason)
+  }
+  process.on('unhandledRejection', onUnhandled)
+  const logs: string[] = []
+  const originalError = console.error
+  console.error = (...args: unknown[]) => {
+    logs.push(args.map((arg) => String(arg)).join(' '))
+  }
+  t.after(() => {
+    process.off('unhandledRejection', onUnhandled)
+    console.error = originalError
+  })
+  const hub = { subscribe: () => () => {}, publish: () => {} }
+
+  // Direct tick: the first store call throws, the tick resolves to an empty
+  // result, the safe log has no error message or secret, and the next tick works.
+  let directCalls = 0
+  const directStore = {
+    listDueTasks: async () => {
+      directCalls += 1
+      if (directCalls === 1) {
+        const error = new Error('SECRET_ARG_TOKEN=abc') as Error & { code?: string }
+        error.name = 'StoreError'
+        error.code = 'EIO'
+        throw error
+      }
+      return []
+    },
+  }
+  const direct = new DojoTaskSchedulerService(
+    { dojoScheduler: directStore } as any,
+    {} as any,
+    {} as any,
+    hub as any,
+    () => 1,
+  )
+  t.after(() => direct.stop())
+  const failedTick = await direct.tickDueTasks(1000, 'cron_tick')
+  assert.deepEqual(failedTick.triggered, [])
+  assert.equal(failedTick.offlineMode, false)
+  assert.equal(directCalls, 1)
+  assert.equal(logs.length, 1)
+  assert.match(logs[0]!, /\[dojo-scheduler\] tick failed \(StoreError, code EIO\)/)
+  assert.equal(logs[0]!.includes('SECRET_ARG_TOKEN'), false, 'safe log must not contain the error message')
+  const nextTick = await direct.tickDueTasks(2000, 'cron_tick')
+  assert.deepEqual(nextTick.triggered, [])
+  assert.equal(directCalls, 2, 'the next tick must still call the store')
+
+  // Timer loop: the first interval tick fails, the loop catches it and the
+  // following tick runs.
+  let timerCalls = 0
+  const timerStore = {
+    listDueTasks: async () => {
+      timerCalls += 1
+      if (timerCalls === 1) throw new Error('SECRET_TIMER_ARG=xyz')
+      return []
+    },
+  }
+  const timerService = new DojoTaskSchedulerService(
+    { dojoScheduler: timerStore } as any,
+    {} as any,
+    {} as any,
+    hub as any,
+    () => 1,
+  )
+  t.after(() => timerService.stop())
+  timerService.startBackgroundLoop(1)
+  const deadline = Date.now() + 7000
+  while (timerCalls < 2 && Date.now() < deadline) await sleep(100)
+  timerService.stop()
+  assert.ok(timerCalls >= 2, 'the timer must keep ticking after a failed tick')
+  await sleep(50)
+  assert.deepEqual(unhandled, [], 'the background loop must not emit unhandledRejection')
+  assert.equal(logs.some((line) => line.includes('SECRET_TIMER_ARG')), false)
+})
+
 test('queue reports skipped records across filters and recovers after repair', async t => {
   const { a, b } = await setup(t)
   const { taskId } = await a.create(input)

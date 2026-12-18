@@ -108,12 +108,14 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Gemini CLI | [gemini-cli.md](gemini-cli.md) | `.gemini/settings.json` (`mcpServers`) | `httpUrl` is Streamable HTTP; OAuth first, `${AENV_TOKEN}` fallback. | `config gemini-cli` |
 | GitHub Copilot CLI | [copilot-cli.md](copilot-cli.md) | `~/.copilot/mcp-config.json` or `.github/mcp.json` (`mcpServers`) | OAuth first; the entry needs `tools`. Headless `client_credentials` needs Copilot CLI 1.0.124+ and `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`; secret stays in the Copilot keychain. | `config copilot-cli` (`--auth client-credentials` or `--headless`) |
 | Goose | [goose.md](goose.md) | `~/.config/goose/config.yaml` (`extensions`) | Remote extension `type: streamable_http`, OAuth first. | `config goose` |
-| MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. | `config inspector` |
+| MCP Inspector | [inspector.md](inspector.md) | no persistent config | CLI verifies a URL; not a persistent install. OAuth/DPoP/EMA, no `client_credentials` grant (2.19.0/2.20.0); default protocol era `legacy`. | `config inspector` |
 | Claude Desktop | [claude-desktop.md](claude-desktop.md) | `claude_desktop_config.json` (`mcpServers`; Linux `~/.config/Claude/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config claude-desktop` |
 | Zed | [zed.md](zed.md) | Zed `settings.json` (`context_servers`; `~/.config/zed/`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config zed` |
 | Continue | [continue.md](continue.md) | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config continue` |
 | Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `auth: oauth` (default); explicit token variant uses `headers.Authorization: "Bearer ${AENV_TOKEN}"`; `setup` merges YAML, `--config` for profiles. | `config hermes` (`--auth token` for the explicit token variant) |
 | Kiro | [kiro.md](kiro.md) | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` (`mcpServers`) | Remote entry `{ url, headers }`; OAuth first (browser sign-in), token variant uses `Authorization: "Bearer ${AENV_TOKEN}"` with the variable approved in Kiro; `setup` merges JSON, `--auth client-credentials` for Kiro CLI 3.10.1+ (secret entered in `/mcp`). | `config kiro` |
+
+Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix) on 2026-12-18 (Includes Kiro Client Credentials for Kiro CLI 3.10.1+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md)).
 
 ### Local stdio config generator
 

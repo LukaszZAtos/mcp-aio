@@ -91,7 +91,11 @@ export class DojoTaskSchedulerService {
     if (this.timer) return
     this.timer = setInterval(() => {
       if (this.tickBusy) return
-      void this.tickDueTasks(Date.now(), 'cron_tick')
+      // R196 (L7): a background tick must never surface as an unhandled
+      // rejection; the safe logger keeps error details out of logs.
+      void this.tickDueTasks(Date.now(), 'cron_tick').catch((error: unknown) => {
+        this.logTickFailure(error)
+      })
     }, Math.max(2_000, intervalMs))
     this.timer.unref()
   }
@@ -139,9 +143,27 @@ export class DojoTaskSchedulerService {
         offlineMode: this.getActiveUiClients() === 0,
         triggered,
       }
+    } catch (error) {
+      // R196 (L7): store/governor failures stop nothing; the tick answers an
+      // empty result and the next timer tick runs normally.
+      this.logTickFailure(error)
+      return {
+        checkedAt: new Date(nowMs).toISOString(),
+        offlineMode: this.getActiveUiClients() === 0,
+        triggered: [],
+      }
     } finally {
       this.tickBusy = false
     }
+  }
+
+  private logTickFailure(error: unknown): void {
+    // Safe log: only the error class name and a string error code, never the
+    // message, task arguments, paths or secrets.
+    const name = error instanceof Error && error.name ? error.name : 'Error'
+    const rawCode = (error as { code?: unknown } | null)?.code
+    const code = typeof rawCode === 'string' ? rawCode : null
+    console.error(`[dojo-scheduler] tick failed (${name}${code ? `, code ${code}` : ''})`)
   }
 
   async triggerTaskNow(
