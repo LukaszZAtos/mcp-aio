@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { access, chmod, lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { hostMatrixSetupNotes } from './lib/host-matrix.js'
 
 export const ENTRY_NAME = 'mcp-aio'
 export const LEGACY_ENTRY_NAME = 'agent-env'
@@ -1040,7 +1041,7 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
       return { exitCode: options.apply ? 1 : 0, plan }
     }
     const method = host === 'copilot-cli' && options.auth === 'client-credentials' ? 'json' : formatForHost(host)
-    const notes: string[] = [...detectionWhy, ...authNotesForHost(host, options)]
+    const notes: string[] = [...detectionWhy, ...hostMatrixSetupNotes(host), ...authNotesForHost(host, options)]
     let argv: string[] | null = null
     let command: string | null = null
     let targetPath: string | null = null

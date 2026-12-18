@@ -5,6 +5,13 @@ import { join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import { config } from './config.js'
+import {
+  formatHostSupport,
+  hostMatrixEntry,
+  hostMatrixRecommendations,
+  hostMatrixReport,
+  type HostMatrixReport,
+} from './lib/host-matrix.js'
 import { inspectHostConfig, normalizeSetupHost, SETUP_HOSTS } from './setup-installer.js'
 import {
   inspectAgentHome,
@@ -59,6 +66,7 @@ export interface DoctorReport {
   next: string
   exitCode: 0 | 1
   schema: DoctorSchemaInfo
+  hostMatrix?: HostMatrixReport
   durationMs: number
 }
 
@@ -543,15 +551,32 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
   return 'Next: add the server to your host with "npx agent-env-mcp-server config <host>".'
 }
 
-async function checkHost(options: DoctorOptions): Promise<{ lines: DoctorLine[]; url: string | null }> {
-  if (!options.host) return { lines: [], url: null }
+function hostMatrixLines(host: NonNullable<ReturnType<typeof normalizeSetupHost>>): DoctorLine[] {
+  const entry = hostMatrixEntry(host)
+  const lines = [
+    line('ok', 'host support', formatHostSupport(entry)),
+    line('ok', 'host protocol', `${entry.name}: default era ${entry.defaultProtocolEra}; ${entry.protocolNote}`),
+  ]
+  for (const recommendation of hostMatrixRecommendations(entry)) {
+    lines.push(line(entry.listedInClientMatrix ? 'ok' : 'warn', 'host advice', recommendation))
+  }
+  return lines
+}
+
+async function checkHost(
+  options: DoctorOptions,
+): Promise<{ lines: DoctorLine[]; url: string | null; matrix: HostMatrixReport | null }> {
+  if (!options.host) return { lines: [], url: null, matrix: null }
   const host = normalizeSetupHost(options.host)
   if (!host) {
     return {
       lines: [line('fail', 'host', `unknown host "${options.host}"; valid hosts: ${SETUP_HOSTS.join(', ')}`)],
       url: null,
+      matrix: null,
     }
   }
+  const matrix = hostMatrixReport(hostMatrixEntry(host))
+  const supportLines = hostMatrixLines(host)
   const inspections = await inspectHostConfig(host, process.cwd(), process.env, options.configPath)
   const found = inspections.find((item) => item.found)
   if (found) {
@@ -565,20 +590,27 @@ async function checkHost(options: DoctorOptions): Promise<{ lines: DoctorLine[];
           'host',
           `${host}: entry "${found.entryName}" found in ${where}${urlText}${auth} (header values and secrets are not printed)`,
         ),
+        ...supportLines,
       ],
       url: found.url,
+      matrix,
     }
   }
   const missing = inspections.map((item) => `${item.note ?? 'not found'}${item.path ? ` (${item.path})` : ''}`).join('; ') || 'no config path'
   if (host === 'windsurf' && !options.configPath && !process.env.WINDSURF_CONFIG?.trim()) {
     return {
-      lines: [line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set WINDSURF_CONFIG; no path was guessed`)],
+      lines: [
+        line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set WINDSURF_CONFIG; no path was guessed`),
+        ...supportLines,
+      ],
       url: null,
+      matrix,
     }
   }
   return {
-    lines: [line('warn', 'host', `${host}: no mcp-aio/agent-env entry found (${missing})`)],
+    lines: [line('warn', 'host', `${host}: no mcp-aio/agent-env entry found (${missing})`), ...supportLines],
     url: null,
+    matrix,
   }
 }
 
@@ -605,7 +637,14 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   const durationMs = Math.round(performance.now() - started)
   lines.push(line('ok', 'timing', `doctor finished in ${durationMs} ms`))
   const exitCode: 0 | 1 = lines.some((item) => item.status === 'fail') ? 1 : 0
-  return { lines, next: nextAction(lines, raw), exitCode, schema: schema.info, durationMs }
+  return {
+    lines,
+    next: nextAction(lines, raw),
+    exitCode,
+    schema: schema.info,
+    ...(hostCheck.matrix ? { hostMatrix: hostCheck.matrix } : {}),
+    durationMs,
+  }
 }
 
 export function formatDoctorReport(report: DoctorReport): string {
@@ -629,6 +668,7 @@ export function formatDoctorJson(report: DoctorReport): string {
         files: report.schema.files,
         migration: report.schema.migration,
       },
+      ...(report.hostMatrix ? { hostMatrix: report.hostMatrix } : {}),
     },
     null,
     2,

@@ -1153,3 +1153,96 @@ test('doctor --host reports the entry and endpoint without leaking header values
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Claude Code, Codex, Cursor and VS Code', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'agent-env-doctor-matrix-'))
+  try {
+    const port = await freePort()
+    const env = cleanEnv(home, { HOME: home, AGENT_ENV_MCP_URL: `http://127.0.0.1:${port}/mcp` })
+    const reportFor = (host) => {
+      const result = run(['doctor', '--host', host, '--json'], env)
+      assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
+      const report = JSON.parse(result.stdout)
+      assert.equal(report.hostMatrix.host, host)
+      assert.equal(report.hostMatrix.checkedAt, '2026-12-18')
+      assert.ok(report.lines.some((item) => item.label === 'host support' && item.status === 'ok'), `${host} prints the matrix support line`)
+      return report
+    }
+
+    const kiro = reportFor('kiro')
+    assert.deepEqual(kiro.hostMatrix.support, {
+      apps: 'partial',
+      clientCredentials: 'yes',
+      enterpriseAuth: 'yes',
+      skills: 'yes',
+      tasks: 'yes',
+      events: 'no',
+    })
+    assert.equal(kiro.hostMatrix.defaultProtocolEra, 'auto')
+    assert.match(kiro.hostMatrix.minVersion, /Kiro CLI 3\.10\.1/)
+    const kiroAdvice = kiro.hostMatrix.recommendations.join('\n')
+    assert.match(kiroAdvice, /AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1/)
+    assert.match(kiroAdvice, /#12852/)
+    assert.match(kiroAdvice, /reconnect/i)
+    assert.ok(kiro.lines.some((item) => item.label === 'host advice' && item.detail.includes('AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1')))
+
+    const inspector = reportFor('inspector')
+    assert.deepEqual(inspector.hostMatrix.support, {
+      apps: 'yes',
+      clientCredentials: 'no',
+      enterpriseAuth: 'yes',
+      skills: 'yes',
+      tasks: 'yes',
+      events: 'yes',
+    })
+    assert.equal(inspector.hostMatrix.defaultProtocolEra, 'legacy')
+    assert.equal(inspector.hostMatrix.verifiedVersion, '2.20.0')
+    assert.match(inspector.hostMatrix.recommendations.join('\n'), /do not support OAuth Client Credentials/)
+    assert.match(inspector.hostMatrix.recommendations.join('\n'), /--protocol-era auto/)
+    assert.deepEqual(inspector.hostMatrix.knownBugs.map((bug) => bug.id), ['inspector-no-client-credentials', 'inspector-default-legacy-era'])
+
+    const claudeCode = reportFor('claude-code')
+    assert.equal(claudeCode.hostMatrix.support.apps, 'no')
+    assert.equal(claudeCode.hostMatrix.support.clientCredentials, 'no')
+    assert.equal(claudeCode.hostMatrix.support.skills, 'yes')
+    assert.equal(claudeCode.hostMatrix.support.tasks, 'yes')
+    assert.equal(claudeCode.hostMatrix.support.events, 'no')
+    assert.equal(claudeCode.hostMatrix.verifiedVersion, '2.1.339')
+
+    const codex = reportFor('codex')
+    assert.equal(codex.hostMatrix.support.skills, 'no')
+    assert.equal(codex.hostMatrix.support.tasks, 'no')
+    assert.equal(codex.hostMatrix.support.events, 'no')
+    assert.equal(codex.hostMatrix.support.enterpriseAuth, 'partial')
+    assert.equal(codex.hostMatrix.verifiedVersion, '0.174.0')
+
+    const cursor = reportFor('cursor')
+    assert.equal(cursor.hostMatrix.support.apps, 'yes')
+    assert.equal(cursor.hostMatrix.support.clientCredentials, 'no')
+    assert.equal(cursor.hostMatrix.support.skills, 'no')
+    assert.equal(cursor.hostMatrix.support.tasks, 'no')
+    assert.equal(cursor.hostMatrix.support.events, 'no')
+    assert.equal(cursor.hostMatrix.verifiedVersion, '3.33.23')
+
+    const vscode = reportFor('vscode')
+    assert.equal(vscode.hostMatrix.support.apps, 'yes')
+    assert.equal(vscode.hostMatrix.support.skills, 'yes')
+    assert.equal(vscode.hostMatrix.support.tasks, 'yes')
+    assert.equal(vscode.hostMatrix.support.clientCredentials, 'no')
+    assert.equal(vscode.hostMatrix.support.events, 'no')
+    assert.equal(vscode.hostMatrix.defaultProtocolEra, 'legacy')
+    assert.equal(vscode.hostMatrix.verifiedVersion, '1.149.0')
+
+    const text = run(['doctor', '--host', 'kiro'], env)
+    assert.equal(text.status, 0, text.stdout + text.stderr)
+    assert.match(text.stdout, /^ok\s+host support: Kiro \(2026-12-18\)/m)
+    assert.match(text.stdout, /^ok\s+host advice: .*AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1/m)
+
+    const plain = run(['doctor', '--json'], env)
+    const plainReport = JSON.parse(plain.stdout)
+    assert.equal(plainReport.hostMatrix, undefined, 'without --host the report shape is unchanged')
+    assert.ok(!plainReport.lines.some((item) => item.label === 'host support'), 'without --host no matrix lines')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})

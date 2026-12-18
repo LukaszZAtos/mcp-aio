@@ -104,6 +104,7 @@ Every check is one line and starts with `ok`, `warn` or `fail`:
 | `schema` | One line per state file: its schema version and whether it is current, pending migration or refused. A file with a newer schema than this release supports is `fail` with an upgrade/restore instruction; no file is changed. |
 | `migration` | Result of the last migration from `.schema.json` (time, number of migrated files), or how many files are pending; refused files are `fail`. |
 | `host` | With `--host <id>`, checks the known config file for the canonical `mcp-aio` entry or the older `agent-env` entry and reports the stored URL and auth kind without printing header values or secrets. Unknown hosts are `fail`; a missing entry or unknown Windsurf path is `warn`. |
+| `host support` | With `--host <id>`, prints the versioned matrix row: minimal and verified version, Apps / Client Credentials / EMA / Skills / Tasks / Events support, default protocol era and the checked date. `host protocol` adds the era note and `host advice` lists concrete actions such as `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` for Kiro, `--protocol-era auto` and the missing Client Credentials warning for Inspector, and the reconnect workaround for Kiro #12852. The same data is in the `hostMatrix` field of `doctor --json` and in `setup` notes. See [host-matrix.md](host-matrix.md). |
 | `port` | The port of a local `/mcp` URL can be bound; in use is `warn`, an invalid or unbindable port is `fail`, remote hosts are skipped with `warn`. |
 | `token` | The token is present (missing is `warn`), has the `aenv_` shape, is active in `tokens.json`, and has the `mcp:call` (or `admin`) scope. |
 | `mcp endpoint` | One `tools/list` POST to `/mcp`: reachable is `ok`, unreachable/auth-rejected is `warn`, another HTTP error is `fail`. |
@@ -116,8 +117,10 @@ is no `fail`, even with `warn` lines, and `1` when any check is `fail`.
 `npx agent-env-mcp-server doctor --json` prints the same checks as JSON for
 scripts: `ok`, `exitCode`, `next`, `version`, `durationMs`, the ordered
 `checks`/`lines` array and `state` with the supported schema version, every
-file's schema version/action and the last migration result. The text output is
-unchanged. Schema versions, migration rules and the `state` commands are in
+file's schema version/action and the last migration result. With `--host` the
+JSON also carries `hostMatrix` (versions, support, era, known bugs, sources and
+recommendations) from [host-matrix.md](host-matrix.md); without `--host` the
+report shape and text output are unchanged. Schema versions, migration rules and the `state` commands are in
 [state.md](state.md).
 
 `npx agent-env-mcp-server upgrade` uses this `doctor` as its safety gate: after

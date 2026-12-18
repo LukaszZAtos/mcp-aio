@@ -103,6 +103,32 @@ tests, `check:facts` and `verify:docs` all exit 0. Proof in
 `console/docs/proof/r200-ci-codex-merge.md`. Version stays 0.1.72, 378 tools in
 52 groups, 88 suites, no thresholds or workflows changed.
 
+### Extension-aware doctor and setup with a versioned host support matrix (R197, F2)
+
+`agent-env-mcp-server/src/lib/host-matrix.ts` (mirrored in
+`console/agent-env-mcp-server/src/lib/host-matrix.ts`) is now the single
+source for host support, checked on 2026-12-18 against the MCP extension
+client matrix, PR #3642/#3655/#3656, Inspector 2.19.0/2.20.0, Kiro issue #12852
+and the mcpclients.dev probes. It lists all fourteen setup hosts with the
+minimal and verified version, Apps / OAuth Client Credentials / EMA / Skills /
+Tasks / Events support, the default protocol era, known bugs and sources;
+hosts not listed in the client matrix stay `unknown`. `doctor --host <id>` now
+prints `host support`, `host protocol` and `host advice` lines and adds a
+`hostMatrix` object to the JSON report with concrete recommendations:
+`AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1` for Kiro CLI 3.10.1+, reconnect
+after a catalog or bridge change for Kiro #12852, `--protocol-era auto` for
+Inspector and the warning that Inspector 2.19.0/2.20.0 has no Client
+Credentials grant. `setup` adds the same summary and advice to `notes`; neither
+command writes any host file without `--apply`. Without `--host` the doctor
+output and report shape are unchanged. New
+`console/docs/host-matrix.md` documents the table, known bugs and sources, and
+`console/docs/doctor.md` describes the new lines and field. The existing
+fourteen-host `doctor-config.test.mjs` and `verify-install.mjs` flows are kept,
+and `doctor-config.test.mjs` now checks Kiro, Inspector, Claude Code, Codex,
+Cursor and VS Code against the matrix and `doctor --host kiro --json`
+recommendations. No new MCP tools: version stays 0.1.72, 378 tools in 52
+groups, 88 suites. Proof in `console/docs/proof/r197-host-matrix-doctor.md`.
+
 ### Readable workflow blocks on every theme and provider models in Setup / Costs (R192)
 
 The Workflows flowchart (`?view=workflows`, `WorkflowRoutingFlowchartPanel.tsx`)
