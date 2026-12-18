@@ -830,11 +830,11 @@ export const lazyUk: LazyCopy = {
     head: {
       eyebrow: 'Хости · Docker',
       title: 'Підключення за хвилину',
-      sub: `Вісім хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструменти й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
+      sub: `Чотирнадцять хостів, одна віддалена кінцева точка й один заголовок bearer. Профіль шлюзу відкриває ${fmt(MEASURED.manifest.gateway.tools)} інструментів й коштує ${fmt(MEASURED.manifest.gateway.tokens)} токенів; Docker дає той самий сервер в одному контейнері лише для читання.`,
     },
     hosts: {
       title: 'Виберіть свій хост',
-      introPrefix: 'Вісім готових конфігурацій скопійовано з',
+      introPrefix: 'Чотирнадцять готових конфігурацій скопійовано з',
       introSuffix: '. Експортуйте AENV_TOKEN з областю mcp:call; змінна залишається в середовищі, ніколи у файлі.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Кінцева точка',
@@ -875,11 +875,35 @@ export const lazyUk: LazyCopy = {
           note: 'Використовує mcpServers у ~/.kiro/settings/mcp.json (користувач) або .kiro/settings/mcp.json (робочий простір; простір має пріоритет). Kiro сам керує OAuth у браузері; тримайте AENV_TOKEN у середовищі, підтвердьте його в Mcp Approved Env Vars у Kiro й ніколи не записуйте токен у файл.',
           options: { config: 'Конфігурація · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
+        'copilot-cli': {
+          note: 'Використовує mcpServers у ~/.copilot/mcp-config.json або .github/mcp.json. Запис потребує "tools": ["*"]; Copilot CLI сам керує OAuth. Тримайте AENV_TOKEN у середовищі для резервного заголовка.',
+          options: { config: 'Конфігурація · ~/.copilot/mcp-config.json' },
+        },
+        goose: {
+          note: 'Використовує extensions у ~/.config/goose/config.yaml. Команди goose mcp add немає; setup об’єднує цей блок YAML і зберігає інші розширення.',
+          options: { config: 'Конфігурація · ~/.config/goose/config.yaml' },
+        },
+        inspector: {
+          note: 'MCP Inspector не зберігає постійної реєстрації хоста; ця команда CLI перевіряє віддалену кінцеву точку. Inspector типово використовує еру протоколу legacy.',
+          options: { cli: 'CLI · MCP Inspector' },
+        },
+        'claude-desktop': {
+          note: 'Claude Desktop читає mcpServers з claude_desktop_config.json. Тримайте AENV_TOKEN у середовищі для резервного заголовка; OAuth потребує лише URL.',
+          options: { config: 'Конфігурація · claude_desktop_config.json' },
+        },
+        zed: {
+          note: 'Zed читає context_servers з settings.json. Тримайте AENV_TOKEN у середовищі для резервного заголовка; OAuth потребує лише URL.',
+          options: { config: 'Конфігурація · ~/.config/zed/settings.json' },
+        },
+        continue: {
+          note: 'Continue читає mcpServers з ~/.continue/config.json. Тримайте AENV_TOKEN у середовищі для резервного заголовка; OAuth потребує лише URL.',
+          options: { config: 'Конфігурація · ~/.continue/config.json' },
+        },
       },
     },
     gateway: {
       eyebrow: 'Профіль шлюзу',
-      title: `Три інструменти, ${fmt(MEASURED.manifest.gateway.tokens)} токенів`,
+      title: `${MEASURED.manifest.gateway.tools} інструментів, ${fmt(MEASURED.manifest.gateway.tokens)} токенів`,
       toolsLabel: 'інструменти',
       tokensLabel: 'токени',
       gatewayProfileLabel: 'профіль шлюзу',
@@ -1081,7 +1105,7 @@ export const lazyUk: LazyCopy = {
       humanBody: 'Підтверджуєте в браузері: увійдіть у консоль, перевірте назву клієнта й області, потім натисніть Approve на сторінці згоди. Токена для копіювання немає.',
       fallback: 'Лише якщо OAuth не можна використати: створіть токен aenv_ з областю mcp:call у консолі (Агенти / Токени або POST /api/tokens) і тримайте його в AENV_TOKEN (або ~/.hermes/.env для Hermes Agent); ніколи у файлі конфігурації.',
       commandsTitle: 'Команди для агента',
-      commandsNote: 'З репозиторію, зібраного через npm run build. setup підтримує claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose та inspector; Hermes Agent має власний CLI. Пакета ще немає в npm, тому використовуйте ці шляхи з репозиторію та Docker.',
+      commandsNote: 'З репозиторію, зібраного через npm run build. setup підтримує всі чотирнадцять хостів: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes і kiro. Пакета ще немає в npm, тому використовуйте ці шляхи з репозиторію та Docker.',
       copyAria: (file: string) => `Скопіювати команду zero-config (${file})`,
       blockAria: (file: string) => `Команда zero-config для ${file}`,
     },

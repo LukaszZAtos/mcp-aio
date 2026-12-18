@@ -534,7 +534,7 @@ export const de: Copy = {
       },
       {
         q: 'Welche Hosts funktionieren damit?',
-        a: 'Claude Code, Claude Desktop, Cursor und VS Code mit Copilot-Agent-Modus. --print-host-config all schreibt für jeden eine Registrierungs-JSON mit bereits aufgelösten absoluten Pfaden.',
+        a: 'Alle vierzehn Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro.',
       },
       {
         q: 'Wo liegen meine Daten?',

@@ -533,7 +533,7 @@ export const en = {
       },
       {
         q: 'Which hosts work with it?',
-        a: 'Claude Code, Claude Desktop, Cursor and VS Code with Copilot agent mode. --print-host-config all writes registration JSON for each of them, with absolute paths already resolved.',
+        a: 'All fourteen hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro.',
       },
       {
         q: 'Where does my data live?',

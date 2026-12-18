@@ -847,11 +847,11 @@ export const lazyEn = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Connect in a minute',
-      sub: 'Eight hosts, one remote endpoint and one bearer header. The gateway profile exposes 3 tools and costs 1,153 tokens; Docker gives the same server as one read-only container.',
+      sub: `Fourteen hosts, one remote endpoint and one bearer header. The gateway profile exposes ${MEASURED.manifest.gateway.tools} tools and costs ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker gives the same server as one read-only container.`,
     },
     hosts: {
       title: 'Pick your host',
-      introPrefix: 'Eight ready configs copied from',
+      introPrefix: 'Fourteen ready configs copied from',
       introSuffix: '. Export AENV_TOKEN with the mcp:call scope; the variable stays in the environment, never in the file.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Endpoint',
@@ -892,11 +892,35 @@ export const lazyEn = {
           note: 'Uses mcpServers in ~/.kiro/settings/mcp.json (user) or .kiro/settings/mcp.json (workspace; workspace wins). Kiro handles browser OAuth by itself; keep AENV_TOKEN in the environment, approve it in the Kiro Mcp Approved Env Vars setting, and never put the token in the file.',
           options: { config: 'Config · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
+        'copilot-cli': {
+          note: 'Key: mcpServers, with "tools": ["*"]. OAuth is built in; AENV_TOKEN is fallback.',
+          options: { config: 'Config · ~/.copilot/mcp-config.json' },
+        },
+        goose: {
+          note: 'Key: extensions. setup merges this block.',
+          options: { config: 'Config · ~/.config/goose/config.yaml' },
+        },
+        inspector: {
+          note: 'CLI probe only; legacy protocol era by default.',
+          options: { cli: 'CLI · MCP Inspector' },
+        },
+        'claude-desktop': {
+          note: 'Key: mcpServers. OAuth works with the URL alone.',
+          options: { config: 'Config · claude_desktop_config.json' },
+        },
+        zed: {
+          note: 'Key: context_servers. OAuth works with the URL alone.',
+          options: { config: 'Config · ~/.config/zed/settings.json' },
+        },
+        continue: {
+          note: 'Key: mcpServers. OAuth works with the URL alone.',
+          options: { config: 'Config · ~/.continue/config.json' },
+        },
       },
     },
     gateway: {
       eyebrow: 'Gateway profile',
-      title: `Three tools, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,
+      title: `${MEASURED.manifest.gateway.tools} tools, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,
       toolsLabel: 'tools',
       tokensLabel: 'tokens',
       gatewayProfileLabel: 'gateway profile',
@@ -1098,7 +1122,7 @@ export const lazyEn = {
       humanBody: 'Approve in the browser: sign in to the console, check the client name and scopes, then press Approve on the consent page. No token to copy.',
       fallback: 'Only if OAuth cannot be used: create an aenv_ token with the mcp:call scope in the console (Agents / Tokens, or POST /api/tokens) and keep it in AENV_TOKEN (or ~/.hermes/.env for Hermes Agent); never in a config file.',
       commandsTitle: 'Commands for the agent',
-      commandsNote: 'From a checkout built with npm run build. setup supports claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose and inspector; Hermes Agent uses its own CLI. The package is not on npm yet, so use these checkout and Docker paths.',
+      commandsNote: 'From a checkout built with npm run build. setup supports all fourteen hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes and kiro. The package is not on npm yet, so use these checkout and Docker paths.',
       copyAria: (file: string) => `Copy zero-config command (${file})`,
       blockAria: (file: string) => `Zero-config command for ${file}`,
     },

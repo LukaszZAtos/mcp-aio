@@ -538,7 +538,7 @@ export const fr: Copy = {
       },
       {
         q: 'Quels hôtes fonctionnent avec\u00A0?',
-        a: 'Claude Code, Claude Desktop, Cursor et VS Code avec le mode agent Copilot. --print-host-config all écrit le JSON d’enregistrement pour chacun, avec des chemins absolus déjà résolus.',
+        a: 'Les quatorze hôtes de console/docs/hosts fonctionnent, dont Claude Code, Cursor, VS Code et Kiro.',
       },
       {
         q: 'Où vivent mes données\u00A0?',

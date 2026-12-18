@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site connect copy: all fourteen hosts and measured gateway cost (R222)
+
+The site connect section showed only eight host cards, while `setup` and
+`console/docs/hosts/` already covered fourteen hosts. Added cards and config
+snippets for GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed and
+Continue in all six languages, updated the host answer in the FAQ (now all
+fourteen hosts, pointing to `console/docs/hosts/`) and root `README.md`, and
+regenerated `src/i18n/structured-data.generated.ts`. Replaced
+stale hardcoded copy: the English connect summary claimed eight hosts, three
+tools and 1,153 tokens, and the gateway title hardcoded three tools in five
+languages; both now use `MEASURED.manifest.gateway.tools` and
+`MEASURED.manifest.gateway.tokens`. `setup` command notes now list all fourteen
+hosts. `console/tests/site-start-data.test.ts` checks every host card and snippet
+against its docs file, the FAQ host list in six languages, the measured gateway
+title and the command notes.
+
 ### Test isolation: dirty-tree diff, temp-dir races, timing budget and leaked fixture (R222)
 
 `console/tests/mcp-apps.test.ts` now runs `mcp_apps_diff` against a small

@@ -827,11 +827,11 @@ export const lazyEs: LazyCopy = {
     head: {
       eyebrow: 'Hosts · Docker',
       title: 'Conéctese en un minuto',
-      sub: `Ocho hosts, un extremo remoto y una cabecera bearer. El perfil de gateway expone 3 herramientas y cuesta ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker ofrece el mismo servidor como un contenedor de solo lectura.`,
+      sub: `Catorce hosts, un extremo remoto y una cabecera bearer. El perfil de gateway expone ${MEASURED.manifest.gateway.tools} herramientas y cuesta ${fmt(MEASURED.manifest.gateway.tokens)} tokens; Docker ofrece el mismo servidor como un contenedor de solo lectura.`,
     },
     hosts: {
       title: 'Elija su host',
-      introPrefix: 'Ocho configuraciones listas copiadas de',
+      introPrefix: 'Catorce configuraciones listas copiadas de',
       introSuffix: '. Exporte AENV_TOKEN con el alcance mcp:call; la variable se queda en el entorno, nunca en el archivo.',
       readme: { label: 'console/docs/hosts/README.md', href: `${REPO}/blob/main/console/docs/hosts/README.md` },
       endpointLabel: 'Extremo',
@@ -872,11 +872,35 @@ export const lazyEs: LazyCopy = {
           note: 'Usa mcpServers en ~/.kiro/settings/mcp.json (usuario) o .kiro/settings/mcp.json (workspace; gana el workspace). Kiro gestiona solo OAuth en el navegador; manten AENV_TOKEN en el entorno, apruébalo en Mcp Approved Env Vars de Kiro y nunca pongas el token en el archivo.',
           options: { config: 'Configuración · ~/.kiro/settings/mcp.json', cli: 'CLI · kiro-cli mcp add' },
         },
+        'copilot-cli': {
+          note: 'Usa mcpServers en ~/.copilot/mcp-config.json o .github/mcp.json. La entrada necesita "tools": ["*"]; Copilot CLI gestiona OAuth por sí solo. Mantén AENV_TOKEN en el entorno para la cabecera de respaldo.',
+          options: { config: 'Configuración · ~/.copilot/mcp-config.json' },
+        },
+        goose: {
+          note: 'Usa extensions en ~/.config/goose/config.yaml. No hay comando goose mcp add; setup combina este bloque YAML y conserva otras extensiones.',
+          options: { config: 'Configuración · ~/.config/goose/config.yaml' },
+        },
+        inspector: {
+          note: 'MCP Inspector no guarda un registro persistente del host; este comando CLI comprueba el extremo remoto. Inspector usa la era de protocolo legacy por defecto.',
+          options: { cli: 'CLI · MCP Inspector' },
+        },
+        'claude-desktop': {
+          note: 'Claude Desktop lee mcpServers de claude_desktop_config.json. Mantén AENV_TOKEN en el entorno para la cabecera de respaldo; OAuth solo necesita la URL.',
+          options: { config: 'Configuración · claude_desktop_config.json' },
+        },
+        zed: {
+          note: 'Zed lee context_servers de settings.json. Mantén AENV_TOKEN en el entorno para la cabecera de respaldo; OAuth solo necesita la URL.',
+          options: { config: 'Configuración · ~/.config/zed/settings.json' },
+        },
+        continue: {
+          note: 'Continue lee mcpServers de ~/.continue/config.json. Mantén AENV_TOKEN en el entorno para la cabecera de respaldo; OAuth solo necesita la URL.',
+          options: { config: 'Configuración · ~/.continue/config.json' },
+        },
       },
     },
     gateway: {
       eyebrow: 'Perfil de gateway',
-      title: `Tres herramientas, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,
+      title: `${MEASURED.manifest.gateway.tools} herramientas, ${fmt(MEASURED.manifest.gateway.tokens)} tokens`,
       toolsLabel: 'herramientas',
       tokensLabel: 'tokens',
       gatewayProfileLabel: 'perfil de gateway',
@@ -1078,7 +1102,7 @@ export const lazyEs: LazyCopy = {
       humanBody: 'Aprueba en el navegador: inicia sesión en la consola, revisa el nombre del cliente y los alcances, y pulsa Approve en la página de consentimiento. No hay token que copiar.',
       fallback: 'Solo si OAuth no se puede usar: crea un token aenv_ con el alcance mcp:call en la consola (Agentes / Tokens o POST /api/tokens) y guárdalo en AENV_TOKEN (o ~/.hermes/.env para Hermes Agent); nunca en un archivo de configuración.',
       commandsTitle: 'Comandos para el agente',
-      commandsNote: 'Desde un checkout compilado con npm run build. setup admite claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose e inspector; Hermes Agent usa su propia CLI. El paquete aún no está en npm, así que usa estas rutas del checkout y de Docker.',
+      commandsNote: 'Desde un checkout compilado con npm run build. setup admite los catorce hosts: claude-code, codex, cursor, vscode, windsurf, gemini-cli, copilot-cli, goose, inspector, claude-desktop, zed, continue, hermes y kiro. El paquete aún no está en npm, así que usa estas rutas del checkout y de Docker.',
       copyAria: (file: string) => `Copiar comando de configuración cero (${file})`,
       blockAria: (file: string) => `Comando de configuración cero para ${file}`,
     },

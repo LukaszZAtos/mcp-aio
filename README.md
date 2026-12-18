@@ -44,7 +44,7 @@ Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 
 Point any MCP host at that URL and sign in. The server sends the first-connection instructions in `initialize`, and the `next_step` hints in errors tell the agent what to do when a token, profile or scope is missing. A token needs the `mcp:call` scope and can be created in the console or with `POST /api/tokens`. Never commit tokens; keep them in `AENV_TOKEN`.
 
-Ready-to-copy configurations for Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro are in [console/docs/hosts/README.md](console/docs/hosts/README.md).
+Ready-to-copy configurations for all fourteen hosts (Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent and Kiro) are in [console/docs/hosts/README.md](console/docs/hosts/README.md).
 
 ### 2. Or run the console locally
 

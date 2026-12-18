@@ -77,4 +77,125 @@ export const HOSTS_D: HostConfig[] = [
       },
     ],
   },
+  {
+    id: 'copilot-cli',
+    label: 'GitHub Copilot CLI',
+    doc: 'copilot-cli.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "type": "http",',
+          '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+          '      "tools": ["*"]',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'goose',
+    label: 'Goose',
+    doc: 'goose.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          'extensions:',
+          '  mcp-aio:',
+          '    type: streamable_http',
+          '    uri: "https://mcp.zielu.uk/mcp?profile=gateway"',
+          '    enabled: true',
+          '    timeout: 300',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'inspector',
+    label: 'MCP Inspector',
+    doc: 'inspector.md',
+    options: [
+      {
+        id: 'cli',
+        code: [
+          'npx @modelcontextprotocol/inspector --cli --transport http \\',
+          '  --server-url "https://mcp.zielu.uk/mcp?profile=gateway" --method tools/list',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'claude-desktop',
+    label: 'Claude Desktop',
+    doc: 'claude-desktop.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "type": "http",',
+          '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'zed',
+    label: 'Zed',
+    doc: 'zed.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "context_servers": {',
+          '    "mcp-aio": {',
+          '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
+  {
+    id: 'continue',
+    label: 'Continue',
+    doc: 'continue.md',
+    options: [
+      {
+        id: 'config',
+        code: [
+          '{',
+          '  "mcpServers": {',
+          '    "mcp-aio": {',
+          '      "type": "http",',
+          '      "url": "https://mcp.zielu.uk/mcp?profile=gateway",',
+          '      "headers": {',
+          '        "Authorization": "Bearer ${AENV_TOKEN}"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      },
+    ],
+  },
 ]

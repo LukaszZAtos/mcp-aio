@@ -55,7 +55,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Which hosts work with it?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor and VS Code with Copilot agent mode. --print-host-config all writes registration JSON for each of them, with absolute paths already resolved."
+              "text": "All fourteen hosts in console/docs/hosts work, including Claude Code, Cursor, VS Code and Kiro."
             }
           },
           {
@@ -199,7 +199,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Welche Hosts funktionieren damit?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor und VS Code mit Copilot-Agent-Modus. --print-host-config all schreibt für jeden eine Registrierungs-JSON mit bereits aufgelösten absoluten Pfaden."
+              "text": "Alle vierzehn Hosts aus console/docs/hosts funktionieren, darunter Claude Code, Cursor, VS Code und Kiro."
             }
           },
           {
@@ -343,7 +343,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "¿Qué hosts funcionan con él?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor y VS Code con el modo agente de Copilot. --print-host-config all escribe el JSON de registro para cada uno de ellos, con las rutas absolutas ya resueltas."
+              "text": "Funcionan los catorce hosts de console/docs/hosts, incluidos Claude Code, Cursor, VS Code y Kiro."
             }
           },
           {
@@ -487,7 +487,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Quels hôtes fonctionnent avec ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor et VS Code avec le mode agent Copilot. --print-host-config all écrit le JSON d’enregistrement pour chacun, avec des chemins absolus déjà résolus."
+              "text": "Les quatorze hôtes de console/docs/hosts fonctionnent, dont Claude Code, Cursor, VS Code et Kiro."
             }
           },
           {
@@ -631,7 +631,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "З якими хостами він працює?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor і VS Code у режимі агента Copilot. --print-host-config all записує JSON реєстрації для кожного з них, з уже розв’язаними абсолютними шляхами."
+              "text": "Працюють усі чотирнадцять хостів із console/docs/hosts, зокрема Claude Code, Cursor, VS Code і Kiro."
             }
           },
           {
@@ -775,7 +775,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Które hosty z nim działają?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Claude Code, Claude Desktop, Cursor oraz VS Code z trybem agenta Copilot. --print-host-config all zapisuje JSON rejestracji dla każdego z nich, z już rozwiązanymi ścieżkami bezwzględnymi."
+              "text": "Działają wszystkie czternaście hostów z console/docs/hosts, w tym Claude Code, Cursor, VS Code i Kiro."
             }
           },
           {

@@ -863,7 +863,55 @@ async function main(): Promise<void> {
   const nav = await readFile(join(root, 'src', 'sections', 'Nav.tsx'), 'utf8')
   assert.ok(nav.includes("'start'"), 'Nav tracks the start section')
 
+  // All fourteen documented hosts render on the Connect section: each card
+  // snippet comes from its console/docs/hosts file and has localized notes.
+  const hostLabels: Record<string, string> = {
+    'claude-code': 'Claude Code', cursor: 'Cursor', codex: 'Codex', windsurf: 'Windsurf', vscode: 'VS Code',
+    'gemini-cli': 'Gemini CLI', 'hermes-agent': 'Hermes Agent', kiro: 'Kiro', 'copilot-cli': 'GitHub Copilot CLI',
+    goose: 'Goose', inspector: 'MCP Inspector', 'claude-desktop': 'Claude Desktop', zed: 'Zed', continue: 'Continue',
+  }
+  assert.deepEqual(HOSTS.map((host) => host.id), [
+    'claude-code', 'cursor', 'codex', 'windsurf', 'vscode', 'gemini-cli', 'hermes-agent', 'kiro',
+    'copilot-cli', 'goose', 'inspector', 'claude-desktop', 'zed', 'continue',
+  ], 'Connect section has all fourteen documented hosts')
+  const hostDocs = new Map<string, string>()
+  for (const host of HOSTS) {
+    const doc = await readFile(join(root, 'console', 'docs', 'hosts', host.doc), 'utf8')
+    hostDocs.set(host.id, doc)
+    assert.equal(host.label, hostLabels[host.id], `${host.id} has the documented label`)
+  }
+
   for (const lang of LANGS) {
+    const baseText = await readFile(join(root, 'src', 'i18n', `${lang}.ts`), 'utf8')
+    const faqLine = baseText.split('\n').find((line) => line.includes('Claude Code') && line.includes('Kiro'))
+    assert.ok(faqLine, `${lang} FAQ answer names the host range`)
+    assert.ok(faqLine!.includes('console/docs/hosts'), `${lang} FAQ answer points at the host docs`)
+    assert.match(faqLine!, /(fourteen|czternaście|vierzehn|catorce|quatorze|чотирнадцять)/i, `${lang} FAQ answer gives the host count`)
+
+    const lazyCopy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
+    for (const host of HOSTS) {
+      const quotedStart = lazyCopy.indexOf(`'${host.id}': {`)
+      const bareStart = lazyCopy.indexOf(`        ${host.id}: {`)
+      const start = quotedStart >= 0 ? quotedStart : bareStart
+      assert.ok(start >= 0, `${lang} connect copy has the ${host.id} item`)
+      const end = lazyCopy.indexOf('\n        },', start)
+      const block = lazyCopy.slice(start, end + 10)
+      assert.ok(block.includes('note:') && block.includes('options:'), `${host.id} ${lang} item has note and options`)
+      for (const option of host.options) {
+        assert.ok(block.includes(`${option.id}:`), `${host.id} ${lang} item offers option ${option.id}`)
+        assert.ok(hostDocs.get(host.id)!.includes(option.code), `${host.id} ${option.id} snippet matches its docs file`)
+      }
+    }
+    assert.match(lazyCopy, /eyebrow:[^\n]*\n      title: [^\n]*MEASURED\.manifest\.gateway\.tools/, `${lang} gateway title uses measured tool count`)
+    assert.ok(!/\b(Eight hosts|Eight ready|Osiem hostów|Osiem gotowych|Acht Hosts|Acht fertige|Ocho hosts|Ocho configuraciones|Huit hôtes|Huit configurations|Вісім хостів|Вісім готових)\b/.test(lazyCopy), `${lang} copy has no stale eight-host count`)
+    const commandsNoteLine = lazyCopy.split('\n').find((line) => line.includes('commandsNote:'))
+    assert.ok(commandsNoteLine, `${lang} copy has commandsNote`)
+    for (const host of HOSTS) {
+      const cliHost = host.id === 'hermes-agent' ? 'hermes' : host.id
+      assert.ok(new RegExp(`\\b${cliHost}\\b`).test(commandsNoteLine!), `${lang} commandsNote lists ${cliHost}`)
+    }
+    assert.ok(!commandsNoteLine!.includes('Hermes Agent uses its own CLI'), `${lang} commandsNote does not claim Hermes uses another CLI`)
+
     const base = await readFile(join(root, 'src', 'i18n', `${lang}.ts`), 'utf8')
     assert.ok(base.includes("{ id: 'start', label:"), `${lang} nav has the start link`)
     const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${lang}.ts`), 'utf8')
