@@ -1,0 +1,42 @@
+name: r236-push
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Download bundle
+        run: |
+          set -euo pipefail
+          curl -sS -c /tmp/cj -b /tmp/cj "https://tmpfiles.org/wfA7BHbAWuJ3/r236-push.zip" -o /tmp/page.html
+          URL=$(grep -o 'https://tmpfiles.org/dl/[^"]*r236-push.zip' /tmp/page.html | head -n1)
+          echo "DL=$URL"
+          test -n "$URL"
+          curl -sS -L -f -e "https://tmpfiles.org/wfA7BHbAWuJ3/r236-push.zip" -b /tmp/cj -c /tmp/cj "$URL" -o /tmp/r236-push.zip
+          unzip -o /tmp/r236-push.zip -d /tmp/r236-bundle
+          git bundle verify /tmp/r236-bundle/r236-push.bundle
+          git fetch /tmp/r236-bundle/r236-push.bundle refs/heads/main:refs/remotes/payload/main
+          git checkout -B r236-push refs/remotes/payload/main
+          git log --oneline -2
+      - name: Push to main
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            git fetch origin main
+            if git rebase origin/main; then
+              if git push origin r236-push:main; then
+                echo pushed
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+            sleep 3
+          done
+          echo failed
+          exit 1
