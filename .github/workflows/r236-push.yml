@@ -26,6 +26,8 @@ jobs:
       - name: Push to main
         run: |
           set -euo pipefail
+          git config user.email "126456806+LukaszZAtos@users.noreply.github.com"
+          git config user.name "LukaszZAtos"
           for i in 1 2 3 4 5; do
             git fetch origin main
             if git rebase origin/main; then
