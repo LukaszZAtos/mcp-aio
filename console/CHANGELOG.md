@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Research and next-stage roadmap after round 22 (R207)
+
+New `console/docs/roadmap-2026-12-next.md` (R207) records the fresh research
+from 2026-12-18 (MCP 2026-07-28 and extensions, December host releases, MCP
+gateways, 2026 security data) and the product state after R202–R206, which
+closed all round 22 gaps L1–L7 (L4 in R205). It lists seven gaps and
+opportunities (P1–P3) with proof, cost, risk, acceptance criteria and decision
+dependencies: G1 host matrix has `unknown` for 8 of 14 hosts, G2 per-token
+budgets and persistent limits (F1 + F5, building on R199), G3 npm and MCP
+Registry distribution, G4 console agent panel, G5 Events for OOB approvals and
+task statuses (F3), G6 MCP Apps views and File Uploads/Downloads (F4), G7 signed
+release manifest and auto-update integrity. The plan covers rounds 23–27 in
+three milestones with one-chat briefs (Z1–Z7), a backlog (F4, Code Mode
+measurement, payments, dynamic prompts), a decision table (D1–D7) and a "what
+we do not do" section. Tasks without a decision (Z1, Z4, Z5, safe part of Z2)
+start first. Docs only: no code, tests, site,
+thresholds or publication changed; version stays 0.1.72, 378 tools in 52
+groups, 88 suites, 7 profiles.
+
 ### Global analytics routes require `admin` (R202, L1 round 22)
 
 `GET /api/pattern-analyzer`, `GET /api/roi/business-case`,

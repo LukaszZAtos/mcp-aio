@@ -1,7 +1,7 @@
 # Plan rozwoju MCP-AIO — etap po rundzie 22 (grudzień 2026)
 
 **Data:** 2026-12-18 (R207)
-**Punkt wyjścia:** `b78036a1` na `main` — R202–R206 domknęły w rundzie 22 luki L1–L3 i L5–L7; luka L4 (dzienniki append-only bez blokady, limitu i rotacji) nadal otwarta. Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit, 7 profili, 6 języków konsoli i strony, 8 motywów. `/api/health` na żywo zwraca 0.1.72, strona główna i konsola działają.
+**Punkt wyjścia:** `0ee55f4f` na `main` — R202–R206 domknęły w rundzie 22 wszystkie luki L1–L7 (L4 w R205, `console/docs/proof/r205-append-logs.md`). Wersja 0.1.72, 378 narzędzi w 52 grupach, 88 suit, 7 profili, 6 języków konsoli i strony, 8 motywów. `/api/health` na żywo zwraca 0.1.72, strona główna i konsola działają.
 **Zakres:** świeży research (MCP 2026-07-28, rozszerzenia, rejestr, release'y hostów, gatewaye, bezpieczeństwo 2026), stan produktu w repo i na żywo oraz duży plan na kolejny etap. To wyłącznie dokument: bez zmian kodu, testów, strony, progów i bez publikacji.
 
 ## Podsumowanie
@@ -18,14 +18,14 @@ Runda 22 zamknęła bezpieczeństwo tras (`admin` na agregatach i konfiguracji o
 | G6 | MCP Apps (więcej widoków) i File Uploads/Downloads (F4) | tańsze pliki i zgodność z hostami; Apps jako stały standard | S/M + L | niskie / wysokie | **P2** | 6 | tak (F4) |
 | G7 | Integralność wydań i auto-update (podpis, suma, tagi wydań) | zaufanie do samo-aktualizacji i łańcucha dostaw | M | średnie | **P3** | 7 | tak |
 
-Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przygotować **G3 → G5 → G6 → G7** po decyzjach. Domknięcie L4 z rundy 22 to zadanie Z1 w R23.
+Kolejność rekomendowana: **G1 → G2 → G4** (bez decyzji), równolegle przygotować **G3 → G5 → G6 → G7** po decyzjach.
 
 ## Co sprawdziłem (dostęp 2026-12-18)
 
 ### Repo i produkt
 
-- **Runda 22 domknięta poza L4.** R202 (`acfb0c3f`, L1), R203 (`55818d53`, L2), R204 (`e1986b78`, L3), R206 (`b78036a1`, L5–L7) są na `main`. Podsumowanie i statusy w `console/docs/research/round22-2026-12.md`; proofy `console/docs/proof/r202-aggregate-routes.md`, `console/docs/proof/r203-operator-config-routes.md`, `console/docs/proof/r204-bounded-reads.md`, `console/docs/proof/r206-l5-l6-l7.md`.
-- **L4 nadal otwarta.** Dzienniki append-only (`budgets`, `consents`, `routing`, `outcomes`, `grounded-reflections`) mają limity odczytu z R204, ale nadal zapisują bez blokady międzyprocesowej i bez limitu/rotacji (`console/agent-env-mcp-server/src/store/budgets.ts`, `console/agent-env-mcp-server/src/store/consents.ts`, `console/agent-env-mcp-server/src/store/routing.ts`, `console/agent-env-mcp-server/src/store/outcomes.ts`, `console/agent-env-mcp-server/src/store/grounded-reflections.ts`).
+- **Runda 22 domknięta.** R202 (`acfb0c3f`, L1), R203 (`55818d53`, L2), R204 (`e1986b78`, L3), R205 (`0ee55f4f`, L4), R206 (`b78036a1`, L5–L7) są na `main`. Podsumowanie i statusy w `console/docs/research/round22-2026-12.md`; proofy `console/docs/proof/r202-aggregate-routes.md`, `console/docs/proof/r203-operator-config-routes.md`, `console/docs/proof/r204-bounded-reads.md`, `console/docs/proof/r205-append-logs.md`, `console/docs/proof/r206-l5-l6-l7.md`.
+- **Dzienniki append-only (L4):** R205 dodał wspólny `appendJsonlLine` (`console/agent-env-mcp-server/src/lib/append-log.ts`) z blokadą `withLock` z `console/agent-env-mcp-server/src/lib/lock.ts`, limitem rozmiaru i rotacją najstarszych linii w `budgets`, `consents`, `routing`, `outcomes` i `grounded-reflections`.
 - **Koszty i limity:** R199 daje raport kosztu per token (`console/docs/proof/r199-cost-attribution.md`). Budżet tokenów działa per wywołanie i per sesja (`console/agent-env-mcp-server/src/lib/token-budget.ts`), a limit tempa to token bucket w pamięci procesu per token i per narzędzie (`console/agent-env-mcp-server/src/lib/tool-rate-limit.ts`). Brak trwałego budżetu per token (tokeny albo USD na okres), brak stanu w `_meta` dla tokenu i brak przetrwania restartu dla limitera.
 - **Gateway i Code Mode:** profil `gateway` ma pięć meta-narzędzi, w tym `code_mode_exec` (`console/agent-env-mcp-server/src/tools/gateway.ts`): piaskownica `node:vm`, zero-I/O, limit kodu 24 000 znaków, 8 s domyślnie (maks. 15 s) i 12 wywołań `mcp.call` (maks. 20). To fundament pod programmatic tool calling; brak pomiaru oszczędności Code Mode wobec `gateway` i `full`.
 - **Hosty:** `console/docs/host-matrix.md` z 2026-12-18 ma wiersze z `unknown` dla 8 z 14 hostów (Claude Desktop, Goose, Hermes, Windsurf, Gemini CLI, Copilot CLI, Zed, Continue). Kopie `console/agent-env-mcp-server/src/lib/host-matrix.ts` i `agent-env-mcp-server/src/lib/host-matrix.ts` są zgodne (test z R206).
@@ -154,38 +154,35 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 | Kamień milowy | Rundy | Cel | Zadań |
 | --- | --- | --- | --- |
-| **M1 — Zero-config i kontrola kosztu** | R23–R24 | każdy host skonfigurowany poprawnie, każdy token z widocznym kosztem i opcjonalnym limitem | Z1, Z2, Z3 |
-| **M2 — Agenci w konsoli i zdarzenia** | R25–R26 | jeden panel na agenta/host, zdarzenia zgód i zadań, widoki MCP Apps | Z4, Z5, Z6 |
-| **M3 — Wydanie i dystrybucja** | R27 | npm, rejestr MCP, podpisane wydania i auto-update | Z7, Z8 |
+| **M1 — Zero-config i kontrola kosztu** | R23–R24 | każdy host skonfigurowany poprawnie, każdy token z widocznym kosztem i opcjonalnym limitem | Z1, Z2 |
+| **M2 — Agenci w konsoli i zdarzenia** | R25–R26 | jeden panel na agenta/host, zdarzenia zgód i zadań, widoki MCP Apps | Z3, Z4, Z5 |
+| **M3 — Wydanie i dystrybucja** | R27 | npm, rejestr MCP, podpisane wydania i auto-update | Z6, Z7 |
 
 | # | Runda | Zadanie | Luka | Koszt | Zależy od decyzji |
 | --- | --- | --- | --- | --- | --- |
-| Z1 | R23 | Domknięcie L4: blokada, limit i rotacja dzienników append-only | L4 | S/M | nie |
-| Z2 | R23 | Macierz hostów bez `unknown` + `doctor`/`setup` + test zgodności | G1 | M | nie |
-| Z3 | R24 | Budżety i trwałe limity per token (F1 + F5), wariant `admin` | G2 | M/L | D1 (część) |
-| Z4 | R25 | Zdarzenia Events: zgody OOB i statusy zadań (F3) | G5 | M | D1 |
-| Z5 | R26 | Agent panel w konsoli (token/host: koszt, budżet, zgody, zadania, błędy) | G4 | M | nie |
-| Z6 | R26 | MCP Apps: widoki kosztu per token i zgód + aktualizacja strony i dokumentacji | G6 | S/M | nie |
-| Z7 | R27 | Dystrybucja: wersje, npm, wpis w rejestrze MCP, AI Catalog | G3 | S/M | D4 |
-| Z8 | R27 | Integralność wydań: podpisany manifest, auto-update i `upgrade` | G7 | M | D3 |
+| Z1 | R23 | Macierz hostów bez `unknown` + `doctor`/`setup` + test zgodności | G1 | M | nie |
+| Z2 | R24 | Budżety i trwałe limity per token (F1 + F5), wariant `admin` | G2 | M/L | D1 (część) |
+| Z3 | R25 | Zdarzenia Events: zgody OOB i statusy zadań (F3) | G5 | M | D1 |
+| Z4 | R26 | Agent panel w konsoli (token/host: koszt, budżet, zgody, zadania, błędy) | G4 | M | nie |
+| Z5 | R26 | MCP Apps: widoki kosztu per token i zgód + aktualizacja strony i dokumentacji | G6 | S/M | nie |
+| Z6 | R27 | Dystrybucja: wersje, npm, wpis w rejestrze MCP, AI Catalog | G3 | S/M | D4 |
+| Z7 | R27 | Integralność wydań: podpisany manifest, auto-update i `upgrade` | G7 | M | D3 |
 
 ### Briefy do wysłania (jeden czat = jedno zadanie)
 
-**Z1 (R23) — Domknięcie L4.** „Domknij L4 z rundy 22: dzienniki append-only (`budgets`, `consents`, `routing`, `outcomes`, `grounded-reflections`) mają zapis przez `withLock` z `console/agent-env-mcp-server/src/lib/lock.ts` i wspólny limit z rotacją najstarszych linii (env, hojny, konfigurowalny), a odczyt używa już `readTextFileCapped`. Zachowaj format linii i historię zgód; dodaj test równoległych zapisów i test przycinania. Zaktualizuj `console/docs/state.md`, wpis w `console/CHANGELOG.md` pod 0.1.72 i proof w `console/docs/proof/`. Bez nowych narzędzi (378 narzędzi w 52 grupach, 88 suit, 7 profili). Bramki: `npm run check:facts` w root i `npm run verify:docs` w `agent-env-mcp-server/`; commit i push `main`."
+**Z1 (R23) — Hosty bez `unknown` (G1).** „Uzupełnij macierz hostów dla 8 hostów z `unknown` (Claude Desktop, Goose, Hermes, Windsurf, Gemini CLI, Copilot CLI, Zed, Continue) na podstawie release'ów z grudnia 2026, macierzy klientów MCP i dokumentacji hostów. Wersja minimalna i sprawdzona, wsparcie Apps/CC/EMA/Skills/Tasks/Events (albo jawne `no`), domyślna era protokołu, znane błędy; brak źródła = `unknown` z powodem, nie zgaduj. Zaktualizuj obie kopie `host-matrix.ts`, `console/docs/host-matrix.md` i `console/docs/hosts/*.md`; sprawdź `doctor --host` i `setup --host`; dodaj/rozszerz test zgodności. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
 
-**Z2 (R23) — Hosty bez `unknown` (G1).** „Uzupełnij macierz hostów dla 8 hostów z `unknown` (Claude Desktop, Goose, Hermes, Windsurf, Gemini CLI, Copilot CLI, Zed, Continue) na podstawie release'ów z grudnia 2026, macierzy klientów MCP i dokumentacji hostów. Wersja minimalna i sprawdzona, wsparcie Apps/CC/EMA/Skills/Tasks/Events (albo jawne `no`), domyślna era protokołu, znane błędy; brak źródła = `unknown` z powodem, nie zgaduj. Zaktualizuj obie kopie `host-matrix.ts`, `console/docs/host-matrix.md` i `console/docs/hosts/*.md`; sprawdź `doctor --host` i `setup --host`; dodaj/rozszerz test zgodności. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
+**Z2 (R24) — Budżety per token (G2, F1 + F5).** „Dodaj opcjonalny budżet per token (tokeny i USD na dzień/tydzień/miesiąc, próg ostrzeżenia) w `tokens.json` lub osobnym pliku, egzekwowany w `/mcp` i bramce przed wywołaniem: `TOKEN_BUDGET_EXCEEDED`, `Retry-After`, stan budżetu w `_meta`, operator (sesja) bez limitu, domyślnie tylko raport. Trwały licznik okresu pod blokadą (licznik przeżywa restart); limiter tempa z `tool-rate-limit.ts` spójny z budżetem. Panel kosztów `console/src/views/CostsView.tsx` pokazuje budżet, zużycie i pozostałą kwotę per token (admin); token widzi tylko swoje. Test dwóch tokenów i restartu; dokumentacja w `console/docs/operator-runbook.md`; proof i `console/CHANGELOG.md`. Zanim ruszysz widok tokenu: sprawdź decyzję D1; wariant bezpieczny (tylko `admin`) rób od razu. Bez nowych narzędzi; bramki jak w Z1; commit i push `main`."
 
-**Z3 (R24) — Budżety per token (G2, F1 + F5).** „Dodaj opcjonalny budżet per token (tokeny i USD na dzień/tydzień/miesiąc, próg ostrzeżenia) w `tokens.json` lub osobnym pliku, egzekwowany w `/mcp` i bramce przed wywołaniem: `TOKEN_BUDGET_EXCEEDED`, `Retry-After`, stan budżetu w `_meta`, operator (sesja) bez limitu, domyślnie tylko raport. Trwały licznik okresu pod blokadą (licznik przeżywa restart); limiter tempa z `tool-rate-limit.ts` spójny z budżetem. Panel kosztów `console/src/views/CostsView.tsx` pokazuje budżet, zużycie i pozostałą kwotę per token (admin); token widzi tylko swoje. Test dwóch tokenów i restartu; dokumentacja w `console/docs/operator-runbook.md`; proof i `console/CHANGELOG.md`. Zanim ruszysz widok tokenu: sprawdź decyzję D1; wariant bezpieczny (tylko `admin`) rób od razu. Bez nowych narzędzi; bramki jak w Z1; commit i push `main`."
+**Z3 (R25) — Zdarzenia zgód i zadań (G5, F3).** „Dodaj do Events źródła `approval.requested`, `approval.decided`, `approval.expired`, `approval.consumed` oraz `task.working`, `task.input_required` (albo `task.status_changed` ze statusem) obok `task.finished`. Izolacja właściciel/operator jak w Events; dane tylko triage (id, typ, narzędzie, status, czas), bez treści argumentów i pytań; respektuj TTL, cap, limity strumieni, rate limit i SSRF webhooków (webhooki nadal domyślnie off). Zaktualizuj `console/docs/events.md`, testy w `console/tests/events-extension.test.ts`, proof i `console/CHANGELOG.md`. Wymaga decyzji D1; bez niej nie ruszaj widoczności między tokenami. Bez nowych narzędzi; bramki jak w Z1; commit i push `main`."
 
-**Z4 (R25) — Zdarzenia zgód i zadań (G5, F3).** „Dodaj do Events źródła `approval.requested`, `approval.decided`, `approval.expired`, `approval.consumed` oraz `task.working`, `task.input_required` (albo `task.status_changed` ze statusem) obok `task.finished`. Izolacja właściciel/operator jak w Events; dane tylko triage (id, typ, narzędzie, status, czas), bez treści argumentów i pytań; respektuj TTL, cap, limity strumieni, rate limit i SSRF webhooków (webhooki nadal domyślnie off). Zaktualizuj `console/docs/events.md`, testy w `console/tests/events-extension.test.ts`, proof i `console/CHANGELOG.md`. Wymaga decyzji D1; bez niej nie ruszaj widoczności między tokenami. Bez nowych narzędzi; bramki jak w Z1; commit i push `main`."
+**Z4 (R26) — Agent panel (G4).** „Dodaj widok `AgentPanelView` (albo rozszerz `OverviewView`) w `console/src/views/`: wybór tokenu/hosta, tożsamość (nazwa, rola, zakresy, profil, ostatnia aktywność), zużycie i budżet (R199, po Z2), oczekujące zgody OOB z akcją, aktywne zadania i strumienie Events, ostatnie błędy z kodem, przycisk kopiowania konfiguracji hosta z `console/docs/hosts/` i tworzenia/odwołania tokenu. Tylko `admin`; dane z istniejących tras; teksty przez i18n w 6 językach; 8 motywów; dostępność klawiaturowa; 0 naruszeń axe i 0 overflow na 1024/1440/390 px. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bez nowych narzędzi MCP; bramki jak w Z1 plus `npm run i18n:gate` w `console/`; commit i push `main`."
 
-**Z5 (R26) — Agent panel (G4).** „Dodaj widok `AgentPanelView` (albo rozszerz `OverviewView`) w `console/src/views/`: wybór tokenu/hosta, tożsamość (nazwa, rola, zakresy, profil, ostatnia aktywność), zużycie i budżet (R199, po Z3), oczekujące zgody OOB z akcją, aktywne zadania i strumienie Events, ostatnie błędy z kodem, przycisk kopiowania konfiguracji hosta z `console/docs/hosts/` i tworzenia/odwołania tokenu. Tylko `admin`; dane z istniejących tras; teksty przez i18n w 6 językach; 8 motywów; dostępność klawiaturowa; 0 naruszeń axe i 0 overflow na 1024/1440/390 px. Proof w `console/docs/proof/`, wpis w `console/CHANGELOG.md`. Bez nowych narzędzi MCP; bramki jak w Z1 plus `npm run i18n:gate` w `console/`; commit i push `main`."
+**Z5 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 378 narzędzi w 52 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
 
-**Z6 (R26) — MCP Apps i strona (G6 początek).** „Dodaj widoki MCP Apps (`io.modelcontextprotocol/ui`) dla kosztu per token i oczekujących zgód, podpięte pod istniejące narzędzia read-only, z tym samym fallbackiem text + `structuredContent`, CSP bez CDN, `prefers-reduced-motion` i przełącznikiem `AGENT_ENV_MCP_APPS=off`. Zaktualizuj `console/docs/mcp-apps.md`, stronę (`src/` i `src/i18n/` w 6 językach) oraz `README.md` o nowe widoki i liczbę narzędzi (bez zmian: 378 narzędzi w 52 grupach). Testy w `console/tests/mcp-apps.test.ts`; proof i `console/CHANGELOG.md`. Bramki jak w Z1; commit i push `main`."
+**Z6 (R27) — Dystrybucja (G3).** „Wyrównaj wersje pakietów, przygotuj i wykonaj publikację npm (po decyzji D4), opublikuj wpis `agent-env-mcp-server/server.json` w rejestrze MCP i sprawdź kartę w AI Catalog (`https://mcp.zielu.uk/server-card`, `https://mcp.zielu.uk/.well-known/ai-catalog.json`), dodaj instalację `npx` do `README.md` i `agent-env-mcp-server/README.md`, sprawdź `verify:registry` i CI. Bez tagów i `npm publish` bez decyzji; bez `force push`. Dowód w `console/docs/proof/`, wpis w `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
 
-**Z7 (R27) — Dystrybucja (G3).** „Wyrównaj wersje pakietów, przygotuj i wykonaj publikację npm (po decyzji D4), opublikuj wpis `agent-env-mcp-server/server.json` w rejestrze MCP i sprawdź kartę w AI Catalog (`https://mcp.zielu.uk/server-card`, `https://mcp.zielu.uk/.well-known/ai-catalog.json`), dodaj instalację `npx` do `README.md` i `agent-env-mcp-server/README.md`, sprawdź `verify:registry` i CI. Bez tagów i `npm publish` bez decyzji; bez `force push`. Dowód w `console/docs/proof/`, wpis w `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
-
-**Z8 (R27) — Integralność wydań (G7).** „Po decyzji D3 dodaj podpisany manifest wydania (SHA-256 plików, wersja, data, podpis Ed25519; klucz tylko w sekretach CI) i weryfikację w auto-update (`console/docs/auto-update.md`) oraz `upgrade` (`console/docs/upgrade.md`) przed budową i przełączeniem `current`. Test na podpisanym i zmanipulowanym manifeście; wyłączenie weryfikacji tylko jawnym env w testach. Bez decyzji można przygotować sam projekt dokumentu i test na atrapie. Proof i `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
+**Z7 (R27) — Integralność wydań (G7).** „Po decyzji D3 dodaj podpisany manifest wydania (SHA-256 plików, wersja, data, podpis Ed25519; klucz tylko w sekretach CI) i weryfikację w auto-update (`console/docs/auto-update.md`) oraz `upgrade` (`console/docs/upgrade.md`) przed budową i przełączeniem `current`. Test na podpisanym i zmanipulowanym manifeście; wyłączenie weryfikacji tylko jawnym env w testach. Bez decyzji można przygotować sam projekt dokumentu i test na atrapie. Proof i `console/CHANGELOG.md`; bramki jak w Z1; commit i push `main`."
 
 ### Poza rundami 23–27 (backlog, bez zobowiązania)
 
@@ -199,15 +196,15 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 
 | # | Decyzja | Opcje | Rekomendacja | Blokuje |
 | --- | --- | --- | --- | --- |
-| D1 | Model uprawnień `traces:read`: operator vs token | A: token widzi tylko własne dane, panel = `admin`; B: token z `traces:read` widzi agregaty, jak dziś (R202/R203 zamykają operatora) | A | widoczność budżetu w Z3 i zdarzeń zgód/zadań w Z4 |
+| D1 | Model uprawnień `traces:read`: operator vs token | A: token widzi tylko własne dane, panel = `admin`; B: token z `traces:read` widzi agregaty, jak dziś (R202/R203 zamykają operatora) | A | widoczność budżetu w Z2 i zdarzeń zgód/zadań w Z3 |
 | D2 | Node w bramce pamięci/startu | A: gate na 24.22.1; B: Node 22 + rekalibracja; C: najpierw instrument (więcej próbek, min/median/max, RSS po GC) | C | stabilność CI, nie blokuje rund 23–26 |
-| D3 | Auto-update i podpis manifestu | A: podpisany manifest obowiązkowy; B: podpis opcjonalny env; C: zostań przy HTTPS i health check | A (klucz w sekretach CI) | Z8 |
-| D4 | Publikacja npm i rejestru MCP | A: publikuj pakiet i wpis rejestru teraz; B: tylko npm, rejestr później; C: nie publikuj | A | Z7 |
+| D3 | Auto-update i podpis manifestu | A: podpisany manifest obowiązkowy; B: podpis opcjonalny env; C: zostań przy HTTPS i health check | A (klucz w sekretach CI) | Z7 |
+| D4 | Publikacja npm i rejestru MCP | A: publikuj pakiet i wpis rejestru teraz; B: tylko npm, rejestr później; C: nie publikuj | A | Z6 |
 | D5 | Płatności i rozliczenia | A: zostań przy preflight + `payment_required`; B: dodać rozliczenie (wybór dostawcy, x402/MPP, portfel) | A do czasu zapytań użytkowników | backlog płatności |
 | D6 | File Uploads/Downloads (F4) | A: czekaj na beta i wsparcie hostów; B: implementuj teraz za flagą | A | backlog F4 |
 | D7 | Sampling i prompty dynamiczne | A: bez zmian (sampling off, prompty statyczne); B: włącz sampling i `completion/complete` | A | nic w tym etapie |
 
-**Co można zrobić bez decyzji:** Z1 (L4), Z2 (hosty), Z5 (agent panel), Z6 (MCP Apps i strona), bezpieczny wariant Z3 (budżet widoczny tylko dla `admin`), dokument i test atrapy Z8, pomiar Code Mode. To pozwala zamknąć M1 (poza pełnym D1) i M2 bez czekania.
+**Co można zrobić bez decyzji:** Z1 (hosty), Z4 (agent panel), Z5 (MCP Apps i strona), bezpieczny wariant Z2 (budżet widoczny tylko dla `admin`), dokument i test atrapy Z7, pomiar Code Mode. To pozwala zamknąć M1 (poza pełnym D1) i M2 bez czekania.
 
 ## Czego nie robimy
 
