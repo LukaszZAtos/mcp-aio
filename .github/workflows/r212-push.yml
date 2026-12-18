@@ -17,9 +17,11 @@ jobs:
           page=$(curl -fsSL "https://tmpfiles.org/wTAMBIWfCXRw/r212-push.zip")
           dl=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^" ]*r212-push\.zip' | head -n1)
           test -n "$dl"
-          curl -fsSL -o /tmp/r212.bundle "$dl"
-          git bundle verify /tmp/r212.bundle
-          git fetch /tmp/r212.bundle refs/heads/main:refs/remotes/payload/main
+          curl -fsSL -o /tmp/r212-push.zip "$dl"
+          rm -rf /tmp/r212-payload
+          unzip -q /tmp/r212-push.zip -d /tmp/r212-payload
+          git bundle verify /tmp/r212-payload/r212-push.bundle
+          git fetch /tmp/r212-payload/r212-push.bundle refs/heads/main:refs/remotes/payload/main
       - name: Rebase and push
         run: |
           set -euo pipefail
