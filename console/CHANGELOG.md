@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: live production verification in six languages (R236)
+
+Checked the public site `https://mcp-aio.freebuff.site` against `main` after R227 (twenty hosts), R226 (381 tools in 52 groups), R231/R233 (quality section with `pending key`) and the existing MCP Apps section. The live site was still the R214 build with the old tool count; no source or translation fix was needed. Built the root site (`npm run build`, exit 0, within budget, entry assets/index-BA1eZ9lV.js), checked the local build in all six languages, then deployed the same build with the Freebuff Sites deploy action: site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, manifest `deploy.json`, deploy operation `9919e3f6-9bdc-46b5-b089-0cf99e40944b` (request `r236-deploy-20261218-04`, state `succeeded`), `published: true`, `deployed_at` `2026-12-18T23:47:53.922Z`. The first attempt refused because R214 deployed the site from another chat; the retry used the recorded `replaceChat` for that chat, as explicitly requested for this live deployment. Live HTTP 200 for `/` and `?lang=<en|pl|de|es|fr|uk>`, `/api/health` 200; browser checks in six languages show 381 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 20 host tabs including OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman, Microsoft 365 Copilot and Devin Desktop, `#quality` with 17 tasks, short hash `77befb3a52bc0af5`, status `pending key` and a separate fixture; no outdated tool count, no fourteen-host wording, and no Polish-only letters outside PL. R232 (`b7e1d2ea`) is not on `main`; the existing MCP Apps section is live. Version stays 0.1.72; no counts, thresholds, ranking, tools or translations changed; no publish, tag or force push. Proof: `console/docs/proof/r236-site-live-verify.md`.
+
 ### Site: real-model task-success measurement and frozen-set rule (R233 / R33)
 
 The root website's quality section (`#quality`, `#accuracy` anchor) now shows
