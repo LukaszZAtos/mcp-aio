@@ -1,246 +1,282 @@
-# Podpisany manifest wydania (`release-manifest.json`) — projekt R211
+# Signed release manifest (`release-manifest.json`) and release trust
 
-Projekt formatu i weryfikacji podpisanego manifestu wydania dla `mcp-aio`
-(pozycja G7 z `console/docs/roadmap-2026-12-next.md`, część bez decyzji D3).
-**Ten dokument niczego jeszcze nie wymusza**: auto-update i `upgrade` działają
-jak dotąd, a włączenie weryfikacji jest osobnym krokiem po decyzji D3.
-Test na atrapie: `console/tests/release-manifest.test.ts`.
+Design of the signed release manifest for `mcp-aio` (G7 in
+`console/docs/roadmap-2026-12-next.md`, the part that does not need decision
+D3), plus the release SBOM and digest-pin additions from R228 (T12 and T14).
+**This document does not enforce anything in auto-update or `upgrade` yet**:
+both still work as before, and enforcement is a separate step after D3.
+Fixture test: `console/tests/release-manifest.test.ts`.
 
-## Cel
+## Goal
 
-Dziś auto-update pobiera tarball gałęzi `main` i ufa temu, co zwróci GitHub,
-a `upgrade` porównuje wersję z rejestrem npm. Podpisany manifest daje
-weryfikowalny łańcuch dostaw:
+Today auto-update downloads the tarball of `main` and trusts what GitHub
+returns, and `upgrade` compares the version with the npm registry. A signed
+manifest gives a verifiable supply chain:
 
-- lista plików wydania z SHA-256 i rozmiarem,
-- wersja, data, commit i tag,
-- podpis Ed25519 nad kanoniczną postacią manifestu,
-- identyfikator klucza, którym podpisano, i zestaw zaufanych kluczy publicznych.
+- a list of release files with SHA-256 and size,
+- version, date, commit and tag,
+- an Ed25519 signature over the canonical manifest bytes,
+- the key id that signed it and a registry of trusted public keys.
 
-Klucz prywatny nigdy nie trafia do repozytorium ani do obrazu. Leży wyłącznie
-w sekretach CI (na przykład `RELEASE_SIGNING_KEY_PEM` w GitHub Actions), a
-workflow publikuje manifest i podpis razem z wydaniem.
+The private key never goes into the repository or an image. It lives only in
+CI secrets (for example `RELEASE_SIGNING_KEY_PEM` in GitHub Actions), and the
+workflow publishes the manifest and signature with the release.
 
-## Pliki wydania
+## Release files
 
-Wydanie (tag `v<wersja>`, na przykład `v0.1.72`) publikuje trzy artefakty:
+A release (tag `v<version>`, for example `v0.1.72`) publishes three artifacts:
 
-| Plik | Postać | Znaczenie |
+| File | Form | Meaning |
 | --- | --- | --- |
-| `release-manifest.json` | kanoniczny JSON (bez BOM i bez końcowego `\n`) | lista plików, wersja, data, algorytm, `keyId` |
-| `release-manifest.json.sig` | base64url, 64 bajty | podpis Ed25519 nad bajtami `release-manifest.json` |
-| `release-public-keys.json` | kanoniczny JSON | rejestr zaufanych kluczy publicznych (aktywny i przejściowe) |
+| `release-manifest.json` | canonical JSON (no BOM, no trailing `\n`) | file list, version, date, algorithm, `keyId`, surface digests |
+| `release-manifest.json.sig` | base64url, 64 bytes | Ed25519 signature over the bytes of `release-manifest.json` |
+| `release-public-keys.json` | canonical JSON | registry of trusted public keys (active and transitional) |
 
-Podpis jest **odłączony** od manifestu. Dzięki temu manifest nie zawiera pola
-podpisanego przez samego siebie, a każdy bajt manifestu jest tym, co zostało
-podpisane — tak jak w istniejącym audycie (`console/agent-env-mcp-server/src/store/audit-bundle.ts`)
-i w snapshotach (`console/agent-env-mcp-server/src/store/snapshots.ts`).
+The signature is **detached** from the manifest. The manifest does not contain
+a field signed by itself, and every byte of the manifest is what was signed, as
+in the existing audit bundle
+(`console/agent-env-mcp-server/src/store/audit-bundle.ts`) and snapshots
+(`console/agent-env-mcp-server/src/store/snapshots.ts`).
 
-## Format `release-manifest.json`
+## Format of `release-manifest.json`
 
-| Pole | Typ | Wymagane | Opis |
+| Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `schemaVersion` | liczba całkowita | tak | `1` dla tej wersji formatu. Inna wartość jest odrzucana. |
-| `product` | string | tak | Zawsze `mcp-aio`. |
-| `version` | string | tak | Wersja wydania (semver, zgodna z `package.json` i `console/package.json`), np. `0.1.72`. |
-| `tag` | string | tak | `v` + wersja, np. `v0.1.72`. |
-| `commit` | string | tak | Pełny 40-znakowy SHA-1 commita, z którego zbudowano wydanie. |
-| `createdAt` | string | tak | Data utworzenia manifestu, UTC, RFC 3339 (`2026-12-18T12:00:00Z`). |
-| `algorithm` | string | tak | Zawsze `Ed25519`. |
-| `hashAlgorithm` | string | tak | Zawsze `SHA-256`. |
-| `keyId` | string | tak | Identyfikator klucza podpisującego: `ed25519:` + pierwsze 24 znaki hex SHA-256 klucza publicznego w DER SPKI (ten sam odcisk co `publicKeyFingerprint` w snapshotach). |
-| `files` | tablica obiektów | tak | Lista plików wydania, posortowana rosnąco po `path` (kod punktu Unicode). Pusta lista jest błędem. |
-| `files[].path` | string | tak | Ścieżka względna w archiwum, separator `/`, bez wiodącego `/` i bez `..`; unikalna. |
-| `files[].sha256` | string | tak | 64 małe znaki hex SHA-256 z zawartości pliku. |
-| `files[].size` | liczba całkowita | tak | Rozmiar pliku w bajtach (>= 0). |
-| `treeDigest` | string | tak | SHA-256 z `canonicalJson(files)` — skrót całej listy plików. |
+| `schemaVersion` | integer | yes | `1` for this format version. Any other value is rejected. |
+| `product` | string | yes | Always `mcp-aio`. |
+| `version` | string | yes | Release version (semver, matches `package.json` and `console/package.json`), for example `0.1.72`. |
+| `tag` | string | yes | `v` + version, for example `v0.1.72`. |
+| `commit` | string | yes | Full 40-character SHA-1 of the commit the release was built from. |
+| `createdAt` | string | yes | Creation time, UTC, RFC 3339 (`2026-12-18T12:00:00Z`). |
+| `algorithm` | string | yes | Always `Ed25519`. |
+| `hashAlgorithm` | string | yes | Always `SHA-256`. |
+| `keyId` | string | yes | `ed25519:` plus the first 24 hex characters of SHA-256 over the public key's DER SPKI. |
+| `treeDigest` | string | yes | SHA-256 of `canonicalJson(files)`. |
+| `files` | array | yes | Sorted list of `{path, sha256, size}` entries; at least one entry; safe relative paths only. |
+| `surface` | object | optional | Published surface digests from `console/surface-pin.json` (R228/T14): `toolDescriptionsDigest`, `skillsDigest`, `toolCount`, `skillCount`. Missing or different values produce warnings, never a block. |
 
-Zakres listy: wszystkie pliki źródłowe wydania publikowane w tagu i w tarballu
-(na przykład `console/package.json`, `console/agent-env-mcp-server/src/config.ts`,
-`package.json`), **bez** `node_modules/`, `.git/`, katalogów budowy i bez samego
-manifestu oraz pliku podpisu. `package.json` w katalogu głównym i
-`console/package.json` muszą być na liście. W archiwum nie może być plików
-spoza listy (poza manifestem i podpisem) — dodatkowy plik to błąd, nie ostrzeżenie.
+### Canonical JSON
 
-## Kanoniczna serializacja
+Canonical bytes follow `canonicalJson` in
+`console/agent-env-mcp-server/src/lib/canonical.ts`: object keys sorted by
+UTF-16 code units, no spaces, `undefined` is omitted while `null` stays, arrays
+keep their order (so `files` is explicitly sorted), integers without
+exponents, strings with standard `JSON.stringify` escaping. Verification
+compares `canonicalJson(JSON.parse(raw))` with `raw` byte for byte. A
+pretty-printed document or a different key order is rejected with
+`MANIFEST_NOT_CANONICAL`, even when the signature matches those bytes. That
+closes parser differences such as duplicate keys and field order.
 
-Podpisywane są dokładne bajty pliku `release-manifest.json`. Plik musi być
-zapisany w postaci kanonicznej, takiej samej jak `canonicalJson` z
-`console/agent-env-mcp-server/src/lib/canonical.ts`:
+## Ed25519 signature
 
-- UTF-8 bez BOM, bez końcowego znaku nowej linii,
-- obiekt: klucze posortowane rosnąco według kodu punktu Unicode (bez locale),
-- bez zbędnych spacji i znaków nowej linii (`separator` `,` i `:`),
-- `undefined` jest pomijany; `null` zostaje,
-- tablice zachowują kolejność (dlatego `files` jest posortowane jawnie),
-- liczby całkowite bez wykładnika, stringi w standardowej ucieczce `JSON.stringify`.
+1. The signer takes the exact bytes of `release-manifest.json`.
+2. It signs them with `Ed25519` (`crypto.sign(null, bytes, privateKey)`) and
+   writes the base64url result (no `=`) to `release-manifest.json.sig`.
+3. The verifier checks canonical bytes first, then the signature with the
+   public key named by `keyId` (`crypto.verify(null, bytes, publicKey, sig)`).
 
-Weryfikacja porównuje `canonicalJson(JSON.parse(raw))` z `raw` bajt w bajt.
-Dokument sformatowany „ładnie” (z wcięciami) albo z inną kolejnością kluczy jest
-odrzucany kodem `MANIFEST_NOT_CANONICAL`, nawet gdy podpis pasuje do takich
-bajtów — to zamyka różnice między parserami (np. duplikaty kluczy, kolejność
-pól), tak jak robi to audyt dla swoich plików.
+`keyId` is bound to the key: `ed25519:` plus the first 24 hex characters of
+SHA-256 over the public key's DER SPKI. A key id that does not match the key or
+a key missing from the trusted registry is `MANIFEST_KEY_UNKNOWN`.
 
-## Podpis Ed25519
+## Public key and trust
 
-1. Podpisujący bierze dokładne bajty `release-manifest.json`.
-2. Liczy `Ed25519` (Node: `crypto.sign(null, bytes, privateKey)`) nad tymi
-   bajtami; wynik koduje jako base64url (bez `=`) w `release-manifest.json.sig`.
-3. Weryfikujący sprawdza: kanoniczność bajtów, potem podpis kluczem publicznym
-   wskazanym przez `keyId` (Node: `crypto.verify(null, bytes, publicKey, sig)`).
-
-`keyId` jest wiązany z kluczem: dopasowanie to `ed25519:` + pierwsze 24 znaki
-hex SHA-256 z DER SPKI klucza publicznego. Niezgodność `keyId` z kluczem albo
-brak klucza w zaufanym rejestrze to `MANIFEST_KEY_UNKNOWN`.
-
-## Klucz publiczny i zaufanie
-
-- **Kotwica zaufania:** `release-public-keys.json` jest dołączony do
-  zainstalowanego pakietu (`agent-env-mcp-server` i konsola) oraz publikowany w
-  katalogu głównym gałęzi `main`. Weryfikacja czyta kopię **zainstalowaną**
-  (w pakiecie/obrazie), a nie kopię z pobranego tarballa — inaczej kompromis
-  gałęzi podmieniłby razem kod i klucz.
-- Dodatkowo auto-update może porównać klucz z kopią pobraną po HTTPS z
-  `raw.githubusercontent.com` w celu wykrycia rozjazdu, ale rozstrzyga kopia z
-  pakietu; różnica kończy cykl wynikiem `verification_failed` z kodem
+- **Trust anchor:** `release-public-keys.json` is included in the installed
+  package (`agent-env-mcp-server` and the console) and in the repository root.
+  Verification reads the **installed** copy from the package or image, not the
+  copy from a downloaded tarball; otherwise a compromised branch could replace
+  the key together with the code.
+- Auto-update may also compare the key with a copy fetched over HTTPS from
+  `raw.githubusercontent.com` to detect drift, but the installed copy decides;
+  a mismatch ends the cycle as `verification_failed` with
   `MANIFEST_KEY_MISMATCH`.
-- Format rejestru:
+- Registry format:
 
 ```json
 {"keys":[{"keyId":"ed25519:0123456789abcdef01234567","publicKeyPem":"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA...\n-----END PUBLIC KEY-----\n","status":"active","notBefore":"2026-12-18T00:00:00Z","notAfter":null}],"schemaVersion":1}
 ```
 
-- `status` to `active` (nowy podpis), `previous` (jeszcze przyjmowany do
-  weryfikacji starszych wydań) albo `retired` (odrzucany). Do podpisu wydawca
-  używa zawsze jednego klucza `active`.
-- Klucz prywatny (PKCS8 PEM, Ed25519) istnieje tylko jako sekret CI. Lokalny
-  test generuje własną parę w pamięci i nigdy nie używa klucza produkcyjnego.
+- `status` is `active` (new signatures), `previous` (still accepted for older
+  releases) or `retired` (rejected). The publisher always signs with one
+  `active` key.
+- The private key (PKCS8 PEM, Ed25519) exists only as a CI secret. The local
+  test generates its own key pair in memory and never uses a production key.
 
-## Rotacja kluczy
+## Key rotation
 
-1. Wygeneruj nową parę Ed25519 offline; klucz prywatny wgraj jako nowy sekret
-   CI, klucz publiczny dopisz do `release-public-keys.json` jako `active`.
-2. Poprzedni `active` zmień na `previous` (zostaje `notAfter` na koniec okresu
-   przejściowego, np. 12 miesięcy). Wydanie z tym kluczem nadal się weryfikuje.
-3. Od tego wydania workflow podpisuje nowym kluczem (`keyId` w manifeście
-   wskazuje nowy klucz), a starych wydań nie podpisuje się ponownie.
-4. Nowy rejestr trafia do pakietu w najbliższym wydaniu. Instalacje ze starym
-   rejestrem odrzucą nowy manifest kodem `MANIFEST_KEY_UNKNOWN`, dopóki nie
-   dostaną rejestru z nowym kluczem — dlatego rotację ogłasza się w CHANGELOG
-   i wykonuje się ją z wyprzedzeniem co najmniej jednego wydania.
-5. Po zakończeniu okresu przejściowego klucz `previous` zmienia się na
-   `retired`, a klucz prywatny usuwa z sekretów CI. Klucz `retired` nie może
-   wrócić jako `active` (numer wersji manifestu i `keyId` są niezmienne).
+1. Generate a new Ed25519 pair offline; store the private key as a new CI
+   secret and add the public key to `release-public-keys.json` as `active`.
+2. Change the previous `active` key to `previous` (it stays valid with
+   `notAfter` at the end of the transition period, for example 12 months). A
+   release signed with that key still verifies.
+3. From that release on, the workflow signs with the new key (`keyId` in the
+   manifest names the new key); old releases are not re-signed.
+4. The new registry ships in the next release. Installations with the old
+   registry reject the new manifest with `MANIFEST_KEY_UNKNOWN` until they get
+   the registry with the new key, so announce the rotation in the CHANGELOG and
+   perform it at least one release in advance.
+5. After the transition period, change `previous` to `retired` and remove the
+   private key from CI secrets. A `retired` key cannot return as `active` (the
+   manifest version and `keyId` never change).
 
-## Przykładowy manifest
+## Example manifest
 
-Poniżej skrócony przykład (prawdziwy plik ma wszystkie pliki wydania i jest w
-jednej linii bez spacji):
+A shortened example (the real file lists every release file and is one line
+without spaces):
 
 ```json
-{"algorithm":"Ed25519","commit":"0123456789abcdef0123456789abcdef01234567","createdAt":"2026-12-18T12:00:00Z","files":[{"path":"console/package.json","sha256":"2f5a6f1c0e6b0d6a6f8f1c1e9a3b7d4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b","size":2148},{"path":"package.json","sha256":"9b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c","size":1320}],"hashAlgorithm":"SHA-256","keyId":"ed25519:0123456789abcdef01234567","product":"mcp-aio","schemaVersion":1,"tag":"v0.1.72","treeDigest":"7c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e","version":"0.1.72"}
+{"algorithm":"Ed25519","commit":"0123456789abcdef0123456789abcdef01234567","createdAt":"2026-12-18T12:00:00Z","files":[{"path":"console/package.json","sha256":"2f5a6f1c0e6b0d6a6f8f1c1e9a3b7d4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b","size":2148},{"path":"package.json","sha256":"9b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c","size":1320}],"hashAlgorithm":"SHA-256","keyId":"ed25519:0123456789abcdef01234567","product":"mcp-aio","schemaVersion":1,"surface":{"skillCount":6,"skillsDigest":"6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8","toolCount":378,"toolDescriptionsDigest":"f9ec436046e8f7315d56cf6e1d1085f8f0339d0d5e6ba1977ba80f176e32b7fe"},"tag":"v0.1.72","treeDigest":"7c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e","version":"0.1.72"}
 ```
 
-Plik podpisu `release-manifest.json.sig` zawiera na przykład
-`5Hq3...` (64 bajty base64url, bez znaku nowej linii).
+The signature file `release-manifest.json.sig` contains for example `5Hq3...`
+(64 bytes base64url, no newline).
 
-## Kody weryfikacji
+## Verification codes
 
-| Kod | Warunek |
+| Code | Condition |
 | --- | --- |
-| `OK` | manifest kanoniczny, podpis poprawny, klucz znany i zaufany, wersja zgodna, wszystkie pliki na miejscu z właściwym rozmiarem i SHA-256, brak plików spoza listy. |
-| `MANIFEST_PARSE` | brak pliku, nie-UTF-8, niepoprawny JSON lub zły kształt pól. |
-| `MANIFEST_NOT_CANONICAL` | bajty pliku różnią się od `canonicalJson` sparsowanego dokumentu. |
-| `MANIFEST_SIGNATURE_INVALID` | podpis Ed25519 nie weryfikuje się kluczem publicznym. |
-| `MANIFEST_KEY_UNKNOWN` | `keyId` spoza rejestru, klucz `retired`, niezgodność `keyId` z odciskiem klucza albo brak pliku podpisu. |
-| `MANIFEST_VERSION_MISMATCH` | `version`/`tag` różni się od oczekiwanej wersji wydania (albo `tag` nie równa się `v` + `version`). |
-| `MANIFEST_FILE_MISSING` | plik z listy nie istnieje w archiwum. |
-| `MANIFEST_FILE_SIZE_MISMATCH` | rozmiar pliku różni się od `size`. |
-| `MANIFEST_FILE_DIGEST_MISMATCH` | SHA-256 pliku różni się od `sha256`. |
-| `MANIFEST_FILE_UNLISTED` | w archiwum jest plik spoza listy (poza manifestem i podpisem) lub ścieżka jest niebezpieczna (`..`, absolutna). |
-| `MANIFEST_TREE_DIGEST_MISMATCH` | `treeDigest` różni się od SHA-256 z `canonicalJson(files)`. |
+| `OK` | Canonical manifest, valid signature, known trusted key, matching version, all files present with the right size and SHA-256, no unlisted files. |
+| `MANIFEST_PARSE` | File missing, not UTF-8, invalid JSON or wrong field shape. |
+| `MANIFEST_NOT_CANONICAL` | File bytes differ from `canonicalJson` of the parsed document. |
+| `MANIFEST_SIGNATURE_INVALID` | Ed25519 signature does not verify with the public key. |
+| `MANIFEST_KEY_UNKNOWN` | `keyId` is not in the registry, key is `retired`, key id does not match the key fingerprint, or signature file is missing. |
+| `MANIFEST_VERSION_MISMATCH` | `version`/`tag` differs from the expected release version (or `tag` is not `v` + `version`). |
+| `MANIFEST_FILE_MISSING` | A listed file is absent from the archive. |
+| `MANIFEST_FILE_SIZE_MISMATCH` | File size differs from `size`. |
+| `MANIFEST_FILE_DIGEST_MISMATCH` | File SHA-256 differs from `sha256`. |
+| `MANIFEST_FILE_UNLISTED` | The archive contains a file outside the list (except manifest and signature) or a dangerous path (`..`, absolute). |
+| `MANIFEST_TREE_DIGEST_MISMATCH` | `treeDigest` differs from SHA-256 of `canonicalJson(files)`. |
 
-Kolejność sprawdzeń jest stała: parsowanie i kształt → kanoniczność →
-`treeDigest` → `keyId`/podpis → wersja → pliki (najpierw brakujące, potem
-rozmiar i SHA-256, na końcu pliki spoza listy). Pierwszy błąd kończy
-weryfikację; komunikat podaje kod i krótki powód bez sekretów.
+Check order is fixed: parse and shape, canonical bytes, `treeDigest`,
+`keyId`/signature, version, files (missing first, then size and SHA-256,
+finally unlisted files). The first error ends verification; the message gives
+the code and a short reason without secrets.
 
-## Co robi test na atrapie
+## What the fixture test covers
 
-`console/tests/release-manifest.test.ts` to samodzielna atrapa weryfikatora
-(używa `canonicalJson` i `node:crypto`, bez nowych paczek). Test:
+`console/tests/release-manifest.test.ts` is a standalone verifier fixture
+(using `canonicalJson` and `node:crypto`, no new packages). It:
 
-1. generuje parę kluczy Ed25519 (`generateKeyPairSync('ed25519')`) i buduje
-   katalog wydania z dwoma plikami oraz manifestem i podpisem;
-2. sprawdza, że poprawny manifest przechodzi (`OK`) i że podpis jest zgodny z
+1. generates an Ed25519 key pair (`generateKeyPairSync('ed25519')`) and builds
+   a release directory with two files, the manifest and the signature;
+2. checks that the good manifest passes (`OK`) and that the signature matches
    `canonicalJson`;
-3. odrzuca: zmanipulowany plik (`MANIFEST_FILE_DIGEST_MISMATCH`), złą wersję
-   (`MANIFEST_VERSION_MISMATCH`), brakujący plik (`MANIFEST_FILE_MISSING`),
-   zły podpis (`MANIFEST_SIGNATURE_INVALID`), nieznany klucz
-   (`MANIFEST_KEY_UNKNOWN`), plik spoza listy (`MANIFEST_FILE_UNLISTED`) i
-   niekanoniczny zapis (`MANIFEST_NOT_CANONICAL`).
+3. rejects: a tampered file (`MANIFEST_FILE_DIGEST_MISMATCH`), wrong version
+   (`MANIFEST_VERSION_MISMATCH`), missing file (`MANIFEST_FILE_MISSING`), bad
+   signature (`MANIFEST_SIGNATURE_INVALID`), unknown key
+   (`MANIFEST_KEY_UNKNOWN`), an unlisted file (`MANIFEST_FILE_UNLISTED`) and a
+   non-canonical manifest (`MANIFEST_NOT_CANONICAL`).
+4. checks the R228/T12 CycloneDX SBOM generator and validator, the release
+   artifact presence check, and the workflow markers (see below).
 
-Test nie dotyka `console/src/server/auto-update.ts` ani
+The test does not touch `console/src/server/auto-update.ts` or
 `agent-env-mcp-server/src/upgrade.ts`.
 
-## Surface pin for the release manifest (R219)
+## CycloneDX SBOM and attestation (R228 / T12)
+
+`agent-env-mcp-server/scripts/sbom.mjs` generates a CycloneDX 1.5 JSON BOM
+from the committed `package.json` and `package-lock.json` (no new dependency).
+It contains `bomFormat: "CycloneDX"`, `specVersion: "1.5"`, `serialNumber`,
+`version`, `metadata.component` with the package name and version, and one
+`library` component per lockfile package with `purl`, integrity hash and
+scope. `node scripts/sbom.mjs --validate <file>` validates the fields before
+use.
+
+`.github/workflows/release.yml` now packages the release tarball first
+(`npm pack --pack-destination release`), records its SHA-256, generates and
+validates `sbom.cdx.json` in the `release` directory, and signs a GitHub SBOM attestation with
+`actions/attest-sbom@v2` where `subject-path` is the packed tarball and
+`sbom-path` is the SBOM. The attestation is therefore bound to the tarball's
+digest, and both publish commands publish that same tarball path. The job has
+`attestations: write` and uploads `sbom.cdx.json`, `sbom.cdx.json.sha256`,
+`npm-tarball.sha256` and the manifest files as the `release-sbom` artifact.
+`distribution.yml` generates and attests the same SBOM for every packed
+tarball and uploads it as the `sbom` artifact.
+
+Before any registry query or publish, the release job runs
+`node scripts/require-release-artifacts.mjs release`. It fails when
+`release-manifest.json` or `release-manifest.json.sig` in the `release`
+directory is missing or empty. This is a **presence check only**: it does not verify the
+signature and does not enable enforcement in auto-update or `upgrade` (T11
+waits for D3). Until the signed-manifest pipeline supplies those files, a tag
+run stops at this step before publishing; the files belong in
+`agent-env-mcp-server/release/`.
+
+Details of the release path and manual checks are in
+[`agent-env-mcp-server/docs/releasing.md`](../../agent-env-mcp-server/docs/releasing.md).
+
+## Surface digest pin in the release manifest (R219 / R228 T14)
 
 `console/surface-pin.json` stores the SHA-256 digests of the published tool
-descriptions and skill texts (`toolDescriptionsDigest`, `skillsDigest`) plus
-`toolCount` and `skillCount`. Generate it from `console/` with
-`npm run surface:pin`. A future release step can include the file in the
-manifest `files` list (so its bytes are bound by `release-manifest.json`) and
-copy the two digest fields into manifest metadata; clients and bridges compare
-the digests they observe and warn on a difference. This does not enforce the
-manifest signature and does not change auto-update or `upgrade`; those steps
-still wait for D3. Details: [poisoning-scanner.md](poisoning-scanner.md).
+descriptions and published skill texts (`toolDescriptionsDigest`,
+`skillsDigest`) plus `toolCount` and `skillCount`; generate it from `console/`
+with `npm run surface:pin`. The signed server manifest in
+`console/src/server/server-manifest.ts` carries the same pair as its optional
+`surface` object, and the release manifest format has the same optional
+`surface` metadata (example above). The release step can include
+`surface-pin.json` in the manifest `files` list so its bytes are bound by
+`release-manifest.json` and copy the two digest fields into `surface`.
 
-## Plan wdrożenia po decyzji D3
+Comparison is **warn-only**: a matching digest is fine, a different digest
+produces a warning, and a missing manifest entry also produces a warning
+(`missing-entry`). Nothing is blocked by the check. `doctor` prints the
+manifest comparison beside its existing `surface pin` and `bridge pin` lines;
+`npm run security:scan` runs the same comparison over the current registered
+surface, the playbook/promoted skills and any bridge-pinned descriptions and
+writes the result to `console/docs/proof-security/dependency-scan.md`. R219's
+poisoning scanner keeps its seven classes and warn-only behavior unchanged.
+The comparison helper is covered in `console/tests/poisoning-scanner.test.ts`
+(matching digest, mismatching digest warning, missing entry warning). This
+does not enforce the manifest signature and does not change auto-update or
+`upgrade`; those steps still wait for D3. Details:
+[poisoning-scanner.md](poisoning-scanner.md).
 
-Poniższe prace są **poza zakresem R211** i nie są jeszcze wykonane.
+## Implementation plan after decision D3
 
-1. **Wspólny weryfikator** — nowy moduł `release-manifest.ts` w
-   `console/agent-env-mcp-server/src/lib/` (i odpowiednik w konsoli lub eksport z
-   pakietu) z funkcjami `canonicalManifestBytes`, `verifyReleaseManifest`,
-   `loadTrustedKeys` i kodem błędów jak wyżej; testy jednostkowe przenoszą
-   przypadki z atrapy.
-2. **Publikacja wydania** — workflow w `.github/workflows/` (po tagu `v*`):
-   buduje tarball wydania, liczy SHA-256 i rozmiary, tworzy kanoniczny
-   manifest, podpisuje kluczem z sekretu CI (`RELEASE_SIGNING_KEY_PEM`, tylko
-   sekrety CI, nigdy w repozytorium), publikuje manifest, podpis i sumę w
-   GitHub Release. Klucz publiczny trafia do pakietu przez zwykły commit
-   (bez sekretu).
-3. **Auto-update przed budową** — w `console/src/server/auto-update.ts` po
-   pobraniu tarballa i przed `npm ci`/`npm run build`: pobierz manifest i
-   podpis dla SHA, zweryfikuj podpis, `keyId` i wersję, sprawdź pliki i plik
-   spoza listy. Błąd kończy cykl wynikiem `verification_failed`, nie zmienia
-   `current`, nie buduje i nie restartuje; `state.json` i endpoint statusu
-   dostają `verificationCode` (bez sekretów).
-4. **Auto-update przed przełączeniem `current`** — po zbudowaniu i teście
-   zdrowia, a przed podmianą symlinku `current`, jeszcze raz sprawdź, że pliki
-   w `versions/<sha>/` zgadzają się z manifestem (budowa nie może podmienić
-   kodu). Dopiero potem atomowa podmiana `current` i restart kodem `75`.
-5. **`upgrade`** — w `agent-env-mcp-server/src/upgrade.ts` przed
-   `npm install -g` pobierz manifest wydania z GitHub Release dla wersji
-   `latest`, zweryfikuj podpis i wersję; po instalacji sprawdź pliki
-   zainstalowanego pakietu względem manifestu przed uruchomieniem `doctor`.
-   Brak manifestu, nieznany klucz lub niezgodność kończy się kodem `1` (albo
-   `2` z rollbackiem po instalacji), bez zmian w stanie.
-6. **Wyłączenie tylko w testach** — jawna zmienna
-   `AGENT_ENV_RELEASE_VERIFY=off` (dokładnie ta wartość) pomija weryfikację
-   wyłącznie w testach i pracy offline; każdy taki przebieg zapisuje w logu
-   ostrzeżenie `release verification disabled by AGENT_ENV_RELEASE_VERIFY=off`.
-   Każda inna wartość (w tym brak) oznacza weryfikację wymaganą. Domyślnie po
-   D3 weryfikacja jest włączona.
-7. **Testy i dokumentacja** — testy auto-update z zamockowanym GitHubem
-   (dobry manifest przechodzi, zmanipulowany plik, zły podpis i nieznany klucz
-   odrzucane przed budową i przed przełączeniem `current`), testy `upgrade` z
-   lokalnym stubem, wpis w `console/CHANGELOG.md`, aktualizacja
-   `console/docs/auto-update.md` i `console/docs/upgrade.md` z nową zmienną i
-   kodami błędów, proof z rundy wdrażającej.
+The following work is **outside R211** and is not done yet.
 
-## Poza zakresem R211
+1. **Shared verifier** — a new `release-manifest.ts` module in
+   `console/agent-env-mcp-server/src/lib/` (and a console equivalent or package
+   export) with `canonicalManifestBytes`, `verifyReleaseManifest`,
+   `loadTrustedKeys` and the error codes above; unit tests move the fixture
+   cases.
+2. **Release publication** — the workflow in `.github/workflows/` (on tag `v*`)
+   builds the release tarball, hashes files and sizes, creates the canonical
+   manifest, signs it with a key from CI secret (`RELEASE_SIGNING_KEY_PEM`,
+   CI secrets only, never in the repository), and publishes the manifest,
+   signature and checksums in the GitHub Release. The public key enters the
+   package through a normal commit (no secret).
+3. **Auto-update before build** — in `console/src/server/auto-update.ts`, after
+   downloading the tarball and before `npm ci`/`npm run build`, fetch the
+   manifest and signature for the SHA, verify the signature, `keyId` and
+   version, check files and unlisted files. An error ends the cycle as
+   `verification_failed`, does not change `current`, does not build or restart;
+   `state.json` and the status endpoint get `verificationCode` without secrets.
+4. **Auto-update before switching `current`** — after building and the health
+   check, and before swapping the `current` symlink, check again that files in
+   `versions/<sha>/` match the manifest (the build must not replace code). Only
+   then swap `current` atomically and restart with code `75`.
+5. **`upgrade`** — in `agent-env-mcp-server/src/upgrade.ts`, before
+   `npm install -g`, fetch the release manifest for the `latest` version from
+   the GitHub Release, verify the signature and version; after installation
+   check the installed package files against the manifest before running
+   `doctor`. Missing manifest, unknown key or mismatch exits with code `1` (or
+   `2` with rollback after installation), without state changes.
+6. **Disable only in tests** — the explicit variable
+   `AGENT_ENV_RELEASE_VERIFY=off` (exactly that value) skips verification only
+   in tests and offline work; every such run logs the warning `release
+   verification disabled by AGENT_ENV_RELEASE_VERIFY=off`. Every other value
+   (including absent) requires verification. After D3 verification is on by
+   default.
+7. **Tests and documentation** — auto-update tests with a mocked GitHub (good
+   manifest passes, tampered file, bad signature and unknown key rejected
+   before build and before switching `current`), `upgrade` tests with a local
+   stub, a `console/CHANGELOG.md` entry, updates to
+   `console/docs/auto-update.md` and `console/docs/upgrade.md` with the new
+   variable and error codes, and a proof from the implementation round.
 
-- brak wymuszania weryfikacji w auto-update i `upgrade`,
-- brak publikowania manifestu i klucza produkcyjnego,
-- brak zmian wersji, narzędzi, grup, suit i bramek.
+## Out of scope for R211
+
+- no enforcement of verification in auto-update or `upgrade`,
+- no publication of a production manifest and key,
+- no version, tool, group, suite or gate changes.

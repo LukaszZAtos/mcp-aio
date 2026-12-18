@@ -57,6 +57,7 @@
     "bench:memory": "node scripts/bench-memory.mjs",
     "bench:storage": "node scripts/bench-storage.mjs",
     "bench:manifest": "node scripts/bench-manifest.mjs",
+    "sbom": "node scripts/sbom.mjs",
     "test": "npm run build && npm run test:gate && npm run verify:registry && npm run verify:docs && npm run smoke",
     "setup": "npm run test && node dist/index.js --print-host-config",
     "config": "node dist/index.js --print-host-config",

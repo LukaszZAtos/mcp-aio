@@ -114,6 +114,60 @@ After this, `NPM_TOKEN` is gone and the release path is OIDC only.
 | `… is already on npm` | The version was published before | Bump the version; npm never replaces a published version |
 | `npm accepted the publish but … does not read back yet` | Registry replication lag beyond 25 seconds, or the publish landed under another name | Re-run `npm view <name>@<version> version` by hand before doing anything else |
 
+## SBOM, attestation and release artifacts (R228 / T12)
+
+The release job packages the tarball first (`npm pack --pack-destination release`),
+records its SHA-256 in `release/npm-tarball.sha256`, then creates a CycloneDX
+1.5 SBOM `sbom.cdx.json` in the `release` directory from the committed `package.json` and
+`package-lock.json`. `scripts/sbom.mjs` has no extra dependencies: it writes the
+package as `metadata.component`, every lockfile package as a `library`
+component with its `purl`, integrity hash and scope, and validates the BOM
+before writing. The job validates the file again with `node scripts/sbom.mjs
+--validate release/sbom.cdx.json` and stores `release/sbom.cdx.json.sha256`.
+
+The job then signs a GitHub SBOM attestation with `actions/attest-sbom@v2`:
+`subject-path` is the packed tarball and `sbom-path` is the generated SBOM. The
+attestation subject digest is the tarball's SHA-256, and both publish steps run
+`npm publish "${{ steps.artifact.outputs.path }}"`, so the published artifact is
+the exact bytes the attestation covers. The job needs `id-token: write` and
+`attestations: write`; the SBOM and digest files are uploaded as the
+`release-sbom` artifact even before a publish. The `distribution.yml` package
+job builds the same SBOM for each packed tarball, uploads it as the `sbom`
+artifact and attests it on non-PR runs.
+
+Before asking the npm registry anything, the release job also runs:
+
+```sh
+node scripts/require-release-artifacts.mjs release
+```
+
+This step fails when `release-manifest.json` or
+`release-manifest.json.sig` in the `release` directory is missing or empty. It only checks that
+the artifacts are present; it does not verify the manifest signature, does not
+change auto-update or `upgrade`, and is not the enforced signed-manifest gate
+(T11 waits for decision D3). Until the signed-manifest pipeline produces those
+files, a tag run stops at this step before publishing; place the signed files
+in `agent-env-mcp-server/release/` before tagging, or let the future pipeline
+produce them there. The format is in
+[`console/docs/release-manifest.md`](../../console/docs/release-manifest.md).
+
+Local checks from `agent-env-mcp-server/`:
+
+```sh
+node scripts/sbom.mjs --output release/sbom.cdx.json
+node scripts/sbom.mjs --validate release/sbom.cdx.json
+node scripts/require-release-artifacts.mjs release
+```
+
+After a release, verify the attestation with `gh attestation verify
+./release/<tarball> --repo LukaszZAtos/mcp-aio` and download it with `gh
+attestation download`; the SBOM is also in the workflow run's `release-sbom`
+artifact. Limits: the SBOM covers npm lockfile packages, not base-container OS
+packages; the attestation proves this workflow produced the SBOM for that
+artifact digest, not that the commit was reviewed; the first publish with
+`NPM_TOKEN` still uses the same attestation step; the manifest/signature check
+is presence-only, not cryptographic verification.
+
 ## Checking a release by hand
 
 ```sh

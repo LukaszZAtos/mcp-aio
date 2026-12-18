@@ -22,6 +22,26 @@ against its docs file, the FAQ host list in six languages, the measured gateway
 title and the command notes. Full proof, gates and deferred items:
 `console/docs/proof/r222-bug-hunt.md`.
 
+### Release trust: CycloneDX SBOM and release artifact check (R228 / T12)
+
+Added `agent-env-mcp-server/scripts/sbom.mjs`, a dependency-free CycloneDX 1.5
+SBOM generator over the committed `package.json` and `package-lock.json` with
+its own validator (`--validate`), and `scripts/require-release-artifacts.mjs`,
+a presence-only check for `release-manifest.json` and
+`release-manifest.json.sig`. `.github/workflows/release.yml` now packs the
+tarball before publishing, records its SHA-256, generates and validates
+`release/sbom.cdx.json`, signs a GitHub SBOM attestation with
+`actions/attest-sbom@v2` bound to that tarball digest, publishes the exact
+attested tarball, uploads the SBOM and manifest artifacts, and fails before
+the registry step when the release manifest or its signature is missing or
+empty. `distribution.yml` generates, attests and uploads the same SBOM for
+its tarball artifacts. The check is presence-only and does not change
+auto-update or `upgrade`; signed-manifest enforcement still waits for D3.
+Updated `agent-env-mcp-server/docs/releasing.md`,
+`console/docs/release-manifest.md` and `console/tests/release-manifest.test.ts`.
+No new MCP tools, version stays 0.1.72, 378 tools in 52 groups, 88 suites,
+7 profiles; no publish, tag or force push.
+
 ### Test isolation: dirty-tree diff, temp-dir races, timing budget and leaked fixture (R222)
 
 `console/tests/mcp-apps.test.ts` now runs `mcp_apps_diff` against a small

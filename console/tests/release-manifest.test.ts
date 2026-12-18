@@ -12,6 +12,7 @@
  *   npx tsx tests/release-manifest.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import {
   createHash,
   createPrivateKey,
@@ -24,6 +25,7 @@ import {
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { canonicalJson, sha256Hex } from '../agent-env-mcp-server/src/lib/canonical.js'
 
@@ -345,7 +347,96 @@ async function main(): Promise<void> {
     )
     for (const file of good.manifest.files) assert.equal(safeRelativePath(file.path), true)
 
+    // 10. R228/T12: CycloneDX SBOM generation, validation and artifact presence.
+    const consoleDir = join(dirname(fileURLToPath(import.meta.url)), '..')
+    const agentDir = join(consoleDir, '..', 'agent-env-mcp-server')
+    const sbomDir = await mkdtemp(join(tmpdir(), 'mcp-aio-sbom-'))
+    dirs.push(sbomDir)
+    const sbomPath = join(sbomDir, 'sbom.cdx.json')
+    const gen = spawnSync(
+      process.execPath,
+      [
+        join(agentDir, 'scripts', 'sbom.mjs'),
+        '--root',
+        agentDir,
+        '--output',
+        sbomPath,
+        '--timestamp',
+        '2026-12-18T00:00:00Z',
+      ],
+      { encoding: 'utf8' },
+    )
+    assert.equal(gen.status, 0, `SBOM generator failed: ${gen.stderr}`)
+    const sbom = JSON.parse(await readFile(sbomPath, 'utf8')) as Record<string, any>
+    assert.equal(sbom.bomFormat, 'CycloneDX')
+    assert.match(String(sbom.specVersion), /^1\.[456]$/)
+    assert.equal(sbom.version, 1)
+    assert.match(String(sbom.serialNumber), /^urn:uuid:[0-9a-f-]{36}$/)
+    const sbomPkg = JSON.parse(await readFile(join(agentDir, 'package.json'), 'utf8')) as { name: string; version: string }
+    assert.equal(sbom.metadata.component.name, sbomPkg.name)
+    assert.equal(sbom.metadata.component.version, sbomPkg.version)
+    assert.ok(Array.isArray(sbom.components) && sbom.components.length > 0, 'SBOM must list components')
+    const refs = new Set<string>()
+    for (const component of sbom.components) {
+      assert.equal(component.type, 'library')
+      assert.ok(component.name && component.version && component.purl)
+      assert.ok(!refs.has(component['bom-ref']), 'component bom-ref must be unique')
+      refs.add(component['bom-ref'])
+    }
+    const valid = spawnSync(process.execPath, [join(agentDir, 'scripts', 'sbom.mjs'), '--validate', sbomPath], {
+      encoding: 'utf8',
+    })
+    assert.equal(valid.status, 0, `SBOM validator failed: ${valid.stderr}`)
+    assert.match(valid.stdout, /valid CycloneDX/)
+    const badSbomPath = join(sbomDir, 'bad.cdx.json')
+    await writeFile(badSbomPath, '{"bomFormat":"CycloneDX","specVersion":"1.5","components":[]}\n')
+    const invalid = spawnSync(process.execPath, [join(agentDir, 'scripts', 'sbom.mjs'), '--validate', badSbomPath], {
+      encoding: 'utf8',
+    })
+    assert.notEqual(invalid.status, 0, 'validator must reject a malformed SBOM')
+
+    // Release manifest + signature presence check: present passes, either missing fails.
+    const artifactDir = join(sbomDir, 'release')
+    await mkdir(artifactDir)
+    await writeFile(join(artifactDir, 'release-manifest.json'), '{}')
+    await writeFile(join(artifactDir, 'release-manifest.json.sig'), 'sig')
+    const presenceScript = join(agentDir, 'scripts', 'require-release-artifacts.mjs')
+    const presenceOk = spawnSync(process.execPath, [presenceScript, artifactDir], { encoding: 'utf8' })
+    assert.equal(presenceOk.status, 0, `artifact presence check failed: ${presenceOk.stderr}`)
+    await rm(join(artifactDir, 'release-manifest.json.sig'))
+    const noSig = spawnSync(process.execPath, [presenceScript, artifactDir], { encoding: 'utf8' })
+    assert.notEqual(noSig.status, 0, 'missing signature must fail the presence check')
+    assert.match(noSig.stderr, /release-manifest\.json\.sig is missing/)
+    await writeFile(join(artifactDir, 'release-manifest.json.sig'), 'sig')
+    await rm(join(artifactDir, 'release-manifest.json'))
+    const noManifest = spawnSync(process.execPath, [presenceScript, artifactDir], { encoding: 'utf8' })
+    assert.notEqual(noManifest.status, 0, 'missing manifest must fail the presence check')
+    assert.match(noManifest.stderr, /release-manifest\.json is missing/)
+
+    // Workflows carry SBOM generation, SBOM attestation and the presence check.
+    const releaseYml = await readFile(join(consoleDir, '..', '.github', 'workflows', 'release.yml'), 'utf8')
+    const distributionYml = await readFile(
+      join(consoleDir, '..', '.github', 'workflows', 'distribution.yml'),
+      'utf8',
+    )
+    for (const marker of [
+      'node scripts/sbom.mjs --output release/sbom.cdx.json',
+      'node scripts/sbom.mjs --validate release/sbom.cdx.json',
+      'actions/attest-sbom@v2',
+      'require-release-artifacts.mjs release',
+    ]) {
+      assert.ok(releaseYml.includes(marker), `release.yml must include ${marker}`)
+    }
+    for (const marker of [
+      'node scripts/sbom.mjs --output sbom.cdx.json',
+      'node scripts/sbom.mjs --validate sbom.cdx.json',
+      'actions/attest-sbom@v2',
+    ]) {
+      assert.ok(distributionYml.includes(marker), `distribution.yml must include ${marker}`)
+    }
+
     console.log('PASS R211 release manifest fixture')
+    console.log('PASS R228 T12 CycloneDX SBOM, validation and release artifact presence check')
   } finally {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }
