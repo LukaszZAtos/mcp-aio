@@ -123,17 +123,14 @@ Source: <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-
 
 ## Host support (2026-12-18)
 
-- Versions: min 1.0.124 (Client Credentials fields), verified 1.0.128
-  (2026-12-16); the extension probe was 1.0.123.
-- Extensions: Apps no (no `ui` extension; an undocumented
-  `copilot_cli_mcp_apps` flag exists); Client Credentials yes (1.0.124+,
-  1.0.125+ keeps the connection on refresh); EMA no; Skills partial and Tasks
-  partial (both load only with `--experimental` or `/settings experimental on`;
-  each served skill needs user consent); Events no.
-- Default protocol era: modern. `server/discover` on 2026-07-28 with no
-  downgrade accepted (1.0.81 added 2026-07-28).
+- Versions: min 1.0.124, verified 1.0.128 (2026-12-16).
+- Extensions: Apps no; Client Credentials yes (fields need 1.0.124+, refresh
+  1.0.125+); EMA no; Skills partial (`--experimental`); Tasks partial
+  (`--experimental`); Events no.
+- Default protocol era: modern (`server/discover` on 2026-07-28, no downgrade
+  accepted).
 - Sources: [Copilot CLI MCP support](https://mcpclients.dev/clients/copilot-cli/),
-  [1.0.128 release](https://github.com/github/copilot-cli/releases/tag/v1.0.128),
-  [MCP docs](https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-github-copilot-environment).
+  [v1.0.128](https://github.com/github/copilot-cli/releases/tag/v1.0.128),
+  [MCP config](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers).
 
 Run `doctor --host copilot-cli --json` for the same row and advice.

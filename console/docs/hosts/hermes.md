@@ -126,21 +126,15 @@ hermes mcp remove mcp-aio
 
 ## Host support (2026-12-18)
 
-- Versions: min 1.0.0, verified 1.0.0 (mcpclients.dev); v1.0.7 is the latest
-  release (2026-12-17) and was not probed for MCP changes.
-- Extensions: Apps no (proposed in open PR #172057, not in v1.0.7); Client
-  Credentials no; EMA no; Skills no; Tasks no; Events partial (webhook).
-- Default protocol era: auto. The 1.0.0 code tries `server/discover` on
-  2026-07-28 first and falls back to `initialize` on 2025-11-25; the config
-  reference still says the legacy handshake comes first. Set `protocol:
-  stateless` explicitly if you need 2026-07-28 features; `protocol: legacy`
-  disables the modern probe.
+- Versions: min 1.0.0, verified 1.0.0 (v1.0.7 from 2026-12-17 was not probed).
+- Extensions: Apps no (open PR #172057); Client Credentials no; EMA no;
+  Skills no; Tasks no; Events partial (webhook, opt-in).
+- Default protocol era: auto (code tries 2026-07-28 first; the config
+  reference still describes the legacy handshake first).
 - Known limits: URL-mode elicitation is declined (form mode works); Events is
-  the experimental draft sketch with webhook delivery only (no poll/push),
-  opt-in per server with `events: true` and a public HTTPS webhook listener.
-- Sources: [Hermes Agent MCP support](https://mcpclients.dev/clients/hermes-agent/),
-  [MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp),
-  [config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference),
+  the draft ChatGPT webhook contract only.
+- Sources: [Hermes MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp),
+  [MCP config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference),
   [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7),
   [PR #172057](https://github.com/NousResearch/hermes-agent/pull/172057).
 

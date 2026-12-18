@@ -23,7 +23,7 @@
 
 **MCP-AIO is an all-in-one Model Context Protocol server and operator console for AI agents.** One endpoint gives an agent persistent memory, skills, files, a sandbox, a browser, goals, multi-agent orchestration, RAG, Docker and Cloudflare hosting, web access and AI inference. One console lets a person watch, control and improve it: 378 tools in 52 groups, 7 profiles, eight themes and six languages (English, German, Spanish, French, Ukrainian, Polish).
 
-Built for agent hosts such as Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, Hermes Agent and Kiro. Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; All 88 tools with arguments, returns and errors are documented in its README.
+Built for 20 agent hosts: Claude Code, Cursor, VS Code, Codex, Devin Desktop (formerly Windsurf), Gemini CLI, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman, Microsoft 365 Copilot and more (see the host matrix). Start remote, or run the same server locally over `stdio`. The standalone server package in `agent-env-mcp-server/` exposes 88 tools in 22 groups; All 88 tools with arguments, returns and errors are documented in its README.
 
 ## Why MCP-AIO
 
@@ -44,7 +44,7 @@ Auth:     OAuth 2.1 (DCR or CIMD) or Authorization: Bearer <token>
 
 Point any MCP host at that URL and sign in. The server sends the first-connection instructions in `initialize`, and the `next_step` hints in errors tell the agent what to do when a token, profile or scope is missing. A token needs the `mcp:call` scope and can be created in the console or with `POST /api/tokens`. Never commit tokens; keep them in `AENV_TOKEN`.
 
-Ready-to-copy configurations for all fourteen hosts (Claude Code, Cursor, VS Code, Codex, Windsurf, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent and Kiro) are in [console/docs/hosts/README.md](console/docs/hosts/README.md).
+Ready-to-copy configurations for all 20 hosts (Claude Code, Cursor, VS Code, Codex, Devin Desktop, Gemini CLI, GitHub Copilot CLI, Goose, MCP Inspector, Claude Desktop, Zed, Continue, Hermes Agent, Kiro, OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman and Microsoft 365 Copilot) are in [console/docs/hosts/README.md](console/docs/hosts/README.md) and the [host matrix](console/docs/host-matrix.md).
 
 ### 2. Or run the console locally
 

@@ -43,14 +43,15 @@ docker run --rm -v "$PWD:/work" -w /work mcp-aio-console:ci setup --host cursor 
 `npx agent-env-mcp-server ...` works only after the npm release is published
 (the package is not on npm yet); until then use `node dist/index.js` from
 `agent-env-mcp-server/` or `node console/bin/entrypoint.mjs` from the console.
-`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector|claude-desktop|zed|continue|hermes|kiro`,
+`setup` supports `--host claude-code|codex|cursor|vscode|windsurf|gemini-cli|copilot-cli|goose|inspector|claude-desktop|zed|continue|hermes|kiro|openclaw|opencode|antigravity|grok-build|postman|microsoft-365-copilot`,
 `--scope project|user`, `--profile gateway` (default; other profiles only when
 passed explicitly), `--url <https://...>`, `--config <path>`, `--print`,
 `--json`, `--dry-run` (default) and `--apply`/`--write`. It recognizes both
 `mcp-aio` and the older `agent-env` entry, keeps other servers, makes a 0600
-backup before writing, and never writes a token value. Windsurf's config path
-is vendor-dependent and is never guessed: pass `--config <path>` or set
-`WINDSURF_CONFIG`.
+backup before writing, and never writes a token value. Devin Desktop (formerly Windsurf; host id `windsurf`, aliases `devin`,
+`devin-desktop`) config path is never guessed: pass `--config <path>` or set
+`DEVEN_CONFIG` (`WINDSURF_CONFIG` is still accepted); the documented locations
+are `~/.config/devin/mcp_config.json` and `.devin/mcp_config.json`.
 
 New in R149: `setup` and `doctor --host` also cover Claude Desktop
 (`claude_desktop_config.json`, `mcpServers`), Zed (`settings.json`,
@@ -138,7 +139,7 @@ snippet is named `mcp-aio`, runs `node` on the built entry point
 `mcp_servers` entry (`url` + `auth: oauth` by default; token header only with
 `--auth token` or `--token-env`). `config kiro` prints the `mcpServers` JSON
 entry (`url` only by default; `headers.Authorization` with `--token-env`).
-An unknown host prints the list of all fourteen available hosts.
+An unknown host prints the list of all twenty available hosts.
 
 Run it from a built checkout with `node dist/index.js config <host> ...`, from
 the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
@@ -150,7 +151,7 @@ the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
 | Codex | `config codex` | `~/.codex/config.toml` | `mcp_servers` (TOML) |
 | Cursor | `config cursor` | `.cursor/mcp.json` | `mcpServers` |
 | VS Code | `config vscode` | `.vscode/mcp.json` | `servers` |
-| Windsurf | `config windsurf` | vendor-dependent `mcp_config.json` | `mcpServers` |
+| Devin Desktop (`windsurf`) | `config windsurf` (aliases `devin`, `devin-desktop`) | `~/.config/devin/mcp_config.json` or `.devin/mcp_config.json` | `mcpServers` |
 | Gemini CLI | `config gemini-cli` | `.gemini/settings.json` | `mcpServers` |
 | GitHub Copilot CLI | `config copilot-cli` | `.github/mcp.json` or `~/.copilot/mcp-config.json` | `mcpServers` |
 | Goose | `config goose` | `~/.config/goose/config.yaml` | `extensions` (YAML) |
@@ -160,6 +161,22 @@ the console with `node console/bin/entrypoint.mjs config <host> ...`, or via
 | Continue | `config continue` | `~/.continue/config.json` (`mcpServers`) | `mcpServers` |
 | Hermes Agent | `config hermes` (`--oauth --auth token` for token) | `~/.hermes/config.yaml` | `mcp_servers` (YAML, default `auth: oauth`) |
 | Kiro | `config kiro` | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` (remote `url`, fallback `headers`) |
+| OpenClaw | `config openclaw` | `mcp.servers` snippet (no verified config file path) | `mcp` |
+| OpenCode | `config opencode` | `opencode.jsonc` / `opencode.json` (V2 `mcp.servers`) | `mcp.servers` |
+| Google Antigravity | `config antigravity` | `~/.gemini/config/mcp_config.json` | `mcpServers` (`serverUrl`) |
+| Grok Build | `config grok-build` | `~/.grok/config.toml` or `.grok/config.toml` | `mcp_servers` (TOML) |
+| Postman | `config postman` | no config file (app UI / CLI) | — |
+| Microsoft 365 Copilot | `config microsoft-365-copilot` | no config file (Copilot Studio portal / manifest) | — |
+
+R227 adds six 2026 hosts (`openclaw`, `opencode`, `antigravity`, `grok-build`,
+`postman`, `microsoft-365-copilot`) and renames Windsurf to Devin Desktop in
+the docs and labels while keeping the `windsurf` host id. `setup` writes
+antigravity (`~/.gemini/config/mcp_config.json`, `mcpServers` with `serverUrl`)
+and grok-build (`.grok/config.toml` / `~/.grok/config.toml`, TOML
+`[mcp_servers.mcp-aio]`) files; openclaw, opencode, postman and
+microsoft-365-copilot print a snippet and notes because they use another
+config shape or no file. Every host has a page in `console/docs/hosts/` with a
+`Host support (2026-12-18)` section. See [../host-matrix.md](../host-matrix.md).
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 

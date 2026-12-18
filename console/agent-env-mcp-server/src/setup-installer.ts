@@ -33,6 +33,12 @@ export const SETUP_HOSTS = [
   'continue',
   'hermes',
   'kiro',
+  'openclaw',
+  'opencode',
+  'antigravity',
+  'grok-build',
+  'postman',
+  'microsoft-365-copilot',
 ] as const
 
 export type SetupHost = (typeof SETUP_HOSTS)[number]
@@ -139,6 +145,20 @@ const HOST_ALIASES: Record<string, SetupHost> = {
   kiro: 'kiro',
   'kiro-cli': 'kiro',
   'kiro-ide': 'kiro',
+  devin: 'windsurf',
+  'devin-desktop': 'windsurf',
+  openclaw: 'openclaw',
+  opencode: 'opencode',
+  antigravity: 'antigravity',
+  'google-antigravity': 'antigravity',
+  'grok-build': 'grok-build',
+  grok: 'grok-build',
+  'grok-cli': 'grok-build',
+  postman: 'postman',
+  'microsoft-365-copilot': 'microsoft-365-copilot',
+  'm365-copilot': 'microsoft-365-copilot',
+  'copilot-studio': 'microsoft-365-copilot',
+  m365: 'microsoft-365-copilot',
 }
 
 function homeDir(env: NodeJS.ProcessEnv): string {
@@ -221,8 +241,24 @@ function candidatePaths(host: SetupHost, scope: SetupScope, cwd: string, env: No
         ? [join(project, '.kiro', 'settings', 'mcp.json')]
         : [join(home, '.kiro', 'settings', 'mcp.json')]
     case 'windsurf':
-      // Windsurf's config path is not stable in vendor docs. Never guess it.
-      return env.WINDSURF_CONFIG?.trim() ? [env.WINDSURF_CONFIG.trim()] : []
+      // Devin Desktop (formerly Windsurf): the legacy WINDSURF_CONFIG is kept,
+      // DEVEN_CONFIG wins when both are set. A missing path is never guessed.
+      return (env.DEVIN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim())
+        ? [(env.DEVIN_CONFIG?.trim() || env.WINDSURF_CONFIG?.trim()) as string]
+        : []
+    case 'antigravity':
+      return env.ANTIGRAVITY_CONFIG?.trim()
+        ? [env.ANTIGRAVITY_CONFIG.trim()]
+        : [join(home, '.gemini', 'config', 'mcp_config.json')]
+    case 'grok-build': {
+      const grokHome = env.GROK_HOME?.trim() || join(home, '.grok')
+      return scope === 'project' ? [join(project, '.grok', 'config.toml')] : [join(grokHome, 'config.toml')]
+    }
+    case 'openclaw':
+    case 'opencode':
+    case 'postman':
+    case 'microsoft-365-copilot':
+      return []
     case 'inspector':
       return []
   }
@@ -242,10 +278,10 @@ export function setupTargetPath(
 }
 
 function formatForHost(host: SetupHost): SetupFormat {
-  if (host === 'inspector') return 'print'
-  if (host === 'codex') return 'toml'
+  if (host === 'inspector' || host === 'openclaw' || host === 'opencode' || host === 'postman' || host === 'microsoft-365-copilot') return 'print'
+  if (host === 'codex' || host === 'grok-build') return 'toml'
   if (host === 'goose' || host === 'hermes') return 'yaml'
-  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'kiro') return 'json'
+  if (host === 'cursor' || host === 'windsurf' || host === 'claude-desktop' || host === 'zed' || host === 'continue' || host === 'kiro' || host === 'antigravity') return 'json'
   return 'cli'
 }
 
@@ -389,6 +425,7 @@ function jsonEntryForHost(host: SetupHost, url: string, options: SetupOptions): 
   const headers = options.tokenEnv ? { Authorization: tokenReference(host, options.tokenEnv) } : undefined
   if (host === 'vscode') return { type: 'http', url, ...(headers ? { headers } : {}) }
   if (host === 'windsurf') return { serverUrl: url, ...(headers ? { headers } : {}) }
+  if (host === 'antigravity') return { serverUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'gemini-cli') return { httpUrl: url, ...(headers ? { headers } : {}) }
   if (host === 'zed') return { url, ...(headers ? { headers } : {}) }
   if (host === 'kiro') {
@@ -419,7 +456,7 @@ function containerInfo(host: SetupHost): { key: string; nested?: string } {
   if (host === 'zed') return { key: 'context_servers' }
   if (host === 'cursor' || host === 'windsurf') return { key: 'mcpServers' }
   if (host === 'claude-code') return { key: 'mcpServers' }
-  if (host === 'claude-desktop' || host === 'continue' || host === 'kiro') return { key: 'mcpServers' }
+  if (host === 'claude-desktop' || host === 'continue' || host === 'kiro' || host === 'antigravity') return { key: 'mcpServers' }
   if (host === 'gemini-cli') return { key: 'mcpServers' }
   if (host === 'copilot-cli') return { key: 'mcpServers' }
   if (host === 'goose') return { key: 'extensions' }
@@ -465,8 +502,23 @@ function hermesSnippet(url: string, options: SetupOptions): string {
 function snippetForHost(host: SetupHost, url: string, options: SetupOptions): string {
   if (host === 'inspector') return `${inspectorCommand(url)}\n`
   if (host === 'hermes') return hermesSnippet(url, options)
-  if (host === 'codex') {
+  if (host === 'codex' || host === 'grok-build') {
     return `[mcp_servers.${ENTRY_NAME}]\nurl = "${url}"\n${options.tokenEnv ? `bearer_token_env_var = "${options.tokenEnv}"\n` : ''}`
+  }
+  if (host === 'openclaw' || host === 'opencode') {
+    const header = options.tokenEnv ? tokenReference(host, options.tokenEnv) : null
+    const entry: Record<string, unknown> = {
+      ...(host === 'opencode' ? { type: 'remote' } : {}),
+      url,
+      ...(header ? { headers: { Authorization: header } } : {}),
+    }
+    return `${JSON.stringify({ mcp: { servers: { [ENTRY_NAME]: entry } } }, null, 2)}\n`
+  }
+  if (host === 'postman') {
+    return `Postman has no MCP config file.\nURL: ${url}\nAdd a remote MCP server in the Postman app (MCP request) or with the Postman CLI; auth: OAuth (CIMD in the app, DCR in the CLI) or a Bearer header.\n`
+  }
+  if (host === 'microsoft-365-copilot') {
+    return `Microsoft 365 Copilot has no mcpServers file.\nURL: ${url}\nConfigure the server in the Copilot Studio portal or in an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+). Streamable HTTP only; auth: OAuth 2.1 or Microsoft Entra ID SSO.\n`
   }
   if (host === 'goose') {
     return `extensions:\n  ${ENTRY_NAME}:\n    type: streamable_http\n    uri: "${url}"\n    enabled: true\n    timeout: 300\n`
@@ -760,6 +812,27 @@ function authNotesForHost(host: SetupHost, options: SetupOptions): string[] {
       notes.push(`Token variant writes only the \${${options.tokenEnv}} reference to mcp.json; export the value in the shell that starts Kiro and approve the variable in Kiro settings under Mcp Approved Env Vars, never put the token in the file.`)
     }
   }
+  if (host === 'windsurf') {
+    notes.push('Devin Desktop (formerly Windsurf) config: ~/.config/devin/mcp_config.json or .devin/mcp_config.json (mcpServers); the legacy ~/.codeium/<channel>/mcp_config.json is an import source. Pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted).')
+  }
+  if (host === 'openclaw') {
+    notes.push('OpenClaw has no verified config file path: merge the printed mcp.servers JSON snippet or pass --config to a JSON file. MCP Apps needs mcp.apps.enabled in the Control UI; the embedded runtime is legacy 2025-11-25.')
+  }
+  if (host === 'opencode') {
+    notes.push('OpenCode uses opencode.jsonc or opencode.json with the V2 key mcp.servers; setup prints the snippet and does not rewrite JSONC files. Add the snippet manually or pass --config to a JSON file.')
+  }
+  if (host === 'antigravity') {
+    notes.push('Google Antigravity config: mcp_config.json shared at ~/.gemini/config/mcp_config.json (serverUrl). Pass --config <path> or set ANTIGRAVITY_CONFIG to override. MCP Apps renders in the App; the CLI runs the same tools as plain text.')
+  }
+  if (host === 'grok-build') {
+    notes.push('Grok Build config: TOML .grok/config.toml (project) or ~/.grok/config.toml / $GROK_HOME/config.toml (user), section [mcp_servers.mcp-aio]. CIMD needs Grok Build 2.0.9+; the protocol era is legacy 2025-11-25.')
+  }
+  if (host === 'postman') {
+    notes.push('Postman has no MCP config file: add the remote URL in the Postman app or CLI. Events run on 2026-07-28; MCP Apps renders in Preview only (the ui extension is not declared).')
+  }
+  if (host === 'microsoft-365-copilot') {
+    notes.push('Microsoft 365 Copilot / Copilot Studio has no MCP config file: configure the server in the portal or an agent manifest (Microsoft 365 Agents Toolkit 6.12.0+). MCP Apps is in preview; Streamable HTTP only; protocol era is unknown.')
+  }
   if (options.auth !== 'client-credentials') return notes
   const secretNote = 'The client secret stays in the host keychain/credential store, never in this file, an argument or a log.'
   if (host === 'codex') {
@@ -964,7 +1037,7 @@ export async function inspectHostConfig(host: SetupHost, cwd = process.cwd(), en
       entryName: null,
       url: null,
       auth: null,
-      note: 'config path is not defined by vendor docs; pass --config <path> or set WINDSURF_CONFIG',
+      note: 'config path is not defined by vendor docs; pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted)',
     }]
   }
   const results: HostConfigInspection[] = []
@@ -1223,8 +1296,10 @@ export async function runSetup(args: string[], context: { cwd?: string; env?: No
     if (!targetPath) {
       const message =
         host === 'windsurf'
-          ? 'Windsurf config path is not defined by vendor docs; pass --config <path> or set WINDSURF_CONFIG. No path was guessed.'
-          : `No config path is known for ${host}.`
+          ? 'Devin Desktop (formerly Windsurf) config path is not defined by vendor docs; pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted). No path was guessed.'
+          : host === 'openclaw' || host === 'opencode' || host === 'postman' || host === 'microsoft-365-copilot'
+            ? `${host} has no writable mcp-aio config file handled by setup; use the printed snippet in the host app or pass --config <path>.`
+            : `No config path is known for ${host}.`
       return {
         exitCode: options.apply ? 1 : 0,
         plan: {

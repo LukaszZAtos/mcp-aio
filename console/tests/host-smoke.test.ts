@@ -247,7 +247,7 @@ async function main(): Promise<void> {
   const matrixDoc = await readFile(join(process.cwd(), 'docs', 'host-matrix.md'), 'utf8')
   const matrixRows = new Map<string, string[]>()
   for (const line of matrixDoc.split('\n')) {
-    const match = /^\|\s*[^|]+\(`([a-z-]+)`\)\s*\|/.exec(line)
+    const match = /^\|\s*[^|]+\(`([a-z0-9-]+)`\)\s*\|/.exec(line)
     if (!match) continue
     matrixRows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
   }
@@ -283,12 +283,8 @@ async function main(): Promise<void> {
     assert.ok(row![9].startsWith(entry.defaultProtocolEra), `${host}: docs default era must match the code`)
     const hostDoc = await readFile(join(process.cwd(), 'docs', 'hosts', `${host}.md`), 'utf8')
     assert.ok(hostDoc.startsWith('# ') && hostDoc.length > 100, `docs/hosts/${host}.md must be a host page`)
-    if (
-      ['claude-desktop', 'goose', 'hermes', 'windsurf', 'gemini-cli', 'copilot-cli', 'zed', 'continue'].includes(host)
-    ) {
-      assert.ok(hostDoc.includes('## Host support (2026-12-18)'), `docs/hosts/${host}.md must have the Host support section`)
-      assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
-    }
+    assert.ok(hostDoc.includes('## Host support (2026-12-18)'), `docs/hosts/${host}.md must have the Host support section`)
+    assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
   }
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME

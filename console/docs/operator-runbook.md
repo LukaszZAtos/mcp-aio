@@ -93,7 +93,7 @@ http://127.0.0.1:3000/mcp?profile=full
 `profile` wybiera zestaw narzędzi: `gateway` (5 narzędzi: 4 meta-narzędzia plus `submit_feedback`), `minimal`,
 `coding`, `orchestrator`, `research`, `ops`, `full`. `GET /api/mcp/profiles`
 zwraca aktualne listy z liczbą narzędzi. Token musi mieć zakres `mcp:call` albo
-rolę `admin`. Macierz wsparcia 14 hostów (wersje, protokoły, znane błędy) jest
+rolę `admin`. Macierz wsparcia 20 hostów (wersje, protokoły, znane błędy) jest
 w `console/docs/host-matrix.md`, a konfiguracje per host w
 `console/docs/hosts/README.md`.
 
@@ -4175,7 +4175,7 @@ session, created, expires, last activity and uses. Usage and budget use the
 R199 cost report and the R210 per-token period budget (tokens and USD progress,
 remaining amounts, state, period, mode, warning threshold, reset). Pending OOB
 approvals can be approved or rejected with `POST /api/consents/oob/:id/decide`.
-The host selector offers the 14 hosts documented in `console/docs/hosts/`
+The host selector offers the 20 hosts documented in `console/docs/hosts/`
 (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `gemini-cli`,
 `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`, `continue`,
 `hermes`, `kiro`). Each template is OAuth-first, carries the endpoint with the

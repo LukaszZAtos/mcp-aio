@@ -44,3 +44,18 @@ bearer, Codex offers `http_headers` and `env_http_headers`.
 
 Source: <https://developers.openai.com/codex/mcp> and
 <https://developers.openai.com/codex/config-sample>
+
+## Host support (2026-12-18)
+
+- Versions: min 0.174.0, verified 0.178.0 (2026-12-15; adds a custom MCP
+  footer and skills from plugins, no MCP protocol change).
+- Extensions: Apps no; Client Credentials no; EMA partial (flag off by
+  default); Skills no; Tasks no; Events no.
+- Default protocol era: auto on stdio (2026-07-28 with a legacy fallback);
+  Streamable HTTP stays on 2025-06-18 (legacy).
+- Sources: [Codex MCP docs](https://developers.openai.com/codex/mcp),
+  [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0),
+  [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0),
+  [mcpclients.dev](https://mcpclients.dev/clients/codex/).
+
+Run `doctor --host codex --json` for the same row and advice.

@@ -26,19 +26,16 @@ Source: <https://goose-docs.ai/docs/guides/config-files>
 
 ## Host support (2026-12-18)
 
-- Versions: min 1.62.0, verified 1.62.0; 1.63.0 (2026-12-10) changes no MCP
-  discovery.
-- Extensions: Apps partial (Goose Desktop only; the CLI declares no `ui`
-  extension); Client Credentials no; EMA no; Skills no (issue #12068); Tasks
-  no; Events no.
-- Default protocol era: auto. `server/discover` on 2026-07-28 first, then
-  `initialize` on 2025-11-25 when the server rejects it.
-- Known limit: on a 2026-07-28 connection Goose never opens
-  `subscriptions/listen`; only the 2025-11-25 fallback re-lists tools after
-  `notifications/tools/list_changed`. Start a new session after a change.
-- Sources: [Goose MCP support](https://mcpclients.dev/clients/goose/),
-  [1.62.0](https://github.com/aaif-goose/goose/releases/tag/v1.62.0),
+- Versions: min 1.62.0, verified 1.62.0 (1.63.0 from 2026-12-10 changes no
+  MCP discovery).
+- Extensions: Apps partial (Goose Desktop only); Client Credentials no; EMA
+  no; Skills no; Tasks no; Events no.
+- Default protocol era: auto (2026-07-28 first, fallback 2025-11-25).
+- Known bug: on a 2026-07-28 connection Goose does not re-list tools after a
+  change notice; start a new session.
+- Sources: [Goose config](https://goose-docs.ai/docs/guides/config-files),
   [1.63.0](https://github.com/aaif-goose/goose/releases/tag/v1.63.0),
-  [issue #12068](https://github.com/aaif-goose/goose/issues/12068).
+  [issue #12068](https://github.com/aaif-goose/goose/issues/12068),
+  [mcpclients.dev](https://mcpclients.dev/clients/goose/).
 
 Run `doctor --host goose --json` for the same row and advice.

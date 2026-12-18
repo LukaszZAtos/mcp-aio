@@ -152,3 +152,17 @@ The server still broadcasts the notification.
    server is connected.
 4. Call `tool_search`; widen the profile to `coding` or `full` only when a task
    needs more tools.
+
+## Host support (2026-12-18)
+
+- Versions: min Kiro CLI 3.10.1 / Kiro IDE 1.7.2, verified Kiro CLI 3.10.3.
+- Extensions: Apps partial (Kiro Crew only); Client Credentials yes (CLI
+  3.10.1+, IDE 1.7.2); EMA yes; Skills yes (CLI 3.7.0+); Tasks yes (CLI 3.6.0+);
+  Events no.
+- Default protocol era: auto (2026-07-28 with a legacy fallback).
+- Known bug: CLI 3.10.3 ignores live tool-list notifications (#12852).
+- Sources: [Kiro MCP config](https://kiro.dev/docs/mcp/configuration/),
+  [CLI changelog](https://kiro.dev/changelog/cli),
+  [PR #3642](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3642).
+
+Run `doctor --host kiro --json` for the same row and advice.

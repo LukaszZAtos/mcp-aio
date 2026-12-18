@@ -61,14 +61,14 @@ header values.
 
 ## Host support (2026-12-18)
 
-- Versions: min 1.31.0, verified 1.31.0.
-- Extensions: Apps no; Client Credentials unknown (Zed OAuth uses CIMD with a
-  DCR fallback; no source for the `client_credentials` grant); EMA no (no
-  ID-JAG); Skills no; Tasks no; Events no.
-- Default protocol era: legacy. Zed sends `initialize` on 2025-11-25
-  (2025-06-18 also accepted) and has no `server/discover`.
-- Sources: [Zed MCP support](https://mcpclients.dev/clients/zed/),
-  [Zed MCP docs](https://zed.dev/docs/ai/mcp),
-  [v1.31.0 context_server](https://github.com/zed-industries/zed/tree/v1.31.0/crates/context_server).
+- Versions: min 1.31.0, verified 1.33.0 (2026-12-16, MCP timeout notification
+  fix).
+- Extensions: Apps no; Client Credentials no (OAuth uses CIMD with a DCR
+  fallback; no `client_credentials` source); EMA no; Skills no; Tasks no;
+  Events no.
+- Default protocol era: legacy (2025-11-25; measured at v1.31.0).
+- Sources: [Zed MCP docs](https://zed.dev/docs/ai/mcp),
+  [v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0),
+  [mcpclients.dev](https://mcpclients.dev/clients/zed/).
 
 Run `doctor --host zed --json` for the same row and advice.

@@ -606,9 +606,9 @@ export const HOST_CONFIGS: HostConfigSpec[] = [
   },
   {
     id: 'windsurf',
-    name: 'Windsurf',
+    name: 'Devin Desktop',
     docPath: 'console/docs/hosts/windsurf.md',
-    configPath: 'mcp_config.json (Cascade > MCP > Open MCP config file)',
+    configPath: '~/.config/devin/mcp_config.json or .devin/mcp_config.json',
     build: (endpoint) => json({ mcpServers: { 'mcp-aio': { serverUrl: endpoint } } }),
   },
   {
@@ -701,6 +701,48 @@ export const HOST_CONFIGS: HostConfigSpec[] = [
     docPath: 'console/docs/hosts/kiro.md',
     configPath: '~/.kiro/settings/mcp.json',
     build: (endpoint) => json({ mcpServers: { 'mcp-aio': { url: endpoint } } }),
+  },
+  {
+    id: 'openclaw',
+    name: 'OpenClaw',
+    docPath: 'console/docs/hosts/openclaw.md',
+    configPath: 'mcp.servers (no verified config file path; merge in the host app)',
+    build: (endpoint) => json({ mcp: { servers: { 'mcp-aio': { url: endpoint } } } }),
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    docPath: 'console/docs/hosts/opencode.md',
+    configPath: 'opencode.jsonc',
+    build: (endpoint) => json({ mcp: { servers: { 'mcp-aio': { type: 'remote', url: endpoint } } } }),
+  },
+  {
+    id: 'antigravity',
+    name: 'Google Antigravity',
+    docPath: 'console/docs/hosts/antigravity.md',
+    configPath: '~/.gemini/config/mcp_config.json (shared App/IDE/CLI)',
+    build: (endpoint) => json({ mcpServers: { 'mcp-aio': { serverUrl: endpoint } } }),
+  },
+  {
+    id: 'grok-build',
+    name: 'Grok Build',
+    docPath: 'console/docs/hosts/grok-build.md',
+    configPath: '~/.grok/config.toml or .grok/config.toml',
+    build: (endpoint) => `[mcp_servers.mcp-aio]\nurl = ${JSON.stringify(endpoint)}\n`,
+  },
+  {
+    id: 'postman',
+    name: 'Postman',
+    docPath: 'console/docs/hosts/postman.md',
+    configPath: 'Postman app UI / Postman CLI (no config file)',
+    build: (endpoint) => `Postman has no MCP config file. Add a remote MCP server in the app or CLI.\nURL: ${endpoint}\n`,
+  },
+  {
+    id: 'microsoft-365-copilot',
+    name: 'Microsoft 365 Copilot',
+    docPath: 'console/docs/hosts/microsoft-365-copilot.md',
+    configPath: 'Copilot Studio portal or agent/plugin manifest',
+    build: (endpoint) => `Microsoft 365 Copilot has no mcpServers file. Configure the server in the Copilot Studio portal or an agent manifest.\nURL: ${endpoint}\n`,
   },
 ]
 

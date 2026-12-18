@@ -74,3 +74,14 @@ current build.
 
 Source: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> and
 <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>
+
+## Host support (2026-12-18)
+
+- Versions: min 1.147.0, verified 1.149.0.
+- Extensions: Apps yes; Client Credentials no; EMA yes; Skills yes; Tasks yes;
+  Events no.
+- Default protocol era: legacy (2025-11-25); our server answers that era and
+  2026-07-28.
+- Sources: [VS Code MCP support](https://mcpclients.dev/clients/vs-code/).
+
+Run `doctor --host vscode --json` for the same row and advice.

@@ -85,3 +85,16 @@ and [PR #3655](https://github.com/modelcontextprotocol/modelcontextprotocol/pull
 [Inspector authorization](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization),
 [Protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras)
 and [Inspector CLI](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/cli).
+
+## Host support (2026-12-18)
+
+- Versions: min 2.19.0, verified 2.20.0.
+- Extensions: Apps yes; Client Credentials no (PR #3655); EMA yes; Skills
+  yes; Tasks yes; Events yes.
+- Default protocol era: legacy (`initialize`, no probing). Pass
+  `--protocol-era auto` or `--protocol-era modern` to probe `server/discover`.
+- Sources: [Inspector 2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0),
+  [protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras),
+  [PR #3655](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3655).
+
+Run `doctor --host inspector --json` for the same row and advice.

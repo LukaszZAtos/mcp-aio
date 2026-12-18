@@ -15,6 +15,12 @@ export const HOSTS = [
   'continue',
   'hermes',
   'kiro',
+  'openclaw',
+  'opencode',
+  'antigravity',
+  'grok-build',
+  'postman',
+  'microsoft-365-copilot',
   'json',
 ] as const
 
@@ -80,6 +86,7 @@ function jsonRemote(host: string, url: string, tokenEnv?: string, options?: Host
   if (host === 'vscode') entry = { type: 'http', url, ...headers }
   else if (host === 'zed') entry = { url, ...headers }
   else if (host === 'windsurf') entry = { serverUrl: url, ...headers }
+  else if (host === 'antigravity') entry = { serverUrl: url, ...headers }
   else if (host === 'gemini-cli') entry = { httpUrl: url, ...headers }
   else if (host === 'kiro') entry = { url, ...headers, ...(options?.oauthClientId ? { oauth: { clientId: options.oauthClientId } } : {}) }
   else if (host === 'copilot-cli') {
@@ -103,7 +110,7 @@ function jsonRemote(host: string, url: string, tokenEnv?: string, options?: Host
 
 export function renderHostConfig(host: string, entryPath: string, options?: HostConfigOptions): string {
   const normalized = (host || 'json').trim().toLowerCase()
-  const alias = normalized === 'claude' ? 'claude-code' : normalized === 'codex-cli' ? 'codex' : normalized
+  const alias = normalized === 'claude' ? 'claude-code' : normalized === 'codex-cli' ? 'codex' : normalized === 'devin' || normalized === 'devin-desktop' ? 'windsurf' : normalized
   const remote = Boolean(options?.remote || options?.oauth)
   if (alias === 'all') {
     return HOSTS.map((name) => `# ${name}\n\n${renderHostConfig(name, entryPath, options)}`).join('\n---\n\n')
@@ -146,8 +153,19 @@ ${snippet}`
     if (hostName === 'inspector') {
       return `# ${NOTE}\nnpx @modelcontextprotocol/inspector --cli --transport http --server-url ${url} --method tools/list\n`
     }
-    if (hostName === 'codex') {
+    if (hostName === 'codex' || hostName === 'grok-build') {
       return `# ${NOTE}\n[mcp_servers.mcp-aio]\nurl = ${JSON.stringify(url)}\n${options?.tokenEnv ? `bearer_token_env_var = ${JSON.stringify(options.tokenEnv)}\n` : ''}`
+    }
+    if (hostName === 'openclaw' || hostName === 'opencode') {
+      const header = options?.tokenEnv ? tokenHeader(hostName, options.tokenEnv) : undefined
+      const entry = { ...(hostName === 'opencode' ? { type: 'remote' } : {}), url, ...(header ? { headers: { Authorization: header } } : {}) }
+      return `${JSON.stringify({ _comment: `${NOTE} ${hostName} has no verified mcpServers file; merge this mcp.servers snippet in the host app.`, mcp: { servers: { 'mcp-aio': entry } } }, null, 2)}\n`
+    }
+    if (hostName === 'postman') {
+      return `# ${NOTE}\nPostman has no MCP config file. Add a remote MCP server in the Postman app (MCP request) or the Postman CLI.\nURL: ${url}\n`
+    }
+    if (hostName === 'microsoft-365-copilot') {
+      return `# ${NOTE}\nMicrosoft 365 Copilot has no mcpServers file. Configure the server in the Copilot Studio portal or an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).\nURL: ${url}\n`
     }
     if (hostName === 'goose') {
       return `# ${NOTE}\nextensions:\n  mcp-aio:\n    type: streamable_http\n    uri: "${url}"\n    enabled: true\n    timeout: 300\n`

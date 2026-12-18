@@ -97,6 +97,27 @@ a temporary workspace for the structured-output block, so the suite no longer
 leaves `console/p3/note.txt` in the checkout. Version stays 0.1.72, 378 tools
 in 52 groups, 88 suites.
 
+
+### Host matrix complete and twenty hosts (R227 / R28 T8-T10)
+
+The host matrix in `console/docs/host-matrix.md` (checked 2026-12-18) now has
+twenty hosts. Six new hosts join `SETUP_HOSTS`, `CONFIG_HOSTS`, `HOSTS`,
+`hostMatrix` and the console host list: OpenClaw (2026.12.15, legacy
+2025-11-25), OpenCode (2.5.1, auto), Google Antigravity (App 2.39.0 / CLI
+1.5.29, `~/.gemini/config/mcp_config.json`), Grok Build (2.0.15, TOML),
+Postman (12.40.2) and Microsoft 365 Copilot (2026-12-09, protocol era
+unknown). Windsurf is renamed Devin Desktop (3.17.16) with the host id
+`windsurf` kept and aliases `devin` and `devin-desktop`; `DEVEN_CONFIG` is
+accepted beside `WINDSURF_CONFIG`. Versions refreshed: Claude Code 2.1.352,
+Codex 0.178.0, Gemini CLI 0.74.1, Zed 1.33.0, Kiro CLI 3.10.3. All seven
+`unknown` extension cells are closed as `no` with the reason and date in the
+protocol note (Microsoft 365 Copilot keeps `unknown` as its protocol era).
+Each host has a page in `console/docs/hosts/` with a `Host support (2026-12-18)`
+section; `setup`, `config`, `doctor --host` and the console agent panel cover
+all twenty. The website connect section lists the new hosts and Devin Desktop
+in EN, PL, DE, ES, FR and UK. Counts in README and docs are updated from 14 to
+20; version stays 0.1.72, 378 tools in 52 groups, 88 suites, 7 profiles.
+Proof in `console/docs/proof/r227-hosts-2026-12.md`.
 ### New frozen blind set and first run (R221 / G7)
 
 Added a new frozen blind set written with a new role-card method:

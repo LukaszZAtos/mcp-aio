@@ -97,7 +97,7 @@ npm install
 npm pack
 ```
 
-`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (303 files, ~590 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
+`npm pack` writes `agent-env-mcp-server-0.2.0.tgz` (303 files, 654 kB): `dist/`, `docs/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `mcp.example.json`. It builds `dist/` first through `prepack`, so the tarball always matches the source it was packed from.
 
 ## 5. Install it in a clean folder
 

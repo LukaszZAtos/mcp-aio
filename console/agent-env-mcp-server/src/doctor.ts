@@ -640,10 +640,10 @@ async function checkHost(
     }
   }
   const missing = inspections.map((item) => `${item.note ?? 'not found'}${item.path ? ` (${item.path})` : ''}`).join('; ') || 'no config path'
-  if (host === 'windsurf' && !options.configPath && !process.env.WINDSURF_CONFIG?.trim()) {
+  if (host === 'windsurf' && !options.configPath && !process.env.DEVIN_CONFIG?.trim() && !process.env.WINDSURF_CONFIG?.trim()) {
     return {
       lines: [
-        line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set WINDSURF_CONFIG; no path was guessed`),
+        line('warn', 'host', `windsurf: ${missing}. Pass --config <path> or set DEVEN_CONFIG (WINDSURF_CONFIG is still accepted); no path was guessed`),
         ...supportLines,
       ],
       url: null,

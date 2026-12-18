@@ -267,7 +267,7 @@ test('doctor against a live local /mcp server checks the token and tools/list wi
   }
 })
 
-test('config renders valid output for all fourteen hosts with matching name, paths and docs', async () => {
+test('config renders valid output for all twenty hosts with matching name, paths and docs', async () => {
   const home = await mkdtemp(join(tmpdir(), 'agent-env-config-'))
   const workspace = join(home, 'workspace')
   const hosts = [
@@ -285,6 +285,12 @@ test('config renders valid output for all fourteen hosts with matching name, pat
     'continue',
     'hermes',
     'kiro',
+    'openclaw',
+    'opencode',
+    'antigravity',
+    'grok-build',
+    'postman',
+    'microsoft-365-copilot',
   ]
   try {
     const docs = await readFile(join(repoRoot, 'console', 'docs', 'doctor.md'), 'utf8')
@@ -327,6 +333,21 @@ test('config renders valid output for all fourteen hosts with matching name, pat
         assert.ok(result.stdout.includes(`AGENT_ENV_HOME = ${JSON.stringify(resolve(home))}`))
         assert.ok(result.stdout.includes(`AGENT_ENV_WORKSPACE_DIR = ${JSON.stringify(resolve(workspace))}`))
         assert.match(result.stdout, /--profile coding/)
+      } else if (host === 'openclaw' || host === 'opencode') {
+        const parsed = JSON.parse(result.stdout)
+        const entryOut = parsed.mcp.servers['mcp-aio']
+        assert.equal(entryOut.url, 'https://mcp.zielu.uk/mcp?profile=gateway')
+        if (host === 'opencode') assert.equal(entryOut.type, 'remote')
+        assert.match(parsed._comment, /--profile coding/)
+      } else if (host === 'grok-build') {
+        assert.match(result.stdout, /^\[mcp_servers\.mcp-aio\]$/m)
+        assert.match(result.stdout, /^command = "node"$/m)
+        assert.match(result.stdout, /--profile/, 'grok-build defaults to the gateway profile')
+        assert.match(result.stdout, /AGENT_ENV_HOME/)
+      } else if (host === 'postman' || host === 'microsoft-365-copilot') {
+        assert.match(result.stdout, /^URL: https:\/\/mcp\.zielu\.uk\/mcp\?profile=gateway$/m)
+        assert.match(result.stdout, /--profile coding/)
+        assert.match(result.stdout, /--profile full/)
       } else if (host === 'goose') {
         assert.match(result.stdout, /^extensions:$/m)
         assert.match(result.stdout, /^  mcp-aio:$/m)
@@ -603,8 +624,8 @@ test('setup dry-run changes nothing, apply merges without duplicates and keeps o
     assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
     const noHostPlan = JSON.parse(noHost.stdout)
     assert.equal(noHostPlan.host, null)
-    assert.equal(noHostPlan.candidates.length, 14)
-    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro']) {
+    assert.equal(noHostPlan.candidates.length, 20)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro', 'openclaw', 'opencode', 'antigravity', 'grok-build', 'postman', 'microsoft-365-copilot']) {
       assert.ok(noHostPlan.candidates.some((item) => item.host === host), `candidate list includes ${host}`)
     }
     assert.ok(noHostPlan.candidates.some((item) => item.host === 'claude-code' && item.command.includes('claude mcp add --transport http')))
@@ -1090,8 +1111,8 @@ test('setup detects Hermes, Claude Desktop, Zed and Continue from their director
     assert.equal(noHost.status, 0, noHost.stdout + noHost.stderr)
     const noHostPlan = JSON.parse(noHost.stdout)
     assert.equal(noHostPlan.host, null)
-    assert.equal(noHostPlan.candidates.length, 14)
-    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro']) {
+    assert.equal(noHostPlan.candidates.length, 20)
+    for (const host of ['claude-desktop', 'zed', 'continue', 'hermes', 'kiro', 'openclaw', 'opencode', 'antigravity', 'grok-build', 'postman', 'microsoft-365-copilot']) {
       assert.ok(noHostPlan.candidates.some((candidate) => candidate.host === host), `candidate list includes ${host}`)
     }
     const hermesCandidate = noHostPlan.candidates.find((candidate) => candidate.host === 'hermes')
@@ -1226,14 +1247,14 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
     assert.equal(claudeCode.hostMatrix.support.skills, 'yes')
     assert.equal(claudeCode.hostMatrix.support.tasks, 'yes')
     assert.equal(claudeCode.hostMatrix.support.events, 'no')
-    assert.equal(claudeCode.hostMatrix.verifiedVersion, '2.1.339')
+    assert.equal(claudeCode.hostMatrix.verifiedVersion, '2.1.352')
 
     const codex = reportFor('codex')
     assert.equal(codex.hostMatrix.support.skills, 'no')
     assert.equal(codex.hostMatrix.support.tasks, 'no')
     assert.equal(codex.hostMatrix.support.events, 'no')
     assert.equal(codex.hostMatrix.support.enterpriseAuth, 'partial')
-    assert.equal(codex.hostMatrix.verifiedVersion, '0.174.0')
+    assert.equal(codex.hostMatrix.verifiedVersion, '0.178.0')
 
     const cursor = reportFor('cursor')
     assert.equal(cursor.hostMatrix.support.apps, 'yes')
@@ -1251,6 +1272,25 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
     assert.equal(vscode.hostMatrix.support.events, 'no')
     assert.equal(vscode.hostMatrix.defaultProtocolEra, 'legacy')
     assert.equal(vscode.hostMatrix.verifiedVersion, '1.149.0')
+
+    const windsurf = reportFor('windsurf')
+    assert.equal(windsurf.hostMatrix.name, 'Devin Desktop')
+    assert.equal(windsurf.hostMatrix.verifiedVersion, '3.17.16')
+
+    for (const [host, verified, era] of [
+      ['openclaw', '2026.12.15', 'legacy'],
+      ['opencode', '2.5.1', 'auto'],
+      ['antigravity', 'App 2.39.0 / CLI 1.5.29', 'auto'],
+      ['grok-build', '2.0.15', 'legacy'],
+      ['postman', '12.40.2', 'auto'],
+      ['microsoft-365-copilot', '2026-12-09', 'unknown'],
+    ]) {
+      const report = reportFor(host)
+      assert.ok(report.hostMatrix.verifiedVersion.includes(verified), `${host} verified version`)
+      assert.equal(report.hostMatrix.defaultProtocolEra, era, `${host} default era`)
+    }
+    const m365 = reportFor('microsoft-365-copilot')
+    assert.equal(m365.hostMatrix.support.apps, 'yes')
 
     const text = run(['doctor', '--host', 'kiro'], env)
     assert.equal(text.status, 0, text.stdout + text.stderr)

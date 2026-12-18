@@ -65,24 +65,18 @@ path, stored URL and auth kind without printing header values. `setup` rejects `
 
 ## Host support (2026-12-18)
 
-- Versions: min 18.35363.2, verified 18.35363.2 (19.39161.1 is the latest
-  release, 2026-12-17, not probed).
-- Extensions: Apps yes; Client Credentials no (no machine-to-machine grant for
-  connectors); EMA (ID-JAG) yes; Skills partial (Desktop connectors do not
-  deliver Skills over MCP; the Desktop Code tab with Claude Code 2.1.331+
-  does); Tasks yes; Events no.
-- Default protocol era: auto. Remote connectors try `server/discover` on
-  2026-07-28 and fall back to 2025-11-25; local stdio servers start on
-  2025-11-25.
-- Known limits: the app keeps a stale cached tool list after
-  `notifications/tools/list_changed`
-  ([claude-ai-mcp#45](https://github.com/anthropics/claude-ai-mcp/issues/45));
-  reconnect or restart after a catalog or bridge change.
-- Sources: [Claude app MCP support](https://mcpclients.dev/clients/claude-app/),
+- Versions: min 18.35363.2, verified 18.35363.2 (19.39161.1 from 2026-12-17 was
+  not probed).
+- Extensions: Apps yes; Client Credentials no; EMA yes (ID-JAG); Skills
+  partial (Claude Code 2.1.331+ and web/mobile, not Desktop connectors); Tasks
+  yes; Events no.
+- Default protocol era: auto (remote connectors try 2026-07-28 first; local
+  stdio starts on 2025-11-25).
+- Known limits: stale tool list after `list_changed` (#45); connectors do not
+  deliver Skills over MCP.
+- Sources: [Claude MCP support](https://mcpclients.dev/clients/claude-app/),
   [connector authentication](https://claude.com/docs/connectors/building/authentication),
-  [Enterprise Managed Auth](https://claude.com/docs/connectors/building/enterprise-managed-auth),
-  [Desktop changelog](https://claude.com/docs/cowork/changelog),
-  [Skills over MCP](https://claude.com/changelog/mcp-servers-now-deliver-skills).
+  [Skills over MCP](https://claude.com/changelog/mcp-servers-now-deliver-skills),
+  [issue #45](https://github.com/anthropics/claude-ai-mcp/issues/45).
 
 Run `doctor --host claude-desktop --json` for the same row and advice.
-

@@ -1,4 +1,4 @@
-# Windsurf
+# Devin Desktop (formerly Windsurf)
 
 ## OAuth (recommended, no token)
 
@@ -56,18 +56,25 @@ Source: <https://docs.windsurf.com/plugins/cascade/mcp>
 
 ## Host support (2026-12-18)
 
-- Versions: min 3.16.16, verified 3.16.16 (Desktop 3.16.16 / Devin CLI
-  3000.16.16, shipped 2026-12-03).
-- Extensions: Apps no (declared in 3000.11.234, removed in 3000.16.16); Client
-  Credentials unknown (no source: docs show dynamic registration or a
-  pre-registered `oauthClientId` only; no `client_credentials` grant); EMA no;
-  Skills no; Tasks no; Events no.
-- Default protocol era: auto. Windsurf 3000.16.16 opens with `server/discover`
-  on 2026-07-28; Desktop 3.10.67 added 2026-07-28 support, and a legacy
-  fallback is not documented.
-- Known limit: the tool list refreshes only with the manual refresh button;
-  `notifications/tools/list_changed` is not documented.
-- Sources: [Windsurf MCP support](https://mcpclients.dev/clients/windsurf/),
-  [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp).
+- Versions: min 3.16.16, verified 3.17.16 (2026-12-09; local MCP sign-in and
+  registry enforcement).
+- Name: Windsurf is now Devin Desktop (2026-06-02). Host id `windsurf` is kept
+  for existing configs; aliases `devin` and `devin-desktop` are accepted.
+- Extensions: Apps no (declared in 3000.11.234, removed in 3000.16.16);
+  Client Credentials no (no source for the `client_credentials` grant; docs
+  show DCR or a pre-registered `oauthClientId`); EMA no; Skills no; Tasks no;
+  Events no.
+- Default protocol era: auto (3000.16.16 opens with `server/discover` on
+  2026-07-28; a legacy fallback is not documented).
+- Config: `~/.config/devin/mcp_config.json` (Windows
+  `%APPDATA%\devin\mcp_config.json`) or `.devin/mcp_config.json`, key
+  `mcpServers`; the legacy `~/.codeium/<channel>/mcp_config.json` is an import
+  source. Pass `--config <path>` or set `DEVEN_CONFIG` (`WINDSURF_CONFIG` is
+  still accepted).
+- Known limit: the tool list refreshes only with the manual refresh button.
+- Sources: [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog),
+  [config file](https://docs.devin.ai/cli/reference/configuration/config-file),
+  [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp),
+  [mcpclients.dev](https://mcpclients.dev/clients/windsurf/).
 
 Run `doctor --host windsurf --json` for the same row and advice.

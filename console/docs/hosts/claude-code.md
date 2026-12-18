@@ -63,3 +63,17 @@ Put `--header` after the name and URL. `--scope project` writes `.mcp.json`;
 omit it for local scope in `~/.claude.json`.
 
 Source: <https://code.claude.com/docs/en/mcp>
+
+## Host support (2026-12-18)
+
+- Versions: min 2.1.332, verified 2.1.352 (December 2026). Skills over MCP is
+  public beta since 2.1.332 (2026-11-24).
+- Extensions: Apps no; Client Credentials no; EMA yes (ID-JAG, admin-policy
+  gated); Skills yes; Tasks yes (needs a 2026-07-28 connection); Events no.
+- Default protocol era: auto (`server/discover` on 2026-07-28, no downgrade
+  accepted).
+- Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
+  [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352),
+  [mcpclients.dev](https://mcpclients.dev/clients/claude-code/).
+
+Run `doctor --host claude-code --json` for the same row and advice.

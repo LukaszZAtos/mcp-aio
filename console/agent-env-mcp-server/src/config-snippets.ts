@@ -17,6 +17,12 @@ export const CONFIG_HOSTS = [
   'continue',
   'hermes',
   'kiro',
+  'openclaw',
+  'opencode',
+  'antigravity',
+  'grok-build',
+  'postman',
+  'microsoft-365-copilot',
 ] as const
 
 export type ConfigHost = (typeof CONFIG_HOSTS)[number]
@@ -67,7 +73,8 @@ function quoteToml(value: string): string {
 }
 
 export function renderConfigSnippet(host: string, entryPath: string, options?: ConfigSnippetOptions): string | null {
-  const normalized = host.trim().toLowerCase()
+  const raw = host.trim().toLowerCase()
+  const normalized = raw === 'devin' || raw === 'devin-desktop' ? 'windsurf' : raw
   if (!isConfigHost(normalized)) return null
   const entry = resolve(entryPath)
   const env = {
@@ -105,6 +112,39 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
       ...(options?.oauthClientId ? { oauth: { clientId: options.oauthClientId } } : {}),
     }
     return `${JSON.stringify({ _comment: note, mcpServers: { [SERVER_NAME]: entry } }, null, 2)}\n`
+  }
+
+  if (normalized === 'grok-build') {
+    if (remote) {
+      return `# ${note}\n[mcp_servers.${SERVER_NAME}]\nurl = ${quoteToml(url)}\n${tokenVar ? `bearer_token_env_var = ${quoteToml(tokenVar)}\n` : ''}`
+    }
+    return `# ${note}\n[mcp_servers.${SERVER_NAME}]\ncommand = "node"\nargs = [${args.map(quoteToml).join(', ')}]\nenv = { AGENT_ENV_HOME = ${quoteToml(env.AGENT_ENV_HOME)}, AGENT_ENV_WORKSPACE_DIR = ${quoteToml(env.AGENT_ENV_WORKSPACE_DIR)} }\n`
+  }
+
+  if (normalized === 'openclaw' || normalized === 'opencode') {
+    const header = tokenVar ? `Bearer \${env:${tokenVar}}` : undefined
+    const entry = {
+      ...(normalized === 'opencode' ? { type: 'remote' } : {}),
+      url,
+      ...(header ? { headers: { Authorization: header } } : {}),
+    }
+    return `${JSON.stringify({ _comment: `${note} Merge this mcp.servers snippet into the host config.`, mcp: { servers: { [SERVER_NAME]: entry } } }, null, 2)}\n`
+  }
+
+  if (normalized === 'postman') {
+    return `# ${note}\nPostman has no MCP config file. Add a remote MCP server in the Postman app (MCP request) or the Postman CLI.\nURL: ${url}\n`
+  }
+
+  if (normalized === 'microsoft-365-copilot') {
+    return `# ${note}\nMicrosoft 365 Copilot has no mcpServers file. Configure the server in the Copilot Studio portal or an agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).\nURL: ${url}\n`
+  }
+
+  if (normalized === 'antigravity' && remote) {
+    return `${JSON.stringify(
+      { _comment: `${note} Google Antigravity uses mcp_config.json shared at ~/.gemini/config/mcp_config.json.`, mcpServers: { [SERVER_NAME]: { serverUrl: url, ...(tokenVar ? { headers: { Authorization: `Bearer \${${tokenVar}}` } } : {}) } } },
+      null,
+      2,
+    )}\n`
   }
 
   if (normalized === 'codex') {
@@ -159,7 +199,7 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
   if (normalized === 'windsurf' && remote) {
     return `${JSON.stringify(
       {
-        _comment: `${note} Windsurf config path is vendor-dependent; pass the path from your installation explicitly.`,
+        _comment: `${note} Devin Desktop (formerly Windsurf) config: ~/.config/devin/mcp_config.json or .devin/mcp_config.json; pass the path explicitly when it differs.`,
         mcpServers: { [SERVER_NAME]: { serverUrl: url, ...(authHeader ? { headers: { Authorization: authHeader } } : {}) } },
       },
       null,

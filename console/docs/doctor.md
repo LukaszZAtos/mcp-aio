@@ -31,12 +31,15 @@ default. A token or client secret is never accepted or written: `--token`,
 `--header`, `--oauth-client-secret` and similar secret arguments are rejected
 with a clear error pointing to the host keychain; `--token-env <VAR>` writes
 only an environment reference. The supported hosts are `claude-code`, `codex`,
-`cursor`, `vscode`, `windsurf`, `gemini-cli`, `copilot-cli`, `goose`,
-`inspector`, `claude-desktop`, `zed`, `continue`, `hermes` (alias
-`hermes-agent`) and `kiro` (aliases `kiro-cli`, `kiro-ide`).
+`cursor`, `vscode`, `windsurf` (Devin Desktop; aliases `devin`, `devin-desktop`),
+`gemini-cli`, `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`,
+`continue`, `hermes` (alias `hermes-agent`), `kiro` (aliases `kiro-cli`,
+`kiro-ide`), `openclaw`, `opencode`, `antigravity` (alias
+`google-antigravity`), `grok-build` (aliases `grok`, `grok-cli`), `postman`
+and `microsoft-365-copilot` (aliases `m365-copilot`, `copilot-studio`, `m365`).
 
 `--auth oauth|token|client-credentials` defaults to `oauth` and leaves the
-default output unchanged. `setup` and `doctor --host` cover all fourteen hosts:
+default output unchanged. `setup` and `doctor --host` cover all twenty hosts:
 the original nine plus Claude Desktop (`claude_desktop_config.json`), Zed
 (`settings.json`, `context_servers`), Continue (`~/.continue/config.json`),
 Hermes Agent (`~/.hermes/config.yaml`, `mcp_servers` YAML; alias
@@ -80,8 +83,8 @@ node console/bin/entrypoint.mjs setup --print --json               # from consol
 Without `--host`, detection checks the commands `claude`, `codex`, `gemini`,
 `copilot`, `goose`, `hermes`, `kiro-cli`, `code` and explicit config paths in
 the project and home directory. No result prints the candidates (exit 0 for dry-run/print, exit 1
-for `--apply`). Windsurf's config path is never guessed: use `--config <path>`
-or `WINDSURF_CONFIG`. Hosts with a documented CLI use only that CLI and check
+for `--apply`). Devin Desktop (formerly Windsurf) config path is never guessed: use
+`--config <path>` or `DEVEN_CONFIG` (`WINDSURF_CONFIG` is still accepted). Hosts with a documented CLI use only that CLI and check
 the command exists; Cursor, Windsurf, Goose (YAML) and other file hosts merge
 the config while keeping other servers and keys, rename or reuse an older
 `agent-env` entry, write atomically and keep a 0600 backup. No `sudo` and no
@@ -252,7 +255,7 @@ render time is printed to stderr.
 | Kiro | `config kiro` | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` | `mcpServers` (remote JSON; `url` + `headers` with `--token-env`) |
 
 The config table above lists the short host list; the generator in
-`config-snippets.ts` supports all fourteen hosts. Hermes Agent gets a YAML
+`config-snippets.ts` supports all twenty hosts. Hermes Agent gets a YAML
 snippet for the remote `/mcp?profile=gateway` endpoint: `auth: oauth` by
 default, or `Authorization: Bearer ${AENV_TOKEN}` only with `--auth token` /
 `--token-env`, because `~/.hermes/config.yaml` uses the `mcp_servers` block.
@@ -286,7 +289,7 @@ and checked against the canonical name `mcp-aio`, the `dist/index.js` entry
 point and the two env paths in `agent-env-mcp-server/scripts/doctor-config.test.mjs`.
 Hermes is checked for `mcp_servers` and the OAuth gateway `url` with no token
 header; the optional token variant is checked as an environment reference only.
-All fourteen hosts (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
+All twenty hosts (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`,
 `gemini-cli`, `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`,
 `continue`, `hermes`, `kiro`) are valid output; the same test also checks that this page
 and [hosts/README.md](hosts/README.md) name every host. The remote HTTP host
@@ -347,10 +350,10 @@ access:
 - `doctor` with a read-only `AGENT_ENV_HOME`: `fail home`, exit `1`.
 - `doctor` against a live local HTTP `/mcp` stub: active token, `mcp endpoint
   ok`, `tools/list` with a tool count and N ms, exit `0`.
-- `config <host>` for all fourteen hosts: valid JSON/TOML/YAML (or Inspector
+- `config <host>` for all twenty hosts: valid JSON/TOML/YAML (or Inspector
   command), `mcp-aio` name, entry path or gateway URL,
   `AGENT_ENV_HOME`/`AGENT_ENV_WORKSPACE_DIR` (JSON hosts), matching docs, under
-  3 s; unknown host lists all fourteen.
+  3 s; unknown host lists all twenty.
 - `setup`: host detection, dry-run leaves the filesystem unchanged, `--apply`
   merges without a duplicate, keeps other servers and writes no token; no host
   with `--print --json` returns candidates; `doctor --host` reports whether the

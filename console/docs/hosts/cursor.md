@@ -55,3 +55,15 @@ Do not put the token value in the file; keep `${env:AENV_TOKEN}`.
 
 Source: <https://cursor.com/docs/mcp> and
 <https://cursor.com/help/customization/mcp>
+
+## Host support (2026-12-18)
+
+- Versions: min 3.33.23, verified 3.33.23.
+- Extensions: Apps yes; Client Credentials no; EMA no; Skills no; Tasks no;
+  Events no.
+- Default protocol era: auto on HTTP (2025-11-25 then 2026-07-28 through
+  `server/discover`); stdio stays on 2025-11-25.
+- Sources: [Cursor MCP docs](https://cursor.com/docs/mcp),
+  [mcpclients.dev](https://mcpclients.dev/clients/cursor/).
+
+Run `doctor --host cursor --json` for the same row and advice.
