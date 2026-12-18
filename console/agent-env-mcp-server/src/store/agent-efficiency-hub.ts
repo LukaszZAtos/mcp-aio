@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, normalize, relative, resolve } from 'node:path'
 
 import type { Config } from '../config.js'
-import { readJsonStateFile } from '../lib/json-store.js'
+import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
 import { writeFileAtomic } from '../lib/fsx.js'
 import { TOOL_GROUPS } from '../tools/env.js'
 import type { KnowledgeVaultStore } from './cost-attribution-vault.js'
@@ -350,6 +350,7 @@ function isEfficiencyHubFile(value: unknown): boolean {
 export class AgentEfficiencyHubStore {
   private readonly filePath: string
   private state: AgentEfficiencyHubStateFile
+  private corruptError: Error | null = null
 
   constructor(homeDir: string) {
     this.filePath = join(homeDir, 'agent-efficiency-hub.json')
@@ -732,7 +733,10 @@ export class AgentEfficiencyHubStore {
 
   async init(): Promise<void> {
     const read = await readJsonStateFile(this.filePath, { store: 'efficiency-hub', validate: isEfficiencyHubFile })
-    if (!read.ok) return
+    if (!read.ok) {
+      this.corruptError = read.error
+      return
+    }
     if (read.missing) {
       await this.persist()
       return
@@ -745,6 +749,7 @@ export class AgentEfficiencyHubStore {
   }
 
   private async persist(): Promise<void> {
+    assertStateReadable(this.corruptError)
     const read = await readJsonStateFile(this.filePath, { store: 'efficiency-hub', validate: isEfficiencyHubFile })
     if (!read.ok) throw read.error
     await writeFileAtomic(this.filePath, JSON.stringify(this.state, null, 2))
@@ -1196,6 +1201,7 @@ export class AgentEfficiencyHubStore {
   // #4: Structured Scratchpad & Hypothesis Ledger
   // ==========================================================================
   getHypothesis(id: string): AgentHypothesisRecord | null {
+    assertStateReadable(this.corruptError)
     return this.state.hypotheses.find((hypothesis) => hypothesis.id === id) ?? null
   }
 
@@ -2076,6 +2082,7 @@ export class AgentEfficiencyHubStore {
   }
 
   getOverviewReport(): AgentEfficiencyHubOverviewReport {
+    assertStateReadable(this.corruptError)
     const stat = (id: string) =>
       this.state.pillarStats[id] ?? {
         usageCount: 1,

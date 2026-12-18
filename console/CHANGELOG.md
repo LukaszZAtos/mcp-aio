@@ -5,6 +5,23 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Read guards for in-memory store caches (R171, follow-up R163)
+
+Read getters of four whole-file stores now throw the stored
+`CorruptStateFileError` (file name and `.corrupt-*` quarantine copy) after a
+damaged file instead of returning default state. A shared
+`assertStateReadable` helper in
+`console/agent-env-mcp-server/src/lib/json-store.ts` is used by
+`sweeper-prioritizer.ts` (`getSweeperOverview`), `dojo-multimodal-drift.ts`
+(`listGrounders`, `buildCompiledGrounderPromptBlock`, `getOverview`),
+`agent-efficiency-hub.ts` (`getHypothesis`, `getOverviewReport`; `init()` now
+saves the error and `persist()` checks it) and
+`dojo-templates-executive.ts` (`listTemplates`, `getTemplate`). Writes stay
+blocked, the corrupt file is not overwritten, and healthy files behave as
+before. Tests are in `console/tests/state.test.ts` (block 14 R171); proof in
+`console/docs/proof/r171-store-read-guards.md`. Version stays 0.1.72, 378
+tools in 52 groups, 88 suites, no new dependency.
+
 ### Dynamic tools list notifications, prompt descriptions and capabilities (R170, L1/L5/L6)
 
 The server now publishes `notifications/tools/list_changed` when the dynamic

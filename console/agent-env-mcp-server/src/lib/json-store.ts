@@ -32,6 +32,11 @@ export class CorruptStateFileError extends Error {
   }
 }
 
+/** R171: read getters throw the stored corrupt-file error instead of serving cached defaults. */
+export function assertStateReadable(corruptError: Error | null): void {
+  if (corruptError) throw corruptError
+}
+
 interface QuarantineMemo {
   mtimeMs: number
   size: number

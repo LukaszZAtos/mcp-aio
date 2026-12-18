@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
-import { readJsonStateFile } from '../lib/json-store.js'
+import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
 import type { DojoScheduleStore } from './dojo-scheduler.js'
 import type { GoalStore } from './goals.js'
 import type { GraphStore, KnowledgeEdge } from './graph.js'
@@ -839,6 +839,7 @@ export class SweeperAndPrioritizerStore {
     traces: TraceStore
     goals: GoalStore
   }): Promise<EphemeralMemorySweeperOverview> {
+    assertStateReadable(this.corruptError)
     const { systemIdleStatus, evaluations } = await this.evaluateMemoryAndGraphUtility(deps)
 
     const totalActiveMemoryTokens = evaluations.reduce((acc, e) => acc + e.estimatedTokens, 0)

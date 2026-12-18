@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
-import { readJsonStateFile } from '../lib/json-store.js'
+import { assertStateReadable, readJsonStateFile } from '../lib/json-store.js'
 import { redactText } from '../lib/redact.js'
 import type { AgentRunRecord, RunStore } from './runs.js'
 import type { SkillStore } from './skills.js'
@@ -375,6 +375,7 @@ export class DojoMultimodalDriftStore {
     sourceChannel?: MultimodalGrounderSourceChannel
     pinnedOnly?: boolean
   }): DojoMultimodalGrounderRecord[] {
+    assertStateReadable(this.corruptError)
     return this.state.grounders.filter((g) => {
       if (filter?.modality && g.modality !== filter.modality) return false
       if (filter?.sourceChannel && g.sourceChannel !== filter.sourceChannel) return false
@@ -505,6 +506,7 @@ export class DojoMultimodalDriftStore {
     totalTokens: number
     promptBlock: string
   } {
+    assertStateReadable(this.corruptError)
     const selected =
       Array.isArray(grounderIds) && grounderIds.length > 0
         ? this.state.grounders.filter((g) => grounderIds.includes(g.id))
@@ -946,6 +948,7 @@ export class DojoMultimodalDriftStore {
   }
 
   async getOverview(deps: { runs: RunStore; skills: SkillStore }): Promise<DojoMultimodalAndDriftOverview> {
+    assertStateReadable(this.corruptError)
     // Ensure at least one initial drift analysis report exists from the latest Dojo run or baseline
     if (this.state.driftReports.length === 0) {
       const allRuns = await deps.runs.list()

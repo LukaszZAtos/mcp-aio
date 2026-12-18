@@ -10,6 +10,11 @@ import { AgentControlStore } from '../agent-env-mcp-server/src/store/agent-contr
 import { BudgetStore } from '../agent-env-mcp-server/src/store/budgets.js'
 import { PolicyStore } from '../agent-env-mcp-server/src/store/policies.js'
 import { WorkflowStore } from '../agent-env-mcp-server/src/store/workflows.js'
+import { CorruptStateFileError } from '../agent-env-mcp-server/src/lib/json-store.js'
+import { SweeperAndPrioritizerStore } from '../agent-env-mcp-server/src/store/sweeper-prioritizer.js'
+import { DojoMultimodalDriftStore } from '../agent-env-mcp-server/src/store/dojo-multimodal-drift.js'
+import { AgentEfficiencyHubStore } from '../agent-env-mcp-server/src/store/agent-efficiency-hub.js'
+import { DojoTemplateLibraryStore } from '../agent-env-mcp-server/src/store/dojo-templates-executive.js'
 import { corruptionSummary } from '../agent-env-mcp-server/src/store/quarantine.js'
 import {
   inspectAgentHome,
@@ -1119,6 +1124,159 @@ let sourceHome = ''
   }
   const defaultBackups = (await readdir(defaultRetentionHome)).filter((name) => name.startsWith('state-backup-'))
   assert.equal(defaultBackups.length, DEFAULT_BACKUP_RETENTION, 'default retention keeps 5 newest backups')
+}
+
+// 14. R171: read getters of the four in-memory-cache stores throw the
+// corrupt-file error (file name and quarantine copy) instead of serving the
+// default state; the corrupt file stays unchanged and a healthy file still works.
+{
+  const qHome = join(root, 'r171-read-guards')
+  await mkdir(qHome, { recursive: true })
+  const assertCorrupt = async (read: () => unknown, store: string, file: string): Promise<void> => {
+    const raw = await readFile(file, 'utf8')
+    let seen: CorruptStateFileError | null = null
+    await assert.rejects(async () => read(), (error: unknown) => {
+      assert.ok(error instanceof CorruptStateFileError, `${store}: read throws CorruptStateFileError`)
+      assert.equal(error.store, store)
+      assert.equal(error.file, file)
+      assert.ok(
+        error.quarantineFile.startsWith(`${file}.corrupt-`),
+        `${store}: quarantine copy lies next to the file`,
+      )
+      assert.match(error.message, new RegExp(`${basename(file)}.*corrupt`, 'i'))
+      assert.ok(error.message.includes(error.quarantineFile), `${store}: error names the quarantine copy`)
+      seen = error
+      return true
+    })
+    const quarantineFile = (seen as CorruptStateFileError | null)?.quarantineFile ?? ''
+    assert.equal((await stat(quarantineFile)).mode & 0o777, 0o600, `${store}: quarantine copy is 0600`)
+    assert.equal(await readFile(quarantineFile, 'utf8'), raw, `${store}: quarantine copy keeps the bytes`)
+    assert.equal(await readFile(file, 'utf8'), raw, `${store}: corrupt file is not overwritten`)
+  }
+
+  // sweeper-prioritizer
+  const sweeperFile = join(qHome, 'sweeper-prioritizer.json')
+  await put(qHome, 'sweeper-prioritizer.json', '{"version":1,')
+  const sweeper = new SweeperAndPrioritizerStore(qHome)
+  await sweeper.init()
+  await assertCorrupt(() => sweeper.getSweeperOverview({} as never), 'sweeper-prioritizer', sweeperFile)
+  await assert.rejects(() => sweeper.updateSweeperConfig({ idleWindowSeconds: 5 }), /corrupt/i)
+  assert.equal(await readFile(sweeperFile, 'utf8'), '{"version":1,', 'sweeper file is not overwritten')
+
+  // dojo-multimodal-drift
+  const driftFile = join(qHome, 'dojo-multimodal-drift.json')
+  await put(qHome, 'dojo-multimodal-drift.json', '{"grounders":[')
+  const drift = new DojoMultimodalDriftStore(qHome)
+  await drift.init()
+  await assertCorrupt(() => drift.listGrounders(), 'dojo-multimodal-drift', driftFile)
+  await assertCorrupt(
+    () => drift.buildCompiledGrounderPromptBlock(),
+    'dojo-multimodal-drift',
+    driftFile,
+  )
+  await assertCorrupt(() => drift.getOverview({} as never), 'dojo-multimodal-drift', driftFile)
+  assert.equal(await readFile(driftFile, 'utf8'), '{"grounders":[', 'drift file is not overwritten')
+
+  // agent-efficiency-hub
+  const hubFile = join(qHome, 'agent-efficiency-hub.json')
+  await put(qHome, 'agent-efficiency-hub.json', '{"hypotheses":[')
+  const hub = new AgentEfficiencyHubStore(qHome)
+  await hub.init()
+  await assertCorrupt(() => hub.getHypothesis('hyp_any'), 'efficiency-hub', hubFile)
+  await assertCorrupt(() => hub.getOverviewReport(), 'efficiency-hub', hubFile)
+  await assert.rejects(
+    () => hub.manageHypothesisLedger({ action: 'propose', hypothesisStatement: 'x' }),
+    /corrupt/i,
+  )
+  assert.equal(await readFile(hubFile, 'utf8'), '{"hypotheses":[', 'efficiency hub file is not overwritten')
+
+  // dojo-templates-executive
+  const templatesFile = join(qHome, 'dojo-templates.json')
+  await put(qHome, 'dojo-templates.json', '{"templates":[')
+  const templates = new DojoTemplateLibraryStore(qHome)
+  await templates.init()
+  await assertCorrupt(() => templates.listTemplates(), 'dojo-templates', templatesFile)
+  await assertCorrupt(() => templates.getTemplate('tpl_any'), 'dojo-templates', templatesFile)
+  assert.equal(await readFile(templatesFile, 'utf8'), '{"templates":[', 'templates file is not overwritten')
+
+  // Healthy files still load and serve their data and defaults.
+  const healthy = join(root, 'r171-healthy')
+  await mkdir(join(healthy, 'sweeper'), { recursive: true })
+  await put(
+    join(healthy, 'sweeper'),
+    'sweeper-prioritizer.json',
+    JSON.stringify({
+      version: 1,
+      sweeperConfig: { utilityThreshold: 42 },
+      pinnedExemptKeys: [],
+      archivedNodes: [],
+      sweepHistory: [],
+      cumulativeTokensReclaimed: 0,
+      rlConfig: {
+        learningRateAlpha: 0.25,
+        discountFactorGamma: 0.85,
+        bottleneckResolutionBonus: 0.65,
+        autoAssignHighPriorityTags: true,
+      },
+      qTable: [],
+      recentEpisodes: [],
+      appliedTaskTags: {},
+    }),
+  )
+  const healthySweeper = new SweeperAndPrioritizerStore(join(healthy, 'sweeper'))
+  await healthySweeper.init()
+  const sweeperOverview = await healthySweeper.getSweeperOverview({
+    memory: {
+      list: async () => [
+        {
+          key: 'ephemeral/sample',
+          value: 'sample value',
+          tags: ['ephemeral'],
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    },
+    graph: { listEdges: async () => [] },
+    runs: { list: async () => [] },
+    traces: { read: async () => [] },
+    goals: { list: async () => [] },
+  } as never)
+  assert.equal(sweeperOverview.config.utilityThreshold, 42, 'healthy sweeper file keeps its config')
+  assert.equal(sweeperOverview.evaluatedNodes.length, 1, 'healthy sweeper overview reads the memory')
+
+  await mkdir(join(healthy, 'drift'), { recursive: true })
+  await put(
+    join(healthy, 'drift'),
+    'dojo-multimodal-drift.json',
+    JSON.stringify({
+      version: 1,
+      grounders: [{ id: 'g_healthy', modality: 'image', sourceChannel: 'file_upload', pinnedToActiveContext: false }],
+      driftReports: [{ id: 'drift_healthy', driftStatus: 'aligned', alignmentScorePct: 100 }],
+      reanchoredSessionsCount: 0,
+    }),
+  )
+  const healthyDrift = new DojoMultimodalDriftStore(join(healthy, 'drift'))
+  await healthyDrift.init()
+  assert.equal(healthyDrift.listGrounders().length, 1, 'healthy drift file keeps its grounders')
+  assert.equal(healthyDrift.buildCompiledGrounderPromptBlock().includedGrounders.length, 0)
+  const driftOverview = await healthyDrift.getOverview({
+    runs: { list: async () => [] },
+    skills: { read: async () => null },
+  } as never)
+  assert.equal(driftOverview.latestDriftReport?.id, 'drift_healthy', 'healthy drift overview reads its report')
+
+  await mkdir(join(healthy, 'hub'), { recursive: true })
+  const healthyHub = new AgentEfficiencyHubStore(join(healthy, 'hub'))
+  await healthyHub.init()
+  assert.ok(healthyHub.getHypothesis('hyp_auth_token_clamp_01'), 'healthy efficiency hub serves a hypothesis')
+  assert.equal(healthyHub.getOverviewReport().summary.totalPillarsActive, 10, 'healthy efficiency hub serves its report')
+
+  await mkdir(join(healthy, 'templates'), { recursive: true })
+  const healthyTemplates = new DojoTemplateLibraryStore(join(healthy, 'templates'))
+  await healthyTemplates.init()
+  const templateList = healthyTemplates.listTemplates()
+  assert.ok(templateList.length > 0, 'healthy template store lists the built-in templates')
+  assert.ok(healthyTemplates.getTemplate(templateList[0]!.id), 'healthy template store finds a template')
 }
 
 await rm(root, { recursive: true, force: true })

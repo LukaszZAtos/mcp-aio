@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { assertStateReadable } from '../lib/json-store.js'
 import type { OptimizationJournalStore, SkillOptimizationRecord, AgentInsightFinding } from './optimization-journal.js'
 import type { TraceStore } from './traces.js'
 import type { SkillStore } from './skills.js'
@@ -435,6 +436,7 @@ export class DojoTemplateLibraryStore {
   }
 
   listTemplates(filter?: { category?: string; query?: string }): DojoRunTemplate[] {
+    assertStateReadable(this.corruptError)
     let list = this.templates.map(cloneTemplate)
     if (filter?.category && filter.category !== 'all') {
       list = list.filter((t) => t.category === filter.category)
@@ -453,6 +455,7 @@ export class DojoTemplateLibraryStore {
   }
 
   getTemplate(idOrSlug: string): DojoRunTemplate | undefined {
+    assertStateReadable(this.corruptError)
     const found = this.templates.find((t) => t.id === idOrSlug || t.slug === idOrSlug)
     return found ? cloneTemplate(found) : undefined
   }
