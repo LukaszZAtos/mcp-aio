@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { ACCURACY_COMBINED, ACCURACY_CONTROL12, ACCURACY_FACTS, ACCURACY_SETS } from '../../src/accuracy-data.ts'
+import { QUALITY_EVAL } from '../../src/quality-eval-data.ts'
 import { validateControl12Report } from '../../scripts/lib/control12-validation.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -316,8 +317,84 @@ async function main(): Promise<void> {
   assert.ok(english.includes('computed by the API for the active range and filters'))
   assert.ok(!english.includes('six new, frozen sets'))
 
+  // R231 / T27: the site quality data must match the frozen task set and its
+  // .sha256 sidecar. The first real-model result stays pending key; the fake
+  // fixture is explicitly not a model measurement.
+  const taskPath = join(root, 'console', 'scripts', 'real-model-eval-tasks.json')
+  const taskRaw = await readFile(taskPath, 'utf8')
+  const taskDoc = JSON.parse(taskRaw) as {
+    tasks: Array<{ id: string; category: string }>
+    config: { provider: string; defaultModel: string; temperature: number; maxTokens: number; maxTurns: number }
+  }
+  const taskSidecar = (await readFile(`${taskPath}.sha256`, 'utf8')).trim().split(/\s+/)[0]
+  const taskHash = createHash('sha256').update(taskRaw).digest('hex')
+  assert.equal(taskSidecar, taskHash, 'R231 task-set sidecar matches the JSON bytes')
+  assert.equal(QUALITY_EVAL.sha256, taskHash, 'site quality data uses the frozen task-set hash')
+  assert.equal(QUALITY_EVAL.tasks, 17)
+  assert.equal(taskDoc.tasks.length, QUALITY_EVAL.tasks)
+  assert.equal(new Set(taskDoc.tasks.map((task) => task.id)).size, QUALITY_EVAL.tasks)
+  const counts = new Map<string, number>()
+  for (const task of taskDoc.tasks) counts.set(task.category, (counts.get(task.category) ?? 0) + 1)
+  assert.deepEqual(
+    QUALITY_EVAL.categories.map((category) => ({ id: category.id, count: category.count })),
+    ['search', 'select', 'args', 'read', 'chain'].map((id) => ({ id, count: counts.get(id) ?? 0 })),
+  )
+  assert.deepEqual(
+    QUALITY_EVAL.categories.map((category) => category.count),
+    [3, 3, 4, 3, 4],
+  )
+  assert.equal(QUALITY_EVAL.categories.reduce((sum, category) => sum + category.count, 0), QUALITY_EVAL.tasks)
+  assert.equal(QUALITY_EVAL.settings.provider, taskDoc.config.provider)
+  assert.equal(QUALITY_EVAL.settings.model, taskDoc.config.defaultModel)
+  assert.equal(QUALITY_EVAL.settings.temperature, taskDoc.config.temperature)
+  assert.equal(QUALITY_EVAL.settings.maxTokens, taskDoc.config.maxTokens)
+  assert.equal(QUALITY_EVAL.settings.maxTurns, taskDoc.config.maxTurns)
+  assert.equal(QUALITY_EVAL.settings.model, 'gpt-4o-mini')
+  assert.equal(QUALITY_EVAL.settings.temperature, 0)
+  assert.equal(QUALITY_EVAL.settings.maxTokens, 1600)
+  assert.equal(QUALITY_EVAL.settings.maxTurns, 8)
+  assert.equal(QUALITY_EVAL.firstResult.status, 'pending_key')
+  assert.equal(QUALITY_EVAL.firstResult.label, 'pending key')
+  assert.equal(QUALITY_EVAL.firstResult.passed, null)
+  assert.equal(QUALITY_EVAL.firstResult.failed, null)
+  assert.equal(QUALITY_EVAL.firstResult.average, null)
+  assert.equal(QUALITY_EVAL.fixture.status, 'fixture_not_model')
+  assert.equal(QUALITY_EVAL.fixture.passed, 17)
+  assert.equal(QUALITY_EVAL.fixture.tasks, 17)
+  assert.notEqual(QUALITY_EVAL.firstResult.status, QUALITY_EVAL.fixture.status)
+  const proof = await readFile(join(root, 'console', 'docs', 'proof', 'r231-r33-real-model-eval.md'), 'utf8')
+  assert.ok(proof.includes('pending key'), 'R231 proof keeps the pending key result')
+  assert.ok(proof.includes('77befb3a52bc0af57b75b68943da0fff168042adc7c0dde0e1bbe205264e5600'))
+  assert.ok(proof.includes('FAKE fixture'), 'R231 proof labels the fake run as a fixture')
+
+  const qualitySection = await readFile(join(root, 'src', 'sections', 'Accuracy.tsx'), 'utf8')
+  assert.ok(qualitySection.includes('data-quality-eval'))
+  assert.ok(qualitySection.includes('QUALITY_EVAL'))
+  assert.ok(qualitySection.includes('TaskSetChart'))
+  assert.ok(qualitySection.includes('QUALITY_EVAL.firstResult.label'), 'the page renders the pending key status from data')
+  assert.ok(qualitySection.includes('QUALITY_EVAL.sha256'), 'the page shows the full task-set hash in details')
+  assert.ok(qualitySection.includes('<details'), 'the full hash sits in a details block')
+  const taskChart = await readFile(join(root, 'src', 'components', 'charts', 'TaskSetChart.tsx'), 'utf8')
+  assert.ok(taskChart.includes('useDraw'), 'task chart animation respects prefers-reduced-motion through useDraw')
+  assert.ok(taskChart.includes('data-task-set-chart'))
+  assert.ok((taskChart.match(/bar: 'var\(--color-/g) ?? []).length >= 5, 'task chart has five palette tones')
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const copy = await readFile(join(root, 'src', 'i18n', 'copy', `lazy-${code}.ts`), 'utf8')
+    assert.ok(copy.includes('eval: {'), `${code} copy has the quality-eval block`)
+    assert.ok(copy.includes('QUALITY_EVAL.tasks'), `${code} copy uses R231 task count`)
+    assert.ok(copy.includes('pending key'), `${code} copy names the pending key status`)
+    assert.ok(copy.includes('fixtureNote:'), `${code} copy labels the fixture as not a model measurement`)
+    assert.ok(copy.includes('rulesTitle:'), `${code} copy states the publication rule`)
+  }
+  const englishEval = await readFile(join(root, 'src', 'i18n', 'copy', 'lazy-en.ts'), 'utf8')
+  for (const foreign of ['Oczekiwanie na klucz', 'Atrapa (fixture)', 'Sukces zadań', 'Wyszukiwanie']) {
+    assert.ok(!englishEval.includes(foreign), `English copy has no Polish QA fallback: ${foreign}`)
+  }
+  assert.ok(englishEval.includes('Fixture · not a model measurement'))
+  assert.ok(englishEval.includes('Pending key'))
+
   console.log(
-    'site accuracy data tests passed: 9 sets, 575 queries, control4 0.433 -> control12 0.583 baseline -> 1.000 after fix, combined 755 queries, control12 validator negative cases',
+    'site accuracy data tests passed: 9 sets, 575 queries, control4 0.433 -> control12 0.583 baseline -> 1.000 after fix, combined 755 queries, control12 validator negative cases; R231 quality eval: 17 frozen tasks, 3/3/4/3/4, hash matches, pending key, fixture labelled, 6 languages',
   )
 }
 

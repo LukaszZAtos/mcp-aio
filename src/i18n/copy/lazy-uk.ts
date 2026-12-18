@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
 const fmt = (value: number, digits = 0) =>
@@ -692,6 +693,34 @@ export const lazyUk: LazyCopy = {
       `База control12: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Після виправлень: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Набори налаштування control1–control3 окремі; інформативний блок суми додає їх до всіх вимірювальних наборів (${fmt(ACCURACY_FACTS.combinedSets)} наборів, ${fmt(ACCURACY_FACTS.combinedQueries)} запитів, поточні показники після виправлень). Самі вимірювальні набори — це ${fmt(ACCURACY_FACTS.totalQueries)} фіксованих запитів, а не гарантія для кожного запиту.`,
     ],
+    eval: {
+      eyebrow: 'Успіх завдань із реальною моделлю · R231 / T27',
+      title: 'Успіх завдань із реальною моделлю: виміряно, а не вгадано',
+      sub: `Заморожений набір із ${fmt(QUALITY_EVAL.tasks)} завдань перевіряє, чи реальна модель знаходить, обирає та викликає правильний інструмент із правильними аргументами, читає результат і завершує ланцюг із 2–4 кроків. Перший реальний прогін чекає на ключ моделі; сторінка не показує вигаданого результату.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} заморожених завдань за типом`,
+      axisLabel: 'завдання',
+      categories: { search: 'Пошук', select: 'Вибір', args: 'Аргументи', read: 'Читання', chain: 'Ланцюги' },
+      firstResultLabel: 'Перший результат із реальною моделлю',
+      firstResultTitle: 'Очікування ключа: перший сліпий прогін ще не відбувся',
+      firstResultNote: 'У тестовому середовищі немає ключа моделі. Harness завершується повідомленням pending key, не записує результат і ніколи його не вгадує. З ключем він вимірює кожне завдання з причиною успіху або невдачі, токенами, часом і формою виклику (direct або gateway).',
+      tasksUnit: 'завдань у замороженому наборі',
+      fixtureBadge: 'Фікстура (fixture) · не вимірювання моделі',
+      fixtureTitle: '17/17 із детермінованою моделлю-заглушкою',
+      fixtureNote: 'Заглушка діє за очікуваним планом на справжньому сервері. Це перевіряє harness, оцінювання та валідацію результату, а не якість моделі. Вона позначена як фікстура і ніколи не показується як реальний результат.',
+      settingsLabel: 'Модель і налаштування',
+      settingsNote: 'Модель, температура, максимум токенів, максимум ходів і режим записуються в кожен звіт. Ключ API й endpoint беруться лише зі змінних середовища; у репозиторії немає секрету.',
+      hashLabel: 'SHA-256 замороженого набору',
+      hashNote: 'Записаний до першого прогону. Harness перевіряє хеш і відмовляється працювати зі зміненим набором; наявні набори R2 і R221 ніколи не налаштовуються.',
+      hashFullLabel: 'Показати повний SHA-256',
+      rulesTitle: 'Як публікується результат',
+      rules: [
+        'Кожен етап відкриває новий сліпий набір власним методом.',
+        'Хеш набору записується до першого прогону і не оновлюється після редагування.',
+        'Наявні набори лише для читання; новий випадок відкриває новий набір.',
+        'Перший результат публікується без змін; повторний прогін після виправлень — це значення регресії.',
+        'Невдачі наводяться поруч із середніми, кожна з причиною, токенами й часом.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Навчання з використання · симуляція',

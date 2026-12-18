@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
 const fmt = (value: number, digits = 0) =>
@@ -692,6 +693,34 @@ export const lazyPl: LazyCopy = {
       `control12 — pomiar bazowy: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Po poprawkach: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Zestawy dostrojenia control1–control3 są osobne; informacyjne pole sumy dokłada je do wszystkich zestawów pomiarowych (${fmt(ACCURACY_FACTS.combinedSets)} zestawów, ${fmt(ACCURACY_FACTS.combinedQueries)} zapytań, bieżące wyniki po poprawkach). Same zestawy pomiarowe to ${fmt(ACCURACY_FACTS.totalQueries)} stałych pytań, a nie gwarancja dla każdego zapytania.`,
     ],
+    eval: {
+      eyebrow: 'Sukces zadań z prawdziwym modelem · R231 / T27',
+      title: 'Sukces zadań z prawdziwym modelem: pomiar, nie zgadywanie',
+      sub: `Zamrożony zestaw ${fmt(QUALITY_EVAL.tasks)} zadań sprawdza, czy prawdziwy model znajdzie, wybierze i wywoła właściwe narzędzie z właściwymi argumentami, odczyta wynik i skończy łańcuch 2–4 kroków. Pierwszy prawdziwy przebieg czeka na klucz modelu; strona nie pokazuje wymyślonego wyniku.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} zamrożonych zadań według rodzaju`,
+      axisLabel: 'zadania',
+      categories: { search: 'Wyszukiwanie', select: 'Wybór', args: 'Argumenty', read: 'Odczyt', chain: 'Łańcuchy' },
+      firstResultLabel: 'Pierwszy wynik z prawdziwym modelem',
+      firstResultTitle: 'Oczekiwanie na klucz: pierwszy ślepy przebieg jeszcze się nie odbył',
+      firstResultNote: 'W środowisku testowym nie ma klucza modelu. Harness kończy się komunikatem pending key, nie zapisuje wyniku i nigdy go nie zgaduje. Po podaniu klucza mierzy każde zadanie z powodem zdania lub porażki, tokenami, czasem i kształtem wywołania (direct lub gateway).',
+      tasksUnit: 'zadań w zamrożonym zestawie',
+      fixtureBadge: 'Atrapa (fixture) · nie pomiar modelu',
+      fixtureTitle: '17/17 na deterministycznej atrapie',
+      fixtureNote: 'Atrapa podąża za oczekiwanym planem wobec prawdziwego serwera. To sprawdza harness, ocenę i walidację wyniku, a nie jakość modelu. Jest oznaczona jako atrapa i nigdy nie jest pokazywana jako prawdziwy wynik.',
+      settingsLabel: 'Model i ustawienia',
+      settingsNote: 'Model, temperatura, maks. tokenów, maks. tur i tryb są zapisane w każdym raporcie. Klucz API i endpoint pochodzą tylko ze zmiennych środowiskowych; w repozytorium nie ma sekretu.',
+      hashLabel: 'SHA-256 zamrożonego zestawu',
+      hashNote: 'Zapisany przed pierwszym przebiegiem. Harness sprawdza hash i odmawia uruchomienia przy zmienionym zestawie; istniejących zestawów R2 i R221 nie wolno dostrajać.',
+      hashFullLabel: 'Pokaż pełny SHA-256',
+      rulesTitle: 'Jak publikujemy wynik',
+      rules: [
+        'Każdy etap otwiera nowy ślepy zestaw własną metodą.',
+        'Hash zestawu jest zapisany przed pierwszym przebiegiem i nie jest odświeżany po edycji.',
+        'Istniejące zestawy są tylko do odczytu; nowy przypadek otwiera nowy zestaw.',
+        'Pierwszy wynik publikujemy bez zmian; ponowny przebieg po poprawkach to wynik regresji.',
+        'Porażki są wymienione obok średnich, każda z powodem, tokenami i czasem.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Uczenie z użycia · symulacja',

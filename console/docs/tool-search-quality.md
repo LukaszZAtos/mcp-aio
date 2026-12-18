@@ -90,3 +90,17 @@ R231 / T27 harness: `scripts/real-model-eval.mts` (core in
 `scripts/real-model-eval-tasks.json` with its `.sha256` sidecar. Run from
 `console/` with `EVAL_MODEL_API_KEY=... npx tsx scripts/real-model-eval.mts
 --mode gateway` (or `--mode direct`).
+
+## Public quality section on the site (R233 / R33)
+
+The website shows this measurement in the existing quality section
+(`#quality`, with the `#accuracy` anchor) as **Real-model task success** in six
+languages: the frozen 17-task set (3 search, 3 selection, 4 arguments, 3 read
+result, 4 chains), the short task-set hash with the full SHA-256 in details,
+the model and settings, the first result status **pending key**, the
+`--fake` 17/17 run clearly labelled as a fixture and not a model measurement,
+and the five publication rules above (new blind set per stage, hash before the
+first run, existing sets read-only, first result unchanged, failures beside
+averages). Values live in `src/quality-eval-data.ts` and the test in
+`console/tests/site-accuracy-data.test.ts` checks them against the frozen task
+JSON and its `.sha256` sidecar. Proof: `console/docs/proof/r231-r33-site-quality.md`.

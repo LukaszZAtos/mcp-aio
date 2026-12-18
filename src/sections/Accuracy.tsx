@@ -2,9 +2,11 @@ import { TriangleAlert } from '../components/icons'
 
 import { AccuracyChart } from '../components/charts/AccuracyChart'
 import { Control12Chart } from '../components/charts/Control12Chart'
+import { TaskSetChart } from '../components/charts/TaskSetChart'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { ACCURACY_COMBINED, ACCURACY_CONTROL12, ACCURACY_FACTS, ACCURACY_SETS } from '../accuracy-data'
+import { QUALITY_EVAL } from '../quality-eval-data'
 import { REPO } from '../content'
 import { formatNumber, useI18n, type Lang } from '../i18n'
 import { useLazyCopy } from '../i18n/useLazyCopy'
@@ -65,6 +67,16 @@ export function Accuracy() {
     .map((row) => `${row.id} (${row.style}): ${row.display}, ${row.queries}, ${row.noTool}, ${row.date}`)
     .join('; ')
   const measuredDate = formatDate(ACCURACY_FACTS.measuredAt, lang)
+  const qe = a.eval
+  const shortHash = `${QUALITY_EVAL.sha256.slice(0, 12)}…${QUALITY_EVAL.sha256.slice(-8)}`
+  const evalRows = QUALITY_EVAL.categories.map((category) => ({
+    id: category.id,
+    label: qe.categories[category.id],
+    value: category.count,
+    display: num(category.count),
+  }))
+  const evalDesc = evalRows.map((row) => `${row.label}: ${row.display}`).join('; ')
+  const ruleKeys = qe.rules
 
   const c12 = ACCURACY_CONTROL12
   const ratio = (correct: number, total: number) => (total > 0 ? correct / total : 0)
@@ -233,6 +245,97 @@ export function Accuracy() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-span-12 mt-10 border-t border-line pt-10" data-quality-eval aria-labelledby="quality-eval-title">
+          <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{qe.eyebrow}</p>
+          <h3 id="quality-eval-title" className="mt-2 t-h2 text-fg">{qe.title}</h3>
+          <p className="mt-2 max-w-[82ch] t-body-sm leading-[1.5] text-muted">{qe.sub}</p>
+
+          <div className="mt-7 grid gap-x-10 gap-y-8 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-7">
+              <div className="rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h4 className="t-body font-semibold text-fg">{qe.chartTitle}</h4>
+                  <p className="t-mono text-faint">{qe.axisLabel}</p>
+                </div>
+                <TaskSetChart className="mt-4" data={evalRows} title={qe.chartTitle} desc={evalDesc} axisLabel={qe.axisLabel} />
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0 rounded-card border border-line-strong bg-panel p-5" data-quality-eval-pending>
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-warn">{qe.firstResultLabel}</p>
+                  <p className="mt-1.5 t-h2 tabular-nums text-warn" data-quality-eval-status>{QUALITY_EVAL.firstResult.label}</p>
+                  <p className="mt-1 t-body-sm font-semibold text-fg">{qe.firstResultTitle}</p>
+                  <p className="mt-1.5 t-body-sm leading-[1.45] text-muted">{qe.firstResultNote}</p>
+                  <p className="mt-3 t-mono text-[11px] leading-[1.5] text-faint">
+                    {num(QUALITY_EVAL.firstResult.tasks)} {qe.tasksUnit}
+                  </p>
+                </div>
+                <div className="min-w-0 rounded-card border border-dashed border-line-strong bg-panel p-5" data-quality-eval-fixture>
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-muted">{qe.fixtureBadge}</p>
+                  <p className="mt-1.5 t-h2 tabular-nums text-muted">
+                    {num(QUALITY_EVAL.fixture.passed)}/{num(QUALITY_EVAL.fixture.tasks)}
+                  </p>
+                  <p className="mt-1 t-body-sm font-semibold text-fg">{qe.fixtureTitle}</p>
+                  <p className="mt-1.5 t-body-sm leading-[1.45] text-muted">{qe.fixtureNote}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-card border border-line-strong bg-panel p-5">
+                <h4 className="t-body font-semibold text-fg">{qe.settingsLabel}</h4>
+                <p className="mt-2 break-words t-mono text-[12px] leading-[1.6] text-soft">
+                  {QUALITY_EVAL.settings.provider} · {QUALITY_EVAL.settings.model} · temp {num(QUALITY_EVAL.settings.temperature)} · maxTokens {num(QUALITY_EVAL.settings.maxTokens)} · maxTurns {num(QUALITY_EVAL.settings.maxTurns)} · {QUALITY_EVAL.settings.modes.join(' / ')}
+                </p>
+                <p className="mt-2 t-body-sm leading-[1.45] text-muted">{qe.settingsNote}</p>
+                <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line pt-3">
+                  <span className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">{qe.hashLabel}</span>
+                  <code className="break-all font-mono text-[12px] text-fg" title={QUALITY_EVAL.sha256}>{shortHash}</code>
+                </div>
+                <p className="mt-1.5 t-body-sm leading-[1.45] text-muted">{qe.hashNote}</p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer t-body-sm font-semibold text-brand-text">{qe.hashFullLabel}</summary>
+                  <code className="mt-2 block break-all rounded border border-line bg-raised/40 p-2 font-mono text-[11px] leading-[1.5] text-soft">
+                    {QUALITY_EVAL.sha256}
+                  </code>
+                </details>
+              </div>
+
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
+                <span>{t.ui.source}</span>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.taskSetUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {QUALITY_EVAL.taskSetUrl}
+                </a>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.hashUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  .sha256
+                </a>
+                <span aria-hidden>·</span>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.proofUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {QUALITY_EVAL.proofUrl}
+                </a>
+                <span aria-hidden>·</span>
+                <code className="font-mono text-[12px] text-soft">src/quality-eval-data.ts</code>
+                <span aria-hidden>·</span>
+                <span className="whitespace-nowrap">{formatDate(QUALITY_EVAL.frozenAt, lang)}</span>
+              </p>
+            </div>
+
+            <div className="min-w-0 lg:col-span-5">
+              <div className="border-t border-line pt-5 lg:border-t-0 lg:pt-0">
+                <h4 className="t-body font-semibold text-fg">{qe.rulesTitle}</h4>
+                <ul className="mt-3 grid gap-2.5">
+                  {ruleKeys.map((item) => (
+                    <li key={item} className="flex gap-2.5 t-body-sm leading-[1.5] text-muted">
+                      <span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" />
+                      <span className="min-w-0">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </div>

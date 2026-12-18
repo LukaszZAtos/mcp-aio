@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
 const fmt = (value: number, digits = 0) =>
@@ -686,6 +687,34 @@ export const lazyFr: LazyCopy = {
       `Base de control12 : top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Après corrections : top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Les ensembles de réglage control1–control3 sont séparés ; l’encadré informatif de total les ajoute à tous les ensembles de mesure (${fmt(ACCURACY_FACTS.combinedSets)} ensembles, ${fmt(ACCURACY_FACTS.combinedQueries)} requêtes, valeurs actuelles après corrections). Les ensembles de mesure eux-mêmes sont ${fmt(ACCURACY_FACTS.totalQueries)} requêtes fixes, pas une garantie pour chaque requête.`,
     ],
+    eval: {
+      eyebrow: 'Réussite des tâches avec un vrai modèle · R231 / T27',
+      title: 'Réussite des tâches avec un vrai modèle : mesurée, pas devinée',
+      sub: `Un ensemble figé de ${fmt(QUALITY_EVAL.tasks)} tâches vérifie si un vrai modèle trouve, choisit et appelle le bon outil avec les bons arguments, lit le résultat et termine une chaîne de 2 à 4 étapes. Le premier passage réel attend une clé de modèle ; la page n’affiche aucun score inventé.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} tâches figées par type`,
+      axisLabel: 'tâches',
+      categories: { search: 'Recherche', select: 'Sélection', args: 'Arguments', read: 'Lecture', chain: 'Chaînes' },
+      firstResultLabel: 'Premier résultat avec un vrai modèle',
+      firstResultTitle: 'En attente de clé : le premier passage à l’aveugle n’a pas encore eu lieu',
+      firstResultNote: 'Aucune clé de modèle n’est définie dans l’environnement de test. Le harness se termine par pending key, n’écrit aucun résultat et n’en devine jamais. Avec une clé, il mesure chaque tâche avec le motif de réussite ou d’échec, les tokens, le temps et la forme d’appel (direct ou gateway).',
+      tasksUnit: 'tâches dans l’ensemble figé',
+      fixtureBadge: 'Fixture · pas une mesure du modèle',
+      fixtureTitle: '17/17 avec un agent simulé déterministe',
+      fixtureNote: 'L’agent simulé suit le plan attendu face au vrai serveur. Cela vérifie le harness, la notation et la validation du résultat, pas la qualité du modèle. Il est étiqueté comme fixture et n’est jamais présenté comme un résultat réel.',
+      settingsLabel: 'Modèle et réglages',
+      settingsNote: 'Le modèle, la température, les tokens maximaux, les tours maximaux et le mode sont enregistrés dans chaque rapport. La clé d’API et le point d’accès viennent uniquement des variables d’environnement ; aucun secret n’est stocké dans le dépôt.',
+      hashLabel: 'SHA-256 de l’ensemble figé',
+      hashNote: 'Écrit avant le premier passage. Le harness vérifie le hash et refuse un ensemble modifié ; les ensembles existants R2 et R221 ne sont jamais réglés.',
+      hashFullLabel: 'Afficher le SHA-256 complet',
+      rulesTitle: 'Comment un résultat est publié',
+      rules: [
+        'Chaque étape ouvre un nouvel ensemble à l’aveugle avec sa propre méthode.',
+        'Le hash de l’ensemble est enregistré avant le premier passage et n’est pas actualisé après édition.',
+        'Les ensembles existants sont en lecture seule ; un nouveau cas ouvre un nouvel ensemble.',
+        'Le premier résultat est publié sans changement ; un nouveau passage après corrections est une valeur de régression.',
+        'Les échecs figurent à côté des moyennes, chacun avec son motif, ses tokens et son temps.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Apprentissage d’usage · simulation',

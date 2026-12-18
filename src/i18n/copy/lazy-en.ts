@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 
 const date = MEASURED.date
 
@@ -709,6 +710,34 @@ export const lazyEn = {
       `control12 baseline: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. After fixes: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Tuning sets control1–control3 are separate; the informational combined box adds them to all measurement sets (${fmt(ACCURACY_FACTS.combinedSets)} sets, ${fmt(ACCURACY_FACTS.combinedQueries)} queries, current after-fix values). The measurement sets themselves are ${fmt(ACCURACY_FACTS.totalQueries)} fixed queries, not a guarantee for every query.`,
     ],
+    eval: {
+      eyebrow: 'Real-model task success · R231 / T27',
+      title: 'Real-model task success: measured, not guessed',
+      sub: `A frozen set of ${fmt(QUALITY_EVAL.tasks)} tasks tests whether a real model finds, selects and calls the right tool with the right arguments, reads the result and finishes a 2–4-step chain. The first real run is pending a model key; the page shows no invented score.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} frozen tasks by kind`,
+      axisLabel: 'tasks',
+      categories: { search: 'Search', select: 'Selection', args: 'Arguments', read: 'Read result', chain: 'Chains' },
+      firstResultLabel: 'First real-model result',
+      firstResultTitle: 'Pending key: the first blind run has not happened yet',
+      firstResultNote: 'No model key is set in the test environment. The harness exits with pending key, writes no result and never guesses one. When a key is provided it measures each task with a pass/fail reason, tokens, time and call shape (direct or gateway).',
+      tasksUnit: 'tasks in the frozen set',
+      fixtureBadge: 'Fixture · not a model measurement',
+      fixtureTitle: '17/17 deterministic fake agent',
+      fixtureNote: 'The fake agent follows the expected plan against the real server. It proves the harness, scoring and result validation work, not model quality. It is labelled as a fixture and is never shown as a real score.',
+      settingsLabel: 'Pinned model and settings',
+      settingsNote: 'The model, temperature, max tokens, max turns and mode are recorded in every report. The API key and endpoint come only from environment variables; no secret is stored in the repository.',
+      hashLabel: 'Frozen task-set SHA-256',
+      hashNote: 'Committed before the first run. The harness checks the hash and refuses a changed set; existing R2 and R221 sets are never tuned on.',
+      hashFullLabel: 'Show full SHA-256',
+      rulesTitle: 'How a result is published',
+      rules: [
+        'Every stage opens a new blind set with its own method.',
+        'The set hash is committed before the first run and never refreshed after edits.',
+        'Existing sets are read-only; a new case opens a new set instead.',
+        'The first result is published without changes; a rerun after fixes is a regression value.',
+        'Failures are listed beside averages, each with its reason, tokens and time.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Usage learning · simulation',

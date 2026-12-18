@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
 const fmt = (value: number, digits = 0) =>
@@ -684,6 +685,34 @@ export const lazyDe: LazyCopy = {
       `control12-Baseline: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Nach Korrekturen: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Die Tuning-Sätze control1–control3 sind getrennt; die informative Summenbox nimmt sie zu allen Messsätzen hinzu (${fmt(ACCURACY_FACTS.combinedSets)} Sätze, ${fmt(ACCURACY_FACTS.combinedQueries)} Abfragen, aktuelle Werte nach Korrekturen). Die Messsätze selbst sind ${fmt(ACCURACY_FACTS.totalQueries)} feste Abfragen, keine Garantie für jede Anfrage.`,
     ],
+    eval: {
+      eyebrow: 'Erfolg echter Modellaufgaben · R231 / T27',
+      title: 'Erfolg echter Modellaufgaben: gemessen, nicht geraten',
+      sub: `Ein eingefrorener Satz von ${fmt(QUALITY_EVAL.tasks)} Aufgaben prüft, ob ein echtes Modell das richtige Werkzeug mit den richtigen Argumenten findet, auswählt und aufruft, das Ergebnis liest und eine Kette von 2–4 Schritten abschließt. Der erste echte Lauf wartet auf einen Modellschlüssel; die Seite zeigt keine erfundene Zahl.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} eingefrorene Aufgaben nach Art`,
+      axisLabel: 'Aufgaben',
+      categories: { search: 'Suche', select: 'Auswahl', args: 'Argumente', read: 'Ergebnis', chain: 'Ketten' },
+      firstResultLabel: 'Erstes Ergebnis mit echtem Modell',
+      firstResultTitle: 'Warten auf Schlüssel: Der erste blinde Lauf hat noch nicht stattgefunden',
+      firstResultNote: 'In der Testumgebung ist kein Modellschlüssel gesetzt. Der Harness endet mit pending key, schreibt kein Ergebnis und rät keines. Mit einem Schlüssel misst er jede Aufgabe mit Grund für Bestehen oder Fehlschlag, Tokens, Zeit und Aufrufart (direct oder gateway).',
+      tasksUnit: 'Aufgaben im eingefrorenen Satz',
+      fixtureBadge: 'Fixture · keine Modellmessung',
+      fixtureTitle: '17/17 deterministischer Fake-Agent',
+      fixtureNote: 'Der Fake-Agent folgt dem erwarteten Plan gegen den echten Server. Das prüft Harness, Bewertung und Ergebnisvalidierung, nicht die Modellqualität. Er ist als Fixture gekennzeichnet und wird nie als echtes Ergebnis gezeigt.',
+      settingsLabel: 'Modell und Einstellungen',
+      settingsNote: 'Modell, Temperatur, maximale Tokens, maximale Runden und Modus stehen in jedem Bericht. API-Schlüssel und Endpunkt kommen nur aus Umgebungsvariablen; im Repository liegt kein Geheimnis.',
+      hashLabel: 'SHA-256 des eingefrorenen Aufgabensatzes',
+      hashNote: 'Vor dem ersten Lauf festgeschrieben. Der Harness prüft den Hash und lehnt einen geänderten Satz ab; bestehende Sätze R2 und R221 werden nie angepasst.',
+      hashFullLabel: 'Vollständiges SHA-256 zeigen',
+      rulesTitle: 'Wie ein Ergebnis veröffentlicht wird',
+      rules: [
+        'Jede Stufe öffnet einen neuen blinden Satz mit eigener Methode.',
+        'Der Hash des Satzes wird vor dem ersten Lauf festgeschrieben und nach Änderungen nicht erneuert.',
+        'Bestehende Sätze sind schreibgeschützt; ein neuer Fall öffnet einen neuen Satz.',
+        'Das erste Ergebnis wird unverändert veröffentlicht; ein Lauf nach Korrekturen ist ein Regressionswert.',
+        'Fehlschläge stehen neben den Durchschnitten, jeder mit Grund, Tokens und Zeit.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Nutzungslernen · Simulation',

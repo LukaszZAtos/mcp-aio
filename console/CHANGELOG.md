@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: real-model task-success measurement and frozen-set rule (R233 / R33)
+
+The root website's quality section (`#quality`, `#accuracy` anchor) now shows
+**Real-model task success** in all six languages: the frozen 17-task set
+with the category chart (3 search, 3 selection, 4 arguments, 3 read result,
+4 chains), the short task-set SHA-256 with the full hash in details, pinned
+model settings (`gpt-4o-mini`, temperature 0, max tokens 1600, max turns 8,
+`gateway`/`direct`) and the publication rules from T28. The first real result
+is shown as **pending key** (no `EVAL_MODEL_API_KEY` in the environment, no
+invented score); the `--fake` 17/17 run is shown separately and labelled as a
+fixture, not a model measurement. Chart bars use the page palette and
+`useDraw`, so they sit still under `prefers-reduced-motion`. Site data lives
+in `src/quality-eval-data.ts`; `console/tests/site-accuracy-data.test.ts`
+checks it against `console/scripts/real-model-eval-tasks.json` and its
+`.sha256` sidecar plus all six language copies. `console/docs/tool-search-quality.md`
+links to the public section. Version stays 0.1.72; upstream R226 moved the tool
+count to 381 in 52 groups, this round changed no counts (88 suites, 7 profiles,
+20 hosts, 6 languages, 8 themes); no ranking, threshold, existing-set or
+structured-data changes; no publish or tag.
+
 ### Honest quality signal: real-model task-success harness and per-stage frozen sets (R231 / T27, T28)
 
 Added the real-model task-success harness (`console/scripts/real-model-eval.mts`,

@@ -6,6 +6,7 @@ import { REPO, DOCS } from '../../content'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
 import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
 const fmt = (value: number, digits = 0) => {
@@ -689,6 +690,34 @@ export const lazyEs: LazyCopy = {
       `Base de control12: top-1 ${fmt(ACCURACY_CONTROL12.baseline.top1, 3)} (${fmt(ACCURACY_CONTROL12.hits)}/${fmt(ACCURACY_CONTROL12.queries)}), top-3 ${fmt(ACCURACY_CONTROL12.baseline.top3, 3)}, MRR ${fmt(ACCURACY_CONTROL12.baseline.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.baseline.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.baseline.noToolTotal)}. Tras corregir: top-1/top-3/MRR ${fmt(ACCURACY_CONTROL12.afterFix.top1, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.top3, 3)}/${fmt(ACCURACY_CONTROL12.afterFix.mrr, 3)}, no-tool ${fmt(ACCURACY_CONTROL12.afterFix.noToolCorrect)}/${fmt(ACCURACY_CONTROL12.afterFix.noToolTotal)}.`,
       `Los conjuntos de ajuste control1–control3 van aparte; la caja informativa de suma los añade a todos los conjuntos de medición (${fmt(ACCURACY_FACTS.combinedSets)} conjuntos, ${fmt(ACCURACY_FACTS.combinedQueries)} consultas, valores actuales tras corregir). Los conjuntos de medición son ${fmt(ACCURACY_FACTS.totalQueries)} consultas fijas, no una garantía para cualquier consulta.`,
     ],
+    eval: {
+      eyebrow: 'Éxito de tareas con modelo real · R231 / T27',
+      title: 'Éxito de tareas con modelo real: medido, no adivinado',
+      sub: `Un conjunto congelado de ${fmt(QUALITY_EVAL.tasks)} tareas comprueba si un modelo real encuentra, elige y llama a la herramienta correcta con los argumentos correctos, lee el resultado y completa una cadena de 2–4 pasos. La primera ejecución real espera una clave de modelo; la página no muestra una puntuación inventada.`,
+      chartTitle: `${fmt(QUALITY_EVAL.tasks)} tareas congeladas por tipo`,
+      axisLabel: 'tareas',
+      categories: { search: 'Búsqueda', select: 'Selección', args: 'Argumentos', read: 'Lectura', chain: 'Cadenas' },
+      firstResultLabel: 'Primer resultado con modelo real',
+      firstResultTitle: 'Pendiente de clave: la primera ejecución ciega aún no se ha hecho',
+      firstResultNote: 'No hay clave de modelo en el entorno de prueba. El harness termina con pending key, no escribe resultado y nunca lo adivina. Con una clave mide cada tarea con motivo de éxito o fallo, tokens, tiempo y forma de llamada (direct o gateway).',
+      tasksUnit: 'tareas en el conjunto congelado',
+      fixtureBadge: 'Fixture · no es una medición del modelo',
+      fixtureTitle: '17/17 con agente simulado determinista',
+      fixtureNote: 'El agente simulado sigue el plan esperado contra el servidor real. Eso prueba el harness, la puntuación y la validación del resultado, no la calidad del modelo. Está etiquetado como fixture y nunca se muestra como resultado real.',
+      settingsLabel: 'Modelo y ajustes',
+      settingsNote: 'El modelo, la temperatura, los tokens máximos, los turnos máximos y el modo se guardan en cada informe. La clave de API y el endpoint vienen solo de variables de entorno; no hay secretos en el repositorio.',
+      hashLabel: 'SHA-256 del conjunto congelado',
+      hashNote: 'Escrito antes de la primera ejecución. El harness comprueba el hash y rechaza un conjunto cambiado; los conjuntos existentes R2 y R221 no se ajustan.',
+      hashFullLabel: 'Mostrar SHA-256 completo',
+      rulesTitle: 'Cómo se publica un resultado',
+      rules: [
+        'Cada etapa abre un conjunto ciego nuevo con su propio método.',
+        'El hash del conjunto se guarda antes de la primera ejecución y no se renueva tras editarlo.',
+        'Los conjuntos existentes son de solo lectura; un caso nuevo abre un conjunto nuevo.',
+        'El primer resultado se publica sin cambios; una repetición tras correcciones es un valor de regresión.',
+        'Los fallos se listan junto a las medias, cada uno con su motivo, tokens y tiempo.',
+      ],
+    },
   },
   learning: {
     eyebrow: 'Aprendizaje de uso · simulación',
