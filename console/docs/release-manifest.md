@@ -218,18 +218,31 @@ with `npm run surface:pin`. The signed server manifest in
 `release-manifest.json` and copy the two digest fields into `surface`.
 
 Comparison is **warn-only**: a matching digest is fine, a different digest
-produces a warning, and a missing manifest entry also produces a warning
-(`missing-entry`). Nothing is blocked by the check. `doctor` prints the
-manifest comparison beside its existing `surface pin` and `bridge pin` lines;
-`npm run security:scan` runs the same comparison over the current registered
-surface, the playbook/promoted skills and any bridge-pinned descriptions and
-writes the result to `console/docs/proof-security/dependency-scan.md`. R219's
-poisoning scanner keeps its seven classes and warn-only behavior unchanged.
-The comparison helper is covered in `console/tests/poisoning-scanner.test.ts`
-(matching digest, mismatching digest warning, missing entry warning). This
-does not enforce the manifest signature and does not change auto-update or
-`upgrade`; those steps still wait for D3. Details:
-[poisoning-scanner.md](poisoning-scanner.md).
+produces a `digest_mismatch` warning, and a missing manifest entry or missing
+observed digest produces a `digest_missing` warning. Nothing is blocked or
+throws. The shared helper lives in
+`console/agent-env-mcp-server/src/lib/surface-manifest.ts` and is re-exported
+from `console/src/server/server-manifest.ts`. The optional manifest surface
+entry may also carry `bridgeDescriptionsDigest`; bridge observations are
+reported only when bridge tools are present, and a missing bridge entry warns
+without blocking. A signed Server Card from an older release without `surface`
+still verifies.
+
+`doctor` prints a `manifest digests` line beside its existing `surface pin` and
+`bridge pin` lines, comparing the client `tools/list`, the local skills cache
+and any bridge-pinned descriptions with the surface entry. `npm run
+security:scan` runs the same comparison over the current registered surface,
+the playbook/promoted skills and any bridge-pinned descriptions and writes the
+result to `console/docs/proof-security/dependency-scan.md`; its `high=0` gate
+is unchanged. R219's poisoning scanner keeps its seven classes and warn-only
+behavior unchanged. Tests in `console/tests/poisoning-scanner.test.ts` cover a
+matching digest, a mismatching digest warning (no exception or block), a
+missing manifest entry warning and the optional bridge digest;
+`console/tests/server-card.test.ts` checks the signed card/well-known/Trust
+Manifest surface fields, tamper rejection and backward verification of an old
+signature without `surface`. This does not enforce the manifest signature and
+does not change auto-update or `upgrade`; those steps still wait for D3.
+Details: [poisoning-scanner.md](poisoning-scanner.md).
 
 ## Implementation plan after decision D3
 

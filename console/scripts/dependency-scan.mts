@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 import { POISONING_CLASSES } from '../agent-env-mcp-server/src/lib/poisoning-scanner.js'
 import { readSurfacePin } from '../agent-env-mcp-server/src/lib/surface-pin.js'
+import { compareSurfaceDigests, surfaceDigestEntry, type SurfaceDigestObservation } from '../agent-env-mcp-server/src/lib/surface-manifest.js'
 import { collectRepoSurface } from './lib/surface-corpus.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -180,6 +181,25 @@ async function main(): Promise<void> {
     savedPin.toolCount === surface.pin.toolCount &&
     savedPin.skillCount === surface.pin.skillCount
 
+  // R228/T14: compare the observed tool/list, skill and bridge-cache digests
+  // with the release manifest surface entry (warn-only, never a block).
+  const manifestEntry = surfaceDigestEntry(savedPin)
+  const manifestCheck = compareSurfaceDigests(manifestEntry ? { surface: manifestEntry } : null, [
+    {
+      source: 'security:scan tools/list',
+      toolDescriptionsDigest: surface.report.digests.toolDescriptionsDigest,
+    },
+    { source: 'security:scan skills cache', skillsDigest: surface.report.digests.skillsDigest },
+    ...(surface.report.counts.bridgeTools > 0
+      ? [
+          {
+            source: 'bridge-pinned cache',
+            bridgeDescriptionsDigest: surface.report.digests.bridgeDescriptionsDigest,
+          } satisfies SurfaceDigestObservation,
+        ]
+      : []),
+  ])
+
   const lines: string[] = []
   lines.push('# Dependency and server-surface scan (R5 part 2)')
   lines.push('')
@@ -253,6 +273,14 @@ async function main(): Promise<void> {
   lines.push(`- Skill texts digest: \`${surface.report.digests.skillsDigest}\``)
   lines.push(`- Bridge-pinned descriptions digest: \`${surface.report.digests.bridgeDescriptionsDigest}\``)
   lines.push(`- Surface pin \`console/surface-pin.json\`: ${savedPin ? (pinMatches ? 'matches the current surface' : 'DIFFERS from the current surface (warning)') : 'not found (run `npm run surface:pin`)'}`)
+  lines.push(
+    `- Release manifest surface entry (R228/T14): ${
+      manifestCheck.ok
+        ? 'all observed digests match (client tools/list, skills cache and bridge when present)'
+        : `${manifestCheck.warnings.length} warning(s), warn-only`
+    }`,
+  )
+  for (const warning of manifestCheck.warnings) lines.push(`  - \`${warning.code}\` ${warning.message}`)
   lines.push('')
   if (surface.report.findings.length === 0) {
     lines.push('No findings. Every scanned description and skill text is clean for all classes.')
@@ -281,6 +309,7 @@ async function main(): Promise<void> {
       `poisoningTools=${surface.report.counts.tools} poisoningSkills=${surface.report.counts.skills} ` +
       `poisoningBridge=${surface.report.counts.bridgeTools} poisoningBlocking=${surface.report.counts.blocking} ` +
       `poisoningWarnings=${surface.report.counts.warnings} surfacePin=${savedPin ? (pinMatches ? 'match' : 'mismatch') : 'missing'} ` +
+      `surfaceManifest=${manifestCheck.ok ? 'match' : 'warn'} ` +
       `report=${relative(consoleRoot, reportPath)}`,
   )
   for (const row of surface.report.findings) {

@@ -104,6 +104,8 @@ import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
+import { readSurfacePin } from './agent-env-mcp-server/src/lib/surface-pin.js'
+import { surfaceDigestEntry } from './agent-env-mcp-server/src/lib/surface-manifest.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import type { GitService } from './agent-env-mcp-server/src/git/service.js'
@@ -1364,9 +1366,21 @@ export async function createMcpAioApp(
           readOnly: stores.config.readOnly,
         })
         if (!built.toolsDigest) throw new Error()
-        const payload = manifestSigningPayload({ serverVersion: version, toolsDigest: built.toolsDigest })
+        // R228/T14: include the published tool-description and skill digests
+        // from console/surface-pin.json in the signed manifest and Server Card.
+        const pin = await readSurfacePin(join(consoleRoot(), 'surface-pin.json'))
+        const surface = surfaceDigestEntry(pin) ?? undefined
+        const payload = manifestSigningPayload({
+          serverVersion: version,
+          toolsDigest: built.toolsDigest,
+          ...(surface ? { surface } : {}),
+        })
         const stamp = await stores.snapshots.signCanonicalPayload(payload)
-        return buildServerManifestSignatureFields({ toolsDigest: built.toolsDigest, stamp })
+        return buildServerManifestSignatureFields({
+          toolsDigest: built.toolsDigest,
+          stamp,
+          ...(surface ? { surface } : {}),
+        })
       })().catch((error) => {
         signedManifestPromise = null
         throw error

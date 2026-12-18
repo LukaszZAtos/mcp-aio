@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Release trust: surface digest pin in the release manifest (R228 / T14)
+
+The signed Server Card, well-known manifest and Trust Manifest now carry the
+optional `surface` object with the published `toolDescriptionsDigest`,
+`skillsDigest`, `toolCount` and `skillCount` from `console/surface-pin.json`
+(R219). `console/agent-env-mcp-server/src/lib/surface-manifest.ts` compares
+observed client `tools/list`, skills-cache and optional bridge digests with
+the manifest surface entry: a match is silent, a different digest produces a
+`digest_mismatch` warning and a missing entry produces a `digest_missing`
+warning. The check is warn-only and never throws or blocks; old signatures
+without `surface` still verify. `doctor` adds a `manifest digests` line and
+`npm run security:scan` writes the comparison to
+`console/docs/proof-security/dependency-scan.md` without changing the seven
+R219 poisoning classes or the `high=0` gate. Updated
+`console/docs/release-manifest.md`, `console/tests/server-card.test.ts` and
+`console/tests/poisoning-scanner.test.ts` (matching digest, mismatching
+digest warning, missing entry). No new MCP tools, version stays 0.1.72,
+378 tools in 52 groups, 88 suites, 7 profiles; no signed-manifest
+enforcement (T11 waits for D3).
+
 ### Site connect copy: all fourteen hosts and measured gateway cost (R222)
 
 The site connect section showed only eight host cards, while `setup` and

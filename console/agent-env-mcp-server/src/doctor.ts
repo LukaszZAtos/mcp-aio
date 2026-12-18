@@ -14,7 +14,8 @@ import {
   type HostMatrixReport,
 } from './lib/host-matrix.js'
 import { inspectHostConfig, normalizeSetupHost, SETUP_HOSTS } from './setup-installer.js'
-import { readSurfacePin, verifySurfacePin, computeSkillsDigest } from './lib/surface-pin.js'
+import { readSurfacePin, verifySurfacePin, computeSkillsDigest, computeToolDescriptionsDigest } from './lib/surface-pin.js'
+import { compareSurfaceDigests, surfaceDigestEntry } from './lib/surface-manifest.js'
 import {
   bridgeToolInputs,
   playbookSkillTexts,
@@ -585,6 +586,7 @@ function nextAction(lines: DoctorLine[], urlRaw: string): string {
     label('poisoning skills')?.status === 'warn' ||
     label('poisoning bridge')?.status === 'warn' ||
     label('surface pin')?.status === 'warn' ||
+    label('manifest digests')?.status === 'warn' ||
     label('bridge pin')?.status === 'warn'
   ) {
     return 'Next: review the warn-only poisoning scan lines and fix the named descriptions, skills or bridge pins.'
@@ -768,6 +770,51 @@ async function checkPoisoning(
         ),
       )
     }
+  }
+
+  // R228/T14: compare what the client sees (tools/list), the local skill cache
+  // and (when present) the bridge-pinned descriptions with the release manifest
+  // surface entry. Warn-only: a different digest or a missing entry never blocks.
+  const manifest = pin ? { surface: surfaceDigestEntry(pin) } : null
+  const observations: Array<Parameters<typeof compareSurfaceDigests>[1][number]> = []
+  if (toolsList) {
+    observations.push({
+      source: 'client tools/list',
+      toolDescriptionsDigest: computeToolDescriptionsDigest(tools),
+    })
+  }
+  observations.push({ source: 'local skills cache', skillsDigest: computeSkillsDigest(skills) })
+  if (bridgeTools.length > 0) {
+    observations.push({
+      source: 'bridge-pinned cache',
+      bridgeDescriptionsDigest: computeToolDescriptionsDigest(
+        bridgeTools.map((tool) => ({
+          name: `${tool.serverId}/${tool.toolName}`,
+          description: tool.description,
+        })),
+      ),
+    })
+  }
+  const manifestCheck = compareSurfaceDigests(manifest, observations)
+  if (manifestCheck.ok) {
+    lines.push(
+      line(
+        'ok',
+        'manifest digests',
+        `${observations.length} observed surface digest(s) match the release manifest surface entry`,
+      ),
+    )
+  } else {
+    lines.push(
+      line(
+        'warn',
+        'manifest digests',
+        `${manifestCheck.warnings.length} warning(s): ${manifestCheck.warnings
+          .slice(0, 3)
+          .map((warning) => warning.message)
+          .join('; ')}${manifestCheck.warnings.length > 3 ? '; …' : ''}`,
+      ),
+    )
   }
   return { lines, report }
 }

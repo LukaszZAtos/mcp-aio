@@ -543,7 +543,7 @@ async function main(): Promise<void> {
 
     // (7) R138: default off keeps both discovery documents byte-for-byte free
     // of signature fields and keeps the legacy well-known manifest unchanged.
-    for (const field of ['signature', 'keyId', 'toolsDigest', 'publicKeyPem', 'manifestFormat']) {
+    for (const field of ['signature', 'keyId', 'toolsDigest', 'publicKeyPem', 'manifestFormat', 'surface']) {
       assert.equal(field in card, false, `default card must not carry ${field}`)
     }
     const legacyManifest = await fetch(`${base}/.well-known/mcp-server`)
@@ -628,9 +628,15 @@ async function main(): Promise<void> {
       assert.match(String(signedCard.publicKeyPem), /-----BEGIN PUBLIC KEY-----/)
       assert.equal(signedCard.name, SERVER_CARD_NAME)
       assert.equal(signedWellKnown.name, 'agent-env', 'legacy well-known keeps its existing name field')
+      // R228/T14: the signed card carries the surface digests from surface-pin.json.
+      assert.match(String(signedCard.surface?.toolDescriptionsDigest), /^[a-f0-9]{64}$/)
+      assert.match(String(signedCard.surface?.skillsDigest), /^[a-f0-9]{64}$/)
+      assert.equal(signedCard.surface?.toolCount, 378)
+      assert.equal(signedCard.surface?.skillCount, 6)
       for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
         assert.equal(signedWellKnown[field], signedCard[field], `card and well-known must share ${field}`)
       }
+      assert.deepEqual(signedWellKnown.surface, signedCard.surface, 'card and well-known must share surface')
       assert.equal(verifyServerManifestSignature(signedCard), true, 'card signature must verify')
       assert.equal(verifyServerManifestSignature(signedWellKnown), true, 'well-known signature must verify')
 
@@ -658,10 +664,12 @@ async function main(): Promise<void> {
       for (const field of ['manifestFormat', 'toolsDigest', 'signature', 'keyId', 'algorithm', 'publicKeyPem', 'publicKeyFingerprint']) {
         assert.equal(trustManifest[field], signedCard[field], `Trust Manifest must mirror R138 ${field}`)
       }
+      assert.deepEqual(trustManifest.surface, signedCard.surface, 'Trust Manifest must mirror R228/T14 surface')
       const trustManifestDoc = {
         manifestFormat: trustManifest.manifestFormat,
         version: trustManifest.subject.version,
         toolsDigest: trustManifest.toolsDigest,
+        surface: trustManifest.surface,
         signature: trustManifest.signature,
         algorithm: trustManifest.algorithm,
         publicKeyPem: trustManifest.publicKeyPem,
@@ -678,6 +686,14 @@ async function main(): Promise<void> {
         'a changed signature must be rejected',
       )
       assert.equal(verifyServerManifestSignature({ ...signedCard, toolsDigest: '0'.repeat(64) }), false)
+      assert.equal(
+        verifyServerManifestSignature({
+          ...signedCard,
+          surface: { ...signedCard.surface, toolDescriptionsDigest: '0'.repeat(64) },
+        }),
+        false,
+        'a changed surface digest must be rejected',
+      )
 
       // R138: the manifest digest is the existing toolsDigest of the full tool
       // surface, unchanged by this feature.
@@ -736,8 +752,11 @@ async function main(): Promise<void> {
         Buffer.from(manifestSigningPayload({ serverVersion: signedCard.version, toolsDigest: originalDigest }), 'utf8'),
         ephemeral.privateKey,
       ).toString('base64url')
+      // R228/T14 keeps backward compatibility: a signature over the old payload
+      // without a surface entry (and without a surface field) still verifies.
+      const { surface: _surface, ...signedCardLegacy } = signedCard
       const signedOld = {
-        ...signedCard,
+        ...signedCardLegacy,
         toolsDigest: originalDigest,
         signature: oldSignature,
         publicKeyPem: ephemeralPublicPem,

@@ -28,6 +28,7 @@ import {
   verifySurfacePin,
 } from '../agent-env-mcp-server/src/lib/surface-pin.js'
 import { playbookSkillTexts, scanSurface } from '../agent-env-mcp-server/src/lib/surface-scan.js'
+import { compareSurfaceDigests, surfaceDigestEntry } from '../agent-env-mcp-server/src/lib/surface-manifest.js'
 import { collectRepoSurface } from '../scripts/lib/surface-corpus.mts'
 
 const BENIGN = [
@@ -194,12 +195,57 @@ async function main(): Promise<void> {
     await rm(dir, { recursive: true, force: true })
   }
 
+  // 6. R228/T14: manifest surface digests, warn-only comparison.
+  const entry = surfaceDigestEntry(builtPin)
+  assert.ok(entry, 'surface pin converts to a manifest surface entry')
+  assert.equal(entry.toolDescriptionsDigest, builtPin.toolDescriptionsDigest)
+  assert.equal(entry.skillsDigest, builtPin.skillsDigest)
+  const manifest = { surface: entry }
+  const observed = {
+    toolDescriptionsDigest: builtPin.toolDescriptionsDigest,
+    skillsDigest: builtPin.skillsDigest,
+  }
+  const matching = compareSurfaceDigests(manifest, [{ source: 'client tools/list', ...observed }])
+  assert.equal(matching.ok, true)
+  assert.deepEqual(matching.warnings, [])
+  const mismatched = compareSurfaceDigests(manifest, [
+    { source: 'client tools/list', toolDescriptionsDigest: '0'.repeat(64), skillsDigest: builtPin.skillsDigest },
+  ])
+  assert.equal(mismatched.ok, false, 'a different digest warns but does not throw or block')
+  assert.equal(mismatched.warnings.length, 1)
+  assert.equal(mismatched.warnings[0]!.code, 'digest_mismatch')
+  assert.equal(mismatched.warnings[0]!.surface, 'tools')
+  assert.match(mismatched.warnings[0]!.message, /differs from the release manifest/)
+  const missingManifest = compareSurfaceDigests({}, [{ source: 'client tools/list', ...observed }])
+  assert.equal(missingManifest.ok, false, 'a missing manifest entry warns without blocking')
+  assert.equal(missingManifest.warnings.length, 2)
+  assert.equal(missingManifest.warnings.every((warning) => warning.code === 'digest_missing'), true)
+  const missingSkillsEntry = compareSurfaceDigests(
+    { surface: { toolDescriptionsDigest: builtPin.toolDescriptionsDigest } },
+    [{ source: 'local skills cache', skillsDigest: builtPin.skillsDigest }],
+  )
+  assert.equal(missingSkillsEntry.ok, false)
+  assert.equal(missingSkillsEntry.warnings[0]!.code, 'digest_missing')
+  assert.equal(missingSkillsEntry.warnings[0]!.surface, 'skills')
+  const bridgeMismatch = compareSurfaceDigests(manifest, [
+    { source: 'bridge-pinned cache', bridgeDescriptionsDigest: 'a'.repeat(64) },
+  ])
+  assert.equal(bridgeMismatch.ok, false)
+  assert.equal(bridgeMismatch.warnings[0]!.surface, 'bridge')
+  assert.equal(bridgeMismatch.warnings[0]!.code, 'digest_missing')
+  const bridgeMatch = compareSurfaceDigests(
+    { surface: { ...entry, bridgeDescriptionsDigest: 'b'.repeat(64) } },
+    [{ source: 'bridge-pinned cache', bridgeDescriptionsDigest: 'b'.repeat(64) }],
+  )
+  assert.equal(bridgeMatch.ok, true)
+
   console.log(
     `PASS R219 poisoning scanner: benign=${BENIGN.length} falsePositives=${benignFindings.length} ` +
       `malicious=${MALICIOUS.length} tools=${report.counts.tools} skills=${report.counts.skills} ` +
       `blocking=${report.counts.blocking} warnings=${report.counts.warnings} ` +
       `toolDescriptionsDigest=${pin.toolDescriptionsDigest.slice(0, 12)} skillsDigest=${pin.skillsDigest.slice(0, 12)}`,
   )
+  console.log('PASS R228 T14 surface manifest digests: match, mismatch warning, missing-entry warning, bridge optional')
 }
 
 await main()

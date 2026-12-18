@@ -145,6 +145,7 @@ export function buildAiCatalog({ baseUrl, version, manifestSignature }: AiCatalo
         subject,
         manifestFormat: manifestSignature.manifestFormat,
         toolsDigest: manifestSignature.toolsDigest,
+        ...(manifestSignature.surface ? { surface: manifestSignature.surface } : {}),
         signature: manifestSignature.signature,
         keyId: manifestSignature.keyId,
         algorithm: manifestSignature.algorithm,
