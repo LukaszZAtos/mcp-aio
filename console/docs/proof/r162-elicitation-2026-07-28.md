@@ -83,4 +83,10 @@ bez `npm publish`, tagu i force push.
 
 ## CI
 
-Commit i stan CI opisane w raporcie końcowym po pushu na `main`.
+Commit `883f8ba` na `main`: `CI`, `Distribution`, `Lighthouse` i
+`Site version` zielone. Bramka `Server startup and memory gate` (pierwsza
+próba) failowała na progu `startup-gate coldStartMs=734.30 (limit 675)` przy
+wszystkich pozostałych progach PASS (rss 134.25/218 MB, rss po 100 calls
+185.55/270 MB, cold start 734.3/3000 ms); zmiana R162 usuwa kod i nie wpływa
+na start serwera. Zgodnie z `gate-integrity` poprawka wymaga nowego commitu,
+który uruchamia bramkę ponownie jako pierwszą próbę.
