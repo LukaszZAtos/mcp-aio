@@ -8,7 +8,8 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -107,6 +108,28 @@ function baseSettings(overrides: Partial<UsageLearningSettings> = {}): UsageLear
   }
 }
 
+async function tempDir(label: string): Promise<string> {
+  return await mkdtemp(join(tmpdir(), `usage-learning-${label}-`))
+}
+
+// Store timers and concurrent test processes can race a plain recursive rm.
+// Close the stores first, and retry a transient ENOTEMPTY/EBUSY from cleanup.
+async function removeDir(dir: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt < 5 && (code === 'ENOTEMPTY' || code === 'EBUSY' || code === 'EPERM')) {
+        await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)))
+        continue
+      }
+      throw error
+    }
+  }
+}
+
 function payloadOf(contentType: string, text: string): Record<string, unknown> {
   if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
   const data = text
@@ -118,8 +141,7 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
 }
 
 async function testStore(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-store-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('store')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
   const store = new UsageLearningStore(join(dir, 'usage-learning.json'), baseSettings(), { now: () => now })
   await store.init()
@@ -210,13 +232,17 @@ async function testStore(): Promise<void> {
   rankingOff.recordToolCall({ tool: 'memory_set', resultTokens: 5 })
   assert.equal(rankingOff.report().totals.calls, 1, 'ranking off must still count calls')
   assert.equal(rankingOff.rankingProvider(), null, 'ranking off must not rank')
-  await rm(dir, { recursive: true, force: true })
+  await store.close()
+  await reloaded.close()
+  await capStore.close()
+  await disabled.close()
+  await rankingOff.close()
+  await removeDir(dir)
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
 async function testFailureLearning(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-failures-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('failures')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
   const store = new UsageLearningStore(join(dir, 'failures.json'), baseSettings(), { now: () => now })
   await store.init()
@@ -266,13 +292,15 @@ async function testFailureLearning(): Promise<void> {
   const fromFile = reloaded.report()
   assert.equal(fromFile.failures.total, 6, 'reloaded store must keep failure totals')
   assert.equal(fromFile.failures.pairs.some((row) => row.tool === 'memory_set' && row.kind === 'wrong_type'), true, 'reloaded store must keep failure pairs')
-  await rm(dir, { recursive: true, force: true })
+  await store.close()
+  await disabled.close()
+  await reloaded.close()
+  await removeDir(dir)
   console.log('PASS failure counter store: kinds, pairs, tool_search query class, TTL, off switch and reload')
 }
 
 async function testNextStepHints(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-hints-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('hints')
   const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
   let now = Date.parse('2026-12-16T12:00:00.000Z')
   const store = new UsageLearningStore(join(dir, 'hints.json'), settings, { now: () => now })
@@ -403,13 +431,17 @@ async function testNextStepHints(): Promise<void> {
   report = store.report()
   assert.equal(report.transitions.totalPairs, 0, 'transitions must expire after the TTL')
   assert.equal(report.transitions.hint.shown, 0, 'hint stats must expire after the TTL')
-  await rm(dir, { recursive: true, force: true })
+  await store.close()
+  await leadStore.close()
+  await offStore.close()
+  await reloaded.close()
+  await disabled.close()
+  await removeDir(dir)
   console.log('PASS next-step hints: task boundary, thresholds, off switch, process boundary and TTL')
 }
 
 async function testPersistentNextStep(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-persist-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('persist')
   const settings = baseSettings({ hintMinObservations: 5, hintLeadRatio: 1.5, taskGapMs: 5 * 60_000 })
   let now = Date.parse('2026-12-16T12:00:00.000Z')
   const file = join(dir, 'persist.json')
@@ -537,7 +569,11 @@ async function testPersistentNextStep(): Promise<void> {
   assert.equal(offStore.report().transitions.totalPairs, 0)
   await offStore.flush()
   assert.equal((await readdir(dir)).includes('off-persist.json'), false, 'disabled store must not write a file')
-  await rm(dir, { recursive: true, force: true })
+  await expired.close()
+  await broken.close()
+  await capStore.close()
+  await offStore.close()
+  await removeDir(dir)
   console.log('PASS persistent next-step: restart pairs, hint counters, source, TTL, damaged file, 256 KB cap and off switch')
 }
 
@@ -566,16 +602,14 @@ async function testPinnedRanking(): Promise<void> {
 
 async function testServerWiring(): Promise<void> {
   // Off switch through createUnifiedStores.
-  const disabledHome = join('/tmp', `usage-learning-disabled-${Date.now()}`)
-  await mkdir(disabledHome, { recursive: true })
+  const disabledHome = await tempDir('disabled')
   const disabledStores = await createUnifiedStores({ ...homeConfig(disabledHome), usageLearning: false })
   disabledStores.usageLearning.recordToolCall({ tool: 'memory_list', resultTokens: 50 })
   assert.equal(disabledStores.usageLearning.report().totals.calls, 0, 'config usageLearning=false must disable counting')
-  await disabledStores.usageLearning.flush()
-  await rm(disabledHome, { recursive: true, force: true })
+  await disabledStores.usageLearning.close()
+  await removeDir(disabledHome)
 
-  const home = join('/tmp', `usage-learning-http-${Date.now()}`)
-  await mkdir(home, { recursive: true })
+  const home = await tempDir('http')
   // R72: a damaged usage file must not stop the server from starting.
   await writeFile(join(home, 'usage-learning.json'), '{broken json', 'utf8')
   const { createMcpAioApp } = await import('../server.js')
@@ -781,13 +815,12 @@ async function testServerWiring(): Promise<void> {
     server.close()
     await new Promise<void>((resolve) => setTimeout(resolve, 20))
     await stopBackground()
-    await rm(home, { recursive: true, force: true })
+    await removeDir(home)
   }
 }
 
 async function testSearchOverhead(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-search-overhead-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('search-overhead')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
   const settings = baseSettings({ searchHint: true, searchHintMinCalls: 3, searchHintTokenRatio: 1 })
   const store = new UsageLearningStore(join(dir, 'search.json'), settings, { now: () => now })
@@ -893,13 +926,17 @@ async function testSearchOverhead(): Promise<void> {
   // TTL drops old windows.
   now += 31 * 24 * 3600_000
   assert.equal(store.report().searchOverhead.windows, 0, 'search windows must expire after the TTL')
-  await rm(dir, { recursive: true, force: true })
+  await store.close()
+  await reloaded.close()
+  await tokenStore.close()
+  await hintOff.close()
+  await disabled.close()
+  await removeDir(dir)
   console.log('PASS search overhead: per-session counters, numeric thresholds, no raw queries, off switches and TTL')
 }
 
 async function testCallerScope(): Promise<void> {
-  const dir = join('/tmp', `usage-learning-caller-${Date.now()}`)
-  await mkdir(dir, { recursive: true })
+  const dir = await tempDir('caller')
   const file = join(dir, 'usage-learning.json')
   const callerFile = join(dir, 'usage-learning-callers.json')
   const entries: SearchableTool[] = [
@@ -1090,8 +1127,15 @@ async function testCallerScope(): Promise<void> {
   assert.equal(hintA?.next_likely[0]?.tool, 'beta_read', 'caller A must see its own next_likely hint')
   assert.equal(hintB?.next_likely[0]?.tool, 'gamma_read', 'caller B must see its own next_likely hint')
 
+  await callerStore.close()
+  await globalStore.close()
+  await globalMode.close()
+  await lruStore.close()
+  await reloaded.close()
+  await capped.close()
+  await hintStore.close()
   console.log('PASS caller scope: A/B isolation, warmup fallback, LRU cap, per-space cap, hashed keys and per-caller hints')
-  await rm(dir, { recursive: true, force: true })
+  await removeDir(dir)
 }
 
 async function main(): Promise<void> {

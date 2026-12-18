@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Test isolation: dirty-tree diff, temp-dir races, timing budget and leaked fixture (R222)
+
+`console/tests/mcp-apps.test.ts` now runs `mcp_apps_diff` against a small
+git repository created in its own temporary directory instead of the checkout
+README; before, a large uncommitted change to `console/README.md` pushed the
+diff over the inline byte limit, so the runtime replaced the result with an
+artifact link and the structured-result assertion failed. The test also checks
+the fixture change and one-file stat directly. `console/tests/usage-learning.test.ts`
+creates every temporary directory with `mkdtemp`, closes all stores before
+cleanup and retries a transient `ENOTEMPTY`/`EBUSY` on removal; concurrent runs
+before could share a `Date.now()` directory and fail with `ENOTEMPTY` or a
+missing lock directory. `agent-env-mcp-server/scripts/doctor-config.test.mjs`
+keeps the doctor's own timing line and render time under 3 s, while the outer
+process budget is 8 s so a busy runner does not fail on Node startup alone;
+the tests already use free ports. `console/tests/self-improvement.test.ts` uses
+a temporary workspace for the structured-output block, so the suite no longer
+leaves `console/p3/note.txt` in the checkout. Version stays 0.1.72, 378 tools
+in 52 groups, 88 suites.
+
 ### New frozen blind set and first run (R221 / G7)
 
 Added a new frozen blind set written with a new role-card method:

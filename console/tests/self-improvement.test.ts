@@ -19545,8 +19545,10 @@ async function runStructuredOutputSuite(tempRoot: string): Promise<void> {
   const { SURFACE_OUTPUT_TOOLS } = await import('../agent-env-mcp-server/src/lib/tool-surface.js')
 
   const home = join(tempRoot, 'p3-structured')
+  const p3Workspace = join(tempRoot, 'p3-structured-workspace')
   await mkdir(home, { recursive: true })
-  const stores = await createUnifiedStores(testConfig(home))
+  await mkdir(p3Workspace, { recursive: true })
+  const stores = await createUnifiedStores({ ...testConfig(home), workspaceDir: p3Workspace })
   const { server } = buildMcpServerInstance(stores, {
     sessionId: 'p3-structured-suite',
     agent: 'p3-tester',

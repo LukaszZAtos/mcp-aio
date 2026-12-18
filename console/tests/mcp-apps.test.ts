@@ -18,7 +18,9 @@
  *   npx tsx tests/mcp-apps.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, rm } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -50,11 +52,11 @@ const EXPECTED_TOOL_URIS: Record<string, string> = {
   mcp_apps_budget: MCP_APPS_RESOURCES.budget,
 }
 
-function homeConfig(home: string): Config {
+function homeConfig(home: string, workspaceDir: string = consoleRoot): Config {
   return {
     ...config,
     home,
-    workspaceDir: consoleRoot,
+    workspaceDir,
     memoryDir: join(home, 'memory'),
     skillsDir: join(home, 'skills'),
     sandboxDir: join(home, 'sandbox'),
@@ -138,10 +140,33 @@ interface ToolDefinition {
 }
 
 async function main(): Promise<void> {
-  const home = join('/tmp', `mcp-apps-test-${Date.now()}`)
-  await mkdir(home, { recursive: true })
+  const home = await mkdtemp(join(tmpdir(), 'mcp-apps-test-'))
+  // A fixture repository keeps mcp_apps_diff independent of uncommitted files
+  // in this checkout: a dirty console/README.md could push the diff over the
+  // inline byte limit and turn the result into an artifact link.
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const git = (args: string[]) => {
+    const result = spawnSync('git', args, {
+      cwd: workspace,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    })
+    assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`)
+  }
+  git(['init', '-q'])
+  git(['config', 'user.email', 'mcp-apps-test@example.com'])
+  git(['config', 'user.name', 'MCP Apps test'])
+  await writeFile(join(workspace, 'README.md'), '# Fixture README\n\nLine one.\n', 'utf8')
+  git(['add', 'README.md'])
+  git(['commit', '-q', '-m', 'fixture'])
+  await writeFile(
+    join(workspace, 'README.md'),
+    '# Fixture README\n\nLine one.\nLine two from the working tree.\n',
+    'utf8',
+  )
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, workspace), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -253,8 +278,10 @@ async function main(): Promise<void> {
       assert.equal(diff.status, 200)
       assert.equal(diff.result.isError, undefined, `mcp_apps_diff failed: ${JSON.stringify(diff.result)}`)
       assert.equal(typeof diff.result.structuredContent.diff, 'string')
+      assert.match(diff.result.structuredContent.diff, /Line two from the working tree\./, 'diff shows the fixture change')
       assert.ok(Array.isArray(diff.result.structuredContent.hunks))
-      assert.equal(typeof diff.result.structuredContent.stats?.files, 'number')
+      assert.ok(diff.result.structuredContent.hunks.length >= 1, 'diff has at least one hunk')
+      assert.equal(diff.result.structuredContent.stats?.files, 1, 'diff counts the one fixture file')
 
       const budget = await callTool('mcp_apps_budget', {}, capabilities)
       assert.equal(budget.status, 200)
