@@ -95,7 +95,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     try {
       const [res, monRes] = await Promise.all([
         apiRequest<InferenceProvidersResponse>('/api/inference/providers'),
-        apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor'),
+        apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor').catch(() => null),
       ])
       setData(res)
       setMonitor(monRes)
@@ -310,6 +310,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setTitleHeader(preset.presetId === 'openrouter' ? 'MCP-AIO' : '')
     setSetAsDefault(true)
     setShowForm(true)
+    requestAnimationFrame(() => document.getElementById('inf-apikey')?.focus())
     setError(null)
     setFeedback(null)
   }
@@ -329,6 +330,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     setTitleHeader(provider.extraHeaders['X-Title'] ?? '')
     setSetAsDefault(provider.isDefault)
     setShowForm(true)
+    requestAnimationFrame(() => document.getElementById('inf-apikey')?.focus())
     setError(null)
     setFeedback(null)
   }
@@ -591,7 +593,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         </div>
       </section>
 
-      {error && (
+      {error && !showForm && (
         <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
           <span>{error}</span>
           <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
@@ -608,7 +610,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       )}
 
       {/* Real-Time D3.js Latency & Token-per-Second Monitor Dashboard */}
-      {monitor && (
+      {monitor && !showForm && (
         <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
@@ -1162,6 +1164,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                 className="px-4 py-2 text-xs font-medium rounded-md border border-line hover:bg-raised cursor-pointer"
               >
                 {__t('anuluj-kr93jw')}</button>
+              {error && <span role="alert" className="text-xs text-danger">{error}</span>}
               <button
                 type="submit"
                 disabled={saving}

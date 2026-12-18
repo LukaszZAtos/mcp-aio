@@ -3283,8 +3283,9 @@ export async function createMcpAioApp(
         for (const toolName of entry.tools) if (!toolGroupByName.has(toolName)) toolGroupByName.set(toolName, entry.group)
       }
       const policyMap = new Map<string, { action: string; riskLevel: string }>()
+      const catalogRules = await stores.policies.listRules()
       for (const t of tools) {
-        const evalRes = await stores.policies.evaluateToolCall(t.name, {})
+        const evalRes = stores.policies.evaluateRulesPure(catalogRules, t.name, {})
         policyMap.set(t.name, { action: evalRes.action, riskLevel: evalRes.riskLevel })
       }
       // The console search shows which client profiles carry a tool, next to
