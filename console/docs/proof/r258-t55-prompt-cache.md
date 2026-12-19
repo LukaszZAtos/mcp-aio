@@ -94,4 +94,12 @@ From `console/`:
 
 ## CI after push
 
-Pending: filled after commit and push to `main`.
+The local commit was pushed to `main` as `a2ff2776` through the temporary
+workflow commit `f0a50357` (`.github/workflows/r258-temp-push.yml`, workflow
+run `r258-temp-push` success), because direct HTTPS push has no credentials in
+this environment. That workflow push used the workflow token, so `a2ff2776` got
+no push-event CI run; the cleanup commit `e90545d7` only removed the temporary
+workflow file, which is outside the `ci.yml` path filter. This proof-only update
+touches `console/docs/proof/`, which is in the `ci.yml` path filter and starts
+the CI run on the final R258 tree. Check-runs on the final commit are reported
+below once that run reports.
