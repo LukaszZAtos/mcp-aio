@@ -51,6 +51,33 @@ installed bin over stdio and checks the tarball package version against
 HTTP 401. Documented in `agent-env-mcp-server/docs/releasing.md`. No publish,
 tag, version, threshold, tool, ranking or limit change.
 
+### OAuth 2026-07-28 conformance evidence (R245 / T33)
+
+Added `runOAuthConformanceSuite` to `console/tests/oauth-discovery.test.ts`
+with the full matrix for the MCP 2026-07-28 OAuth guidance. RFC 9207: server
+emits exactly one `iss` matching metadata issuer on success and all error
+redirects (`invalid_request`, `invalid_scope`, `invalid_target`,
+`unsupported_response_type`, `access_denied`), ignores incoming `iss` and
+overwrites pre-existing `iss` in registered redirect URIs; unverified
+redirect and bad `state` stay HTML errors with no redirect and no `iss`; the
+test-side client validator accepts the good value and rejects wrong, missing,
+mixed and duplicate `iss` on success and error responses. RFC 8707: resource
+and audience positive/negative checks on authorization request, code exchange,
+refresh (including rotation and non-consumption on rejection),
+client_credentials (including a client bound to another resource) and ID-JAG
+(`aud` missing/wrong, claim/request resource, jwt-bearer, assertion not
+accepted as bearer). CIMD: metadata URL completes the flow without DCR storage,
+invalid metadata fails closed with `invalid_client`, kill switch rejects CIMD,
+while DCR registration remains a working fallback with CIMD on and off; DCR is
+deprecated by MCP 2026-07-28 but not removed. Tests found no production bug and
+auth defaults, endpoints, tools, version and thresholds did not change. Added
+the checklist table in `console/docs/oauth-conformance.md`, linked from
+`console/docs/transport-conformance.md`, and the short R245 subsection in
+`console/docs/operator-runbook.md`. Proof:
+`console/docs/proof/r245-t33-oauth-conformance.md`. Gates: focused OAuth test
+and full console `npm test` exit 0, `verify:docs` exit 0, `security:scan`
+high=0 with surface pins matching.
+
 ### Site: Prometheus /metrics (R230) and OpenTelemetry (R223) observability block (R241)
 
 Added a third full-width observability card inside the existing `#improvement` section in all six languages. It documents GET /metrics as Prometheus text 0.0.4 (`text/plain; version=0.0.4; charset=utf-8`, Cache-Control `no-store`, admin-only via `requireScope('admin')`, 401 without credentials, 403 without admin scope, Bearer admin token / operator session / `AGENT_ENV_UI_TOKEN`), the six metric families (`mcp_server_calls_total`, `mcp_server_errors_total`, `mcp_server_operation_duration_seconds`, `mcp_tokens_used_total`, `mcp_cost_usd_total`, `mcp_budget_state`), seven labels, `tok_<8 hex>` short token label, 5000-series cap, 120-character tool-name cut and the runbook section 58 scrape example with local http/127.0.0.1:3000 note. A new palette-token chart (`MetricFamiliesChart.tsx`) shows 4 counters, 1 histogram and 1 gauge derived from the R230 source and runbook, explicitly not live scrape values, and respects `prefers-reduced-motion` through `useDraw`. The OTel R223 note connects spans/metrics (`mcp.tokens.used`, `mcp.cost.usd`, `mcp.budget.state`, first duration histogram) to the same data. New data module `src/observability-data.ts`; full lazy copy in six `lazy-*.ts` files; new `console/tests/site-observability-data.test.ts` verifies facts, labels, redaction, buckets, limits, scrape example, section/chart and six-language copy against the repository, and `console/tests/site-improvement-data.test.ts` removes the old negative Prometheus assertions while keeping shape checks. After upstream R225 landed on `main` during the round, the branch was rebased onto a252fc9c (382 tools in 52 groups), the R238 R225 hook note in six languages was updated to say R225 is on `main` (context_optimizer, prompt history, measured schema costs), and the rebased build was redeployed. Verified live after the final production deploy: R232 8 MCP Apps iframes/URIs, R238 `#improvement` cards with the R225-on-main note and R241 observability card present in all six languages; axe 0, overflow 0 at 1024/1440/390, 382 tools present, 381 absent, no Polish fallback. Deploy: site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, request `r241-deploy-20261219-02`, operation `26f755d4-5e9c-4f8d-8090-b7f173155962`, published true, deployed_at `2026-12-19T01:03:11.087Z`, entry asset index-B2kKFcR3.js; first pre-rebase deploy operation `20f38d89-9aea-4488-bfaf-6c999f080bdb`. Budget: main JS 99.4 kB of 100 kB; EN page 111.7 kB of 120 kB. Version stays 0.1.72; no tool, threshold, ranking, limit, publish, tag or force-push change. Proof: `console/docs/proof/r241-site-prometheus.md`.

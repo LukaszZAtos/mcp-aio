@@ -4212,6 +4212,598 @@ async function runClientCredentialsSuite(): Promise<void> {
   }
 }
 
+async function runOAuthConformanceSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-conformance-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_REFRESH_ENABLED',
+    'AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ISSUERS',
+    'AGENT_ENV_OAUTH_IDJAG_AUDIENCE',
+    'AGENT_ENV_OAUTH_IDJAG_JWKS_URL',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(
+    { ...testConfig(home, workspace), oauthMaxClients: 20 },
+    { disableScheduler: true },
+  )
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  try {
+    for (const key of envKeys) delete process.env[key]
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    process.env.AGENT_ENV_OAUTH_REFRESH_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ISSUERS = 'https://idp.example'
+    process.env.AGENT_ENV_OAUTH_IDJAG_JWKS_URL = `${metadata.base}/jwks.json`
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ALLOW_PRIVATE = '1'
+
+    const passcode = 'conformance-suite-passcode'
+    await claimOn(base, passcode)
+    const redirectUri = 'https://conformance.example/cb'
+    const clientId = (await registerOn(base, 'Conformance Client', [redirectUri])).client_id
+    const hashOf = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex')
+    const nowSec = () => Math.floor(Date.now() / 1000)
+    const jsonRoute = (body: unknown): MetadataRoute => (_req, res) => {
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(body))
+    }
+    const tokenRequest = async (body: Record<string, string>, headers: Record<string, string> = {}) => {
+      const res = await fetch(`${base}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+        body: new URLSearchParams(body).toString(),
+        redirect: 'manual',
+      })
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep raw text for diagnostics.
+      }
+      return { res, json, text }
+    }
+    const approveAuthHtml = async (authHtml: string, decision: 'approve' | 'deny' = 'approve') => {
+      const login = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(authHtml), passcode }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(login.status, 303, 'operator login must redirect to consent')
+      const cookie = cookieFrom(login)
+      const consentRes = await fetch(`${base}${login.headers.get('location') ?? ''}`, { headers: { Cookie: cookie } })
+      assert.equal(consentRes.status, 200, 'consent page must render')
+      const consentHtml = await consentRes.text()
+      const decisionRes = await fetch(`${base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({ request_id: extractRequestId(consentHtml), decision }).toString(),
+        redirect: 'manual',
+      })
+      return { redirect: oauthRedirectUrl(decisionRes), consentHtml }
+    }
+    const codeFlow = async (
+      opts: { resource?: string; clientId?: string; redirectUri?: string; state?: string; scope?: string } = {},
+    ) => {
+      const pkce = makePkce()
+      const state = opts.state ?? `state-conf-${randomBytes(4).toString('hex')}`
+      const params: Record<string, string> = {
+        response_type: 'code',
+        client_id: opts.clientId ?? clientId,
+        redirect_uri: opts.redirectUri ?? redirectUri,
+        scope: opts.scope ?? 'mcp:call',
+        state,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+      }
+      if (opts.resource !== undefined) params.resource = opts.resource
+      const auth = await startAuthorize(base, params)
+      assert.equal(auth.status, 200, `authorize failed: ${await auth.clone().text()}`)
+      const authHtml = await auth.text()
+      const approved = await approveAuthHtml(authHtml)
+      const code = approved.redirect.searchParams.get('code')
+      assert.ok(code, 'approval must redirect with an authorization code')
+      return {
+        code: code!,
+        pkce,
+        state,
+        redirect: approved.redirect,
+        redirectUri: opts.redirectUri ?? redirectUri,
+        clientId: opts.clientId ?? clientId,
+      }
+    }
+
+    // ---- RFC 9207: authorization response iss (server emission + client validation matrix). ----
+    type IssValidation = 'ok' | 'missing_iss' | 'issuer_mismatch' | 'multiple_iss'
+    const validateAuthorizationIssuer = (location: string, expectedIssuer: string): IssValidation => {
+      let url: URL
+      try {
+        url = new URL(location, 'https://client.example')
+      } catch {
+        return 'missing_iss'
+      }
+      const values = url.searchParams.getAll('iss')
+      if (values.length === 0) return 'missing_iss'
+      if (values.length > 1) return 'multiple_iss'
+      return values[0] === expectedIssuer ? 'ok' : 'issuer_mismatch'
+    }
+    const responseWith = (entries: Array<[string, string]>, path = '/cb') => {
+      const url = new URL(`https://client.example${path}`)
+      for (const [key, value] of entries) url.searchParams.append(key, value)
+      return url.toString()
+    }
+    // Positive and negative validation cases on synthetic authorization responses.
+    assert.equal(validateAuthorizationIssuer(responseWith([['code', 'c'], ['state', 's'], ['iss', base]]), base), 'ok')
+    assert.equal(
+      validateAuthorizationIssuer(responseWith([['code', 'c'], ['state', 's'], ['iss', 'https://evil.example']]), base),
+      'issuer_mismatch',
+      'wrong iss must be rejected',
+    )
+    assert.equal(
+      validateAuthorizationIssuer(responseWith([['code', 'c'], ['state', 's']]), base),
+      'missing_iss',
+      'missing iss must be rejected when the AS advertises iss support',
+    )
+    assert.equal(
+      validateAuthorizationIssuer(responseWith([['code', 'c'], ['state', 's'], ['iss', base], ['iss', 'https://evil.example']]), base),
+      'multiple_iss',
+      'mixed iss values must be rejected',
+    )
+    assert.equal(
+      validateAuthorizationIssuer(responseWith([['error', 'access_denied'], ['state', 's'], ['iss', base], ['iss', base]]), base),
+      'multiple_iss',
+      'duplicate iss values must be rejected even when both match',
+    )
+
+    const issMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(issMeta.issuer, base)
+    assert.equal(issMeta.authorization_response_iss_parameter_supported, true)
+    assert.equal(issMeta.client_id_metadata_document_supported, true)
+    assert.equal(issMeta.registration_endpoint, `${base}/oauth/register`, 'DCR stays advertised as the compatibility fallback')
+
+    const errorPkce = makePkce()
+    const errorParams = (overrides: Record<string, string> = {}) => ({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'mcp:call',
+      state: `state-conf-${randomBytes(4).toString('hex')}`,
+      code_challenge: errorPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+      ...overrides,
+    })
+    for (const [label, overrides, expectedError] of [
+      ['invalid_request', { code_challenge_method: 'plain' }, 'invalid_request'],
+      ['invalid_scope', { scope: 'mcp:call illegal:scope' }, 'invalid_scope'],
+      ['invalid_target', { resource: 'https://other.example/mcp' }, 'invalid_target'],
+      ['unsupported_response_type', { response_type: 'token' }, 'unsupported_response_type'],
+    ] as Array<[string, Record<string, string>, string]>) {
+      const res = await startAuthorize(base, errorParams(overrides))
+      const url = oauthRedirectUrl(res)
+      assert.equal(url.searchParams.get('error'), expectedError, `${label}: error code`)
+      assert.equal(url.searchParams.getAll('iss').length, 1, `${label}: redirect must carry exactly one iss`)
+      assert.equal(url.searchParams.get('iss'), base, `${label}: iss must equal the issuer metadata`)
+      assert.equal(validateAuthorizationIssuer(url.toString(), base), 'ok', `${label}: client validator accepts`)
+      assert.equal(
+        validateAuthorizationIssuer(url.toString(), 'https://other.example'),
+        'issuer_mismatch',
+        `${label}: client validator rejects a different expected issuer`,
+      )
+    }
+    const badRedirect = await startAuthorize(base, errorParams({ redirect_uri: 'https://unverified.example/cb' }))
+    assert.equal(badRedirect.status, 400, 'unverified redirect_uri must render an error page')
+    assert.equal(badRedirect.headers.get('location'), null)
+    assert.ok(!(await badRedirect.text()).includes(`iss=${base}`), 'error page must not contain iss')
+    const badState = await startAuthorize(base, errorParams({ state: 'bad state!' }))
+    assert.equal(badState.status, 400, 'malformed state must render an error page without redirecting')
+    assert.equal(badState.headers.get('location'), null)
+    assert.ok(!(await badState.text()).includes(`iss=${base}`), 'state error page must not contain iss')
+
+    const normalPkce = makePkce()
+    const normalState = `state-conf-success-${randomBytes(4).toString('hex')}`
+    const normalAuth = await startAuthorize(base, {
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'mcp:call',
+      state: normalState,
+      code_challenge: normalPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+    })
+    assert.equal(normalAuth.status, 200)
+    const normalAuthHtml = await normalAuth.text()
+    assert.ok(!normalAuthHtml.includes(`iss=${base}`), 'iss must not appear in login HTML')
+    const normalApproved = await approveAuthHtml(normalAuthHtml)
+    assert.ok(!normalApproved.consentHtml.includes(`iss=${base}`), 'iss must not appear in consent HTML')
+    assert.equal(normalApproved.redirect.searchParams.get('state'), normalState)
+    assert.ok(normalApproved.redirect.searchParams.get('code'), 'success redirect must carry code')
+    assert.equal(normalApproved.redirect.searchParams.getAll('iss').length, 1, 'success redirect must carry one iss')
+    assert.equal(normalApproved.redirect.searchParams.get('iss'), base)
+    assert.equal(validateAuthorizationIssuer(normalApproved.redirect.toString(), base), 'ok')
+
+    const deniedPkce = makePkce()
+    const deniedState = `state-conf-deny-${randomBytes(4).toString('hex')}`
+    const deniedAuth = await startAuthorize(base, {
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'mcp:call',
+      state: deniedState,
+      code_challenge: deniedPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+    })
+    assert.equal(deniedAuth.status, 200)
+    const deniedApproved = await approveAuthHtml(await deniedAuth.text(), 'deny')
+    assert.equal(deniedApproved.redirect.searchParams.get('error'), 'access_denied')
+    assert.equal(deniedApproved.redirect.searchParams.get('state'), deniedState)
+    assert.equal(deniedApproved.redirect.searchParams.getAll('iss').length, 1, 'error redirect must carry one iss')
+    assert.equal(deniedApproved.redirect.searchParams.get('iss'), base)
+    assert.equal(validateAuthorizationIssuer(deniedApproved.redirect.toString(), base), 'ok')
+
+    // Incoming iss parameters in the authorization request are ignored; the server emits its own.
+    const incomingPkce = makePkce()
+    const incomingUrl = new URL(`${base}/authorize`)
+    for (const [key, value] of Object.entries({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'mcp:call',
+      state: `state-conf-incoming-${randomBytes(4).toString('hex')}`,
+      code_challenge: incomingPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+    })) {
+      incomingUrl.searchParams.set(key, value)
+    }
+    incomingUrl.searchParams.append('iss', 'https://evil.example')
+    incomingUrl.searchParams.append('iss', base)
+    const incomingAuth = await fetch(incomingUrl, { redirect: 'manual' })
+    assert.equal(incomingAuth.status, 200)
+    const incomingHtml = await incomingAuth.text()
+    assert.ok(!incomingHtml.includes('iss='), 'incoming iss must not reach the login HTML')
+    const incomingApproved = await approveAuthHtml(incomingHtml)
+    assert.equal(incomingApproved.redirect.searchParams.getAll('iss').length, 1, 'reflected iss must not duplicate the server iss')
+    assert.equal(incomingApproved.redirect.searchParams.get('iss'), base)
+
+    // A registered redirect URI that already carries iss parameters is overwritten, not appended.
+    const dupRedirect = `https://conformance.example/cb?iss=${encodeURIComponent('https://evil.example')}&iss=${encodeURIComponent('https://evil2.example')}`
+    const dupClient = await registerOn(base, 'Duplicate Iss Redirect Client', [dupRedirect])
+    const dupPkce = makePkce()
+    const dupState = `state-conf-dup-${randomBytes(4).toString('hex')}`
+    const dupBaseParams = {
+      response_type: 'code',
+      client_id: dupClient.client_id,
+      redirect_uri: dupRedirect,
+      scope: 'mcp:call',
+      state: dupState,
+      code_challenge: dupPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: `${base}/mcp`,
+    }
+    const dupErrorRes = await startAuthorize(base, { ...dupBaseParams, scope: 'mcp:call illegal:scope' })
+    const dupErrorUrl = oauthRedirectUrl(dupErrorRes)
+    assert.equal(dupErrorUrl.searchParams.get('error'), 'invalid_scope')
+    assert.equal(dupErrorUrl.searchParams.getAll('iss').length, 1, 'error redirect with preexisting iss must carry one iss')
+    assert.equal(dupErrorUrl.searchParams.get('iss'), base)
+    const dupAuthRes = await startAuthorize(base, dupBaseParams)
+    assert.equal(dupAuthRes.status, 200)
+    const dupApproved = await approveAuthHtml(await dupAuthRes.text())
+    assert.equal(dupApproved.redirect.searchParams.get('state'), dupState)
+    assert.ok(dupApproved.redirect.searchParams.get('code'))
+    assert.equal(dupApproved.redirect.searchParams.getAll('iss').length, 1, 'success redirect with preexisting iss must carry one iss')
+    assert.equal(dupApproved.redirect.searchParams.get('iss'), base)
+    assert.equal(validateAuthorizationIssuer(dupApproved.redirect.toString(), base), 'ok')
+
+    // ---- RFC 8707: resource/audience on authorization, code, refresh, client_credentials and ID-JAG ----
+    const validResource = `${base}/mcp`
+    const foreignResource = 'https://other.example/mcp'
+    const authValid = await codeFlow({ resource: validResource })
+    assert.equal(authValid.redirect.searchParams.get('iss'), base)
+    assert.equal(authValid.redirect.searchParams.getAll('iss').length, 1)
+    for (const [label, resource] of [
+      ['foreign resource', foreignResource],
+      ['empty resource', ''],
+    ] as const) {
+      const bad = await tokenRequest({
+        grant_type: 'authorization_code',
+        code: authValid.code,
+        redirect_uri: authValid.redirectUri,
+        client_id: authValid.clientId,
+        code_verifier: authValid.pkce.verifier,
+        resource,
+      })
+      assert.equal(bad.res.status, 400, `authorization_code ${label} must be 400`)
+      assert.equal(bad.json.error, 'invalid_target', `authorization_code ${label} error code`)
+    }
+    const codeOk = await tokenRequest({
+      grant_type: 'authorization_code',
+      code: authValid.code,
+      redirect_uri: authValid.redirectUri,
+      client_id: authValid.clientId,
+      code_verifier: authValid.pkce.verifier,
+      resource: validResource,
+    })
+    assert.equal(codeOk.res.status, 200, `authorization_code valid resource failed: ${codeOk.text}`)
+    assert.ok(String(codeOk.json.refresh_token ?? ''), 'refresh token expected while refresh is enabled')
+
+    const codeMissingAuth = await codeFlow()
+    const codeMissingAuthExchange = await tokenRequest({
+      grant_type: 'authorization_code',
+      code: codeMissingAuth.code,
+      redirect_uri: codeMissingAuth.redirectUri,
+      client_id: codeMissingAuth.clientId,
+      code_verifier: codeMissingAuth.pkce.verifier,
+      resource: validResource,
+    })
+    assert.equal(codeMissingAuthExchange.res.status, 200, 'missing resource at /authorize must default to <base>/mcp')
+
+    const codeMissingRequest = await codeFlow({ resource: validResource })
+    const codeMissingRequestExchange = await tokenRequest({
+      grant_type: 'authorization_code',
+      code: codeMissingRequest.code,
+      redirect_uri: codeMissingRequest.redirectUri,
+      client_id: codeMissingRequest.clientId,
+      code_verifier: codeMissingRequest.pkce.verifier,
+    })
+    assert.equal(codeMissingRequestExchange.res.status, 200, 'missing resource at /token must use the code-bound resource')
+
+    // Refresh: wrong/empty resource rejected without consuming the family; missing uses the bound resource.
+    let refreshToken = String(codeOk.json.refresh_token)
+    for (const [label, resource] of [
+      ['foreign resource', foreignResource],
+      ['empty resource', ''],
+    ] as const) {
+      const badRefresh = await tokenRequest({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        client_id: authValid.clientId,
+        resource,
+      })
+      assert.equal(badRefresh.res.status, 400, `refresh ${label} must be 400`)
+      assert.equal(badRefresh.json.error, 'invalid_target', `refresh ${label} error code`)
+    }
+    const refreshValid = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: authValid.clientId,
+      resource: validResource,
+    })
+    assert.equal(refreshValid.res.status, 200, `refresh valid resource failed: ${refreshValid.text}`)
+    refreshToken = String(refreshValid.json.refresh_token)
+    assert.ok(refreshToken, 'refresh rotation must return a new refresh token')
+    const refreshMissing = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: authValid.clientId,
+    })
+    assert.equal(refreshMissing.res.status, 200, `refresh missing resource failed: ${refreshMissing.text}`)
+    refreshToken = String(refreshMissing.json.refresh_token)
+    const refreshAfterRotation = await tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: authValid.clientId,
+      resource: validResource,
+    })
+    assert.equal(refreshAfterRotation.res.status, 200, 'rotated refresh token must keep the resource binding')
+
+    // Client credentials: valid/missing accepted; wrong/empty and wrong client binding rejected.
+    const ccSecret = `cc-conf-${randomBytes(12).toString('hex')}`
+    const ccBoundSecret = `cc-bound-${randomBytes(12).toString('hex')}`
+    const clientsFile = join(home, 'oauth-clients.json')
+    const clientsDoc = JSON.parse(await readFile(clientsFile, 'utf8')) as {
+      schemaVersion: number
+      version: number
+      clients: Array<Record<string, unknown>>
+    }
+    clientsDoc.clients.push(
+      {
+        client_id: 'svc_conf',
+        client_name: 'Conformance CC Client',
+        token_endpoint_auth_method: 'client_secret_basic',
+        client_secret_hash: hashOf(ccSecret),
+        scopes: ['mcp:call'],
+        enabled: true,
+      },
+      {
+        client_id: 'svc_conf_other',
+        client_name: 'Conformance Bound CC Client',
+        token_endpoint_auth_method: 'client_secret_basic',
+        client_secret_hash: hashOf(ccBoundSecret),
+        scopes: ['mcp:call'],
+        enabled: true,
+        resource: foreignResource,
+      },
+    )
+    await writeFile(clientsFile, `${JSON.stringify(clientsDoc, null, 2)}\n`, { mode: 0o600 })
+    const ccBasic = { Authorization: `Basic ${Buffer.from(`svc_conf:${ccSecret}`, 'utf8').toString('base64')}` }
+    const ccOtherBasic = { Authorization: `Basic ${Buffer.from(`svc_conf_other:${ccBoundSecret}`, 'utf8').toString('base64')}` }
+    for (const [label, resource] of [
+      ['valid resource', validResource],
+      ['missing resource', undefined],
+    ] as const) {
+      const body: Record<string, string> = { grant_type: 'client_credentials' }
+      if (resource !== undefined) body.resource = resource
+      const res = await tokenRequest(body, ccBasic)
+      assert.equal(res.res.status, 200, `client_credentials ${label} failed: ${res.text}`)
+      assert.match(String(res.json.access_token), /^aenv_/)
+    }
+    for (const [label, resource] of [
+      ['foreign resource', foreignResource],
+      ['empty resource', ''],
+    ] as const) {
+      const res = await tokenRequest({ grant_type: 'client_credentials', resource }, ccBasic)
+      assert.equal(res.res.status, 400, `client_credentials ${label} must be 400`)
+      assert.equal(res.json.error, 'invalid_target', `client_credentials ${label} error code`)
+    }
+    const ccBound = await tokenRequest({ grant_type: 'client_credentials' }, ccOtherBasic)
+    assert.equal(ccBound.res.status, 400, 'client_credentials with a foreign bound client resource must be 400')
+    assert.equal(ccBound.json.error, 'invalid_target')
+
+    // ID-JAG / EMA: aud and optional resource claim/request are checked on every path.
+    const idpRsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const idpJwk = {
+      ...(idpRsa.publicKey.export({ format: 'jwk' }) as Record<string, unknown>),
+      kid: 'conf-idp-1',
+      use: 'sig',
+      alg: 'RS256',
+    }
+    metadata.routes.set('/jwks.json', jsonRoute({ keys: [idpJwk] }))
+    const makeIdjag = (overrides: Record<string, unknown> = {}) =>
+      signJwt('RS256', idpRsa.privateKey, { kid: 'conf-idp-1' }, {
+        iss: 'https://idp.example',
+        sub: 'conf-user',
+        aud: base,
+        jti: `conf-jti-${randomBytes(6).toString('hex')}`,
+        iat: nowSec(),
+        exp: nowSec() + 300,
+        scope: 'mcp:call',
+        ...overrides,
+      })
+    const exchangeIdjag = async (token: string, overrides: Record<string, string> = {}, profile: 'token-exchange' | 'jwt-bearer' = 'token-exchange') => {
+      const body: Record<string, string> =
+        profile === 'jwt-bearer'
+          ? {
+              grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+              assertion: token,
+              client_id: clientId,
+            }
+          : {
+              grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+              subject_token: token,
+              subject_token_type: 'urn:ietf:params:oauth:token-type:id-jag',
+              client_id: clientId,
+            }
+      return tokenRequest({ ...body, ...overrides })
+    }
+    for (const [label, token, overrides, profile] of [
+      ['missing resource claim and request', makeIdjag(), {}, 'token-exchange'],
+      ['valid claim and request resource', makeIdjag({ resource: validResource }), { resource: validResource }, 'token-exchange'],
+      ['valid request resource without claim', makeIdjag(), { resource: validResource }, 'token-exchange'],
+      ['jwt-bearer with missing resource', makeIdjag(), {}, 'jwt-bearer'],
+    ] as Array<[string, string, Record<string, string>, 'token-exchange' | 'jwt-bearer']>) {
+      const res = await exchangeIdjag(token, overrides, profile)
+      assert.equal(res.res.status, 200, `ID-JAG ${label} failed: ${res.text}`)
+      assert.match(String(res.json.access_token), /^aenv_/)
+    }
+    for (const [label, token, overrides, expectedError] of [
+      ['wrong aud', makeIdjag({ aud: 'https://other.example' }), {}, 'invalid_grant'],
+      ['missing aud', makeIdjag({ aud: undefined }), {}, 'invalid_grant'],
+      ['foreign resource claim', makeIdjag({ resource: foreignResource }), {}, 'invalid_grant'],
+      ['foreign request resource', makeIdjag(), { resource: foreignResource }, 'invalid_request'],
+      ['empty request resource', makeIdjag(), { resource: '' }, 'invalid_request'],
+    ] as Array<[string, string, Record<string, string>, string]>) {
+      const res = await exchangeIdjag(token, overrides)
+      assert.equal(res.res.status, 400, `ID-JAG ${label} must be 400`)
+      assert.equal(res.json.error, expectedError, `ID-JAG ${label} error code`)
+    }
+    assert.equal(
+      (await rpcToolsList(base, makeIdjag())).status,
+      401,
+      'an ID-JAG assertion for this audience must not work as a bearer token without exchange',
+    )
+
+    // ---- CIMD-first with DCR as compatibility fallback (DCR is deprecated in MCP 2026-07-28). ----
+    const cimdRedirect = 'https://cimd.example/callback'
+    const cimdUrl = `${metadata.base}/cimd-conf.json`
+    metadata.routes.set(
+      '/cimd-conf.json',
+      jsonRoute(cimdDocument(cimdUrl, { client_name: 'CIMD Conformance Client', redirect_uris: [cimdRedirect] })),
+    )
+    const cimdFlow = await codeFlow({ clientId: cimdUrl, redirectUri: cimdRedirect })
+    assert.equal(cimdFlow.redirect.searchParams.getAll('iss').length, 1, 'CIMD success redirect must carry one iss')
+    assert.equal(cimdFlow.redirect.searchParams.get('iss'), base)
+    const cimdToken = await tokenRequest({
+      grant_type: 'authorization_code',
+      code: cimdFlow.code,
+      redirect_uri: cimdFlow.redirectUri,
+      client_id: cimdFlow.clientId,
+      code_verifier: cimdFlow.pkce.verifier,
+      resource: validResource,
+    })
+    assert.equal(cimdToken.res.status, 200, `CIMD token exchange failed: ${cimdToken.text}`)
+    const afterCimdClients = JSON.parse(await readFile(clientsFile, 'utf8')) as { clients: Array<{ client_id: string }> }
+    assert.equal(
+      afterCimdClients.clients.some((client) => client.client_id === cimdUrl),
+      false,
+      'a CIMD client must be resolved from its metadata document, not stored as a DCR client',
+    )
+
+    const dcrFlow = await codeFlow({ clientId: (await registerOn(base, 'DCR Conformance Client', ['https://dcr.example/cb'])).client_id, redirectUri: 'https://dcr.example/cb' })
+    assert.equal(dcrFlow.redirect.searchParams.getAll('iss').length, 1)
+    const missingCimdUrl = `${metadata.base}/missing-cimd-conf.json`
+    const missingPkce = makePkce()
+    const missingCimd = await startAuthorize(base, {
+      response_type: 'code',
+      client_id: missingCimdUrl,
+      redirect_uri: cimdRedirect,
+      scope: 'mcp:call',
+      state: 'state-conf-cimd-missing',
+      code_challenge: missingPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: validResource,
+    })
+    assert.equal(missingCimd.status, 400, 'invalid CIMD metadata must be rejected')
+    assert.equal(missingCimd.headers.get('location'), null, 'invalid CIMD must never redirect')
+    assert.equal(((await missingCimd.json()) as { error?: string }).error, 'invalid_client')
+
+    process.env.AGENT_ENV_OAUTH_CIMD_ENABLED = '0'
+    const disabledMeta = (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    assert.equal(disabledMeta.client_id_metadata_document_supported, false)
+    assert.equal(disabledMeta.registration_endpoint, `${base}/oauth/register`, 'DCR stays available when CIMD is off')
+    const disabledPkce = makePkce()
+    const cimdDisabled = await startAuthorize(base, {
+      response_type: 'code',
+      client_id: cimdUrl,
+      redirect_uri: cimdRedirect,
+      scope: 'mcp:call',
+      state: 'state-conf-cimd-disabled',
+      code_challenge: disabledPkce.challenge,
+      code_challenge_method: 'S256',
+      resource: validResource,
+    })
+    assert.equal(cimdDisabled.status, 400, 'CIMD must be rejected while its kill switch is off')
+    assert.equal(cimdDisabled.headers.get('location'), null)
+    assert.equal(((await cimdDisabled.json()) as { error?: string }).error, 'invalid_client')
+    const dcrFallbackFlow = await codeFlow({ clientId: (await registerOn(base, 'DCR Fallback Client', ['https://dcr-fallback.example/cb'])).client_id, redirectUri: 'https://dcr-fallback.example/cb' })
+    assert.ok(dcrFallbackFlow.code, 'DCR must still issue a code while CIMD is disabled')
+    process.env.AGENT_ENV_OAUTH_CIMD_ENABLED = '1'
+
+    console.log('PASS OAuth 2026-07-28 conformance: RFC 9207 iss matrix, RFC 8707 audience on all token paths, CIMD-first and DCR fallback')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await stopBackground().catch(() => null)
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve())).catch(() => null)
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runLoopbackRedirectSuite()
 await runPersistenceSuite()
@@ -4221,4 +4813,5 @@ await runIdjagSuite()
 await runDpopSuite()
 await runLifecycleSuite()
 await runClientCredentialsSuite()
+await runOAuthConformanceSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

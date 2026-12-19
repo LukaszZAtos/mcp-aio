@@ -1,0 +1,76 @@
+# OAuth conformance checklist: MCP 2026-07-28 era (R245 / T33)
+
+Executable evidence for the OAuth 2.1 authorization server in
+`console/src/server/oauth.ts` against the MCP **2026-07-28** guidance: RFC 9207
+`iss` on authorization responses, RFC 8707 resource indicators on every token
+path, CIMD-first client registration and RFC 7591 DCR as the compatibility
+fallback.
+
+The executable checklist is `console/tests/oauth-discovery.test.ts` (part of
+`npm test` in `console/`). The R245 section `runOAuthConformanceSuite` runs
+last, after the existing flow, CIMD, ID-JAG, DPoP, lifecycle and
+client_credentials suites. Run it alone from `console/`:
+
+```sh
+./node_modules/.bin/tsx tests/oauth-discovery.test.ts
+```
+
+No default authorization behaviour changed in this round: CIMD and DCR stay on,
+refresh/client_credentials/ID-JAG stay opt-in, DPoP stays opt-in, no endpoint or
+tool was added, and no version or threshold changed. The tests found **no
+production bug** in the server; only tests and documentation changed.
+
+## Checklist
+
+Every row has at least one positive and one negative test. "RFC 9207 validator"
+in the table is the test-side client check in
+`runOAuthConformanceSuite`: it parses the authorization response URL and
+requires exactly one `iss` equal to the issuer from metadata. This repository
+has no OAuth client callback that consumes an authorization response, so
+client-side validation is proven by that matrix rather than by a production
+client; clients must apply the same rule when the AS advertises
+`authorization_response_iss_parameter_supported`.
+
+| # | Requirement | Status | Positive test | Negative test | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| 1 | RFC 9207 metadata: AS advertises `authorization_response_iss_parameter_supported: true`; `issuer` equals the public base (including behind a trusted reverse proxy) | **Pass** | `issMeta.issuer === base` and `authorization_response_iss_parameter_supported === true` in the conformance suite; proxied metadata in the R145 section | Proxied and plain issuer must match; a wrong expected issuer fails validation (`issuer_mismatch`); `iss` is absent from login/consent HTML and error pages | `runOAuthConformanceSuite`; R145 section in `oauth-discovery.test.ts` |
+| 2 | RFC 9207 success response: verified redirect carries `code`, `state` and exactly one `iss` equal to the issuer (no trailing slash) | **Pass** | Approval redirect has one `iss === base`; validator returns `ok` | Validator rejects a synthetic success response with wrong, missing, duplicate or mixed `iss`; incoming `iss` query values are ignored and not reflected | `runOAuthConformanceSuite` |
+| 3 | RFC 9207 error responses: verified redirects for `invalid_request`, `invalid_scope`, `invalid_target`, `unsupported_response_type` and operator `access_denied` carry exactly one `iss` and preserve `state` | **Pass** | All five error redirects have one `iss === base`, their error code and `state`; validator accepts them | Validator rejects an error response with a different issuer; unverified `redirect_uri` and malformed `state` return a `400` HTML page with no `Location` header and no `iss`; validator rejects missing/duplicate/mixed `iss` on synthetic error responses | `runOAuthConformanceSuite`; R145 section |
+| 4 | RFC 9207 mix-up hardening: client-supplied or pre-existing `iss` must not override or duplicate the server value | **Pass** | Redirect URI registered with two foreign `iss` values is overwritten to one `iss === base` on error and success redirects; request with appended foreign `iss` still emits one `iss` | Duplicate datacenter values are rejected by the validator (`multiple_iss`), including two identical matching values | `runOAuthConformanceSuite` |
+| 5 | RFC 8707 authorization request: valid resource accepted; foreign or empty resource rejected; missing resource defaults to `<base>/mcp` | **Pass** | Valid `resource=<base>/mcp` and omitted `resource` both issue a code; code exchange succeeds with the defaulted resource | Foreign and empty `resource` redirect with `error=invalid_target` | `runOAuthConformanceSuite`; R228/T13 cases in `oauth-discovery.test.ts` |
+| 6 | RFC 8707 authorization_code exchange: valid resource accepted; foreign/empty rejected as `invalid_target` without consuming the code; missing resource uses the code-bound resource | **Pass** | Exchange with valid resource, with no resource after authorization with a resource, and with a resource after authorization without one all return `200` and an access token | Foreign and empty `resource` return `400 invalid_target`; the same code still redeems with the correct resource afterwards | `runOAuthConformanceSuite`; R228/T13 cases |
+| 7 | RFC 8707 refresh_token: valid resource accepted; foreign/empty rejected as `invalid_target`; missing resource uses the bound resource; rotation keeps the binding | **Pass** | Valid resource and missing resource both rotate and return a new refresh token; rotated token keeps working with the valid resource | Foreign and empty `resource` return `400 invalid_target` without consuming the refresh family; rotation cannot change the resource | `runOAuthConformanceSuite`; lifecycle suite |
+| 8 | RFC 8707 client_credentials: valid or missing resource accepted for `<base>/mcp`; foreign/empty rejected; a client record bound to another resource rejected | **Pass** | Valid and missing `resource` return `200` with an `aenv_` token; existing private_key_jwt `aud`/`iss` checks stay covered | Foreign and empty `resource` return `400 invalid_target`; a client record with `resource=https://other.example/mcp` returns `400 invalid_target` even without a request resource | `runOAuthConformanceSuite`; client_credentials suite (audience/assertion tests) |
+| 9 | RFC 8707 ID-JAG/EMA: assertion `aud` must equal the configured audience; optional claim and request `resource` must equal `<base>/mcp`; missing claim/request defaults; assertion never works as a bearer token | **Pass** | Token-exchange with missing resource, valid claim+request, request-only resource and jwt-bearer form all return `200` | Wrong/missing `aud` and foreign resource claim return `400 invalid_grant`; foreign or empty request resource returns `400 invalid_request`; unwrapped ID-JAG token at `/mcp` returns `401` | `runOAuthConformanceSuite`; ID-JAG suite |
+| 10 | CIMD-first: metadata advertises `client_id_metadata_document_supported: true`; a metadata-document URL completes the authorization code flow without DCR storage; invalid/missing metadata fails closed | **Pass** | CIMD client metadata URL completes authorize, consent and token exchange; the client is not written to `oauth-clients.json` | Missing metadata returns `400 invalid_client`, no redirect, `Cache-Control: no-store`; kill switch off returns `400 invalid_client` and metadata advertises `false`; loopback/metadata validation cases in the CIMD suite | `runOAuthConformanceSuite`; CIMD suite (validation, SSRF, cache, redirect) |
+| 11 | DCR compatibility fallback: RFC 7591 `registration_endpoint` stays advertised with CIMD on and off, and DCR clients complete the code flow; MCP 2026-07-28 deprecates DCR in favour of CIMD | **Pass** | DCR registration returns `201` and its client completes authorization with CIMD enabled and again while CIMD is disabled | Registration rejects bad redirect URIs, unsupported grant/response/auth methods and over-limit clients in the main flow; a failed CIMD lookup does not silently become a DCR client (the client must use DCR and its issued `client_id`) | `runOAuthConformanceSuite`; main flow registration tests |
+
+## DCR deprecation position
+
+The MCP 2026-07-28 revision deprecates Dynamic Client Registration (RFC 7591)
+in favour of Client ID Metadata Documents (CIMD, the `client_id` URL flow).
+This server keeps both:
+
+- **CIMD is the first choice.** Discovery advertises
+  `client_id_metadata_document_supported: true` while CIMD is enabled (the
+  default), and a `https://` client metadata document is resolved directly from
+  its URL.
+- **DCR remains a compatibility fallback.** `registration_endpoint` stays
+  advertised and `POST /oauth/register` keeps its validation, cap and rate limit
+  so hosts that only register dynamically keep working, including while CIMD is
+  switched off with `AGENT_ENV_OAUTH_CIMD_ENABLED=0`.
+- **No automatic fallback from a failed CIMD lookup.** If the metadata document
+  is missing or invalid, the request fails with `invalid_client` and is never
+  redirected and never converted into a DCR client. A host that cannot use CIMD
+  must use the DCR endpoint itself and then use the issued `mcp_...` client ID.
+- **No removal in this round.** DCR removal or a default auth change needs a
+  separate decision; no defaults changed here.
+
+## Related documents
+
+- [Transport conformance](transport-conformance.md) for the `/mcp` HTTP
+  checklist (sessions, headers, SSE, legacy 2025-11-25 behaviour).
+- [Operator runbook](operator-runbook.md) section 38 for the OAuth operator
+  guide and environment variables.
+- `console/docs/proof/r245-t33-oauth-conformance.md` for the round evidence and
+  gate results.
