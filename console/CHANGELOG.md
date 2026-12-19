@@ -5,6 +5,18 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Clean install smoke from the tarball in `distribution.yml` (R246 / T35)
+
+Added `agent-env-mcp-server/scripts/clean-install-smoke.mjs` and a
+`distribution.yml` step that installs the packed tarball in an empty
+`$RUNNER_TEMP/install-smoke-*` directory outside the checkout, starts the
+installed bin over stdio and checks the tarball package version against
+`serverInfo.version`, `tools/list` against the installed registry (88 tools in
+22 groups for the standalone package) and exact tool names. The remote gateway
+`profile=gateway` check is warning-only, uses no secret and currently reports
+HTTP 401. Documented in `agent-env-mcp-server/docs/releasing.md`. No publish,
+tag, version, threshold, tool, ranking or limit change.
+
 ### Site: Prometheus /metrics (R230) and OpenTelemetry (R223) observability block (R241)
 
 Added a third full-width observability card inside the existing `#improvement` section in all six languages. It documents GET /metrics as Prometheus text 0.0.4 (`text/plain; version=0.0.4; charset=utf-8`, Cache-Control `no-store`, admin-only via `requireScope('admin')`, 401 without credentials, 403 without admin scope, Bearer admin token / operator session / `AGENT_ENV_UI_TOKEN`), the six metric families (`mcp_server_calls_total`, `mcp_server_errors_total`, `mcp_server_operation_duration_seconds`, `mcp_tokens_used_total`, `mcp_cost_usd_total`, `mcp_budget_state`), seven labels, `tok_<8 hex>` short token label, 5000-series cap, 120-character tool-name cut and the runbook section 58 scrape example with local http/127.0.0.1:3000 note. A new palette-token chart (`MetricFamiliesChart.tsx`) shows 4 counters, 1 histogram and 1 gauge derived from the R230 source and runbook, explicitly not live scrape values, and respects `prefers-reduced-motion` through `useDraw`. The OTel R223 note connects spans/metrics (`mcp.tokens.used`, `mcp.cost.usd`, `mcp.budget.state`, first duration histogram) to the same data. New data module `src/observability-data.ts`; full lazy copy in six `lazy-*.ts` files; new `console/tests/site-observability-data.test.ts` verifies facts, labels, redaction, buckets, limits, scrape example, section/chart and six-language copy against the repository, and `console/tests/site-improvement-data.test.ts` removes the old negative Prometheus assertions while keeping shape checks. After upstream R225 landed on `main` during the round, the branch was rebased onto a252fc9c (382 tools in 52 groups), the R238 R225 hook note in six languages was updated to say R225 is on `main` (context_optimizer, prompt history, measured schema costs), and the rebased build was redeployed. Verified live after the final production deploy: R232 8 MCP Apps iframes/URIs, R238 `#improvement` cards with the R225-on-main note and R241 observability card present in all six languages; axe 0, overflow 0 at 1024/1440/390, 382 tools present, 381 absent, no Polish fallback. Deploy: site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, request `r241-deploy-20261219-02`, operation `26f755d4-5e9c-4f8d-8090-b7f173155962`, published true, deployed_at `2026-12-19T01:03:11.087Z`, entry asset index-B2kKFcR3.js; first pre-rebase deploy operation `20f38d89-9aea-4488-bfaf-6c999f080bdb`. Budget: main JS 99.4 kB of 100 kB; EN page 111.7 kB of 120 kB. Version stays 0.1.72; no tool, threshold, ranking, limit, publish, tag or force-push change. Proof: `console/docs/proof/r241-site-prometheus.md`.

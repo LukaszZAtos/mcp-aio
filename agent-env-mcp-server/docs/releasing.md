@@ -185,6 +185,44 @@ artifact digest, not that the commit was reviewed; the first publish with
 `NPM_TOKEN` still uses the same attestation step; the manifest/signature check
 is presence-only, not cryptographic verification.
 
+## Clean install smoke outside the checkout (R246 / T35)
+
+The `distribution.yml` package job (`npm tarball`) packs the tarball and then
+runs `scripts/clean-install-smoke.mjs` in a fresh temporary directory under
+`$RUNNER_TEMP`, not in the repository. The script:
+
+1. runs `npm install --no-audit --no-fund --no-save <tarball>` in that empty
+directory, so only the tarball's dependencies are installed;
+2. reads the installed `package.json` version and the installed
+`dist/tools/env.js` registry;
+3. starts the installed `agent-env-mcp` bin over stdio with a clean
+`AGENT_ENV_HOME` and checks that `initialize` reports the same version as the
+tarball `package.json`, that `tools/list` returns exactly the installed
+registry names, and that the count is the documented standalone package
+contract: **88 tools in 22 groups** (see `docs/tools.md` and the root README).
+The full console server in `console/` exposes 382 entries in 52 groups; it is not
+this tarball;
+4. tries the public remote gateway
+`https://mcp.zielu.uk/mcp?profile=gateway` without any secret. That check is
+**warning-only** and never fails the job: the endpoint currently answers HTTP
+401 without credentials, and a deployed version may be older than the tarball.
+When it answers, the script compares the version and the five gateway profile
+entries (`tool_describe`, `tool_dispatch`, `code_mode_exec`, `submit_feedback`,
+`tool_search`).
+
+Any local mismatch (install failure, missing bin, wrong version, wrong tool
+count or names) exits non-zero. Run it locally from `agent-env-mcp-server/`:
+
+```sh
+npm pack
+node scripts/clean-install-smoke.mjs "$PWD/agent-env-mcp-server-0.2.0.tgz"
+```
+
+`--keep` prints the temporary directory and leaves it for inspection. The
+existing `Install from the archive and answer a real MCP client` step stays in
+place; the clean smoke adds the outside-the-checkout proof. No publish, tag,
+version, threshold or secret is added.
+
 ## Checking a release by hand
 
 ```sh

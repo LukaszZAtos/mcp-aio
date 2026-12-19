@@ -84,6 +84,12 @@ jobs:
           agent-env-mcp --version
           agent-env-mcp --help > /dev/null
           AGENT_ENV_HOME="$RUNNER_TEMP/npm-home" node scripts/probe-mcp.mjs agent-env-mcp
+      - name: Clean install smoke outside the checkout
+        run: |
+          set -euo pipefail
+          tgz="$(ls -t *.tgz | head -1)"
+          test -n "$tgz"
+          node scripts/clean-install-smoke.mjs "$PWD/$tgz"
       - uses: actions/upload-artifact@v4
         with:
           name: npm-tarball
