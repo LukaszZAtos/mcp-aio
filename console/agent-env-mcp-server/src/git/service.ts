@@ -62,24 +62,47 @@ function validateBranchName(raw: string): string {
   return name
 }
 
-function buildSafeGitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {
+const GIT_CONFIG_EMPTY = process.platform === 'win32' ? 'NUL' : '/dev/null'
+
+/**
+ * R287 / T75: fixed environment for every local git call. User and system git
+ * config are ignored, so a machine-wide filter, alias or credential helper
+ * cannot change what a local tool does. The repository config is still read
+ * (git has no switch to ignore it); the execution keys from it are overridden
+ * by LOCAL_GIT_SAFETY_ARGS.
+ */
+export function buildSafeGitEnv(extraEnv: Record<string, string> = {}): NodeJS.ProcessEnv {
+  return {
     PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
     HOME: process.env.HOME ?? '/tmp',
     LANG: process.env.LANG ?? 'C.UTF-8',
     GIT_TERMINAL_PROMPT: '0',
     GIT_ASKPASS: 'echo',
     LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: GIT_CONFIG_EMPTY,
+    ...extraEnv,
   }
-  return env
 }
+
+/** Global git flags that disable repo-config command execution keys. */
+export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  `core.hooksPath=${GIT_CONFIG_EMPTY}`,
+  '-c',
+  'protocol.ext.allow=never',
+  '-c',
+  'core.pager=cat',
+]
 
 export class GitService {
   constructor(private readonly config: Config) {}
 
   private async runGit(args: string[], timeoutMs = 20_000): Promise<{ stdout: string; stderr: string }> {
     try {
-      const { stdout, stderr } = await execFileAsync('git', args, {
+      const { stdout, stderr } = await execFileAsync('git', [...LOCAL_GIT_SAFETY_ARGS, ...args], {
         cwd: this.config.workspaceDir,
         env: buildSafeGitEnv(),
         timeout: timeoutMs,
@@ -214,7 +237,7 @@ export class GitService {
       }
     }
 
-    const args = ['diff', '--no-ext-diff', '--no-color']
+    const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-color']
     if (options?.staged) args.push('--cached')
 
     let relPath: string | null = null

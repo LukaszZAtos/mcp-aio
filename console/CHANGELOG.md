@@ -43,6 +43,23 @@ bypass was found and no product code changed. No version bump, no new tool,
 no auth, discovery, `/mcp` or OAuth change. Proof:
 `console/docs/proof/r288-t76-route-matrix.md`.
 
+### Git workspace command-execution confinement (R287 / T75)
+
+Hardened the shared local git execution path in
+`console/agent-env-mcp-server/src/git/service.ts` and the pull-request service
+in `console/agent-env-mcp-server/src/git/pull-request.ts`: local git calls now
+ignore user and system git config (`GIT_CONFIG_NOSYSTEM=1`,
+`GIT_CONFIG_GLOBAL=/dev/null`), disable repository hooks and fsmonitor
+(`-c core.fsmonitor=false`, `-c core.hooksPath=/dev/null`), refuse `ext::`
+transport (`-c protocol.ext.allow=never`) and pass `--no-ext-diff` and
+`--no-textconv` to `git diff`. Network and push credential handoff is
+unchanged. Added a hostile-repository test and sibling-prefix traversal rows to
+`console/tests/execution-security.test.ts` (88 suites stay 88); the hostile
+`core.fsmonitor`, diff driver, alias and hooks script never runs, normal
+status/diff/log/branch/commit work, and `work-evil` is refused. Limits are
+documented in `console/docs/untrusted-content.md`. No version bump, no new
+tool. Proof: `console/docs/proof/r287-t75-git-confinement.md`.
+
 ### Watchlist refresh and conformance-PR map (R281 / T72)
 
 Updated `console/docs/spec-2027-03-30.md`: added rows for SEP-3609 (Host

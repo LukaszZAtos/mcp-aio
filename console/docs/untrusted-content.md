@@ -304,3 +304,71 @@ Open limits (R276):
   `resolveInsideReal`.
 
 Proof: `console/docs/proof/r276-t70-symlink-containment.md`.
+
+## Git repository config cannot run commands (R287 / T75)
+
+A workspace repository is untrusted input. Round 29 found that a hostile `.git/config`
+can run a command when a tool runs git in that repository: `core.fsmonitor`
+(Agentica CVE-2026-154724), diff drivers and `textconv`, and `core.hooksPath`.
+The local tools `git_status`, `git_diff`, `git_log`, `git_branch` and `git_commit`
+run git in the workspace, so R287 hardens their shared execution path in
+`console/agent-env-mcp-server/src/git/service.ts`. The pull-request service in
+`console/agent-env-mcp-server/src/git/pull-request.ts` uses the same fixed
+execution environment and flags for its git calls.
+
+What is isolated (R287):
+
+- Local and pull-request git calls get `GIT_CONFIG_NOSYSTEM=1` and
+  `GIT_CONFIG_GLOBAL=/dev/null` (`NUL` on Windows), so user and system git
+  configuration cannot add filters, aliases, hooks or credential helpers. The
+  existing `PATH`, `HOME`, `LANG`, `LC_ALL`, `GIT_TERMINAL_PROMPT=0` and
+  `GIT_ASKPASS=echo` values stay.
+- Every call gets `-c core.fsmonitor=false`, `-c core.hooksPath=/dev/null`,
+  `-c protocol.ext.allow=never` and `-c core.pager=cat` before the subcommand.
+  A repository hook or a `core.hooksPath` directory cannot run, and an `ext::`
+  transport helper is refused.
+- `git_diff` also passes `--no-ext-diff` and `--no-textconv` beside `--no-color`,
+  so `diff.external`, `diff.<driver>.command` and `diff.<driver>.textconv` do
+  not run.
+- The tools only run fixed subcommand names, never a repository alias. An
+  alias defined in `.git/config` stays unused.
+- The network and push path keeps its explicit credential handoff: `pr_create`
+  still passes the GitHub token to git through the fixed `-c credential.helper`
+  argument and the `GITHUB_TOKEN` environment variable, and remote URLs stay as
+  configured. No credential is added to the local read tools.
+
+What still runs and why:
+
+- The git executable itself and normal repository work in the workspace:
+  status, diff, log, branch list/create/checkout/delete and commit. Repository
+  config is still read for non-execution keys (branch, remote URL, user and
+  alias definitions) because git has no switch to ignore repository config;
+  the execution keys above are overridden explicitly.
+- `pr_create` still commits and pushes as before when the token and remote are
+  configured. Network access and push credentials are not changed by this fix.
+- Repository-local clean/smudge filter drivers are not in the fixed override
+  list. If a repository defines `filter.<name>.clean` in `.git/config` and
+  selects it through `.gitattributes`, `git add` or commit can still run that
+  filter. Keep workspace repositories trusted for filter attributes, or decide
+  a follow-up that closes this path. Other tools that run commands
+  (`sandbox_exec`, test runners) are separate tools with their own consent and
+  sandbox rules.
+- Local `.git/config` is still untrusted input for every key not listed above;
+  a hostile repository can still make git fail or report wrong ordinary status,
+  which is a denial of normal work, not command execution.
+
+The regression test is in `console/tests/execution-security.test.ts` (the suite
+count stays 88). It makes a temporary repository `work`, a sibling directory
+`work-evil` with a secret, and a hostile `.git/config`: `core.fsmonitor`,
+`core.hooksPath` with a `pre-commit` script, an alias, `diff.external` and a
+`diff "evil"` driver with `textconv` and `command`, selected through
+`.gitattributes`. Each script writes a marker file outside the workspace and
+reads the sibling secret. The test calls the real `git_status`, `git_diff`,
+`git_log`, `git_branch` (list) and `git_commit` handlers: the marker is never
+created, no result contains the sibling secret, and normal status, diff, log,
+branch list and commit still work. The same test adds sibling-prefix rows:
+workspace root `work` probed with `../work-evil/secret.txt`, the sibling's
+absolute path and `../work-evil` through `fs_read` and `fs_list`; each is
+refused and contains no secret.
+
+Proof: `console/docs/proof/r287-t75-git-confinement.md`.

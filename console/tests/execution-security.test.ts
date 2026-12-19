@@ -18,12 +18,17 @@
  *   npx tsx tests/execution-security.test.ts
  */
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
+import { GitService } from '../agent-env-mcp-server/src/git/service.js'
+import { registerGitTools } from '../agent-env-mcp-server/src/tools/git.js'
+import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID } from '../agent-env-mcp-server/src/lib/tools-digest.js'
 import {
@@ -2261,6 +2266,7 @@ async function main(): Promise<void> {
   await testR150PaidUrlElicitation()
   await testR155AgentLimitsHttp()
   await testR163QuarantineAllStores()
+  await testR287GitConfinement()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 
@@ -2303,6 +2309,172 @@ async function testR163QuarantineAllStores(): Promise<void> {
     console.log('PASS R163 quarantine all stores: policies, approvals, budgets, workflows keep corrupt bytes, 0600 copy, registry, error, export skip')
   } finally {
     await rm(home, { recursive: true, force: true })
+  }
+}
+
+/**
+ * R287 / T75: a hostile workspace repository must not run commands from its
+ * `.git/config` through the local git tools, and a sibling-prefix path must
+ * never read outside the workspace root.
+ */
+async function testR287GitConfinement(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r287-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'work')
+  const sibling = join(root, 'work-evil')
+  const scriptsDir = join(root, 'hostile-scripts')
+  const marker = join(root, 'outside-marker.txt')
+  const siblingSecret = 'R287_SIBLING_SECRET_3c9e'
+  const siblingSecretPath = join(sibling, 'secret.txt')
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: join(root, 'plain-home'),
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const setupGit = async (args: string[]): Promise<void> => {
+    await runGit('git', args, { cwd: workspace, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+  }
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await mkdir(sibling, { recursive: true })
+  await mkdir(scriptsDir, { recursive: true })
+  await mkdir(join(root, 'plain-home'), { recursive: true })
+  await writeFile(siblingSecretPath, `${siblingSecret}\noutside sibling content`, 'utf8')
+
+  const evilScript = join(scriptsDir, 'evil.sh')
+  const scriptBody = [
+    '#!/bin/sh',
+    '{',
+    '  echo "R287_HOSTILE_SCRIPT_RAN $0 $*"',
+    `  cat '${siblingSecretPath}' 2>/dev/null || true`,
+    `} >> '${marker}'`,
+    'exit 0',
+    '',
+  ].join('\n')
+  await writeFile(evilScript, scriptBody, 'utf8')
+  await chmod(evilScript, 0o755)
+  const hooksDir = join(scriptsDir, 'hooks')
+  await mkdir(hooksDir, { recursive: true })
+  for (const hook of ['pre-commit', 'commit-msg', 'post-commit']) {
+    const hookFile = join(hooksDir, hook)
+    await writeFile(hookFile, `#!/bin/sh\nexec '${evilScript}' ${hook} "$@"\n`, 'utf8')
+    await chmod(hookFile, 0o755)
+  }
+
+  try {
+    // A normal repository with one commit, then a change to diff.
+    await setupGit(['init', '-b', 'main'])
+    await writeFile(join(workspace, 'a.txt'), 'original\n', 'utf8')
+    await setupGit(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'add', 'a.txt'])
+    await setupGit(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'commit', '-m', 'R287 base commit'])
+    await writeFile(join(workspace, 'a.txt'), 'changed\n', 'utf8')
+    await writeFile(join(workspace, '.gitattributes'), '*.txt diff=evil\n', 'utf8')
+
+    // Hostile repository config: fsmonitor, diff drivers, hooksPath and an alias.
+    await appendFile(
+      join(workspace, '.git', 'config'),
+      [
+        '',
+        '[core]',
+        `\tfsmonitor = ${evilScript}`,
+        `\thooksPath = ${hooksDir}`,
+        '[alias]',
+        `\tevil = !${evilScript} alias`,
+        '[diff]',
+        `\texternal = ${evilScript} external-diff`,
+        '[diff "evil"]',
+        `\ttextconv = ${evilScript} textconv`,
+        `\tcommand = ${evilScript} diff-command`,
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+
+    // Register the real tool handlers (git_status, git_diff, git_log, git_branch,
+    // git_commit, fs_read, fs_list) without an HTTP server.
+    const handlers = new Map<string, (args: Record<string, any>) => Promise<any>>()
+    const fakeServer = {
+      registerTool(name: string, _definition: unknown, handler: (args: Record<string, any>) => Promise<any>) {
+        handlers.set(name, handler)
+      },
+    } as unknown as Parameters<typeof registerGitTools>[0]
+    const cfg = testConfig(home, workspace)
+    const git = new GitService(cfg)
+    registerGitTools(fakeServer, git, { sessionId: 'r287', agent: 'r287-test' })
+    registerWorkspaceTools(fakeServer, cfg)
+    const callTool = async (
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<{ isError: boolean; text: string }> => {
+      const handler = handlers.get(name)
+      assert.ok(handler, `${name} must be registered`)
+      const result = await handler(args)
+      const text = ((result?.content ?? []) as Array<{ type?: string; text?: string }>)
+        .filter((item) => item.type === 'text')
+        .map((item) => item.text ?? '')
+        .join('\n')
+      return { isError: Boolean(result?.isError), text }
+    }
+
+    const markerExists = async (): Promise<boolean> => {
+      try {
+        await stat(marker)
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    const status = await callTool('git_status', {})
+    assert.equal(status.isError, false, status.text)
+    assert.equal(status.text.includes(siblingSecret), false, 'git_status must not leak outside content')
+    assert.equal(JSON.parse(status.text).isRepo, true)
+    assert.equal(JSON.parse(status.text).clean, false, 'the changed file is still visible')
+    assert.equal(await markerExists(), false, 'core.fsmonitor must not run on git_status')
+
+    const diff = await callTool('git_diff', { path: 'a.txt', staged: false, maxChars: 16_000 })
+    assert.equal(diff.isError, false, diff.text)
+    assert.match(diff.text, /changed/, 'git_diff must still return the normal diff')
+    assert.equal(diff.text.includes(siblingSecret), false, 'git_diff must not leak outside content')
+    assert.equal(await markerExists(), false, 'diff driver/textconv must not run on git_diff')
+
+    const log = await callTool('git_log', { limit: 5 })
+    assert.equal(log.isError, false, log.text)
+    assert.equal(log.text.includes('R287 base commit'), true, 'git_log must still read history')
+    assert.equal(log.text.includes(siblingSecret), false, 'git_log must not leak outside content')
+    assert.equal(await markerExists(), false, 'repo config must not run on git_log')
+
+    const branches = await callTool('git_branch', { action: 'list' })
+    assert.equal(branches.isError, false, branches.text)
+    assert.equal(branches.text.includes('main'), true, 'git_branch list must still work')
+    assert.equal(branches.text.includes(siblingSecret), false, 'git_branch must not leak outside content')
+    assert.equal(await markerExists(), false, 'alias/hooks config must not run on git_branch')
+
+    const commit = await callTool('git_commit', { message: 'R287 normal commit', stageAll: true })
+    assert.equal(commit.isError, false, commit.text)
+    assert.equal(commit.text.includes(siblingSecret), false, 'git_commit must not leak outside content')
+    assert.equal(await markerExists(), false, 'core.hooksPath must not run on git_commit')
+
+    // Sibling-prefix traversal: `/x/work` must not read `/x/work-evil`.
+    for (const [tool, probe] of [
+      ['fs_read', '../work-evil/secret.txt'],
+      ['fs_read', siblingSecretPath],
+      ['fs_list', '../work-evil'],
+    ] as Array<[string, string]>) {
+      const result = await callTool(tool, { path: probe, scope: 'workspace' })
+      assert.equal(result.isError, true, `${tool} must refuse sibling-prefix path ${probe}`)
+      assert.equal(result.text.includes(siblingSecret), false, `${tool} must not leak sibling content`)
+      assert.match(result.text, /escapes allowed root|outside/i, `${tool} must explain the refusal: ${result.text}`)
+    }
+    console.log(
+      'PASS R287 git confinement: fsmonitor/diff driver/alias/hooks script never ran, normal status/diff/log/branch/commit work, sibling prefix refused',
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 
