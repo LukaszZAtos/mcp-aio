@@ -110,5 +110,16 @@ From `console/`:
 
 ## CI after push
 
-The change and this proof are committed and pushed to `main` with rebase. A CI
-run starts on the new commit; the result is recorded after the push.
+Commit `3341a4b1` on `main` (after `git pull --rebase origin main` onto
+`9f1be7a6`, which includes R252, R253 and R254; the rebase conflicted in
+`console/docs/transport-conformance.md` because R253 added its conformance
+audit section at the same place; both sections were kept, R253 first and R251
+second, and no R253 text was removed). Check runs read about 75 seconds after
+push (`/commits/3341a4b1/check-runs`): 6 runs, 5 success (`Composite action`,
+`Container image`, `npm tarball`, `Server startup and memory gate`, `Page
+against the repository`), 1 in progress (`Scores against the budget`),
+0 failures at that read.
+
+After the rebase, before push: `verify:docs` exit 0, `check-facts` exit 0,
+and the focused transport suite exit 0 with the same 119 passing rows.
+This proof update is a separate documentation-only commit.
