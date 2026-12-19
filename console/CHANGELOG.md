@@ -5,6 +5,20 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Cache-aware context cost addendum (R270 / T65)
+
+Added `console/docs/context-cost-model.md`, linked from
+`console/docs/tool-search-quality.md`: a dated addendum that re-prices the
+measured T55 schema tokens (2,533 gateway / 190,610 full) and the R14
+multi-step task view (gateway/coding/full) with stated prompt-cache prices
+(assumed 1.25 x write and 0.10 x read on the $2.00 per 1M input basis, $8.00
+per 1M output), gives the formulas and worked arithmetic, and lists what the
+numbers assume and omit. It cites arXiv 2612.25352, a2sys, Parasail and
+SkillZip and notes that the T56 harness fields stay linear until a real-model
+run (D13). No code, tool, ranking, threshold, frozen set, harness number or
+existing measured T55/T56 table changed; version stays 0.1.72. Proof:
+`console/docs/proof/r270-t65-context-cost-model.md`.
+
 ### Host matrix refresh for 18 December releases (R266 / T60)
 
 Refreshed the host matrix in both mirrored copies of `agent-env-mcp-server/src/lib/host-matrix.ts` without changing the host count (20), capabilities, protocol eras or setup defaults. Claude Code verified build moves to 2.1.353 (2026-12-18): Skills from MCP servers are generally available; the row and host page note the 2.1.353 default changes that touch MCP connections (`mcp_tool` hooks block guarded actions on a lost server connection or session unless `"onFailure": "continue"`; OAuth MCP sign-in from a link asks for confirmation with No selected) and scope the `x-api-key`/`ANTHROPIC_AUTH_TOKEN` change to proxy model auth, not the MCP `Authorization` header. Codex moves to 0.179.0 (published 2026-12-17 UTC): MCP tools are restored on later turns after a temporary HTTP startup failure (#67948), with `/mcp login` server-name completion (#67641) and loopback/explicit-port OAuth callbacks (#68346); protocol era unchanged. Devin release notes 2026-12-17 add an opt-in connection note for `X-Devin-Session-Id`, `X-Devin-Bot-Id` and `X-Devin-Automation-Id` on outgoing HTTP/SSE MCP requests (off by default; logging/attribution, not auth) without changing Devin Desktop 3.17.16. Claude platform notes 2026-12-18 (MCP connector tool images beta with `mcp-client-2026-11-21`, P-384 TLS certificates, server-side auto mode checks from 2027-02-16) are recorded in `console/docs/host-matrix.md` and `console/docs/hosts/claude.md`; Claude Desktop stays verified at 18.35363.2 because 19.39161.1 was not probed. Per-row `checkedAt` is 2026-12-19 for Claude Code, Codex and Devin Desktop; `console/tests/host-smoke.test.ts` asserts the changed rows and dated sources, and `agent-env-mcp-server/scripts/doctor-config.test.mjs` expectations are updated. Facts unchanged: 0.1.72, 382 tools in 52 groups, 88 suites, 7 profiles, 20 hosts. Proof: `console/docs/proof/r266-t60-host-matrix-refresh.md`.

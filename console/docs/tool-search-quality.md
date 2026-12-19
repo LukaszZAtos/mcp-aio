@@ -119,6 +119,17 @@ The frozen 17-task set and its hash do not change. The site `#quality` section
 still shows `pending key`, and no real-model run happens without D13
 (`EVAL_MODEL_API_KEY` is not set).
 
+## Cache-aware context cost (R270 / T65)
+
+The T55 schema table and the T56 fields above stay as measured. A dated
+document, `console/docs/context-cost-model.md`, re-prices the same measured
+schema tokens (2,533 gateway / 190,610 full) and the multi-step R14 task-cost
+view (gateway / coding / full) with stated prompt-cache write and read prices
+(assumed 1.25x write and 0.10x read on the $2.00 per 1M input basis), shows
+what the numbers assume and omit, and cites arXiv 2612.25352, a2sys, Parasail
+and SkillZip. The T56 harness fields stay linear until a real-model run
+(D13). No threshold, frozen set, harness number or code changed.
+
 ## Public quality section on the site (R233 / R33)
 
 The website shows this measurement in the existing quality section
