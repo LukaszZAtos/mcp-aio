@@ -126,4 +126,24 @@ config cannot run commands (R287 / T75)". Short version:
 
 ## Push and CI
 
-Pending.
+Commit `5060fcb8` pushed to `main` (rebased on `59a145bd`, after R285 `8eefd182`
+and temporary R289 workflows). Later commits `f79f6200` and `8d8fa03d` landed on
+`main` while CI was queued.
+
+CI check-runs on `5060fcb8` (6 at the read): 2 completed success, 1 completed
+failure, 3 completed cancelled. The `CI` workflow run 617 stayed pending behind
+run 616 and was cancelled when newer pushes entered the shared `main`
+concurrency group; the same newer-request cancellation ended the Distribution
+and Lighthouse runs for this commit.
+
+- Success: `npm tarball` and `Page against the repository`.
+- Cancelled: `Composite action`, `Container image` and `Scores against the budget`
+  (`Canceling since a higher priority waiting request ... exists`).
+- Failure: `Server startup and memory gate`,
+  `coldStartMs=734.84 (limit 675)`. This is the same cold-start timing miss as
+  R283; R287 changes no server startup code or build input, and the gate passed
+  on the neighboring R288 commit `59a145bd`. No threshold was changed.
+
+All required local gates ran on the rebased tree and passed: focused suite,
+`npm test`, `npm run lint`, `verify:docs`, `check:facts` and `security:scan`
+with a matching committed report.
