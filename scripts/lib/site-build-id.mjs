@@ -4,8 +4,8 @@
   The id is the first 16 hex characters of SHA-256 over the paths and bytes of
   every file that can change the built page. Build outputs and files rewritten
   during `bun run build` (`src/product.ts`, `src/build-id.ts`, generated fonts,
-  responsive images and og-image) are excluded, so the same commit produces the
-  same id before and after a build.
+  responsive images, captured gallery PNGs and og-image) are excluded, so the
+  same commit produces the same id before and after a build or capture run.
 
   `scripts/build-id.mjs` writes the id into `src/build-id.ts`; `vite.config.ts`
   exposes it in the page as `<meta name="mcp-aio-build">`; and
@@ -33,7 +33,7 @@ const EXCLUDED_FILES = new Set([
   'public/og-image.png',
 ])
 
-const EXCLUDED_DIRS = ['public/fonts/', 'public/images/resp/']
+const EXCLUDED_DIRS = ['public/fonts/', 'public/images/resp/', 'public/images/captures/']
 
 const toPosix = (value) => value.split('\\').join('/')
 
