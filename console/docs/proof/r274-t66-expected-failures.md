@@ -192,4 +192,25 @@ new baseline YAML, `mcp-conformance.md`, `CHANGELOG.md`, regenerated
 
 ## CI after push
 
-To be recorded after the commit is pushed to `main`.
+Pushed to `main`: `35edc0fe` (audit helper, pinned baseline YAML,
+documentation, regenerated security scan report and this proof). Check runs
+read about 3 minutes after push for `35edc0fe`
+(`/repos/LukaszZAtos/mcp-aio/commits/35edc0fe/check-runs`): **23 runs,
+20 success, 3 in progress, 0 failures** at that read. The 3 in-progress jobs
+were `Operator console`, `Console widths` and `Scores against the budget`; all
+completed jobs were green, including `Documentation claims`, `Dependency and
+surface scan`, `Node 20`, `Node 22`, `Node 24`, `Official client
+interoperability`, `Real Chromium`, `Real Docker`, `Composite action`, `MCP
+Registry entry`, `Console container image`, `Agent UX evaluation`, `Root site`,
+`Server memory load`, `Server speed and memory`, `Packed tarball`, `npm
+tarball`, `Page against the repository` and `Server startup and memory gate`.
+
+## Rebase note
+
+While R274 was in progress `main` advanced with R271/T62, R275 cross-links and
+R272/T67. R274 was rebased onto `c841a1b9`; the `console/CHANGELOG.md` conflict
+was resolved by keeping both the R275 and R274 entries (upstream first), and
+the R275 cross-link section in `console/docs/mcp-conformance.md` was kept. The
+security scan, `lint`, `verify:docs`, `check-facts` and the baseline audit
+gates were rerun after the rebase. `console/docs/mcp-conformance-extensions.md`
+and its R271/T62 proof were not edited by R274.
