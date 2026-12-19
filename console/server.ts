@@ -7,6 +7,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { createCatalogCache } from './src/server/catalog-cache.js'
 import type { Client } from '@modelcontextprotocol/client'
 import { createMcpHandler, InMemoryServerEventBus, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import express, { type NextFunction, type Request, type Response } from 'express'
@@ -3530,11 +3531,13 @@ export async function createMcpAioApp(
     }
   })
 
+  const catalogDefinitions = createCatalogCache()
   app.get('/api/tools/catalog', requireScope('traces:read'), async (req, res) => {
     const cleanup: { client: Client | null; closeServer: (() => Promise<void>) | null } = {
       client: null,
       closeServer: null,
     }
+    const lifetime = new AbortController()
     let timedOut = false
     const timeoutRaw = Number.parseInt(process.env.AGENT_ENV_CATALOG_TIMEOUT_MS ?? '', 10)
     const limitMs = Number.isFinite(timeoutRaw) && timeoutRaw >= 500 ? timeoutRaw : 15_000
@@ -3550,19 +3553,31 @@ export async function createMcpAioApp(
       const payload = await Promise.race([
         timeout,
         (async () => {
-          const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-          const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, internalCatalog: true })
-          await server.connect(serverTransport)
-          cleanup.closeServer = () => server.close()
-          const catalogClient = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
-          cleanup.client = catalogClient
-          await catalogClient.connect(clientTransport)
+          // Only the unfiltered internal registry is invariant across callers.
+          // Keep mutable bridge schemas and macro definitions out of the cache.
+          const dynamic = stores.patternAnalyzer.listCachedMacros().length > 0 ||
+            stores.bridge.listCached().some(s => s.enabled && s.exposeNativeTools)
+          const key = dynamic ? null : stores.mcpValueBooster.cachedHealedDocSignature()
+          const definitions = catalogDefinitions(key, async () => {
+            const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+            const { server } = buildMcpServerInstance(stores, { enforcePolicyGates: false, internalCatalog: true })
+            cleanup.closeServer = () => server.close()
+            await server.connect(serverTransport)
+            lifetime.signal.throwIfAborted()
+            const catalogClient = await createMcpClient({ name: 'catalog-reader', version: stores.config.version })
+            lifetime.signal.throwIfAborted()
+            cleanup.client = catalogClient
+            await catalogClient.connect(clientTransport)
+            const { tools } = await catalogClient.listTools()
+            lifetime.signal.throwIfAborted()
+            return tools
+          })
           // R180: load policy rules once and evaluate every tool with the pure
           // matcher. Calling evaluateToolCall 382 times re-read the same files
           // (policies and approvals) on every tool, which made the catalog a
           // slow disk-heavy request under the small production heap.
-          const [{ tools }, bridgeServers, scopedEvents, policyRules] = await Promise.all([
-            catalogClient.listTools(),
+          const [tools, bridgeServers, scopedEvents, policyRules] = await Promise.all([
+            definitions,
             stores.bridge.list(),
             stores.traces.read({ limit: 1000, access: ownerAccessFor(req) }),
             stores.policies.listRules(),
@@ -3652,6 +3667,7 @@ export async function createMcpAioApp(
     } catch (error) {
       sendRedactedJson(res, timedOut ? 503 : 500, { error: describeError(error) })
     } finally {
+      lifetime.abort()
       if (timer) clearTimeout(timer)
       await cleanup.client?.close().catch(() => undefined)
       await cleanup.closeServer?.().catch(() => undefined)

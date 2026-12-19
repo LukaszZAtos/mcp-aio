@@ -43,3 +43,24 @@ try {
   await rm(dir, { recursive: true, force: true })
 }
 console.log('Catalog pagination and owner-scoped snapshot passed')
+
+const { createCatalogCache } = await import('../src/server/catalog-cache.js')
+let clock = 0
+const cached = createCatalogCache(10, () => clock)
+const load = async () => [{ name: 'example', inputSchema: { type: 'object' as const } }]
+const initial = await cached('', load)
+assert.equal(await cached('', load), initial)
+clock = 10
+assert.notEqual(await cached('', load), initial)
+const healed = await cached('healed', load)
+assert.notEqual(await cached('healed-again', load), healed)
+assert.notEqual(await cached(null, load), await cached(null, load))
+await assert.rejects(cached('', async () => { throw new Error('offline') }), /offline/)
+let resolveSlow!: (tools: Awaited<ReturnType<typeof load>>) => void
+const slow = new Promise<Awaited<ReturnType<typeof load>>>(resolve => { resolveSlow = resolve })
+const pending = cached('previous', () => slow)
+const current = await cached('current', load)
+resolveSlow(await load())
+await pending
+assert.equal(await cached('current', load), current)
+console.log('Catalog cache expiry, invalidation, failures and concurrent refresh passed')

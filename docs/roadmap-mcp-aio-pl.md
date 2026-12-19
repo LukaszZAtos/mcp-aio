@@ -38,3 +38,37 @@ Koordynacja przez pamięć MCP-AIO pod kluczem mcp-aio/roadmap-1812. Progi wydaj
 - Benchmark wcześniej odczytywał pole tool zamiast name. Po naprawie, przed zmianą rozpoznawania nazw plików i wyszukiwanych fraz, pierwsze miejsce dawało 51/60, pierwsza trójka 57/60. Po zmianie uzyskano 54/60 i 60/60. To zestaw użyty do strojenia wyszukiwarki, nie pomiar automatycznego uczenia ani wykonania zadań.
 - Opcja `--holdout` testuje istniejące zestawy R221 i control12 poza zestawem do strojenia. Raportuje trafność osobno od błędnych sugestii przy pytaniach bez właściwego narzędzia. Dwa przypadki z tych zestawów mają identyczną treść. Wynik liczymy na przypadkach, zachowując oryginalne identyfikatory.
 - W 120 zadaniach kontrolnych trafność wyniosła 91/120 na pierwszym miejscu i 97/120 w pierwszej trójce. W 24 kontrolach bez narzędzia wystąpiła jedna błędna sugestia (r221-66). Wszystkie 23 nietrafienia w pierwszej trójce pochodzą z R221. Kolejny krok to analiza przyczyn według języka, uprawnień i typu zadania na oddzielnych przykładach treningowych. Nie wolno używać wyników po strojeniu jako oceny niezależnej.
+
+## Iteracja 2 — 19 grudnia 2026
+
+### Ocena wyszukiwania
+
+W katalogu console uruchom `node --import tsx scripts/usage-ranking-eval.mts`. Skrypt porównuje strategie na tej samej migawce katalogu i sprawdza sumy kontrolne zestawów, gdy je udostępniono. Używa 132 syntetycznych przykładów treningowych PL/EN i 206 odrębnych prób. Nie pobiera historii użytkowników.
+
+| Strategia | Pierwsze miejsce | Pierwsza trójka | Błędne sugestie |
+| --- | --- | --- | --- |
+| Statyczna | 181/182 | 182/182 | 0/24 |
+| Uczona bez przypinania przy ocenie | 179/182 | 182/182 | 0/24 |
+| Uczona z przypinaniem | 176/182 | 182/182 | 0/24 |
+
+Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pierwszej trójki o 5 punktów procentowych. Dodaj osobną serię niejednoznacznych zadań przed decyzją o zmianie rankingu. Zachowaj też warunek braku regresji na pierwszym miejscu. Powyższy pomiar dotyczy wyszukiwania w migawce i uwzględnia dopuszczalne alternatywy. Nie porównuj go bezpośrednio z testem HTTP w sześciu językach z pierwszej iteracji.
+
+### Katalog i wdrożenia
+
+- Przez 10 sekund aplikacja przechowuje tylko definicje narzędzi wewnętrznego katalogu. Zmiana wzbogaconego opisu unieważnia wpis. Aktywne makra i natywne narzędzia mostków omijają pamięć podręczną. Polityki, historia i statystyki nadal są obliczane dla każdego żądania.
+- W lokalnym teście 30 kolejnych odczytów mediana spadła z 375 ms do 222 i 195 ms w dwóch seriach. P95 wyniosło odpowiednio 532, 621 i 292 ms. Przy większym obciążeniu trzecia seria po zmianie dała medianę 390 ms, p95 1854 ms i pierwszy odczyt 6044 ms. Obciążenie hosta zmieniało się, więc te pomiary nie dowodzą trwałej poprawy p95.
+- Podczas wymiany procesu Caddy może przez krótki czas czekać na powrót backendu. Na hoście wdrożono poniższy fragment w bloku witryny MCP-AIO. Adres dopasuj do swojego serwera. Reguła dotyczy wyłącznie wymienionych odczytów. Przywrócenie poprzedniego zachowania wymaga pozostawienia tylko ostatniej dyrektywy reverse_proxy i przeładowania konfiguracji.
+
+```caddyfile
+	@catalogReads {
+		method GET HEAD
+		path /api/health /api/tools/catalog /api/skills /api/sources
+	}
+	reverse_proxy @catalogReads 127.0.0.1:18467 {
+		lb_try_duration 8s
+		lb_try_interval 250ms
+	}
+	reverse_proxy 127.0.0.1:18467
+```
+
+Test z opóźnionym startem lokalnego backendu potwierdził ponowienie kontroli zdrowia. POST, /mcp i /api/events omijają dodatkowe ponowienia. Długie połączenia nadal wymagają osobnego mechanizmu wznowienia. Szczegóły ustawień opisuje [dokumentacja Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
