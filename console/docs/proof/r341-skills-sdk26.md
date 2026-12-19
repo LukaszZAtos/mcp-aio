@@ -152,4 +152,15 @@ events-extension.test.ts: failed AssertionError [ERR_ASSERTION]: events/poll wit
 
 ## CI
 
-PENDING after commit and push to `main`.
+- R341 code commit on `main`: `08001e211fff0652a87ca3513b0e7cd54f142e18`
+  (tree matches local `5a8d9d67`). Temporary transfer commits were removed
+  afterwards.
+- CI run `50542567008` on `9dbee332` passed 19 of 20 jobs. The only failure
+  was `Console widths` at `overview` 1024px English, from a pre-existing R327
+  width regression: R341 did not change console UI files.
+- Remote width baseline fix `0200d288` restored `overflow-wrap: anywhere`; the
+  `Console widths` job (`155972687930`) then passed in run `50548718823`.
+- CI run `50549477126` on `e23a3afe` (which contains R341 and `0200d288`)
+  completed **success**.
+- Startup memory gate run `50542683087` on `9dbee332`: **success**.
+- This CI status update is a proof-only `[skip ci]` commit.
