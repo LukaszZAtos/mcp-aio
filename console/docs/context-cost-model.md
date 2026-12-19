@@ -326,3 +326,16 @@ the live `--live` run (all 7 profile prefixes, measured tokens and hashes).
 Source token counts: `src/facts.ts` measured schema
 values and `console/docs/proof-agent-ux/tasks.md` (current trace run of the
 R14 tasks). Existing T55/T56 outputs are unchanged.
+
+CI runs these checks on every push to `main` and every pull request in
+`.github/workflows/ci.yml`. The `Context cost claims` job runs
+`npx tsx scripts/context-cost-ci.mts --recorded` from `console/`: it is offline
+(no network, no model key), boots the app in-process on a loopback port, and
+fails when a prefix hash, a profile token total, a documented USD figure, the
+README profile table, `console/docs/tool-discovery.md`, `src/cost-data.ts` or
+`src/calculator-evidence.generated.ts` drifts from the committed values. On
+drift it prints the old value, the new value, the delta, the file to
+regenerate and the command for it. The non-blocking `Context cost live
+measurement` job runs `npx tsx scripts/context-cost-ci.mts --live`; it probes
+`CONTEXT_COST_LIVE_URL` when that repository variable is set, warns and exits 0
+when the server is unreachable, and reports drift without blocking a push.

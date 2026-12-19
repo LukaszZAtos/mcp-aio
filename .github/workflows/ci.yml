@@ -567,6 +567,67 @@ jobs:
             console/docs/proof-agent-ux/tools-snapshot.json
           if-no-files-found: error
 
+  context-cost:
+    name: Context cost claims
+    # R304: protects the published context and cost claims on every push to
+    # main and every pull request. Offline by default: no network and no model
+    # key. It boots the console in-process on a loopback port with a temporary
+    # home, then compares the 7 profile prefix hashes and token totals with
+    # console/scripts/context-cost-prefix-hashes.json, the README profile table
+    # and console/docs/tool-discovery.md, recomputes every USD figure in
+    # console/docs/context-cost-model.md, and checks src/cost-data.ts and
+    # src/calculator-evidence.generated.ts against their generated evidence.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Check context-cost claims offline
+        run: npx tsx scripts/context-cost-ci.mts --recorded
+
+  context-cost-live:
+    name: Context cost live measurement
+    # R304: non-blocking live measurement. It probes CONTEXT_COST_LIVE_URL /
+    # CONTEXT_COST_LIVE_TOKEN when the repository variable and secret are set
+    # (otherwise it runs the in-process measurement). An unreachable server is
+    # reported as a warning and exits 0; drift is reported with old/new/delta
+    # and the file to regenerate, and continue-on-error keeps this job from
+    # blocking a push.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Measure the live endpoint if configured (non-blocking)
+        shell: bash
+        env:
+          CONTEXT_COST_LIVE_URL: ${{ vars.CONTEXT_COST_LIVE_URL }}
+          CONTEXT_COST_LIVE_TOKEN: ${{ secrets.CONTEXT_COST_LIVE_TOKEN }}
+        run: npx tsx scripts/context-cost-ci.mts --live
+
   server-bench:
     name: Server speed and memory
     runs-on: ubuntu-latest

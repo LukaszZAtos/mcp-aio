@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 85 |
+| Medium findings | 86 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 320 |
-| Source lines scanned | 174707 |
+| Source files scanned | 321 |
+| Source lines scanned | 175381 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 100 |
+| `fetch(` call sites | 101 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 36 |
+| Files importing `node:child_process` | 37 |
 
 ## High findings
 
@@ -53,6 +53,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts:36,37` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/context-cost-ci.mts:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-de-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-es-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-fr-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |

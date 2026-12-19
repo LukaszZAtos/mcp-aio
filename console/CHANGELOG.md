@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Context-cost checks in CI (R304 / T84)
+
+Added the `Context cost claims` job to `.github/workflows/ci.yml` on every
+push to `main` and every pull request. It runs
+`npx tsx scripts/context-cost-ci.mts --recorded` offline, with no network and
+no model key, and fails when a prefix hash, a profile token total, a
+documented USD figure, the README profile table, `console/docs/tool-discovery.md`,
+`src/cost-data.ts` or `src/calculator-evidence.generated.ts` drifts from the
+committed values. On drift it prints the old value, the new value, the delta,
+the file to regenerate and the command for it. The non-blocking `Context cost
+live measurement` job runs `--live`, probes `CONTEXT_COST_LIVE_URL` when set,
+warns and exits 0 when the server is unreachable, and reports drift without
+blocking a push. Updated the reproduce section of
+`console/docs/context-cost-model.md`. No version bump, threshold, hash, USD
+figure, tool, route, `runtime.ts`, git tool, console guard, timing gate or
+conformance baseline changed; `context-cost-check.mts` was not edited. Proof:
+`console/docs/proof/r304-t84-context-cost-ci.md`.
+
 ### Atomic lock heartbeat and state test flake removal (R301)
 
 The file-lock heartbeat in `console/agent-env-mcp-server/src/lib/lock.ts` now
