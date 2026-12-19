@@ -208,7 +208,55 @@ measured input and output at operator prices with no cache or history term.
 When D13 is answered and a real-model run exists, those fields get their first
 measured prices and this section can be re-evaluated.
 
-## 5. What these numbers assume and what they omit
+## 5. Live prefix check (R290 / T79)
+
+Measured 2026-12-19 on version 0.1.72 with the internal script
+`console/scripts/context-cost-check.mts --live` (not an MCP tool). The script
+starts the console app in-process on a local port with a temporary home, reads
+`tools/list` twice per profile in one instance and once more after a fresh
+restart, and requires byte-identical results. Prefix tokens are counted with
+the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2) on
+`JSON.stringify({tools})`, the tool-list prefix the model sees.
+
+| Profile | Entries | Prefix bytes | Measured schema tokens | README table | Diff | Snapshot-style ceil(chars/4) estimate | tool-discovery.md estimate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gateway | 5 | 9,030 | 2,533 | 2,533 | 0 | 1,861 | 1,744 |
+| minimal | 21 | 40,458 | 11,485 | 11,485 | 0 | 8,425 | — |
+| coding | 40 | 72,201 | 20,601 | 20,601 | 0 | 14,855 | — |
+| orchestrator | 57 | 115,479 | 32,544 | 32,544 | 0 | 24,311 | — |
+| research | 180 | 315,053 | 89,267 | 89,267 | 0 | 64,553 | — |
+| ops | 227 | 399,562 | 113,448 | 113,448 | 0 | 81,873 | — |
+| full | 382 | 669,625 | 190,610 | 190,610 | 0 | 137,109 | 133,135 |
+
+All 7 profiles returned identical bytes on repeat calls and after restart. The
+measured tokens match the README profile table exactly on every profile. The
+snapshot-style estimate (`ceil(chars / 4)` over the normalized, name-sorted
+list) is 1,861 for gateway and 137,109 for full, against 1,744 and 133,135 in
+the generated `console/docs/tool-discovery.md` cost table: +6.7% and +3.0%.
+That generated table comes from an earlier tools snapshot, so the script
+reports the diff and uses a wider tolerance for it.
+
+Tolerances stated by the script and enforced by its exit code:
+
+- Measured r50k tokens against the README profile table: plus or minus 1 token,
+  and the entry count must match exactly.
+- Snapshot-style estimate against `console/docs/tool-discovery.md` (gateway and
+  full): plus or minus 10%, so an estimator or snapshot drift is visible but a
+  real regression fails.
+- Prefix bytes must be identical across repeat calls and across a restart.
+
+Prefix stability: the script hashes the ordered tool-name and schema prefix of
+each profile (SHA-256 over `JSON.stringify(tools)` in server order). The
+expected hashes, byte counts and token counts live in
+`console/scripts/context-cost-prefix-hashes.json`. `--live` fails when a hash
+changes while the version in `console/package.json` did not change. After a
+real release, bump the version first and then update the file on purpose with
+`npx tsx scripts/context-cost-check.mts --live --write-hashes`. The live run
+also prints the T74 cache formula (write once, read N, 100% / 50% / 0% hit)
+for gateway and full; proof `console/docs/proof/r290-t79-live-prefix.md`
+records those USD values.
+
+## 6. What these numbers assume and what they omit
 
 Assumed:
 
@@ -240,7 +288,7 @@ Omitted (so the numbers are lower bounds for a full session cost):
   cache terms. They stay linear until a real-model run exists (D13 is open,
   `pending key`).
 
-## 6. External evidence
+## 7. External evidence
 
 - **arXiv 2612.25352 (2026-12-15, "Frames")**: across 206,753 model calls and
   14,022 sessions, 89.9% of prompt tokens came from cache, yet cache writes
@@ -262,7 +310,7 @@ Links: <https://arxiv.org/abs/2612.25352>, <https://a2sys.ai/blog/where-does-an-
 <https://theprimary.com/ai-tech/2026-12-17/interactive-coding-sessions-multiply-token-costs>,
 <https://tokenbill.dev/blog/mcp-server-token-costs/>.
 
-## 7. Reproduce
+## 8. Reproduce
 
 Every USD figure in this page is recomputed by the internal script
 `console/scripts/context-cost-check.mts` from the token counts and multipliers
@@ -271,6 +319,8 @@ any figure is off by more than a cent). The script is an internal check only:
 it is not an MCP tool and must not be added to the 382-tool catalogue. The
 proof `console/docs/proof/r270-t65-context-cost-model.md` lists the T65 hand
 arithmetic and inputs; `console/docs/proof/r282-t74-context-cost-check.md`
-records the script check. Source token counts: `src/facts.ts` measured schema
+records the script check; `console/docs/proof/r290-t79-live-prefix.md` records
+the live `--live` run (all 7 profile prefixes, measured tokens and hashes).
+Source token counts: `src/facts.ts` measured schema
 values and `console/docs/proof-agent-ux/tasks.md` (current trace run of the
 R14 tasks). Existing T55/T56 outputs are unchanged.

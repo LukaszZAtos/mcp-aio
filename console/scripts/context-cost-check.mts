@@ -7,13 +7,27 @@
  * multi-step task view and the carried-history examples from the stated token
  * counts, prices and 1.25x / 0.10x cache multipliers.
  *
+ * R290 (T79): `--live` starts the console app in-process on a local port with a
+ * temporary home, reads `tools/list` twice per profile in one instance and
+ * once after a fresh restart for all 7 profiles, checks byte stability, counts
+ * the cached prefix tokens (JSON.stringify({tools})), compares them with the
+ * README profile table and the `tool-discovery.md` estimate, and compares the
+ * ordered prefix hash with `scripts/context-cost-prefix-hashes.json`.
+ *
  * Run from console/:
  *   npx tsx scripts/context-cost-check.mts            # print every figure
  *   npx tsx scripts/context-cost-check.mts --check    # exit 1 if any figure is off by more than a cent
+ *   npx tsx scripts/context-cost-check.mts --live     # live prefix stability and token check
+ *   npx tsx scripts/context-cost-check.mts --live --write-hashes  # update expected hashes after a real release
  */
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
 
 export const INPUT_PER_M = 2.0
 export const OUTPUT_PER_M = 8.0
@@ -177,6 +191,501 @@ export interface CostCheckResult {
   computed: number
 }
 
+export const PROFILE_IDS = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
+export type ProfileId = (typeof PROFILE_IDS)[number]
+
+/** Measured prefix tokens may differ from the README profile table by at most this many tokens. */
+export const TOKEN_TOLERANCE = 1
+/** The snapshot-style ceil(chars/4) estimate may differ from tool-discovery.md by at most 10%.
+ * tool-discovery.md was generated from an older tools snapshot, while the live prefix
+ * matches the current tools-snapshot.json; the diff is reported but a larger drift fails. */
+export const ESTIMATE_RELATIVE_TOLERANCE = 0.1
+
+export interface ProfileMeasurement {
+  profile: ProfileId
+  tools: number
+  bytes: number
+  tokens: number
+  estimate: number
+  hash: string
+  orderStable: boolean
+  restartStable: boolean
+}
+
+export interface ExpectedPrefixHash {
+  tools: number
+  tokens: number
+  bytes: number
+  hash: string
+}
+
+export interface PrefixHashFile {
+  note: string
+  version: string
+  algorithm: string
+  profiles: Record<ProfileId, ExpectedPrefixHash>
+}
+
+interface RawTool {
+  name?: unknown
+  [key: string]: unknown
+}
+
+/** SHA-256 of the ordered tools/list prefix, exactly as the server sends it. */
+export function prefixHash(tools: unknown[]): string {
+  return createHash('sha256').update(JSON.stringify(tools)).digest('hex')
+}
+
+function canonicalize(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map(canonicalize)
+  const record = value as Record<string, unknown>
+  const next: Record<string, unknown> = {}
+  for (const key of Object.keys(record).sort()) next[key] = canonicalize(record[key])
+  return next
+}
+
+/** Normalize to the tools-snapshot shape so ceil(chars/4) matches tool-discovery.md. */
+export function snapshotEstimateTokens(tools: RawTool[]): number {
+  const normalized = tools
+    .map((tool) => ({
+      name: String(tool.name ?? ''),
+      title: typeof tool.title === 'string' ? tool.title : null,
+      description: typeof tool.description === 'string' ? tool.description : null,
+      inputSchema:
+        tool.inputSchema && typeof tool.inputSchema === 'object'
+          ? (canonicalize(tool.inputSchema) as Record<string, unknown>)
+          : null,
+      outputSchema:
+        tool.outputSchema && typeof tool.outputSchema === 'object'
+          ? (canonicalize(tool.outputSchema) as Record<string, unknown>)
+          : null,
+      annotations:
+        tool.annotations && typeof tool.annotations === 'object'
+          ? (canonicalize(tool.annotations) as Record<string, unknown>)
+          : null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return Math.ceil(JSON.stringify(normalized).length / 4)
+}
+
+export interface ProfileTableRow {
+  tools: number
+  tokens: number
+}
+
+/** Read the 7-profile table from README.md: | `gateway` | ... | 5 entries | 2,533 |. */
+export function parseProfileTable(readme: string): Partial<Record<ProfileId, ProfileTableRow>> {
+  const rows: Partial<Record<ProfileId, ProfileTableRow>> = {}
+  for (const match of readme.matchAll(
+    /^\|\s*`(gateway|minimal|coding|orchestrator|research|ops|full)`\s*\|[^\n]*\|\s*([\d,]+)\s+entries\s*\|\s*([\d,]+)\s*\|/gm,
+  )) {
+    const id = match[1] as ProfileId
+    rows[id] = {
+      tools: Number(match[2]!.replace(/,/g, '')),
+      tokens: Number(match[3]!.replace(/,/g, '')),
+    }
+  }
+  return rows
+}
+
+export interface ToolDiscoveryCost {
+  gatewayTools: number
+  fullTools: number
+  gatewaySchemaTokens: number
+  fullSchemaTokens: number
+}
+
+/** Read the gateway/full cost table from console/docs/tool-discovery.md. */
+export function parseToolDiscoveryCostTable(text: string): Partial<ToolDiscoveryCost> {
+  const result: Partial<ToolDiscoveryCost> = {}
+  const toolsRow = text.match(/^\|\s*Tools in tools\/list\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|/m)
+  if (toolsRow) {
+    result.gatewayTools = Number(toolsRow[1]!.replace(/,/g, ''))
+    result.fullTools = Number(toolsRow[2]!.replace(/,/g, ''))
+  }
+  const tokensRow = text.match(/^\|\s*tools\/list schema tokens\s*\|\s*([\d,]+)\s*\|\s*([\d,]+)\s*\|/m)
+  if (tokensRow) {
+    result.gatewaySchemaTokens = Number(tokensRow[1]!.replace(/,/g, ''))
+    result.fullSchemaTokens = Number(tokensRow[2]!.replace(/,/g, ''))
+  }
+  return result
+}
+
+export interface LiveCheckInput {
+  measurements: ProfileMeasurement[]
+  profileTable: Partial<Record<ProfileId, ProfileTableRow>>
+  discoveryCost: Partial<ToolDiscoveryCost>
+  expectedHashes: PrefixHashFile | null
+  version: string
+}
+
+export interface LiveCheckResult {
+  ok: boolean
+  mismatches: string[]
+  notes: string[]
+  lines: string[]
+}
+
+/** Pure comparison used by `--live` and by the existing helper test. */
+export function checkLiveProfileReport(input: LiveCheckInput): LiveCheckResult {
+  const mismatches: string[] = []
+  const notes: string[] = []
+  const lines: string[] = []
+  const byProfile = new Map(input.measurements.map((row) => [row.profile, row]))
+
+  for (const profile of PROFILE_IDS) {
+    const row = byProfile.get(profile)
+    if (!row) {
+      mismatches.push(`${profile}: missing live measurement`)
+      continue
+    }
+    if (!row.orderStable) mismatches.push(`${profile}: repeated tools/list bytes changed inside one server`)
+    if (!row.restartStable) mismatches.push(`${profile}: tools/list bytes changed after restart`)
+    const expected = input.profileTable[profile]
+    if (!expected) {
+      mismatches.push(`${profile}: no row in the README profile table`)
+    } else {
+      if (row.tools !== expected.tools) {
+        mismatches.push(`${profile}: tools ${row.tools} != profile table ${expected.tools}`)
+      }
+      const diff = row.tokens - expected.tokens
+      if (Math.abs(diff) > TOKEN_TOLERANCE) {
+        mismatches.push(`${profile}: ${row.tokens} tokens differs from profile table ${expected.tokens} by ${diff} (> ${TOKEN_TOLERANCE})`)
+      }
+    }
+    if (profile === 'gateway' || profile === 'full') {
+      const expectedTools = profile === 'gateway' ? input.discoveryCost.gatewayTools : input.discoveryCost.fullTools
+      const expectedEstimate =
+        profile === 'gateway' ? input.discoveryCost.gatewaySchemaTokens : input.discoveryCost.fullSchemaTokens
+      if (expectedTools === undefined || expectedEstimate === undefined) {
+        mismatches.push(`${profile}: tool-discovery.md cost table is missing`)
+      } else {
+        if (row.tools !== expectedTools) {
+          mismatches.push(`${profile}: tools ${row.tools} != tool-discovery.md ${expectedTools}`)
+        }
+        const relative = Math.abs(row.estimate - expectedEstimate) / expectedEstimate
+        if (relative > ESTIMATE_RELATIVE_TOLERANCE) {
+          mismatches.push(
+            `${profile}: snapshot estimate ${row.estimate} differs from tool-discovery.md ${expectedEstimate} by ${(relative * 100).toFixed(2)}% (> ${(ESTIMATE_RELATIVE_TOLERANCE * 100).toFixed(0)}%)`,
+          )
+        }
+      }
+    }
+
+    const expectedHash = input.expectedHashes?.profiles?.[profile]
+    if (!input.expectedHashes) {
+      mismatches.push('expected prefix hashes are missing; run --live --write-hashes after a real release')
+    } else if (!expectedHash) {
+      mismatches.push(`${profile}: no expected prefix hash in the checked-in file`)
+    } else if (expectedHash.hash !== row.hash) {
+      const hashMessage = `${profile}: prefix hash ${row.hash.slice(0, 16)} != expected ${expectedHash.hash.slice(0, 16)}`
+      if (input.version === input.expectedHashes.version) {
+        mismatches.push(`${hashMessage} while version stayed ${input.version}; update hashes only after a real release`)
+      } else {
+        notes.push(`${hashMessage}; version changed ${input.expectedHashes.version} -> ${input.version}, update hashes on purpose`)
+      }
+    } else if (
+      expectedHash.tools !== row.tools ||
+      expectedHash.tokens !== row.tokens ||
+      expectedHash.bytes !== row.bytes
+    ) {
+      if (input.version === input.expectedHashes.version) {
+        mismatches.push(
+          `${profile}: prefix size changed (tools ${expectedHash.tools}->${row.tools}, tokens ${expectedHash.tokens}->${row.tokens}, bytes ${expectedHash.bytes}->${row.bytes}) while version stayed ${input.version}`,
+        )
+      }
+    }
+
+    lines.push(
+      `${profile.padEnd(12)} tools=${String(row.tools).padStart(3)} bytes=${String(row.bytes).padStart(7)} tokens=${String(row.tokens).padStart(6)} table=${String(expected?.tokens ?? '-').padStart(6)} estimate=${String(row.estimate).padStart(6)} hash=${row.hash.slice(0, 16)} order=${row.orderStable ? 'ok' : 'CHANGED'} restart=${row.restartStable ? 'ok' : 'CHANGED'}`,
+    )
+  }
+
+  return { ok: mismatches.length === 0, mismatches, notes, lines }
+}
+
+function homeConfig(home: string, consoleRoot: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: consoleRoot,
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    sandboxDir: join(home, 'sandbox'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    authMaxFailures: 10,
+    authLockMs: 5 * 60_000,
+    githubApi: 'http://127.0.0.1:9',
+    githubToken: 'context-cost-live-fake-token',
+  }
+}
+
+const MODERN_PROTOCOL = '2026-07-28'
+
+function payloadOf(contentType: string, text: string): Record<string, unknown> {
+  if (!contentType.includes('text/event-stream')) return JSON.parse(text) as Record<string, unknown>
+  const data = text
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .filter(Boolean)
+  return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
+}
+
+interface LiveServer {
+  base: string
+  token: string
+  stop: () => Promise<void>
+}
+
+async function startLiveServer(consoleRoot: string, tag: string): Promise<LiveServer> {
+  const home = join('/tmp', `context-cost-live-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+  await mkdir(home, { recursive: true })
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, consoleRoot), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((done) => server.once('listening', () => done()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the live check app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  let token: string
+  try {
+    const claim = await fetch(`${base}/api/auth/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode: 'context-cost-live-password' }),
+    })
+    if (!claim.ok) throw new Error(`live check auth claim failed: ${claim.status}`)
+    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    const minted = await fetch(`${base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+      body: JSON.stringify({
+        label: 'context-cost-live',
+        role: 'admin',
+        scopes: ['mcp:call', 'memory:read', 'memory:write'],
+      }),
+    })
+    const mintBody = (await minted.json()) as { token?: string; error?: string }
+    if (!mintBody.token) throw new Error(`live check token mint failed: ${mintBody.error ?? minted.status}`)
+    token = mintBody.token
+  } catch (error) {
+    await stopBackground()
+    server.closeAllConnections?.()
+    await new Promise<void>((done) => server.close(() => done()))
+    await rm(home, { recursive: true, force: true })
+    throw error
+  }
+  return {
+    base,
+    token,
+    stop: async () => {
+      await stopBackground()
+      server.closeAllConnections?.()
+      await new Promise<void>((done) => server.close(() => done()))
+      await rm(home, { recursive: true, force: true })
+    },
+  }
+}
+
+async function fetchToolsList(base: string, token: string, profile: ProfileId): Promise<{ text: string; tools: RawTool[] }> {
+  const response = await fetch(`${base}/mcp?profile=${encodeURIComponent(profile)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'MCP-Protocol-Version': MODERN_PROTOCOL,
+      'Mcp-Method': 'tools/list',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: {
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': MODERN_PROTOCOL,
+          'io.modelcontextprotocol/clientInfo': { name: 'context-cost-live', version: '1.0.0' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  })
+  const text = await response.text()
+  const payload = payloadOf(response.headers.get('content-type') ?? '', text)
+  const result = (payload.result ?? {}) as { tools?: RawTool[] }
+  if (response.status !== 200 || !Array.isArray(result.tools)) {
+    const error = payload.error as { message?: string } | undefined
+    throw new Error(`tools/list for ${profile} failed: ${error?.message ?? response.status}`)
+  }
+  return { text, tools: result.tools }
+}
+
+/** USD per 1,000 sessions for a prefix of `tokens` with N = 10 calls and hit rate h after the first call. */
+export function cacheCostPer1000(tokens: number, hitRate: number, calls = 10): number {
+  const factor = WRITE_MULT + (calls - 1) * (WRITE_MULT * (1 - hitRate) + READ_MULT * hitRate)
+  return (tokens * factor * INPUT_PER_M * 1_000) / 1_000_000
+}
+
+export async function runLiveCheck(options: { writeHashes: boolean }): Promise<number> {
+  const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+  const repoRoot = join(consoleRoot, '..')
+  const version = (JSON.parse(await readFile(join(consoleRoot, 'package.json'), 'utf8')) as { version: string }).version
+  const readme = await readFile(join(repoRoot, 'README.md'), 'utf8')
+  const toolDiscovery = await readFile(join(consoleRoot, 'docs', 'tool-discovery.md'), 'utf8')
+  const hashesPath = join(consoleRoot, 'scripts', 'context-cost-prefix-hashes.json')
+
+  const first = await startLiveServer(consoleRoot, 'a')
+  const measurementsA = new Map<ProfileId, ProfileMeasurement>()
+  const firstTexts = new Map<ProfileId, string>()
+  try {
+    for (const profile of PROFILE_IDS) {
+      const callA = await fetchToolsList(first.base, first.token, profile)
+      const callB = await fetchToolsList(first.base, first.token, profile)
+      const prefixText = JSON.stringify({ tools: callA.tools })
+      const measured = await measureTokens(prefixText)
+      if (!measured.measured) throw new Error(`tokenizer unavailable for ${profile}: ${measured.reason ?? 'unknown'}`)
+      measurementsA.set(profile, {
+        profile,
+        tools: callA.tools.length,
+        bytes: Buffer.byteLength(prefixText, 'utf8'),
+        tokens: measured.tokens,
+        estimate: snapshotEstimateTokens(callA.tools),
+        hash: prefixHash(callA.tools),
+        orderStable: callA.text === callB.text && JSON.stringify(callA.tools) === JSON.stringify(callB.tools),
+        restartStable: false,
+      })
+      firstTexts.set(profile, callA.text)
+    }
+  } finally {
+    await first.stop()
+  }
+
+  const second = await startLiveServer(consoleRoot, 'b')
+  try {
+    for (const profile of PROFILE_IDS) {
+      const restarted = await fetchToolsList(second.base, second.token, profile)
+      const row = measurementsA.get(profile)!
+      row.restartStable = restarted.text === firstTexts.get(profile)
+    }
+  } finally {
+    await second.stop()
+  }
+
+  const measurements = PROFILE_IDS.map((profile) => measurementsA.get(profile)!)
+  let expectedHashes: PrefixHashFile | null = null
+  try {
+    expectedHashes = JSON.parse(await readFile(hashesPath, 'utf8')) as PrefixHashFile
+  } catch {
+    expectedHashes = null
+  }
+
+  if (options.writeHashes) {
+    const next: PrefixHashFile = {
+      note: 'Expected SHA-256 hashes of the ordered tools/list prefix per profile (gpt-tokenizer r50k_base tokens). Update ONLY after a real release: bump the console version first, then run `npx tsx scripts/context-cost-check.mts --live --write-hashes`. `--live` fails when a hash changes while the version did not.',
+      version,
+      algorithm: 'sha256(JSON.stringify(tools)) in server order',
+      profiles: Object.fromEntries(
+        measurements.map((row) => [row.profile, { tools: row.tools, tokens: row.tokens, bytes: row.bytes, hash: row.hash }]),
+      ) as Record<ProfileId, ExpectedPrefixHash>,
+    }
+    await writeFile(hashesPath, `${JSON.stringify(next, null, 2)}\n`)
+    expectedHashes = next
+    console.log(`WROTE ${hashesPath} (version ${version})`)
+  }
+
+  const result = checkLiveProfileReport({
+    measurements,
+    profileTable: parseProfileTable(readme),
+    discoveryCost: parseToolDiscoveryCostTable(toolDiscovery),
+    expectedHashes,
+    version,
+  })
+  console.log(`live prefix check on console ${version} (in-process local server, temporary home)`)
+  for (const line of result.lines) console.log(`  ${line}`)
+  console.log(
+    `tolerances: profile table tokens +/-${TOKEN_TOLERANCE} token; tool-discovery.md snapshot estimate +/-${(ESTIMATE_RELATIVE_TOLERANCE * 100).toFixed(0)}%; tools exact; prefix bytes must be identical across repeat calls and restart`,
+  )
+  for (const note of result.notes) console.log(`NOTE ${note}`)
+
+  const gateway = measurements.find((row) => row.profile === 'gateway')!
+  const full = measurements.find((row) => row.profile === 'full')!
+  console.log('T74 cache formula, N = 10 calls, per 1,000 sessions (assumed $2.00/M input; not a bill):')
+  for (const row of [gateway, full]) {
+    const linear = (row.tokens * 10 * INPUT_PER_M * 1_000) / 1_000_000
+    console.log(
+      `  ${row.profile.padEnd(8)} tokens=${row.tokens} write once=$${cacheCostPer1000(row.tokens, 0, 1).toFixed(3)} linear=$${linear.toFixed(3)} hit100=$${cacheCostPer1000(row.tokens, 1).toFixed(3)} hit50=$${cacheCostPer1000(row.tokens, 0.5).toFixed(3)} hit0=$${cacheCostPer1000(row.tokens, 0).toFixed(3)}`,
+    )
+  }
+
+  if (!result.ok) {
+    console.error(`FAIL live prefix check: ${result.mismatches.length} mismatch(es)`)
+    for (const mismatch of result.mismatches) console.error(`  - ${mismatch}`)
+    return 1
+  }
+  console.log(
+    `PASS live prefix check: ${measurements.length} profiles byte-identical across repeat and restart, tokens match the profile table within ${TOKEN_TOLERANCE} token, hashes match ${hashesPath}`,
+  )
+  return 0
+}
+
 export function checkContextCostModel(docText: string): CostCheckResult {
   const figures = recomputeContextCost()
   const docFigures: number[] = []
@@ -205,7 +714,10 @@ const isMain = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[
 if (isMain) {
   const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
   const docPath = join(consoleRoot, 'docs', 'context-cost-model.md')
-  if (process.argv.includes('--check')) {
+  if (process.argv.includes('--live')) {
+    const code = await runLiveCheck({ writeHashes: process.argv.includes('--write-hashes') })
+    process.exit(code)
+  } else if (process.argv.includes('--check')) {
     const doc = await readFile(docPath, 'utf8')
     const result = checkContextCostModel(doc)
     if (!result.ok) {

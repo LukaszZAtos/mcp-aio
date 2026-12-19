@@ -5,6 +5,30 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Live schema-prefix stability check (R290 / T79)
+
+Extended the internal script `console/scripts/context-cost-check.mts` (not an
+MCP tool) with `--live`: it starts the console app in-process on a local port
+with a temporary home, reads `tools/list` twice in one instance and once after
+a fresh restart for all 7 profiles, requires byte-identical results, counts
+prefix tokens with the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2 on
+`JSON.stringify({tools})`) and compares them with the README profile table
+(plus or minus 1 token) and the `console/docs/tool-discovery.md` snapshot
+estimate (plus or minus 10%; the generated file is from an earlier snapshot,
+diff reported). Measured on 2026-12-19 (0.1.72): gateway 2,533, minimal 11,485,
+coding 20,601, orchestrator 32,544, research 89,267, ops 113,448, full
+190,610 prefix tokens, all matching the profile table exactly and byte-stable.
+Added the checked-in expected prefix hashes `console/scripts/context-cost-prefix-hashes.json`
+(SHA-256 of the ordered tool-name and schema prefix per profile); `--live`
+fails when a hash changes while the version did not, and
+`--live --write-hashes` updates the file after a real release. Added section 5
+"Live prefix check" to `console/docs/context-cost-model.md` (renumbered the
+following sections) with the measured profile table and tolerances; extended
+`console/tests/context-optimizer.test.ts` with the helper check (88 suites stay
+88). `/api/health` route, git tools, route guards and timing gates untouched;
+T55/T56/T65 numbers, `--check` (114 USD figures) and version 0.1.72 unchanged.
+Proof: `console/docs/proof/r290-t79-live-prefix.md`.
+
 ### Timing-gate spread diagnostics (R289 / T77)
 
 Each timing gate now writes one small machine-readable JSON report under
@@ -96,7 +120,6 @@ unchanged. Added a hostile-repository test and sibling-prefix traversal rows to
 status/diff/log/branch/commit work, and `work-evil` is refused. Limits are
 documented in `console/docs/untrusted-content.md`. No version bump, no new
 tool. Proof: `console/docs/proof/r287-t75-git-confinement.md`.
-
 ### Watchlist refresh and conformance-PR map (R281 / T72)
 
 Updated `console/docs/spec-2027-03-30.md`: added rows for SEP-3609 (Host

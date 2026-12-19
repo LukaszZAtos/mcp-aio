@@ -12,7 +12,17 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { checkContextCostModel } from '../scripts/context-cost-check.mts'
+import {
+  PROFILE_IDS,
+  cacheCostPer1000,
+  checkContextCostModel,
+  checkLiveProfileReport,
+  parseProfileTable,
+  parseToolDiscoveryCostTable,
+  prefixHash,
+  type PrefixHashFile,
+  type ProfileMeasurement,
+} from '../scripts/context-cost-check.mts'
 
 import {
   estimateTokens,
@@ -478,6 +488,68 @@ async function main(): Promise<void> {
       assert.ok(costDoc.includes('context-cost-check.mts'), 'the doc names the internal check script')
       assert.ok(costDoc.includes('382-tool catalogue'), 'the doc keeps the script out of the tool catalogue')
       assert.ok(costDoc.includes('T56 stays linear until D13'), 'T56 stays linear until D13')
+    }
+
+    // R290 (T79): prefix hash file and the live-check helper rules.
+    {
+      const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+      const repoRoot = join(consoleRoot, '..')
+      const readme = await readFile(join(repoRoot, 'README.md'), 'utf8')
+      const discovery = await readFile(join(consoleRoot, 'docs', 'tool-discovery.md'), 'utf8')
+      const costDoc = await readFile(join(consoleRoot, 'docs', 'context-cost-model.md'), 'utf8')
+      const hashes = JSON.parse(
+        await readFile(join(consoleRoot, 'scripts', 'context-cost-prefix-hashes.json'), 'utf8'),
+      ) as PrefixHashFile
+      const consoleVersion = (
+        JSON.parse(await readFile(join(consoleRoot, 'package.json'), 'utf8')) as { version: string }
+      ).version
+      const profileTable = parseProfileTable(readme)
+      const discoveryCost = parseToolDiscoveryCostTable(discovery)
+      assert.equal(hashes.version, consoleVersion, 'prefix hashes were recorded for the current version')
+      assert.match(hashes.note, /real release/, 'the hash file says when to update it')
+      assert.equal(PROFILE_IDS.length, 7, 'the live check covers all 7 profiles')
+      for (const profile of PROFILE_IDS) {
+        const row = hashes.profiles[profile]
+        assert.ok(row, `prefix hash file has ${profile}`)
+        assert.match(row.hash, /^[0-9a-f]{64}$/, `${profile} hash is SHA-256`)
+        assert.equal(row.tokens, profileTable[profile]?.tokens, `${profile} tokens match the README profile table`)
+        assert.equal(row.tools, profileTable[profile]?.tools, `${profile} entries match the README profile table`)
+      }
+      assert.equal(discoveryCost.gatewayTools, 5, 'tool-discovery.md gateway tools parse')
+      assert.equal(discoveryCost.fullTools, 382, 'tool-discovery.md full tools parse')
+
+      const measurements: ProfileMeasurement[] = PROFILE_IDS.map((profile) => ({
+        profile,
+        tools: hashes.profiles[profile].tools,
+        bytes: hashes.profiles[profile].bytes,
+        tokens: hashes.profiles[profile].tokens,
+        estimate:
+          profile === 'gateway'
+            ? discoveryCost.gatewaySchemaTokens!
+            : profile === 'full'
+              ? discoveryCost.fullSchemaTokens!
+              : hashes.profiles[profile].tokens,
+        hash: hashes.profiles[profile].hash,
+        orderStable: true,
+        restartStable: true,
+      }))
+      const pass = checkLiveProfileReport({ measurements, profileTable, discoveryCost, expectedHashes: hashes, version: consoleVersion })
+      assert.equal(pass.ok, true, `live helper passes on the checked-in hashes: ${pass.mismatches.join('; ')}`)
+
+      const changed = measurements.map((row) =>
+        row.profile === 'gateway' ? { ...row, hash: prefixHash([{ name: 'changed' }]) } : row,
+      )
+      const sameVersion = checkLiveProfileReport({ measurements: changed, profileTable, discoveryCost, expectedHashes: hashes, version: consoleVersion })
+      assert.equal(sameVersion.ok, false, 'a changed prefix hash fails while the version did not change')
+      assert.ok(sameVersion.mismatches.some((line) => line.includes('version stayed')), 'the mismatch names the unchanged version')
+      const bumped = checkLiveProfileReport({ measurements: changed, profileTable, discoveryCost, expectedHashes: hashes, version: '9.9.9' })
+      assert.equal(bumped.ok, true, 'a changed hash with a changed version is a note, not a failure')
+      assert.ok(bumped.notes.length > 0, 'the version change is reported as a note')
+
+      assert.ok(Math.abs(cacheCostPer1000(190_610, 1) - 819.623) < 0.001, 'gateway/full cache formula stays T74-consistent')
+      assert.ok(costDoc.includes('Live prefix check (R290 / T79)'), 'the cost model records the live check')
+      assert.ok(costDoc.includes('context-cost-prefix-hashes.json'), 'the cost model names the hash file')
+      assert.ok(costDoc.includes('plus or minus 1 token'), 'the cost model states the token tolerance')
     }
 
     process.stdout.write(

@@ -1,0 +1,49 @@
+{
+  "note": "Expected SHA-256 hashes of the ordered tools/list prefix per profile (gpt-tokenizer r50k_base tokens). Update ONLY after a real release: bump the console version first, then run `npx tsx scripts/context-cost-check.mts --live --write-hashes`. `--live` fails when a hash changes while the version did not.",
+  "version": "0.1.72",
+  "algorithm": "sha256(JSON.stringify(tools)) in server order",
+  "profiles": {
+    "gateway": {
+      "tools": 5,
+      "tokens": 2533,
+      "bytes": 9030,
+      "hash": "405cf328b4faf311b01a393ee79f267a60c82097dc5f71907ca1e1e058cbf54f"
+    },
+    "minimal": {
+      "tools": 21,
+      "tokens": 11485,
+      "bytes": 40458,
+      "hash": "79d39769844f613cfc7639cb10c1c68c05f50711f913c52d92ed3c0805201de2"
+    },
+    "coding": {
+      "tools": 40,
+      "tokens": 20601,
+      "bytes": 72201,
+      "hash": "357ccfe989dbf7dd2711a0f0bbcd2da45b62f43abf2db9e3948ef009f74aa63f"
+    },
+    "orchestrator": {
+      "tools": 57,
+      "tokens": 32544,
+      "bytes": 115479,
+      "hash": "aded917e6d6df40855f1170b9cd0a32a1f090313eee2ac29885929a3f503e0e7"
+    },
+    "research": {
+      "tools": 180,
+      "tokens": 89267,
+      "bytes": 315053,
+      "hash": "7b2726e73c20d58b0c7eaea3f1734e8683c20ddeebbc21d51dc205b96b010822"
+    },
+    "ops": {
+      "tools": 227,
+      "tokens": 113448,
+      "bytes": 399562,
+      "hash": "6c81bc205ebe62f570fec7384521908494f3a586418e01cc3c92c7b2f44ab160"
+    },
+    "full": {
+      "tools": 382,
+      "tokens": 190610,
+      "bytes": 669625,
+      "hash": "d75fae293f7ec99b6bbab8400dd675abb87cb9141062a138f053c4ef4b388213"
+    }
+  }
+}
