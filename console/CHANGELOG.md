@@ -73,6 +73,22 @@ generated facts are unchanged. No new dependency, section, server code, test,
 threshold or workflow change; no version bump. Proof:
 `console/docs/proof/r316-site-polish-pass.md`.
 
+### Compressed request bodies: one answer on every route and build (R321 / T92)
+
+Replaced the Express JSON/form body parsers in `console/server.ts` with one
+bounded streaming parser (`parseRequestBody`) that supports
+`Content-Encoding: gzip`, `deflate` and `br` on modern `/mcp`,
+`/mcp?profile=gateway`, legacy SSE, the console API and OAuth form routes.
+Unsupported encodings get `415 UNSUPPORTED_CONTENT_ENCODING` with a hint naming
+the supported encodings; corrupt streams get `400 INVALID_CONTENT_ENCODING`;
+decompressed bodies over 1 MiB (JSON) or 64 KiB (form) stop streaming and get
+`413 REQUEST_BODY_TOO_LARGE` before buffering above the cap. Dynamic responses
+stay uncompressed and leave compression to the proxy. No tool, schema, count,
+threshold, conformance baseline, workflow or UI change; suite count stays 88.
+Test section 16 in `console/tests/transport-conformance.test.ts` covers both
+builds and both transports. Proof:
+`console/docs/proof/r321-t92-compressed-bodies.md`.
+
 ### Identity preflight: allowlist known D29 gaps and block again (R318 / T91)
 
 `console/scripts/sweep-identity-preflight.mts` now passes (exit 0, dated WARN

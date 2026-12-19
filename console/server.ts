@@ -5,8 +5,9 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
+import { parse as parseQueryString } from 'node:querystring'
 import { fileURLToPath } from 'node:url'
-import { gzipSync } from 'node:zlib'
+import { createBrotliDecompress, createGunzip, createInflate, gzipSync, type BrotliDecompress, type Gunzip, type Inflate } from 'node:zlib'
 import { createRequire } from 'node:module'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import type { Client } from '@modelcontextprotocol/client'
@@ -339,6 +340,218 @@ function constantTimeMatch(a: string, b: string): boolean {
 
 function hashPasscode(passcode: string, saltHex: string): string {
   return scryptSync(passcode, Buffer.from(saltHex, 'hex'), 64).toString('hex')
+}
+
+export const SUPPORTED_REQUEST_ENCODINGS = ['gzip', 'deflate', 'br'] as const
+export const REQUEST_BODY_JSON_LIMIT_BYTES = 1024 * 1024
+export const REQUEST_BODY_FORM_LIMIT_BYTES = 64 * 1024
+
+interface RequestBodyError {
+  status: number
+  error: string
+  code: string
+  hint: string
+}
+
+type RequestBodyReadResult = { ok: true; text: string } | { ok: false; error: RequestBodyError }
+
+type RequestBodyDecoder = BrotliDecompress | Gunzip | Inflate
+
+function requestHasBody(req: Request): boolean {
+  if (req.headers['transfer-encoding'] !== undefined) return true
+  const contentLength = req.headers['content-length']
+  if (contentLength === undefined) return false
+  const raw = Array.isArray(contentLength) ? contentLength[0] : contentLength
+  const parsed = Number.parseInt(String(raw).trim(), 10)
+  return Number.isFinite(parsed) && parsed > 0
+}
+
+function sendRequestBodyError(res: Response, error: RequestBodyError): void {
+  res.status(error.status).json({ error: error.error, code: error.code, hint: error.hint })
+}
+
+function unsupportedContentEncodingError(encoding: string): RequestBodyError {
+  return {
+    status: 415,
+    error: `Unsupported Content-Encoding "${encoding}". Supported encodings: gzip, deflate, br.`,
+    code: 'UNSUPPORTED_CONTENT_ENCODING',
+    hint: 'Send the request body with Content-Encoding: gzip, deflate or br, or omit the Content-Encoding header.',
+  }
+}
+
+function invalidCompressedBodyError(encoding: string): RequestBodyError {
+  return {
+    status: 400,
+    error: `Invalid compressed request body for Content-Encoding: ${encoding}.`,
+    code: 'INVALID_CONTENT_ENCODING',
+    hint: 'Send a valid gzip, deflate or br stream, or omit the Content-Encoding header.',
+  }
+}
+
+function tooLargeBodyError(limitBytes: number): RequestBodyError {
+  const label =
+    limitBytes % (1024 * 1024) === 0 ? `${limitBytes / (1024 * 1024)} MB` : `${Math.ceil(limitBytes / 1024)} KB`
+  return {
+    status: 413,
+    error: `Ciało żądania jest za duże (limit ${label}).`,
+    code: 'REQUEST_BODY_TOO_LARGE',
+    hint: `Send a request body of at most ${label} after decompression.`,
+  }
+}
+
+function readDecodedRequestBody(req: Request, encoding: string, limitBytes: number): Promise<RequestBodyReadResult> {
+  return new Promise((resolve) => {
+    let decoder: RequestBodyDecoder | null = null
+    if (encoding === 'gzip') decoder = createGunzip()
+    else if (encoding === 'deflate') decoder = createInflate()
+    else if (encoding === 'br') decoder = createBrotliDecompress()
+    const chunks: Buffer[] = []
+    let total = 0
+    let settled = false
+    const cleanup = (): void => {
+      if (decoder) {
+        decoder.removeListener('data', onData)
+        decoder.removeListener('end', onEnd)
+        decoder.removeListener('error', onDecoderError)
+      } else {
+        req.removeListener('data', onData)
+        req.removeListener('end', onEnd)
+      }
+      req.removeListener('error', onRequestError)
+      req.removeListener('aborted', onRequestError)
+    }
+    const finish = (result: RequestBodyReadResult): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(result)
+    }
+    const stopUpstream = (): void => {
+      if (decoder) {
+        req.unpipe(decoder)
+        decoder.destroy()
+      }
+      req.resume()
+    }
+    const onData = (chunk: Buffer | string): void => {
+      const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+      total += buffer.length
+      if (total > limitBytes) {
+        // Refuse while streaming: the parser never buffers bytes above the cap.
+        stopUpstream()
+        finish({ ok: false, error: tooLargeBodyError(limitBytes) })
+        return
+      }
+      chunks.push(buffer)
+    }
+    const onEnd = (): void => {
+      finish({ ok: true, text: Buffer.concat(chunks, total).toString('utf8') })
+    }
+    const onDecoderError = (): void => {
+      stopUpstream()
+      finish({ ok: false, error: invalidCompressedBodyError(encoding) })
+    }
+    const onRequestError = (): void => {
+      finish({
+        ok: false,
+        error: {
+          status: 400,
+          error: 'Nie udało się odczytać ciała żądania.',
+          code: 'REQUEST_BODY_UNREADABLE',
+          hint: 'Resend the request body.',
+        },
+      })
+    }
+    if (decoder) {
+      decoder.on('error', onDecoderError)
+      decoder.on('data', onData)
+      decoder.on('end', onEnd)
+      req.on('error', onRequestError)
+      req.on('aborted', onRequestError)
+      req.pipe(decoder)
+    } else {
+      req.on('error', onRequestError)
+      req.on('aborted', onRequestError)
+      req.on('data', onData)
+      req.on('end', onEnd)
+    }
+  })
+}
+
+function parseJsonRequestBody(text: string): unknown {
+  if (text.length === 0) return {}
+  const first = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d])/.exec(text)?.[1]
+  if (first !== '{' && first !== '[') throw new SyntaxError('strict violation')
+  return JSON.parse(text)
+}
+
+/**
+ * R321 (T92): one bounded request-body parser for every JSON and form route.
+ * gzip, deflate and br decode through a streaming zlib transform with the size
+ * cap on the decompressed bytes; any other Content-Encoding gets the same 415
+ * error on /mcp, legacy SSE, ?profile=gateway, the console API and OAuth.
+ */
+function parseRequestBody(req: Request, res: Response, next: NextFunction): void {
+  const request = req as Request & { _body?: boolean }
+  if (request._body) {
+    next()
+    return
+  }
+  if (req.body === undefined) req.body = {}
+  if (!requestHasBody(req)) {
+    next()
+    return
+  }
+  const rawEncoding = req.headers['content-encoding']
+  const presentedEncoding = (Array.isArray(rawEncoding) ? rawEncoding.join(',') : (rawEncoding ?? '')).trim().toLowerCase()
+  const encoding = presentedEncoding === '' ? 'identity' : presentedEncoding
+  if (encoding !== 'identity' && !(SUPPORTED_REQUEST_ENCODINGS as readonly string[]).includes(encoding)) {
+    sendRequestBodyError(res, unsupportedContentEncodingError(presentedEncoding || 'unknown'))
+    return
+  }
+  const rawContentType = req.headers['content-type']
+  const presentedContentType = Array.isArray(rawContentType) ? rawContentType.join(',') : (rawContentType ?? '')
+  const mediaType = presentedContentType.split(';', 1)[0]!.trim().toLowerCase()
+  const isJson = mediaType === 'application/json'
+  const isForm = mediaType === 'application/x-www-form-urlencoded'
+  if (!isJson && !isForm) {
+    next()
+    return
+  }
+  const charset = /;\s*charset\s*=\s*"?([^";\s]+)"?/i.exec(presentedContentType)?.[1]?.toLowerCase() ?? 'utf-8'
+  if (!charset.startsWith('utf-')) {
+    sendRequestBodyError(res, {
+      status: 415,
+      error: `Unsupported charset "${charset}" for ${mediaType} request body.`,
+      code: 'UNSUPPORTED_CHARSET',
+      hint: 'Send the request body as UTF-8.',
+    })
+    return
+  }
+  const limitBytes = isJson ? REQUEST_BODY_JSON_LIMIT_BYTES : REQUEST_BODY_FORM_LIMIT_BYTES
+  void readDecodedRequestBody(req, encoding, limitBytes).then((result) => {
+    if (!result.ok) {
+      sendRequestBodyError(res, result.error)
+      return
+    }
+    if (isJson) {
+      try {
+        req.body = parseJsonRequestBody(result.text)
+      } catch {
+        sendRequestBodyError(res, {
+          status: 400,
+          error: 'Nieprawidłowy JSON w żądaniu.',
+          code: 'INVALID_JSON',
+          hint: 'Send a valid JSON object or array.',
+        })
+        return
+      }
+    } else {
+      req.body = parseQueryString(result.text)
+    }
+    request._body = true
+    next()
+  })
 }
 
 /**
@@ -1074,7 +1287,6 @@ export async function createMcpAioApp(
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.status(result.status).json(result.json ?? {})
   }
-  const oauthFormMiddleware = express.urlencoded({ extended: false, limit: '64kb' })
   const oauthService = new OAuthService({
     home: stores.config.home,
     maxClients: stores.config.oauthMaxClients,
@@ -1183,7 +1395,7 @@ export async function createMcpAioApp(
     next()
   })
 
-  app.use(express.json({ limit: '1mb' }))
+  app.use(parseRequestBody)
 
   // --- Public Health & Auth Bootstrap Endpoints ---
   app.get('/api/health', async (_req, res) => {
@@ -1648,7 +1860,7 @@ export async function createMcpAioApp(
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
-  app.post('/oauth/login', oauthFormMiddleware, async (req, res) => {
+  app.post('/oauth/login', async (req, res) => {
     try {
       sendOAuthResult(
         res,
@@ -1677,7 +1889,7 @@ export async function createMcpAioApp(
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
-  app.post('/oauth/consent', oauthFormMiddleware, async (req, res) => {
+  app.post('/oauth/consent', async (req, res) => {
     try {
       const session = await oauthSessionFromCookie(req)
       sendOAuthResult(
@@ -1693,7 +1905,7 @@ export async function createMcpAioApp(
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
-  app.post('/token', oauthFormMiddleware, async (req, res) => {
+  app.post('/token', async (req, res) => {
     try {
       sendOAuthResult(
         res,
@@ -1709,7 +1921,7 @@ export async function createMcpAioApp(
       sendOAuthResult(res, { status: 500, json: { error: 'server_error', error_description: describeError(error) } })
     }
   })
-  app.post('/oauth/revoke', oauthFormMiddleware, async (req, res) => {
+  app.post('/oauth/revoke', async (req, res) => {
     try {
       sendOAuthResult(
         res,

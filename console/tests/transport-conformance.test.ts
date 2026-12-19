@@ -36,6 +36,7 @@ import { createServer as createLocalServer, request as httpRequest } from 'node:
 import { connect as netConnect } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib'
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server'
@@ -3776,6 +3777,362 @@ async function main(): Promise<void> {
               : `HTTP ${mcpRows[0]!.status}, JSON-RPC ${mcpRows[0]!.code} ${JSON.stringify(mcpRows[0]!.message)}`
           const consoleText = consoleRows.length > 0 ? '; console API HTTP 404 with the same message' : '; console API not applicable'
           console.log(`R309 parity ${caseName}: all transports agree — ${statusText}${consoleText}`)
+        }
+      } finally {
+        await built.stop()
+      }
+    })
+
+    await section('16. Compressed request bodies and response coding (R321 / T92)', async () => {
+      const built = await startBuiltServer()
+      try {
+        interface R321Target {
+          label: string
+          port: number
+          base: string
+          token: string
+        }
+        const targets: R321Target[] = [
+          { label: 'in-process', port: listenPort, base, token },
+          { label: 'built', port: built.port, base: built.base, token: built.token },
+        ]
+        interface RawResult {
+          status: number
+          headers: Record<string, string>
+          text: string
+          json: Json | null
+          contentType: string
+        }
+        const sendRaw = (port: number, path: string, headers: Record<string, string>, body: Buffer): Promise<RawResult> =>
+          new Promise((resolve, reject) => {
+            const head = [
+              `POST ${path} HTTP/1.1`,
+              ...Object.entries(headers).map(([key, value]) => `${key}: ${value}`),
+              `Content-Length: ${body.length}`,
+              'Connection: close',
+              '',
+              '',
+            ].join('\r\n')
+            const sock = netConnect(port, '127.0.0.1', () => sock.write(Buffer.concat([Buffer.from(head), body])))
+            const chunks: Buffer[] = []
+            let settled = false
+            const finish = (): void => {
+              if (settled) return
+              settled = true
+              sock.destroy()
+              const raw = Buffer.concat(chunks)
+              const splitAt = raw.indexOf('\r\n\r\n')
+              const headText = splitAt >= 0 ? raw.subarray(0, splitAt).toString('utf8') : raw.toString('utf8')
+              const bodyText = splitAt >= 0 ? raw.subarray(splitAt + 4).toString('utf8') : ''
+              const headLines = headText.split('\r\n')
+              const status = Number(/^HTTP\/1\.[01] (\d+)/.exec(headLines[0] ?? '')?.[1] ?? 0)
+              const responseHeaders: Record<string, string> = {}
+              for (const line of headLines.slice(1)) {
+                const index = line.indexOf(':')
+                if (index <= 0) continue
+                responseHeaders[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim()
+              }
+              const contentType = responseHeaders['content-type'] ?? ''
+              let json: Json | null = null
+              if (contentType.includes('application/json')) {
+                try {
+                  json = JSON.parse(bodyText) as Json
+                } catch {
+                  json = null
+                }
+              }
+              resolve({ status, headers: responseHeaders, text: bodyText, json, contentType })
+            }
+            sock.on('data', (chunk: Buffer) => {
+              chunks.push(chunk)
+            })
+            sock.on('end', finish)
+            sock.on('close', finish)
+            sock.on('error', reject)
+            const timer = setTimeout(finish, 4000)
+            timer.unref?.()
+          })
+        const modernBody = JSON.stringify({
+          jsonrpc: '2.0',
+          id: 321,
+          method: 'tools/list',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'r321-parity', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        })
+        const legacyBody = JSON.stringify({ jsonrpc: '2.0', id: 321, method: 'tools/list', params: {} })
+        const apiBody = JSON.stringify({ toolName: 'agent_activity' })
+        interface R321Route {
+          route: string
+          path: string
+          body: string
+          headers: Record<string, string>
+        }
+        const routes = (loop: string, bearer: string): R321Route[] => [
+          {
+            route: 'modern /mcp',
+            path: '/mcp',
+            body: modernBody,
+            headers: {
+              Host: loop,
+              Authorization: `Bearer ${bearer}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'MCP-Protocol-Version': MODERN,
+              'Mcp-Method': 'tools/list',
+            },
+          },
+          {
+            route: 'gateway /mcp?profile=gateway',
+            path: '/mcp?profile=gateway',
+            body: modernBody,
+            headers: {
+              Host: loop,
+              Authorization: `Bearer ${bearer}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'MCP-Protocol-Version': MODERN,
+              'Mcp-Method': 'tools/list',
+            },
+          },
+          {
+            route: 'legacy SSE /mcp?profile=gateway',
+            path: '/mcp?profile=gateway',
+            body: legacyBody,
+            headers: {
+              Host: loop,
+              Authorization: `Bearer ${bearer}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json, text/event-stream',
+              'MCP-Protocol-Version': LEGACY_WITH_HEADER,
+            },
+          },
+          {
+            route: 'console API /api/roi/cache/lookup',
+            path: '/api/roi/cache/lookup',
+            body: apiBody,
+            headers: {
+              Host: loop,
+              Authorization: `Bearer ${bearer}`,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+          },
+        ]
+        const encode = (body: string, encoding: string): Buffer => {
+          const bytes = Buffer.from(body)
+          if (encoding === 'gzip') return gzipSync(bytes)
+          if (encoding === 'deflate') return deflateSync(bytes)
+          if (encoding === 'br') return brotliCompressSync(bytes)
+          return bytes
+        }
+        // A small compressed body that expands above the 1 MiB decompressed cap.
+        const bigBody = JSON.stringify({
+          jsonrpc: '2.0',
+          id: 321,
+          method: 'tools/list',
+          params: { pad: 'x'.repeat(1_200_000) },
+        })
+        const mergeHeaders = (baseHeaders: Record<string, string>, extra: Record<string, string>): Record<string, string> => {
+          const merged: Record<string, string> = {}
+          for (const [key, value] of Object.entries(baseHeaders)) merged[key] = value
+          for (const [key, value] of Object.entries(extra)) {
+            for (const existing of Object.keys(merged)) {
+              if (existing.toLowerCase() === key.toLowerCase()) delete merged[existing]
+            }
+            merged[key] = value
+          }
+          return merged
+        }
+        interface R321Row {
+          caseName: string
+          where: string
+          status: number
+          code: string | null
+          message: string | null
+          hint: string | null
+        }
+        const rows: R321Row[] = []
+        const record = (caseName: string, where: string, result: RawResult, code: string | null, message: string | null, hint: string | null): void => {
+          rows.push({ caseName, where, status: result.status, code, message, hint })
+        }
+        const assertAccepted = (caseName: string, where: string, routeName: string, result: RawResult): void => {
+          assert.equal(result.status, 200, `${caseName} [${where}]: expected HTTP 200, got ${result.status} (${result.text.slice(0, 160)})`)
+          if (routeName.startsWith('legacy')) {
+            assert.match(result.contentType, /^text\/event-stream/, `${caseName} [${where}]: legacy SSE keeps its streaming content type`)
+            const events = parseSse(result.text).filter((event) => event.data)
+            const last = events[events.length - 1]
+            assert.ok(last?.data, `${caseName} [${where}]: legacy SSE sends a JSON-RPC event`)
+            const rpc = JSON.parse(last!.data!) as Json
+            assert.ok(Array.isArray(rpc.result?.tools), `${caseName} [${where}]: legacy SSE tools/list succeeds`)
+          } else if (routeName.startsWith('console')) {
+            assert.equal(result.json?.error, undefined, `${caseName} [${where}]: console API handler ran (${result.text.slice(0, 160)})`)
+            assert.equal(result.json?.code, undefined, `${caseName} [${where}]: console API body was parsed`)
+          } else {
+            assert.ok(Array.isArray(result.json?.result?.tools), `${caseName} [${where}]: tools/list succeeds`)
+          }
+        }
+        const acceptedCases = ['gzip request body accepted', 'deflate request body accepted', 'br request body accepted']
+        const acceptedEncodings = ['gzip', 'deflate', 'br'] as const
+        const rejectionCases = [
+          'unknown Content-Encoding rejected',
+          'oversized gzip body rejected',
+          'oversized deflate body rejected',
+          'oversized br body rejected',
+          'corrupt compressed body rejected',
+          'foreign Host refused with compressed body',
+          'foreign Origin refused with compressed body',
+          'non-JSON Content-Type still 415',
+        ]
+        for (const target of targets) {
+          const loop = `127.0.0.1:${target.port}`
+          for (const route of routes(loop, target.token)) {
+            const where = `${target.label} ${route.route}`
+            for (const encoding of acceptedEncodings) {
+              const caseName = `${encoding} request body accepted`
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { 'Content-Encoding': encoding }),
+                encode(route.body, encoding),
+              )
+              assertAccepted(caseName, where, route.route, result)
+              record(caseName, where, result, null, null, null)
+            }
+            {
+              const caseName = 'unknown Content-Encoding rejected'
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { 'Content-Encoding': 'x-foo' }),
+                encode(route.body, 'identity'),
+              )
+              assert.equal(result.status, 415, `${caseName} [${where}]: expected 415, got ${result.status} (${result.text.slice(0, 160)})`)
+              assert.equal(result.json?.code, 'UNSUPPORTED_CONTENT_ENCODING', `${caseName} [${where}]: error code`)
+              assert.match(String(result.json?.error), /Supported encodings: gzip, deflate, br/, `${caseName} [${where}]: message names supported encodings`)
+              assert.match(String(result.json?.hint), /gzip, deflate or br/, `${caseName} [${where}]: hint names supported encodings`)
+              assert.equal(/"tools"\s*:/.test(result.text), false, `${caseName} [${where}]: no tools list`)
+              record(caseName, where, result, String(result.json?.code), String(result.json?.error), String(result.json?.hint))
+            }
+            for (const encoding of acceptedEncodings) {
+              const caseName = `oversized ${encoding} body rejected`
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { 'Content-Encoding': encoding }),
+                encode(bigBody, encoding),
+              )
+              assert.equal(result.status, 413, `${caseName} [${where}]: expected 413, got ${result.status} (${result.text.slice(0, 160)})`)
+              assert.equal(result.json?.code, 'REQUEST_BODY_TOO_LARGE', `${caseName} [${where}]: error code`)
+              assert.match(String(result.json?.error), /za duże/, `${caseName} [${where}]: message names the size limit`)
+              assert.match(String(result.json?.hint), /1 MB after decompression/, `${caseName} [${where}]: hint names the decompressed cap`)
+              assert.equal(/"tools"\s*:/.test(result.text), false, `${caseName} [${where}]: no tools list`)
+              record(caseName, where, result, String(result.json?.code), String(result.json?.error), String(result.json?.hint))
+            }
+            {
+              const caseName = 'corrupt compressed body rejected'
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { 'Content-Encoding': 'gzip' }),
+                Buffer.from('not-a-gzip-stream'),
+              )
+              assert.equal(result.status, 400, `${caseName} [${where}]: expected 400, got ${result.status} (${result.text.slice(0, 160)})`)
+              assert.equal(result.json?.code, 'INVALID_CONTENT_ENCODING', `${caseName} [${where}]: error code`)
+              assert.equal(result.json?.error, 'Invalid compressed request body for Content-Encoding: gzip.', `${caseName} [${where}]: message`)
+              assert.match(String(result.json?.hint), /gzip, deflate or br/, `${caseName} [${where}]: hint names supported encodings`)
+              record(caseName, where, result, String(result.json?.code), String(result.json?.error), String(result.json?.hint))
+            }
+            {
+              const caseName = 'response stays uncompressed with Accept-Encoding'
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { 'Accept-Encoding': 'gzip, deflate, br' }),
+                Buffer.from(route.body),
+              )
+              assertAccepted(caseName, where, route.route, result)
+              assert.equal(result.headers['content-encoding'], undefined, `${caseName} [${where}]: dynamic response leaves compression to the proxy`)
+              record(caseName, where, result, null, null, null)
+            }
+            {
+              const caseName = 'foreign Host refused with compressed body'
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { Host: 'evil.example', 'Content-Encoding': 'gzip' }),
+                encode(route.body, 'gzip'),
+              )
+              assert.equal(result.status, 421, `${caseName} [${where}]: expected 421, got ${result.status} (${result.text.slice(0, 160)})`)
+              assert.equal(result.json?.code, 'HOST_NOT_ALLOWED', `${caseName} [${where}]: error code`)
+              assert.equal(/"tools"\s*:/.test(result.text), false, `${caseName} [${where}]: no tools list`)
+              record(caseName, where, result, String(result.json?.code), String(result.json?.error?.message ?? ''), null)
+            }
+            {
+              const caseName = 'foreign Origin refused with compressed body'
+              const result = await sendRaw(
+                target.port,
+                route.path,
+                mergeHeaders(route.headers, { Origin: 'https://evil.example', 'Content-Encoding': 'br' }),
+                encode(route.body, 'br'),
+              )
+              assert.equal(result.status, 403, `${caseName} [${where}]: expected 403, got ${result.status} (${result.text.slice(0, 160)})`)
+              assert.match(String(result.json?.error?.message), /Origin header is not allowed/, `${caseName} [${where}]: message names the rule`)
+              assert.equal(/"tools"\s*:/.test(result.text), false, `${caseName} [${where}]: no tools list`)
+              record(caseName, where, result, null, String(result.json?.error?.message ?? ''), null)
+            }
+          }
+          const nonJsonCase = 'non-JSON Content-Type still 415'
+          for (const route of routes(loop, target.token).filter((entry) => !entry.route.startsWith('console'))) {
+            const where = `${target.label} ${route.route}`
+            const result = await sendRaw(
+              target.port,
+              route.path,
+              mergeHeaders(route.headers, { 'Content-Type': 'text/plain', 'Content-Encoding': 'gzip' }),
+              encode(route.body, 'gzip'),
+            )
+            assert.equal(result.status, 415, `${nonJsonCase} [${where}]: expected 415, got ${result.status} (${result.text.slice(0, 160)})`)
+            assert.equal(result.json?.code, 'UNSUPPORTED_MEDIA_TYPE', `${nonJsonCase} [${where}]: error code`)
+            assert.match(String(result.json?.error), /Content-Type must be application\/json/, `${nonJsonCase} [${where}]: message names the rule`)
+            record(nonJsonCase, where, result, String(result.json?.code), String(result.json?.error), null)
+          }
+        }
+        const expected: Record<string, { status: number; code: string | null; rows: number }> = {
+          'gzip request body accepted': { status: 200, code: null, rows: 8 },
+          'deflate request body accepted': { status: 200, code: null, rows: 8 },
+          'br request body accepted': { status: 200, code: null, rows: 8 },
+          'unknown Content-Encoding rejected': { status: 415, code: 'UNSUPPORTED_CONTENT_ENCODING', rows: 8 },
+          'oversized gzip body rejected': { status: 413, code: 'REQUEST_BODY_TOO_LARGE', rows: 8 },
+          'oversized deflate body rejected': { status: 413, code: 'REQUEST_BODY_TOO_LARGE', rows: 8 },
+          'oversized br body rejected': { status: 413, code: 'REQUEST_BODY_TOO_LARGE', rows: 8 },
+          'corrupt compressed body rejected': { status: 400, code: 'INVALID_CONTENT_ENCODING', rows: 8 },
+          'response stays uncompressed with Accept-Encoding': { status: 200, code: null, rows: 8 },
+          'foreign Host refused with compressed body': { status: 421, code: 'HOST_NOT_ALLOWED', rows: 8 },
+          'foreign Origin refused with compressed body': { status: 403, code: null, rows: 8 },
+          'non-JSON Content-Type still 415': { status: 415, code: 'UNSUPPORTED_MEDIA_TYPE', rows: 6 },
+        }
+        for (const caseName of [...acceptedCases, ...rejectionCases, 'response stays uncompressed with Accept-Encoding']) {
+          const caseRows = rows.filter((row) => row.caseName === caseName)
+          const wanted = expected[caseName]
+          assert.ok(wanted, `${caseName}: expected table entry`)
+          assert.equal(caseRows.length, wanted!.rows, `${caseName}: ${wanted!.rows} rows (both builds x every route, both transports)`)
+          assert.equal(new Set(caseRows.map((row) => row.status)).size, 1, `${caseName}: one HTTP status on every route and build`)
+          assert.equal(caseRows[0]!.status, wanted!.status, `${caseName}: HTTP status`)
+          if (wanted!.code !== null || rejectionCases.includes(caseName)) {
+            assert.equal(new Set(caseRows.map((row) => row.code)).size, 1, `${caseName}: one error code on every route and build`)
+            assert.equal(caseRows[0]!.code, wanted!.code, `${caseName}: error code`)
+            assert.equal(new Set(caseRows.map((row) => row.message)).size, 1, `${caseName}: one message on every route and build`)
+            if (wanted!.code !== null && wanted!.code !== 'UNSUPPORTED_MEDIA_TYPE' && wanted!.code !== 'HOST_NOT_ALLOWED') {
+              assert.equal(new Set(caseRows.map((row) => row.hint)).size, 1, `${caseName}: one hint on every route and build`)
+            }
+          }
+          console.log(
+            `R321 parity ${caseName}: all routes and builds agree — HTTP ${wanted!.status}, code ${wanted!.code ?? 'none'}`,
+          )
         }
       } finally {
         await built.stop()

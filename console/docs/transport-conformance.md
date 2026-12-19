@@ -271,6 +271,50 @@ and `/api/events`. Public endpoints (`/api/health`, `/.well-known/*`, OAuth
 routes, incoming webhooks) keep their existing rules. Duplicate-header tests use
 a raw TCP socket because `fetch` cannot send two `Host` or two `Origin` lines.
 
+## Compressed request bodies and response coding (R321 / T92)
+
+Test section 16 in `console/tests/transport-conformance.test.ts` runs the same
+compressed-body matrix twice: against the imported app and against the built
+`dist-server/server.mjs` bundle. Each case runs on four routes: modern `/mcp`,
+`/mcp?profile=gateway`, legacy SSE (`POST /mcp?profile=gateway` with
+`MCP-Protocol-Version: 2025-11-25`) and one guarded console API JSON route
+(`POST /api/roi/cache/lookup`). The run prints one
+`R321 parity <case>: all routes and builds agree` line per case (12 cases; 8
+rows per case, 6 rows for the non-JSON Content-Type case).
+
+Request bodies: one bounded streaming parser handles every JSON and form route.
+`Content-Encoding: gzip`, `deflate` and `br` decompress through a streaming
+zlib transform; no header and `identity` pass through. The size cap applies to
+the **decompressed** bytes and is **1 MiB (1,048,576 bytes)** for JSON routes
+(unchanged from the old `express.json` limit) and **64 KiB (65,536 bytes)** for
+form routes (unchanged from the old `express.urlencoded` limit). The parser
+stops the stream when the next chunk would pass the cap, so a small compressed
+bomb is refused before its bytes are buffered.
+
+| Case | HTTP | code | message | hint |
+| --- | --- | --- | --- | --- |
+| `gzip`, `deflate`, `br` request body on a JSON route | normal route answer (`200` `tools/list` on modern and gateway, `200` `text/event-stream` with one JSON-RPC event on legacy SSE, `200` on the console API handler) | none | none | none |
+| Unknown encoding (for example `x-foo`, or a list) | `415` | `UNSUPPORTED_CONTENT_ENCODING` | `Unsupported Content-Encoding "<value>". Supported encodings: gzip, deflate, br.` | `Send the request body with Content-Encoding: gzip, deflate or br, or omit the Content-Encoding header.` |
+| Corrupt compressed stream | `400` | `INVALID_CONTENT_ENCODING` | `Invalid compressed request body for Content-Encoding: <encoding>.` | `Send a valid gzip, deflate or br stream, or omit the Content-Encoding header.` |
+| Decompressed body above the cap | `413` | `REQUEST_BODY_TOO_LARGE` | `Ciało żądania jest za duże (limit 1 MB).` (`64 KB` on form routes) | `Send a request body of at most 1 MB after decompression.` |
+| Invalid JSON after decompression | `400` | `INVALID_JSON` | `Nieprawidłowy JSON w żądaniu.` | `Send a valid JSON object or array.` |
+| Non-JSON `Content-Type` with a compressed body on `/mcp` | `415` | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type must be application/json.` | none (unchanged) |
+
+`Host` and `Origin` still refuse a compressed request before dispatch: a
+foreign `Host` with a valid `gzip` body gets `421 HOST_NOT_ALLOWED` and a
+foreign `Origin` gets `403`, on `/mcp`, legacy SSE and the console API. Body
+parsing errors (`415` unsupported encoding, `413` over the cap, `400` corrupt
+stream) happen before the route-level `Host`/`Origin` guard, as they did with
+`express.json`; no handler runs for any rejected body.
+
+Response coding: **the server always leaves dynamic response compression to
+the reverse proxy.** Modern `/mcp`, legacy SSE and console API responses never
+send `Content-Encoding` (or `Vary: Accept-Encoding`) even when the client sends
+`Accept-Encoding: gzip, deflate, br`; the proxy may compress them. This keeps
+the legacy SSE path streaming rather than buffered. Static console text assets
+keep the existing pre-compressed `gzipAssets` middleware; that middleware is
+not a transport route.
+
 ## Limits that remain open
 
 - **Process memory, not shared between replicas.** Legacy sessions, the
