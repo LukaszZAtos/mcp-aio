@@ -248,6 +248,33 @@ marked not supported with its reason in `host protocol`. Without `--host` the
 report is unchanged. `doctor` never writes host files; `setup` prints the same
 summary and advice in `notes` and still writes only with `--apply`.
 
+## Refresh checklist (rows older than 45 days)
+
+The matrix freshness check in `console/tests/host-smoke.test.ts` reads the
+checked date from `HOST_MATRIX_CHECKED` in both copies of
+`host-matrix.ts`. It fails on a malformed or future date, an `unknown` cell
+without a reason in `protocolNote`, or a host count other than 20. Rows older
+than **45 days** print a refresh warning that names the host and the checked
+date; set `HOST_MATRIX_FRESHNESS_STRICT=1` to make an old row fail the test.
+
+When you refresh a row:
+
+1. Read the host's **official changelog** and release notes for a newer verified
+   build and changed capabilities.
+2. Check the **MCP extension client matrix** and the host's client/extension
+   documentation, then update `minVersion`, `verifiedVersion`, support cells,
+   protocol era, `protocolNote` and `sources`.
+3. Run **one smoke** against the host or its released config/CLI when a new host
+   or a changed surface is added; record the result in the proof.
+4. Set the **checked date** in `HOST_MATRIX_CHECKED` (both copies) and the
+   "Checked on" date in this page, then run `npx tsx tests/host-smoke.test.ts`
+   from `console/`.
+
+A row older than 45 days is due for refresh. Do not leave an `unknown` cell
+without an explicit reason: an allowed entry has the reason in `protocolNote`,
+for example "Protocol era is unknown: no source states ..." (today only
+Microsoft 365 Copilot's protocol era).
+
 ## Sources
 
 - [MCP extension client matrix](https://modelcontextprotocol.io/extensions/client-matrix)

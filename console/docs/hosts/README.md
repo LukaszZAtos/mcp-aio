@@ -118,6 +118,23 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 
 Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 
+### Refresh checklist (older than 45 days)
+
+The host matrix keeps 20 hosts and one checked date in `HOST_MATRIX_CHECKED`.
+`console/tests/host-smoke.test.ts` checks the date format and that it is not
+in the future, rejects an `unknown` cell without a reason in `protocolNote`,
+and warns when a row is older than **45 days** (set
+`HOST_MATRIX_FRESHNESS_STRICT=1` to fail instead). To refresh:
+
+- Read the host's **official changelog**.
+- Check the **MCP extension client matrix** and the host's client/extension
+  docs.
+- Run **one smoke** for a new host or a changed surface.
+- Write the new checked date in `HOST_MATRIX_CHECKED` and in
+  [../host-matrix.md](../host-matrix.md), then run the host smoke.
+
+See the full checklist in [../host-matrix.md](../host-matrix.md#refresh-checklist-rows-older-than-45-days).
+
 ### Local stdio config generator
 
 `config <host>` prints a ready local `stdio` snippet with `--profile gateway`
