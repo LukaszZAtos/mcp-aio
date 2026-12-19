@@ -25,6 +25,21 @@ change to `host-matrix.ts`, host count, setup, tools, version (0.1.72;
 382/52/88/7/20/6 unchanged; npm 0.2.0 = 88/22). Proof in
 `console/docs/proof/r279-t68-host-capabilities.md`.
 
+### CIMD plural auth-method compatibility (R277 / T69)
+
+`validateCimdDocument` now reads the plural
+`token_endpoint_auth_methods_supported` array during the SEP-3149 transition: a
+ChatGPT-shaped document (singular `private_key_jwt` in
+`["none", "private_key_jwt"]` with `jwks_uri`) and a plural-only
+`["private_key_jwt"]` with inline `jwks` or `jwks_uri` are accepted; when the
+singular field is absent, `none` is chosen first and `private_key_jwt` only when
+offered with keys; `none` remains the fallback only when neither field is
+present; shared-secret, empty, invalid and inconsistent values are still
+rejected. Documented in `console/docs/oauth-conformance.md`; new tests in
+`console/tests/oauth-discovery.test.ts`. SEP-3149 is still a draft; no DCR
+change, no default auth flip, no token endpoint default change, no version or
+package/lockfile change. Proof: `console/docs/proof/r277-t69-cimd-plural-auth.md`.
+
 ### Conformance audit cross-links (R275)
 
 Linked `console/docs/mcp-conformance.md` and

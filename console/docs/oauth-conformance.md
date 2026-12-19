@@ -208,10 +208,57 @@ assurance:
   subset of client metadata. The statement must contain `iss` and, when it
   contains `client_id`, it must match the CIMD URL by simple string comparison.
 - **No default authorization change.** CIMD and DCR remain enabled, auth method
-  selection follows the document (or defaults to `none` when neither auth
-  property is present), and DCR remains the compatibility fallback. The open
+  selection follows the document (see the R277 section below for the plural
+  transition rules), and DCR remains the compatibility fallback. The open
   SEP-3149 question about requiring `token_endpoint_auth_methods_supported` is
   unchanged.
+
+## CIMD plural auth-method compatibility (R277 / T69)
+
+Real CIMD clients now publish the plural
+`token_endpoint_auth_methods_supported` array before SEP-3149 merges. SEP-3149
+(require `token_endpoint_auth_methods_supported` in CIMD) is still an open draft
+with `wg-support-needed`; it is not merged, and the current specification
+revision is still 2026-07-28. ChatGPT's production document, for example,
+publishes `["none", "private_key_jwt"]` with the legacy singular
+`token_endpoint_auth_method` as a preference.
+
+`validateCimdDocument` chooses the token endpoint auth method from the supported
+set `none` / `private_key_jwt`:
+
+- **Singular preference wins when present.** If `token_endpoint_auth_method`
+  is present it must be `none` or `private_key_jwt`, and when the plural array
+  is also present the singular value must be in that array (otherwise the
+  document fails with `400 invalid_client`, inconsistent). A ChatGPT-shaped
+  document with singular `private_key_jwt`, plural
+  `["none", "private_key_jwt"]` and `jwks_uri` is accepted as
+  `private_key_jwt` and the JWKS is fetched through the existing guard.
+- **Plural array without a singular field.** If
+  `token_endpoint_auth_methods_supported` is present and
+  `token_endpoint_auth_method` is absent, `none` is chosen when the array
+  contains `none`; otherwise `private_key_jwt` is chosen when the array
+  contains `private_key_jwt` and the document has a public `jwks` or
+  `jwks_uri`. A plural-only `["private_key_jwt"]` with inline `jwks` or a
+  `jwks_uri` now works instead of being rejected as inconsistent; without keys
+  it fails with `metadata private_key_jwt requires jwks or jwks_uri`. A document
+  offering both methods and no keys resolves to `none`.
+- **Fallback only when neither field is present.** A document with neither
+  `token_endpoint_auth_method` nor `token_endpoint_auth_methods_supported` still
+  defaults to `none` (the pre-SEP-3149 behaviour; SEP-3149 would make the plural
+  array required and deprecate the implicit default, but it is still a draft).
+- **Everything else is rejected.** Shared-secret methods (`client_secret_basic`,
+  `client_secret_post`), unknown values, non-array values, empty arrays and
+  arrays with non-string members fail with `400 invalid_client`.
+- **No default authorization change.** DCR stays as the compatibility fallback,
+  CIMD stays on by default, the discovery metadata still advertises
+  `token_endpoint_auth_methods_supported: ["none"]` (client credentials adds its
+  own methods only when that grant is enabled), DPoP stays opt-in, WIF stays not
+  implemented and EMA is unchanged. The `software_statement` check still only
+  requires that its declared methods include the selected document method.
+
+Coverage is in `runCimdSuite` in `console/tests/oauth-discovery.test.ts`
+(88 suites stay 88); proof in
+`console/docs/proof/r277-t69-cimd-plural-auth.md`.
 
 ## Redirect URI and consent-page injection audit (R268 / T63)
 

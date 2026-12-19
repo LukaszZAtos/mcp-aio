@@ -1620,6 +1620,58 @@ async function runCimdSuite(): Promise<void> {
     metadata.routes.set('/both-jwks-public.json', jsonRoute(cimdDocument(`${metadata.base}/both-jwks-public.json`, { jwks: { keys: [cimdJwk] }, jwks_uri: `${metadata.base}/jwks.json` })))
     metadata.routes.set('/secret-expires.json', jsonRoute(cimdDocument(`${metadata.base}/secret-expires.json`, { client_secret_expires_at: 1_700_000_000 })))
 
+    // R277 (T69): SEP-3149 plural auth-method transition (singular absent unless set).
+    const pluralDoc = (path: string, overrides: Record<string, unknown>) =>
+      cimdDocument(`${metadata.base}${path}`, { token_endpoint_auth_method: undefined, ...overrides })
+    metadata.routes.set('/plural-chatgpt.json', jsonRoute(cimdDocument(`${metadata.base}/plural-chatgpt.json`, {
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      jwks_uri: `${metadata.base}/jwks.json`,
+    })))
+    metadata.routes.set('/plural-pkjwt-uri.json', jsonRoute(pluralDoc('/plural-pkjwt-uri.json', {
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+      jwks_uri: `${metadata.base}/jwks.json`,
+    })))
+    metadata.routes.set('/plural-pkjwt-inline.json', jsonRoute(pluralDoc('/plural-pkjwt-inline.json', {
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+      jwks: { keys: [cimdJwk] },
+    })))
+    metadata.routes.set('/plural-none.json', jsonRoute(pluralDoc('/plural-none.json', {
+      token_endpoint_auth_methods_supported: ['none'],
+    })))
+    metadata.routes.set('/plural-none-and-pkjwt-no-keys.json', jsonRoute(pluralDoc('/plural-none-and-pkjwt-no-keys.json', {
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+    })))
+    metadata.routes.set('/singular-none-in-array.json', jsonRoute(cimdDocument(`${metadata.base}/singular-none-in-array.json`, {
+      token_endpoint_auth_method: 'none',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      jwks: { keys: [cimdJwk] },
+    })))
+    metadata.routes.set('/plural-pkjwt-no-jwks.json', jsonRoute(pluralDoc('/plural-pkjwt-no-jwks.json', {
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+    })))
+    const badPluralRoutes: Record<string, Record<string, unknown>> = {
+      '/plural-inconsistent.json': {
+        token_endpoint_auth_method: 'private_key_jwt',
+        token_endpoint_auth_methods_supported: ['none'],
+        jwks: { keys: [cimdJwk] },
+      },
+      '/plural-inconsistent-none.json': {
+        token_endpoint_auth_method: 'none',
+        token_endpoint_auth_methods_supported: ['private_key_jwt'],
+        jwks: { keys: [cimdJwk] },
+      },
+      '/plural-empty.json': { token_endpoint_auth_methods_supported: [] },
+      '/plural-not-array.json': { token_endpoint_auth_methods_supported: 'none' },
+      '/plural-bad-value.json': { token_endpoint_auth_methods_supported: ['none', 42] },
+      '/plural-shared-secret.json': { token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'] },
+      '/plural-shared-secret-singular.json': { token_endpoint_auth_method: 'client_secret_post' },
+      '/plural-unknown-method.json': { token_endpoint_auth_methods_supported: ['none', 'client_secret_basic'] },
+    }
+    for (const [path, overrides] of Object.entries(badPluralRoutes)) {
+      metadata.routes.set(path, jsonRoute(pluralDoc(path, overrides)))
+    }
+
     // R260: CIMD draft-03 software_statement restrictions and public-key checks.
     const softwareKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
     const softwareJwt = (claims: Record<string, unknown> = {}) =>
@@ -1698,6 +1750,35 @@ async function runCimdSuite(): Promise<void> {
     assert.equal(uriJwks.token_endpoint_auth_method, 'private_key_jwt')
     assert.deepEqual(uriJwks.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
     assert.equal(uriJwks.jwks?.keys.some((key) => 'd' in key), false)
+    const chatgptDoc = await fetchCimdClient(`${metadata.base}/plural-chatgpt.json`)
+    assert.equal(chatgptDoc.token_endpoint_auth_method, 'private_key_jwt', 'ChatGPT-shaped document must honor the singular preference')
+    assert.deepEqual(chatgptDoc.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    const pluralPkjwtUri = await fetchCimdClient(`${metadata.base}/plural-pkjwt-uri.json`)
+    assert.equal(pluralPkjwtUri.token_endpoint_auth_method, 'private_key_jwt', 'plural-only private_key_jwt with jwks_uri must be accepted')
+    assert.deepEqual(pluralPkjwtUri.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    const pluralPkjwtInline = await fetchCimdClient(`${metadata.base}/plural-pkjwt-inline.json`)
+    assert.equal(pluralPkjwtInline.token_endpoint_auth_method, 'private_key_jwt', 'plural-only private_key_jwt with inline jwks must be accepted')
+    assert.deepEqual(pluralPkjwtInline.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    const pluralNone = await fetchCimdClient(`${metadata.base}/plural-none.json`)
+    assert.equal(pluralNone.token_endpoint_auth_method, 'none', 'plural-only none must be accepted')
+    assert.equal(pluralNone.jwks, undefined)
+    const pluralNoneAndPkjwt = await fetchCimdClient(`${metadata.base}/plural-none-and-pkjwt-no-keys.json`)
+    assert.equal(pluralNoneAndPkjwt.token_endpoint_auth_method, 'none', 'none is chosen first when both methods are offered')
+    const singularNoneInArray = await fetchCimdClient(`${metadata.base}/singular-none-in-array.json`)
+    assert.equal(singularNoneInArray.token_endpoint_auth_method, 'none', 'a singular preference in the array must win')
+    assert.equal(singularNoneInArray.jwks, undefined)
+    await assert.rejects(
+      fetchCimdClient(`${metadata.base}/plural-pkjwt-no-jwks.json`),
+      (error: any) => error?.code === 'invalid_client' && /requires jwks or jwks_uri/.test(String(error?.message ?? '')),
+      'plural-only private_key_jwt without keys must be rejected',
+    )
+    for (const bad of Object.keys(badPluralRoutes)) {
+      await assert.rejects(
+        fetchCimdClient(`${metadata.base}${bad}`),
+        (error: any) => error?.code === 'invalid_client',
+        `CIMD must reject plural auth method case ${bad}`,
+      )
+    }
     const softwareValid = await fetchCimdClient(`${metadata.base}/software-valid.json`)
     assert.equal(softwareValid.client_id, `${metadata.base}/software-valid.json`)
     assert.equal(softwareValid.token_endpoint_auth_method, 'none')

@@ -517,6 +517,24 @@ function parseCimdAuthFields(source: Record<string, unknown>, label: string): Ci
   }
 }
 
+/**
+ * R277 (T69): SEP-3149 transition. Pick a supported method from the intersection.
+ * The singular preference wins when present (parseCimdAuthFields already checked
+ * it is in the plural array); otherwise `none` first, then `private_key_jwt` when
+ * offered with a public JWKS or JWKS URI. `none` is only the implicit fallback
+ * when neither field is present, until SEP-3149 merges.
+ */
+function selectCimdAuthMethod(authFields: CimdAuthFields, hasKeys: boolean, label: string): CimdAuthMethod {
+  let chosen: CimdAuthMethod
+  if (authFields.singular !== undefined) chosen = authFields.singular
+  else if (authFields.methods === undefined || authFields.methods.includes('none')) chosen = 'none'
+  else chosen = 'private_key_jwt'
+  if (chosen === 'private_key_jwt' && !hasKeys) {
+    throw new CimdError('invalid_client', `${label} private_key_jwt requires jwks or jwks_uri`)
+  }
+  return chosen
+}
+
 function validateCimdSecrets(source: Record<string, unknown>, label: string): void {
   if (Object.prototype.hasOwnProperty.call(source, 'client_secret')) {
     throw new CimdError('invalid_client', `${label} must not contain a client_secret`)
@@ -651,17 +669,11 @@ export function validateCimdDocument(clientId: string, rawBody: string, now = Da
   if (doc.grant_types !== undefined) validateCimdGrantTypes(doc.grant_types, 'metadata')
   if (doc.response_types !== undefined) validateCimdResponseTypes(doc.response_types, 'metadata')
   const authFields = parseCimdAuthFields(doc, 'metadata')
-  const authMethod: CimdAuthMethod = authFields.singular ?? 'none'
-  if (authFields.methods !== undefined && !authFields.methods.includes(authMethod)) {
-    throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is inconsistent')
-  }
   validateCimdSecrets(doc, 'metadata')
   const jwksFields = validateCimdJwksFields(doc, 'metadata')
+  const authMethod = selectCimdAuthMethod(authFields, Boolean(jwksFields.jwks || jwksFields.jwksUri), 'metadata')
   if (doc.software_statement !== undefined) {
     validateCimdSoftwareStatement(doc.software_statement, clientId, authMethod)
-  }
-  if (authMethod === 'private_key_jwt' && !jwksFields.jwks && !jwksFields.jwksUri) {
-    throw new CimdError('invalid_client', 'metadata private_key_jwt requires jwks or jwks_uri')
   }
   const issuedAt = typeof doc.client_id_issued_at === 'number' && Number.isFinite(doc.client_id_issued_at) && doc.client_id_issued_at > 0
     ? Math.floor(doc.client_id_issued_at)
