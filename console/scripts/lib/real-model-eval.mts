@@ -102,6 +102,15 @@ export interface ScoredTask {
   error?: string
 }
 
+export interface ModelPriceAssumptions {
+  currency: 'USD'
+  unit: 'per 1M tokens'
+  inputUsdPer1M: number
+  outputUsdPer1M: number
+  source: string
+  note: string
+}
+
 export interface RealModelEvalReport {
   version: 1
   kind: 'real-model-task-success'
@@ -111,10 +120,17 @@ export interface RealModelEvalReport {
   measuredAt: string
   serverVersion: string
   mode: EvalMode
+  fixture: boolean
   settings: ResolvedModelSettings
   taskCount: number
   passed: number
   failed: number
+  correctTasks: number
+  inputTokens: number
+  outputTokens: number
+  estimatedCostUsd: number
+  priceAssumptions: ModelPriceAssumptions
+  costPerCorrectAnswer: number | null
   average: {
     passRate: number
     tokensPerTask: number
@@ -206,6 +222,86 @@ export function pendingKeyMessage(settings: ResolvedModelSettings): string {
     'real-model-eval: pending key: set EVAL_MODEL_API_KEY (or OPENAI_API_KEY) and rerun ' +
     'from console/: EVAL_MODEL_API_KEY=... npx tsx scripts/real-model-eval.mts'
   )
+}
+
+/**
+ * R259 / T56: price assumptions for the cost fields must come from the operator.
+ * A missing input or output price is a clear error; the harness never guesses.
+ */
+export function resolvePriceAssumptions(
+  env: Record<string, string | undefined> = process.env,
+  overrides: { inputPricePer1M?: string | null; outputPricePer1M?: string | null } = {},
+): ModelPriceAssumptions {
+  const read = (label: 'input' | 'output', override: string | null | undefined, envName: string, flagName: string): number => {
+    const text = (override ?? env[envName] ?? '').trim()
+    if (!text) {
+      throw new Error(
+        `missing ${label} price: set ${envName} (USD per 1M ${label} tokens) or pass ${flagName} <usd-per-1m>; no price is guessed`,
+      )
+    }
+    const value = Number(text)
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(
+        `invalid ${label} price "${text}": set ${envName} or ${flagName} to a non-negative number in USD per 1M ${label} tokens`,
+      )
+    }
+    return value
+  }
+  const inputUsdPer1M = read('input', overrides.inputPricePer1M, 'EVAL_MODEL_INPUT_PRICE_PER_1M', '--input-price-per-1m')
+  const outputUsdPer1M = read('output', overrides.outputPricePer1M, 'EVAL_MODEL_OUTPUT_PRICE_PER_1M', '--output-price-per-1m')
+  return {
+    currency: 'USD',
+    unit: 'per 1M tokens',
+    inputUsdPer1M,
+    outputUsdPer1M,
+    source:
+      'operator-supplied via EVAL_MODEL_INPUT_PRICE_PER_1M/EVAL_MODEL_OUTPUT_PRICE_PER_1M or --input-price-per-1m/--output-price-per-1m',
+    note: 'Price assumptions are not a provider quote; estimatedCostUsd applies them to the measured input and output tokens.',
+  }
+}
+
+function validatePriceAssumptions(prices: unknown): ModelPriceAssumptions {
+  if (!isRecord(prices)) {
+    throw new Error(
+      'missing input price: price assumptions are required (input and output USD per 1M tokens); no price is guessed',
+    )
+  }
+  if (typeof prices.inputUsdPer1M !== 'number' || !Number.isFinite(prices.inputUsdPer1M) || prices.inputUsdPer1M < 0) {
+    throw new Error(
+      'missing input price: priceAssumptions.inputUsdPer1M must be a non-negative finite number in USD per 1M input tokens; no price is guessed',
+    )
+  }
+  if (typeof prices.outputUsdPer1M !== 'number' || !Number.isFinite(prices.outputUsdPer1M) || prices.outputUsdPer1M < 0) {
+    throw new Error(
+      'missing output price: priceAssumptions.outputUsdPer1M must be a non-negative finite number in USD per 1M output tokens; no price is guessed',
+    )
+  }
+  return {
+    currency: 'USD',
+    unit: 'per 1M tokens',
+    inputUsdPer1M: prices.inputUsdPer1M,
+    outputUsdPer1M: prices.outputUsdPer1M,
+    source: typeof prices.source === 'string' && prices.source.trim() ? prices.source : 'operator-supplied',
+    note: typeof prices.note === 'string' ? prices.note : '',
+  }
+}
+
+function roundUsd(value: number): number {
+  return Math.round(value * 1e8) / 1e8
+}
+
+export function estimateEvalCost(args: {
+  inputTokens: number
+  outputTokens: number
+  correctTasks: number
+  priceAssumptions: ModelPriceAssumptions
+}): { estimatedCostUsd: number; costPerCorrectAnswer: number | null } {
+  const prices = validatePriceAssumptions(args.priceAssumptions)
+  const estimatedCostUsd = roundUsd(
+    (args.inputTokens / 1_000_000) * prices.inputUsdPer1M + (args.outputTokens / 1_000_000) * prices.outputUsdPer1M,
+  )
+  const costPerCorrectAnswer = args.correctTasks > 0 ? roundUsd(estimatedCostUsd / args.correctTasks) : null
+  return { estimatedCostUsd, costPerCorrectAnswer }
 }
 
 function argsSubset(actual: Record<string, unknown>, expected: Record<string, unknown>): boolean {
@@ -313,25 +409,96 @@ export function validateReport(report: unknown, taskSet: RealModelTaskSet, sha25
   if (!isRecord(report.settings) || typeof report.settings.maxTokens !== 'number') problems.push('report has no maxTokens')
   if (typeof report.measuredAt !== 'string' || Number.isNaN(Date.parse(report.measuredAt))) problems.push('report has no valid measuredAt date')
   if (typeof report.serverVersion !== 'string' || !report.serverVersion) problems.push('report has no server version')
+  if (typeof report.fixture !== 'boolean') problems.push('report has no boolean fixture flag')
   if (!Array.isArray(report.tasks) || report.tasks.length !== taskSet.tasks.length) problems.push('report task count does not match the task set')
   if (typeof report.passed !== 'number' || typeof report.failed !== 'number' || typeof report.taskCount !== 'number') problems.push('report has no pass/fail counts')
   if (typeof report.taskCount === 'number' && typeof report.passed === 'number' && typeof report.failed === 'number') {
     if (report.passed + report.failed !== report.taskCount) problems.push('passed + failed must equal taskCount')
   }
+  if (typeof report.correctTasks !== 'number' || !Number.isInteger(report.correctTasks) || report.correctTasks < 0) {
+    problems.push('report has no correctTasks count')
+  } else if (typeof report.passed === 'number' && report.correctTasks !== report.passed) {
+    problems.push('correctTasks must equal passed')
+  }
+  if (typeof report.inputTokens !== 'number' || !Number.isInteger(report.inputTokens) || report.inputTokens < 0) {
+    problems.push('report has no inputTokens count')
+  }
+  if (typeof report.outputTokens !== 'number' || !Number.isInteger(report.outputTokens) || report.outputTokens < 0) {
+    problems.push('report has no outputTokens count')
+  }
+  if (typeof report.estimatedCostUsd !== 'number' || !Number.isFinite(report.estimatedCostUsd) || report.estimatedCostUsd < 0) {
+    problems.push('report has no estimatedCostUsd')
+  }
+  if (!isRecord(report.priceAssumptions)) {
+    problems.push('report has no priceAssumptions')
+  } else {
+    const prices = report.priceAssumptions
+    if (typeof prices.inputUsdPer1M !== 'number' || !Number.isFinite(prices.inputUsdPer1M) || prices.inputUsdPer1M < 0) {
+      problems.push('report priceAssumptions has no inputUsdPer1M')
+    }
+    if (typeof prices.outputUsdPer1M !== 'number' || !Number.isFinite(prices.outputUsdPer1M) || prices.outputUsdPer1M < 0) {
+      problems.push('report priceAssumptions has no outputUsdPer1M')
+    }
+    if (prices.currency !== 'USD' || prices.unit !== 'per 1M tokens') {
+      problems.push('report priceAssumptions must state USD per 1M tokens')
+    }
+    if (typeof prices.source !== 'string' || !prices.source.trim()) problems.push('report priceAssumptions has no source')
+  }
+  if (report.costPerCorrectAnswer !== null && (typeof report.costPerCorrectAnswer !== 'number' || !Number.isFinite(report.costPerCorrectAnswer) || report.costPerCorrectAnswer < 0)) {
+    problems.push('report has no costPerCorrectAnswer or null')
+  }
+  if (typeof report.correctTasks === 'number') {
+    if (report.correctTasks === 0 && report.costPerCorrectAnswer !== null) problems.push('costPerCorrectAnswer must be null when correctTasks is 0')
+    if (report.correctTasks > 0 && report.costPerCorrectAnswer === null) problems.push('report has no costPerCorrectAnswer')
+  }
   if (!Array.isArray(report.failures)) problems.push('report must list failures separately')
   if (Array.isArray(report.tasks)) {
     const reportIds = new Set<string>()
+    let sumInput = 0
+    let sumOutput = 0
+    let tokensKnown = true
     for (const task of report.tasks) {
       if (!isRecord(task) || typeof task.id !== 'string') {
         problems.push('report has a task without id')
+        tokensKnown = false
         continue
       }
       reportIds.add(task.id)
       if (typeof task.pass !== 'boolean') problems.push(`task ${task.id} has no boolean pass`)
       if (!Array.isArray(task.reasons)) problems.push(`task ${task.id} has no reasons list`)
       if (typeof task.readResult !== 'boolean') problems.push(`task ${task.id} has no readResult flag`)
+      if (isRecord(task.tokens) && typeof task.tokens.input === 'number' && typeof task.tokens.output === 'number') {
+        sumInput += task.tokens.input
+        sumOutput += task.tokens.output
+      } else {
+        tokensKnown = false
+      }
     }
     for (const task of taskSet.tasks) if (!reportIds.has(task.id)) problems.push(`report is missing task ${task.id}`)
+    if (tokensKnown && typeof report.inputTokens === 'number' && report.inputTokens !== sumInput) {
+      problems.push('inputTokens must equal the sum of task input tokens')
+    }
+    if (tokensKnown && typeof report.outputTokens === 'number' && report.outputTokens !== sumOutput) {
+      problems.push('outputTokens must equal the sum of task output tokens')
+    }
+    if (
+      tokensKnown &&
+      typeof report.correctTasks === 'number' &&
+      isRecord(report.priceAssumptions) &&
+      typeof report.priceAssumptions.inputUsdPer1M === 'number' &&
+      typeof report.priceAssumptions.outputUsdPer1M === 'number'
+    ) {
+      const expected = estimateEvalCost({
+        inputTokens: sumInput,
+        outputTokens: sumOutput,
+        correctTasks: report.correctTasks,
+        priceAssumptions: report.priceAssumptions as unknown as ModelPriceAssumptions,
+      })
+      if (report.estimatedCostUsd !== expected.estimatedCostUsd) problems.push('estimatedCostUsd does not match tokens and price assumptions')
+      if (report.costPerCorrectAnswer !== expected.costPerCorrectAnswer) {
+        problems.push('costPerCorrectAnswer does not match estimatedCostUsd and correctTasks')
+      }
+    }
   }
   if (isRecord(report.average) && typeof report.average.passRate !== 'number') problems.push('report has no passRate average')
   return problems
@@ -343,9 +510,12 @@ export async function runEvaluation(args: {
   settings: ResolvedModelSettings
   mode: EvalMode
   serverVersion: string
+  prices: ModelPriceAssumptions
+  fixture?: boolean
   agent: AgentRunner
   measuredAt?: string
 }): Promise<RealModelEvalReport> {
+  const priceAssumptions = validatePriceAssumptions(args.prices)
   const tasks: ScoredTask[] = []
   const shapeCounts = { direct: 0, gateway: 0, code_mode: 0, none: 0 }
   for (const task of args.taskSet.tasks) {
@@ -363,6 +533,15 @@ export async function runEvaluation(args: {
   const passed = tasks.filter((task) => task.pass).length
   const failed = total - passed
   const totalTokens = tasks.reduce((sum, task) => sum + (task.tokens.total || 0), 0)
+  const inputTokens = tasks.reduce((sum, task) => sum + (task.tokens.input || 0), 0)
+  const outputTokens = tasks.reduce((sum, task) => sum + (task.tokens.output || 0), 0)
+  const correctTasks = passed
+  const { estimatedCostUsd, costPerCorrectAnswer } = estimateEvalCost({
+    inputTokens,
+    outputTokens,
+    correctTasks,
+    priceAssumptions,
+  })
   const totalDuration = tasks.reduce((sum, task) => sum + task.durationMs, 0)
   const readOk = tasks.filter((task) => task.readResult).length
   const report: RealModelEvalReport = {
@@ -374,10 +553,17 @@ export async function runEvaluation(args: {
     measuredAt: args.measuredAt ?? new Date().toISOString(),
     serverVersion: args.serverVersion,
     mode: args.mode,
+    fixture: args.fixture === true,
     settings: args.settings,
     taskCount: total,
     passed,
     failed,
+    correctTasks,
+    inputTokens,
+    outputTokens,
+    estimatedCostUsd,
+    priceAssumptions,
+    costPerCorrectAnswer,
     average: {
       passRate: total ? Math.round((passed / total) * 1000) / 1000 : 0,
       tokensPerTask: total ? Math.round(totalTokens / total) : 0,
@@ -441,9 +627,18 @@ export function formatMarkdownReport(report: RealModelEvalReport): string {
   lines.push(`- Task set SHA-256: \`${report.taskSetSha256}\``)
   lines.push(`- Model: \`${report.settings.model}\` (${report.settings.provider})`)
   lines.push(`- Settings: temperature ${report.settings.temperature}, maxTokens ${report.settings.maxTokens}, mode ${report.mode}, key source ${report.settings.apiKeySource}`)
-  lines.push(`- Result: **${report.passed}/${report.taskCount} passed** (${report.average.passRate}); failures: ${report.failed}`)
+  lines.push(
+    `- Result: **${report.passed}/${report.taskCount} passed** (${report.average.passRate}); failures: ${report.failed}${report.fixture ? ' — FAKE fixture (not a real model measurement)' : ''}`,
+  )
   lines.push(`- Average tokens per task: ${report.average.tokensPerTask}; average duration: ${report.average.durationMsPerTask} ms; read-result rate: ${report.average.readResultRate}`)
   lines.push(`- Call shape: direct ${report.shapeCounts.direct}, gateway ${report.shapeCounts.gateway}, code_mode ${report.shapeCounts.code_mode}, none ${report.shapeCounts.none}`)
+  lines.push(`- Correct tasks: ${report.correctTasks}; input tokens: ${report.inputTokens}; output tokens: ${report.outputTokens}`)
+  lines.push(
+    `- Estimated cost: $${report.estimatedCostUsd}${report.fixture ? ' (fixture tokens, not a model bill)' : ''}; cost per correct answer: ${report.costPerCorrectAnswer === null ? 'n/a (no correct tasks)' : `$${report.costPerCorrectAnswer}`}`,
+  )
+  lines.push(
+    `- Price assumptions (${report.priceAssumptions.currency}, ${report.priceAssumptions.unit}): input $${report.priceAssumptions.inputUsdPer1M}, output $${report.priceAssumptions.outputUsdPer1M}; source: ${report.priceAssumptions.source}. ${report.priceAssumptions.note}`,
+  )
   lines.push('')
   lines.push('## Tasks')
   lines.push('')

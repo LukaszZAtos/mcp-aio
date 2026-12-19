@@ -91,6 +91,34 @@ R231 / T27 harness: `scripts/real-model-eval.mts` (core in
 `console/` with `EVAL_MODEL_API_KEY=... npx tsx scripts/real-model-eval.mts
 --mode gateway` (or `--mode direct`).
 
+## Cost per correct answer (R259 / T56)
+
+The result JSON and Markdown report carry these fields next to the pass counts:
+`inputTokens` and `outputTokens` (sums of the measured model usage),
+`estimatedCostUsd`, `priceAssumptions`, `correctTasks` (number of passed tasks)
+and `costPerCorrectAnswer` (`estimatedCostUsd / correctTasks`, or `null` when
+no task passed). A `fixture` boolean marks a `--fake` run; the output and the
+report say `FAKE fixture (not a real model measurement)`, and the cost fields
+of a fake run come from fixture tokens, not from a model bill.
+
+Price assumptions come only from the operator: set
+`EVAL_MODEL_INPUT_PRICE_PER_1M` and `EVAL_MODEL_OUTPUT_PRICE_PER_1M` (USD per
+1M tokens), or pass `--input-price-per-1m` and `--output-price-per-1m`. The
+assumptions are copied into the result with their source and a note that they
+are not a provider quote. A missing or invalid input or output price stops the
+run with a clear error (exit code 2) that starts with `missing input price` or
+`missing output price` and names the variable or flag; no price is guessed.
+Example fake check from `console/`:
+
+```
+EVAL_MODEL_INPUT_PRICE_PER_1M=0.15 EVAL_MODEL_OUTPUT_PRICE_PER_1M=0.6 \
+  npx tsx scripts/real-model-eval.mts --fake --output /tmp/r259-fake.json --md /tmp/r259-fake.md
+```
+
+The frozen 17-task set and its hash do not change. The site `#quality` section
+still shows `pending key`, and no real-model run happens without D13
+(`EVAL_MODEL_API_KEY` is not set).
+
 ## Public quality section on the site (R233 / R33)
 
 The website shows this measurement in the existing quality section

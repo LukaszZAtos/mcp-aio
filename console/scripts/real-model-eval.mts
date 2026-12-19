@@ -10,6 +10,12 @@
  *
  * Secrets and endpoints come only from the environment:
  *   EVAL_MODEL_API_KEY (or OPENAI_API_KEY), EVAL_MODEL_BASE_URL, EVAL_MODEL
+ * Cost fields (R259 / T56) need operator-supplied price assumptions:
+ *   EVAL_MODEL_INPUT_PRICE_PER_1M, EVAL_MODEL_OUTPUT_PRICE_PER_1M
+ *   (or --input-price-per-1m / --output-price-per-1m). A missing price is a
+ *   clear error; the harness never guesses. The result records inputTokens,
+ *   outputTokens, estimatedCostUsd, priceAssumptions, correctTasks and
+ *   costPerCorrectAnswer (null when no task passed).
  * No secret is written to the repo or the result. Without a key the harness
  * prints `pending key` and exits 2; it never invents a number.
  *
@@ -37,6 +43,7 @@ import {
   parseChatCompletion,
   pendingKeyMessage,
   resolveModelSettings,
+  resolvePriceAssumptions,
   runEvaluation,
   validateReport,
   verifyTaskSetChecksum,
@@ -404,8 +411,9 @@ function createOpenAiAgent(
 
 async function main(): Promise<void> {
   if (hasFlag('--help')) {
-    console.log('Usage: npx tsx scripts/real-model-eval.mts [--mode direct|gateway] [--fake] [--tasks <file>] [--output <json>] [--md <md>]')
+    console.log('Usage: npx tsx scripts/real-model-eval.mts [--mode direct|gateway] [--fake] [--tasks <file>] [--output <json>] [--md <md>] [--input-price-per-1m <usd>] [--output-price-per-1m <usd>]')
     console.log('Env: EVAL_MODEL_API_KEY (or OPENAI_API_KEY), EVAL_MODEL_BASE_URL, EVAL_MODEL')
+    console.log('Cost env: EVAL_MODEL_INPUT_PRICE_PER_1M, EVAL_MODEL_OUTPUT_PRICE_PER_1M (required; missing price is an error)')
     return
   }
   const tasksPath = argument('--tasks') ?? join(consoleRoot, 'scripts', 'real-model-eval-tasks.json')
@@ -423,6 +431,17 @@ async function main(): Promise<void> {
   console.log(`real-model-eval: tasks=${taskSet.tasks.length} sha256=${sha256} model=${settings.model} temperature=${settings.temperature} maxTokens=${settings.maxTokens} mode=${mode}`)
   if (!fake && !settings.apiKeyPresent) {
     console.error(pendingKeyMessage(settings))
+    process.exitCode = 2
+    return
+  }
+  let prices: ReturnType<typeof resolvePriceAssumptions>
+  try {
+    prices = resolvePriceAssumptions(process.env, {
+      inputPricePer1M: argument('--input-price-per-1m'),
+      outputPricePer1M: argument('--output-price-per-1m'),
+    })
+  } catch (error) {
+    console.error(`real-model-eval: ${error instanceof Error ? error.message : String(error)}`)
     process.exitCode = 2
     return
   }
@@ -446,6 +465,8 @@ async function main(): Promise<void> {
       settings,
       mode,
       serverVersion,
+      prices,
+      fixture: fake,
       agent,
       measuredAt: new Date().toISOString(),
     })
@@ -456,7 +477,7 @@ async function main(): Promise<void> {
     await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
     await writeFile(mdPath, formatMarkdownReport(report), 'utf8')
     console.log(
-      `real-model-eval: ${fake ? 'FAKE fixture (not a real model measurement) ' : ''}passed=${report.passed}/${report.taskCount} average=${report.average.passRate} tokensPerTask=${report.average.tokensPerTask} msPerTask=${report.average.durationMsPerTask} failures=${report.failed} sha256=${sha256}`,
+      `real-model-eval: ${fake ? 'FAKE fixture (not a real model measurement) ' : ''}passed=${report.passed}/${report.taskCount} correctTasks=${report.correctTasks} average=${report.average.passRate} tokensPerTask=${report.average.tokensPerTask} inputTokens=${report.inputTokens} outputTokens=${report.outputTokens} estimatedCostUsd=${report.estimatedCostUsd} priceAssumptions=input:${report.priceAssumptions.inputUsdPer1M}/output:${report.priceAssumptions.outputUsdPer1M} USD per 1M tokens costPerCorrectAnswer=${report.costPerCorrectAnswer === null ? 'n/a' : report.costPerCorrectAnswer} msPerTask=${report.average.durationMsPerTask} failures=${report.failed} fixture=${report.fixture} sha256=${sha256}`,
     )
     for (const failure of report.failures) console.log(`FAIL ${failure.id}: ${failure.reasons.join('; ')}`)
     console.log(`report=${outputPath} md=${mdPath}`)

@@ -17,7 +17,9 @@ import {
   createFixtureAgent,
   pendingKeyMessage,
   resolveModelSettings,
+  resolvePriceAssumptions,
   runEvaluation,
+  estimateEvalCost,
   scoreTask,
   sha256Hex,
   validateReport,
@@ -142,6 +144,33 @@ assert.equal(noKey.apiKeyPresent, false)
 assert.equal(noKey.apiKeySource, 'none')
 assert.match(pendingKeyMessage(noKey), /pending key: set EVAL_MODEL_API_KEY/)
 
+// R259 / T56: price assumptions must come from the operator; a missing price is
+// a clear error and no cost number is guessed.
+const prices = resolvePriceAssumptions({ EVAL_MODEL_INPUT_PRICE_PER_1M: '0.15', EVAL_MODEL_OUTPUT_PRICE_PER_1M: '0.6' })
+assert.equal(prices.currency, 'USD')
+assert.equal(prices.unit, 'per 1M tokens')
+assert.equal(prices.inputUsdPer1M, 0.15)
+assert.equal(prices.outputUsdPer1M, 0.6)
+assert.match(prices.source, /EVAL_MODEL_INPUT_PRICE_PER_1M/)
+const overridePrices = resolvePriceAssumptions(
+  { EVAL_MODEL_INPUT_PRICE_PER_1M: '0.15', EVAL_MODEL_OUTPUT_PRICE_PER_1M: '0.6' },
+  { inputPricePer1M: '2', outputPricePer1M: null },
+)
+assert.equal(overridePrices.inputUsdPer1M, 2)
+assert.equal(overridePrices.outputUsdPer1M, 0.6)
+const priceError = (fn: () => unknown): string => {
+  try {
+    fn()
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+  return ''
+}
+assert.match(priceError(() => resolvePriceAssumptions({})), /missing input price: set EVAL_MODEL_INPUT_PRICE_PER_1M/)
+assert.match(priceError(() => resolvePriceAssumptions({ EVAL_MODEL_INPUT_PRICE_PER_1M: '0.15' })), /missing output price/)
+assert.match(priceError(() => resolvePriceAssumptions({ EVAL_MODEL_INPUT_PRICE_PER_1M: 'free', EVAL_MODEL_OUTPUT_PRICE_PER_1M: '0.6' })), /invalid input price/)
+assert.match(priceError(() => resolvePriceAssumptions({ EVAL_MODEL_INPUT_PRICE_PER_1M: '-1', EVAL_MODEL_OUTPUT_PRICE_PER_1M: '0.6' })), /invalid input price/)
+
 const fixtureAgent = createFixtureAgent(async (call) => ({
   ok: true,
   text: call.resultContains ?? 'ok',
@@ -152,6 +181,8 @@ const fixtureReport = await runEvaluation({
   settings,
   mode: 'gateway',
   serverVersion: '0.1.72',
+  prices,
+  fixture: true,
   agent: fixtureAgent,
   measuredAt: '2026-12-18T00:00:00.000Z',
 })
@@ -161,7 +192,38 @@ assert.equal(fixtureReport.average.passRate, 1)
 assert.equal(fixtureReport.taskSetSha256, sidecar)
 assert.equal(fixtureReport.serverVersion, '0.1.72')
 assert.equal(fixtureReport.settings.model, 'pinned-test-model')
+assert.equal(fixtureReport.fixture, true, 'the fake run is labelled as a fixture')
+assert.equal(fixtureReport.correctTasks, fixtureReport.passed)
+const fixtureInput = fixtureReport.tasks.reduce((sum, task) => sum + task.tokens.input, 0)
+const fixtureOutput = fixtureReport.tasks.reduce((sum, task) => sum + task.tokens.output, 0)
+assert.equal(fixtureReport.inputTokens, fixtureInput)
+assert.equal(fixtureReport.outputTokens, fixtureOutput)
+const expectedFixtureCost = estimateEvalCost({
+  inputTokens: fixtureInput,
+  outputTokens: fixtureOutput,
+  correctTasks: fixtureReport.passed,
+  priceAssumptions: prices,
+})
+assert.ok(Math.abs(fixtureReport.estimatedCostUsd - ((fixtureInput / 1_000_000) * 0.15 + (fixtureOutput / 1_000_000) * 0.6)) < 1e-8)
+assert.equal(fixtureReport.estimatedCostUsd, expectedFixtureCost.estimatedCostUsd)
+assert.equal(fixtureReport.costPerCorrectAnswer, expectedFixtureCost.costPerCorrectAnswer)
+assert.ok(fixtureReport.costPerCorrectAnswer !== null && fixtureReport.costPerCorrectAnswer > 0)
+assert.deepEqual(fixtureReport.priceAssumptions, prices)
 assert.deepEqual(validateReport(fixtureReport, taskSet, sidecar), [])
+let missingPriceRejected = ''
+try {
+  await runEvaluation({
+    taskSet,
+    sha256: sidecar,
+    settings,
+    mode: 'gateway',
+    serverVersion: '0.1.72',
+    agent: fixtureAgent,
+  } as Parameters<typeof runEvaluation>[0])
+} catch (error) {
+  missingPriceRejected = error instanceof Error ? error.message : String(error)
+}
+assert.match(missingPriceRejected, /missing input price/, 'a run without price assumptions fails clearly instead of guessing')
 
 const firstTask = taskSet.tasks[0]!
 const goodResult: AgentTaskResult = {
@@ -200,21 +262,36 @@ assert.equal(emptyAnswer.readResult, false)
 assert.equal(validateReport({ ...fixtureReport, taskSetSha256: '0'.repeat(64) }, taskSet, sidecar).some((item) => item.includes('hash')), true)
 assert.equal(validateReport({ ...fixtureReport, passed: 0 }, taskSet, sidecar).some((item) => item.includes('passed + failed')), true)
 assert.equal(validateReport({ ...fixtureReport, failures: 'none' }, taskSet, sidecar).some((item) => item.includes('failures')), true)
+assert.equal(validateReport({ ...fixtureReport, priceAssumptions: undefined }, taskSet, sidecar).some((item) => item.includes('priceAssumptions')), true)
+assert.equal(validateReport({ ...fixtureReport, correctTasks: 0 }, taskSet, sidecar).some((item) => item.includes('correctTasks must equal passed')), true)
+assert.equal(validateReport({ ...fixtureReport, estimatedCostUsd: 1 }, taskSet, sidecar).some((item) => item.includes('estimatedCostUsd does not match')), true)
+assert.equal(validateReport({ ...fixtureReport, costPerCorrectAnswer: 1 }, taskSet, sidecar).some((item) => item.includes('costPerCorrectAnswer does not match')), true)
+assert.equal(validateReport({ ...fixtureReport, fixture: undefined }, taskSet, sidecar).some((item) => item.includes('fixture flag')), true)
 const failedFixtureReport = await runEvaluation({
   taskSet,
   sha256: sidecar,
   settings,
   mode: 'gateway',
   serverVersion: '0.1.72',
+  prices,
+  fixture: true,
   agent: createFixtureAgent(async () => ({ ok: false, text: '' })),
 })
 assert.equal(failedFixtureReport.failed, taskSet.tasks.length)
 assert.equal(failedFixtureReport.failures.length, taskSet.tasks.length, 'failures are listed next to the average')
 assert.equal(failedFixtureReport.average.passRate, 0)
-assert.match(readFileSync(join(consoleRoot, 'docs', 'tool-search-quality.md'), 'utf8'), /Per-stage frozen-set rule \(R221 \/ R231 T28\)/)
-assert.match(readFileSync(join(consoleRoot, 'docs', 'tool-search-quality.md'), 'utf8'), /First result published without changes/)
+assert.equal(failedFixtureReport.correctTasks, 0)
+assert.equal(failedFixtureReport.costPerCorrectAnswer, null, 'no correct answer means no cost per correct answer, not a division by zero')
+assert.deepEqual(validateReport(failedFixtureReport, taskSet, sidecar), [])
+const qualityDoc = readFileSync(join(consoleRoot, 'docs', 'tool-search-quality.md'), 'utf8')
+assert.match(qualityDoc, /Per-stage frozen-set rule \(R221 \/ R231 T28\)/)
+assert.match(qualityDoc, /First result published without changes/)
+assert.match(qualityDoc, /costPerCorrectAnswer/)
+assert.match(qualityDoc, /missing input price/)
+assert.match(qualityDoc, /fixture/i)
 assert.match(readFileSync(join(consoleRoot, 'docs', 'research', 'round24-2026-12.md'), 'utf8'), /tool-search-quality\.md.*T28/)
 
 console.log('tool-search quality data matches control.json, eval.md and agent-ux.md')
 console.log(`PASS R231 T27 real-model eval fixture: ${fixtureReport.passed}/${fixtureReport.taskCount} fake tasks, hash ${sidecar.slice(0, 12)}, scoring and validation checked`)
+console.log(`PASS R259 T56 cost fields: inputTokens=${fixtureReport.inputTokens} outputTokens=${fixtureReport.outputTokens} estimatedCostUsd=${fixtureReport.estimatedCostUsd} correctTasks=${fixtureReport.correctTasks} costPerCorrectAnswer=${fixtureReport.costPerCorrectAnswer} fixture=${fixtureReport.fixture}`)
 console.log('PASS R231 T28 per-stage frozen-set rule documented')
