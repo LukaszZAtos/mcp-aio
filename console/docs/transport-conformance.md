@@ -195,6 +195,61 @@ conformance PR #633 (`http-request-security` check IDs):
   or product code changed. `spec-2027-03-30.md` was not edited in R280 (T72
   owns it); the watchlist link to add there is this section.
 
+## Wire and error parity (R303 / T83)
+
+Test section 15 in `console/tests/transport-conformance.test.ts` runs the same
+parity set twice: once against the imported app and once against the built
+`dist-server/server.mjs` bundle (the suite runs `scripts/build-server.mts` and
+starts it with `tests/interop/harness.ts`). Each run prints
+`R303 parity (in-process): 30 header cases and 15 error cases passed` and the
+same line for `built`.
+
+Header parity covers three transports: `POST /mcp` (modern 2026-07-28
+`tools/list` with a valid bearer token), `GET /api/overview` (a console API
+route guarded by `requireScope`, with a valid bearer token) and
+`GET /api/events` (the SSE stream, with a valid one-time ticket). Each transport
+gets the same ten cases: allowed `Host` and `Origin`; missing `Origin`
+(non-browser client, accepted); foreign `Host`; duplicate `Host`; duplicate
+`Host` where one value is foreign; comma-joined `Host`; foreign `Origin` with a
+valid token; duplicate `Origin` (allowed twice); duplicate `Origin` (allowed
+then foreign); comma-joined `Origin`. The shared `guardHostAndOrigin` middleware
+returns the same JSON answer as `/mcp` on all three transports: duplicate
+`Host` gets the same `421 HOST_REQUIRED` as a missing `Host`, comma-joined
+`Host` gets the same `421 HOST_NOT_ALLOWED` as a foreign `Host`, and any bad,
+duplicate or comma-joined `Origin` gets the same `403 -32000` as a foreign
+`Origin`. A legacy `/mcp` POST with a bad `Origin` and a valid token is also
+`403`. On the in-process app the suite also checks that a missing `Host` on
+`/api/overview` reaches the guard as `421 HOST_REQUIRED` and matches the
+duplicate-`Host` answer; the built server's HTTP parser rejects a missing
+HTTP/1.1 `Host` with `400` before the app sees it.
+
+Error parity covers invalid arguments, a missing `Mcp-Param-Tool` header, an
+unknown tool name and an unknown profile in both protocol eras. Invalid
+arguments name the field and the rule in the message and hint but never repeat
+the token-looking or password-looking supplied value. The SDK header/body
+mismatch error (`-32020`) is sanitized from `tool="<value>"` to
+`tool=[redacted]` in both `error.message` and `error.data.mismatch.body`, while
+keeping the field name and `Mcp-Param-Tool header is absent` rule. Unknown tool
+name keeps today's answer per runtime: the full-registration app returns
+`200 -32602 Tool <name> not found`; the lazy production bundle returns `404
+-32601 Method not found` on the modern handler and `200` SSE `-32601` on the
+legacy path; `tool_dispatch` with an unknown target keeps the
+`TOOL_NOT_IN_PROFILE` denial shape. Unknown profile keeps the `400 -32602`
+`PROFILE_UNKNOWN` envelope with its `next_step`. No response carries a stack
+trace or an internal path.
+
+`server.ts` changes: the existing `/mcp` Host and Origin block is now the
+shared `guardHostAndOrigin` used by `/mcp`, `requireScope` and `/api/events`;
+non-SSE `/mcp` error bodies pass through `sanitizeErrorEcho` (only for
+`-32020` with `data.mismatch`). No route path, auth default, threshold,
+`tools/list` shape, git tool, workflow, conformance baseline or
+`context-cost-check.mts` changed.
+
+Limits: the guard covers `/mcp`, every `/api` route that uses `requireScope`
+and `/api/events`. Public endpoints (`/api/health`, `/.well-known/*`, OAuth
+routes, incoming webhooks) keep their existing rules. Duplicate-header tests use
+a raw TCP socket because `fetch` cannot send two `Host` or two `Origin` lines.
+
 ## Limits that remain open
 
 - **Process memory, not shared between replicas.** Legacy sessions, the
@@ -227,9 +282,12 @@ conformance PR #633 (`http-request-security` check IDs):
   origins). The allowlist is not built from the request `Host` or
   `X-Forwarded-Host`, so a DNS-rebinding request with a matching attacker Host
   and Origin is still rejected.
-- **`Host` validation applies to `/mcp` only (R251 observation).** API routes
-  on the console (`/api/*`, OAuth routes) do not check `Host`; they require
-  bearer credentials or a one-time ticket, and every unauthenticated or
-  wrong-scope request is refused with `401`/`403` (test section 11). An
-  authenticated admin request reaches the API with any `Host`. Extending the
-  `Host` guard to the API is not an auth fix and was left unchanged in R251.
+- **`Host` and `Origin` validation on console API routes (R251, updated by
+  R303 / T83).** R251 left API routes without a `Host` check because they rely
+  on bearer credentials or a one-time ticket. R303 shares the `/mcp` guard with
+  every `/api` route that uses `requireScope`, with `/api/events`, and with
+  `/mcp` itself: a missing, duplicate or non-allowlisted `Host` gets
+  `421 HOST_REQUIRED` / `421 HOST_NOT_ALLOWED`, and a foreign, duplicate or
+  comma-joined `Origin` gets `403`, before auth. Public endpoints
+  (`/api/health`, `/.well-known/*`, OAuth routes, incoming webhooks) keep their
+  existing rules and do not use this guard. Test sections 11, 13 and 15.

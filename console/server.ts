@@ -947,6 +947,7 @@ export async function createMcpAioApp(
   function requireScope(scope: Scope) {
     return async (req: Request, res: Response, next: NextFunction) => {
       try {
+        if (!guardHostAndOrigin(req, res)) return
         const auth = await extractCallerResult(req)
         const caller = auth.caller
         const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
@@ -1348,6 +1349,7 @@ export async function createMcpAioApp(
   })
 
   app.get('/api/events', (req, res) => {
+    if (!guardHostAndOrigin(req, res)) return
     const rawTicket = typeof req.query.ticket === 'string' ? req.query.ticket.trim() : ''
     const found = sseTickets.get(rawTicket)
     if (!found || found.expiresAt <= Date.now()) {
@@ -1569,6 +1571,41 @@ export async function createMcpAioApp(
       id: null,
       code,
     })
+  }
+
+  // R303 (T83): the same Host and Origin rules apply to /mcp, the console API
+  // routes guarded by requireScope and the SSE stream, so a hostile duplicate,
+  // comma-joined or foreign header gets the same answer on every transport.
+  const guardHostAndOrigin = (req: Request, res: Response): boolean => {
+    const rawHostHeader = req.headers.host
+    const hostHeaderCount = Array.isArray(req.rawHeaders)
+      ? req.rawHeaders.reduce((count, value, index) => (index % 2 === 0 && String(value).toLowerCase() === 'host' ? count + 1 : count), 0)
+      : 0
+    if (typeof rawHostHeader !== 'string' || rawHostHeader.trim() === '' || hostHeaderCount > 1) {
+      sendHostDenied(res, 'HOST_REQUIRED', 'Misdirected Request: Host header is required for this endpoint.')
+      return false
+    }
+    const presentedHost = hostNameFromHeader(rawHostHeader)
+    if (!presentedHost || !allowedMcpHostsFor().has(presentedHost)) {
+      sendHostDenied(res, 'HOST_NOT_ALLOWED', 'Misdirected Request: Host header is not allowed for this endpoint.')
+      return false
+    }
+    const rawOrigin = req.headers.origin
+    if (rawOrigin !== undefined) {
+      const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
+      if (presented.trim() !== '') {
+        const normalized = originOf(presented)
+        if (!normalized || !allowedMcpOriginsFor(req).has(normalized)) {
+          res.status(403).json({
+            jsonrpc: '2.0',
+            error: { code: -32000, message: 'Forbidden: Origin header is not allowed for this endpoint.' },
+            id: null,
+          })
+          return false
+        }
+      }
+    }
+    return true
   }
 
   function hasPostBody(req: Request): boolean {
@@ -1926,34 +1963,8 @@ export async function createMcpAioApp(
     try {
       // R124: Host validation for /mcp (SEP-3609). Missing, duplicated or
       // non-allowlisted Host is refused before Origin, auth and dispatch.
-      const rawHostHeader = req.headers.host
-      const hostHeaderCount = Array.isArray(req.rawHeaders)
-        ? req.rawHeaders.reduce((count, value, index) => (index % 2 === 0 && String(value).toLowerCase() === 'host' ? count + 1 : count), 0)
-        : 0
-      if (typeof rawHostHeader !== 'string' || rawHostHeader.trim() === '' || hostHeaderCount > 1) {
-        sendHostDenied(res, 'HOST_REQUIRED', 'Misdirected Request: Host header is required for this endpoint.')
-        return
-      }
-      const presentedHost = hostNameFromHeader(rawHostHeader)
-      if (!presentedHost || !allowedMcpHostsFor().has(presentedHost)) {
-        sendHostDenied(res, 'HOST_NOT_ALLOWED', 'Misdirected Request: Host header is not allowed for this endpoint.')
-        return
-      }
-      const rawOrigin = req.headers.origin
-      if (rawOrigin !== undefined) {
-        const presented = Array.isArray(rawOrigin) ? rawOrigin.join(',') : rawOrigin
-        if (presented.trim() !== '') {
-          const normalized = originOf(presented)
-          if (!normalized || !allowedMcpOriginsFor(req).has(normalized)) {
-            res.status(403).json({
-              jsonrpc: '2.0',
-              error: { code: -32000, message: 'Forbidden: Origin header is not allowed for this endpoint.' },
-              id: null,
-            })
-            return
-          }
-        }
-      }
+      // R303: the same guard is shared with the console API and SSE routes.
+      if (!guardHostAndOrigin(req, res)) return
       // R124: POST /mcp with a body must be application/json (parameters such
       // as charset=utf-8 are allowed). Empty POST, GET and DELETE keep their
       // existing behaviour; the SDK still owns the legacy-era checks.
@@ -2591,6 +2602,31 @@ export async function createMcpAioApp(
       const freshSecretCall = ['token_create', 'agent_create', 'agent_rotate_token'].includes(String(requestedToolName ?? ''))
       const redactChunk = (chunk: string): string =>
         freshSecretCall ? redactTextKeepingFreshToken(chunk) : redactText(chunk)
+      // R303 (T83): an SDK 2026-07-28 header/body mismatch error echoes the
+      // supplied argument value (for example tool="secret"). Keep the field
+      // name and the rule, replace every submitted value with [redacted].
+      const sanitizeErrorEcho = (chunk: string): string => {
+        if (!chunk.includes('-32020') || !chunk.includes('"mismatch"')) return chunk
+        try {
+          const parsed = JSON.parse(chunk) as {
+            error?: { code?: unknown; message?: unknown; data?: { mismatch?: { header?: unknown; body?: unknown } } }
+          }
+          const error = parsed.error
+          const mismatch = error?.data?.mismatch
+          if (!error || error.code !== -32020 || !mismatch || typeof mismatch.body !== 'string') return chunk
+          const originalBody = mismatch.body
+          const safeBody = originalBody
+            .replace(/decodes to "(?:\\.|[^"\\])*"/g, 'decodes to "[redacted]"')
+            .replace(/=("(?:\\.|[^"\\])*"|[^\s]+)/g, '=[redacted]')
+          if (typeof error.message === 'string') {
+            error.message = error.message.split(originalBody).join(safeBody)
+          }
+          mismatch.body = safeBody
+          return JSON.stringify(parsed)
+        } catch {
+          return chunk
+        }
+      }
       // Record live external MCP session telemetry before headers go out: an
       // SSE response flushes its headers before the body is complete, and a
       // caller that queries /api/mcp/sessions after the status line must see
@@ -2712,7 +2748,7 @@ export async function createMcpAioApp(
         if (pending) writeLine(pending)
       } else {
         const text = await webRes.text()
-        redactedResponse = redactChunk(text)
+        redactedResponse = sanitizeErrorEcho(redactChunk(text))
       }
       if (
         !responseHadError &&

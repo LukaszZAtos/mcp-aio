@@ -37,6 +37,29 @@ in `recovery.jsonl`. No version bump, threshold, suite count (88), `runtime.ts`,
 git tool, console route, workflow, `context-cost-check.mts` or conformance
 baseline change. Proof: `console/docs/proof/r301-state-test-flake.md`.
 
+### Wire and error parity checks (R303 / T83)
+
+Added test section 15 in `console/tests/transport-conformance.test.ts` (88
+suites stay 88). It sends hostile requests to three transports (`/mcp`, the
+console API routes guarded by `requireScope`, and the `/api/events` SSE stream)
+and repeats the same matrix against the imported app and against the built
+`dist-server/server.mjs` bundle. Duplicate `Host`, comma-joined `Host`,
+duplicate `Origin`, comma-joined `Origin` and a foreign `Origin` with a valid
+token are now refused the same way on all three transports: the shared
+`guardHostAndOrigin` middleware returns the same `421 HOST_REQUIRED` /
+`421 HOST_NOT_ALLOWED` or `403 -32000` JSON-RPC answer as `/mcp`. Invalid-argument
+errors are checked with a token-looking and a password-looking value: the
+message names the field and rule but never repeats the value. The SDK
+2026-07-28 header/body mismatch error used to echo `tool="<value>"` in its
+message and `data.mismatch.body`; the server now rewrites the value to
+`[redacted]` and keeps the field name and rule. Unknown tool name and unknown
+profile keep today's shapes with no stack trace or internal path. No version
+bump, threshold change, `tools/list` shape change, git tool change, console
+route path change, workflow change, conformance baseline or
+`context-cost-check.mts` change. Proof:
+`console/docs/proof/r303-t83-wire-error-parity.md`.
+
+
 ### Retire the dead external capture source (R296)
 
 Checked all five old `/captures-tmp` URLs on 2026-12-19: every URL returned

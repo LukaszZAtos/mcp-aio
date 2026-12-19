@@ -29,9 +29,11 @@
  *   npx tsx tests/transport-conformance.test.ts
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { createServer as createLocalServer, request as httpRequest } from 'node:http'
+import { connect as netConnect } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -43,6 +45,7 @@ import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
 import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
+import { startBuiltServer } from './interop/harness.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -1572,13 +1575,13 @@ async function main(): Promise<void> {
       rows.push(
         { name: 'POST /mcp legacy bad Host none', method: 'POST', path: '/mcp?profile=gateway', as: 'none', host: 'evil.example', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_NOT_ALLOWED', check: (r) => assert.equal(/\"tools\"\s*:/.test(r.text), false) },
         { name: 'POST /mcp legacy bad Host admin', method: 'POST', path: '/mcp?profile=gateway', as: 'admin', host: 'evil.example', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_NOT_ALLOWED' },
-        { name: 'GET /api/artifacts bad Host none', method: 'GET', path: '/api/artifacts', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
-        { name: 'GET /api/artifacts bad Host wrong scope', method: 'GET', path: '/api/artifacts', as: 'mcpOnly', host: 'evil.example', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
-        { name: 'GET /api/artifacts bad Host admin', method: 'GET', path: '/api/artifacts', as: 'admin', host: 'evil.example', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts), 'Host is checked on /mcp; API routes rely on bearer auth and still require it') },
-        { name: 'GET /api/overview bad Host none', method: 'GET', path: '/api/overview', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
-        { name: 'GET /api/mcp/sessions bad Host none', method: 'GET', path: '/api/mcp/sessions', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
-        { name: 'POST /api/events/ticket bad Host none', method: 'POST', path: '/api/events/ticket', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
-        { name: 'GET /api/artifacts missing Host none', method: 'GET', path: '/api/artifacts', as: 'none', omitHost: true, expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts bad Host none', method: 'GET', path: '/api/artifacts', as: 'none', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'GET /api/artifacts bad Host wrong scope', method: 'GET', path: '/api/artifacts', as: 'mcpOnly', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'GET /api/artifacts bad Host admin', method: 'GET', path: '/api/artifacts', as: 'admin', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED', check: (r) => assert.equal(/\"artifacts\"\s*:/.test(r.text), false, 'R303: the console API validates Host before auth and never reaches the handler') },
+        { name: 'GET /api/overview bad Host none', method: 'GET', path: '/api/overview', as: 'none', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'GET /api/mcp/sessions bad Host none', method: 'GET', path: '/api/mcp/sessions', as: 'none', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'POST /api/events/ticket bad Host none', method: 'POST', path: '/api/events/ticket', as: 'none', host: 'evil.example', expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'GET /api/artifacts missing Host none', method: 'GET', path: '/api/artifacts', as: 'none', omitHost: true, expect: 421, code: 'HOST_REQUIRED' },
         { name: 'POST /mcp legacy missing Host none', method: 'POST', path: '/mcp?profile=gateway', as: 'none', omitHost: true, headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_REQUIRED' },
       )
       const normalizedLegacy = (name: string, path: string, credential: MatrixCredential, expect: number, extra: Partial<MatrixRow> = {}): MatrixRow => ({
@@ -2716,9 +2719,10 @@ async function main(): Promise<void> {
           method: 'GET',
           path: '/api/events/subscriptions',
           headers: { Host: loopback, ...extra },
-          expect: 401,
+          expect: header === 'Host' ? 421 : 401,
           check: (r) => {
-            assert.equal(r.json?.denial?.code, 'AUTH_TOKEN_MISSING')
+            if (header === 'Host') assert.equal(r.json?.code, 'HOST_NOT_ALLOWED', 'R303: a foreign Host is refused before auth on the console API')
+            else assert.equal(r.json?.denial?.code, 'AUTH_TOKEN_MISSING')
             assertNoReflection(r, `events subscriptions ${header}`, [webhookSecret, token])
           },
         })
@@ -3090,6 +3094,446 @@ async function main(): Promise<void> {
       console.log(
         `R288 route path matrix: ${guardedRoutes.length} guarded routes x 12 path variants x 2 auth modes passed (${requests} requests)`,
       )
+    })
+
+    // ---------------------------------------------------------------
+    // 15. Wire and error parity (R303 / T83)
+    // ---------------------------------------------------------------
+    await section('15. Wire and error parity (R303 / T83)', async () => {
+      // Build the production bundle so the same parity matrix runs against the
+      // transport layer (node dist-server/server.mjs), not only the imported app.
+      const build = spawnSync(
+        process.execPath,
+        [join(consoleRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'), join(consoleRoot, 'scripts', 'build-server.mts')],
+        { cwd: consoleRoot, encoding: 'utf8', timeout: 120_000 },
+      )
+      if (build.status !== 0) {
+        throw new Error(`R303 build:server failed (${build.status}): ${(build.stderr ?? '').slice(-1500)}`)
+      }
+      const built = await startBuiltServer()
+      try {
+        interface ParityTarget {
+          label: string
+          port: number
+          base: string
+          token: string
+        }
+        const targets: ParityTarget[] = [
+          { label: 'in-process', port: listenPort, base, token },
+          { label: 'built', port: built.port, base: built.base, token: built.token },
+        ]
+
+        interface SocketResult {
+          status: number
+          headers: Record<string, string>
+          text: string
+          json: Json | null
+          contentType: string
+        }
+        const rawSocketHttp = (port: number, requestText: string): Promise<SocketResult> =>
+          new Promise((resolve, reject) => {
+            const sock = netConnect(port, '127.0.0.1', () => sock.write(requestText))
+            let raw = ''
+            let finished = false
+            const finish = (): void => {
+              if (finished) return
+              finished = true
+              sock.destroy()
+              const splitAt = raw.indexOf('\r\n\r\n')
+              const headText = splitAt >= 0 ? raw.slice(0, splitAt) : raw
+              const body = splitAt >= 0 ? raw.slice(splitAt + 4) : ''
+              const headLines = headText.split('\r\n')
+              const status = Number(/^HTTP\/1\.[01] (\d+)/.exec(headLines[0] ?? '')?.[1] ?? 0)
+              const headers: Record<string, string> = {}
+              for (const line of headLines.slice(1)) {
+                const index = line.indexOf(':')
+                if (index <= 0) continue
+                headers[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim()
+              }
+              const contentType = headers['content-type'] ?? ''
+              let json: Json | null = null
+              if (contentType.includes('application/json')) {
+                try {
+                  json = JSON.parse(body) as Json
+                } catch {
+                  json = null
+                }
+              }
+              resolve({ status, headers, text: body, json, contentType })
+            }
+            sock.on('data', (chunk: Buffer) => {
+              raw += chunk.toString('utf8')
+              const splitAt = raw.indexOf('\r\n\r\n')
+              if (splitAt >= 0) {
+                const head = raw.slice(0, splitAt)
+                // The SSE stream stays open after its first event; the HTTP
+                // response for a legacy POST closes at the end of the event.
+                if (
+                  /^HTTP\/1\.[01] 200/.test(head) &&
+                  /content-type:\s*text\/event-stream/i.test(head) &&
+                  (raw.includes('"type":"connected"') || raw.includes('"id":311'))
+                ) {
+                  finish()
+                }
+              }
+            })
+            sock.on('end', finish)
+            sock.on('close', finish)
+            sock.on('error', reject)
+            const timer = setTimeout(finish, 4000)
+            timer.unref?.()
+          })
+
+        type ParityTransport = 'mcp' | 'api' | 'sse'
+        interface HostCase {
+          name: string
+          headers: (loop: string, loopOrigin: string) => string[]
+          expect: 'accept' | { status: number; code?: string }
+        }
+        const headerCases: HostCase[] = [
+          { name: 'allowed Host and Origin', headers: (loop, o) => [`Host: ${loop}`, `Origin: ${o}`], expect: 'accept' },
+          { name: 'missing Origin (non-browser client)', headers: (loop) => [`Host: ${loop}`], expect: 'accept' },
+          { name: 'foreign Host', headers: () => ['Host: evil.example'], expect: { status: 421, code: 'HOST_NOT_ALLOWED' } },
+          { name: 'duplicate Host', headers: (loop) => [`Host: ${loop}`, `Host: ${loop}`], expect: { status: 421, code: 'HOST_REQUIRED' } },
+          { name: 'duplicate Host with a foreign value', headers: (loop) => [`Host: ${loop}`, 'Host: evil.example'], expect: { status: 421, code: 'HOST_REQUIRED' } },
+          { name: 'comma-joined Host', headers: (loop) => [`Host: ${loop}, evil.example`], expect: { status: 421, code: 'HOST_NOT_ALLOWED' } },
+          { name: 'foreign Origin with a valid token', headers: (loop) => [`Host: ${loop}`, 'Origin: https://evil.example'], expect: { status: 403 } },
+          { name: 'duplicate Origin (allowed twice)', headers: (loop, o) => [`Host: ${loop}`, `Origin: ${o}`, `Origin: ${o}`], expect: { status: 403 } },
+          { name: 'duplicate Origin (allowed then foreign)', headers: (loop, o) => [`Host: ${loop}`, `Origin: ${o}`, 'Origin: https://evil.example'], expect: { status: 403 } },
+          { name: 'comma-joined Origin', headers: (loop, o) => [`Host: ${loop}`, `Origin: ${o}, https://evil.example`], expect: { status: 403 } },
+        ]
+        const mcpListBody = JSON.stringify({
+          jsonrpc: '2.0',
+          id: 303,
+          method: 'tools/list',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'r303-parity', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        })
+        const mcpLegacyBody = JSON.stringify({ jsonrpc: '2.0', id: 304, method: 'tools/list', params: {} })
+
+        for (const target of targets) {
+          const loop = `127.0.0.1:${target.port}`
+          const loopOrigin = `http://${loop}`
+          const freshSseTicket = async (): Promise<string> => {
+            const res = await fetch(`${target.base}/api/events/ticket`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${target.token}` },
+            })
+            assert.equal(res.status, 200, `${target.label}: SSE ticket must succeed`)
+            return ((await res.json()) as { ticket: string }).ticket
+          }
+          const send = async (transport: ParityTransport, lines: string[]): Promise<SocketResult> => {
+            let requestText: string
+            if (transport === 'mcp') {
+              requestText = [
+                'POST /mcp?profile=gateway HTTP/1.1',
+                ...lines,
+                `Authorization: Bearer ${target.token}`,
+                'Content-Type: application/json',
+                'Accept: application/json',
+                `MCP-Protocol-Version: ${MODERN}`,
+                'Mcp-Method: tools/list',
+                `Content-Length: ${Buffer.byteLength(mcpListBody)}`,
+                'Connection: close',
+                '',
+                '',
+              ].join('\r\n') + mcpListBody
+            } else if (transport === 'api') {
+              requestText = [
+                'GET /api/overview HTTP/1.1',
+                ...lines,
+                `Authorization: Bearer ${target.token}`,
+                'Connection: close',
+                '',
+                '',
+              ].join('\r\n')
+            } else {
+              const ticket = await freshSseTicket()
+              requestText = [`GET /api/events?ticket=${ticket} HTTP/1.1`, ...lines, 'Connection: close', '', ''].join('\r\n')
+            }
+            return await rawSocketHttp(target.port, requestText)
+          }
+
+          let headerRows = 0
+          for (const headerCase of headerCases) {
+            const byTransport = new Map<ParityTransport, SocketResult>()
+            for (const transport of ['mcp', 'api', 'sse'] as ParityTransport[]) {
+              const result = await send(transport, headerCase.headers(loop, loopOrigin))
+              byTransport.set(transport, result)
+              const label = `${target.label} ${transport} ${headerCase.name}`
+              if (headerCase.expect === 'accept') {
+                assert.equal(result.status, 200, `${label}: expected 200, got ${result.status} (${result.text.slice(0, 160)})`)
+                if (transport === 'mcp') assert.ok(Array.isArray(result.json?.result?.tools), `${label}: tools/list succeeds`)
+                else if (transport === 'api') assert.ok(result.json?.caller, `${label}: console API reaches its handler`)
+                else {
+                  assert.match(result.contentType, /^text\/event-stream/, `${label}: SSE stream opens`)
+                  assert.match(result.text, /"type":"connected"/, `${label}: SSE sends the connected event`)
+                }
+              } else {
+                assert.equal(result.status, headerCase.expect.status, `${label}: expected ${headerCase.expect.status}, got ${result.status} (${result.text.slice(0, 160)})`)
+                assert.equal(result.json?.id, null, `${label}: rejection carries no request id`)
+                assert.equal(result.json?.error?.code, -32000, `${label}: JSON-RPC error code stays -32000`)
+                if (headerCase.expect.code) {
+                  assert.equal(result.json?.code, headerCase.expect.code, `${label}: top-level code`)
+                  assert.equal(result.json?.error?.data?.code, headerCase.expect.code, `${label}: error.data.code`)
+                  assert.match(String(result.json?.error?.message ?? ''), /Host header/, `${label}: Host message names the rule`)
+                } else {
+                  assert.match(String(result.json?.error?.message ?? ''), /Origin header is not allowed/, `${label}: Origin message names the rule`)
+                }
+                assert.equal(/"tools"\s*:/.test(result.text), false, `${label}: no tools list in a refusal`)
+                assert.equal(/"caller"\s*:/.test(result.text), false, `${label}: no console caller in a refusal`)
+                assert.equal(result.text.includes('"type":"connected"'), false, `${label}: no SSE stream in a refusal`)
+              }
+              headerRows += 1
+            }
+            if (headerCase.expect !== 'accept') {
+              const reference = byTransport.get('mcp')!
+              assert.deepEqual(byTransport.get('api')!.json, reference.json, `${target.label} ${headerCase.name}: console API answers like /mcp`)
+              assert.deepEqual(byTransport.get('sse')!.json, reference.json, `${target.label} ${headerCase.name}: SSE answers like /mcp`)
+            }
+          }
+          // Duplicate Host must be refused the same way as a missing Host on
+          // the in-process app (the built server's HTTP parser rejects a
+          // missing HTTP/1.1 Host with 400 before the app sees it).
+          if (target.label === 'in-process') {
+            const missingHost = await rawSocketHttp(
+              target.port,
+              `GET /api/overview HTTP/1.1\r\nAuthorization: Bearer ${target.token}\r\nConnection: close\r\n\r\n`,
+            )
+            const duplicateHost = await send('api', [`Host: ${loop}`, `Host: ${loop}`])
+            assert.equal(missingHost.status, 421, 'in-process missing Host reaches the shared guard as 421')
+            assert.equal(missingHost.json?.code, 'HOST_REQUIRED')
+            assert.deepEqual(duplicateHost.json, missingHost.json, 'duplicate Host is refused the same way as a missing Host')
+            const foreignHost = await send('api', ['Host: evil.example'])
+            const commaHost = await send('api', [`Host: ${loop}, evil.example`])
+            assert.deepEqual(commaHost.json, foreignHost.json, 'comma-joined Host is refused the same way as a foreign Host')
+          }
+          // A bad Origin with a valid token is also rejected on the legacy /mcp era.
+          const legacyBody = mcpLegacyBody
+          const legacyRejected = await rawSocketHttp(
+            target.port,
+            [
+              'POST /mcp?profile=gateway HTTP/1.1',
+              `Host: ${loop}`,
+              'Origin: https://evil.example',
+              `Authorization: Bearer ${target.token}`,
+              'Content-Type: application/json',
+              'Accept: application/json, text/event-stream',
+              `MCP-Protocol-Version: ${LEGACY_WITH_HEADER}`,
+              `Content-Length: ${Buffer.byteLength(legacyBody)}`,
+              'Connection: close',
+              '',
+              '',
+            ].join('\r\n') + legacyBody,
+          )
+          assert.equal(legacyRejected.status, 403, `${target.label}: legacy /mcp bad Origin with a valid token is 403`)
+          assert.equal(legacyRejected.json?.error?.code, -32000)
+          assert.equal(/"tools"\s*:/.test(legacyRejected.text), false)
+
+          // --- Error parity: invalid arguments name the field and rule only.
+          const TOKENISH = `aenv_${'deadbeef'.repeat(8)}`
+          const PASSWORDISH = 'P@ssw0rd-looking-secret-98765'
+          const assertNoInternals = (text: string, label: string): void => {
+            assert.equal(/node_modules|\/workspace|dist-server|agent-env-mcp-server\/src|file:\/\/\/|\.ts:\d|\.mjs:\d|(^|\n)\s+at\s/.test(text), false, `${label}: response must carry no stack trace or internal path`)
+          }
+          const callTool = async (
+            name: string,
+            args: Record<string, unknown>,
+            options: { modern?: boolean; omitParamHeader?: boolean } = {},
+          ): Promise<SocketResult> => {
+            const modernEra = options.modern !== false
+            const body = JSON.stringify(
+              modernEra
+                ? {
+                    jsonrpc: '2.0',
+                    id: 311,
+                    method: 'tools/call',
+                    params: {
+                      name,
+                      arguments: args,
+                      _meta: {
+                        'io.modelcontextprotocol/protocolVersion': MODERN,
+                        'io.modelcontextprotocol/clientInfo': { name: 'r303-parity', version: '1.0.0' },
+                        'io.modelcontextprotocol/clientCapabilities': {},
+                      },
+                    },
+                  }
+                : { jsonrpc: '2.0', id: 311, method: 'tools/call', params: { name, arguments: args } },
+            )
+            const extra: string[] = []
+            if (modernEra && name === 'tool_dispatch' && typeof args.tool === 'string' && !options.omitParamHeader) {
+              extra.push(`Mcp-Param-Tool: ${args.tool}`)
+            }
+            const requestText = modernEra
+              ? [
+                  'POST /mcp?profile=gateway HTTP/1.1',
+                  `Host: ${loop}`,
+                  `Authorization: Bearer ${target.token}`,
+                  'Content-Type: application/json',
+                  'Accept: application/json',
+                  `MCP-Protocol-Version: ${MODERN}`,
+                  'Mcp-Method: tools/call',
+                  `Mcp-Name: ${name}`,
+                  ...extra,
+                  `Content-Length: ${Buffer.byteLength(body)}`,
+                  'Connection: close',
+                  '',
+                  '',
+                ].join('\r\n') + body
+              : [
+                  'POST /mcp?profile=gateway HTTP/1.1',
+                  `Host: ${loop}`,
+                  `Authorization: Bearer ${target.token}`,
+                  'Content-Type: application/json',
+                  'Accept: application/json, text/event-stream',
+                  `MCP-Protocol-Version: ${LEGACY_WITH_HEADER}`,
+                  `Content-Length: ${Buffer.byteLength(body)}`,
+                  'Connection: close',
+                  '',
+                  '',
+                ].join('\r\n') + body
+            const result = await rawSocketHttp(target.port, requestText)
+            if (!modernEra && result.contentType.includes('text/event-stream')) {
+              const events = parseSse(result.text).filter((event) => event.data)
+              const last = events[events.length - 1]
+              if (last?.data) {
+                const parsed = JSON.parse(last.data) as Json
+                return { ...result, json: parsed }
+              }
+            }
+            return result
+          }
+
+          const invalidCases: Array<[string, Record<string, unknown>, string, string, string]> = [
+            ['tool_describe', { tools: PASSWORDISH }, PASSWORDISH, 'tools', 'expected array'],
+            ['tool_describe', { tools: TOKENISH }, TOKENISH, 'tools', 'expected array'],
+            ['code_mode_exec', { code: 'return 1', timeoutMs: PASSWORDISH }, PASSWORDISH, 'timeoutMs', 'expected number'],
+            ['code_mode_exec', { code: 'return 1', timeoutMs: TOKENISH }, TOKENISH, 'timeoutMs', 'expected number'],
+          ]
+          let errorRows = 0
+          for (const modernEra of [true, false]) {
+            for (const [name, args, secret, field, rule] of modernEra ? invalidCases : invalidCases.filter(([, , secret]) => secret === PASSWORDISH || secret === TOKENISH)) {
+              const result = await callTool(name, args, { modern: modernEra })
+              const label = `${target.label} ${modernEra ? 'modern' : 'legacy'} invalid ${name}.${field}`
+              assert.equal(result.status, 200, `${label}: invalid arguments answer 200`)
+              assert.equal(result.json?.error, undefined, `${label}: must not be a protocol error`)
+              const resultBlock = result.json?.result as Record<string, any> | undefined
+              assert.equal(resultBlock?.isError, true, `${label}: tool result is an error`)
+              const body = JSON.parse(String(resultBlock?.content?.[0]?.text ?? '{}')) as Record<string, any>
+              assert.equal(body.code, 'INVALID_ARGUMENTS', `${label}: code stays INVALID_ARGUMENTS`)
+              assert.match(String(body.message), new RegExp(field), `${label}: message names the field`)
+              assert.match(String(body.message), new RegExp(rule), `${label}: message names the rule`)
+              assert.equal(result.text.includes(secret), false, `${label}: response must not repeat the supplied value`)
+              assert.equal(String(body.message).includes(secret), false, `${label}: message must not repeat the supplied value`)
+              assert.match(String(body.hint), new RegExp(field), `${label}: hint names the field`)
+              assertNoInternals(result.text, label)
+              errorRows += 1
+            }
+          }
+          // SDK 2026-07-28 header/body mismatch error used to echo the value.
+          for (const secret of [PASSWORDISH, TOKENISH]) {
+            const mismatch = await callTool('tool_dispatch', { tool: secret }, { omitParamHeader: true })
+            const label = `${target.label} header mismatch echo`
+            assert.equal(mismatch.status, 400, `${label}: mismatch is 400`)
+            assert.equal(mismatch.json?.error?.code, -32020, `${label}: mismatch keeps -32020`)
+            const message = String(mismatch.json?.error?.message ?? '')
+            assert.match(message, /tool/, `${label}: message names the field`)
+            assert.match(message, /Mcp-Param-Tool header is absent/, `${label}: message names the rule`)
+            assert.equal(mismatch.text.includes(secret), false, `${label}: response must not repeat the supplied value`)
+            const mismatchBody = String(mismatch.json?.error?.data?.mismatch?.body ?? '')
+            assert.match(mismatchBody, /tool=\[redacted\]/, `${label}: mismatch body redacts the value`)
+            assert.equal(mismatchBody.includes(secret), false, `${label}: mismatch body carries no value`)
+            assertNoInternals(mismatch.text, label)
+            errorRows += 1
+          }
+          // Unknown tool name keeps today's shape, with no stack trace or path.
+          for (const modernEra of [true, false]) {
+            const unknown = await callTool('r303_unknown_tool_xyz', {}, { modern: modernEra })
+            const label = `${target.label} ${modernEra ? 'modern' : 'legacy'} unknown tool`
+            if (target.label === 'built') {
+              // The production bundle registers only the named lazy tool; an
+              // unknown name keeps today's bundle answer (404 on the modern
+              // handler, SSE -32601 on the legacy transport).
+              assert.equal(unknown.status, modernEra ? 404 : 200, `${label}: status stays as today`)
+              assert.equal(unknown.json?.error?.code, -32601, `${label}: code stays -32601`)
+              assert.equal(unknown.json?.error?.message, 'Method not found', `${label}: message stays concise`)
+            } else {
+              // The full-registration app keeps today's SDK Invalid params answer.
+              assert.equal(unknown.status, 200, `${label}: status stays as today`)
+              assert.equal(unknown.json?.error?.code, -32602, `${label}: code stays -32602`)
+              assert.equal(unknown.json?.error?.message, 'Tool r303_unknown_tool_xyz not found', `${label}: message stays concise`)
+            }
+            assert.equal(unknown.json?.result, undefined, `${label}: no result block`)
+            assertNoInternals(unknown.text, label)
+            errorRows += 1
+            const dispatched = await callTool('tool_dispatch', { tool: 'r303_unknown_tool_xyz' }, { modern: modernEra })
+            const dispatchedLabel = `${target.label} ${modernEra ? 'modern' : 'legacy'} unknown dispatch target`
+            const block = dispatched.json?.result as Record<string, any> | undefined
+            assert.equal(dispatched.status, 200, `${dispatchedLabel}: dispatch answers 200`)
+            assert.equal(block?.isError, true, `${dispatchedLabel}: dispatch error result`)
+            assert.equal(block?.structuredContent?.code, 'TOOL_NOT_IN_PROFILE', `${dispatchedLabel}: denial code stays`)
+            assert.equal(block?.structuredContent?.reason, 'tool_not_in_profile', `${dispatchedLabel}: denial reason stays`)
+            assert.equal(block?.structuredContent?.retryable, false, `${dispatchedLabel}: denial retryable stays false`)
+            assert.equal(block?.structuredContent?.legacyCode, 'TOOL_ERROR', `${dispatchedLabel}: legacy code stays`)
+            assert.match(String(block?.structuredContent?.next_step ?? ''), /tool_search/, `${dispatchedLabel}: next_step still points to tool_search`)
+            const contentBody = JSON.parse(String(block?.content?.[0]?.text ?? '{}')) as Record<string, any>
+            assert.equal(contentBody.code, 'TOOL_ERROR', `${dispatchedLabel}: text body code stays TOOL_ERROR`)
+            assert.match(String(contentBody.message), /Tool "r303_unknown_tool_xyz" is unknown/, `${dispatchedLabel}: message format stays`)
+            assertNoInternals(dispatched.text, dispatchedLabel)
+            errorRows += 1
+          }
+          // Unknown profile keeps today's 400 envelope, with no stack trace or path.
+          const profileBody = JSON.stringify({
+            jsonrpc: '2.0',
+            id: 312,
+            method: 'tools/list',
+            params: {
+              _meta: {
+                'io.modelcontextprotocol/protocolVersion': MODERN,
+                'io.modelcontextprotocol/clientInfo': { name: 'r303-parity', version: '1.0.0' },
+                'io.modelcontextprotocol/clientCapabilities': {},
+              },
+            },
+          })
+          const unknownProfile = await rawSocketHttp(
+            target.port,
+            [
+              'POST /mcp?profile=r303-unknown-profile HTTP/1.1',
+              `Host: ${loop}`,
+              `Authorization: Bearer ${target.token}`,
+              'Content-Type: application/json',
+              'Accept: application/json',
+              `MCP-Protocol-Version: ${MODERN}`,
+              'Mcp-Method: tools/list',
+              `Content-Length: ${Buffer.byteLength(profileBody)}`,
+              'Connection: close',
+              '',
+              '',
+            ].join('\r\n') + profileBody,
+          )
+          assert.equal(unknownProfile.status, 400, `${target.label} unknown profile: status 400`)
+          assert.equal(unknownProfile.json?.error?.code, -32602, `${target.label} unknown profile: code -32602`)
+          assert.equal(unknownProfile.json?.error?.message, 'Unknown profile: use gateway or another valid profile id.')
+          const denial = unknownProfile.json?.error?.data?.authorizationDenial
+          assert.equal(denial?.code, 'PROFILE_UNKNOWN', `${target.label} unknown profile: denial code stays`)
+          assert.equal(denial?.reason, 'unknown_profile')
+          assert.equal(typeof denial?.next_step, 'string')
+          assert.equal(unknownProfile.json?.error?.data?.next_step, denial?.next_step)
+          assert.equal(unknownProfile.text.includes(target.token), false, `${target.label} unknown profile: token not echoed`)
+          assertNoInternals(unknownProfile.text, `${target.label} unknown profile`)
+          errorRows += 1
+          console.log(
+            `R303 parity (${target.label}): ${headerRows} header cases and ${errorRows} error cases passed`,
+          )
+        }
+      } finally {
+        await built.stop()
+      }
     })
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

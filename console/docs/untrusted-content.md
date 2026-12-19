@@ -426,3 +426,35 @@ marker. The same test also creates a normal repository with `.gitattributes`
 log and commit still work.
 
 Proof: `console/docs/proof/r292-t75b-filter-drivers.md`.
+
+## Invalid-argument errors never repeat supplied values (R303 / T83)
+
+The Python SDK 2.4.0 fixed validation errors that echoed argument values back
+to the caller, and Harness Security Labs showed that responses are trusted
+content. Our own schema validation (`invalidArguments` in
+`console/agent-env-mcp-server/src/runtime.ts`) already names only the field,
+the rule and the allowed values: Zod issue messages say
+`expected array, received string` or `expected number, received string`, never
+the value. R303 tests this with a token-looking string (`aenv_` + 64 hex) and a
+password-looking string in a wrong-type field, in both protocol eras, against
+the imported app and the built bundle.
+
+The real echo was in the SDK 2026-07-28 header/body check: a request that sends
+a declared `x-mcp-header` parameter without its `Mcp-Param-*` header got
+`400 -32020` with `the body carries tool="<value>" but the Mcp-Param-Tool
+header is absent` in both `error.message` and `error.data.mismatch.body`. Our
+`server.ts` now rewrites that mismatch response (`sanitizeErrorEcho`) so every
+submitted value becomes `[redacted]` (for example `tool=[redacted]`), while
+the field name, the header name and the rule text stay. The test checks the
+password-looking and token-looking values are absent from the whole response
+and that the message still names the field (`tool`) and rule
+(`Mcp-Param-Tool header is absent`). Log lines written by the SDK `onerror`
+hook are internal server logs, not the caller's answer, and are unchanged.
+
+Unknown tool name and unknown profile keep today's shapes: no stack trace and
+no internal path in the answer. The same R303 parity tests also share the
+`guardHostAndOrigin` rules (`Host` and `Origin`, including duplicate and
+comma-joined values) between `/mcp`, the console API routes guarded by
+`requireScope` and the `/api/events` SSE stream.
+
+Proof: `console/docs/proof/r303-t83-wire-error-parity.md`.
