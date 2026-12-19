@@ -63,7 +63,15 @@ Run from the repo root unless stated:
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` (382 tools / 52 groups / 88
   suites / 7 profiles / 20 hosts / 6 languages unchanged)
 
-Results are recorded in the round report after the run.
+Results on 2026-12-19: `host-smoke` exit 0 (`PASS R103 host smoke ... 6778 ms`),
+`lint` exit 0, `verify:docs` exit 0 (29 files, 171 links, claims match),
+`check:facts` exit 0 (`facts match: 0.1.72 with 382 tools in 52 groups, 88 test
+suites, 7 client profiles`). One test run before the doc wording fix failed on
+`host-capabilities.md must reference D7/D22`; the page then used `D7/D22` and
+the rerun passed.
+
+CI check-runs on the content commit `a0c03706` after push: 23 runs — 16
+completed/success, 7 in progress, 0 failures at check time (2026-12-19).
 
 ## Limits
 
