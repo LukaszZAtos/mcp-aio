@@ -29,6 +29,25 @@ off by default). SEP-3371, call statements, agent discovery and file uploads
 have no scenario in 0.2.0; WIF has a client-leg scenario only. No product bug
 found, no fixture tools added, no CI gate, no code or test change; R264 files
 untouched. Proof: `console/docs/proof/r271-t62-extensions-sweep.md`.
+### MCP SDK 2.6.0 Skills/Tasks migration readiness (R272 / T67)
+
+Added `console/docs/sdk-2.6-readiness.md`: a no-upgrade readiness check for
+`@modelcontextprotocol/server` 2.6.0. A scratch install outside the repo
+(`/tmp/t67-260`, compared with `/tmp/t67-250`) showed that
+`new McpServer(info, { extensions: [skills] })` gives the same `skills/list`,
+`skills/get`, `resources/read` and custom `tasks/get` results as the current
+`SkillsExtension.attach` wiring on 2.5.0, that 2.5.0 rejects a skills extension
+in `extensions` (`has no setup`, so package and wiring must move together),
+and that duplicate extension ids, a second skills extension or a second
+template named `io.modelcontextprotocol/skills` fail at construction. The only
+deprecated `attach` use is `extension.attach(server)` in
+`console/agent-env-mcp-server/src/lib/skills-extension.ts`. Risks recorded:
+template registration order (first match wins), a template root mismatch
+(live `skill://{+path}` vs the documented `skill://mcp-aio/{+path}`), and the
+2.6.0 experimental `ext/tasks` and `ext/events` extensions sharing our ids but
+not covering our custom events methods. D21 recommendation is A: stay on the
+2.4.x line for now. No `package.json`, lockfile, version, tool or wire behavior
+changed. Proof: `console/docs/proof/r272-t67-sdk-readiness.md`.
 
 ### Cache-aware context cost addendum (R270 / T65)
 
