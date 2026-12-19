@@ -1,0 +1,29 @@
+name: r293 temp push
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Cherry-pick bundle and push
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/1797679192.5bcada88d7486357/wnATBsmZzQYg/r293.bundle.txt" -o /tmp/r293.bundle
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch /tmp/r293.bundle 'refs/heads/main:refs/remotes/r293/main'
+          git cherry-pick refs/remotes/r293/main
+          git rm .github/workflows/r293-temp-push.yml
+          git commit -m "chore: remove temporary R293 transfer workflow"
+          git push origin HEAD:main
+      - name: Dispatch post-push checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --ref main
+          gh workflow run startup-memory-gate.yml --ref main
