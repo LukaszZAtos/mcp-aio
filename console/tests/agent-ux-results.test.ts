@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     assert.ok(typeof fullSearch.json.hits[0].excerpt === 'string')
     assert.ok(Array.isArray(fullSearch.json.hits[0].tags))
 
-    // tool_search has one fixed compact shape: name, description and whenToUse only.
+    // tool_search has one compact hit shape: name and description; whenToUse only adds a real condition.
     const toolSearch = await call('tool_search', { query: 'memory note', limit: 3 })
     assert.equal(toolSearch.result.isError, undefined, toolSearch.text)
     assert.deepEqual(
@@ -251,7 +251,8 @@ async function main(): Promise<void> {
       ['count', 'matches', 'missing', 'nearestCategory', 'query'],
     )
     assert.ok(toolSearch.json.matches.length > 0 && toolSearch.json.matches.length <= 3)
-    assert.deepEqual(Object.keys(toolSearch.json.matches[0]).sort(), ['description', 'name', 'whenToUse'])
+    assert.deepEqual(Object.keys(toolSearch.json.matches[0]).sort(), ['description', 'name'])
+    assert.equal(toolSearch.json.matches[0].whenToUse, undefined)
     assert.equal(toolSearch.json.matches[0].inputSchema, undefined)
     assert.equal(toolSearch.json.missing, null)
     assert.equal(toolSearch.json.nearestCategory, null)

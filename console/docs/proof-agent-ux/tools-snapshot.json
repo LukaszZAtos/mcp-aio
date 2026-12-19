@@ -4,7 +4,7 @@
   "profiles": {
     "gateway": {
       "count": 5,
-      "hash": "d4071114a3f84458e80fbb1532b81f680e6930dbaff4dc0844db93a90b9a6182",
+      "hash": "f1535a303df38b0368223d6c5c1ec312501670b5793fda18eccff79dfc7ded7e",
       "tools": [
         {
           "name": "code_mode_exec",
@@ -183,7 +183,6 @@
                   "required": [
                     "name",
                     "description",
-                    "whenToUse",
                     "inputSchema",
                     "exampleCall"
                   ],
@@ -308,8 +307,7 @@
                   },
                   "required": [
                     "name",
-                    "description",
-                    "whenToUse"
+                    "description"
                   ],
                   "type": "object"
                 },
@@ -375,7 +373,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "649100c164147d35fa8ff62057a6f233ef4c5e07fa2e9d4f195615e36f5ab82f",
+      "hash": "8b44960bbcfb1f7dd3931cc1e2387f8a683ed25e2be0e2f8117a71cf6b563d91",
       "tools": [
         {
           "name": "capability_lookup",
@@ -2649,8 +2647,7 @@
                   },
                   "required": [
                     "name",
-                    "description",
-                    "whenToUse"
+                    "description"
                   ],
                   "type": "object"
                 },
@@ -12480,7 +12477,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "5b0d3b39af4b25708e99b666c2db53780ad89de1cb87cefb29bef180a37efa20",
+      "hash": "1ea15aef8b836c0a7a0af4351fd4ca4c8713eeaaf3572d8fd423adad6acefe8f",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -25129,8 +25126,7 @@
                   },
                   "required": [
                     "name",
-                    "description",
-                    "whenToUse"
+                    "description"
                   ],
                   "type": "object"
                 },
@@ -41460,7 +41456,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "c9d716b7cf38c3308f3c5501fba64a5259640c3888852fa47b54edf4c37611a2",
+      "hash": "cccdbe8248be21e9288f1a93562b3aa5851a8036b18d9fed77cb3c4eb6f99d1a",
       "tools": [
         {
           "name": "agent_activity",
@@ -68341,7 +68337,6 @@
                   "required": [
                     "name",
                     "description",
-                    "whenToUse",
                     "inputSchema",
                     "exampleCall"
                   ],
@@ -68466,8 +68461,7 @@
                   },
                   "required": [
                     "name",
-                    "description",
-                    "whenToUse"
+                    "description"
                   ],
                   "type": "object"
                 },

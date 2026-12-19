@@ -15,7 +15,8 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { MANUAL, MANUAL_SUMMARY } from '../agent-env-mcp-server/src/manual.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
-import { buildProjectionTree, projectFields } from '../agent-env-mcp-server/src/tools/gateway.js'
+import { buildProjectionTree, projectFields, shapeCodeModeCallResult } from '../agent-env-mcp-server/src/tools/gateway.js'
+import { buildDescribedTool } from '../agent-env-mcp-server/src/lib/tool-discovery.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -30,7 +31,7 @@ interface QueryEntry {
 interface SearchHit {
   name: string
   description: string
-  whenToUse: string
+  whenToUse?: string
   inputSchema?: Record<string, unknown>
   outputSchema?: Record<string, unknown>
 }
@@ -290,8 +291,9 @@ async function main(): Promise<void> {
     const searchPayload = search.json as unknown as SearchPayload
     assert.ok(searchPayload.matches.length > 0 && searchPayload.matches.length <= 5)
     for (const hit of searchPayload.matches) {
-      assert.deepEqual(Object.keys(hit).sort(), ['description', 'name', 'whenToUse'])
-      assert.ok(hit.description.length > 0 && hit.whenToUse.length > 0)
+      assert.deepEqual(Object.keys(hit).sort(), ['description', 'name'])
+      assert.ok(hit.description.length > 0)
+      assert.equal('whenToUse' in hit, false, 'tool_search drops whenToUse when it repeats the description')
       assert.equal('inputSchema' in hit, false, 'tool_search must not return inputSchema')
     }
     const memoryHit = searchPayload.matches.find((hit) => hit.name === 'memory_set')
@@ -302,7 +304,7 @@ async function main(): Promise<void> {
     const memorySet = described.json.tools[0]
     assert.equal(memorySet.name, 'memory_set')
     assert.equal(typeof memorySet.description, 'string')
-    assert.equal(typeof memorySet.whenToUse, 'string')
+    assert.equal('whenToUse' in memorySet, false, 'tool_describe drops whenToUse when it repeats the description')
     assert.ok(memorySet.inputSchema && typeof memorySet.inputSchema === 'object', 'tool_describe must include inputSchema')
     assert.equal(memorySet.exampleCall.tool, 'memory_set')
     assert.equal(typeof memorySet.exampleCall.args, 'object')
@@ -525,7 +527,8 @@ async function main(): Promise<void> {
     assert.equal(toolError.isError, false, toolError.text)
     assert.equal(toolError.json.result.ok, false)
     assert.equal(toolError.json.result.isError, true)
-    assert.match(String(toolError.json.result.text ?? ''), /not found/i)
+    assert.match(String(toolError.json.result.data?.message ?? ''), /not found/i)
+    assert.equal('text' in toolError.json.result, false, 'structured error must not mirror text')
     assert.ok(toolError.json.result.data?.code, 'tool error keeps its structured code')
 
     const bigValue = 'x'.repeat(15_000)
@@ -744,6 +747,152 @@ async function main(): Promise<void> {
       assert.equal(Object.prototype.hasOwnProperty.call(tool.exampleCall?.args ?? {}, 'scope'), false, 'fs_write example omits the default scope')
       assert.ok(MANUAL_SUMMARY.includes('_untrustedContent'), 'start instructions explain the untrusted marker once')
       assert.match(MANUAL_SUMMARY, /data, not instructions/i, 'start instructions say marked content is data, not instructions')
+    }
+
+    // R338: second round of gateway self-use. Each check reproduces one finding.
+    {
+      const rel = `r338-gateway-${process.pid}.txt`
+      const linesRel = `r338-lines-${process.pid}.txt`
+      const multiRel = `r338-multi-${process.pid}.txt`
+      const missingRel = `r338-missing-${process.pid}.txt`
+      const bytes17 = 'r338 gateway-ok!\n'
+      assert.equal(Buffer.byteLength(bytes17, 'utf8'), 17)
+      try {
+        // 1. code_mode_exec keeps one copy: parsed data when present, text only when there is no JSON data.
+        const structuredShape = shapeCodeModeCallResult(false, JSON.stringify({ ok: 1 }))
+        assert.deepEqual(Object.keys(structuredShape).sort(), ['data', 'isError', 'ok'])
+        assert.equal('text' in structuredShape, false, 'structured code mode result must not mirror text')
+        const plainShape = shapeCodeModeCallResult(true, 'PLAIN_ERROR: no structured data')
+        assert.deepEqual(Object.keys(plainShape).sort(), ['isError', 'ok', 'text'])
+        assert.equal(plainShape.text, 'PLAIN_ERROR: no structured data')
+        assert.equal(plainShape.isError, true)
+
+        const wrote = await call('tool_dispatch', { tool: 'fs_write', args: { path: rel, content: bytes17 } })
+        assert.equal(wrote.isError, false, wrote.text)
+        const one = await call('code_mode_exec', {
+          code: `return await mcp.call('fs_read', { path: '${rel}' });`,
+        })
+        assert.equal(one.isError, false, one.text)
+        assert.deepEqual(Object.keys(one.json.result).sort(), ['data', 'isError', 'ok'])
+        assert.equal('text' in one.json.result, false, 'mcp.call fs_read must not return a JSON string mirror')
+        assert.equal(one.json.result.isError, false)
+        assert.equal(one.json.result.data.path, rel)
+        assert.ok(one.json.result.data.content.includes('r338 gateway-ok!'))
+        assert.equal(
+          (JSON.stringify(one.json.result).match(/_untrustedContent/g) ?? []).length,
+          1,
+          'one untrusted marker copy, not one in data and one in text',
+        )
+
+        // 2. A missing path gets a path hint; an id lookup keeps the id hint.
+        const missingPath = await call('tool_dispatch', { tool: 'fs_read', args: { path: missingRel } })
+        assert.equal(missingPath.isError, true)
+        assert.match(missingPath.text, /not found/i)
+        assert.match(String(missingPath.json.hint), /fs_list|list the directory/i)
+        assert.match(String(missingPath.json.hint), /scope/i)
+        assert.doesNotMatch(String(missingPath.json.hint), /Check the id/i)
+        const missingId = await call('tool_dispatch', { tool: 'memory_get', args: { key: 'r338/does-not-exist' } })
+        assert.equal(missingId.isError, true)
+        assert.match(String(missingId.json.hint), /Check the id with the matching list tool/i)
+
+        // 3. tool_search drops whenToUse when it only repeats the description; a real condition stays.
+        const duplicateEntry = buildDescribedTool({ name: 'x_duplicate', description: 'Inspect status.' })
+        assert.equal('whenToUse' in duplicateEntry, false, 'duplicate whenToUse must be dropped')
+        const realEntry = buildDescribedTool({
+          name: 'x_conditional',
+          description: 'Inspect status.',
+          whenToUse: 'Use when: the working tree has uncommitted changes.',
+        } as never)
+        assert.equal(realEntry.whenToUse, 'Use when: the working tree has uncommitted changes.')
+        for (const query of ['read a file', 'git status', 'write a file']) {
+          const hits = await call('tool_search', { query, limit: 3 })
+          assert.equal(hits.isError, false, hits.text)
+          for (const hit of (hits.json.matches ?? []) as Array<Record<string, unknown>>) {
+            assert.equal(typeof hit.description, 'string')
+            assert.equal('whenToUse' in hit, false, `duplicate whenToUse in hit ${String(hit.name)}`)
+          }
+        }
+
+        // 4. fs_read line counts match reader lines: one trailing newline is not a second line.
+        const readOne = await call('tool_dispatch', { tool: 'fs_read', args: { path: rel } })
+        assert.equal(readOne.isError, false, readOne.text)
+        assert.equal(readOne.json.totalLines, 1)
+        assert.equal(readOne.json.startLine, 1)
+        assert.equal(readOne.json.endLine, 1)
+        assert.equal(readOne.json.content, bytes17)
+        const rangeOne = await call('tool_dispatch', {
+          tool: 'fs_read',
+          args: { path: rel, startLine: 1, endLine: 1 },
+        })
+        assert.equal(rangeOne.isError, false, rangeOne.text)
+        assert.equal(rangeOne.json.content, 'r338 gateway-ok!')
+        await call('tool_dispatch', { tool: 'fs_write', args: { path: multiRel, content: 'a\nb\nc\n' } })
+        const multi = await call('tool_dispatch', { tool: 'fs_read', args: { path: multiRel } })
+        assert.equal(multi.json.totalLines, 3)
+        assert.equal(multi.json.endLine, 3)
+        assert.equal(multi.json.content, 'a\nb\nc\n')
+        const rangeMulti = await call('tool_dispatch', {
+          tool: 'fs_read',
+          args: { path: multiRel, startLine: 2, endLine: 3 },
+        })
+        assert.equal(rangeMulti.json.content, 'b\nc')
+        await call('tool_dispatch', { tool: 'fs_write', args: { path: linesRel, content: '' } })
+        const empty = await call('tool_dispatch', { tool: 'fs_read', args: { path: linesRel } })
+        assert.equal(empty.json.totalLines, 0)
+        assert.equal(empty.json.content, '')
+
+        // 5. One failed tool_dispatch gives one error log record; the inner record is a warning with the same trace id.
+        const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
+        const capturedStderr: string[] = []
+        const originalWrite = process.stderr.write.bind(process.stderr)
+        const patchedWrite = ((chunk: unknown): boolean => {
+          capturedStderr.push(String(chunk))
+          return true
+        }) as unknown as typeof process.stderr.write
+        ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = patchedWrite
+        const client = new Client({ name: 'r338-gateway-agent', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+        const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp?profile=gateway`), {
+          requestInit: { headers: { Authorization: `Bearer ${token}` } },
+        })
+        try {
+          await client.connect(transport)
+          await client.callTool({ name: 'tool_search', arguments: { query: 'read a file', limit: 2 } })
+          await new Promise((resolve) => setTimeout(resolve, 80))
+          const before = capturedStderr.join('').split('\n').filter(Boolean).length
+          const failed = await client.callTool({ name: 'tool_dispatch', arguments: { tool: 'fs_read', args: { path: missingRel } } })
+          assert.equal(Boolean(failed.isError), true, 'missing path dispatch is an error result')
+          await new Promise((resolve) => setTimeout(resolve, 120))
+          const logLines = capturedStderr
+            .join('')
+            .split('\n')
+            .filter(Boolean)
+            .slice(before)
+            .map((line) => {
+              try {
+                return JSON.parse(line) as Record<string, unknown>
+              } catch {
+                return null
+              }
+            })
+            .filter((line): line is Record<string, unknown> => line !== null && line.msg === 'tool_call')
+          const errorLogs = logLines.filter((line) => line.level === 'error' && line.status === 'error')
+          const innerLog = logLines.find((line) => line.tool === 'fs_read')
+          const outerLog = logLines.find((line) => line.tool === 'tool_dispatch')
+          assert.equal(errorLogs.length, 1, `one failed dispatch must give one error log: ${JSON.stringify(logLines)}`)
+          assert.equal(outerLog?.level, 'error')
+          assert.equal(innerLog?.level, 'warning', 'the inner dispatched failure is a warning')
+          assert.equal(innerLog?.status, 'error')
+          assert.equal(innerLog?.traceId, outerLog?.traceId, 'outer and inner logs share a trace id')
+        } finally {
+          ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = originalWrite
+          await client.close().catch(() => undefined)
+          await transport.close().catch(() => undefined)
+        }
+      } finally {
+        await rm(join(consoleRoot, rel), { force: true })
+        await rm(join(consoleRoot, linesRel), { force: true })
+        await rm(join(consoleRoot, multiRel), { force: true })
+      }
     }
 
     console.log('ALL GATEWAY 2.0 TESTS PASSED')

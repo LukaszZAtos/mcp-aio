@@ -64,6 +64,19 @@ export function currentTrace(): RequestTrace | null {
   return storage.getStore() ?? null
 }
 
+/** R338: a nested call keeps the outer trace id and gets its own child span. */
+export function childTrace(parent: RequestTrace): RequestTrace {
+  const spanId = newSpanId()
+  const flags = parent.traceparent.slice(53, 55) || '01'
+  return {
+    ...parent,
+    spanId,
+    parentSpanId: parent.spanId,
+    traceparent: `00-${parent.traceId}-${spanId}-${flags}`,
+    warnings: [],
+  }
+}
+
 function hex(bytes: number): string {
   return randomBytes(bytes).toString('hex')
 }

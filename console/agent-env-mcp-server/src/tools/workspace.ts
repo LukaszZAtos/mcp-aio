@@ -79,17 +79,24 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const content = await readTextFile(target)
         if (content === null) return fail(`File "${args.path}" not found.`)
+        // R338: a trailing newline ends the last line; it is not an extra
+        // empty line. Empty files have zero lines. An explicit range keeps
+        // the old line-slice form without a trailing newline.
         const lines = content.split('\n')
+        if (content.endsWith('\n')) lines.pop()
+        if (content.length === 0) lines.length = 0
+        const totalLines = lines.length
         const start = Math.max(1, args.startLine ?? 1)
-        const end = Math.min(lines.length, args.endLine ?? lines.length)
-        const slice = lines.slice(start - 1, end).join('\n')
+        const end = Math.min(totalLines, args.endLine ?? totalLines)
+        const hasExplicitRange = args.startLine !== undefined || args.endLine !== undefined
+        const slice = hasExplicitRange ? lines.slice(start - 1, end).join('\n') : content
         // R86: never cut here. The runtime stores the complete slice as an
         // artifact with resource_link when it exceeds the inline limit.
         return withResultLimit(
           okJson({
             scope: args.scope,
             path: args.path,
-            totalLines: lines.length,
+            totalLines,
             startLine: start,
             endLine: end,
             truncated: false,

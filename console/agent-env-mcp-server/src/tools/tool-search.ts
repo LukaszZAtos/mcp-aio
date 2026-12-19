@@ -25,6 +25,8 @@ export interface SearchableTool {
     remoteToolName: string
     nativeMounted: boolean
   }
+  /** Optional real condition; omitted from a hit when it only repeats the description. */
+  whenToUse?: string
 }
 
 /** R65: read-only scoring trace for the console probe. It never changes a score. */
@@ -62,7 +64,7 @@ interface ScoreTrace {
 export interface ToolSearchHit {
   name: string
   description: string
-  whenToUse: string
+  whenToUse?: string
   /** R65: only present when the caller asks for `explain: true`. */
   explanation?: ToolSearchExplanation
 }
@@ -3128,10 +3130,11 @@ function schemaParams(schema?: Record<string, unknown>): { required: string[]; o
 
 function renderCompactHit(tool: IndexedTool): ToolSearchHit {
   const entry = tool.entry
+  const whenToUse = whenToUseFor(entry)
   return {
     name: entry.name,
     description: oneSentence(entry.title || entry.description || entry.name),
-    whenToUse: whenToUseFor(entry),
+    ...(whenToUse ? { whenToUse } : {}),
   }
 }
 

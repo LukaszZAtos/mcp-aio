@@ -60,6 +60,20 @@ function tryParseJson(text: string): unknown {
   }
 }
 
+// R338: one copy of each mcp.call result. Structured results keep the parsed
+// object and isError; plain text without structured data keeps the text.
+export function shapeCodeModeCallResult(
+  isError: boolean,
+  redactedText: string,
+): { ok: boolean; isError: boolean; data?: unknown; text?: string } {
+  const data = tryParseJson(redactedText)
+  return {
+    ok: !isError,
+    isError,
+    ...(data !== null ? { data } : { text: redactedText }),
+  }
+}
+
 function formatLogArg(val: unknown): string {
   if (typeof val === 'string') return val
   try {
@@ -280,7 +294,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           z.object({
             name: z.string(),
             description: z.string(),
-            whenToUse: z.string(),
+            whenToUse: z.string().optional(),
             inputSchema: z.record(z.string(), z.unknown()),
             exampleCall: z.object({
               tool: z.string(),
@@ -440,12 +454,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             isError: outcome.isError,
           })
           const redactedText = redactText(outcome.text, extraSecrets)
-          return {
-            ok: !outcome.isError,
-            isError: outcome.isError,
-            data: tryParseJson(redactedText),
-            text: redactedText,
-          }
+          return shapeCodeModeCallResult(outcome.isError, redactedText)
       }
 
       const runSearch = (query: unknown, opts: unknown) => {
@@ -475,7 +484,7 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             tool: match.name,
             title: match.description,
             description: match.description,
-            whenToUse: match.whenToUse,
+            ...(match.whenToUse ? { whenToUse: match.whenToUse } : {}),
           })),
         }
       }

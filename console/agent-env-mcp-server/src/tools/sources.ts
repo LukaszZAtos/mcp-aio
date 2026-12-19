@@ -25,6 +25,8 @@ export interface RegisteredToolCatalogEntry {
   icons?: Array<{ src: string; mimeType?: string; sizes?: string[]; theme?: 'light' | 'dark' }>
   /** Roadmap P8: the group this tool belongs to, the key behind the icon. */
   group?: string
+  /** R338: optional real condition for tool_search hits. */
+  whenToUse?: string
 }
 
 export function registerSourceTools(
@@ -239,7 +241,7 @@ export function registerSourceTools(
           z.object({
             name: z.string(),
             description: z.string(),
-            whenToUse: z.string(),
+            whenToUse: z.string().optional(),
           }),
         ),
         missing: z.string().nullable(),
@@ -286,6 +288,7 @@ export function registerSourceTools(
           source: 'builtin',
           inputSchema: meta?.inputSchema,
           outputSchema: meta?.outputSchema,
+          ...(meta?.whenToUse ? { whenToUse: meta.whenToUse } : {}),
         })
       }
 
@@ -301,6 +304,7 @@ export function registerSourceTools(
           source: 'builtin',
           inputSchema: meta.inputSchema,
           outputSchema: meta.outputSchema,
+          ...(meta.whenToUse ? { whenToUse: meta.whenToUse } : {}),
         })
       }
 

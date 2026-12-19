@@ -105,6 +105,9 @@ function markDemo(value: unknown): unknown {
 }
 
 function defaultHintFor(message: string): string | null {
+  if (/\b(file|path|directory|folder)\s+"[^"]+"\s+(?:was\s+)?not found\b/i.test(message)) {
+    return 'Check the path: list the directory with fs_list and check the scope (workspace or sandbox), then retry with an existing path.'
+  }
   if (/\b(not found|does not exist|no such|unknown)\b/i.test(message)) {
     return 'Check the id with the matching list tool (for example memory_list, task_list, goal_list or agent_list), then retry with an existing id.'
   }

@@ -9,12 +9,14 @@ export interface DiscoveryToolEntry {
   title?: string
   description?: string
   inputSchema?: Record<string, unknown>
+  /** Optional real condition; omitted from hits when it only repeats the description. */
+  whenToUse?: string
 }
 
 export interface DescribedTool {
   name: string
   description: string
-  whenToUse: string
+  whenToUse?: string
   inputSchema: Record<string, unknown>
   exampleCall: {
     tool: string
@@ -30,9 +32,36 @@ export function oneSentence(value: string, maxChars = 160): string {
   return `${first.slice(0, maxChars - 3).trim()}...`
 }
 
-export function whenToUseFor(tool: { title?: string; description?: string; name: string }): string {
+function addsCondition(description: string, whenToUse: string): boolean {
+  const body = whenToUse
+    .replace(/^Use when:\s*/i, '')
+    .replace(/[.!?]+$/, '')
+    .replace(/\.\.\.$/, '')
+    .trim()
+    .toLowerCase()
+  const plain = description.replace(/[.!?]+$/, '').replace(/\.\.\.$/, '').trim().toLowerCase()
+  if (!body) return false
+  return !(body === plain || body.startsWith(plain) || plain.startsWith(body))
+}
+
+// R338: return a whenToUse only when it adds a real condition beyond the
+// one-sentence description. A generated "Use when: <description>" is dropped.
+export function whenToUseFor(tool: {
+  title?: string
+  description?: string
+  name: string
+  whenToUse?: string
+}): string | undefined {
+  const description = oneSentence(tool.title || tool.description || tool.name)
+  const explicit = typeof tool.whenToUse === 'string' ? tool.whenToUse.replace(/\s+/g, ' ').trim() : ''
+  if (explicit) {
+    const candidate = /^Use when:/i.test(explicit) ? explicit : `Use when: ${explicit}`
+    const sentence = oneSentence(/[.!?]$/.test(candidate) ? candidate : `${candidate}.`, 180)
+    return addsCondition(description, sentence) ? sentence : undefined
+  }
   const purpose = (tool.title || tool.description || tool.name).replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '')
-  return oneSentence(`Use when: ${purpose}.`, 180)
+  const derived = oneSentence(`Use when: ${purpose}.`, 180)
+  return addsCondition(description, derived) ? derived : undefined
 }
 
 function sampleString(property: string, schema: Record<string, unknown>): string {
@@ -118,10 +147,11 @@ export function buildDescribedTool(entry: DiscoveryToolEntry): DescribedTool {
     entry.inputSchema && typeof entry.inputSchema === 'object'
       ? entry.inputSchema
       : { type: 'object', properties: {} }
+  const whenToUse = whenToUseFor(entry)
   return {
     name: entry.name,
     description: oneSentence(entry.title || entry.description || entry.name),
-    whenToUse: whenToUseFor(entry),
+    ...(whenToUse ? { whenToUse } : {}),
     inputSchema,
     exampleCall: { tool: entry.name, args: exampleArgsForSchema(inputSchema) },
   }

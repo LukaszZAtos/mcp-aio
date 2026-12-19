@@ -38,7 +38,7 @@ Margins are `actual - threshold`. A passing set with any margin below 0.03 is ma
 
 Query: `Check whether anyone has approved my latest changes yet.`
 
-`tool_search` response: 1752 characters, about 438 tokens.
+`tool_search` response: 1085 characters, about 272 tokens.
 
 ```json
 {
@@ -47,43 +47,35 @@ Query: `Check whether anyone has approved my latest changes yet.`
   "matches": [
     {
       "name": "pr_status",
-      "description": "Inspect a pull request: state, reviews, conflicts.",
-      "whenToUse": "Use when: Inspect a pull request: state, reviews, conflicts."
+      "description": "Inspect a pull request: state, reviews, conflicts."
     },
     {
       "name": "pr_checks",
-      "description": "Inspect pull request checks: green or red.",
-      "whenToUse": "Use when: Inspect pull request checks: green or red."
+      "description": "Inspect pull request checks: green or red."
     },
     {
       "name": "pr_prepare",
-      "description": "Prepare a pull request from the current branch.",
-      "whenToUse": "Use when: Prepare a pull request from the current branch."
+      "description": "Prepare a pull request from the current branch."
     },
     {
       "name": "pr_create",
-      "description": "Commit, push the branch and open a pull request.",
-      "whenToUse": "Use when: Commit, push the branch and open a pull request."
+      "description": "Commit, push the branch and open a pull request."
     },
     {
       "name": "policy_status",
-      "description": "Inspect active security policies and pending approvals.",
-      "whenToUse": "Use when: Inspect active security policies and pending approvals."
+      "description": "Inspect active security policies and pending approvals."
     },
     {
       "name": "pages_status",
-      "description": "Check Cloudflare Pages credentials and projects.",
-      "whenToUse": "Use when: Check Cloudflare Pages credentials and projects."
+      "description": "Check Cloudflare Pages credentials and projects."
     },
     {
       "name": "mcp_apps_status",
-      "description": "Show MCP-AIO server status and OOB approvals in an interactive view.",
-      "whenToUse": "Use when: Show MCP-AIO server status and OOB approvals in an interactive view."
+      "description": "Show MCP-AIO server status and OOB approvals in an interactive view."
     },
     {
       "name": "deploy_status",
-      "description": "Read the deploy history and the live version.",
-      "whenToUse": "Use when: Read the deploy history and the live version."
+      "description": "Read the deploy history and the live version."
     }
   ],
   "missing": null,
@@ -91,7 +83,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 }
 ```
 
-`tool_describe` response for the first hit: 1155 characters, about 289 tokens.
+`tool_describe` response for the first hit: 1072 characters, about 268 tokens.
 
 ```json
 {
@@ -100,7 +92,6 @@ Query: `Check whether anyone has approved my latest changes yet.`
     {
       "name": "pr_status",
       "description": "Inspect a pull request: state, reviews, conflicts.",
-      "whenToUse": "Use when: Inspect a pull request: state, reviews, conflicts.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -142,15 +133,15 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 382 |
-| tools/list schema tokens | 1,861 | 132,609 |
-| Average tool_search response tokens | 404 | 404 |
-| Max tool_search response tokens | 555 | 555 |
-| Average tool_describe response tokens | 329 | 329 |
-| Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,611 | 132,621 |
-| Max tokens per scenario | 3,302 | 132,635 |
-| Total tokens for 48 scenarios | 125,341 | 6,365,809 |
-| Full / gateway cost ratio | 50.79x | 1x |
+| tools/list schema tokens | 1,855 | 132,603 |
+| Average tool_search response tokens | 260 | 260 |
+| Max tool_search response tokens | 343 | 343 |
+| Average tool_describe response tokens | 311 | 311 |
+| Max tool_describe response tokens | 863 | 863 |
+| Average tokens per scenario | 2,445 | 132,615 |
+| Max tokens per scenario | 3,091 | 132,629 |
+| Total tokens for 48 scenarios | 117,382 | 6,365,521 |
+| Full / gateway cost ratio | 54.23x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -162,7 +153,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 50.79x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 54.23x fewer tokens per scenario.
 
 ## Formula
 

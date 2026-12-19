@@ -25,6 +25,8 @@ import {
 import { runWithResilienceMeta } from './resilience.js'
 import { writeLog } from './structured-log.js'
 import {
+  childTrace,
+  currentTrace,
   isLogLevel,
   LOG_LEVEL_META_KEY,
   readRequestLogLevel,
@@ -185,7 +187,8 @@ export function wrapToolHandlerWithTracing(
     const ctx = callArgs[1] as ServerContext | undefined
     // Roadmap P7: one trace per request, taken from `_meta` or generated here.
     // A malformed value is a warning on stderr; the call goes on.
-    const trace = resolveTraceContext(envelopeOf(ctx))
+    const parentTrace = nested ? currentTrace() : null
+    const trace = parentTrace ? childTrace(parentTrace) : resolveTraceContext(envelopeOf(ctx))
     for (const warning of trace.warnings) {
       writeLog({ level: 'warning', msg: warning, traceId: trace.traceId, method: 'tools/call', tool: name })
     }
@@ -464,7 +467,7 @@ export function wrapToolHandlerWithTracing(
           )
         }
         writeLog({
-          level: isError ? 'error' : 'info',
+          level: isError ? (nested ? 'warning' : 'error') : 'info',
           msg: 'tool_call',
           traceId: trace.traceId,
           method: 'tools/call',
@@ -621,7 +624,7 @@ export function wrapToolHandlerWithTracing(
           )
         }
         writeLog({
-          level: 'error',
+          level: nested ? 'warning' : 'error',
           msg: `tool_error: ${msg}`,
           traceId: trace.traceId,
           method: 'tools/call',

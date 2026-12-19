@@ -44,6 +44,30 @@ post-deploy check. No site design, page content, tool, count, threshold,
 Lighthouse budget, version or past proof changed. Proof:
 `console/docs/proof/r337-site-deploy-follows-main.md`.
 
+### Gateway self-use fixes, second round (R338)
+
+Driving `/mcp?profile=gateway` with the official client again found five
+remaining output and logging problems; all five are fixed. `code_mode_exec`
+no longer returns each `mcp.call` result twice: structured results keep `ok`,
+`isError` and `data`, the JSON `text` mirror is dropped when `data` is present,
+and plain text still returns `text` when there is no structured data. `fs_read`
+on a missing path now gives a path hint (list the directory with `fs_list`
+and check the scope) instead of the id hint; id errors keep the id hint. A
+`tool_search` or `tool_describe` hit drops `whenToUse` when it only repeats the
+description and keeps it only when it adds a real condition; `whenToUse` is
+optional in both output schemas. `fs_read` line counts match reader lines: one
+trailing newline ends the last line instead of adding an empty line, an empty
+file has 0 lines, and explicit range reads keep the line-slice form. A failed
+`tool_dispatch` now gives one error log record: the inner dispatched failure
+is a `warning` and shares the outer trace id through a child span.
+Measured with the same 12 official-client gateway calls: 11,597 -> 9,296 bytes
+(-2,301, -19.84%). Code-mode calls 8-10 fell 3,885 -> 2,417 bytes (-1,468);
+the three `tool_search` calls fell 2,320 -> 1,709 bytes (-611); the missing
+path response fell 251 -> 241 bytes. No tool name, count, description,
+threshold, conformance baseline, workflow or dependency changed. Generated
+snapshots and cost docs were refreshed (gateway schema 2,525 tokens, full
+186,561). Proof: `console/docs/proof/r338-gateway-self-use-2.md`.
+
 ### Fetch response body cap at 5 MiB while streaming (R335 / T95)
 
 Added a 5 MiB (5,242,880-byte) encoded response-body cap to the pinned fetch path in `console/agent-env-mcp-server/src/lib/ssrf.ts` (`MAX_RESPONSE_BYTES`, `ResponseTooLargeError`). `requestPinned` now counts raw streamed bytes before storing each chunk, drops the chunk that crosses the cap, destroys the response and request, and rejects with `RESPONSE_TOO_LARGE` while the body is still arriving. `web_fetch` and `http_request` return that code with a hint naming the cap and a smaller/range request; `http_request` keeps secret redaction. No decompression, new dependency, tool-schema change, tool count change or threshold move; the existing 64 KiB cap and other limits stay unchanged. Proof: `console/docs/proof/r335-fetch-response-cap.md`. A local 5,308,416-byte response was fully accepted before the fix and is refused after it; a 16 MiB chunked stream stops at 5,308,416 bytes sent before the upstream sees the close, and a response exactly at 5,242,880 bytes still succeeds. Focused resilience test failed before the fix and passes after it; `npm test`, `npm run lint`, `verify:docs` and `check:facts` pass. D35 was approved as option A.
