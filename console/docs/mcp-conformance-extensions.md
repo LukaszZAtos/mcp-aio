@@ -1,53 +1,65 @@
-# MCP conformance extension and draft scenario sweep (R271 / T62)
+# MCP conformance extension and draft scenario sweep (R278 / T71 refresh of R271 / T62)
 
-**Date:** 2026-12-19 (R271)
-**Base commit:** `45259575` (`main` after R270; tracked tree clean)
-**Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`, same package as the R263 audit)
-**Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, default profile, Bearer token through a loopback proxy)
-**Scope:** extension and draft/pending scenarios only. Required `2026-07-28` and `2025-11-25` results are in [`mcp-conformance.md`](mcp-conformance.md) (R253 / R263, refreshed by R264: 75 pass / 9 fail / 52 skip) and are not repeated or changed here.
+**Date:** 2026-12-19 (R271 initial sweep; R278 / T71 Tasks fixture refresh)
+**Base commit:** `d65e6eb0` (`main` after R273; R273 is docs-only)
+**Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`, same package as the R263 audit and R271 sweep)
+**Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, default profile, Bearer token through a loopback proxy) with the local R264 fixture adapter (`AGENT_ENV_CONFORMANCE_FIXTURES=1`, preloaded `console/scripts/mcp-conformance-fixtures.mjs`)
+**Scope:** extension and draft/pending scenarios only. Required `2026-07-28` and `2025-11-25` results are recorded in [`mcp-conformance.md`](mcp-conformance.md); this page records the extension, pending and draft sweep. The tested endpoint stays the real `/mcp` runtime and the real tasks extension.
 
 This is a one-time sweep, not a CI gate. Decision D15 (whether a conformance
 job runs in CI, and whether it blocks) stays open. No workflow, threshold,
-gate, ranking, frozen set, tool, profile or version changed. No fixture tool
-was added to the 382-tool catalogue. The audit helper and
-`console/docs/mcp-conformance.md` were not edited by R271; this page is now
-linked from [`mcp-conformance.md`](mcp-conformance.md).
+gate, ranking, frozen set, product tool, profile or version changed. No
+fixture tool was added to the 382-tool catalogue. The audit helper
+`console/scripts/mcp-conformance-audit.mts` and the T66 expected-failures
+baseline were not edited by R278; the baseline now needs a separate update
+(see [Expected-failures baseline impact](#expected-failures-baseline-impact)).
+This page is cross-linked with [`mcp-conformance.md`](mcp-conformance.md).
 
 ## How the run was made
 
-From `console/` with the pinned suite (no change to the audit helper):
+From `console/` with the pinned suite and the local fixture adapter:
 
 ```sh
-node /tmp/r271-run.mjs
+node /tmp/r278-suite.mjs
 ```
 
 The temporary script (not committed; kept under `/tmp`) started the console on
-`127.0.0.1:4341` with a temporary `AGENT_ENV_HOME` and `AGENT_ENV_UI_TOKEN`,
+`127.0.0.1:4341` with a temporary `AGENT_ENV_HOME`, `AGENT_ENV_UI_TOKEN`,
+`AGENT_ENV_CONFORMANCE_FIXTURES=1`, a random `AGENT_ENV_MRTR_STATE_KEY` and
+`NODE_OPTIONS=--import=file://<console>/scripts/mcp-conformance-fixtures.mjs`,
 put a loopback proxy on `127.0.0.1:4342` that only adds
-`Authorization: Bearer <token>` to `/mcp`, and ran the equivalents of:
+`Authorization: Bearer <token>` to `/mcp`, and ran:
 
 ```sh
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
-  --url http://127.0.0.1:4342/mcp --suite all --timeout 15000 \
-  --output-dir /tmp/mcp-conformance-ext-r271/server-all
+  --url http://127.0.0.1:4342/mcp --suite all --timeout 30000 \
+  --output-dir /tmp/mcp-conformance-ext-r278/server-all
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
-  --url http://127.0.0.1:4342/mcp --suite draft --timeout 15000 \
-  --output-dir /tmp/mcp-conformance-ext-r271/server-draft
+  --url http://127.0.0.1:4342/mcp --suite draft --timeout 30000 \
+  --output-dir /tmp/mcp-conformance-ext-r278/server-draft
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4341 --scenario authorization-server-metadata-endpoint \
-  --spec-version draft --output-dir /tmp/mcp-conformance-ext-r271/auth-meta-draft
+  --spec-version draft --output-dir /tmp/mcp-conformance-ext-r278/auth-meta-draft
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4341 --scenario dpop --spec-version draft --port 3900 \
-  --output-dir /tmp/mcp-conformance-ext-r271/auth-dpop-draft
+  --output-dir /tmp/mcp-conformance-ext-r278/auth-dpop-draft
 ```
 
-Raw artifacts are temporary and not committed:
-`/tmp/mcp-conformance-ext-r271/` (per-scenario `checks.json`) and the logs
-`/tmp/r271-run.log`, `/tmp/mcp-conformance-ext-r271/*.log`. `--suite all` ran
-53 server scenarios (158 passed checks, 57 failed checks). `--suite draft`
-reported `the draft suite is empty — no scenario targets a requirement newer
-than 2026-07-28 yet` and ran 0 scenarios. `--requirements` also runs the
-revision's not-scored scenarios; R263 already recorded those results.
+R271 used `--timeout 15000`. R278 uses `--timeout 30000` because the real
+product `tasks-mrtr-input` failure waits on two 10-second `waitForTerminal`
+loops after `tasks/update`; a 30-second scenario timeout gives per-check
+verdicts instead of a single scenario timeout. Raw artifacts are temporary
+and not committed: `/tmp/mcp-conformance-ext-r278/` (per-scenario
+`checks.json`) and the log `/tmp/r278-suite.log`.
+
+`--suite all` ran 53 server scenarios: **229 passed checks, 3 failed checks,
+8 skipped checks, 1 info check**. `--suite draft` reported `the draft suite is
+empty — no scenario targets a requirement newer than 2026-07-28 yet` and ran
+0 scenarios. `--requirements` also runs the revision's not-scored scenarios;
+the standard helper audit now reports 189 passed / 2 failed checks on
+`2026-07-28` (the two failures are the not-scored task scenarios below) and
+82 passed / 0 failed on `2025-11-25`; authorization metadata passes 2/2 on
+both revisions (see proof).
 
 ## Summary of the extension and draft sweep
 
@@ -59,20 +71,29 @@ noted in the table.
 | Scope | Pass | Fail | Skip | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Skills extension (SEP-2640, `io.modelcontextprotocol/skills`) | 3 | 0 | 0 | 3 |
-| Tasks extension (SEP-2663, `io.modelcontextprotocol/tasks`) | 0 | 9 | 1 | 10 |
-| Pending / draft server scenarios (`json-schema-2020-12`, `http-header-validation`, `http-custom-header-server-validation`) | 2 | 1 | 0 | 3 |
+| Tasks extension (SEP-2663, `io.modelcontextprotocol/tasks`) | 7 | 2 | 1 | 10 |
+| Pending / draft server scenarios (`json-schema-2020-12`, `http-header-validation`, `http-custom-header-server-validation`) | 3 | 0 | 0 | 3 |
 | Authorization server draft (`authorization-server-metadata-endpoint`, `dpop`, plus `authorization-code-grant` recorded as skip) | 1 | 0 | 2 | 3 |
-| **Total** | **6** | **10** | **3** | **19** |
+| **Total** | **14** | **2** | **3** | **19** |
 
-Check-level totals for the same scope: **81 passed, 28 failed, 10 skipped**.
-Skills checks: 39 passed, 0 failed, 6 skipped. Tasks checks: 15 passed, 27
-failed, 1 skipped. Pending/draft server checks: 25 passed, 1 failed, 0 skipped.
-Authorization draft checks: 2 passed, 0 failed, 3 skipped.
+The 13 extension scenarios (Skills + Tasks) changed from **3 pass / 9 fail / 1
+skip** in R271 to **10 pass / 2 fail / 1 skip** in R278.
 
-For context only (unchanged from R263): the required `2026-07-28` run in the
-same `--suite all` pass also ran 37 required server scenarios (11 pass, 26 fail,
-all missing fixture names) and `server-stateless` passed 24 of 30 checks with
-4 fixture-only failures and one SHOULD warning.
+Check-level totals for the 19-scenario scope: **113 passed, 3 failed, 10
+skipped** (R271: 81 passed, 28 failed, 10 skipped).
+
+| Scope | Passed checks | Failed checks | Skipped checks |
+| --- | ---: | ---: | ---: |
+| Skills (SEP-2640) | 39 | 0 | 6 |
+| Tasks (SEP-2663) | 40 | 3 | 1 |
+| Pending/draft server | 32 | 0 | 0 |
+| Authorization draft | 2 | 0 | 3 |
+| **Total** | **113** | **3** | **10** |
+
+For context only: with the R264 + R278 fixture adapter, the full `--suite all`
+run passes all required `2026-07-28` scenarios and all required `2025-11-25`
+scenarios (the standard helper gives 189/2 and 82/0 at check level, with the
+only failures in the optional not-scored task scenarios below).
 
 ## Not in suite 0.2.0 (no scenario to run)
 
@@ -93,7 +114,7 @@ that package were checked; scenario list from `conformance list`):
 
 The console declares `io.modelcontextprotocol/skills` and serves the playbook
 and promoted skills from `console/agent-env-mcp-server/src/lib/skills-extension.ts`.
-All mandatory SEP-2640 scenarios pass:
+All mandatory SEP-2640 scenarios pass (unchanged from R271):
 
 | Scenario | Result | Checks | Notes |
 | --- | --- | --- | --- |
@@ -109,33 +130,85 @@ if SEP-2640 keeps that flag.
 
 ## Tasks extension (SEP-2663)
 
-The server declares `io.modelcontextprotocol/tasks` and has real task behavior
-in `console/agent-env-mcp-server/src/lib/tasks-extension.ts`, but the suite's
-scenarios drive it through fixed reference fixture tools (`greet`,
-`slow_compute`, `failing_job`, `protocol_error_job`, `confirm_delete`,
-`multi_input`, `test_tool_with_task`) that are not in the product catalogue.
-No fixture tool was added. Result: 0 pass, 9 fail, 1 skip; 15 checks pass, 27
-fail, 1 skip.
+R278 extends the audit-only adapter
+`console/scripts/mcp-conformance-fixtures.mjs` with the suite's Tasks fixture
+tools: `greet` (sync-only), `slow_compute`, `failing_job`,
+`protocol_error_job`, `confirm_delete`, `multi_input` and
+`test_tool_with_task`. The tools are registered only when
+`AGENT_ENV_CONFORMANCE_FIXTURES=1` and are not in the 382-tool product
+catalogue.
 
-| Scenario | Result | Passed / failed / skipped checks | Cause |
+How the fixtures use the real product surface:
+
+- Each fixture task creates its record through the product `TaskJobStore` on
+  the same `<AGENT_ENV_HOME>/tasks` directory. The real product tasks
+  extension (`createTasksExtension` in
+  `console/agent-env-mcp-server/src/lib/tasks-extension.ts`) serves
+  `tasks/get`, `tasks/update` and `tasks/cancel` unchanged, with the real
+  ownership check, TTL, status transitions and JSON wire shape.
+- Task fixture handlers run through the running server's `registerTool`
+  wrapper so the product handler registry knows their names; `tasks/update`
+  can attempt to resume them through the product path. They check the same
+  `io.modelcontextprotocol/tasks` capability opt-in as the product, so a
+  client that did not declare the extension gets the synchronous tool result
+  (this keeps `sep-2663-server-rejects-undeclared-client` green).
+- `test_tool_with_task` asks for `user_name` through MRTR first and escalates
+  to a task only on the retry; the task record uses the same product store and
+  the final inlined result contains the gathered name.
+- The adapter does not mutate `TASK_TOOLS` and does not add product tools,
+  profiles, limits or gates.
+
+Result: **7 pass, 2 fail, 1 skip** across 10 scenarios; **40 passed, 3 failed,
+1 skipped checks** (R271: 0 pass, 9 fail, 1 skip; 15 passed, 27 failed, 1
+skipped checks).
+
+| Scenario | Result | Passed / failed / skipped checks | Outcome and reason |
 | --- | --- | --- | --- |
-| `tasks-status-notifications` | Skip | 0 / 0 / 1 | Suite-side skip: "SEP-2663 delivers notifications/tasks via the SEP-2575 subscriptions/listen stream, not via the tools/call POST SSE response that the prior harness observed. The harness needs a rewrite against the new channel; tracked as a follow-up." Not a product result. |
-| `tasks-lifecycle` | Fail | 1 / 8 / 0 | Fixture tools `greet`, `slow_compute`, `failing_job`, `protocol_error_job` not found; two checks "not testable: no task was created". Only `wire-schema-valid` passed. |
-| `tasks-capability-negotiation` | Fail | 3 / 2 / 0 | Fixture tool `slow_compute` not found. The three capability checks passed. |
-| `tasks-wire-fields` | Fail | 1 / 3 / 0 | Fixture tool `slow_compute` not found; one check not testable without a task. |
-| `tasks-request-state-removal` | Fail | 1 / 1 / 0 | Fixture tool `slow_compute` not found. |
-| `tasks-mrtr-input` | Fail | 1 / 3 / 0 | Fixture tools `confirm_delete`, `multi_input` not found. |
-| `tasks-request-headers` | Fail | 2 / 3 / 0 | Fixture tools `greet`, `slow_compute` not found; the negative `Mcp-Name` probe cannot run without the fixture task. The mismatch rejection (`tasks-headers-reject-mismatched-method`) passed. |
-| `tasks-dispatch-and-envelope` | Fail | 4 / 5 / 0 | Fixture tools `greet`, `slow_compute`, `failing_job` not found. Four envelope checks passed. |
-| `tasks-required-task-error` | Fail | 1 / 1 / 0 | Fixture tool `failing_job` missing, so `tools/call` returned `-32602` (unknown tool) instead of `-32021` (missing required capability). This scenario expects a server that requires the Tasks extension for a tool; MCP-AIO's Tasks extension is opt-in per request and never requires it for a tool (see follow-ups). |
-| `tasks-mrtr-composition` | Fail | 1 / 1 / 0 | Fixture tool `test_tool_with_task` not found. |
+| `tasks-status-notifications` | Skip | 0 / 0 / 1 | Suite-side skip unchanged: "SEP-2663 delivers notifications/tasks via the SEP-2575 subscriptions/listen stream, not via the tools/call POST SSE response that the prior harness observed. The harness needs a rewrite against the new channel; tracked as a follow-up." Not a product result. |
+| `tasks-lifecycle` | **Pass** | 9 / 0 / 0 | Sync `greet` has no task; `slow_compute` creates a flat `CreateTaskResult`; working and completed `tasks/get` shapes; `failing_job` completes with `result.isError: true`; `protocol_error_job` fails with inlined error; cancel ack is empty `{resultType:"complete"}` and terminal cancel is idempotent. |
+| `tasks-capability-negotiation` | **Pass** | 5 / 0 / 0 | Extension advertised under `capabilities.extensions`; `tasks/*` gated with `-32021` when not declared; `slow_compute` returns sync `ToolResult` without the extension; per-request `_meta` opt-in creates a task. |
+| `tasks-wire-fields` | **Pass** | 4 / 0 / 0 | `ttlMs` / `pollIntervalMs` wire shape (no legacy `ttl` / `pollInterval`), no early TTL expiry, no `io.modelcontextprotocol/related-task` meta on the inlined result. |
+| `tasks-request-state-removal` | **Pass** | 3 / 0 / 0 | `CreateTaskResult` and `tasks/get` DetailedTask carry no `requestState`. |
+| `tasks-mrtr-input` | **Fail** | 2 / 2 / 0 | `sep-2663-tasks-get-status-input-required` passes (`confirm_delete` parks with `status:"input_required"` and a non-empty `inputRequests` map). `tasks-mrtr-tasks-update-resumes` fails: after `tasks/update` the task stays `input_required` for the 10s `waitForTerminal` window because the product resume path does not deliver `inputResponses` to the resumed handler. `tasks-mrtr-partial-fulfillment` fails for the same missing input flow: `multi_input` parks with two keys, but answering one key makes `TaskJobStore.answer` clear all pending `inputRequests` and resume; no partial remaining key is kept. See [Product bug vs semantic difference](#product-bug-vs-semantic-difference). |
+| `tasks-request-headers` | **Pass** | 5 / 0 / 0 | Matched `Mcp-Method` / `Mcp-Name` accepted on `tools/call` and `tasks/get`; mismatched method and mismatched `Mcp-Name` rejected with `-32020` HeaderMismatch. |
+| `tasks-dispatch-and-envelope` | **Pass** | 9 / 0 / 0 | Removed `tasks/result` and `tasks/list` return `-32601`; server-directed creation works without a client hint; legacy `task` param is ignored on sync `greet`; immediate shortcut, `resultType:"complete"` on non-task responses, strong-consistency immediate `tasks/get` and unknown taskId `-32602` all pass. |
+| `tasks-required-task-error` | **Fail** | 1 / 1 / 0 | Known product-semantic difference. The suite expects `-32021` when `failing_job` is registered as task-required and the client did not declare Tasks. MCP-AIO's Tasks extension is opt-in per request; no product tool requires Tasks, so `failing_job` returns its synchronous tool result (`isError: true`) instead. `wire-schema-valid` passes. |
+| `tasks-mrtr-composition` | **Pass** | 2 / 0 / 0 | `test_tool_with_task` returns `InputRequiredResult` on round 1 (no `taskId`), then a flat `CreateTaskResult` on round 2; the final inlined task result contains the gathered `user_name` (`Alice`). |
 
-Classification: every Tasks failure starts at a missing suite fixture tool.
-None is shown by this run to be a product bug in the Tasks extension: the
-checks that could run without fixtures (wire schema, capability negotiation
-subset, header mismatch rejection, envelope subset) passed. The scenarios
-still do not exercise the real task lifecycle on `/mcp` until the local
-fixture adapter from R264 is rerun.
+## Product bug vs semantic difference
+
+Two different causes remain after the fixtures replaced the missing task tools:
+
+1. **Product bug / gap — task input resume loses answers and partial input is
+   not preserved.** In `console/agent-env-mcp-server/src/runtime.ts`, the task
+   runner passed to `TaskJobStore.run` ignores the `answers` argument
+   (`async () => ...` at the task creation block), and the
+   `setFallbackRunner` callback takes only `(tool, args)` and never forwards
+   `inputResponses` or the request context. In
+   `console/agent-env-mcp-server/src/store/task-jobs.ts`, `TaskJobStore.answer`
+   merges any subset of responses, clears the whole `inputRequests` map and
+   sets `working` before resuming. As a result `tasks/update` does not resume
+   a parked tool with its answers, and partial fulfillment (answer one of two
+   keys, keep the other pending) is not supported. The suite reports
+   `tasks-mrtr-tasks-update-resumes` and `tasks-mrtr-partial-fulfillment` as
+   failed; the standard helper with its 20s per-scenario timeout reports
+   `tasks-mrtr-input:scenario-timeout` because the two 10s polling waits exceed
+   that timeout. No product code was changed in R278 (the task scope is the
+   audit-only adapter, docs and proof); a follow-up brief is needed to fix the
+   product task resume path and add partial-fulfillment coverage.
+2. **Known semantic difference — `tasks-required-task-error`.** The suite
+   expects a server that registers a tool with task support `required` and
+   rejects calls from a client without the Tasks capability with `-32021`.
+   MCP-AIO's Tasks extension is opt-in per request and product tools never
+   require Tasks; the fixture tool follows that same product contract, so the
+   check stays failed as the documented difference. It is not a fixture bug
+   and not a protocol regression.
+
+No other product bug was found in the Tasks scenarios: 7 of the 10 Tasks
+scenarios now pass on the real `/mcp` runtime, and the two failing scenarios
+are the product input-flow gap and the documented required-task semantic
+difference. All nine previous "missing fixture tool" failures now have real
+protocol verdicts.
 
 ## Pending / draft server scenarios
 
@@ -143,45 +216,79 @@ fixture adapter from R264 is rerun.
 | --- | --- | --- | --- |
 | `http-header-validation` (pending, SEP-2243) | **Pass** | 14 pass, 0 fail | Missing/mismatched `Mcp-Method` and `Mcp-Name` rejected with `-32020`, case-insensitive header names, case-sensitive method value, whitespace tolerance, wire schema valid. |
 | `http-custom-header-server-validation` (pending, SEP-2243) | **Pass** | 10 pass, 0 fail | Base64 param header decoding, invalid padding and non-alphabet rejection, omission/mismatch rejection, literal values, wire schema valid. |
-| `json-schema-2020-12` (pending) | Fail | 1 pass, 1 fail | `json_schema_2020_12_tool` is not in the catalogue; `wire-schema-valid` passed. Same missing-fixture reason as R263; not scored. |
+| `json-schema-2020-12` (pending) | **Pass** | 8 pass, 0 fail | The adapter supplies `json_schema_2020_12_tool`; `tools/list`, tool call and wire schema checks all pass (R271: 1 pass / 1 fail missing fixture tool). |
 | `--suite draft` | 0 scenarios | — | Suite reports the draft suite is empty; nothing targets a requirement newer than 2026-07-28 yet. |
 
 ## Authorization server draft scenarios
 
 | Scenario | Result | Checks | Reason |
 | --- | --- | --- | --- |
-| `authorization-server-metadata-endpoint` (draft, wire 2026-07-28) | **Pass** | 2 pass, 0 fail | Valid metadata and `client_id_metadata_document_supported=true`. Same as R263. |
+| `authorization-server-metadata-endpoint` (draft, wire 2026-07-28) | **Pass** | 2 pass, 0 fail | Valid metadata and `client_id_metadata_document_supported=true`. Same as R263/R271. |
 | `dpop` (draft, SEP-1932) | Skip | 0 pass, 0 fail, 3 skip | Metadata does not advertise `dpop_signing_alg_values_supported` because DPoP is off by default (`AGENT_ENV_OAUTH_DPOP_ENABLED=0`); DPoP stays opt-in (D20). Check `sep-1932-as-metadata-alg-values` and the two dependent checks are skipped by the suite. |
-| `authorization-code-grant` | Skip | — | Not rerun in R271; the non-interactive reason from R263 still applies (needs a registered client and a human to approve consent in a browser). |
+| `authorization-code-grant` | Skip | — | Not rerun in R278; the non-interactive reason from R263 still applies (needs a registered client and a human to approve consent in a browser). |
 
-## Follow-ups (no code change in R271)
+## Expected-failures baseline impact
 
-1. **Tasks fixture coverage (R264 / T66):** rerun the 13 extension scenarios
-   against the local fixture adapter now that R264 has landed, so the 9 Tasks
-   failures become a protocol verdict instead of "fixture tool not found".
+The R274 / T66 baseline
+`console/scripts/mcp-conformance-expected-failures.yaml` (27 checks in the 9
+previously failing task scenarios) was **not edited** by R278. With the R278
+fixture adapter the standard helper run with `--expected-failures` exits 1 and
+reports:
+
+- `baseline entries=27 matched=1 unexpected=1 stale=26`;
+- `NEW tasks-mrtr-input:scenario-timeout` (not in the baseline; the helper's
+  20s timeout now yields the scenario-timeout check instead of the three
+  per-check entries);
+- 26 stale entries: all previously failing checks that now pass or are no
+  longer emitted;
+- the only matched entry is
+  `tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required`,
+  the documented semantic difference.
+
+The baseline no longer describes current results and needs a separate update
+(remove the now-passing entries, keep the documented `tasks-required-task-error`
+check, and represent the `tasks-mrtr-input` failure from the real product
+input-flow gap). The T66 detection logic and the baseline were not silently
+rewritten in R278.
+
+## Follow-ups (no product code change in R278)
+
+1. **Task input resume and partial fulfillment (product bug / gap):** fix the
+   runtime task runner and fallback runner so `tasks/update` resumes a task
+   handler with its `inputResponses`, and make `TaskJobStore.answer` keep
+   unanswered input keys pending. Needs a separate brief; R278 keeps the
+   tested endpoint real and reports the failure.
 2. **`tasks-required-task-error` semantics:** the scenario expects `-32021`
    when a tool requires the Tasks extension and the client did not declare it.
    MCP-AIO's Tasks extension is opt-in per request; tools always answer
-   synchronously without the extension. Recheck after the fixture adapter, and
-   decide only if a "task required" mode is wanted (no decision needed now; it
-   would change tool behavior and needs a brief).
-3. **Skills `directoryRead` (optional):** implement `resources/directory/read`
+   synchronously without the extension. Decide only if a "task required" mode
+   is wanted (no decision needed now; it would change product behavior).
+3. **T66 baseline refresh:** update the expected-failures baseline in its own
+   proof-backed change after the product task gap is fixed or accepted.
+4. **Skills `directoryRead` (optional):** implement `resources/directory/read`
    only if a host needs it; all mandatory SEP-2640 checks already pass.
-4. **Not in 0.2.0:** SEP-3371 extension points, call statements, agent
+5. **Not in 0.2.0:** SEP-3371 extension points, call statements, agent
    discovery and file uploads have open suite PRs (#632, #640, #556, #635);
    sweep again after a suite release that includes them.
-5. **Suite-side skip:** `tasks-status-notifications` needs a harness rewrite
+6. **Suite-side skip:** `tasks-status-notifications` needs a harness rewrite
    to the SEP-2575 subscription stream; it cannot be judged on `/mcp` yet.
 
 ## Gates
 
-- Suite run: reproducible with the pinned version and gitHead above; 53 server
-  scenarios, 158 passed / 57 failed checks; `server-all.log` and JSON artifacts
-  under `/tmp/mcp-conformance-ext-r271`.
+- Pinned suite run: `@modelcontextprotocol/conformance@0.2.0` (gitHead
+  `42652fa94e5797dab97380c765564ecb2d4ccbbe`); `server --suite all --timeout
+  30000` gave 53 scenarios, 229 passed / 3 failed / 8 skipped / 1 info checks;
+  `server --suite draft` gave 0 scenarios; auth metadata draft 2/2; auth dpop
+  draft 0/0 with 3 skips. Artifacts under `/tmp/mcp-conformance-ext-r278/`.
+- Standard helper without `--expected-failures`: exit 0; `2026-07-28` 189
+  passed / 2 failed checks (both are not-scored task scenarios), `2025-11-25`
+  82 passed / 0 failed checks, auth metadata 2/2 on both revisions.
+- Standard helper with `--expected-failures`: exit 1; baseline 27 entries,
+  1 matched, 1 unexpected (`tasks-mrtr-input:scenario-timeout`), 26 stale; the
+  baseline is unchanged and needs a follow-up update (see above).
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 382 tools in 52
-  groups, 88 test suites, 7 profiles).
+  groups, 88 test suites, 7 profiles; npm package remains 0.2.0 = 88/22).
 - `cd console && npm run lint` (`tsc --noEmit`): exit 0.
-- No code or test changed, so `npm test` was not run.
 
-Proof: `console/docs/proof/r271-t62-extensions-sweep.md`.
+Proof: `console/docs/proof/r278-t71-tasks-fixtures.md`.

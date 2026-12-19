@@ -5,7 +5,9 @@
 // The tested server stays the real /mcp runtime; no audit result is faked.
 
 import { readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { tsImport } from 'tsx/esm/api'
 
 const ENABLED = process.env.AGENT_ENV_CONFORMANCE_FIXTURES === '1'
 
@@ -21,6 +23,14 @@ if (ENABLED) {
     createRequestStateCodec,
     MissingRequiredClientCapabilityError,
   } = serverModule
+  const { TASK_POLL_INTERVAL_MS, createTaskResult } = await tsImport(
+    '../agent-env-mcp-server/src/lib/tasks-extension.ts',
+    import.meta.url,
+  )
+  const { TaskJobStore } = await tsImport(
+    '../agent-env-mcp-server/src/store/task-jobs.ts',
+    import.meta.url,
+  )
 
   const sdk = (name) => new URLSearchParams(new URL(serverModule[name] ? 'x' : 'x')).get('x')
 
@@ -682,6 +692,221 @@ if (ENABLED) {
           })
         }
         return inputRequired({ inputRequests })
+      },
+    )
+
+    // ── Tasks extension fixtures (R278 / T71, SEP-2663) ───────────────────
+    // Registered through the running server's registerTool wrapper so the
+    // real runtime guard creates the task with the real TaskJobStore and the
+    // real tasks extension serves tasks/get, tasks/update and tasks/cancel.
+    registerTool(
+      'greet',
+      {
+        description: 'Tasks fixture sync-only greeting tool',
+        inputSchema: z.object({ name: z.string().optional() }),
+      },
+      async (args) => {
+        return text(`Hello, ${args?.name ?? 'World'}!`)
+      },
+    )
+
+    // Task fixture records go through the real product TaskJobStore on the
+    // same <AGENT_ENV_HOME>/tasks directory, so the real tasks extension
+    // (tasks/get, tasks/update, tasks/cancel) serves them unchanged.
+    let fixtureTaskStorePromise = null
+    const fixtureTaskStoreFor = async () => {
+      if (!fixtureTaskStorePromise) {
+        fixtureTaskStorePromise = (async () => {
+          const store = new TaskJobStore(
+            join(process.env.AGENT_ENV_HOME ?? join(tmpdir(), 'mcp-conformance-fixtures-home'), 'tasks'),
+          )
+          await store.init()
+          return store
+        })()
+      }
+      return fixtureTaskStorePromise
+    }
+    const clientHasTasks = (ctx) => {
+      const envelope = ctx?.mcpReq?.envelope ?? {}
+      const capabilities =
+        envelope['io.modelcontextprotocol/clientCapabilities'] ??
+        ctx?.mcpReq?._meta?.['io.modelcontextprotocol/clientCapabilities']
+      if (!capabilities || typeof capabilities !== 'object') return false
+      const extensions = capabilities.extensions
+      if (!extensions || typeof extensions !== 'object') return false
+      const entry = extensions['io.modelcontextprotocol/tasks']
+      return entry !== undefined && entry !== null && typeof entry === 'object'
+    }
+    const runFixtureTask = async (tool, args, runner) => {
+      const store = await fixtureTaskStoreFor()
+      const record = await store.create({
+        tool,
+        args,
+        ttlMs: 10 * 60_000,
+        pollIntervalMs: TASK_POLL_INTERVAL_MS,
+        profile: 'full',
+        tokenId: null,
+      })
+      store.run(record.taskId, async (answers) => runner(answers), TASK_POLL_INTERVAL_MS)
+      return createTaskResult(record)
+    }
+
+    // Registered through the running server's registerTool wrapper so the
+    // product handler registry knows these fixture names (tasks/update can
+    // dispatch them) without adding them to the 382-tool catalogue.
+    const registerRuntimeTool = (name, config, handler) => {
+      // The console caches registrations per profile and replays them on later
+      // requests. Skip a fixture tool that the replay already added.
+      if (mcpServer._registeredTools?.[name]) return undefined
+      return mcpServer.registerTool(name, config, handler)
+    }
+
+    registerRuntimeTool(
+      'slow_compute',
+      {
+        description: 'Tasks fixture task-supporting long computation tool',
+        inputSchema: z.object({
+          seconds: z.number().nonnegative().optional(),
+          label: z.string().optional(),
+        }),
+      },
+      async (args, ctx) => {
+        const seconds = typeof args?.seconds === 'number' ? args.seconds : 0
+        const label = typeof args?.label === 'string' ? args.label : 'slow_compute'
+        const body = async () => {
+          if (seconds > 0) await sleep(seconds * 1000)
+          return text(`Computed ${label} after ${seconds}s.`)
+        }
+        if (!ctx || !clientHasTasks(ctx)) return body()
+        return runFixtureTask('slow_compute', { seconds, label }, body)
+      },
+    )
+
+    registerRuntimeTool(
+      'failing_job',
+      {
+        description: 'Tasks fixture tool that returns a tool execution error',
+        inputSchema: z.object({}),
+      },
+      async (_args, ctx) => {
+        const body = async () => {
+          await sleep(1000)
+          return {
+            isError: true,
+            content: [{ type: 'text', text: 'failing_job failed as requested.' }],
+          }
+        }
+        if (!ctx || !clientHasTasks(ctx)) return body()
+        return runFixtureTask('failing_job', {}, body)
+      },
+    )
+
+    registerRuntimeTool(
+      'protocol_error_job',
+      {
+        description: 'Tasks fixture tool that fails with a protocol-level error',
+        inputSchema: z.object({}),
+      },
+      async (_args, ctx) => {
+        const body = async () => {
+          await sleep(500)
+          throw new Error('protocol_error_job failed with a protocol-level error')
+        }
+        if (!ctx || !clientHasTasks(ctx)) return body()
+        return runFixtureTask('protocol_error_job', {}, body)
+      },
+    )
+
+    const elicitConfirm = (message) =>
+      inputRequired.elicit({
+        message,
+        requestedSchema: {
+          type: 'object',
+          properties: { confirm: { type: 'boolean' } },
+          required: ['confirm'],
+        },
+      })
+
+    registerRuntimeTool(
+      'confirm_delete',
+      {
+        description: 'Tasks fixture tool that parks for a deletion confirmation',
+        inputSchema: z.object({ filename: z.string().optional() }),
+      },
+      async (args, ctx) => {
+        const filename = typeof args?.filename === 'string' ? args.filename : 'file.txt'
+        const body = (answers) => {
+          const confirm = answers && typeof answers === 'object' ? answers.confirm : undefined
+          if (confirm && typeof confirm === 'object' && confirm.action === 'accept') {
+            return text(`Deleted ${filename}.`)
+          }
+          return inputRequired({
+            inputRequests: {
+              confirm: elicitConfirm(`Delete ${filename}?`),
+            },
+          })
+        }
+        if (!ctx) return body(undefined)
+        if (!clientHasTasks(ctx)) return body(ctx.mcpReq?.inputResponses)
+        return runFixtureTask('confirm_delete', { filename }, async (answers) => body(answers))
+      },
+    )
+
+    registerRuntimeTool(
+      'multi_input',
+      {
+        description: 'Tasks fixture tool with two parallel input requests',
+        inputSchema: z.object({}),
+      },
+      async (_args, ctx) => {
+        const body = (answers) => {
+          const answered = (key) => {
+            const value = answers && typeof answers === 'object' ? answers[key] : undefined
+            return value && typeof value === 'object' && value.action === 'accept'
+          }
+          if (answered('first') && answered('second')) {
+            return text('Both inputs received.')
+          }
+          return inputRequired({
+            inputRequests: {
+              first: elicitConfirm('Confirm the first input?'),
+              second: elicitConfirm('Confirm the second input?'),
+            },
+          })
+        }
+        if (!ctx) return body(undefined)
+        if (!clientHasTasks(ctx)) return body(ctx.mcpReq?.inputResponses)
+        return runFixtureTask('multi_input', {}, async (answers) => body(answers))
+      },
+    )
+
+    // MRTR -> Tasks composition: round 1 asks for user_name synchronously;
+    // round 2 escalates to a task in the real product TaskJobStore.
+    registerTool(
+      'test_tool_with_task',
+      {
+        description: 'Tasks fixture MRTR then CreateTaskResult composition tool',
+        inputSchema: z.object({}),
+      },
+      async (_args, ctx) => {
+        const name = acceptedText(ctx.mcpReq.inputResponses, 'user_name', 'name')
+        if (name === undefined) {
+          return inputRequired({
+            inputRequests: {
+              user_name: inputRequired.elicit({
+                message: 'What is your name?',
+                requestedSchema: {
+                  type: 'object',
+                  properties: { name: { type: 'string' } },
+                  required: ['name'],
+                },
+              }),
+            },
+          })
+        }
+        return runFixtureTask('test_tool_with_task', { name }, async () =>
+          text(`Task complete for ${name}`),
+        )
       },
     )
 

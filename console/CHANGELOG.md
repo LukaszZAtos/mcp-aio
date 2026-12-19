@@ -112,6 +112,34 @@ limit or version change. Local multi-user race limit is documented in
 `console/docs/untrusted-content.md`. Proof:
 `console/docs/proof/r276-t70-symlink-containment.md`.
 
+### Tasks fixture adapter and extension re-sweep (R278 / T71)
+
+Extended the audit-only fixture adapter `console/scripts/mcp-conformance-fixtures.mjs`
+with the pinned `@modelcontextprotocol/conformance@0.2.0` Tasks fixture tools
+(`greet`, `slow_compute`, `failing_job`, `protocol_error_job`, `confirm_delete`,
+`multi_input`, `test_tool_with_task`) using the real product `TaskJobStore`
+on `<AGENT_ENV_HOME>/tasks` and the real tasks extension for
+`tasks/get`/`tasks/update`/`tasks/cancel`; no fixture tool was added to the
+382-tool catalogue and no product code, `TASK_TOOLS`, baseline or audit helper
+was changed. Re-swept the 13 extension scenarios plus pending/draft and
+authorization draft scenarios with the pinned suite (`server --suite all
+--timeout 30000`: 53 scenarios, 229/3/8/1 checks): Skills 3/0/0 (39/0/6),
+Tasks 7/2/1 (40/3/1), pending/draft server 3/0/0 (32/0/0), authorization
+draft 1/0/2 (2/0/3); 19-scenario total 14 pass / 2 fail / 3 skip (113/3/10
+checks) versus R271 6/10/3 and 81/28/10. The remaining Tasks failures are
+separated into a real product input-flow bug/gap (`tasks/update` resume does
+not deliver `inputResponses` to the handler and partial input fulfillment is
+not kept) and the documented `tasks-required-task-error` semantic difference
+(our Tasks opt-in never requires Tasks). Updated
+`console/docs/mcp-conformance-extensions.md` with per-scenario results and
+reasons. The standard helper now reports `2026-07-28` 189/2 checks (37
+required pass) and `2025-11-25` 82/0; with the unchanged T66 baseline it exits
+1 (`entries=27 matched=1 unexpected=1 stale=26`, new
+`tasks-mrtr-input:scenario-timeout`), so the baseline needs a separate update.
+Regenerated the security scan report after the adapter and rebase source
+changes (`files=319`, `packages=391`). Proof:
+`console/docs/proof/r278-t71-tasks-fixtures.md`.
+
 ### Conformance audit cross-links (R275)
 
 Linked `console/docs/mcp-conformance.md` and
