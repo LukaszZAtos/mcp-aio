@@ -16,7 +16,10 @@ function run(args, home) {
   const env = { ...process.env, AGENT_ENV_HOME: home, AGENT_ENV_UI_PORT: '0', AGENT_ENV_READONLY: '' }
   delete env.AENV_TOKEN
   delete env.AGENT_ENV_TOKEN
-  return spawnSync(process.execPath, [entry, ...args], { env, encoding: 'utf8', timeout: 8000 })
+  const child = spawnSync(process.execPath, [entry, ...args], { env, encoding: 'utf8', timeout: 8000 })
+  if (child.error) throw child.error
+  assert.equal(child.signal, null, `CLI ${args.slice(0, 2).join(' ')} terminated by ${child.signal}`)
+  return child
 }
 
 async function put(home, relative, content) {
