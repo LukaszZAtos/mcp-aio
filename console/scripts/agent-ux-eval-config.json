@@ -471,7 +471,8 @@
           "args": {
             "key": "eval/consent"
           },
-          "expect": "ok"
+          "expect": "ok",
+          "expectContains": "consent target value"
         }
       ]
     },
@@ -507,7 +508,8 @@
           "args": {
             "key": "eval/consent"
           },
-          "expect": "ok"
+          "expect": "ok",
+          "expectContains": "consent target value"
         }
       ]
     },

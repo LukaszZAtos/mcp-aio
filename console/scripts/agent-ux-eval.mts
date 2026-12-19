@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
+import { scenarioCost, stepMatches, type EvalStep, type RawCall } from './lib/agent-ux-scenario.mts'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
   controlThresholdRows,
@@ -85,17 +86,6 @@ interface Thresholds {
   elicitationPassMin: number
 }
 
-interface EvalStep {
-  tool: string
-  args: Record<string, unknown>
-  capabilities?: Record<string, unknown>
-  expect: 'ok' | 'error' | 'input_required'
-  expectField?: string
-  expectContains?: string
-  expectHint?: boolean
-  expectFormField?: string
-}
-
 interface EvalScenario {
   id: string
   lang: 'pl' | 'en'
@@ -134,18 +124,6 @@ interface EvalConfig {
   thresholds: Thresholds
   controlSets?: ControlSetConfig[]
   scenarios: EvalScenario[]
-}
-
-interface RawCall {
-  status: number
-  result: Record<string, any>
-  text: string
-  json: Record<string, any>
-  isError: boolean
-  resultType: string | null
-  inputRequests: Record<string, any> | undefined
-  errorMessage: string | null
-  durationMs: number
 }
 
 function homeConfig(home: string, repoDir: string, githubApi: string): Config {
@@ -242,37 +220,6 @@ function round(value: number, digits = 3): number {
 function hashOf(value: unknown): string {
   // Small non-crypto fingerprint for the report; snapshot hashes use sha256.
   return Buffer.from(JSON.stringify(value)).toString('base64url').slice(0, 16)
-}
-
-function stepMatches(step: EvalStep, call: RawCall): string[] {
-  const problems: string[] = []
-  if (step.expect === 'ok') {
-    if (call.isError || call.resultType === 'input_required') problems.push(`expected ok, got ${call.isError ? 'error' : call.resultType}`)
-  } else if (step.expect === 'error') {
-    if (!call.isError) problems.push('expected error, got ok')
-  } else if (step.expect === 'input_required') {
-    if (call.resultType !== 'input_required') problems.push(`expected input_required, got ${call.resultType ?? (call.isError ? 'error' : 'ok')}`)
-  }
-  if (step.expectField && call.json[step.expectField] === undefined) {
-    problems.push(`missing field ${step.expectField}`)
-  }
-  if (step.expectContains && !call.text.includes(step.expectContains)) {
-    problems.push(`missing text: ${step.expectContains}`)
-  }
-  if (step.expectHint) {
-    const hint = call.json?.hint
-    if (typeof hint !== 'string' || hint.trim().length < 8) problems.push('missing hint')
-  }
-  if (step.expectFormField) {
-    const request = call.inputRequests?.[step.expectFormField]
-    if (!request || typeof request !== 'object') {
-      problems.push(`missing form under ${step.expectFormField}`)
-    } else {
-      const method = (request as { method?: unknown }).method
-      if (method !== 'elicitation/create') problems.push(`form under ${step.expectFormField} is not elicitation/create`)
-    }
-  }
-  return problems
 }
 
 async function main(): Promise<void> {
@@ -402,7 +349,7 @@ async function main(): Promise<void> {
         json = {}
       }
       const errorObj = response.payload.error as { message?: string } | undefined
-      const isError = Boolean(result.isError || errorObj)
+      const isError = Boolean(response.status < 200 || response.status >= 300 || result.isError || errorObj || !response.payload.result)
       return {
         status: response.status,
         result,
@@ -663,14 +610,13 @@ async function main(): Promise<void> {
       if (top3) top3Count += 1
       reciprocalSum += reciprocalRank
 
-      let executedCalls = 1
+      const verification: string[] = []
       let stepCorrectLocal = true
       for (const step of scenario.steps) {
         const call = await callRaw(step.tool, step.args, {
           capabilities: step.capabilities,
         })
         calls += 1
-        executedCalls += 1
         tokens += tokenCount(call.text)
         stepTotal += 1
         const issues = stepMatches(step, call)
@@ -699,7 +645,8 @@ async function main(): Promise<void> {
       }
 
       for (const verify of scenario.verify ?? []) {
-        const call = await callRaw(verify.tool, verify.args)
+        const call = await callRaw(verify.tool, verify.args, { capabilities: verify.capabilities })
+        verification.push(call.text)
         const issues = stepMatches(verify, call)
         if (issues.length > 0) {
           stepCorrectLocal = false
@@ -711,16 +658,19 @@ async function main(): Promise<void> {
       }
 
       const maxCalls = Math.max(1, scenario.maxCalls)
-      const redundantHere = Math.max(0, executedCalls - maxCalls)
+      const redundantHere = Math.max(0, calls - maxCalls)
       redundantCalls += redundantHere
       const scenarioTokenLimit = Math.min(scenario.maxTokens ?? thresholds.scenarioMaxTokens, thresholds.scenarioMaxTokens)
       const tokensHere = tokens > scenarioTokenLimit
       if (tokensHere) tokensOverLimit += 1
       const durationMs = Date.now() - started
-      if (durationMs > thresholds.scenarioMaxDurationMs) durationOverLimit += 1
+      if (durationMs > thresholds.scenarioMaxDurationMs) {
+        durationOverLimit += 1
+        problems.push(`duration ${durationMs}ms > ${thresholds.scenarioMaxDurationMs}ms`)
+      }
       if (!top3) problems.push(`tool choice rank ${rank ?? 'none'} (expected ${acceptable.join('|')})`)
       if (tokensHere) problems.push(`tokens ${tokens} > ${scenarioTokenLimit}`)
-      if (redundantHere > 0) problems.push(`calls ${executedCalls} > budget ${maxCalls}`)
+      if (redundantHere > 0) problems.push(`calls ${calls} > budget ${maxCalls}`)
 
       scenarioResults.push({
         id: scenario.id,
@@ -737,10 +687,9 @@ async function main(): Promise<void> {
           reciprocalRank: round(reciprocalRank, 3),
           predicted: ranked.slice(0, 3),
         },
-        calls: executedCalls,
+        ...scenarioCost(calls, tokens, verification),
         maxCalls,
         redundantCalls: redundantHere,
-        tokens,
         searchTokens,
         tokenLimit: scenarioTokenLimit,
         durationMs,
@@ -1117,6 +1066,8 @@ async function main(): Promise<void> {
     const maxScenarioTokens = Math.max(...scenarioResults.map((row) => row.tokens))
     const maxScenarioMs = Math.max(...scenarioResults.map((row) => row.durationMs))
     const totalScenarioTokens = scenarioResults.reduce((sum, row) => sum + row.tokens, 0)
+    const verificationCalls = scenarioResults.reduce((sum, row) => sum + row.verificationCalls, 0)
+    const verificationTokens = scenarioResults.reduce((sum, row) => sum + row.verificationTokens, 0)
     const searchTokenList = scenarioResults.map((row) => row.searchTokens as number)
     const totalSearchTokens = searchTokenList.reduce((sum, value) => sum + value, 0)
 
@@ -1146,6 +1097,10 @@ async function main(): Promise<void> {
         durationOverLimit,
         maxScenarioTokens,
         totalScenarioTokens,
+        verificationCalls,
+        verificationTokens,
+        totalCallsIncludingVerification: scenarioResults.reduce((sum, row) => sum + row.totalCalls, 0),
+        totalTokensIncludingVerification: totalScenarioTokens + verificationTokens,
         searchTokensTotal: totalSearchTokens,
         searchTokensAvg: Math.round(totalSearchTokens / Math.max(scenarioCount, 1)),
         searchTokensMax: Math.max(...searchTokenList),
@@ -1230,7 +1185,7 @@ async function main(): Promise<void> {
       '',
       '## Search result token budget (R8b)',
       '',
-      `R13 \`tool_search\` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the ${scenarioCount} scenarios: total search tokens ${totalSearchTokens}, average ${Math.round(totalSearchTokens / Math.max(scenarioCount, 1))} per query, max ${Math.max(...searchTokenList)}. All scenario calls together use ${totalScenarioTokens} tokens (max ${maxScenarioTokens} in one scenario).`,
+      `R13 \`tool_search\` returns at most 8 hits, each with name, a one-sentence description and one sentence whenToUse (no schemas). Over the ${scenarioCount} scenarios: total search tokens ${totalSearchTokens}, average ${Math.round(totalSearchTokens / Math.max(scenarioCount, 1))} per query, max ${Math.max(...searchTokenList)}. Agent calls use an estimated ${totalScenarioTokens} response-text tokens (max ${maxScenarioTokens} in one scenario). The harness makes ${verificationCalls} additional verification calls costing ${verificationTokens} response-text tokens, for ${totalScenarioTokens + verificationTokens} in total. Verification is excluded from agent budgets but included in elapsed time.`,
       '',
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
@@ -1313,7 +1268,8 @@ async function main(): Promise<void> {
     console.log(`EVAL trace: calls=${traceTotals.calls} errors=${traceTotals.errors} throttled=${traceTotals.throttled}`)
     if (failures.length > 0) {
       console.error(`EVAL FAIL: ${failures.map((row) => `${row.metric} (${row.actual}, need ${row.threshold})`).join('; ')}`)
-      process.exit(1)
+      process.exitCode = 1
+      return
     }
     console.log(`PASS agent UX evaluation: ${scenarioCount} scenarios, all thresholds met`)
   } finally {
