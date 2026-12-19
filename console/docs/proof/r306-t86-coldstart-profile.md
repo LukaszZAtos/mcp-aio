@@ -244,7 +244,9 @@ cache) would not change these numbers; it is not implemented here.
 - `check:facts` (`MCP_AIO_DIR=. npm run check:facts`): exit **0**; 0.1.72,
   382 tools in 52 groups, 88 test suites, 7 client profiles.
 - `npm run security:scan` (console): exit **0**; high 0, medium 90, source files
-  324, `surfacePin=match` (after rebasing on the other round 30 commits). The
+  325, `surfacePin=match` (after rebasing on the other round 30 commits; the
+  generated report was refreshed once more for the new `catalog-cache.ts` file
+  from another chat). The
   generated `console/docs/proof-security/dependency-scan.md` is updated and
   committed: it records the new script's reviewed `child-process-use`
   (`scripts/coldstart-profile.mts:43`, argv arrays, shell off) and
