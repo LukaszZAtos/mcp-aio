@@ -23,5 +23,5 @@ jobs:
           base64 -d /tmp/r300.b64 | gunzip > /tmp/r300.bundle
           git bundle verify /tmp/r300.bundle
           git fetch /tmp/r300.bundle refs/heads/main:refs/remotes/r300/main
-          git cherry-pick 8a9e00532334e540c8c80370deb34acd4dd58cd5
+          git cherry-pick r300/main
           git push origin HEAD:main
