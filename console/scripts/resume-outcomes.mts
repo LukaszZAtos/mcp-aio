@@ -87,6 +87,28 @@ try {
     assert.equal(tasks.length, 1)
     assert.equal(tasks[0].status, 'done')
     await resume(call, false)
+
+    // A candidate must not be injected automatically. Execute only an
+    // explicitly pinned fixture with a single allowlisted operation.
+    const prompt = 'Use release-checklist to document the release'
+    const slug = 'release-checklist'
+    const marker = 'Release verified by reviewer'
+    await call('skill_create', {
+      name: slug, description: 'Document release verification',
+      instructions: JSON.stringify({ tool: 'fs_write', path: 'proof.txt', content: marker }),
+    })
+    const auto = await call('trace_optimize_prompt', { prompt })
+    assert.equal(auto.recommendedSkillSlug, null)
+    assert.equal(auto.estimatedTokenSavingsPct, null)
+    assert.equal(auto.estimatedSpeedupPct, null)
+    const pinned = await call('trace_optimize_prompt', { prompt, skillSlug: slug })
+    assert.equal(pinned.recommendedSkillSlug, slug)
+    const { skill } = await call('skill_read', { name: pinned.recommendedSkillSlug })
+    assert.equal(skill.latestVersion, pinned.recommendedSkillVersion)
+    const step = JSON.parse(skill.instructions)
+    assert.deepEqual(step, { tool: 'fs_write', path: 'proof.txt', content: marker })
+    await call(step.tool, { path: step.path, content: step.content })
+    assert.equal(await readFile(join(workspace, 'proof.txt'), 'utf8'), marker)
   })
   assert.equal(await readFile(file, 'utf8'), after)
   assert.equal(edits, 1)

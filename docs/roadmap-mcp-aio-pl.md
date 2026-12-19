@@ -110,3 +110,11 @@ W katalogu `console/` polecenie `npm run eval:resume` uruchamia cztery kolejne p
 `npm run eval:skills` sprawdza 72 syntetyczne zapytania PL/EN dla 12 anglojęzycznych skilli. Na 48 jednoznacznych przykładach trafność pierwszego wyniku wzrosła z 34 do 48, poprawne automatyczne wybory z 23 do 46, błędne spadły z 4 do 0. Dwa zapytania pozostały bez decyzji. Przy niejednoznacznych prośbach liczba zbędnych wyborów spadła z 5 do 1 na 12. Wszystkie 12 próśb spoza katalogu pozostało bez wyboru. Zestaw służył do strojenia i wykrywa regresje. Kolejnym krokiem jest niezależna ocena na nowych przykładach oraz pomiar wykonania wybranego skilla.
 
 Przy małym limicie zapisu historia uczenia zachowuje agregaty kosztem szczegółów. Limit pliku personalizacji obejmuje również klucze, strukturę JSON i końcowy znak nowej linii. Gdy brakuje miejsca, zapis pomija najstarsze profile. Testy ponownie otwierają pliki po zapisie.
+
+## Iteracja 6 — kontrola rekomendacji i wykonanie procedury
+
+Optymalizator MCP stosuje teraz tę samą zasadę co konsola. Automatyczna rekomendacja wymaga zatwierdzenia aktualnej wersji, a użytkownik nadal może jawnie wskazać skill. Bez porównywalnych pomiarów pola procentowych oszczędności mają wartość `null`. W `npm run eval:resume` klient odrzuca automatyczną sugestię kandydata, sprawdza ręczny wybór i zgodność wersji, a następnie wykonuje jedyny dozwolony krok testowej procedury i niezależnie odczytuje plik. Test nie mierzy zdolności modelu do interpretacji dowolnego SKILL.md.
+
+Osobny pomiar `npm run eval:transfer` korzysta z sześciu nowych anglojęzycznych procedur oraz 16 nowych próśb. Na 12 obsługiwanych zapytań pierwsza propozycja była poprawna 6 razy, a automatyczny wybór 4 razy (1/6 PL, 3/6 EN). Pozostałe zapytania, w tym 4 spoza katalogu, nie wywołały wyboru. Nie dostrajano algorytmu na tych danych. Kolejnym krokiem jest porównanie wyszukiwania wielojęzycznego z obecnym algorytmem na większej próbie.
+
+Przy awarii pojedynczych źródeł `env_overview` podaje `partial`, listę `unavailable` i nieznane liczności jako `null`. Pola list pozostają tablicami. W `browser_open` pomocniczy odczyt HTTP i renderowanie działają równolegle. Odczyt HTTP sprawdza adres przed każdym przekierowaniem i ma wspólny limit czasu.

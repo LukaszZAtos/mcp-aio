@@ -890,6 +890,15 @@ export function registerEnvTools(
     },
     async () => {
       try {
+        const unavailable: string[] = []
+        async function section<T>(name: string, read: () => Promise<T>): Promise<T | null> {
+          try {
+            return await read()
+          } catch {
+            unavailable.push(name)
+            return null
+          }
+        }
         const [
           memories,
           skillList,
@@ -901,18 +910,19 @@ export function registerEnvTools(
           topFiles,
           appState,
         ] = await Promise.all([
-          memory.list(),
-          skills.list(),
-          handovers.list(10),
-          traces.summary(),
-          sources.list(),
-          tasks.counts(),
-          secrets.names(),
-          walk(config.workspaceDir, { limit: 40, depth: 2 }).catch(() => []),
-          apps.list().catch(() => ({ engine: { available: false }, apps: [] })),
+          section('memory', () => memory.list()),
+          section('skills', () => skills.list()),
+          section('handovers', () => handovers.list(10)),
+          section('traces', () => traces.summary()),
+          section('sources', () => sources.list()),
+          section('tasks', () => tasks.counts()),
+          section('secrets', () => secrets.names()),
+          section('workspace', () => walk(config.workspaceDir, { limit: 40, depth: 2 })),
+          section('apps', () => apps.list()),
         ])
 
         return okJson({
+          ...(unavailable.length ? { partial: true, unavailable: unavailable.sort() } : {}),
           name: config.name,
           version: config.version,
           agent: config.agentLabel,
@@ -926,30 +936,30 @@ export function registerEnvTools(
             handovers: config.handoversDir,
           },
           counts: {
-            memory: memories.length,
-            skills: skillList.length,
-            handovers: handoverList.length,
-            traces: traceSummary.events,
-            sources: sourceList.length,
+            memory: memories?.length ?? null,
+            skills: skillList?.length ?? null,
+            handovers: handoverList?.length ?? null,
+            traces: traceSummary?.events ?? null,
+            sources: sourceList?.length ?? null,
             tasks: taskCounts,
-            secrets: secretNames.length,
-            apps: appState.apps.length,
-            dockerAvailable: appState.engine.available,
+            secrets: secretNames?.length ?? null,
+            apps: appState?.apps.length ?? null,
+            dockerAvailable: appState?.engine.available ?? null,
           },
           corrupt: corruptionSummary(),
-          memoryKeys: memories.slice(0, 20).map((m) => m.key),
-          skills: skillList.slice(0, 20).map((s) => ({
+          memoryKeys: (memories ?? []).slice(0, 20).map((m) => m.key),
+          skills: (skillList ?? []).slice(0, 20).map((s) => ({
             slug: s.slug,
             name: s.name,
             description: s.description,
           })),
-          recentHandovers: handoverList.slice(0, 5).map((h) => ({
+          recentHandovers: (handoverList ?? []).slice(0, 5).map((h) => ({
             id: h.id,
             sessionId: h.sessionId,
             title: h.title,
             updatedAt: h.updatedAt,
           })),
-          workspaceTopLevel: topFiles.slice(0, 25).map((f) => f.path),
+          workspaceTopLevel: (topFiles ?? []).slice(0, 25).map((f) => f.path),
           toolGroups: TOOL_GROUPS,
         })
       } catch (error) {

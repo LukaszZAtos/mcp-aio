@@ -13,7 +13,6 @@ import {
   extractTitle,
   htmlToMarkdown,
   htmlToText,
-  normalizeUrl,
   renderPage,
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
@@ -28,15 +27,24 @@ interface HttpProbe {
   error: string | null
 }
 
-async function probeHttp(url: string): Promise<HttpProbe> {
+export async function probeHttp(url: string): Promise<HttpProbe> {
   try {
-    const response = await fetch(url, {
-      redirect: 'follow',
-      headers: { 'user-agent': 'agent-env/browser_open' },
-      signal: AbortSignal.timeout(10_000),
-    })
-    await response.body?.cancel()
-    return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: response.url, error: null }
+    const signal = AbortSignal.timeout(10_000)
+    let target = assertSafeBrowserUrl(url)
+    for (let hop = 0; hop <= 5; hop++) {
+      const response = await fetch(target, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'agent-env/browser_open' },
+        signal,
+      })
+      await response.body?.cancel()
+      const location = response.headers.get('location')
+      if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
+        return { status: response.status, contentType: response.headers.get('content-type'), finalUrl: target, error: null }
+      }
+      target = assertSafeBrowserUrl(new URL(location, target).href)
+    }
+    throw new Error('HTTP probe exceeded five redirects')
   } catch (error) {
     return { status: null, contentType: null, finalUrl: null, error: describeError(error) }
   }
@@ -105,7 +113,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     async (args) => {
       let url: string
       try {
-        url = normalizeUrl(args.url)
+        url = assertSafeBrowserUrl(args.url)
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))
@@ -115,12 +123,10 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
       if (!info.available) return fail(info.error ?? 'No browser is available.', info.hint ?? undefined)
 
       try {
-        const probe = await probeHttp(url)
-        const rendered = await renderPage(info, {
-          url,
-          waitMs: args.wait_ms,
-          timeoutMs: config.browserTimeoutMs,
-        })
+        const [probe, rendered] = await Promise.all([
+          probeHttp(url),
+          renderPage(info, { url, waitMs: args.wait_ms, timeoutMs: config.browserTimeoutMs }),
+        ])
         const text = htmlToText(rendered.html)
         const links = extractLinks(rendered.html, probe.finalUrl ?? url, 40)
 
@@ -165,7 +171,7 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
     async (args) => {
       let url: string
       try {
-        url = normalizeUrl(args.url)
+        url = assertSafeBrowserUrl(args.url)
       } catch (error) {
         if (error instanceof BrowserError) return fail(error.message, error.hint ?? undefined)
         return fail(describeError(error))

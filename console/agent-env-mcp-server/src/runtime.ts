@@ -3580,6 +3580,7 @@ export function buildMcpServerInstance(
   registerEvolutionTools(
     server,
     {
+      skillGate: stores.skillGate,
       skills: stores.skills,
       memory: stores.memory,
       traces: stores.traces,

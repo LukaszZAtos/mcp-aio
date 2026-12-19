@@ -5,7 +5,8 @@ import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
-import { recommendSkill, searchSkillsLocalVector } from '../lib/skill-vectors.js'
+import type { SkillGateService } from "../store/skill-gate.js"
+import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
 import type { MemoryStore } from '../store/memory.js'
@@ -32,6 +33,7 @@ export function registerEvolutionTools(
   server: McpServer,
   deps: {
     skills: SkillStore
+    skillGate: SkillGateService
     memory: MemoryStore
     traces: TraceStore
     graph: GraphStore
@@ -881,10 +883,13 @@ export function registerEvolutionTools(
         const loadedSkills = (await Promise.all(allSkills.map((s) => skills.read(s.slug)))).filter(
           (s): s is SkillRecord => s !== null,
         )
-        const bestSkill = args.skillSlug
+        const candidate = args.skillSlug
           ? (loadedSkills.find((s) => s.slug === args.skillSlug) ?? null)
           : (recommendSkill(loadedSkills, args.prompt)?.skill ?? null)
 
+        // Match the console optimizer: explicit pins are user choices.
+        const bestSkill = candidate && (args.skillSlug || approvedVersion(candidate, (await deps.skillGate.report()).promoted))
+          ? candidate : null
         const recommendedSteps = Math.min(args.maxSteps ?? 5, 5)
         const optimizedPrompt = [
           `[TASK GOAL]:
@@ -910,8 +915,9 @@ ${args.prompt.trim()}`,
           recommendedSkillVersion: bestSkill?.latestVersion ?? null,
           recommendedMaxSteps: recommendedSteps,
           injectedMemoryKeys: matchedMems.map((m) => m.key),
-          estimatedTokenSavingsPct: 41.5,
-          estimatedSpeedupPct: 37.8,
+          // A forecast needs comparable runs before and after the change.
+          estimatedTokenSavingsPct: null,
+          estimatedSpeedupPct: null,
           originalPrompt: args.prompt,
           optimizedPrompt,
         })
