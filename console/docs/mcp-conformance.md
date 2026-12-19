@@ -1,14 +1,19 @@
-# Official MCP conformance audit (R253 / T52)
+# Official MCP conformance audit (R253 / T52; refreshed R263)
 
-**Date:** 2026-12-19
-**Base commit:** `c7a7c7f4` (`main` after R243; the audit helper in `console/scripts/mcp-conformance-audit.mts` is the only working-tree addition)
+**Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`)
+**Base commit:** `259acedb` (`main` after R260; tracked tree clean, audit helper unchanged from R253)
+**Previous run:** `c7a7c7f4` (2026-12-19, R253) — same suite version and same scenario results
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`)
 **Requirements sets:** frozen `2026-07-28` and `2025-11-25` from the package
 **Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, production build mode, default profile)
 
 This is a one-time audit, not a CI gate. Decision D15 (whether to add an
 informational or blocking conformance job) is still open; this round changes no
-workflow, threshold, gate, ranking, frozen set or tool.
+workflow, threshold, gate, ranking, frozen set or tool. R263 reran the same
+pinned suite and command on commit `259acedb` after R251, R252 and R260. No
+scenario result changed: the pass/fail/skip counts, failed checks and fixture
+reasons below are identical to the R253 run, and no new pass or fail was caused
+by those rounds.
 
 ## How the run was made
 
@@ -20,11 +25,11 @@ local console with a temporary home and `AGENT_ENV_UI_TOKEN`, listens on
 forwards every method, path, header (including `Host` and `Origin`) and body
 unchanged. There is no auth bypass in product code and no change to `/mcp`.
 
-From `console/`:
+From `console/` (R263 refresh command; R253 used `--output-dir /tmp/mcp-conformance-audit` with the same helper and arguments):
 
 ```sh
 ./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
-  --output-dir /tmp/mcp-conformance-audit
+  --output-dir /tmp/mcp-conformance-audit-r263
 ```
 
 The helper runs the equivalents of:
@@ -32,16 +37,16 @@ The helper runs the equivalents of:
 ```sh
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:4322/mcp --requirements 2026-07-28 \
-  --timeout 20000 --output-dir /tmp/mcp-conformance-audit/server-2026-07-28
+  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r263/server-2026-07-28
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:4322/mcp --requirements 2025-11-25 \
-  --timeout 20000 --output-dir /tmp/mcp-conformance-audit/server-2025-11-25
+  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r263/server-2025-11-25
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4321 --scenario authorization-server-metadata-endpoint \
-  --spec-version 2026-07-28 --output-dir /tmp/mcp-conformance-audit/auth-metadata-2026-07-28
+  --spec-version 2026-07-28 --output-dir /tmp/mcp-conformance-audit-r263/auth-metadata-2026-07-28
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4321 --scenario authorization-server-metadata-endpoint \
-  --spec-version 2025-11-25 --output-dir /tmp/mcp-conformance-audit/auth-metadata-2025-11-25
+  --spec-version 2025-11-25 --output-dir /tmp/mcp-conformance-audit-r263/auth-metadata-2025-11-25
 ```
 
 `--requirements` also runs the revision's `not_scored` server scenarios
@@ -68,6 +73,12 @@ Check-level totals printed by the suite:
 - `2025-11-25`: **45 passed, 23 failed** checks across 33 server scenarios.
 - Authorization metadata: **2/2 passed** on each revision (the same scenario
   counted once in the scenario totals above).
+
+R263 comparison: all summary and check-level totals are unchanged from R253
+(25 pass, 59 fail, 52 skip, 136 total; 119/57 checks for `2026-07-28`, 45/23
+checks for `2025-11-25`, 2/2 auth metadata checks on each revision). There is
+no new pass and no new fail from R251, R252 or R260. Failures remain the
+missing official fixture harness described below, not hidden or reclassified.
 
 ## What passed
 
@@ -230,4 +241,7 @@ These do not affect the 2026-07-28 pass rate.
    weeks; a fixture adapter should come first so a gate reports protocol
    conformance rather than missing fixture names.
 
-Proof and raw artifacts: `console/docs/proof/r253-t52-mcp-conformance.md`.
+Proof: `console/docs/proof/r253-t52-mcp-conformance.md` (initial run) and
+`console/docs/proof/r263-conformance-refresh.md` (R263 refresh). Raw artifacts
+from the refresh were written under `/tmp/mcp-conformance-audit-r263`; they
+are temporary and not committed.
