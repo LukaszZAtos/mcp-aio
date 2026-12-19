@@ -81,15 +81,15 @@ export function Learning() {
             <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/console/docs/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/console/docs/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 console/docs/usage-learning.md
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 console/docs/proof-agent-ux/usage-learning.md
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/usage-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 usage-learning.json
               </a>
               <span aria-hidden>·</span>
@@ -142,11 +142,11 @@ export function Learning() {
               <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
                 <span>{t.ui.source}</span>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   console/docs/proof-agent-ux/next-step.md
                 </a>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/next-step.json`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   next-step.json
                 </a>
                 <span aria-hidden>·</span>
@@ -194,11 +194,11 @@ export function Learning() {
               <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
                 <span>{t.ui.source}</span>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   console/docs/proof-agent-ux/failure-learning.md
                 </a>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/console/docs/proof-agent-ux/failure-learning.json`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   failure-learning.json
                 </a>
                 <span aria-hidden>·</span>

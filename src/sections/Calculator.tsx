@@ -276,15 +276,15 @@ export function Calculator() {
 
             <p data-calc-source className="mt-5 max-w-[84ch] break-words t-mono text-[12px] leading-[1.55] text-faint">
               {g.sourcePrefix}{' '}
-              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.tasks}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.tasks}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {g.sourceTasks}
               </a>{' '}
               ({measuredDate}){' · '}
-              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.discovery}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.discovery}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {g.sourceDiscovery}
               </a>{' '}
               ·{' '}
-              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.eval}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${CALCULATOR_EVIDENCE.files.eval}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {g.sourceEval}
               </a>{' '}
               ({evalDate}) — {sourceNote}

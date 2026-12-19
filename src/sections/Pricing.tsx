@@ -170,7 +170,7 @@ export function Pricing() {
               <h3 className="t-body font-semibold text-fg">{g.calc.heading}</h3>
               <p className="mt-1 max-w-[50ch] t-body-sm text-muted">{g.calc.sub}</p>
 
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 <div>
                   <label htmlFor="pricing-profile" className="block font-mono text-[11px] uppercase tracking-[0.1em] text-faint">
                     {g.calc.profileLabel}

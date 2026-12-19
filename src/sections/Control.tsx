@@ -299,19 +299,19 @@ export function Control() {
             <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {APPROVAL_FACTS.docs.runbook}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.readme}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.readme}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {APPROVAL_FACTS.docs.readme}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.denialSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.denialSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {APPROVAL_FACTS.docs.denialSource}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.oobSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${APPROVAL_FACTS.docs.oobSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {APPROVAL_FACTS.docs.oobSource}
               </a>
             </p>
@@ -387,19 +387,19 @@ export function Control() {
             <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {TRANSPORT_FACTS.docs.runbook}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {TRANSPORT_FACTS.docs.hosts}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.dpopSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.dpopSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {TRANSPORT_FACTS.docs.dpopSource}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.serverSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.serverSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {TRANSPORT_FACTS.docs.serverSource}
               </a>
             </p>
@@ -494,15 +494,15 @@ export function Control() {
             <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.conformance}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.conformance}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {OAUTH_CONFORMANCE_FACTS.docs.conformance}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.proof}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.proof}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {OAUTH_CONFORMANCE_FACTS.docs.proof}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.test}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.test}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {OAUTH_CONFORMANCE_FACTS.docs.test}
               </a>
             </p>

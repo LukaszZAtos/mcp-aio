@@ -2,6 +2,14 @@ import { useLazyCopy } from '../../i18n/useLazyCopy'
 import { RichText } from '../RichText'
 import { DIAGRAM_FONT, DIAGRAM_TITLE_FONT, drawStyle, fadeStyle, useDraw } from './useDraw'
 
+const isCyrillic = (text: string) => [...text].some((ch) => {
+  const code = ch.charCodeAt(0)
+  return code >= 0x400 && code <= 0x4ff
+})
+
+const lineSize = (line: string) =>
+  Math.min(30, Math.floor(530 / (Math.max(1, [...line].length) * (isCyrillic(line) ? 0.66 : 0.62))))
+
 /*
   The most important drawing on the page: one turn of the agent, as a loop.
   Model → MCP tools → environment → result → back to the model. Every box is
@@ -54,7 +62,7 @@ export function AgentLoop({ className }: { className?: string }) {
                 {b.title}
               </text>
               {b.lines.map((line, i) => (
-                <text key={line} x={b.x + 30} y={b.y + 78 + i * 30} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize="30">
+                <text key={line} x={b.x + 30} y={b.y + 78 + i * 30} fill="var(--color-muted)" fontFamily={DIAGRAM_FONT} fontSize={lineSize(line)}>
                   {line}
                 </text>
               ))}

@@ -306,15 +306,15 @@ export function Accuracy() {
               <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
                 <span>{t.ui.source}</span>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/${QUALITY_EVAL.taskSetUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.taskSetUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {QUALITY_EVAL.taskSetUrl}
                 </a>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/${QUALITY_EVAL.hashUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.hashUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   .sha256
                 </a>
                 <span aria-hidden>·</span>
-                <a href={`${REPO}/blob/main/${QUALITY_EVAL.proofUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={`${REPO}/blob/main/${QUALITY_EVAL.proofUrl}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {QUALITY_EVAL.proofUrl}
                 </a>
                 <span aria-hidden>·</span>

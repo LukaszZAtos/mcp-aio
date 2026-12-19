@@ -48,7 +48,7 @@ export function Cost() {
           </ol>
 
           <div className="min-w-0 lg:col-span-5">
-            <ul className="grid grid-cols-3 gap-4 border-t border-line pt-6">
+            <ul className="grid grid-cols-1 gap-5 border-t border-line pt-6 sm:grid-cols-3 sm:gap-4">
               {t.cost.stats.map((s) => (
                 <li key={s.label} className="min-w-0">
                   <p className="t-h2 break-words text-brand-text">

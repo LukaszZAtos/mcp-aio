@@ -210,15 +210,15 @@ export function Improvement() {
               <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
                 <span>{t.ui.source}</span>
                 <span aria-hidden>·</span>
-                <a href={blob(IMPROVEMENT_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(IMPROVEMENT_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {IMPROVEMENT_FACTS.docs.guide}
                 </a>
                 <span aria-hidden>·</span>
-                <a href={blob(IMPROVEMENT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(IMPROVEMENT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {IMPROVEMENT_FACTS.docs.proof}
                 </a>
                 <span aria-hidden>·</span>
-                <a href={blob(IMPROVEMENT_FACTS.docs.demo)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(IMPROVEMENT_FACTS.docs.demo)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {IMPROVEMENT_FACTS.docs.demo}
                 </a>
               </p>
@@ -298,15 +298,15 @@ export function Improvement() {
               <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
                 <span>{t.ui.source}</span>
                 <span aria-hidden>·</span>
-                <a href={blob(ALERT_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(ALERT_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {ALERT_FACTS.docs.runbook}
                 </a>
                 <span aria-hidden>·</span>
-                <a href={blob(ALERT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(ALERT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {ALERT_FACTS.docs.proof}
                 </a>
                 <span aria-hidden>·</span>
-                <a href={blob(ALERT_FACTS.docs.sampleData)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                <a href={blob(ALERT_FACTS.docs.sampleData)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                   {ALERT_FACTS.docs.sampleData}
                 </a>
               </p>
@@ -451,15 +451,15 @@ export function Improvement() {
             <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[11px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={blob(PROMETHEUS_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(PROMETHEUS_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {PROMETHEUS_FACTS.docs.runbook}
               </a>
               <span aria-hidden>·</span>
-              <a href={blob(PROMETHEUS_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(PROMETHEUS_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {PROMETHEUS_FACTS.docs.proof}
               </a>
               <span aria-hidden>·</span>
-              <a href={blob(PROMETHEUS_FACTS.docs.source)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(PROMETHEUS_FACTS.docs.source)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {PROMETHEUS_FACTS.docs.source}
               </a>
             </p>
@@ -610,15 +610,15 @@ export function Improvement() {
             <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[11px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {CONTEXT_OPTIMIZER_FACTS.docs.guide}
               </a>
               <span aria-hidden>·</span>
-              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {CONTEXT_OPTIMIZER_FACTS.docs.proof}
               </a>
               <span aria-hidden>·</span>
-              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.tool)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.tool)} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {CONTEXT_OPTIMIZER_FACTS.docs.tool}
               </a>
             </p>

@@ -58,7 +58,7 @@ export function Start() {
                   {ZERO_CONFIG_BLOCKS.map((block) => (
                     <div key={block.id} className="min-w-0" data-zero-config-block={block.id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="break-all t-mono text-[12px] leading-[1.45] text-faint">{block.file}</p>
+                        <p className="break-words t-mono text-[12px] leading-[1.45] text-faint">{block.file}</p>
                         <CopyButton text={block.code} ariaLabel={z.copyAria(block.file)} />
                       </div>
                       <pre
@@ -78,11 +78,11 @@ export function Start() {
             <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/console/docs/self-setup.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/console/docs/self-setup.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 console/docs/self-setup.md
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/console/docs/hosts/README.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/console/docs/hosts/README.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 console/docs/hosts/README.md
               </a>
             </p>
@@ -159,11 +159,11 @@ export function Start() {
             <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
               <span>{t.ui.source}</span>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.runbook}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {OAUTH_FACTS.docs.runbook}
               </a>
               <span aria-hidden>·</span>
-              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+              <a href={`${REPO}/blob/main/${OAUTH_FACTS.docs.hosts}`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
                 {OAUTH_FACTS.docs.hosts}
               </a>
             </p>
@@ -180,7 +180,7 @@ export function Start() {
                   <h4 className="break-words t-body font-semibold text-fg">{host.label}</h4>
                   <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
                     {[...new Set(host.blocks.map((block) => block.doc))].map((doc) => (
-                      <a key={doc} href={`${REPO}/blob/main/console/docs/hosts/${doc}`} target="_blank" rel="noreferrer" className={`${LINK} break-all t-mono text-[12px]`}>
+                      <a key={doc} href={`${REPO}/blob/main/console/docs/hosts/${doc}`} target="_blank" rel="noreferrer" className={`${LINK} break-words t-mono text-[12px]`}>
                         console/docs/hosts/{doc}
                       </a>
                     ))}
@@ -190,7 +190,7 @@ export function Start() {
                   {host.blocks.map((block) => (
                     <div key={block.id} className="min-w-0" data-start-block={block.id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="break-all t-mono text-[12px] leading-[1.45] text-faint">{block.file}</p>
+                        <p className="break-words t-mono text-[12px] leading-[1.45] text-faint">{block.file}</p>
                         <CopyButton text={block.code} ariaLabel={s.copyAria(host.label, block.file)} />
                       </div>
                       <pre
@@ -210,7 +210,7 @@ export function Start() {
           <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[12px] leading-[1.5] text-faint">
             <span>{t.ui.source}</span>
             <span aria-hidden>·</span>
-            <a href={`${REPO}/blob/main/console/docs/hosts/README.md`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+            <a href={`${REPO}/blob/main/console/docs/hosts/README.md`} target="_blank" rel="noreferrer" className={`${LINK} break-words`}>
               console/docs/hosts/README.md
             </a>
             <span aria-hidden>·</span>

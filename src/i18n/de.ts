@@ -344,6 +344,8 @@ export const de: Copy = {
       { id: 'optimization_journal', name: 'Optimierungsjournal' },
       { id: 'mcp_apps', name: 'MCP Apps' },
       { id: 'artifacts', name: 'Artefakte' },
+      { id: 'discovery', name: 'Entdeckung' },
+      { id: 'feedback', name: 'Feedback' },
     ],
   },
   diagrams: {

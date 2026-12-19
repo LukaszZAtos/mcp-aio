@@ -348,6 +348,8 @@ export const fr: Copy = {
       { id: 'optimization_journal', name: 'Journal d’optimisation' },
       { id: 'mcp_apps', name: 'MCP Apps' },
       { id: 'artifacts', name: 'Artefacts' },
+      { id: 'discovery', name: 'Découverte' },
+      { id: 'feedback', name: 'Retours' },
     ],
   },
   diagrams: {

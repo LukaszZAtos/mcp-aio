@@ -5,6 +5,20 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: full-page look pass after round 30 (R316)
+
+Fixed the flaws from the full-page pass in EN and PL at 375, 768 and 1440 px:
+added the missing `discovery` and `feedback` group names to the catalogue in
+all six languages (52 of 52 groups, 385 group entries), stacked the savings
+stats on phones, made the pricing estimate fields full width on desktop so
+the profile select no longer clips, fitted diagram text to its card in all six
+languages (ConsentTrace and AgentLoop), stopped source paths from breaking
+mid-word, added a tablet rhythm step at 768–1023 px and balanced the CTA
+paragraph wrap. Palette, Retro terminal look, six languages, lazy chunks and
+generated facts are unchanged. No new dependency, section, server code, test,
+threshold or workflow change; no version bump. Proof:
+`console/docs/proof/r316-site-polish-pass.md`.
+
 ### Identity preflight: allowlist known D29 gaps and block again (R318 / T91)
 
 `console/scripts/sweep-identity-preflight.mts` now passes (exit 0, dated WARN

@@ -343,6 +343,8 @@ export const en = {
       { id: 'optimization_journal', name: 'Optimization journal' },
       { id: 'mcp_apps', name: 'MCP Apps' },
       { id: 'artifacts', name: 'Artifacts' },
+      { id: 'discovery', name: 'Discovery' },
+      { id: 'feedback', name: 'Feedback' },
     ],
   },
   diagrams: {

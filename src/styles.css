@@ -185,6 +185,15 @@
   }
 }
 
+/* A tablet still stacks most sections, so it gets a middle step. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --rhythm-short: 64px;
+    --rhythm-mid: 96px;
+    --rhythm-tall: 128px;
+  }
+}
+
 /* Type: display 96/72/56, H2 56/44/32, H3 28, body 18/17, mono 15. */
 .t-display,
 .t-h2,

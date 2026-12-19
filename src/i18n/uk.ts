@@ -354,6 +354,8 @@ export const uk: Copy = {
       { id: 'optimization_journal', name: 'Журнал оптимізації' },
       { id: 'mcp_apps', name: 'MCP Apps' },
       { id: 'artifacts', name: 'Артефакти' },
+      { id: 'discovery', name: 'Виявлення' },
+      { id: 'feedback', name: 'Відгуки' },
     ],
   },
   diagrams: {
