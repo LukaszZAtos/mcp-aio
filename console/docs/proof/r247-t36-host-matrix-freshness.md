@@ -60,4 +60,9 @@ From `console/`:
 
 ## CI after push
 
-Filled after pushing to `main` and reading check runs.
+Commit `9836290e` on `main` (rebased onto `a506d57c`; the CHANGELOG
+conflict kept both R239, R244 and the R247 entry). About 90 seconds after the
+push the commit had 6 check runs: 4 success, 2 in progress
+(`Container image`, `Scores against the budget`); no failures were reported at
+that read. `check-facts` and `verify:docs` were rerun after the rebase and
+exited 0. A later commit that only updates this proof starts a new CI run.
