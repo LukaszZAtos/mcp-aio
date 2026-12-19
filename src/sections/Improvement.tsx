@@ -1,5 +1,6 @@
 import { AlertForecastChart } from '../components/charts/AlertForecastChart'
 import { ImprovementDeltaChart } from '../components/charts/ImprovementDeltaChart'
+import { MetricFamiliesChart } from '../components/charts/MetricFamiliesChart'
 import { Container } from '../components/Container'
 import { SectionHeading } from '../components/SectionHeading'
 import { REPO } from '../content'
@@ -13,6 +14,7 @@ import {
   type ImprovementKpi,
   type ImprovementKpiId,
 } from '../improvement-data'
+import { PROMETHEUS_FACTS } from '../observability-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 const CODE = 'inline-block max-w-full break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft'
@@ -22,13 +24,16 @@ function blob(path: string) {
 }
 
 /*
-  R238: Continuous Improvement (R226) and operator cost alerts with forecast
-  (R223). Every number comes from src/improvement-data.ts, which is checked
+  R238/R241: Continuous Improvement (R226), operator cost alerts with forecast
+  (R223) and Prometheus /metrics with OpenTelemetry (R230/R223). Every fact
+  comes from src/improvement-data.ts and src/observability-data.ts, checked
   against the repository docs, source and sample payloads by
-  console/tests/site-improvement-data.test.ts. The R226 chart is explicitly
+  console/tests/site-improvement-data.test.ts and
+  console/tests/site-observability-data.test.ts. The R226 chart is explicitly
   labelled as demo output from example inputs, not a live measurement; the
   R223 chart uses the sample token budgets from src/mcp-apps-data.ts and says
-  that no live production alert telemetry is committed.
+  that no live production alert telemetry is committed; the R241 chart shows
+  metric-family counts derived from the R230 source, not live scrape values.
 */
 export function Improvement() {
   const { lang, t } = useI18n()
@@ -76,6 +81,13 @@ export function Improvement() {
         `${row.label} (${row.period}): ${a.alerts.usedLabel} ${pct(row.usedPct)}, ${a.alerts.projectedLabel} ${pct(row.projectedPct)}, ${row.willExceed ? a.alerts.overLabel : a.alerts.okLabel}`,
     )
     .join('; ')
+
+  const metricTypeRows = (['counter', 'histogram', 'gauge'] as const).map((type) => ({
+    type,
+    label: a.observability.typeNames[type],
+    count: PROMETHEUS_FACTS.metrics.filter((metric) => metric.type === type).length,
+  }))
+  const metricDesc = metricTypeRows.map((row) => `${row.label}: ${num(row.count)}`).join('; ')
 
   return (
     <section id="improvement" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="improvement-title">
@@ -269,6 +281,158 @@ export function Improvement() {
                 </a>
               </p>
             </div>
+          </article>
+
+          <article
+            data-observability
+            className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6 lg:col-span-12"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{a.observability.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{a.observability.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{a.observability.body}</p>
+
+            <div className="mt-6 grid gap-x-8 gap-y-7 border-t border-line pt-5 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.observability.chartTitle}</h4>
+                  <MetricFamiliesChart
+                    className="mt-4"
+                    data={metricTypeRows}
+                    title={a.observability.chartTitle}
+                    desc={metricDesc}
+                  />
+                  <p className="mt-4 break-words t-body-sm leading-[1.45] text-muted">{a.observability.chartNote}</p>
+                </div>
+              </div>
+
+              <div className="min-w-0 lg:col-span-7">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{a.observability.metricsTitle}</h4>
+                <ul className="mt-3 grid gap-2.5">
+                  {PROMETHEUS_FACTS.metrics.map((metric) => (
+                    <li
+                      key={metric.name}
+                      data-metric-family={metric.id}
+                      className="min-w-0 rounded-card border border-line bg-page p-3.5"
+                    >
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <code className={`${CODE} text-[12px]`}>{metric.name}</code>
+                        <span className="shrink-0 t-mono text-[10px] uppercase tracking-[0.08em] text-brand-text">
+                          {a.observability.typeNames[metric.type]}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 break-words t-body-sm leading-[1.4] text-muted">
+                        {a.observability.metricMeanings[metric.id]}
+                      </p>
+                      <div className="mt-2 grid min-w-0 gap-1.5 sm:grid-cols-2">
+                        <p className="min-w-0 break-words t-mono text-[10px] leading-[1.45] text-faint">
+                          <span className="text-soft">{a.observability.labelsLabel}:</span> {metric.labels.join(' · ')}
+                        </p>
+                        <p className="min-w-0 break-words t-mono text-[10px] leading-[1.45] text-faint">
+                          <span className="text-soft">{a.observability.otelLabel}:</span> {metric.otel}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-x-8 gap-y-7 border-t border-line pt-5 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-5">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.observability.accessTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.observability.accessNote}</p>
+                <dl className="mt-3 grid gap-2 border-t border-line pt-3">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <dt className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">
+                      {a.observability.endpointLabel}
+                    </dt>
+                    <dd className="min-w-0 max-w-full">
+                      <code className={CODE}>{PROMETHEUS_FACTS.endpoint}</code>
+                    </dd>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <dt className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">
+                      {a.observability.formatLabel}
+                    </dt>
+                    <dd className="min-w-0 max-w-full text-soft">
+                      <span className="break-words t-body-sm">{PROMETHEUS_FACTS.format}</span>
+                      <code className={`${CODE} mt-1`}>{PROMETHEUS_FACTS.contentType}</code>
+                    </dd>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <dt className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">
+                      {a.observability.cacheLabel}
+                    </dt>
+                    <dd className="min-w-0 max-w-full">
+                      <code className={CODE}>{PROMETHEUS_FACTS.cacheControl}</code>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="mt-5 min-w-0">
+                  <h4 className="min-w-0 break-words t-mono text-[12px] uppercase tracking-[0.08em] text-faint">
+                    {a.observability.scrapeTitle}
+                  </h4>
+                  <pre
+                    tabIndex={0}
+                    role="region"
+                    aria-label={a.observability.scrapeTitle}
+                    className="mt-2 max-w-full overflow-x-auto rounded-card border border-line bg-page p-3.5 t-mono text-[11px] leading-[1.5] text-soft"
+                  >
+                    <code>{PROMETHEUS_FACTS.scrapeExample}</code>
+                  </pre>
+                  <p className="mt-2 break-words t-body-sm leading-[1.45] text-muted">{a.observability.scrapeNote}</p>
+                </div>
+              </div>
+
+              <div className="min-w-0 lg:col-span-7">
+                <div className="min-w-0">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.observability.labelsTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.observability.labelsNote}</p>
+                  <ul className="mt-2 flex min-w-0 flex-wrap gap-1.5">
+                    {PROMETHEUS_FACTS.labels.map((label) => (
+                      <li key={label} className="min-w-0 max-w-full">
+                        <code className={CODE}>{label}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-4 border-t border-line pt-3">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.observability.histogramTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.observability.histogramNote}</p>
+                  <p className="mt-2 break-words t-mono text-[11px] leading-[1.5] text-soft">
+                    {[...PROMETHEUS_FACTS.histogram.suffixes, PROMETHEUS_FACTS.histogram.extraBucket].join(' · ')}
+                  </p>
+                </div>
+
+                <div className="mt-4 border-t border-line pt-3">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.observability.otelTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.observability.otelNote}</p>
+                  <p className="mt-2 break-words t-mono text-[11px] leading-[1.5] text-soft">
+                    {[...PROMETHEUS_FACTS.otel.span, ...PROMETHEUS_FACTS.otel.metrics].join(' · ')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[11px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={blob(PROMETHEUS_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {PROMETHEUS_FACTS.docs.runbook}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={blob(PROMETHEUS_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {PROMETHEUS_FACTS.docs.proof}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={blob(PROMETHEUS_FACTS.docs.source)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {PROMETHEUS_FACTS.docs.source}
+              </a>
+            </p>
           </article>
         </div>
       </Container>

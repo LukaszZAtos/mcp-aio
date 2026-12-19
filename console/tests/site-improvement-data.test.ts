@@ -174,6 +174,8 @@ async function main(): Promise<void> {
     'ALERT_FACTS.eventTypes',
     'ALERT_FACTS.resource',
     'ALERT_FACTS.endpoint',
+    'data-observability',
+    'PROMETHEUS_FACTS.metrics',
     't.ui.source',
   ]) {
     assert.ok(section.includes(marker), `section includes ${marker}`)
@@ -185,7 +187,6 @@ async function main(): Promise<void> {
     assert.ok(source.includes('useDraw'), `${chart} respects prefers-reduced-motion through useDraw`)
     assert.ok(source.includes('var(--color-'), `${chart} uses page palette tokens`)
   }
-  assert.ok(!section.includes('Prometheus'), 'section does not describe unfinished Prometheus /metrics as ready')
 
   // Six-language copy: same shape, no missing keys, no Polish-only text outside PL, honest labels.
   const loadCopy = async (code: string) => {
@@ -206,8 +207,8 @@ async function main(): Promise<void> {
     assert.ok(copy.cycle.demoBadge.startsWith(demoWord), `${code} copy marks the CI chart as demo`)
     assert.ok(copy.alerts.sampleBadge && copy.alerts.sampleNote, `${code} copy labels the forecast sample data`)
     const serialized = JSON.stringify(copy)
-    assert.equal(serialized.includes('Prometheus'), false, `${code} copy does not claim Prometheus /metrics`)
     assert.ok(serialized.includes('R226') && serialized.includes('R223'), `${code} copy names R226 and R223`)
+    assert.ok(serialized.includes('R230') && serialized.includes('Prometheus'), `${code} copy includes the R230 observability block`)
     assert.ok(serialized.includes('optimization_journal'), `${code} copy names optimization_journal`)
     assert.ok(serialized.includes('agentenv://alerts'), `${code} copy names agentenv://alerts`)
     assert.ok(serialized.includes('/api/operator-alerts'), `${code} copy names /api/operator-alerts`)
