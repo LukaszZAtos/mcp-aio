@@ -185,7 +185,13 @@ export class PromptHistoryStore {
     return entry
   }
 
-  async list(options?: { limit?: number }): Promise<{ entries: PromptHistoryEntry[]; skippedLines: number }> {
+  async list(options?: {
+    limit?: number
+    /** R261: filter every stored entry before the newest-first limit is applied. */
+    match?: (entry: PromptHistoryEntry) => boolean
+    /** R261: return every stored entry (newest first) without the 500-entry response cap. */
+    scanAll?: boolean
+  }): Promise<{ entries: PromptHistoryEntry[]; skippedLines: number }> {
     if (!this.enabled) return { entries: [], skippedLines: 0 }
     let raw = ''
     try {
@@ -210,8 +216,11 @@ export class PromptHistoryStore {
         skippedLines += 1
       }
     }
+    const matched = options?.match ? entries.filter(options.match) : entries
+    matched.reverse()
+    if (options?.scanAll) return { entries: matched, skippedLines }
     const limit = Math.max(1, Math.min(options?.limit ?? 100, 500))
-    return { entries: entries.reverse().slice(0, limit), skippedLines }
+    return { entries: matched.slice(0, limit), skippedLines }
   }
 
   /** Record a prompt carried by a tool call. Never throws into the call path. */

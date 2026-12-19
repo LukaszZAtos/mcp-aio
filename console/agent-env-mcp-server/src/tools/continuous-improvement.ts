@@ -61,7 +61,7 @@ export async function collectContextExperimentMetrics(
   let taskSuccessBefore: number | null = null
   if (deps.promptHistory) {
     try {
-      const listed = await deps.promptHistory.list({ limit: 500 })
+      const listed = await deps.promptHistory.list({ scanAll: true })
       let score = 0
       let known = 0
       for (const entry of listed.entries) {
@@ -196,14 +196,19 @@ export async function collectCycleInput(deps: ContinuousImprovementDeps, now = n
   const ledgerSuccess = contextRecords.filter((record) => record.outcome === 'success').length
   const ledgerPartial = contextRecords.filter((record) => record.outcome === 'partial').length
   const ledgerUnknown = contextRecords.filter((record) => record.outcome === 'unknown').length
-  const contextRecordsCount = Math.max(contextRecords.length, contextMetrics?.feedbackRecords ?? 0)
+  const snapshotFeedback = contextMetrics?.feedbackRecords ?? 0
+  const contextRecordsCount = Math.max(contextRecords.length, snapshotFeedback)
   const hasLedgerContext = contextRecords.length > 0
+  // R261: when the R225 store holds more feedback than the ledger (for example direct
+  // store feedback beside ledger rows), count all feedback from the snapshot so the
+  // success/partial/failed/unknown breakdown always sums to `records`.
+  const useSnapshotCounts = contextMetrics !== null && snapshotFeedback > contextRecords.length
   const contextOutcomes: NonNullable<CycleInput['contextOutcomes']> = {
     records: contextRecordsCount,
-    failed: hasLedgerContext ? ledgerFailed : (contextMetrics?.feedbackFailed ?? 0),
-    success: hasLedgerContext ? ledgerSuccess : (contextMetrics?.feedbackSuccess ?? 0),
-    partial: hasLedgerContext ? ledgerPartial : (contextMetrics?.feedbackPartial ?? 0),
-    unknown: hasLedgerContext ? ledgerUnknown : (contextMetrics?.feedbackUnknown ?? 0),
+    failed: useSnapshotCounts ? contextMetrics!.feedbackFailed : hasLedgerContext ? ledgerFailed : (contextMetrics?.feedbackFailed ?? 0),
+    success: useSnapshotCounts ? contextMetrics!.feedbackSuccess : hasLedgerContext ? ledgerSuccess : (contextMetrics?.feedbackSuccess ?? 0),
+    partial: useSnapshotCounts ? contextMetrics!.feedbackPartial : hasLedgerContext ? ledgerPartial : (contextMetrics?.feedbackPartial ?? 0),
+    unknown: useSnapshotCounts ? contextMetrics!.feedbackUnknown : hasLedgerContext ? ledgerUnknown : (contextMetrics?.feedbackUnknown ?? 0),
     ...(contextMetrics && contextMetrics.packs > 0
       ? {
           packs: contextMetrics.packs,

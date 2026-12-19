@@ -17,7 +17,7 @@ import type { GroundedReflectionStore } from '../store/grounded-reflections.js'
 import type { HandoverStore } from '../store/handovers.js'
 import type { MemoryStore } from '../store/memory.js'
 import type { OutcomeStore } from '../store/outcomes.js'
-import type { PromptHistoryStore } from '../store/prompt-history.js'
+import type { PromptHistoryEntry, PromptHistoryStore } from '../store/prompt-history.js'
 import type { RagStore } from '../store/rag.js'
 import type { ReflectionStore } from '../store/reflections.js'
 import type { SecretStore } from '../store/secrets.js'
@@ -88,15 +88,19 @@ export function registerContextOptimizerTool(
           const limit = args.limit ?? 20
           const queryLower = (args.query ?? '').trim().toLowerCase()
           const terms = queryLower ? tokenizeContext(queryLower) : []
-          // A query must search all stored history, not only the newest `limit` entries.
-          const listed = await deps.promptHistory.list({ limit: queryLower ? 500 : limit })
+          // R261: a query must search the whole stored file, not only the newest `limit` or the newest 500 entries.
+          const listed = await deps.promptHistory.list({
+            limit,
+            ...(queryLower
+              ? {
+                  match: (entry: PromptHistoryEntry) => {
+                    const text = `${entry.snippet} ${entry.toolsUsed.join(' ')} ${entry.profile}`.toLowerCase()
+                    return text.includes(queryLower) || terms.some((term) => text.includes(term))
+                  },
+                }
+              : {}),
+          })
           const entries = listed.entries
-            .filter((entry) => {
-              if (!queryLower) return true
-              const text = `${entry.snippet} ${entry.toolsUsed.join(' ')} ${entry.profile}`.toLowerCase()
-              return text.includes(queryLower) || terms.some((term) => text.includes(term))
-            })
-            .slice(0, limit)
           return okJson({
             ok: true,
             action: 'history',

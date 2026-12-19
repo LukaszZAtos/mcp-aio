@@ -143,8 +143,8 @@ optimizer records a separate ledger line and does not change those tools.
 - `ContextOptimizerStore.experimentSnapshot()` aggregates real packs and
   feedback for R226: mean source tokens per pack -> mean package tokens per
   pack, clamped mean ranker relevance of packed items -> observed used/included
-  share, feedback outcome score (success 1, partial 0.5, failed 0, unknown
-  excluded) -> prompt-history work outcome baseline, and cost through
+  share, prompt-history work outcome baseline -> feedback outcome score
+  (success 1, partial 0.5, failed 0, unknown excluded), and cost through
   `tokenBudgetCallCostUsd` on the same token means.
 - A `continuous_improvement_experiment` with `category: "context"` fills
   omitted `options.before`, `options.after` and missing secondary metric values

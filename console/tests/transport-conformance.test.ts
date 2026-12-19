@@ -20,13 +20,14 @@
  *   9. Legacy stream resumption delivers missing events exactly once
  *   10. Legacy memory bounds, buffer expiry and hundreds of sessions
  *   11. Auth parity matrix on every HTTP path (R251 / T50)
+ *   12. Readiness watchlist reflects the completed T52 audit (R261 / R254)
  *
  * Run from console/:
  *   npx tsx tests/transport-conformance.test.ts
  */
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { createServer as createLocalServer, request as httpRequest } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -1710,6 +1711,25 @@ async function main(): Promise<void> {
 
       assert.equal(passed, rows.length + 3, `matrix row count mismatch: passed ${passed}, expected ${rows.length + 3}`)
       console.log(`R251 auth parity matrix: ${passed} rows passed (${rows.length} matrix rows + 3 positive protocol rows)`)
+    })
+
+    // ---------------------------------------------------------------
+    // 12. Readiness watchlist reflects the completed T52 audit (R261 / R254)
+    // ---------------------------------------------------------------
+    await section('12. Readiness watchlist reflects the completed T52 audit (R261 / R254)', async () => {
+      const watchlist = await readFile(join(consoleRoot, 'docs', 'spec-2027-03-30.md'), 'utf8')
+      const auditDoc = await readFile(join(consoleRoot, 'docs', 'mcp-conformance.md'), 'utf8')
+      const auditProof = await readFile(join(consoleRoot, 'docs', 'proof', 'r253-t52-mcp-conformance.md'), 'utf8')
+      assert.match(auditDoc, /@modelcontextprotocol\/conformance@0\.2\.0/, 'the R253 audit document exists')
+      assert.match(auditProof, /2026-12-19/, 'the R253 audit proof is dated')
+      assert.ok(watchlist.includes('[MCP conformance audit](mcp-conformance.md)'), 'the watchlist links the dated T52 audit')
+      assert.ok(watchlist.includes('[R253 proof](proof/r253-t52-mcp-conformance.md)'), 'the watchlist links the R253 proof')
+      assert.equal(
+        /still-missing dated official conformance run|Run a dated official MCP conformance audit/.test(watchlist),
+        false,
+        'the watchlist must not claim the T52 audit is still missing',
+      )
+      assert.ok(watchlist.includes('D15'), 'the watchlist still records the open CI gate decision D15')
     })
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

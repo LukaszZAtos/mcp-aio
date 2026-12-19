@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +27,7 @@ import { ContextOptimizerStore } from '../agent-env-mcp-server/src/store/context
 import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { PromptHistoryStore } from '../agent-env-mcp-server/src/store/prompt-history.js'
 import {
+  collectContextExperimentMetrics,
   registerContinuousImprovementTools,
   type ContinuousImprovementDeps,
 } from '../agent-env-mcp-server/src/tools/continuous-improvement.js'
@@ -320,6 +321,47 @@ async function main(): Promise<void> {
     assert.equal(failedDeviation.evidence.failed, 1)
     assert.equal(failedDeviation.evidence.success, 1)
     assert.ok(failedDeviation.severity > 0.35, 'a failed feedback raises severity above the success-only baseline')
+
+    // 9. R261: direct store feedback next to a ledger row counts in the cycle summary.
+    const direct = await optimizer.applyFeedback({ packId: packed.packId, usedItemIds: [itemIds[0]], outcome: 'success' })
+    assert.equal(direct.ok, true, 'direct store feedback must apply')
+    const cycle3 = parse(await tools.get('continuous_improvement_cycle')!.handler({ limit: 3 }))
+    assert.equal(cycle3.dataSources.contextOutcomes, 3)
+    const directDeviation = cycle3.deviations.find((d: any) => d.id === 'dev_context_outcomes')
+    assert.ok(directDeviation, 'cycle reports the context deviation with direct store feedback')
+    assert.equal(directDeviation.evidence.success, 2, 'direct store feedback adds to the success count')
+    assert.equal(directDeviation.evidence.failed, 1)
+    assert.equal(
+      directDeviation.evidence.success + directDeviation.evidence.failed,
+      directDeviation.evidence.records,
+      'cycle context counts sum to the recorded feedback total',
+    )
+
+    // 10. R261: the task_success baseline uses the whole prompt history, not only the newest 500 entries.
+    const bulkLines = Array.from({ length: 600 }, (_, index) =>
+      JSON.stringify({
+        version: 1,
+        id: `ph_bulk_${index}`,
+        ts: '2026-12-02T00:00:00.000Z',
+        contentHash: 'b'.repeat(64),
+        snippet: `bulk prompt number ${index}`,
+        profile: 'coding',
+        tool: 'memory_search',
+        toolsUsed: ['memory_search'],
+        inputTokens: 5,
+        outputTokens: 2,
+        durationMs: 1,
+        outcome: 'failed',
+        source: 'tool_call',
+      }),
+    )
+    await appendFile(promptHistory.filePath, `${bulkLines.join('\n')}\n`)
+    const baselineMetrics = await collectContextExperimentMetrics({ contextOptimizer: optimizer, promptHistory })
+    assert.equal(
+      baselineMetrics?.taskSuccessBefore,
+      Math.round((1 / 603) * 10000) / 10000,
+      'prompt-history baseline counts the oldest stored entries too',
+    )
 
     console.log('context-ci-hook.test.ts: ok (pack -> feedback -> cycle, real experiment deltas, KPI report, failure handling)')
   } finally {

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -432,6 +432,33 @@ async function main(): Promise<void> {
     assert.equal(historyBody.ok, true)
     assert.equal(historyBody.count, 1, 'history query finds the oldest matching entry beyond the newest limit')
     assert.ok(historyBody.entries[0].snippet.includes('needle'))
+
+    // R261 regression: a query also finds a match older than the newest 500 entries.
+    const bulkLines = Array.from({ length: 600 }, (_, index) =>
+      JSON.stringify({
+        version: 1,
+        id: `ph_bulk_${index}`,
+        ts: '2026-12-02T00:00:00.000Z',
+        contentHash: 'b'.repeat(64),
+        snippet: `bulk unrelated prompt number ${index}`,
+        profile: 'coding',
+        tool: 'memory_search',
+        toolsUsed: ['memory_search'],
+        inputTokens: 5,
+        outputTokens: 2,
+        durationMs: 1,
+        outcome: 'success',
+        source: 'tool_call',
+      }),
+    )
+    await appendFile(searchHistory.filePath, `${bulkLines.join('\n')}\n`)
+    const deepReply = await historyHandler({ action: 'history', query: 'needle', limit: 5 })
+    const deepBody = JSON.parse(
+      deepReply.content.map((part: { type: string; text?: string }) => part.text ?? '').join('\n'),
+    )
+    assert.equal(deepBody.ok, true)
+    assert.equal(deepBody.count, 1, 'history query searches past the newest 500 entries')
+    assert.ok(deepBody.entries[0].snippet.includes('needle'))
 
     process.stdout.write(
       `PASS R225 context optimizer: budget=ok dedupe=ok citations=ok redaction=ok feedback=ok empty=ok frozenTasks=${frozenTasks.length} beforeTokens=${beforeTokens} afterTokens=${afterTokens} hitsBefore=${hitsBefore} hitsAfter=${hitsAfter}\n`,
