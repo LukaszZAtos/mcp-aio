@@ -1,15 +1,21 @@
 import {
+  approvalsTasksHtml as renderApprovalsTasksHtml,
   budgetHtml as renderBudgetHtml,
   diffHtml as renderDiffHtml,
+  memoryExplorerHtml as renderMemoryExplorerHtml,
   oobApprovalsHtml as renderOobApprovalsHtml,
   serverStatusHtml,
+  testInspectorHtml as renderTestInspectorHtml,
   tokenBudgetHtml as renderTokenBudgetHtml,
 } from '../console/agent-env-mcp-server/src/mcp-apps/views'
 import {
   SAMPLE_APPROVALS,
+  SAMPLE_APPROVALS_TASKS,
   SAMPLE_BUDGET,
   SAMPLE_DIFF,
+  SAMPLE_MEMORY_EXPLORER,
   SAMPLE_STATUS,
+  SAMPLE_TEST_INSPECTOR,
   SAMPLE_TOKEN_BUDGET,
 } from './mcp-apps-data'
 
@@ -22,7 +28,15 @@ import {
 export const MCP_APPS_REF = '61a7b23'
 
 export type McpApp = {
-  id: 'status' | 'diff' | 'budget' | 'tokenBudget' | 'oobApprovals'
+  id:
+    | 'status'
+    | 'diff'
+    | 'budget'
+    | 'tokenBudget'
+    | 'oobApprovals'
+    | 'approvalsTasks'
+    | 'memoryExplorer'
+    | 'testInspector'
   tool: string
   uri: string
   html: string
@@ -76,5 +90,32 @@ export const MCP_APPS: McpApp[] = [
     data: SAMPLE_APPROVALS,
     height: 440,
     heightWide: 400,
+  },
+  {
+    id: 'approvalsTasks',
+    tool: 'task_list',
+    uri: 'ui://mcp-aio/approvals-tasks',
+    html: renderApprovalsTasksHtml(),
+    data: SAMPLE_APPROVALS_TASKS,
+    height: 560,
+    heightWide: 520,
+  },
+  {
+    id: 'memoryExplorer',
+    tool: 'knowledge_context',
+    uri: 'ui://mcp-aio/memory-explorer',
+    html: renderMemoryExplorerHtml(),
+    data: SAMPLE_MEMORY_EXPLORER,
+    height: 820,
+    heightWide: 760,
+  },
+  {
+    id: 'testInspector',
+    tool: 'test_failures',
+    uri: 'ui://mcp-aio/test-inspector',
+    html: renderTestInspectorHtml(),
+    data: SAMPLE_TEST_INSPECTOR,
+    height: 780,
+    heightWide: 720,
   },
 ]

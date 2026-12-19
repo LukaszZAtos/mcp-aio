@@ -811,10 +811,10 @@ export const lazyFr: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Le serveur qui dessine dans votre client',
-    sub: 'Trois outils en lecture seule renvoient le même résultat en texte sur chaque hôte et, dans un client qui demande MCP Apps, des vues HTML autonomes : état du serveur avec approbations OOB en attente, diff, enveloppes de budget, coût et budget par jeton avec prévision, et vue des approbations.',
-    heading: 'Trois outils en lecture seule, cinq vues',
-    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Un hôte qui ne déclare pas l’extension reçoit les trois mêmes outils en lecture seule et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
-    listNote: 'Les cinq ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP et des règles de mouvement réduit.',
+    sub: 'Trois outils MCP Apps en lecture seule et huit vues : état du serveur avec approbations OOB en attente, diff, budgets, coût par jeton, approbations, tableau des approbations et des tâches, explorateur de mémoire et de connaissances, et inspecteur de tests et de bac à sable.',
+    heading: 'Outils en lecture seule, huit vues',
+    intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` et les outils existants en lecture seule listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Le tableau, l’explorateur et l’inspecteur sont attachés à des outils existants en lecture seule et ne montrent que des champs sûrs : sans arguments, secrets, valeurs brutes, sorties ni messages d’échec. Un hôte qui ne déclare pas l’extension reçoit les mêmes outils et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
+    listNote: 'Les huit ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP et des règles de mouvement réduit.',
     sampleData: 'Données d’exemple',
     swipe: 'glissez latéralement pour la vue complète',
     items: {
@@ -837,6 +837,18 @@ export const lazyFr: LazyCopy = {
       oobApprovals: {
         title: 'Vue d’exemple des approbations OOB MCP-AIO',
         caption: 'Approbations OOB en attente avec boutons Approuver et Rejeter\u00A0; champs sûrs uniquement\u00A0: identifiant, outil, action, statut, jeton et échéances, sans arguments ni secrets. Données d’exemple\u00A0: la réponse sûre de /api/consents/oob.',
+      },
+      approvalsTasks: {
+        title: 'Vue d’exemple du tableau des approbations et des tâches MCP-AIO',
+        caption: 'Tâches partagées (identifiant, titre, statut, comptes) et approbations OOB en attente avec champs sûrs ; sans arguments, secrets ni notes de tâches. Données d’exemple : tâches du tableau et une approbation OOB en attente sûre.',
+      },
+      memoryExplorer: {
+        title: 'Vue d’exemple de l’explorateur de mémoire et de connaissances MCP-AIO',
+        caption: 'Clés et étiquettes de mémoire, compétences, réflexions, entrées du coffre de connaissances, collections RAG et arêtes du graphe ; sans valeurs de mémoire, extraits ni contenu brut. Données d’exemple : métadonnées sûres des outils de mémoire et de connaissances.',
+      },
+      testInspector: {
+        title: 'Vue d’exemple de l’inspecteur de tests et de bac à sable MCP-AIO',
+        caption: 'Lecture seule : résultat de la dernière exécution de tests (identifiant, comptes, noms et emplacements des échecs) et cellules et exécutions de bac à sable (statut, code de sortie, durée) ; sans messages, fins de sortie, arguments, stdout ni stderr. Données d’exemple : une exécution de test et une exécution de bac à sable sûres.',
       },
     },
     sourceSample: 'données d’exemple · HTML exact de la vue depuis',
@@ -1031,7 +1043,7 @@ export const lazyFr: LazyCopy = {
     "gateway": "tool_dispatch et code_mode_exec\\u00A0; le profil passerelle ajoute tool_search comme troisième méta-outil.",
     "goals": "Objectifs avec créer, mettre à jour, vérifier et clore, pour que le travail ait une définition de terminé.",
     "optimization_journal": "Le journal d’optimisation et ses outils d’analyse\\u00A0: idées, élagage, consolidation et trace de chaque changement.",
-    "mcp_apps": "Trois outils en lecture seule avec des vues HTML autonomes\\u00A0: état du serveur, diff et budget pour les hôtes MCP Apps.",
+    "mcp_apps": "Trois outils MCP Apps en lecture seule et des outils existants en lecture seule avec huit vues HTML autonomes\\u00A0: état, diff, budget, budget par jeton, approbations, approbations et tâches, explorateur de mémoire, inspecteur de tests et de bac à sable.",
     "artifacts": "Lister, lire, rechercher et supprimer les artefacts produits par l’agent.",
   },
   catalogSearchPanel: {

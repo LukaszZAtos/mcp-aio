@@ -817,10 +817,10 @@ export const lazyPl: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Serwer, który rysuje w Twoim kliencie',
-    sub: 'Trzy narzędzia tylko do odczytu zwracają ten sam wynik jako tekst na każdym hoście oraz samodzielne widoki HTML w kliencie, który prosi o MCP Apps: status serwera z oczekującymi zgodami OOB, różnicę, koperty budżetu, koszt i budżet per token z prognozą oraz widok zgod.',
-    heading: 'Trzy narzędzia tylko do odczytu, pięć widoków',
-    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia tylko do odczytu i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
-    listNote: 'Wszystkie pięć nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP i regułami ograniczonego ruchu.',
+    sub: 'Trzy narzędzia MCP Apps tylko do odczytu i osiem widoków: status serwera z oczekującymi zgodami OOB, różnica, budżety, koszt per token, zgody, tablica zgod i zadań, eksplorator pamięci i wiedzy oraz inspektor testów i piaskownicy.',
+    heading: 'Narzędzia tylko do odczytu, osiem widoków',
+    intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` i istniejące narzędzia tylko do odczytu wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Tablica, eksplorator i inspektor są podpięte pod istniejące narzędzia tylko do odczytu i pokazują wyłącznie bezpieczne pola: bez argumentów, sekretów, surowych wartości, wyjścia i komunikatów błędów. Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
+    listNote: 'Wszystkie osiem nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP i regułami ograniczonego ruchu.',
     sampleData: 'Dane przykładowe',
     swipe: 'przesuń w bok, by zobaczyć pełny widok',
     items: {
@@ -843,6 +843,18 @@ export const lazyPl: LazyCopy = {
       oobApprovals: {
         title: 'Przykładowy widok zgod OOB MCP-AIO',
         caption: 'Oczekujące zgody OOB z przyciskami Zatwierdź i Odrzuć; tylko bezpieczne pola: identyfikator, narzędzie, akcja, status, token i terminy, bez argumentów i sekretów. Dane przykładowe: bezpieczna odpowiedź /api/consents/oob.',
+      },
+      approvalsTasks: {
+        title: 'Przykładowy widok tablicy zgod i zadań MCP-AIO',
+        caption: 'Wspólne zadania (identyfikator, tytuł, stan, liczniki) i oczekujące zgody OOB z bezpiecznymi polami; bez argumentów, sekretów i notatek zadań. Dane przykładowe: zadania z tablicy i bezpieczna oczekująca zgoda OOB.',
+      },
+      memoryExplorer: {
+        title: 'Przykładowy widok eksploratora pamięci i wiedzy MCP-AIO',
+        caption: 'Klucze i tagi pamięci, skille, refleksje, wpisy skarbca wiedzy, kolekcje RAG i krawędzie grafu; bez wartości pamięci, fragmentów i surowej treści. Dane przykładowe: bezpieczne metadane z narzędzi pamięci i wiedzy.',
+      },
+      testInspector: {
+        title: 'Przykładowy widok inspektora testów i piaskownicy MCP-AIO',
+        caption: 'Tylko do odczytu: wynik ostatniego przebiegu testów (identyfikator, liczniki, nazwy i miejsca błędów) oraz komórki i wykonania piaskownicy (stan, kod wyjścia, czas); bez komunikatów, końcówek wyjścia, argumentów, stdout i stderr. Dane przykładowe: bezpieczny przebieg testów i wykonanie piaskownicy.',
       },
     },
     sourceSample: 'dane przykładowe · dokładny HTML widoku z',
@@ -1037,7 +1049,7 @@ export const lazyPl: LazyCopy = {
     "gateway": "tool_describe, tool_dispatch i code_mode_exec; profil gateway dodaje tool_search jako czwarte meta-narzędzie.",
     "goals": "Cele z tworzeniem, aktualizacją, weryfikacją i zamykaniem, żeby praca miała definicję ukończenia.",
     "optimization_journal": "Dziennik optymalizacji i jego narzędzia analizy: spostrzeżenia, przycinanie, konsolidacja i zapis każdej zmiany.",
-    "mcp_apps": "Trzy narzędzia tylko do odczytu z samodzielnymi widokami HTML: status serwera, różnice i budżet dla hostów MCP Apps.",
+    "mcp_apps": "Trzy narzędzia MCP Apps tylko do odczytu oraz istniejące narzędzia tylko do odczytu z ośmioma samodzielnymi widokami HTML: status, różnice, budżet, budżet per token, zgody, zgody i zadania, eksplorator pamięci, inspektor testów i piaskownicy.",
     "artifacts": "Wymieniaj, czytaj, przeszukuj i usuwaj artefakty wytworzone przez agenta.",
   },
   catalogSearchPanel: {

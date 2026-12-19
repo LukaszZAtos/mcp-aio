@@ -814,10 +814,10 @@ export const lazyEs: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'El servidor que dibuja en su cliente',
-    sub: 'Tres herramientas de solo lectura devuelven el mismo resultado como texto en cada host y, en un cliente que pide MCP Apps, vistas HTML autocontenidas: estado del servidor con aprobaciones OOB pendientes, diferencia, sobres de presupuesto, coste y presupuesto por token con pronóstico y la vista de aprobaciones.',
-    heading: 'Tres herramientas de solo lectura, cinco vistas',
-    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` enumeran recursos `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Las vistas de coste por token y aprobaciones OOB muestran datos solo a administración (periodos day/week/month, límites de tokens y USD, warningPct y pronóstico lineal; decisiones OOB sin argumentos ni secretos). Un host que no declara la extensión recibe las mismas tres herramientas de solo lectura y datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
-    listNote: 'Las cinco no cargan recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP y reglas de movimiento reducido.',
+    sub: 'Tres herramientas MCP Apps de solo lectura y ocho vistas: estado del servidor con aprobaciones OOB pendientes, diferencia, presupuestos, coste por token, aprobaciones, tablero de aprobaciones y tareas, explorador de memoria y conocimiento, e inspector de pruebas y sandbox.',
+    heading: 'Herramientas de solo lectura, ocho vistas',
+    intro: 'Un host de MCP Apps debe declarar la extensión `text/html;profile=mcp-app` bajo `io.modelcontextprotocol/ui` en sus capacidades; entonces las herramientas `mcp_apps_*` y las herramientas existentes de solo lectura enumeran recursos `ui://mcp-aio/...` que el cliente dibuja en un marco aislado. Las vistas de coste por token y aprobaciones OOB muestran datos solo a administración (periodos day/week/month, límites de tokens y USD, warningPct y pronóstico lineal; decisiones OOB sin argumentos ni secretos). El tablero, el explorador y el inspector se vinculan a herramientas existentes de solo lectura y muestran solo campos seguros: sin argumentos, secretos, valores en bruto, salidas ni mensajes de fallo. Un host que no declara la extensión recibe las mismas herramientas y datos estructurados como texto sin formato, que es la alternativa. Fije `AGENT_ENV_MCP_APPS=off` en el servidor para quitar todas las vistas a todos los hosts; las herramientas siguen registradas y funcionando.',
+    listNote: 'Las ocho no cargan recursos externos: solo CSS y JS en línea, con una etiqueta meta CSP y reglas de movimiento reducido.',
     sampleData: 'Datos de ejemplo',
     swipe: 'deslice de lado para ver la vista completa',
     items: {
@@ -840,6 +840,18 @@ export const lazyEs: LazyCopy = {
       oobApprovals: {
         title: 'Vista de ejemplo de aprobaciones OOB de MCP-AIO',
         caption: 'Aprobaciones OOB pendientes con botones Aprobar y Rechazar; solo campos seguros: identificador, herramienta, acción, estado, token y plazos, sin argumentos ni secretos. Datos de ejemplo: la respuesta segura de /api/consents/oob.',
+      },
+      approvalsTasks: {
+        title: 'Vista de ejemplo del tablero de aprobaciones y tareas de MCP-AIO',
+        caption: 'Tareas compartidas (identificador, título, estado, recuentos) y aprobaciones OOB pendientes con campos seguros; sin argumentos, secretos ni notas de tareas. Datos de ejemplo: tareas del tablero y una aprobación OOB pendiente segura.',
+      },
+      memoryExplorer: {
+        title: 'Vista de ejemplo del explorador de memoria y conocimiento de MCP-AIO',
+        caption: 'Claves y etiquetas de memoria, habilidades, reflexiones, entradas de la bóveda de conocimiento, colecciones RAG y aristas del grafo; sin valores de memoria, extractos ni contenido en bruto. Datos de ejemplo: metadatos seguros de las herramientas de memoria y conocimiento.',
+      },
+      testInspector: {
+        title: 'Vista de ejemplo del inspector de pruebas y sandbox de MCP-AIO',
+        caption: 'Solo lectura: resultado de la última ejecución de pruebas (identificador, recuentos, nombres y ubicaciones de fallos) y celdas y ejecuciones de sandbox (estado, código de salida, duración); sin mensajes, finales de salida, argumentos, stdout ni stderr. Datos de ejemplo: una ejecución de prueba y una ejecución de sandbox seguras.',
       },
     },
     sourceSample: 'datos de ejemplo · HTML exacto de la vista desde',
@@ -1034,7 +1046,7 @@ export const lazyEs: LazyCopy = {
     "gateway": "tool_dispatch y code_mode_exec; el perfil de gateway añade tool_search como tercera metaherramienta.",
     "goals": "Objetivos con crear, actualizar, verificar y cerrar, para que el trabajo tenga una definición de hecho.",
     "optimization_journal": "El diario de optimización y sus herramientas de análisis: ideas, poda, consolidación y el registro de cada cambio.",
-    "mcp_apps": "Tres herramientas de solo lectura con vistas HTML autocontenidas: estado del servidor, diferencias y presupuesto para hosts de MCP Apps.",
+    "mcp_apps": "Tres herramientas MCP Apps de solo lectura y herramientas existentes de solo lectura con ocho vistas HTML autocontenidas: estado, diferencias, presupuesto, presupuesto por token, aprobaciones, aprobaciones y tareas, explorador de memoria, inspector de pruebas y sandbox.",
     "artifacts": "Liste, lea, busque y elimine artefactos que el agente produjo.",
   },
   catalogSearchPanel: {

@@ -422,3 +422,61 @@ export const SAMPLE_APPROVALS = {
   "generatedAt": "2026-12-18T09:45:00.000Z",
   "approvals": SAMPLE_STATUS.approvals
 }
+
+export const SAMPLE_APPROVALS_TASKS = {
+  "ok": true,
+  "generatedAt": "2026-12-18T09:45:00.000Z",
+  "counts": { "total": 3, "todo": 1, "doing": 1, "done": 1, "dropped": 0, "open": 2 },
+  "tasks": [
+    { "id": "task-1", "title": "Audit the roadmap item", "status": "done" },
+    { "id": "task-2", "title": "Add the third wave of views", "status": "doing" },
+    { "id": "task-3", "title": "Review safe fields", "status": "todo" }
+  ],
+  "approvals": SAMPLE_STATUS.approvals
+}
+
+export const SAMPLE_MEMORY_EXPLORER = {
+  "ok": true,
+  "generatedAt": "2026-12-18T09:45:00.000Z",
+  "memories": [
+    { "key": "architecture/overview", "tags": ["architecture"], "score": 10, "updatedAt": "2026-12-15T23:01:05.000Z" },
+    { "key": "decisions/mcp-apps", "tags": ["mcp-apps", "security"], "score": 6, "updatedAt": "2026-12-17T12:00:00.000Z" }
+  ],
+  "skills": [
+    { "name": "Release checklist", "slug": "release-checklist", "latestVersion": "1.2.0", "description": "Repeatable pre-release checks for MCP-AIO." }
+  ],
+  "reflections": [
+    { "id": "ref-1", "title": "Verify read-only views before release", "severity": "medium", "verificationStatus": "verified", "evidenceCount": 2 }
+  ],
+  "entries": [
+    { "slug": "mcp-apps-keep-safe-fields", "title": "MCP Apps render safe fields only", "category": "verified_protocol", "tags": ["mcp-apps"], "latestVersion": 1, "updatedAt": "2026-12-17T12:00:00.000Z" }
+  ],
+  "collections": [
+    { "name": "docs", "documentsCount": 12, "chunksCount": 48 }
+  ],
+  "graphEdges": [
+    { "fromKind": "memory", "fromId": "architecture/overview", "toKind": "skill", "toId": "release-checklist", "relation": "supports", "weight": 1 }
+  ]
+}
+
+export const SAMPLE_TEST_INSPECTOR = {
+  "ok": true,
+  "generatedAt": "2026-12-18T09:45:00.000Z",
+  "runId": "sample-run-42",
+  "at": "2026-12-18T09:40:00.000Z",
+  "ok": false,
+  "failureCount": 1,
+  "runner": "node:test",
+  "exitCode": 1,
+  "durationMs": 2400,
+  "summary": { "total": 42, "passed": 41, "failed": 1, "skipped": 0 },
+  "failures": [
+    { "test": "safe view fields", "suite": "mcp-apps", "file": "console/tests/mcp-apps.test.ts", "line": 42, "status": "failed" }
+  ],
+  "sandboxes": [
+    { "id": "sbx-1", "name": "strict-node", "profile": "strict", "mode": "run", "createdAt": "2026-12-15T23:01:05.000Z" }
+  ],
+  "executions": [
+    { "id": "exec-1", "sandboxId": "sbx-1", "status": "ok", "exitCode": 0, "durationMs": 120, "createdAt": "2026-12-18T09:41:00.000Z" }
+  ]
+}

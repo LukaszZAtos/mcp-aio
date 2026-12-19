@@ -11,7 +11,9 @@ const CODE = 't-mono text-fg'
 
 /*
   Layout: gallery. Three read-only tools ship self-contained HTML views for
-  MCP Apps hosts; R220 adds focused token cost/budget and OOB approval views.
+  MCP Apps hosts; R220 adds focused token cost/budget and OOB approval views,
+  R232 adds approvals/tasks, memory explorer and test/sandbox inspector views
+  attached to existing read-only tools.
   The exact documents from console/agent-env-mcp-server are rendered in
   sandboxed frames and fed sample payloads over postMessage. Below lg each
   frame keeps a 680 px viewport and scrolls sideways inside its card.

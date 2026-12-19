@@ -834,10 +834,10 @@ export const lazyEn = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'The server that draws in your client',
-    sub: 'Three read-only tools return the same result as text on every host, and five self-contained HTML views when the client declares MCP Apps: server status with pending OOB approvals, diff, budgets, per-token cost and approvals.',
-    heading: 'Three read-only tools, five views',
-    intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
-    listNote: 'All five load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.',
+    sub: 'Three read-only MCP Apps tools and eight views: server status with pending OOB approvals, diff, budgets, per-token cost, approvals, an approvals and tasks board, a memory and knowledge explorer, and a test and sandbox inspector.',
+    heading: 'Read-only tools, eight views',
+    intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools and existing read-only tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). The board, explorer and inspector attach to existing read-only tools and show safe fields only: no arguments, secrets, raw values, outputs or failure messages. Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
+    listNote: 'All eight load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.',
     sampleData: 'Sample data',
     swipe: 'swipe sideways for the full view',
     items: {
@@ -860,6 +860,18 @@ export const lazyEn = {
       oobApprovals: {
         title: 'MCP-AIO OOB approvals sample view',
         caption: 'Pending OOB approvals with Approve and Reject; safe fields only (id, tool, action, status, token, deadlines), no arguments or secrets. Sample data: the safe /api/consents/oob response.',
+      },
+      approvalsTasks: {
+        title: 'MCP-AIO approvals and tasks board sample view',
+        caption: 'Shared tasks (id, title, status, counts) and pending OOB approvals with safe fields only; no arguments, secrets or task notes. Sample data: board tasks and a safe pending OOB approval.',
+      },
+      memoryExplorer: {
+        title: 'MCP-AIO memory and knowledge explorer sample view',
+        caption: 'Memory keys and tags, skills, reflections, knowledge vault entries, RAG collections and graph edges; no memory values, excerpts or raw content. Sample data: safe metadata from the memory and knowledge tools.',
+      },
+      testInspector: {
+        title: 'MCP-AIO test and sandbox inspector sample view',
+        caption: 'Read-only last test run (run id, counts, failure names and locations) and sandbox cells and executions (status, exit code, duration); no messages, output tails, arguments, stdout or stderr. Sample data: a safe test run and sandbox execution.',
       },
     },
     sourceSample: 'sample data · exact view HTML from',
@@ -1054,7 +1066,7 @@ export const lazyEn = {
     "gateway": "tool_dispatch and code_mode_exec; the gateway profile adds tool_search as its third meta-tool.",
     "goals": "Goals with create, update, verify and close, so work has a definition of done.",
     "optimization_journal": "The optimisation journal and its analysis tools: insights, pruning, consolidation and the record of every change.",
-    "mcp_apps": "Three read-only tools with self-contained HTML views: server status, diff and budget for MCP Apps hosts.",
+    "mcp_apps": "Three read-only MCP Apps tools plus existing read-only tools, with eight self-contained HTML views: status, diff, budget, token budget, approvals, approvals and tasks, memory explorer, test and sandbox inspector.",
     "artifacts": "List, read, grep and delete artifacts the agent produced.",
   },
   catalogSearchPanel: {

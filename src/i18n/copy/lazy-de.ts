@@ -809,10 +809,10 @@ export const lazyDe: LazyCopy = {
   mcpApps: {
     eyebrow: 'MCP Apps',
     title: 'Der Server, der in Ihrem Client zeichnet',
-    sub: 'Drei schreibgeschützte Werkzeuge liefern auf jedem Host dasselbe Ergebnis als Text und in einem Client mit MCP-Apps-Unterstützung eigenständige HTML-Ansichten: Serverstatus mit ausstehenden OOB-Genehmigungen, Diff, Budget-Hüllen, Tokenkosten und -Budget mit Prognose sowie die Genehmigungsansicht.',
-    heading: 'Drei schreibgeschützte Werkzeuge, fünf Ansichten',
-    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` Ressourcen `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Die Ansichten für Tokenkosten und OOB-Genehmigungen zeigen ihre Daten nur Administratoren (Zeiträume day/week/month, Token- und USD-Limits, warningPct, lineare Prognose; OOB-Entscheidungen ohne Argumente und Geheimnisse). Ein Host, der die Erweiterung nicht deklariert, erhält dieselben drei schreibgeschützten Werkzeuge und strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
-    listNote: 'Alle fünf laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag und Regeln für reduzierte Bewegung.',
+    sub: 'Drei schreibgeschützte MCP-Apps-Werkzeuge und acht Ansichten: Serverstatus mit ausstehenden OOB-Genehmigungen, Diff, Budgets, Tokenkosten, Genehmigungen, Genehmigungen und Aufgaben, Speicher- und Wissensexplorer sowie Test- und Sandbox-Inspektor.',
+    heading: 'Schreibgeschützte Werkzeuge, acht Ansichten',
+    intro: 'Ein MCP-Apps-Host muss die Erweiterung `text/html;profile=mcp-app` unter `io.modelcontextprotocol/ui` in seinen Fähigkeiten deklarieren; dann listen die Werkzeuge `mcp_apps_*` und bestehende schreibgeschützte Werkzeuge Ressourcen `ui://mcp-aio/...`, die der Client in einem sandboxed Frame rendert. Die Ansichten für Tokenkosten und OOB-Genehmigungen zeigen ihre Daten nur Administratoren (Zeiträume day/week/month, Token- und USD-Limits, warningPct, lineare Prognose; OOB-Entscheidungen ohne Argumente und Geheimnisse). Board, Explorer und Inspektor hängen an bestehenden schreibgeschützten Werkzeugen und zeigen nur sichere Felder: keine Argumente, Geheimnisse, Rohwerte, Ausgaben oder Fehlermeldungen. Ein Host, der die Erweiterung nicht deklariert, erhält dieselben Werkzeuge und strukturierten Daten als reinen Text, das ist der Rückfall. Setzen Sie `AGENT_ENV_MCP_APPS=off` auf dem Server, um jede Ansicht für alle Hosts zu entfernen; die Werkzeuge bleiben registriert und funktionieren weiter.',
+    listNote: 'Alle acht laden keine externen Ressourcen: nur Inline-CSS und -JS, mit einem CSP-Meta-Tag und Regeln für reduzierte Bewegung.',
     sampleData: 'Beispieldaten',
     swipe: 'seitlich wischen für die ganze Ansicht',
     items: {
@@ -835,6 +835,18 @@ export const lazyDe: LazyCopy = {
       oobApprovals: {
         title: 'Beispielansicht der OOB-Genehmigungen von MCP-AIO',
         caption: 'Ausstehende OOB-Genehmigungen mit Schaltflächen zum Genehmigen und Ablehnen; nur sichere Felder: Kennung, Werkzeug, Aktion, Status, Token und Fristen, ohne Argumente und Geheimnisse. Beispieldaten: die sichere Antwort von /api/consents/oob.',
+      },
+      approvalsTasks: {
+        title: 'Beispielansicht des Genehmigungs- und Aufgabenboards von MCP-AIO',
+        caption: 'Gemeinsame Aufgaben (Kennung, Titel, Status, Zähler) und ausstehende OOB-Genehmigungen mit sicheren Feldern; ohne Argumente, Geheimnisse und Aufgabennotizen. Beispieldaten: Aufgaben aus dem Board und eine sichere ausstehende OOB-Genehmigung.',
+      },
+      memoryExplorer: {
+        title: 'Beispielansicht des Speicher- und Wissensexplorers von MCP-AIO',
+        caption: 'Speicherschlüssel und -tags, Skills, Reflexionen, Knowledge-Vault-Einträge, RAG-Sammlungen und Graphkanten; ohne Speicherwerte, Auszüge und Rohinhalte. Beispieldaten: sichere Metadaten aus den Speicher- und Wissenswerkzeugen.',
+      },
+      testInspector: {
+        title: 'Beispielansicht des Test- und Sandbox-Inspektors von MCP-AIO',
+        caption: 'Schreibgeschützt: Ergebnis des letzten Testlaufs (Kennung, Zähler, Fehlernamen und -orte) sowie Sandbox-Zellen und -Ausführungen (Status, Exit-Code, Dauer); ohne Meldungen, Ausgabeenden, Argumente, stdout und stderr. Beispieldaten: ein sicherer Testlauf und eine Sandbox-Ausführung.',
       },
     },
     sourceSample: 'Beispieldaten · exaktes Ansicht-HTML aus',
@@ -1029,7 +1041,7 @@ export const lazyDe: LazyCopy = {
     "gateway": "tool_dispatch und code_mode_exec; das Gateway-Profil ergänzt tool_search als drittes Meta-Werkzeug.",
     "goals": "Ziele mit Erstellen, Aktualisieren, Verifizieren und Schließen, damit Arbeit eine Definition von erledigt hat.",
     "optimization_journal": "Das Optimierungsjournal und seine Analysewerkzeuge: Erkenntnisse, Bereinigung, Konsolidierung und der Nachweis jeder Änderung.",
-    "mcp_apps": "Drei schreibgeschützte Werkzeuge mit eigenständigen HTML-Ansichten: Serverstatus, Diff und Budget für MCP-Apps-Hosts.",
+    "mcp_apps": "Drei schreibgeschützte MCP-Apps-Werkzeuge und bestehende schreibgeschützte Werkzeuge mit acht eigenständigen HTML-Ansichten: Status, Diff, Budget, Token-Budget, Genehmigungen, Genehmigungen und Aufgaben, Speicherexplorer, Test- und Sandbox-Inspektor.",
     "artifacts": "Vom Agenten erzeugte Artefakte auflisten, lesen, durchsuchen und löschen.",
   },
   catalogSearchPanel: {
