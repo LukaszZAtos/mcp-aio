@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### MCP conformance extension and draft scenario sweep (R271 / T62)
+
+Added the standalone dated page `console/docs/mcp-conformance-extensions.md`:
+the pinned `@modelcontextprotocol/conformance@0.2.0` (gitHead
+`42652fa94e5797dab97380c765564ecb2d4ccbbe`) sweep of extension, pending and
+draft scenarios against `/mcp`, with per-scenario pass/fail/skip checks and
+reasons. Skills extension: 3/3 scenarios pass (enumeration 32/32, manifest
+6/6, directory optional checks skipped). Tasks extension: 0 pass, 9 fail, 1
+skip (all failures start at missing reference fixture tools). Pending header
+validation passes (14/14, 10/10); `json-schema-2020-12` fails on the missing
+fixture tool; auth metadata draft passes 2/2 and `dpop` skips 3 checks (DPoP
+off by default). SEP-3371, call statements, agent discovery and file uploads
+have no scenario in 0.2.0; WIF has a client-leg scenario only. No product bug
+found, no fixture tools added, no CI gate, no code or test change; R264 files
+untouched. Proof: `console/docs/proof/r271-t62-extensions-sweep.md`.
+
 ### Cache-aware context cost addendum (R270 / T65)
 
 Added `console/docs/context-cost-model.md`, linked from
