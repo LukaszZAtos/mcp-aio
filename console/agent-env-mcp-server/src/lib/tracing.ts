@@ -6,6 +6,7 @@ import type { TraceStore } from '../store/traces.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
 import { emitOtelSpan, type OtelConfig } from './otel.js'
 import { shortTokenLabel } from './operator-alerts.js'
+import { recordPrometheusToolCall } from './prometheus-metrics.js'
 import { roundUsd, tokenBudgetCallCostUsd } from './token-period-budget.js'
 import { measurementFields, measureTokens } from './token-count.js'
 import { attachNextLikelyHint, canAttachNextLikely } from './next-step.js'
@@ -252,6 +253,15 @@ export function wrapToolHandlerWithTracing(
               tokenEstimateReason: 'call refused by session token budget before execution; no payload was measured',
             },
           })
+          // R230 (R31 T21): count every finished call, refused or not, for /metrics.
+          recordPrometheusToolCall({
+            tool: name,
+            profile,
+            status: refusalEvent.status,
+            durationMs,
+            tokens: 0,
+            costUsd: 0,
+          })
           if (otel?.enabled) {
             void emitOtelSpan(
               {
@@ -399,6 +409,11 @@ export function wrapToolHandlerWithTracing(
           tokenId: currentTokenId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
         })
+        // R230 (R31 T21): record the same names/numbers for Prometheus /metrics.
+        const estimatedCostUsd = roundUsd(
+          tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
+        )
+        recordPrometheusToolCall({ tool: name, profile, status: event.status, durationMs, tokens, costUsd: estimatedCostUsd })
         if (otel?.enabled) {
           void emitOtelSpan(
             {
@@ -421,9 +436,7 @@ export function wrapToolHandlerWithTracing(
                 inputTokens: inputCount.tokens,
                 outputTokens: outputCount.tokens,
                 totalTokens: tokens,
-                costUsd: roundUsd(
-                  tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens }),
-                ),
+                costUsd: estimatedCostUsd,
                 measured,
               },
               error: errorText,
@@ -531,6 +544,14 @@ export function wrapToolHandlerWithTracing(
           traceId: trace.traceId,
           tokenId: currentTokenId,
           ...(Object.keys(meta).length > 0 ? { meta } : {}),
+        })
+        recordPrometheusToolCall({
+          tool: name,
+          profile,
+          status: 'error',
+          durationMs,
+          tokens,
+          costUsd: roundUsd(tokenBudgetCallCostUsd({ inputTokens: inputCount.tokens, outputTokens: outputCount.tokens })),
         })
         if (otel?.enabled) {
           void emitOtelSpan(

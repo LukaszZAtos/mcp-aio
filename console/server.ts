@@ -167,6 +167,8 @@ import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
+import { shortTokenLabel } from './agent-env-mcp-server/src/lib/operator-alerts.js'
+import { renderPrometheusMetrics, type PrometheusBudgetSample } from './agent-env-mcp-server/src/lib/prometheus-metrics.js'
 import {
   TOKEN_BUDGET_DEFAULT_MODE,
   TOKEN_BUDGET_DEFAULT_WARNING_PCT,
@@ -5481,6 +5483,48 @@ export async function createMcpAioApp(
       })
     } catch (error) {
       sendRedactedJson(res, 500, { ok: false, error: describeError(error) })
+    }
+  })
+
+  // R230 (R31 T21): Prometheus text exposition 0.0.4. Admin-protected like the
+  // other operator routes (Bearer admin token, operator session or UI token):
+  // the console often sits behind a TLS reverse proxy or container, so a
+  // loopback-IP check would either trust every forwarded client or block a
+  // real scrape. Call counters, errors, duration, tokens and cost come from
+  // the in-process series filled by the tool tracing; the budget gauge is
+  // computed at scrape time from the existing per-token budgets. Labels carry
+  // names and numbers only (profile, catalog tool group, tool name, status,
+  // budget state/period, short token label) — never arguments, prompts,
+  // results, raw token ids or secrets.
+  app.get('/metrics', requireScope('admin'), async (_req, res) => {
+    try {
+      const budgets: PrometheusBudgetSample[] = []
+      for (const row of await stores.tokens.listWithBudgets()) {
+        if (!row.budget) continue
+        try {
+          const snapshot = (await stores.tokenBudgets.inspect(row.record.id, row.budget)).snapshot
+          budgets.push({
+            tokenLabel: shortTokenLabel(row.record.id),
+            profile: row.record.mcpProfile ?? 'default',
+            period: row.budget.period,
+            state: snapshot.state,
+            usedPct: snapshot.usedPct,
+          })
+        } catch {
+          // A broken counter file must not fail the whole scrape.
+        }
+      }
+      res
+        .status(200)
+        .setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
+        .send(Buffer.from(renderPrometheusMetrics(budgets), 'utf8'))
+    } catch {
+      res
+        .status(500)
+        .setHeader('Content-Type', 'text/plain; charset=utf-8')
+        .setHeader('Cache-Control', 'no-store')
+        .send('# metrics render failed\n')
     }
   })
 

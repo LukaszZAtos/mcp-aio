@@ -9,6 +9,36 @@ Notable changes to the operator console in `console/`. The format follows
 
 Checked the public site `https://mcp-aio.freebuff.site` against `main` after R227 (twenty hosts), R226 (381 tools in 52 groups), R231/R233 (quality section with `pending key`) and the existing MCP Apps section. The live site was still the R214 build with the old tool count; no source or translation fix was needed. Built the root site (`npm run build`, exit 0, within budget, entry assets/index-BA1eZ9lV.js), checked the local build in all six languages, then deployed the same build with the Freebuff Sites deploy action: site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, manifest `deploy.json`, deploy operation `9919e3f6-9bdc-46b5-b089-0cf99e40944b` (request `r236-deploy-20261218-04`, state `succeeded`), `published: true`, `deployed_at` `2026-12-18T23:47:53.922Z`. The first attempt refused because R214 deployed the site from another chat; the retry used the recorded `replaceChat` for that chat, as explicitly requested for this live deployment. Live HTTP 200 for `/` and `?lang=<en|pl|de|es|fr|uk>`, `/api/health` 200; browser checks in six languages show 381 tools in 52 groups, 88 suites, 7 profiles, 8 themes, 6 languages, 20 host tabs including OpenClaw, OpenCode, Google Antigravity, Grok Build, Postman, Microsoft 365 Copilot and Devin Desktop, `#quality` with 17 tasks, short hash `77befb3a52bc0af5`, status `pending key` and a separate fixture; no outdated tool count, no fourteen-host wording, and no Polish-only letters outside PL. R232 (`b7e1d2ea`) is not on `main`; the existing MCP Apps section is live. Version stays 0.1.72; no counts, thresholds, ranking, tools or translations changed; no publish, tag or force push. Proof: `console/docs/proof/r236-site-live-verify.md`.
 
+### Operator cost visibility: Prometheus `/metrics` and alert/forecast tests (R230 / R31 T21, T23)
+
+Added the `GET /metrics` endpoint in `console/server.ts` in Prometheus text
+exposition format 0.0.4 (`Content-Type: text/plain; version=0.0.4; charset=utf-8`).
+It exposes `mcp_server_calls_total` and `mcp_server_errors_total` counters, the
+`mcp_server_operation_duration_seconds` histogram with the OTel buckets,
+`mcp_tokens_used_total` and `mcp_cost_usd_total` counters, and the
+`mcp_budget_state` gauge (value = used percent). Labels are limited to
+`profile`, catalog `tool_group`, `tool_name`, `status`, `budget_state`,
+`budget_period` and the short token label `tok_<8 hex>`; arguments, prompts,
+results, secrets and raw token ids never enter a name or label. Names map to
+the R223 OTel metrics (`mcp.server.operation.duration`, `mcp.tokens.used`,
+`mcp.cost.usd`, `mcp.budget.state`). The route is admin-protected with the
+same `requireScope('admin')` guard as `/api/operator-alerts` (401 without
+credentials, 403 without the admin scope, 200 for an admin Bearer token or
+operator session); loopback-only was rejected because the console usually
+sits behind a reverse proxy or container where every peer is loopback. Series
+are filled in process by the existing tool tracing
+(`console/agent-env-mcp-server/src/lib/prometheus-metrics.ts`,
+`console/agent-env-mcp-server/src/lib/tracing.ts`) and the budget gauge is
+computed at scrape time from `TokenStore` + `TokenBudgetStore`; no new store,
+schema or timer. Extended `console/tests/token-budget.test.ts` with R230
+sections: Prometheus format and label escaping, redaction of a real
+secret-like argument, access control, budget gauge, and once-per-threshold-per-period
+budget alert markers with a clean next window. Added the `/metrics` subsection
+with a Prometheus scrape example and metric mapping to
+`console/docs/operator-runbook.md` section 58 (English). No new MCP tools, no
+ranking or gate changes, no alert forwarder (D8), version stays 0.1.72 with
+381 tools / 52 groups / 88 suites / 7 profiles / 20 hosts / 6 languages.
+
 ### Site: real-model task-success measurement and frozen-set rule (R233 / R33)
 
 The root website's quality section (`#quality`, `#accuracy` anchor) now shows

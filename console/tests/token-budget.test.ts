@@ -19,8 +19,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
-import { buildOtelBudgetMetricsPayload, buildOtelMetricsPayload, buildOtelPayload, resetOtelMetrics } from '../agent-env-mcp-server/src/lib/otel.js'
+import { buildOtelBudgetMetricsPayload, buildOtelMetricsPayload, buildOtelPayload, OTEL_DURATION_BUCKETS, resetOtelMetrics } from '../agent-env-mcp-server/src/lib/otel.js'
 import { shortTokenLabel } from '../agent-env-mcp-server/src/lib/operator-alerts.js'
+import { recordPrometheusToolCall, resetPrometheusMetrics } from '../agent-env-mcp-server/src/lib/prometheus-metrics.js'
 import { evaluateSloAlertChanges } from '../agent-env-mcp-server/src/product/slo-alerts.js'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -1660,6 +1661,123 @@ async function runOperatorAlertTests(): Promise<void> {
     assert.equal(gauge.gauge.dataPoints[0].asDouble, 42.5)
     const gaugeAttrs = Object.fromEntries((gauge.gauge.dataPoints[0].attributes as Array<{ key: string; value: Record<string, any> }>).map((a) => [a.key, a.value.stringValue]))
     assert.deepEqual(gaugeAttrs, { 'budget.state': 'warning', 'budget.period': 'day', 'mcp.profile': 'gateway', 'token.label': 'tok_abcdef12' })
+
+    // 6. R230 (R31 T21): Prometheus /metrics — admin-only, text format 0.0.4,
+    //    names/labels map to OTel, no arguments, prompts or secrets.
+    resetPrometheusMetrics()
+    const unauthenticated = await fetch(`${base}/metrics`)
+    assert.equal(unauthenticated.status, 401, '/metrics requires authentication')
+    const nonAdminScrape = await fetch(`${base}/metrics`, {
+      headers: { Authorization: `Bearer ${agentB.token}` },
+    })
+    assert.equal(nonAdminScrape.status, 403, '/metrics requires the admin scope')
+    // A real tool call with a secret-like argument value; the value must never appear.
+    const metricsCall = await callTool(agentB.token, 'profile=full&session=r230-metrics-1', 'memory_set', {
+      key: 'r230/metrics-key', value: 'SECRET_ARG_VALUE_R230',
+    })
+    assert.equal(metricsCall.status, 200, JSON.stringify(metricsCall.error))
+    recordPrometheusToolCall({
+      tool: 'evil"tool\nx{leak="prompt"}', profile: 'full', status: 'error', durationMs: 12, tokens: 5, costUsd: 0.00001,
+    })
+    const scrape = await fetch(`${base}/metrics`, {
+      headers: { Authorization: `Bearer ${adminToken.token}` },
+    })
+    assert.equal(scrape.status, 200)
+    assert.equal(scrape.headers.get('content-type'), 'text/plain; version=0.0.4; charset=utf-8')
+    const scrapeText = await scrape.text()
+    const operatorScrape = await fetch(`${base}/metrics`, { headers: { Authorization: `Bearer ${sessionToken}` } })
+    assert.equal(operatorScrape.status, 200, 'operator session can scrape /metrics')
+    await operatorScrape.text()
+    // Format: every sample is one valid line, every family has HELP and TYPE,
+    // the histogram has all OTel buckets plus +Inf, sum and count.
+    assert.ok(scrapeText.endsWith('\n'), 'Prometheus output ends with a newline')
+    const parsedSamples: Array<{ name: string; labels: Record<string, string>; value: number }> = []
+    const types = new Map<string, string>()
+    const helps = new Set<string>()
+    for (const line of scrapeText.split('\n').slice(0, -1)) {
+      if (line.startsWith('# HELP ')) { helps.add(line.split(' ')[2]!); continue }
+      if (line.startsWith('# TYPE ')) {
+        const [, , name, type] = line.split(' ')
+        types.set(name!, type!)
+        continue
+      }
+      assert.ok(!line.startsWith('#'), `unexpected comment line: ${line}`)
+      const match = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{(?:"(?:[^"\\]|\\.)*"|[^}])*\})? (-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)$/.exec(line)
+      assert.ok(match, `invalid Prometheus sample line: ${line}`)
+      const labelText = match![2] ?? ''
+      const labelMap: Record<string, string> = {}
+      if (labelText) {
+        for (const pair of labelText.slice(1, -1).split(',')) {
+          const pairMatch = /^([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"$/.exec(pair)
+          assert.ok(pairMatch, `invalid Prometheus label: ${pair}`)
+          labelMap[pairMatch![1]!] = pairMatch![2]!.replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+        }
+      }
+      parsedSamples.push({ name: match![1]!, labels: labelMap, value: Number(match![3]) })
+    }
+    for (const family of [
+      'mcp_server_calls_total', 'mcp_server_errors_total', 'mcp_server_operation_duration_seconds',
+      'mcp_tokens_used_total', 'mcp_cost_usd_total', 'mcp_budget_state',
+    ]) {
+      assert.ok(helps.has(family), `${family} has HELP`)
+      assert.ok(types.has(family), `${family} has TYPE`)
+    }
+    assert.equal(types.get('mcp_server_calls_total'), 'counter')
+    assert.equal(types.get('mcp_server_errors_total'), 'counter')
+    assert.equal(types.get('mcp_server_operation_duration_seconds'), 'histogram')
+    assert.equal(types.get('mcp_tokens_used_total'), 'counter')
+    assert.equal(types.get('mcp_cost_usd_total'), 'counter')
+    assert.equal(types.get('mcp_budget_state'), 'gauge')
+    const findSample = (name: string, wanted: Record<string, string>) =>
+      parsedSamples.find((sample) => sample.name === name && Object.entries(wanted).every(([key, value]) => sample.labels[key] === value))
+    const okCalls = findSample('mcp_server_calls_total', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok' })
+    assert.ok(okCalls && okCalls.value >= 1, 'real memory_set call is counted with catalog group and profile')
+    const errorCalls = findSample('mcp_server_calls_total', { profile: 'full', tool_name: 'evil"tool x{leak="prompt"}', status: 'error' })
+    assert.ok(errorCalls && errorCalls.value === 1, 'error series is counted; quotes and newlines are escaped')
+    const durationCount = findSample('mcp_server_operation_duration_seconds_count', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok' })
+    assert.equal(durationCount?.value, okCalls!.value, 'histogram count matches call counter')
+    for (const bound of [...OTEL_DURATION_BUCKETS.map(String), '+Inf']) {
+      const bucket = findSample('mcp_server_operation_duration_seconds_bucket', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok', le: bound })
+      assert.ok(bucket, `histogram has le="${bound}" bucket`)
+    }
+    const infBucket = findSample('mcp_server_operation_duration_seconds_bucket', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok', le: '+Inf' })
+    assert.equal(infBucket?.value, durationCount?.value, '+Inf bucket equals count')
+    const durationSum = findSample('mcp_server_operation_duration_seconds_sum', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok' })
+    assert.ok(durationSum && durationSum.value >= 0, 'histogram sum is present')
+    const tokensSample = findSample('mcp_tokens_used_total', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set' })
+    assert.ok(tokensSample && tokensSample.value > 0, 'token counter is present')
+    const costSample = findSample('mcp_cost_usd_total', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set' })
+    assert.ok(costSample && costSample.value > 0, 'estimated USD cost is present')
+    const budgetSample = findSample('mcp_budget_state', {
+      budget_state: 'stop', budget_period: 'day', token_label: shortTokenLabel(agentA.id),
+    })
+    assert.ok(budgetSample && budgetSample.value > 0, 'budget gauge exposes state and used percent')
+    assert.equal(scrapeText.includes('SECRET_ARG_VALUE_R230'), false, 'no argument value in /metrics')
+    assert.equal(scrapeText.includes('r230/metrics-key'), false, 'no argument key in /metrics')
+    assert.equal(scrapeText.includes(agentA.token), false, 'no raw token in /metrics')
+    assert.equal(scrapeText.includes(agentA.id), false, 'no raw token id in /metrics')
+    assert.equal(scrapeText.includes(agentB.token), false, 'no raw agent token in /metrics')
+
+    // 7. R230/T23: budget alert markers fire once per threshold per period and
+    //    reset when the budget window rolls.
+    const { TokenBudgetStore } = await import('../agent-env-mcp-server/src/store/token-budgets.js')
+    const windowStore = new TokenBudgetStore(join(home, 'r230-window-budget-state.json'))
+    const windowConfig = {
+      period: 'day' as const, limitTokens: 100, limitUsd: null, warningPct: 50, mode: 'enforce' as const,
+      inputUsdPerMTok: null, outputUsdPerMTok: null,
+    }
+    const dayStart = Date.UTC(2026, 11, 18, 10, 0, 0)
+    const warnCharge = await windowStore.chargeWithAlerts('tok-r230-window', windowConfig, { tokens: 60 }, dayStart)
+    assert.equal(warnCharge.alerts.warning, true, 'warning fires when crossing the threshold')
+    assert.equal(warnCharge.alerts.exceeded, false)
+    const repeatCharge = await windowStore.chargeWithAlerts('tok-r230-window', windowConfig, { tokens: 10 }, dayStart + 1_000)
+    assert.deepEqual(repeatCharge.alerts, { warning: false, exceeded: false }, 'same threshold does not repeat in one period')
+    const overCharge = await windowStore.chargeWithAlerts('tok-r230-window', windowConfig, { tokens: 40 }, dayStart + 2_000)
+    assert.deepEqual(overCharge.alerts, { warning: false, exceeded: true }, 'exceeded fires once when the limit is crossed')
+    const overRepeat = await windowStore.chargeWithAlerts('tok-r230-window', windowConfig, { tokens: 5 }, dayStart + 3_000)
+    assert.deepEqual(overRepeat.alerts, { warning: false, exceeded: false }, 'exceeded does not repeat in one period')
+    const nextPeriod = await windowStore.chargeWithAlerts('tok-r230-window', windowConfig, { tokens: 60 }, dayStart + 24 * 60 * 60 * 1000)
+    assert.equal(nextPeriod.alerts.warning, true, 'the next budget period starts with clean alert markers')
   } finally {
     for (const key of webhookEnvKeys) delete process.env[key]
     await new Promise<void>((resolve) => receiver.close(() => resolve()))

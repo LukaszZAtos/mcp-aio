@@ -4304,6 +4304,73 @@ resource access, OTel names/attributes), plus updated Events list counts in
 `events-extension.test.ts` and `host-smoke.test.ts`. Proof:
 `console/docs/proof/r223-operator-alerts.md`. Version stays 0.1.72 (381 tools,
 52 groups, 88 suites, 7 profiles).
+
+### Prometheus `/metrics` (R230 / R31 T21)
+
+`GET /metrics` in `console/server.ts` returns the Prometheus text exposition
+format 0.0.4 with `Content-Type: text/plain; version=0.0.4; charset=utf-8`
+and `Cache-Control: no-store`.
+
+**Access: admin-only.** The route uses the same `requireScope('admin')` guard
+as `GET /api/operator-alerts` and the other operator routes: a Bearer admin
+token (`aenv_...` with the `admin` scope), the console operator session or the
+`AGENT_ENV_UI_TOKEN` env token. A request without credentials gets `401`; a
+valid token without the `admin` scope gets `403`. Loopback-only was rejected:
+the console usually runs behind a TLS reverse proxy or in a container, where
+every client appears on loopback, so a peer-IP rule would either trust every
+forwarded request or block the real scraper. Prometheus can send the admin
+Bearer token directly.
+
+Scrape example (`prometheus.yml`):
+
+```yaml
+scrape_configs:
+  - job_name: mcp-aio
+    metrics_path: /metrics
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/mcp-aio-admin-token
+    static_configs:
+      - targets: ['mcp.zielu.uk']
+```
+
+For a local console use `scheme: http` and `targets: ['127.0.0.1:3000']` (port
+from `PORT`). Put the admin token in a file readable only by the Prometheus
+user; never put it in the label, URL or a commit.
+
+Metric mapping (OTel from the OpenTelemetry subsection above to Prometheus):
+
+| Prometheus metric | Type | Labels | OTel / source | Meaning |
+| --- | --- | --- | --- | --- |
+| `mcp_server_calls_total` | counter | `profile`, `tool_group`, `tool_name`, `status` | derived from `mcp.server.operation.duration` count by `status` | tool calls; `status` is `ok` or `error` |
+| `mcp_server_errors_total` | counter | `profile`, `tool_group`, `tool_name` | series with `status="error"` | failed tool calls |
+| `mcp_server_operation_duration_seconds` | histogram | `profile`, `tool_group`, `tool_name`, `status` | `mcp.server.operation.duration` (seconds) | duration with the same buckets plus `+Inf`, `_sum` and `_count` |
+| `mcp_tokens_used_total` | counter | `profile`, `tool_group`, `tool_name` | `mcp.tokens.used` | measured or estimated tokens |
+| `mcp_cost_usd_total` | counter | `profile`, `tool_group`, `tool_name` | `mcp.cost.usd` | estimated USD cost |
+| `mcp_budget_state` | gauge | `budget_state`, `budget_period`, `profile`, `token_label` | `mcp.budget.state` | value is used percent; `budget_state` is `ok`, `warning` or `stop` |
+
+`profile` is the request profile (`gateway`, `full`, ...), `tool_group` is the
+catalog group from `TOOL_GROUPS` (unknown names such as bridge tools map to
+`other`), `tool_name` is the tool name, `status` is `ok` or `error` and
+`token_label` is the short derived label `tok_<8 hex>` (never the raw token
+id). The call, error, duration, token and cost series live in process and are
+fed by the same tool tracing that writes traces and OTel spans; no new store,
+file or timer is added. The budget gauge is computed at scrape time from the
+existing per-token budgets (`TokenStore.listWithBudgets` +
+`TokenBudgetStore.inspect` snapshots); its `profile` is the token's configured
+profile or `default`. Tool arguments, prompts, result content, secrets and raw
+token ids never enter a metric name or label.
+
+Tests (R230): `console/tests/token-budget.test.ts` section 6 covers
+`401` without auth, `403` for a non-admin token, `200` for an admin token and
+operator session, the exact Content-Type, line-by-line 0.0.4 format with HELP,
+TYPE, labels, cumulative buckets and `+Inf`, a real `memory_set` call with a
+secret-like argument value absent from the output, escaped quotes/newlines in
+an error label, and the budget gauge with the short token label. Section 7
+covers budget alert markers: one warning and one exceeded per threshold per
+period, no repeat, clean markers in the next period. Proof:
+`console/docs/proof/r230-r31-prometheus.md`.
 ## 59. Continuous Improvement: jeden cykl zmiany i raport KPI (R226)
 
 Kazda zmiana (kontekst, wyszukiwanie narzedzi, podpowiedzi, koszty, skaner,
