@@ -451,10 +451,18 @@ and that the message still names the field (`tool`) and rule
 (`Mcp-Param-Tool header is absent`). Log lines written by the SDK `onerror`
 hook are internal server logs, not the caller's answer, and are unchanged.
 
-Unknown tool name and unknown profile keep today's shapes: no stack trace and
-no internal path in the answer. The same R303 parity tests also share the
-`guardHostAndOrigin` rules (`Host` and `Origin`, including duplicate and
-comma-joined values) between `/mcp`, the console API routes guarded by
+Unknown tool, unknown resource and unknown prompt names answer with a stable
+shape and never a stack trace or internal path. R309 / T85 made the lazy
+bundle agree with the full app: `tools/call` for an unknown tool is HTTP `200`
+with JSON-RPC `-32602 Tool <name> not found` on both builds and both MCP
+transports, and the console API returns HTTP `404` with the same message text.
+Unknown profile stays HTTP `400 -32602 PROFILE_UNKNOWN`; an unknown method stays
+JSON-RPC `-32601 Method not found` (HTTP `404` on modern `/mcp` per the
+2026-07-28 spec, `200` on legacy SSE). Proof:
+`console/docs/proof/r309-error-shape-parity.md`. The R303 parity tests also
+share the `guardHostAndOrigin` rules (`Host` and `Origin`, including duplicate
+and comma-joined values) between `/mcp`, the console API routes guarded by
 `requireScope` and the `/api/events` SSE stream.
 
-Proof: `console/docs/proof/r303-t83-wire-error-parity.md`.
+Proof: `console/docs/proof/r303-t83-wire-error-parity.md`,
+`console/docs/proof/r309-error-shape-parity.md`.

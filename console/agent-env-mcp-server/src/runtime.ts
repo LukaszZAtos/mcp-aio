@@ -2953,6 +2953,14 @@ export function buildMcpServerInstance(
   // The map is empty unless a deployment names a rename, so today nothing
   // changes; the warning in the log names both sides when it fires.
   installToolNameAliases(server, toolNameAliases(process.env, (message) => process.stderr.write(`[agent-env-mcp] ${message}\n`)))
+  // R309: the SDK installs the `tools/list` and `tools/call` handlers only when
+  // the first tool is registered. The lazy catalogue registers placeholders one
+  // by one, so a request for an unknown tool registered nothing and fell
+  // through to `-32601 Method not found` (HTTP 404 on the modern transport)
+  // instead of the SDK's `-32602 Tool <name> not found` handler. Initialize
+  // the tool handlers here, after the alias hook and before any path registers
+  // tools, so every build and transport reaches the same handler.
+  ;(server as unknown as { setToolRequestHandlers?: () => void }).setToolRequestHandlers?.()
 
   const handlerRegistry = sharedLazyState
     ? sharedLazyState.handlerRegistry

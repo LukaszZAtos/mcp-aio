@@ -3215,6 +3215,16 @@ async function main(): Promise<void> {
           },
         })
         const mcpLegacyBody = JSON.stringify({ jsonrpc: '2.0', id: 304, method: 'tools/list', params: {} })
+        interface R309Row {
+          caseName: string
+          where: string
+          transport: 'modern' | 'legacy' | 'console'
+          status: number
+          code?: number
+          message?: string
+          dataKey: string
+        }
+        const r309Rows: R309Row[] = []
 
         for (const target of targets) {
           const loop = `127.0.0.1:${target.port}`
@@ -3408,6 +3418,80 @@ async function main(): Promise<void> {
             }
             return result
           }
+          const rpcParity = async (
+            method: string,
+            params: Record<string, unknown>,
+            options: { modern?: boolean; name?: string } = {},
+          ): Promise<SocketResult> => {
+            const modernEra = options.modern !== false
+            const body = JSON.stringify(
+              modernEra
+                ? {
+                    jsonrpc: '2.0',
+                    id: 313,
+                    method,
+                    params: {
+                      ...params,
+                      _meta: {
+                        'io.modelcontextprotocol/protocolVersion': MODERN,
+                        'io.modelcontextprotocol/clientInfo': { name: 'r309-parity', version: '1.0.0' },
+                        'io.modelcontextprotocol/clientCapabilities': {},
+                      },
+                    },
+                  }
+                : { jsonrpc: '2.0', id: 313, method, params },
+            )
+            const requestText = modernEra
+              ? [
+                  'POST /mcp?profile=gateway HTTP/1.1',
+                  `Host: ${loop}`,
+                  `Authorization: Bearer ${target.token}`,
+                  'Content-Type: application/json',
+                  'Accept: application/json',
+                  `MCP-Protocol-Version: ${MODERN}`,
+                  `Mcp-Method: ${method}`,
+                  ...(options.name ? [`Mcp-Name: ${options.name}`] : []),
+                  `Content-Length: ${Buffer.byteLength(body)}`,
+                  'Connection: close',
+                  '',
+                  '',
+                ].join('\r\n') + body
+              : [
+                  'POST /mcp?profile=gateway HTTP/1.1',
+                  `Host: ${loop}`,
+                  `Authorization: Bearer ${target.token}`,
+                  'Content-Type: application/json',
+                  'Accept: application/json, text/event-stream',
+                  `MCP-Protocol-Version: ${LEGACY_WITH_HEADER}`,
+                  `Content-Length: ${Buffer.byteLength(body)}`,
+                  'Connection: close',
+                  '',
+                  '',
+                ].join('\r\n') + body
+            const result = await rawSocketHttp(target.port, requestText)
+            if (!modernEra && result.contentType.includes('text/event-stream')) {
+              const events = parseSse(result.text).filter((event) => event.data)
+              const last = events[events.length - 1]
+              if (last?.data) return { ...result, json: JSON.parse(last.data) as Json }
+            }
+            return result
+          }
+          const consolePost = async (path: string, payload: Record<string, unknown>): Promise<SocketResult & { json: Json }> => {
+            const res = await fetch(`${target.base}${path}`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${target.token}`,
+                'Content-Type': 'application/json',
+                Host: loop,
+              },
+              body: JSON.stringify(payload),
+            })
+            const text = await res.text()
+            return { status: res.status, headers: {}, text, json: JSON.parse(text) as Json, contentType: res.headers.get('content-type') ?? '' }
+          }
+          const addR309 = (row: R309Row): void => {
+            r309Rows.push({ ...row, where: `${target.label} ${row.where}` })
+          }
 
           const invalidCases: Array<[string, Record<string, unknown>, string, string, string]> = [
             ['tool_describe', { tools: PASSWORDISH }, PASSWORDISH, 'tools', 'expected array'],
@@ -3451,26 +3535,28 @@ async function main(): Promise<void> {
             assertNoInternals(mismatch.text, label)
             errorRows += 1
           }
-          // Unknown tool name keeps today's shape, with no stack trace or path.
+          // R309: unknown tool name has one answer on every build and transport:
+          // known method `tools/call` with a bad `name` parameter is HTTP 200
+          // with the SDK's `-32602 Tool <name> not found`, no data, no stack.
           for (const modernEra of [true, false]) {
             const unknown = await callTool('r303_unknown_tool_xyz', {}, { modern: modernEra })
             const label = `${target.label} ${modernEra ? 'modern' : 'legacy'} unknown tool`
-            if (target.label === 'built') {
-              // The production bundle registers only the named lazy tool; an
-              // unknown name keeps today's bundle answer (404 on the modern
-              // handler, SSE -32601 on the legacy transport).
-              assert.equal(unknown.status, modernEra ? 404 : 200, `${label}: status stays as today`)
-              assert.equal(unknown.json?.error?.code, -32601, `${label}: code stays -32601`)
-              assert.equal(unknown.json?.error?.message, 'Method not found', `${label}: message stays concise`)
-            } else {
-              // The full-registration app keeps today's SDK Invalid params answer.
-              assert.equal(unknown.status, 200, `${label}: status stays as today`)
-              assert.equal(unknown.json?.error?.code, -32602, `${label}: code stays -32602`)
-              assert.equal(unknown.json?.error?.message, 'Tool r303_unknown_tool_xyz not found', `${label}: message stays concise`)
-            }
+            assert.equal(unknown.status, 200, `${label}: status 200 on every build and transport`)
+            assert.equal(unknown.json?.error?.code, -32602, `${label}: code -32602`)
+            assert.equal(unknown.json?.error?.message, 'Tool r303_unknown_tool_xyz not found', `${label}: message names the tool`)
+            assert.equal(unknown.json?.error?.data, undefined, `${label}: no extra data`)
             assert.equal(unknown.json?.result, undefined, `${label}: no result block`)
             assertNoInternals(unknown.text, label)
             errorRows += 1
+            addR309({
+              caseName: 'unknown tool',
+              where: modernEra ? 'modern' : 'legacy',
+              transport: modernEra ? 'modern' : 'legacy',
+              status: unknown.status,
+              code: unknown.json?.error?.code,
+              message: unknown.json?.error?.message,
+              dataKey: 'none',
+            })
             const dispatched = await callTool('tool_dispatch', { tool: 'r303_unknown_tool_xyz' }, { modern: modernEra })
             const dispatchedLabel = `${target.label} ${modernEra ? 'modern' : 'legacy'} unknown dispatch target`
             const block = dispatched.json?.result as Record<string, any> | undefined
@@ -3527,9 +3613,169 @@ async function main(): Promise<void> {
           assert.equal(unknownProfile.text.includes(target.token), false, `${target.label} unknown profile: token not echoed`)
           assertNoInternals(unknownProfile.text, `${target.label} unknown profile`)
           errorRows += 1
+          addR309({
+            caseName: 'unknown profile',
+            where: 'modern',
+            transport: 'modern',
+            status: unknownProfile.status,
+            code: unknownProfile.json?.error?.code,
+            message: unknownProfile.json?.error?.message,
+            dataKey: 'authorizationDenial',
+          })
+          const legacyProfileBody = JSON.stringify({ jsonrpc: '2.0', id: 312, method: 'tools/list', params: {} })
+          const legacyProfile = await rawSocketHttp(
+            target.port,
+            [
+              'POST /mcp?profile=r303-unknown-profile HTTP/1.1',
+              `Host: ${loop}`,
+              `Authorization: Bearer ${target.token}`,
+              'Content-Type: application/json',
+              'Accept: application/json, text/event-stream',
+              `MCP-Protocol-Version: ${LEGACY_WITH_HEADER}`,
+              `Content-Length: ${Buffer.byteLength(legacyProfileBody)}`,
+              'Connection: close',
+              '',
+              '',
+            ].join('\r\n') + legacyProfileBody,
+          )
+          assert.equal(legacyProfile.status, 400, `${target.label} legacy unknown profile: status 400`)
+          assert.equal(legacyProfile.json?.error?.code, -32602, `${target.label} legacy unknown profile: code -32602`)
+          assert.equal(legacyProfile.json?.error?.message, 'Unknown profile: use gateway or another valid profile id.')
+          assert.equal(legacyProfile.json?.error?.data?.authorizationDenial?.code, 'PROFILE_UNKNOWN')
+          assert.equal(legacyProfile.json?.error?.data?.next_step, legacyProfile.json?.error?.data?.authorizationDenial?.next_step)
+          assert.equal(legacyProfile.text.includes(target.token), false, `${target.label} legacy unknown profile: token not echoed`)
+          assertNoInternals(legacyProfile.text, `${target.label} legacy unknown profile`)
+          addR309({
+            caseName: 'unknown profile',
+            where: 'legacy',
+            transport: 'legacy',
+            status: legacyProfile.status,
+            code: legacyProfile.json?.error?.code,
+            message: legacyProfile.json?.error?.message,
+            dataKey: 'authorizationDenial',
+          })
+
+          // R309: unknown resource, unknown prompt and an unknown method on both
+          // MCP transports and both builds, plus the console API where it applies.
+          for (const modernEra of [true, false]) {
+            const era = modernEra ? 'modern' : 'legacy'
+            const unknownResource = await rpcParity(
+              'resources/read',
+              { uri: 'agentenv://r309-unknown' },
+              { modern: modernEra, name: modernEra ? 'agentenv://r309-unknown' : undefined },
+            )
+            const resourceLabel = `${target.label} ${era} unknown resource`
+            assert.equal(unknownResource.status, 200, `${resourceLabel}: status 200`)
+            assert.equal(unknownResource.json?.error?.code, -32602, `${resourceLabel}: code -32602`)
+            assert.equal(unknownResource.json?.error?.message, 'Resource not found: agentenv://r309-unknown', `${resourceLabel}: message`)
+            assert.equal(unknownResource.json?.error?.data?.uri, 'agentenv://r309-unknown', `${resourceLabel}: data.uri`)
+            assert.equal(unknownResource.json?.result, undefined, `${resourceLabel}: no result`)
+            assertNoInternals(unknownResource.text, resourceLabel)
+            addR309({
+              caseName: 'unknown resource',
+              where: era,
+              transport: era,
+              status: unknownResource.status,
+              code: unknownResource.json?.error?.code,
+              message: unknownResource.json?.error?.message,
+              dataKey: 'uri',
+            })
+
+            const unknownPrompt = await rpcParity(
+              'prompts/get',
+              { name: 'r309_unknown_prompt' },
+              { modern: modernEra, name: modernEra ? 'r309_unknown_prompt' : undefined },
+            )
+            const promptLabel = `${target.label} ${era} unknown prompt`
+            assert.equal(unknownPrompt.status, 200, `${promptLabel}: status 200`)
+            assert.equal(unknownPrompt.json?.error?.code, -32602, `${promptLabel}: code -32602`)
+            assert.equal(unknownPrompt.json?.error?.message, 'Prompt r309_unknown_prompt not found', `${promptLabel}: message`)
+            assert.equal(unknownPrompt.json?.error?.data, undefined, `${promptLabel}: no data`)
+            assert.equal(unknownPrompt.json?.result, undefined, `${promptLabel}: no result`)
+            assertNoInternals(unknownPrompt.text, promptLabel)
+            addR309({
+              caseName: 'unknown prompt',
+              where: era,
+              transport: era,
+              status: unknownPrompt.status,
+              code: unknownPrompt.json?.error?.code,
+              message: unknownPrompt.json?.error?.message,
+              dataKey: 'none',
+            })
+
+            const badMethod = await rpcParity('r309/unknownMethod', {}, { modern: modernEra })
+            const methodLabel = `${target.label} ${era} bad method`
+            assert.equal(badMethod.status, modernEra ? 404 : 200, `${methodLabel}: spec status (modern 404, legacy 200)`)
+            assert.equal(badMethod.json?.error?.code, -32601, `${methodLabel}: code -32601`)
+            assert.equal(badMethod.json?.error?.message, 'Method not found', `${methodLabel}: message`)
+            assert.equal(badMethod.json?.error?.data, undefined, `${methodLabel}: no data`)
+            assert.equal(badMethod.json?.result, undefined, `${methodLabel}: no result`)
+            assertNoInternals(badMethod.text, methodLabel)
+            addR309({
+              caseName: 'bad method',
+              where: era,
+              transport: era,
+              status: badMethod.status,
+              code: badMethod.json?.error?.code,
+              message: badMethod.json?.error?.message,
+              dataKey: 'none',
+            })
+          }
+
+          // R309: the console API uses one REST not-found shape for the same
+          // unknown names: HTTP 404 with the same message text as MCP.
+          const consoleCases: Array<[string, string, Record<string, unknown>, string]> = [
+            ['unknown tool', '/api/tools/invoke', { tool: 'r303_unknown_tool_xyz', args: {} }, 'Tool r303_unknown_tool_xyz not found'],
+            ['unknown resource', '/api/mcp/resources/read', { uri: 'agentenv://r309-unknown' }, 'Resource not found: agentenv://r309-unknown'],
+            ['unknown prompt', '/api/mcp/prompts/get', { name: 'r309_unknown_prompt' }, 'Prompt r309_unknown_prompt not found'],
+          ]
+          for (const [caseName, path, payload, expectedMessage] of consoleCases) {
+            const result = await consolePost(path, payload)
+            const label = `${target.label} console ${caseName}`
+            assert.equal(result.status, 404, `${label}: status 404`)
+            assert.equal(result.json.error, expectedMessage, `${label}: same message as MCP`)
+            assertNoInternals(result.text, label)
+            addR309({
+              caseName,
+              where: `console ${path}`,
+              transport: 'console',
+              status: result.status,
+              message: result.json.error,
+              dataKey: 'none',
+            })
+          }
+
           console.log(
             `R303 parity (${target.label}): ${headerRows} header cases and ${errorRows} error cases passed`,
           )
+        }
+
+        // R309: one line per case, after both builds and both transports ran.
+        for (const caseName of ['unknown tool', 'unknown profile', 'unknown resource', 'unknown prompt', 'bad method']) {
+          const rows = r309Rows.filter((row) => row.caseName === caseName)
+          const mcpRows = rows.filter((row) => row.transport !== 'console')
+          const consoleRows = rows.filter((row) => row.transport === 'console')
+          assert.equal(mcpRows.length, 4, `${caseName}: four MCP rows (two builds x two transports)`)
+          assert.equal(new Set(mcpRows.map((row) => row.code)).size, 1, `${caseName}: all MCP transports use one JSON-RPC code`)
+          assert.equal(new Set(mcpRows.map((row) => row.message)).size, 1, `${caseName}: all MCP transports use one message`)
+          assert.equal(new Set(mcpRows.map((row) => row.dataKey)).size, 1, `${caseName}: all MCP transports use one data shape`)
+          if (caseName === 'bad method') {
+            for (const row of mcpRows) {
+              assert.equal(row.status, row.transport === 'modern' ? 404 : 200, `${caseName}: spec status per transport`)
+            }
+          } else {
+            assert.equal(new Set(mcpRows.map((row) => row.status)).size, 1, `${caseName}: all MCP transports use one HTTP status`)
+          }
+          for (const row of consoleRows) {
+            assert.equal(row.status, 404, `${caseName}: console API uses 404`)
+            assert.equal(row.message, mcpRows[0]!.message, `${caseName}: console API repeats the MCP message`)
+          }
+          const statusText =
+            caseName === 'bad method'
+              ? 'HTTP 404 on modern (2026-07-28 spec) and HTTP 200 on legacy, JSON-RPC -32601 Method not found'
+              : `HTTP ${mcpRows[0]!.status}, JSON-RPC ${mcpRows[0]!.code} ${JSON.stringify(mcpRows[0]!.message)}`
+          const consoleText = consoleRows.length > 0 ? '; console API HTTP 404 with the same message' : '; console API not applicable'
+          console.log(`R309 parity ${caseName}: all transports agree — ${statusText}${consoleText}`)
         }
       } finally {
         await built.stop()

@@ -229,14 +229,35 @@ arguments name the field and the rule in the message and hint but never repeat
 the token-looking or password-looking supplied value. The SDK header/body
 mismatch error (`-32020`) is sanitized from `tool="<value>"` to
 `tool=[redacted]` in both `error.message` and `error.data.mismatch.body`, while
-keeping the field name and `Mcp-Param-Tool header is absent` rule. Unknown tool
-name keeps today's answer per runtime: the full-registration app returns
-`200 -32602 Tool <name> not found`; the lazy production bundle returns `404
--32601 Method not found` on the modern handler and `200` SSE `-32601` on the
-legacy path; `tool_dispatch` with an unknown target keeps the
-`TOOL_NOT_IN_PROFILE` denial shape. Unknown profile keeps the `400 -32602`
-`PROFILE_UNKNOWN` envelope with its `next_step`. No response carries a stack
-trace or an internal path.
+keeping the field name and `Mcp-Param-Tool header is absent` rule.
+
+R309 / T85 gives every error case one shape on the full in-process app and the
+lazy built bundle, on both the modern `/mcp` transport and legacy SSE. Section
+15 now prints one `R309 parity <case>: all transports agree` line per case and
+checks the console API where it applies:
+
+- Unknown tool name (known method `tools/call`, bad `name` parameter): HTTP
+  `200`, JSON-RPC `-32602`, `Tool <name> not found`, no `data`, on both builds
+  and both transports. The lazy bundle changed from modern `404 -32601` and
+  legacy `200 -32601 Method not found`; the full app was already `200 -32602`.
+  `tool_dispatch` with an unknown target keeps the `TOOL_NOT_IN_PROFILE` denial
+  shape.
+- Unknown profile: HTTP `400`, JSON-RPC `-32602`, `Unknown profile: use gateway
+  or another valid profile id.`, with the `authorizationDenial` (`PROFILE_UNKNOWN`)
+  and `next_step`; same on both builds and transports.
+- Unknown resource: HTTP `200`, JSON-RPC `-32602`, `Resource not found: <uri>`,
+  `data.uri`; same on both builds and transports.
+- Unknown prompt: HTTP `200`, JSON-RPC `-32602`, `Prompt <name> not found`, no
+  `data`; same on both builds and transports.
+- Bad method: JSON-RPC `-32601`, `Method not found`, no `data`; modern `/mcp`
+  uses HTTP `404` as the 2026-07-28 spec requires, legacy SSE uses HTTP `200`.
+- Console API: `/api/tools/invoke`, `/api/mcp/resources/read` and
+  `/api/mcp/prompts/get` answer HTTP `404` `{ "error": "<same message>" }` for
+  an unknown tool, resource or prompt. Unknown profile and bad method do not
+  apply to the console REST API.
+
+No response carries a stack trace or an internal path. Proof:
+`console/docs/proof/r309-error-shape-parity.md`.
 
 `server.ts` changes: the existing `/mcp` Host and Origin block is now the
 shared `guardHostAndOrigin` used by `/mcp`, `requireScope` and `/api/events`;

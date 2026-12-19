@@ -43,6 +43,27 @@ startup code, gate threshold (675 ms), p95 limit, Lighthouse threshold,
 `context-cost-check.mts`, tool definition, version or past proof changed.
 Proof: `console/docs/proof/r306-t86-coldstart-profile.md`.
 
+### One error shape for unknown tool, resource, prompt and profile names (R309 / T85)
+
+Unknown tool names now answer the same way on the full in-process app and the
+lazy built bundle, on modern `/mcp` and legacy SSE: HTTP `200` with JSON-RPC
+`-32602 Tool <name> not found` and no `data`. Before, the lazy bundle answered
+modern `404 -32601 Method not found` and legacy `200 -32601 Method not found`,
+because the SDK installs its `tools/call` handler only after the first tool
+registers and the lazy path registered nothing for an unknown name. One call
+to `setToolRequestHandlers()` now initializes the tool handlers in the shared
+`buildMcpServerInstance` path for every build. Unknown profile (`400 -32602`
+`PROFILE_UNKNOWN` with `next_step`), unknown resource (`200 -32602 Resource not
+found: <uri>` with `data.uri`), unknown prompt (`200 -32602 Prompt <name> not
+found`) and an unknown method (`-32601 Method not found`, modern HTTP `404` per
+the 2026-07-28 spec, legacy `200`) already had one shape and keep it. The
+console API translates an unknown tool, resource or prompt to HTTP `404` with
+the same message text in one shared helper. Test section 15 prints one `R309
+parity` line per case and states that all transports agree. No version bump,
+threshold, `tools/list` shape, conformance baseline, git tool, console route
+path, workflow or `context-cost-check.mts` change. Proof:
+`console/docs/proof/r309-error-shape-parity.md`.
+
 ### Context-cost checks in CI (R304 / T84)
 
 Added the `Context cost claims` job to `.github/workflows/ci.yml` on every

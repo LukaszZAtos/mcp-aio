@@ -3524,7 +3524,7 @@ export async function createMcpAioApp(
         output: text,
       })
     } catch (error) {
-      sendRedactedJson(res, 500, { error: describeError(error) })
+      sendConsoleMcpError(res, error, 500)
     } finally {
       await client?.close().catch(() => undefined)
       await closeServer?.().catch(() => undefined)
@@ -3675,6 +3675,16 @@ export async function createMcpAioApp(
   })
 
   // --- Live MCP Resources & Prompts Explorer ---
+  // R309: one translation for an unknown MCP tool, resource or prompt on the
+  // console API. The message stays the same as the MCP error; the REST surface
+  // answers 404 for a missing named object instead of 500/404/400 per route.
+  function isMcpNotFoundMessage(message: string): boolean {
+    return /^(Tool|Prompt) .+ not found$/.test(message) || message.startsWith('Resource not found: ')
+  }
+  function sendConsoleMcpError(res: Response, error: unknown, fallbackStatus: number): void {
+    const message = describeError(error)
+    sendRedactedJson(res, isMcpNotFoundMessage(message) ? 404 : fallbackStatus, { error: message })
+  }
   async function withInMemoryMcpClient<T>(
     fn: (client: Client) => Promise<T>,
     caller?: AuthenticatedCaller | null,
@@ -3745,7 +3755,7 @@ export async function createMcpAioApp(
       const result = await withInMemoryMcpClient((client) => client.readResource({ uri: parsed.data.uri }), caller, req)
       sendRedactedJson(res, 200, { uri: parsed.data.uri, contents: result.contents ?? [] })
     } catch (error) {
-      sendRedactedJson(res, 404, { error: describeError(error) })
+      sendConsoleMcpError(res, error, 404)
     }
   })
 
@@ -3782,7 +3792,7 @@ export async function createMcpAioApp(
         messages: result.messages ?? [],
       })
     } catch (error) {
-      sendRedactedJson(res, 400, { error: describeError(error) })
+      sendConsoleMcpError(res, error, 400)
     }
   })
 

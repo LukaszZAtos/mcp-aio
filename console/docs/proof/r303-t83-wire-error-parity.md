@@ -97,7 +97,7 @@ mismatch 400 echoPwd=false
 | Missing Host on in-process `/api/overview` | 421 `HOST_REQUIRED`, same body as duplicate Host | pass |
 | Invalid arguments with token-looking value (`aenv_` + 64 hex) and password-looking value in a wrong-type field (`tool_describe.tools`, `code_mode_exec.timeoutMs`), modern and legacy | `INVALID_ARGUMENTS` names field and rule, never repeats the value, no stack/path | pass |
 | Modern `tool_dispatch` with `tool="<secret value>"` and no `Mcp-Param-Tool` header | 400 `-32020`, names `tool` and `Mcp-Param-Tool header is absent`, value replaced by `[redacted]` in message and `data.mismatch.body` | pass (was echoing before fix) |
-| Unknown tool name (direct `tools/call` and `tool_dispatch` target), modern and legacy | today's shape: full-registration app `200 -32602 Tool <name> not found`; lazy built bundle `404 -32601 Method not found` on modern and `200` SSE `-32601` on legacy; dispatch keeps `TOOL_NOT_IN_PROFILE`; no stack/path | pass |
+| Unknown tool name (direct `tools/call` and `tool_dispatch` target), modern and legacy | today's shape: full-registration app `200 -32602 Tool <name> not found`; lazy built bundle `404 -32601 Method not found` on modern and `200` SSE `-32601` on legacy; dispatch keeps `TOOL_NOT_IN_PROFILE`; no stack/path. **Superseded by R309 / T85**: all builds and both MCP transports now answer `200 -32602 Tool <name> not found` (see `console/docs/proof/r309-error-shape-parity.md`) | pass |
 | Unknown profile | 400 `-32602`, `PROFILE_UNKNOWN` denial with `next_step`, token not echoed, no stack/path | pass |
 
 Run count per target: 30 header cases (10 cases x 3 transports) and 15 error
@@ -166,4 +166,6 @@ All commands run from the repository checkout after the final edits:
 - The unknown tool answer differs between the full-registration in-process app
   (`200 -32602 Tool <name> not found`) and the lazy production bundle (modern
   `404 -32601`, legacy SSE `-32601`). Both are recorded as today's shapes; the
-  bundle registration behaviour was not changed.
+  bundle registration behaviour was not changed. **Superseded by R309 / T85**:
+  the lazy bundle now answers the same `200 -32602 Tool <name> not found` as the
+  full app; see `console/docs/proof/r309-error-shape-parity.md`.
