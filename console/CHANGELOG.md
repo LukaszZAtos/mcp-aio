@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Retire the dead external capture source (R296)
+
+Checked all five old `/captures-tmp` URLs on 2026-12-19: every URL returned
+HTTP 200, `content-type: text/html`, 54686 bytes, no redirect, starting with
+`<!doctype html>\n<html lang="en">` and the site's SPA title. That is the
+deployed HTML app shell, not an image, so the temporary source is dead and was
+retired. `.github/workflows/site-captures.yml` (`Fetch the five captures`) no
+longer curls the site and no longer commits; it validates and generates the
+five view captures for all six languages EN, PL, DE, ES, FR, UK from the
+committed screenshots under `console/docs/proof-i18n/shots/` (force-added
+because the folder is gitignored), then runs `bun run build` so the six
+localized hero sources generate the responsive images and `check-images`
+proves no language was dropped. New `scripts/site-captures.mjs` fails loudly
+on a missing, non-PNG, wrong-size or too-small file and checks page/hero/gallery
+language lists. Documented in `console/docs/site-captures.md`; no version bump,
+page change, `runtime.ts`, git tool, console guard, `context-cost-check.mts`,
+other concurrency group, conformance baseline or fixture adapter changed. Proof:
+`console/docs/proof/r296-fetch-captures.md`.
+
 ### Tool-discovery cost table and agent-UX baseline refresh (R295)
 
 Regenerated `console/docs/tool-discovery.md`, `console/docs/proof-agent-ux/eval.md`

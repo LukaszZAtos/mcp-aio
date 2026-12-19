@@ -44,12 +44,13 @@ The `pull_request` value is `${{ github.event_name == 'pull_request' }}`. The gr
 
 No gate job depends on the checked-out commit remaining the newest commit on `main`. `actions/checkout@v7` checks out the commit that triggered the run, and the job validates that commit. A queued run for an older commit is therefore still a valid check for that commit.
 
-Two helper workflows write to `main`:
+One helper workflow writes to `main`:
 
 - `lockfile.yml` commits `bun.lock` only when it differs from what `bun install --lockfile-only` writes.
-- `site-captures.yml` commits images only when one is missing.
 
-Both check out their event commit and push only when there is a change. If another chat pushes a commit before their `git push`, the push can be rejected as non-fast-forward. That is a push race, not a cancellation, and the per-commit group now keeps the failed run visible instead of hiding it. No gate job relies on `HEAD`; if either helper hits that race, the next matching push or `workflow_dispatch` regenerates the change on the new `main`. No workflow step needed a change for this beyond the concurrency policy.
+`site-captures.yml` no longer commits; R296 retired its dead external source and it now validates/generates from committed repository screenshots and builds the site with read-only permissions. See `console/docs/site-captures.md`.
+
+`lockfile.yml` checks out its event commit and pushes only when there is a change. If another chat pushes a commit before its `git push`, the push can be rejected as non-fast-forward. That is a push race, not a cancellation, and the per-commit group now keeps the failed run visible instead of hiding it. No gate job relies on `HEAD`; if the helper hits that race, the next matching push or `workflow_dispatch` regenerates the change on the new `main`. No workflow step needed a change for this beyond the concurrency policy.
 
 ## What is not proven locally
 
