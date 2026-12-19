@@ -5,6 +5,20 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Hostile repository gpg.program execution blocked (R329)
+
+Audited the December 2026 MCP reference-server advisory classes against our
+own git, filesystem, sandbox and fetch code. One class reproduced: a hostile
+workspace repository with `commit.gpgsign = true` and `gpg.program = <script>`
+in `.git/config` made `git_commit` run the script. The shared local git safety
+flags now pass `-c commit.gpgsign=false -c tag.gpgsign=false`, so signing
+cannot start a repository-defined program. Symlink and path traversal,
+argument injection, fetch redirect/scheme escape and repository `core.worktree`
+already refused the hostile inputs. Tests were added to the existing
+`execution-security` suite (88 suites stay 88); no tool name, schema, count,
+threshold or workflow changed. Proof:
+`console/docs/proof/r329-december-advisory-audit.md`.
+
 ### Round 32 research and next-stage plan (R328)
 
 Added `console/docs/research/round32-2026-12.md`: round 31 is 5/5 on main at `296e3918` (including R321/T92 compressed request bodies), fresh KPI measurements (cold start 600.34 ms CI median, p95 startup gate 198.24 ms and speed bench 171.98 ms, 7 matching prefix hashes, 382 tools in 52 groups, 88 suites, 20 hosts, 6 languages, 26/26 checks green), source-checked SDK 2.6.0, registry v1.8.37–v1.8.40, reference-server advisories and SEP-3609/3635/3646 status, and the next task plan (T95/R331 fetch response cap, T96/R332 git hostile-repository tests, T97/R333 registry hosted-probe tests, T98/R334 SDK 2.6.0 Skills migration under D34, T99/R335 registry ledger). No code, dependency, publish, version, threshold or surface change; D34 (SDK 2.6.0 adoption, default B) and D35 (response-byte cap, default A) recorded.

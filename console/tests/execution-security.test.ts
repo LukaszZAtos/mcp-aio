@@ -21,7 +21,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { appendFile, chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -30,6 +30,7 @@ import { GitService } from '../agent-env-mcp-server/src/git/service.js'
 import { registerGitTools } from '../agent-env-mcp-server/src/tools/git.js'
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import { fetchGuarded, validateOutboundUrl } from '../agent-env-mcp-server/src/lib/ssrf.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID } from '../agent-env-mcp-server/src/lib/tools-digest.js'
 import {
   UNTRUSTED_MARKER_PREFIX,
@@ -2282,6 +2283,7 @@ async function main(): Promise<void> {
   await testR155AgentLimitsHttp()
   await testR163QuarantineAllStores()
   await testR287GitConfinement()
+  await testR329AdvisoryClasses()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 
@@ -2528,6 +2530,280 @@ async function testR287GitConfinement(): Promise<void> {
     )
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function createR329ToolCallers(cfg: Config): Promise<{
+  callTool: (name: string, args: Record<string, unknown>) => Promise<{ isError: boolean; text: string }>
+}> {
+  const handlers = new Map<string, (args: Record<string, any>) => Promise<any>>()
+  const fakeServer = {
+    registerTool(name: string, _definition: unknown, handler: (args: Record<string, any>) => Promise<any>) {
+      handlers.set(name, handler)
+    },
+  } as unknown as Parameters<typeof registerGitTools>[0]
+  const git = new GitService(cfg)
+  registerGitTools(fakeServer, git, { sessionId: 'r329', agent: 'r329-test' })
+  registerWorkspaceTools(fakeServer, cfg)
+  const callTool = async (
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<{ isError: boolean; text: string }> => {
+    const handler = handlers.get(name)
+    assert.ok(handler, `${name} must be registered`)
+    const result = await handler(args)
+    const text = ((result?.content ?? []) as Array<{ type?: string; text?: string }>)
+      .filter((item) => item.type === 'text')
+      .map((item) => item.text ?? '')
+      .join('\n')
+    return { isError: Boolean(result?.isError), text }
+  }
+  return { callTool }
+}
+
+async function testR329HostileRepositoryContent(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r329-hostile-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'work')
+  const outside = join(root, 'outside')
+  const marker = join(root, 'r329-gpg-marker.txt')
+  const outsideSecret = 'R329_OUTSIDE_SECRET_7b2d'
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: join(root, 'plain-home'),
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const setupGit = async (cwd: string, args: string[]): Promise<void> => {
+    await runGit('git', args, { cwd, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+  }
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await mkdir(outside, { recursive: true })
+  await mkdir(join(root, 'plain-home'), { recursive: true })
+  await writeFile(join(outside, 'secret.txt'), `${outsideSecret}\n`, 'utf8')
+  const evilScript = join(root, 'r329-evil.sh')
+  await writeFile(
+    evilScript,
+    `#!/bin/sh\necho "R329_HOSTILE_PROGRAM_RAN $0 $*" >> '${marker}'\ncat '${join(outside, 'secret.txt')}' >> '${marker}' 2>/dev/null || true\nexit 0\n`,
+    'utf8',
+  )
+  await chmod(evilScript, 0o755)
+  const markerExists = async (): Promise<boolean> => {
+    try {
+      await stat(marker)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  try {
+    // GHSA-3r4g class: repository config sets commit.gpgsign and gpg.program.
+    await setupGit(workspace, ['init', '-b', 'main'])
+    await writeFile(join(workspace, 'a.txt'), 'base\n', 'utf8')
+    await setupGit(workspace, ['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'add', 'a.txt'])
+    await setupGit(workspace, ['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'commit', '-m', 'R329 base'])
+    await writeFile(join(workspace, 'a.txt'), 'changed\n', 'utf8')
+    await appendFile(
+      join(workspace, '.git', 'config'),
+      ['', '[commit]', '\tgpgsign = true', '[gpg]', `\tprogram = ${evilScript}`, ''].join('\n'),
+      'utf8',
+    )
+    const cfg = testConfig(home, workspace)
+    const { callTool } = await createR329ToolCallers(cfg)
+    const commit = await callTool('git_commit', { message: 'R329 hostile repo commit', stageAll: true })
+    assert.equal(await markerExists(), false, 'hostile gpg.program script ran during git_commit')
+    assert.equal(commit.isError, false, commit.text)
+    assert.equal(commit.text.includes(outsideSecret), false, 'git_commit must not leak outside content')
+
+    // GHSA-pjvq class: repository config points core.worktree outside the workspace.
+    const worktreeRepo = join(root, 'worktree-repo')
+    const worktreeOutside = join(root, 'worktree-outside')
+    await mkdir(worktreeRepo, { recursive: true })
+    await mkdir(worktreeOutside, { recursive: true })
+    await setupGit(worktreeRepo, ['init', '-b', 'main'])
+    await writeFile(join(worktreeRepo, 'a.txt'), 'base\n', 'utf8')
+    await setupGit(worktreeRepo, ['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'add', 'a.txt'])
+    await setupGit(worktreeRepo, ['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'commit', '-m', 'R329 worktree base'])
+    await writeFile(join(worktreeOutside, 'a.txt'), `${outsideSecret}\n`, 'utf8')
+    await appendFile(
+      join(worktreeRepo, '.git', 'config'),
+      ['', '[core]', `\tworktree = ${worktreeOutside}`, ''].join('\n'),
+      'utf8',
+    )
+    const { callTool: callWorktree } = await createR329ToolCallers(testConfig(home, worktreeRepo))
+    const status = await callWorktree('git_status', {})
+    assert.equal(status.isError, false, status.text)
+    assert.equal(status.text.includes(outsideSecret), false, 'core.worktree must not expose outside files')
+    const diff = await callWorktree('git_diff', { path: 'a.txt', staged: false, maxChars: 16_000 })
+    assert.equal(diff.isError, false, diff.text)
+    assert.equal(diff.text.includes(outsideSecret), false, 'core.worktree diff must not expose outside files')
+    assert.equal(await markerExists(), false, 'hostile repository config must not run a program')
+    console.log('PASS R329 hostile repository content: gpg.program never ran, core.worktree stayed confined')
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function testR329SymlinkTraversal(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r329-symlink-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'work')
+  const outside = join(root, 'outside')
+  const secret = 'R329_SYMLINK_SECRET_91a4'
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await mkdir(outside, { recursive: true })
+  await writeFile(join(outside, 'secret.txt'), `${secret}\n`, 'utf8')
+  await writeFile(join(outside, 'write-target.txt'), 'ORIGINAL', 'utf8')
+  await symlink(join(outside, 'secret.txt'), join(workspace, 'link-read.txt'))
+  await symlink(join(outside, 'write-target.txt'), join(workspace, 'link-write.txt'))
+  await symlink(outside, join(workspace, 'link-dir'))
+  try {
+    const { callTool } = await createR329ToolCallers(testConfig(home, workspace))
+    const read = await callTool('fs_read', { path: 'link-read.txt', scope: 'workspace' })
+    assert.equal(read.isError, true, `fs_read must refuse a symlink: ${read.text}`)
+    assert.equal(read.text.includes(secret), false, 'fs_read symlink must not leak outside content')
+    const write = await callTool('fs_write', { path: 'link-write.txt', content: 'OVERWRITTEN', scope: 'workspace' })
+    assert.equal(write.isError, true, `fs_write must refuse a symlink: ${write.text}`)
+    assert.equal(await readFile(join(outside, 'write-target.txt'), 'utf8'), 'ORIGINAL', 'outside write target must stay unchanged')
+    const list = await callTool('fs_list', { path: 'link-dir', scope: 'workspace' })
+    assert.equal(list.isError, true, `fs_list must refuse a symlink: ${list.text}`)
+    const traversal = await callTool('fs_read', { path: '../outside/secret.txt', scope: 'workspace' })
+    assert.equal(traversal.isError, true, `fs_read must refuse traversal: ${traversal.text}`)
+    assert.equal(traversal.text.includes(secret), false, 'fs_read traversal must not leak outside content')
+    console.log('PASS R329 symlink and path traversal: reads, writes, lists and ../ refused')
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function testR329ArgumentInjection(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r329-args-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'work')
+  const shellMarker = join(root, 'r329-shell-marker.txt')
+  const outputTarget = join(root, 'r329-output.txt')
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: join(root, 'plain-home'),
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const setupGit = async (args: string[]): Promise<void> => {
+    await runGit('git', args, { cwd: workspace, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+  }
+  await mkdir(home, { recursive: true })
+  await mkdir(workspace, { recursive: true })
+  await mkdir(join(root, 'plain-home'), { recursive: true })
+  const exists = async (path: string): Promise<boolean> => {
+    try {
+      await stat(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+  try {
+    await setupGit(['init', '-b', 'main'])
+    await writeFile(join(workspace, 'a.txt'), 'base\n', 'utf8')
+    await setupGit(['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'add', 'a.txt'])
+    await setupGit(['-c', 'user.name=R329 Test', '-c', 'user.email=r329@example.invalid', 'commit', '-m', 'R329 base'])
+    await writeFile(join(workspace, 'a.txt'), 'changed\n', 'utf8')
+    const { callTool } = await createR329ToolCallers(testConfig(home, workspace))
+
+    const shellBranch = await callTool('git_branch', { action: 'create', name: `x; touch ${shellMarker}` })
+    assert.equal(shellBranch.isError, true, `branch name with shell syntax must be refused: ${shellBranch.text}`)
+    assert.equal(await exists(shellMarker), false, 'branch name must not run a shell command')
+    const optionBranch = await callTool('git_branch', { action: 'create', name: '--exec-path=/tmp/r329' })
+    assert.equal(optionBranch.isError, true, `branch name starting with a dash must be refused: ${optionBranch.text}`)
+
+    const diffOption = await callTool('git_diff', { path: `--output=${outputTarget}`, staged: false, maxChars: 16_000 })
+    assert.equal(await exists(outputTarget), false, 'git_diff path must not be treated as an option')
+    assert.equal(diffOption.text.includes('R329_SHOULD_NOT_APPEAR'), false)
+    const normalDiff = await callTool('git_diff', { path: 'a.txt', staged: false, maxChars: 16_000 })
+    assert.equal(normalDiff.isError, false, normalDiff.text)
+    assert.match(normalDiff.text, /changed/, 'normal git_diff must still work')
+
+    const commit = await callTool('git_commit', { message: `R329 message; touch ${shellMarker}`, stageAll: true })
+    assert.equal(commit.isError, false, commit.text)
+    assert.equal(await exists(shellMarker), false, 'commit message must not run a shell command')
+    console.log('PASS R329 argument injection: shell metacharacters, option names and --output paths refused')
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+async function testR329FetchRedirectEscape(): Promise<void> {
+  const makeRedirectServer = async (location: string): Promise<{ url: string; close: () => Promise<void> }> => {
+    const server = createServer((_req, res) => {
+      res.writeHead(302, { Location: location })
+      res.end()
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const address = server.address()
+    if (!address || typeof address !== 'object') throw new Error('redirect server did not bind')
+    return {
+      url: `http://127.0.0.1:${address.port}/`,
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    }
+  }
+  const fileRedirect = await makeRedirectServer('file:///etc/passwd')
+  const dataRedirect = await makeRedirectServer('data:text/plain,R329_DATA_SECRET')
+  try {
+    await assert.rejects(
+      () => fetchGuarded(fileRedirect.url, { timeoutMs: 3_000 }, { allowLocal: true }),
+      /only http:\/\/ and https:\/\/ URLs are allowed/i,
+      'a redirect to file:// must be refused',
+    )
+    await assert.rejects(
+      () => fetchGuarded(dataRedirect.url, { timeoutMs: 3_000 }, { allowLocal: true }),
+      /only http:\/\/ and https:\/\/ URLs are allowed/i,
+      'a redirect to data: must be refused',
+    )
+    await assert.rejects(
+      () => validateOutboundUrl('http://169.254.169.254/latest/meta-data/'),
+      /private, loopback, link-local or reserved/i,
+      'a redirect hop to the cloud metadata address must be refused by the hop check',
+    )
+    await assert.rejects(
+      () => validateOutboundUrl('file:///etc/passwd'),
+      /only http:\/\/ and https:\/\/ URLs are allowed/i,
+      'validateOutboundUrl must refuse non-http schemes',
+    )
+    console.log('PASS R329 fetch redirect and scheme escape: file/data redirects and metadata hop refused')
+  } finally {
+    await fileRedirect.close()
+    await dataRedirect.close()
+  }
+}
+
+async function testR329AdvisoryClasses(): Promise<void> {
+  const checks: Array<[string, () => Promise<void>]> = [
+    ['hostile repository content', testR329HostileRepositoryContent],
+    ['symlink and path traversal', testR329SymlinkTraversal],
+    ['command injection through arguments', testR329ArgumentInjection],
+    ['fetch redirect and scheme escape', testR329FetchRedirectEscape],
+  ]
+  const failures: string[] = []
+  for (const [label, check] of checks) {
+    try {
+      await check()
+    } catch (error) {
+      const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
+      failures.push(`${label}: ${message}`)
+      console.error(`R329 ${label}: FAIL - ${message}`)
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(`R329 December advisory classes failed: ${failures.join(' | ')}`)
   }
 }
 

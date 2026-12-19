@@ -99,6 +99,11 @@ export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
   'core.pager=cat',
   '-c',
   `core.attributesFile=${GIT_CONFIG_EMPTY}`,
+  // R329: a repository cannot ask git to run its gpg.program through signing.
+  '-c',
+  'commit.gpgsign=false',
+  '-c',
+  'tag.gpgsign=false',
 ]
 
 function collectFilterNamesFromText(text: string, names: Set<string>): void {
