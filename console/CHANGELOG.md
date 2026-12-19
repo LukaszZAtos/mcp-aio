@@ -30,6 +30,19 @@ no publish, no registry write, no auth change, no route change and no
 threshold or conformance baseline change. Proof:
 `console/docs/proof/r307-t87-sweep-identity-preflight.md`.
 
+### Cold-start phase profile (R306 / T86)
+
+Added `console/scripts/coldstart-profile.mts`, a measure-only phase profiler
+for `console/dist-server/server.mjs` using the production Node flags and
+temporary homes. It reports medians and p95 over 20 runs per case for cold and
+warm starts and for `--profile=gateway` versus `--profile=full`: module load
+(including a fresh-process config/env probe, Zod schema build and tool registry
+CPU samples), storage open, seed, app setup, HTTP listen, first `initialize`,
+and first `tools/list` with tool registry and schema costs per profile. No
+startup code, gate threshold (675 ms), p95 limit, Lighthouse threshold,
+`context-cost-check.mts`, tool definition, version or past proof changed.
+Proof: `console/docs/proof/r306-t86-coldstart-profile.md`.
+
 ### Context-cost checks in CI (R304 / T84)
 
 Added the `Context cost claims` job to `.github/workflows/ci.yml` on every

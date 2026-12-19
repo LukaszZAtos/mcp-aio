@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 88 |
+| Medium findings | 90 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 323 |
-| Source lines scanned | 176236 |
+| Source files scanned | 324 |
+| Source lines scanned | 177154 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 102 |
+| `fetch(` call sites | 106 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 38 |
+| Files importing `node:child_process` | 39 |
 
 ## High findings
 
@@ -53,6 +53,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts:36,37` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/coldstart-profile.mts:43` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/context-cost-ci.mts:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-de-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-es-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -95,6 +96,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/bench-server.mts:467` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/coldstart-profile.mts:401,580` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/context-cost-check.mts:475,507` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/distribution-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/docs-contract-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
