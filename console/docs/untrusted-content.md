@@ -282,6 +282,12 @@ checks that every covered tool returns an explicit error without the outside
 secret; normal relative paths, plain `..` refusals, client roots and sandbox
 reads still work.
 
+The root path itself may be a symbolic link, for example a workspace or a
+client root mounted through a link. The root is canonicalised with `realpath`
+before the check, and symbolic links below the root are refused. R283 smoke
+coverage confirms that a client root symlink to an allowed directory still
+reads and lists normal files.
+
 Open limits (R276):
 
 - This is a check-then-open containment model on Node without portable
