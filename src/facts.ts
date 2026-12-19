@@ -16,6 +16,30 @@ export const FACTS = {
 export const REPO_REF = 'main'
 
 /*
+  Host and visitor protections from the R300, R302, R303, R304 and R307
+  proofs. The section renders these counts from this one object; no number is
+  typed in a component or in the language copy.
+*/
+export const PROTECTIONS = {
+  views: 8,
+  headerCases: 30,
+  errorCases: 15,
+  hostRequired: 421,
+  hostNotAllowed: 421,
+  originRefused: 403,
+  originErrorCode: -32000,
+  unknownToolHttp: 200,
+  unknownToolCode: -32602,
+  consoleNotFound: 404,
+  buildIdHex: 16,
+  usdFigures: 114,
+  recomputedValues: 59,
+  identityDisagreements: 6,
+  sweepSteps: 16,
+  unauthorized: 401,
+} as const
+
+/*
   Measurements, each with the place it came from. The profile token costs are
   from console/docs/proof-agent-ux/tools-snapshot.json (version 0.1.72, 18 Dec
   2026): tokens are measured with gpt-tokenizer r50k_base from the server tools/list trace (tokensMeasured: true; see tasks.json).

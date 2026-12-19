@@ -3,9 +3,10 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { SITE_BUILD_ID } from '../../build-id'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
-import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
@@ -1181,6 +1182,39 @@ export const lazyUk: LazyCopy = {
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
+  },
+  protections: {
+    heading: {
+      eyebrow: 'Хост і відвідувач',
+      title: 'Захист, який хост і відвідувач можуть перевірити',
+      sub: 'Чотири засоби захисту поточної збірки, кожен узятий із власного файлу доказів. Відмова однозначна, хост перевіряється до авторизації, а жива сторінка показує свою збірку.',
+    },
+    cards: [
+      {
+        tag: 'Перегляд лише для читання',
+        title: 'UI-хости не можуть писати',
+        body: `Виклик від хоста, позначеного як застосунок, проходить одну спільну перевірку. Запис відхиляється з UI_HOST_READ_ONLY: нічого не запускається, стан не змінюється, а значення аргументів не повторюються. ${PROTECTIONS.views} подань нічого не завантажують і не відкривають зовнішніх джерел.`,
+      },
+      {
+        tag: 'Одна форма помилки',
+        title: 'Та сама форма помилки на кожному транспорті',
+        body: `Кінцева точка /mcp, API консолі та потік подій відповідають на неправильний Host або Origin одним JSON-тілом: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED або ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. У разі розбіжності між заголовком і тілом надане значення замінюється на [redacted]. Невідома назва інструмента повертає ${PROTECTIONS.unknownToolHttp} з JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found у застосунку та зібраній збірці, modern і legacy; API консолі повертає ${PROTECTIONS.consoleNotFound} із тим самим текстом повідомлення. ${PROTECTIONS.headerCases} випадків заголовків і ${PROTECTIONS.errorCases} випадків помилок проходять на застосунку та зібраній збірці.`,
+      },
+      {
+        tag: 'Перевірені хости',
+        title: 'Host і Origin до авторизації',
+        body: `Host і Origin перевіряються до авторизації на кожному захищеному маршруті. Чужий, дубльований або об’єднаний комами Host повертає ${PROTECTIONS.hostRequired}; чужий, дубльований або об’єднаний комами Origin повертає ${PROTECTIONS.originRefused}. Публічні маршрути здоров’я та виявлення зберігають власні правила.`,
+      },
+      {
+        tag: 'Підтверджена жива збірка',
+        title: 'Жива сторінка має збігатися з main',
+        body: `Збірка записує ${PROTECTIONS.buildIdHex}-значний шістнадцятковий ідентифікатор у meta-тег. Під час кожного push перевірка Site version порівнює живий id із main і завершується помилкою, якщо значення відсутнє або інше. Поточний id: ${SITE_BUILD_ID}.`,
+      },
+    ],
+    notes: [
+      `Під час кожного push зафіксована перевірка прив’язує всі ${FACTS.profiles} профілі клієнтів, ${PROTECTIONS.usdFigures} сум у USD і ${PROTECTIONS.recomputedValues} перерахованих значень до зафіксованих доказів витрат.`,
+      `Попередня перевірка реєстру перелічує ${PROTECTIONS.identityDisagreements} відкритих розбіжностей ідентичності та фіксує, що всі ${PROTECTIONS.sweepSteps} запитів сканування без облікових даних повертають ${PROTECTIONS.unauthorized}; вона не блокує, поки D29 і D30 відкриті.`,
+    ],
   },
   cta: {
     title: 'Дайте своєму агенту найкращу кімнату в домі',

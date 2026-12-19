@@ -39,6 +39,9 @@ const LazyHosting = deferred('hosting', 'scroll-mt-24 band-panel rhythm-mid', ()
 const LazyControl = deferred('security', 'scroll-mt-24 band-page rhythm-tall', () =>
   import('../sections/Control').then((m) => ({ default: m.Control })),
 )
+const LazyProtections = deferred('protections', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Protections').then((m) => ({ default: m.Protections })),
+)
 const LazyProof = deferred('proof', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Proof').then((m) => ({ default: m.Proof })),
 )
@@ -94,6 +97,7 @@ const RENDER: Record<string, () => ReactElement> = {
   ai: LazyAi,
   hosting: LazyHosting,
   security: LazyControl,
+  protections: LazyProtections,
   console: LazyConsole,
   quality: LazyAccuracy,
   learning: LazyLearning,

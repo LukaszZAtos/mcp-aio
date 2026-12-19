@@ -3,9 +3,10 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { SITE_BUILD_ID } from '../../build-id'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
-import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 
 const date = MEASURED.date
@@ -32,6 +33,7 @@ export type LazyCopy = {
   improvement: (typeof lazyEn)['improvement']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
+  protections: (typeof lazyEn)['protections']
   calculator: (typeof lazyEn)['calculator']
   start: (typeof lazyEn)['start']
   cta: (typeof lazyEn)['cta']
@@ -1199,6 +1201,39 @@ export const lazyEn = {
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
+  },
+  protections: {
+    heading: {
+      eyebrow: 'Host and visitor',
+      title: 'The guards a host and a visitor can check',
+      sub: 'Four protections from the current build, each taken from its proof file. A refusal is explicit, a host is checked before auth, and the live page proves which build it is.',
+    },
+    cards: [
+      {
+        tag: 'Read-only views',
+        title: 'UI hosts cannot write',
+        body: `A call from an app-marked host passes one shared guard. A write is refused with UI_HOST_READ_ONLY: nothing runs, no state changes, and argument values are not echoed. The ${PROTECTIONS.views} views download nothing and open no external origin.`,
+      },
+      {
+        tag: 'One error shape',
+        title: 'The same error shape on every transport',
+        body: `The /mcp endpoint, console API and event stream answer a bad Host or Origin with one JSON body: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED or ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. A header and body mismatch replaces the supplied value with [redacted]. An unknown tool name answers ${PROTECTIONS.unknownToolHttp} with JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found on the app and the built bundle, modern and legacy; the console API returns ${PROTECTIONS.consoleNotFound} with the same message text. ${PROTECTIONS.headerCases} header cases and ${PROTECTIONS.errorCases} error cases pass on the app and the built bundle.`,
+      },
+      {
+        tag: 'Checked hosts',
+        title: 'Host and Origin come before auth',
+        body: `Host and Origin are checked before authentication on every guarded route. A foreign, duplicate or comma-joined Host returns ${PROTECTIONS.hostRequired}; a foreign, duplicate or comma-joined Origin returns ${PROTECTIONS.originRefused}. Public health and discovery routes keep their own rules.`,
+      },
+      {
+        tag: 'Verified live build',
+        title: 'The live page must match main',
+        body: `The build writes a ${PROTECTIONS.buildIdHex}-hex identity into a meta tag. On every push, the Site version check compares the live id with main and fails on a missing or different value. The current id is ${SITE_BUILD_ID}.`,
+      },
+    ],
+    notes: [
+      `On every push, a recorded check pins all ${FACTS.profiles} client profiles, ${PROTECTIONS.usdFigures} USD figures and ${PROTECTIONS.recomputedValues} recomputed values against the committed cost evidence.`,
+      `A registry preflight lists ${PROTECTIONS.identityDisagreements} open identity disagreements and records that all ${PROTECTIONS.sweepSteps} credential-less sweep requests answer ${PROTECTIONS.unauthorized}; it stays non-blocking while D29 and D30 are open.`,
+    ],
   },
   cta: {
     title: 'Give your agent the best room in the house',

@@ -3,9 +3,10 @@
   those sections approaches the viewport, so the initial page stays small.
 */
 import { REPO, DOCS } from '../../content'
+import { SITE_BUILD_ID } from '../../build-id'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
-import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
@@ -1173,6 +1174,39 @@ export const lazyDe: LazyCopy = {
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
+  },
+  protections: {
+    heading: {
+      eyebrow: 'Host und Besucher',
+      title: 'Die Schutzmechanismen, die ein Host und ein Besucher prüfen können',
+      sub: 'Vier Schutzmechanismen aus dem aktuellen Build, jeweils aus der zugehörigen Proof-Datei. Eine Ablehnung ist eindeutig, ein Host wird vor der Anmeldung geprüft, und die Live-Seite belegt ihren Build.',
+    },
+    cards: [
+      {
+        tag: 'Nur-Lese-Ansichten',
+        title: 'UI-Hosts können nicht schreiben',
+        body: `Ein Aufruf von einem als App markierten Host läuft durch eine gemeinsame Wache. Ein Schreibzugriff wird mit UI_HOST_READ_ONLY abgelehnt: nichts läuft, kein Zustand ändert sich, und Argumentwerte werden nicht wiederholt. Die ${PROTECTIONS.views} Ansichten laden nichts herunter und öffnen keinen externen Ursprung.`,
+      },
+      {
+        tag: 'Eine Fehlerform',
+        title: 'Dieselbe Fehlerform auf jedem Transport',
+        body: `Der /mcp-Endpunkt, die Konsolen-API und der Ereignisstrom antworten auf einen falschen Host oder Origin mit einem JSON-Body: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED oder ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Bei einer Abweichung zwischen Header und Body wird der gelieferte Wert durch [redacted] ersetzt. Ein unbekannter Werkzeugname antwortet mit ${PROTECTIONS.unknownToolHttp} und JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found in der App und im gebauten Bundle, modern und legacy; die Konsolen-API liefert ${PROTECTIONS.consoleNotFound} mit demselben Meldungstext. ${PROTECTIONS.headerCases} Header-Fälle und ${PROTECTIONS.errorCases} Fehlerfälle bestehen auf der App und dem gebauten Bundle.`,
+      },
+      {
+        tag: 'Geprüfte Hosts',
+        title: 'Host und Origin vor der Anmeldung',
+        body: `Host und Origin werden auf jeder geschützten Route vor der Authentifizierung geprüft. Ein fremder, doppelter oder kommagetrennter Host liefert ${PROTECTIONS.hostRequired}; ein fremder, doppelter oder kommagetrennter Origin liefert ${PROTECTIONS.originRefused}. Öffentliche Health- und Discovery-Routen behalten ihre eigenen Regeln.`,
+      },
+      {
+        tag: 'Verifizierter Live-Build',
+        title: 'Die Live-Seite muss zu main passen',
+        body: `Der Build schreibt eine ${PROTECTIONS.buildIdHex}-stellige Hex-ID in ein Meta-Tag. Bei jedem Push vergleicht die Site-Version-Prüfung die Live-ID mit main und scheitert bei einem fehlenden oder anderen Wert. Aktuelle ID: ${SITE_BUILD_ID}.`,
+      },
+    ],
+    notes: [
+      `Bei jedem Push bindet eine aufgezeichnete Prüfung alle ${FACTS.profiles} Client-Profile, ${PROTECTIONS.usdFigures} USD-Werte und ${PROTECTIONS.recomputedValues} neu berechnete Werte an die festgeschriebenen Kostennachweise.`,
+      `Ein Registry-Preflight listet ${PROTECTIONS.identityDisagreements} offene Identitätsabweichungen und hält fest, dass alle ${PROTECTIONS.sweepSteps} Sweep-Anfragen ohne Zugangsdaten ${PROTECTIONS.unauthorized} antworten; er bleibt nicht blockierend, solange D29 und D30 offen sind.`,
+    ],
   },
   cta: {
     title: 'Geben Sie Ihrem Agenten das beste Zimmer im Haus',

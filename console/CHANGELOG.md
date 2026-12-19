@@ -5,6 +5,19 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: host and visitor protections section (R312)
+
+Added the `#protections` section after Security on the root site, in all six
+languages (EN, DE, ES, FR, UK, PL). Four cards cover read-only UI views
+(R302), one error shape on every transport (R303, including the R309 uniform
+unknown-tool answer), checked Host and Origin headers (R303) and the verified
+live build identity (R300). Two notes state
+the pinned context-cost check (R304) and the identity and hosted-sweep
+preflight (R307). All counts come from `src/facts.ts` (`PROTECTIONS`); the
+copy stays in the existing lazy language chunks and adds no dependency. No
+version bump, server code, test, threshold or workflow change. Proof:
+`console/docs/proof/r312-site-round30.md`.
+
 ### Identity and hosted-sweep preflight (R307 / T87)
 
 Added `console/scripts/sweep-identity-preflight.mts`, run with

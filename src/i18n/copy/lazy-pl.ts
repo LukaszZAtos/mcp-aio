@@ -3,9 +3,10 @@
   któraś z tych sekcji zbliża się do widoku, żeby początkowa strona pozostała mała.
 */
 import { REPO, DOCS } from '../../content'
+import { SITE_BUILD_ID } from '../../build-id'
 import { ACCURACY_CONTROL12, ACCURACY_FACTS } from '../../accuracy-data'
 import { FAILURE_LEARNING, LEARNING_FACTS, NEXT_STEP_HINT } from '../../learning-data'
-import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS } from '../../facts'
+import { EVAL, FACTS, MEASURED, PLAYBOOK_FACTS, PROTECTIONS } from '../../facts'
 import { QUALITY_EVAL } from '../../quality-eval-data'
 import type { LazyCopy } from './lazy-en'
 
@@ -1181,6 +1182,39 @@ export const lazyPl: LazyCopy = {
         { label: '.github/workflows/ci.yml', href: `${REPO}/blob/main/.github/workflows/ci.yml` },
       ],
     },
+  },
+  protections: {
+    heading: {
+      eyebrow: 'Host i odwiedzający',
+      title: 'Zabezpieczenia, które host i odwiedzający mogą sprawdzić',
+      sub: 'Cztery zabezpieczenia z bieżącego builda, każde wzięte z własnego pliku dowodu. Odmowa jest jednoznaczna, host jest sprawdzany przed uwierzytelnieniem, a działająca strona pokazuje swój build.',
+    },
+    cards: [
+      {
+        tag: 'Widoki tylko do odczytu',
+        title: 'Hosty UI nie mogą zapisywać',
+        body: `Wywołanie od hosta oznaczonego jako aplikacja przechodzi przez jedną wspólną straż. Zapis jest odrzucany z UI_HOST_READ_ONLY: nic się nie uruchamia, stan się nie zmienia, a wartości argumentów nie są powtarzane. ${PROTECTIONS.views} widoków niczego nie pobiera i nie otwiera zewnętrznego źródła.`,
+      },
+      {
+        tag: 'Jedna forma błędu',
+        title: 'Ta sama forma błędu na każdym transporcie',
+        body: `Endpoint /mcp, API konsoli i strumień zdarzeń odpowiadają na zły Host lub Origin jednym ciałem JSON: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED albo ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Rozbieżność nagłówka i ciała zamienia podaną wartość na [redacted]. Nieznana nazwa narzędzia zwraca ${PROTECTIONS.unknownToolHttp} z JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found w aplikacji i zbudowanym pakiecie, modern i legacy; API konsoli zwraca ${PROTECTIONS.consoleNotFound} z tym samym tekstem komunikatu. ${PROTECTIONS.headerCases} przypadków nagłówka i ${PROTECTIONS.errorCases} przypadków błędu przechodzi w aplikacji i zbudowanym pakiecie.`,
+      },
+      {
+        tag: 'Sprawdzone hosty',
+        title: 'Host i Origin przed uwierzytelnieniem',
+        body: `Host i Origin są sprawdzane przed uwierzytelnieniem na każdej chronionej trasie. Obcy, zduplikowany lub połączony przecinkami Host zwraca ${PROTECTIONS.hostRequired}; obcy, zduplikowany lub połączony przecinkami Origin zwraca ${PROTECTIONS.originRefused}. Publiczne trasy zdrowia i wykrywania zachowują własne zasady.`,
+      },
+      {
+        tag: 'Zweryfikowany działający build',
+        title: 'Działająca strona musi zgadzać się z main',
+        body: `Build zapisuje ${PROTECTIONS.buildIdHex}-znakowy szesnastkowy identyfikator w tagu meta. Przy każdym pushu sprawdzenie Site version porównuje działający id z main i kończy się błędem, gdy wartości brakuje albo jest inna. Bieżący id: ${SITE_BUILD_ID}.`,
+      },
+    ],
+    notes: [
+      `Przy każdym pushu zapisane sprawdzenie wiąże wszystkie ${FACTS.profiles} profile klientów, ${PROTECTIONS.usdFigures} kwot w USD i ${PROTECTIONS.recomputedValues} przeliczonych wartości z zatwierdzonymi dowodami kosztów.`,
+      `Wstępne sprawdzenie rejestru wymienia ${PROTECTIONS.identityDisagreements} otwartych rozbieżności tożsamości i odnotowuje, że wszystkie ${PROTECTIONS.sweepSteps} żądania skanowania bez danych logowania zwracają ${PROTECTIONS.unauthorized}; pozostaje nieblokujące, dopóki D29 i D30 są otwarte.`,
+    ],
   },
   cta: {
     title: 'Daj swojemu agentowi najlepszy pokój w domu',
