@@ -39,6 +39,11 @@
  *   npx tsx scripts/coldstart-profile.mts                 # 20 runs per case
  *   npx tsx scripts/coldstart-profile.mts --runs=20 --report=/tmp/r306.json
  *   npx tsx scripts/coldstart-profile.mts --runs=2        # quick shape check
+ *   npx tsx scripts/coldstart-profile.mts --runs=20 --compile-cache=/tmp/v8-cache --report=/tmp/r317.json
+ *
+ * R317: `--compile-cache=<dir>` sets NODE_COMPILE_CACHE for the fresh server
+ * children only. Without the flag the child environment has no compile cache
+ * (the flag is off by default). The directory is created by Node on first use.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -67,6 +72,7 @@ function argValue(name: string): string | null {
 const runsArg = argValue('runs')
 const RUNS = Math.max(1, Number.parseInt(runsArg ?? '20', 10) || 20)
 const REPORT_PATH = argValue('report')
+const COMPILE_CACHE_DIR = argValue('compile-cache')
 
 function round(value: number, digits = 2): number {
   const factor = 10 ** digits
@@ -319,23 +325,26 @@ async function runColdOnce(profile: ProfileId, runIndex: number): Promise<ColdRu
   const home = join('/tmp', `coldstart-profile-cold-${profile}-${process.pid}-${runIndex}-${Date.now()}`)
   await mkdir(home, { recursive: true })
   const port = await freePort()
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    PORT: String(port),
+    NODE_ENV: 'production',
+    AGENT_ENV_HOME: home,
+    AGENT_ENV_WORKSPACE_DIR: consoleRoot,
+    AGENT_ENV_UI_TOKEN: TOKEN,
+    AGENT_ENV_OTEL: '',
+    AGENT_ENV_OTEL_ENDPOINT: '',
+    AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
+    AGENT_ENV_STARTUP_DIAGNOSTICS: '1',
+  }
+  if (COMPILE_CACHE_DIR) childEnv.NODE_COMPILE_CACHE = COMPILE_CACHE_DIR
+  else delete childEnv.NODE_COMPILE_CACHE
   const child = spawn(
     process.execPath,
     [...SERVER_NODE_FLAGS, '--inspect-brk=127.0.0.1:0', 'dist-server/server.mjs'],
     {
       cwd: consoleRoot,
-      env: {
-        ...process.env,
-        PORT: String(port),
-        NODE_ENV: 'production',
-        AGENT_ENV_HOME: home,
-        AGENT_ENV_WORKSPACE_DIR: consoleRoot,
-        AGENT_ENV_UI_TOKEN: TOKEN,
-        AGENT_ENV_OTEL: '',
-        AGENT_ENV_OTEL_ENDPOINT: '',
-        AGENT_ENV_TOOLS_RATE_LIMIT_ENABLED: '0',
-        AGENT_ENV_STARTUP_DIAGNOSTICS: '1',
-      },
+      env: childEnv,
       stdio: ['ignore', 'ignore', 'pipe'],
     },
   )
@@ -762,15 +771,18 @@ async function measureConfigParse(runs: number): Promise<{ median: number; p95: 
     const code =
       "const t=performance.now(); await import(process.env.COLDSTART_CONFIG_PROBE); console.log((performance.now()-t).toFixed(4))"
     for (let i = 0; i < runs; i += 1) {
+      const probeEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        COLDSTART_CONFIG_PROBE: pathToFileURL(probePath).href,
+        AGENT_ENV_HOME: join('/tmp', `coldstart-config-home-${process.pid}-${i}`),
+        AGENT_ENV_WORKSPACE_DIR: consoleRoot,
+        NODE_ENV: 'production',
+      }
+      if (COMPILE_CACHE_DIR) probeEnv.NODE_COMPILE_CACHE = COMPILE_CACHE_DIR
+      else delete probeEnv.NODE_COMPILE_CACHE
       const result = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
         encoding: 'utf8',
-        env: {
-          ...process.env,
-          COLDSTART_CONFIG_PROBE: pathToFileURL(probePath).href,
-          AGENT_ENV_HOME: join('/tmp', `coldstart-config-home-${process.pid}-${i}`),
-          AGENT_ENV_WORKSPACE_DIR: consoleRoot,
-          NODE_ENV: 'production',
-        },
+        env: probeEnv,
         timeout: 15_000,
       })
       const value = Number.parseFloat((result.stdout ?? '').trim().split('\n').pop() ?? '')
@@ -845,6 +857,7 @@ async function main(): Promise<void> {
     },
     runs: RUNS,
     serverNodeFlags: SERVER_NODE_FLAGS,
+    compileCacheDir: COMPILE_CACHE_DIR,
     warmBundleImportMs: round(warmImportMs),
     cases: {},
   }

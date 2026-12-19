@@ -7,6 +7,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { createRequire } from 'node:module'
 import { createCatalogCache } from './src/server/catalog-cache.js'
 import type { Client } from '@modelcontextprotocol/client'
 import { createMcpHandler, InMemoryServerEventBus, InMemoryTransport, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
@@ -14994,6 +14995,26 @@ async function startServer() {
 
   httpServer.listen(port, '0.0.0.0', () => {
     startupDiag('listening')
+    // R317: NODE_COMPILE_CACHE is off by default. When an operator opts in by
+    // setting that environment variable, persist the V8 compile cache after the
+    // startup modules are compiled; a long-running server does not exit on
+    // SIGTERM, so Node would otherwise never write the cache to disk. Older
+    // Node versions may lack these helpers, so load them through require and
+    // check at runtime.
+    if (process.env.NODE_COMPILE_CACHE) {
+      const nodeModule = createRequire(import.meta.url)('node:module') as {
+        getCompileCacheDir?: () => string | undefined
+        flushCompileCache?: () => void
+      }
+      if (typeof nodeModule.getCompileCacheDir === 'function' && nodeModule.getCompileCacheDir()) {
+        try {
+          nodeModule.flushCompileCache?.()
+        } catch {
+          // A read-only or full cache directory must not stop the server.
+        }
+        startupDiag('compile-cache-flush')
+      }
+    }
     if (process.env.AGENT_ENV_SKILL_SYNC === '1') startCatalogSync(stores.sources, stores.config)
     process.stdout.write(`MCP-AIO server listening on http://0.0.0.0:${port} (MCP HTTP: /mcp)\n`)
     void autoUpdate.markBooted().catch((error) => {

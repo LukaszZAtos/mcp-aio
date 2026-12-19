@@ -90,6 +90,40 @@ release-cut decision. Proof: `console/docs/proof/r314-no-polish-leftovers.md`.
 
 Added `console/docs/contributing.md` as the one page a contributor reads before adding a tool or a host: the tool files, description template, 8-parameter limit, annotations, `outputSchema`, snapshot refresh, tests and proof; the host lists, `config <host>`, matrix copies, doc page and host smoke test; single sources for documented numbers and `check:facts`; frozen probes and prefix hashes with the rules for when they may change; what never to change to get a green run; and the local command order before a push. Linked it from `console/README.md` and the new `console/docs/README.md` index, and added the light `console/scripts/check-contributing-guide.mts` check that every command named in the guide exists in a `package.json` or a workflow. No version bump, tool, host, server code, test, threshold, workflow, conformance baseline or past proof change. Proof: `console/docs/proof/r315-contributor-guide.md`.
 
+### V8 compile cache for server start (R317)
+
+Measured Node's V8 compile cache (`NODE_COMPILE_CACHE`) on the built server
+start with `console/scripts/coldstart-profile.mts`: two paired 20-run runs on
+the same machine show a cold-total median saving of 22 to 116 ms (average about
+56 to 78 ms; p95 savings 79 to 149 ms) and a module-load median saving of 52 to
+112 ms. The R306 estimate of 100 to 180 ms is not proven at the top on this VM.
+The cache is
+**off by default and opt-in** through the standard `NODE_COMPILE_CACHE=<dir>`
+environment variable; no package script, workflow, Docker image, startup gate,
+p95 limit, context-cost check, conformance baseline or past proof changed.
+
+- `console/server.ts`: at the listening step, when `NODE_COMPILE_CACHE` is set
+  and Node reports a cache directory, call `flushCompileCache()` so a
+  long-running server writes the cache before SIGTERM (without this call the
+  cache files were not written). The helper is loaded with `createRequire` and
+  checked at runtime so Node versions without the API still start. When the
+  variable is unset, the new branch is skipped and the startup path is
+  otherwise identical. A read-only or full cache directory is caught and does
+  not stop the server; in that case Node skips the cache and startup works
+  without a saving. Diagnostic label `compile-cache-flush` appears only when
+  startup diagnostics are enabled.
+- `console/scripts/coldstart-profile.mts`: optional `--compile-cache=<dir>`
+  flag for the same measurement; when absent it removes `NODE_COMPILE_CACHE`
+  from the child environment, so the off state is clean. The report records
+  `compileCacheDir`.
+
+Cost: the cache lives under the chosen directory in a Node version and
+architecture subdirectory; the server wrote 8 files, 2,022,336 bytes
+(1.93 MiB) for Node v24.22.1 x64. First start pays about 1.2 ms to write it
+(0.3 ms when already current); a Node version change uses a new subdirectory,
+leaves the old files until cleaned, and pays a cold compile plus write again.
+Proof: `console/docs/proof/r317-v8-compile-cache.md`.
+
 ### Site: host and visitor protections section (R312)
 
 Added the `#protections` section after Security on the root site, in all six
