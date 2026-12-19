@@ -4427,6 +4427,79 @@ an error label, and the budget gauge with the short token label. Section 7
 covers budget alert markers: one warning and one exceeded per threshold per
 period, no repeat, clean markers in the next period. Proof:
 `console/docs/proof/r230-r31-prometheus.md`.
+### Grafana dashboard and PromQL alert rules (R242 / T34)
+
+The R230 `/metrics` endpoint is unchanged. A ready operator pack lives in
+`console/docs/observability/`:
+
+- [grafana-dashboard.json](observability/grafana-dashboard.json) — one Grafana
+  dashboard (uid `mcp-aio-operator`) with six panels: calls by status, error
+  rate, duration p95, tokens used per second by profile, estimated USD cost by
+  profile and per-token budget used percent. The template variables `profile`
+  and `tool_group` are filled with `label_values(mcp_server_calls_total, ...)`
+  and default to All (`.*`); every panel also has a Prometheus data source
+  variable `DS_PROMETHEUS`.
+- [prometheus-alerts.yml](observability/prometheus-alerts.yml) — three alert
+  rules in the `mcp-aio-operator` group:
+  - `McpAioToolErrorRateHigh`: error rate above 5% for 10 minutes, per profile;
+  - `McpAioToolP95LatencyHigh`: p95 duration above 1 second for 10 minutes,
+    per profile;
+  - `McpAioTokenBudgetNearLimit`: budget used percent at least 80 in
+    `warning` or `stop` state for 5 minutes, per profile, period and
+    `token_label`.
+
+The thresholds are operator examples. Change them in your own Prometheus or
+Grafana; they are not application gates and no server threshold was changed.
+The rules are plain PromQL and do not use Grafana variables; the dashboard uses
+`profile=~"$profile"` and `tool_group=~"$tool_group"` filters only.
+
+**Access:** `/metrics` stays admin-only (see above): send the admin Bearer
+token from a credentials file, never in a URL, label or commit. The same token
+also lets Prometheus scrape a local console (`scheme: http`,
+`targets: ['127.0.0.1:3000']`, port from `PORT`); the repository scrape
+example is under "Prometheus `/metrics` (R230 / R31 T21)" above.
+
+**Prometheus scrape and rules example (`prometheus.yml`):**
+
+```yaml
+rule_files:
+  - /etc/prometheus/mcp-aio-alerts.yml
+
+scrape_configs:
+  - job_name: mcp-aio
+    metrics_path: /metrics
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/mcp-aio-admin-token
+    static_configs:
+      - targets: ['mcp.zielu.uk']
+```
+
+Copy `prometheus-alerts.yml` to `/etc/prometheus/mcp-aio-alerts.yml` (or
+point `rule_files` at your checkout) and reload Prometheus. Put the admin
+token in a file readable only by the Prometheus user.
+
+**Import the dashboard in Grafana:** Dashboards → New → Import → upload
+`grafana-dashboard.json` (or paste its JSON) → choose the Prometheus data
+source for `DS_PROMETHEUS` → Import. Pick one or more values in the Profile
+and Tool group selectors; All uses `.*`. The dashboard contains no secrets
+and expects no plugin beyond core Prometheus panels.
+
+**Labels and privacy:** the pack only uses labels that exist in the R230
+output: `profile`, `tool_group`, `tool_name`, `status`, `budget_state`,
+`budget_period`, `token_label` and the histogram bucket `le`. There are no
+argument, prompt, result or content labels; `token_label` is the short
+`tok_<8 hex>` form, never a raw token id.
+
+Tests (R242): `console/tests/observability-dashboard.test.ts` parses the
+dashboard JSON, checks the `profile` and `tool_group` variables, checks the
+three alert rules, renders a sample `/metrics` document from
+`renderPrometheusMetrics` and verifies that every metric name and label key
+used in panel targets, variable queries and rule expressions exists in that
+output, is on the allowed label list and never suggests arguments, prompts or
+content. Proof: `console/docs/proof/r242-t34-grafana-pack.md`.
+
 ## 59. Continuous Improvement: jeden cykl zmiany i raport KPI (R226)
 
 Kazda zmiana (kontekst, wyszukiwanie narzedzi, podpowiedzi, koszty, skaner,

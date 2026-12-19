@@ -1,0 +1,43 @@
+# R242 / T34: Prometheus alert rules for the MCP-AIO `/metrics` endpoint (R230).
+# Load this file with `rule_files` in prometheus.yml. Thresholds are operator
+# examples; change them in your own Prometheus, not in the application gates.
+groups:
+  - name: mcp-aio-operator
+    interval: 30s
+    rules:
+      - alert: McpAioToolErrorRateHigh
+        expr: |
+          sum by (profile) (rate(mcp_server_errors_total[5m]))
+          /
+          clamp_min(sum by (profile) (rate(mcp_server_calls_total[5m])), 1e-9)
+          > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP-AIO tool error rate above 5% for profile {{ $labels.profile }}"
+          description: "Error rate from /metrics stayed above 0.05 for 10 minutes. Check mcp_server_errors_total and recent traces for the tool names in this profile; labels never contain arguments, prompts or result content."
+
+      - alert: McpAioToolP95LatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, profile) (rate(mcp_server_operation_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP-AIO tool p95 latency above 1 s for profile {{ $labels.profile }}"
+          description: "p95 tool call duration from mcp_server_operation_duration_seconds_bucket stayed above 1 second for 10 minutes. Compare with the startup/memory benchmark gate and inspect slow tool names."
+
+      - alert: McpAioTokenBudgetNearLimit
+        expr: |
+          max by (profile, budget_period, token_label, budget_state) (
+            mcp_budget_state{budget_state=~"warning|stop"}
+          ) >= 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MCP-AIO token budget near limit for {{ $labels.token_label }} ({{ $labels.profile }}, {{ $labels.budget_period }}, {{ $labels.budget_state }})"
+          description: "Per-token budget used percent from mcp_budget_state is at least 80 in warning or stop state for 5 minutes. token_label is the short tok_<8 hex> label, never a raw token id."

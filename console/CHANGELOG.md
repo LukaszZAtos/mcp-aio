@@ -42,6 +42,19 @@ Site copy uses the facts template, so all six languages were regenerated; no
 manual translation of new site sections was needed. Docs:
 `console/docs/context-optimizer.md` and the runbook section "Context optimizer
 (R225)". Proof: `console/docs/proof/r225-context-optimizer.md`.
+
+### Operator observability: Grafana dashboard and PromQL alert rules (R242 / T34)
+
+Added `console/docs/observability/grafana-dashboard.json` (six panels, `profile`
+and `tool_group` variables, Prometheus data source variable) and
+`console/docs/observability/prometheus-alerts.yml` (three PromQL rules: tool
+error rate, tool p95 latency, per-token budget near limit). The runbook section
+58 has the scrape/rules example, Grafana import steps, access note and label
+rules. New test `console/tests/observability-dashboard.test.ts` checks that
+every metric name and label used by the pack exists in the `/metrics` output
+and that no label suggests arguments, prompts or content. No new endpoint, tool,
+version, gate threshold, ranking, frozen set or limit changed.
+
 ### Site: Continuous Improvement (R226) and cost alerts with forecast (R223) sections (R238)
 
 Added the `#improvement` section to the public site in six languages, between `#learning` and `#inside`. The Continuous Improvement card shows the cycle -> experiment -> report flow, the three `optimization_journal` tools (`continuous_improvement_cycle`, `continuous_improvement_experiment`, `continuous_improvement_report`), store `$AGENT_ENV_HOME/improvement/experiments.json`, admin API `/api/continuous-improvement/*`, decisions, the real R221 frozen-set SHA-256 and the R225 context hook status (hook ready; R225 module not on `main`, stated as in progress). Its KPI chart is explicitly labelled demo output from example inputs (tokens_pack 1000 -> 760, cost 0.4 -> 0.32, task_success 0.7 -> 0.72, relevance_accuracy 0.8 -> 0.82), computed by the tool; no live experiment ledger is committed. The cost alerts card shows Events `budget.warning`/`budget.exceeded`/`slo.warning`/`slo.critical`, resource `agentenv://alerts`, admin `GET /api/operator-alerts`, forecast fields (basis `current_rate` plus the separate R220 `linear_window` row forecast), OpenTelemetry token/cost/budget names and runbook section 58. Its forecast chart uses the two sample token budgets already in `src/mcp-apps-data.ts` and is labelled sample data, not live production telemetry. New data module `src/improvement-data.ts`, two palette-token CSS charts using `useDraw`, and `console/tests/site-improvement-data.test.ts` check facts against the repository; all six lazy copies are complete with no Polish fallback. R230 Prometheus `/metrics` landed upstream during the round and is not described as part of these blocks. `Home.tsx` now uses a minimal `SECTION_ORDER` so main JS stays within budget (99.4 kB of 100 kB); the optional footer links were dropped for the same budget. Version stays 0.1.72; no tool, threshold, ranking, limit, publish, tag or force-push change. Gates: console i18n gate, console lint, seven site tests, root check:facts, root typecheck, root build within budget (main JS 99.4 kB of 100 kB, lazy Improvement chunk 4.1 kB gzip) and `agent-env-mcp-server` verify:docs all pass. Deployed to production with Freebuff Sites (site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, request `r238-deploy-20261219-01`, operation `2a1d3904-d653-443b-b88e-d55c4306b8b4`, `published: true`, deployed_at `2026-12-19T00:31:34.309Z`) using the recorded `replaceChat`; live HTTP 200 in six languages with new asset assets/index-BShOD5Pn.js, axe 0 and overflow 0 at 1024/1440/390, localized section texts, 381 tools, no 378 and no Polish fallback outside PL. Proof: `console/docs/proof/r238-site-improvement-alerts.md`.
