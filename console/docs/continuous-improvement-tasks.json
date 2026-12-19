@@ -109,6 +109,23 @@
       ],
       "fixes": [],
       "notes": "No research report lists a round 31 real defect fix (0). Landed status comes from proofs on main: R317/T90, R318/T91, R321/T92, R324/T93 and R319/T94."
+    },
+    {
+      "round": 32,
+      "planned": 5,
+      "landed": 0,
+      "tasks": [
+        { "taskIds": ["T95"], "r": "R335", "class": "defect-fix", "planned": true, "status": "open", "summary": "Fetch response body cap at 5 MiB while streaming (D35-A, GHSA-hv7x-73r7-c6pf pattern)" },
+        { "taskIds": ["T96"], "r": "R336", "class": "guard/test", "planned": true, "status": "open", "summary": "Git hostile-repository negative paths from v2.7.0-v2.9.0 advisories" },
+        { "taskIds": ["T97"], "r": "R337", "class": "guard/test", "planned": true, "status": "open", "summary": "Registry v1.8.38 hosted-probe offline contract tests" },
+        { "taskIds": ["T98"], "r": "R338", "class": "metadata/adopt", "planned": true, "status": "open", "summary": "TS SDK 2.6.0 Skills extension migration (D34=B: stays a plan)" },
+        { "taskIds": ["T99"], "r": "R339", "class": "evidence/docs", "planned": true, "status": "open", "summary": "Registry v1.8.37-v1.8.40 dated release ledger and docs" },
+        { "taskIds": ["T100"], "r": "R331", "class": "defect-fix", "planned": false, "status": "open", "summary": "Gateway self-use fixes (log line after success, repeated untrusted notice, scope default, stray patch file) - in-flight parallel work" },
+        { "taskIds": ["T101"], "r": "R332", "class": "evidence/docs", "planned": false, "status": "open", "summary": "Knowledge store recall@1/@5 and latency on 40 frozen questions - in-flight parallel work" },
+        { "taskIds": ["T102"], "r": "R333", "class": "process/CI", "planned": false, "status": "open", "summary": "Multiarch amd64/arm64 container image with a size budget - in-flight parallel work" }
+      ],
+      "fixes": [],
+      "notes": "R-number reconciliation: R331-R333 stay with in-flight parallel work (T100-T102); the round 32 report moved its five tasks T95-T99 to R335-R339. Planned count is the report's five tasks."
     }
   ]
 }
