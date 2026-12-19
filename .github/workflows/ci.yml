@@ -814,6 +814,71 @@ jobs:
         uses: ./.github/actions/gate-integrity
       - name: Build the console image
         run: docker build -f console/Dockerfile -t mcp-aio-console:ci .
+      - name: Measure image size, layers and pull-to-healthy (R333)
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=mcp-aio-console:ci
+          bytes="$(docker image inspect "$image" --format '{{.Size}}')"
+          layers="$(docker image inspect "$image" --format '{{len .RootFS.Layers}}')"
+          echo "image size bytes: $bytes ($(awk -v b="$bytes" 'BEGIN{printf "%.2f", b/1000000}') MB)"
+          echo "layer count: $layers"
+          docker image save "$image" -o /tmp/r333-image.tar
+          docker history --no-trunc --format '{{json .}}' "$image" > /tmp/r333-history.jsonl
+          python3 - <<'PY'
+import json, re, tarfile
+hist = [json.loads(line) for line in open('/tmp/r333-history.jsonl') if line.strip()]
+units = {'B': 1, 'kB': 1000, 'KB': 1000, 'MB': 10**6, 'GB': 10**9, 'KiB': 1024, 'MiB': 1024**2, 'GiB': 1024**3}
+def parse(s):
+    m = re.match(r'\s*([0-9.]+)\s*([A-Za-z]+)?', s or '0B')
+    if not m:
+        return 0
+    return int(float(m.group(1)) * units.get(m.group(2) or 'B', 1))
+with tarfile.open('/tmp/r333-image.tar') as tf:
+    members = {m.name: m.size for m in tf.getmembers()}
+    manifest = json.load(tf.extractfile('manifest.json'))
+    layer_paths = manifest[0].get('Layers', [])
+    sizes = []
+    for p in layer_paths:
+        if p in members:
+            sizes.append(members[p])
+        else:
+            cand = [v for k, v in members.items() if k.endswith('/' + p) or k == p]
+            sizes.append(cand[0] if cand else 0)
+hist_oldest = list(reversed(hist))
+nonzero = [h for h in hist_oldest if parse(h.get('Size', '0B')) > 0]
+print('rootfs layers:', len(sizes), 'sum layer bytes:', sum(sizes))
+rows = []
+for i, size in enumerate(sizes):
+    src = nonzero[i].get('CreatedBy', '') if len(nonzero) == len(sizes) else ''
+    rows.append((i + 1, size, src))
+for idx, size, src in sorted(rows, key=lambda r: r[1], reverse=True)[:5]:
+    print(f'top layer {idx}: {size} bytes ({size/1000000:.2f} MB) ' + src.replace('\n', ' ')[:140])
+print('history top five:')
+for h in sorted(hist, key=lambda h: parse(h.get('Size', '0B')), reverse=True)[:5]:
+    print("  " + h.get('Size', '0B') + " | " + h.get('CreatedBy', '').replace('\n', ' ')[:140])
+PY
+          docker volume create r333-data >/dev/null
+          docker volume create r333-cache >/dev/null
+          start_ns=$(date +%s%N)
+          cid="$(docker run -d --name mcp-aio-r333-baseline \
+            --read-only --tmpfs /tmp \
+            -v r333-data:/data -v r333-cache:/cache \
+            -e AGENT_ENV_UI_TOKEN=container-test-token-not-a-secret \
+            -p 3000:3000 "$image")"
+          ready=0
+          for _ in $(seq 1 90); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo starting)"
+            if [ "$status" = healthy ]; then ready=1; break; fi
+            sleep 1
+          done
+          end_ns=$(date +%s%N)
+          elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+          echo "pull-to-healthy (local start to healthy; image built locally): ${elapsed_ms} ms"
+          if [ "$ready" != 1 ]; then docker logs "$cid" || true; fi
+          docker rm -f "$cid" >/dev/null 2>&1 || true
+          docker volume rm r333-data r333-cache >/dev/null 2>&1 || true
+          [ "$ready" = 1 ]
       - name: Run doctor inside the image with one command
         shell: bash
         run: |
