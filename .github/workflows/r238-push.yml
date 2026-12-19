@@ -14,11 +14,10 @@ jobs:
       - name: Apply bundle
         run: |
           set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            rm -f /tmp/push.zip /tmp/push.bundle /tmp/cookies
-            curl -fsSL -c /tmp/cookies -b /tmp/cookies -e "https://tmpfiles.org/" "https://tmpfiles.org/dl/w9AWBdjDQggi/r238-push.zip" -o /tmp/push.zip && break
-            sleep 3
-          done
+          curl -fsSL --retry 5 -c /tmp/cookies -b /tmp/cookies -e "https://tmpfiles.org/" "https://tmpfiles.org/w9AWBdjDQggi/r238-push.zip" -o /tmp/page.html
+          url=$(grep -o 'https://tmpfiles.org/dl/[^"]*r238-push.zip' /tmp/page.html | head -n 1)
+          test -n "$url"
+          curl -fsSL --retry 5 -c /tmp/cookies -b /tmp/cookies -e "https://tmpfiles.org/" "$url" -o /tmp/push.zip
           unzip -o /tmp/push.zip -d /tmp
           test -f /tmp/r238-push.bundle
           git bundle verify /tmp/r238-push.bundle
