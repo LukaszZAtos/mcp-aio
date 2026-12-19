@@ -99,8 +99,9 @@ Each entry has the SEP-2640 shape:
 that names `skills/list` and a `hint` plus the first 20 available URIs.
 
 Skill files are read with the standard `resources/read` method. The server
-registers one resource template `skill://mcp-aio/{+path}`; `resources/list`
-also lists the published `SKILL.md` resources.
+registers one resource template `skill://{+path}` (entry URIs use the
+`skill://mcp-aio/` base); `resources/list` also lists the published `SKILL.md`
+resources.
 
 ### Integrity
 
@@ -148,6 +149,37 @@ side: connect the server as a modern client, confirm `server/discover` lists
 `io.modelcontextprotocol/skills`, call `skills/list`, read one URI with
 `resources/read`, then edit a promoted skill and confirm the host sees the
 digest change and asks for approval again.
+
+## SDK 2.6 migration (R341)
+
+Both packages now declare `@modelcontextprotocol/server` and
+`@modelcontextprotocol/client` `^2.6.0`, and both lockfiles resolve 2.6.0.
+SDK 2.6.0 makes `SkillsExtension` a server extension: build it with
+`createSkillsExtension(...)` in `agent-env-mcp-server/src/lib/skills-extension.ts`
+and pass it in `new McpServer(..., { extensions: [... , skills] })` in
+`runtime.ts`. The deprecated `SkillsExtension.attach(server)` call is gone;
+`tests/skills-extension.test.ts` scans every `src/` tree and fails if `attach(`
+appears in a source file. On upgrade, construct the extension before
+`new McpServer`, add it to `extensions` (last, after the custom Tasks/Events
+extensions), remove any post-construction `attach` call, and keep
+`registerResources(...)` after the server constructor. A second skills
+extension on one server fails construction with a duplicate extension id.
+The published skills, descriptions, size limits, frontmatter validation,
+digests, `resources/read` behavior and cache hint (`ttlMs: 60000`,
+`cacheScope: "private"`) are unchanged; the registered template stays
+`skill://{+path}` (passing `baseUri` to the constructor would change
+`resources/templates/list`, so we do not pass it). Our custom Tasks/Events
+extensions stay; SDK `ext/events` and `ext/tasks` are experimental and have a
+different contract.
+
+SDK 2.6.0 also adds `events/poll`, `events/stream`, `events/subscribe` and
+`events/unsubscribe` to the `Mcp-Name` standard request-header table:
+`createMcpHandler` answers `400 -32020` when the header is missing or does not
+match `params.name`, and the 2.6 client sends it. Clients older than 2.6 must
+send `Mcp-Name` for these methods (or upgrade) when they use our custom Events
+extension. `Mcp-Param-Tool` validation did not change. See
+[transport-conformance.md](transport-conformance.md) and
+`docs/proof/r341-skills-sdk26.md`.
 
 ## Tests
 

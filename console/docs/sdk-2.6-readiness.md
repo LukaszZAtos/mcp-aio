@@ -9,6 +9,12 @@ Tasks extension behave with `new McpServer(info, { extensions: [...] })` in
 on the current 2.4.x line (lockfile 2.5.0 in `console`, 2.4.0 in
 `agent-env-mcp-server`). T67 is the readiness check, not the upgrade.
 
+**R341 update (2026-12-19):** migration done. Both manifests declare
+`^2.6.0`, both lockfiles resolve 2.6.0, and Skills is passed through
+`extensions` (`createSkillsExtension`); see `skills-over-mcp.md` and
+`docs/proof/r341-skills-sdk26.md`. The readiness spike below is kept as the
+pre-upgrade record.
+
 ## Current state (checked 2026-12-19, base `c8bb121b`)
 
 | Item | Value |

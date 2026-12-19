@@ -24,7 +24,7 @@ npx tsx tests/transport-conformance.test.ts
 | 2 | `MCP-Protocol-Version` on 2026-07-28 POST: required, must equal the body envelope, unsupported version is `UnsupportedProtocolVersionError` `400` | **Pass** | SDK `createMcpHandler`: missing or mismatching header is `400` `-32020`; unsupported version is `400` `-32022` with `supported: ["2026-07-28"]`. Test section 2. |
 | 3 | `MCP-Protocol-Version` on 2025-era requests: valid value accepted, missing header defaults to `2025-03-26`, invalid value `400` | **Pass** | Legacy transport answers `400` for an unknown version; a missing header works. Test section 2. |
 | 4 | `initialize` version negotiation: echo a supported version, otherwise answer with the server's latest supported version | **Pass** | All versions in `SUPPORTED_PROTOCOL_VERSIONS` (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07) are echoed; unknown version gets `2025-11-25`. Test section 2. |
-| 5 | 2026-07-28 standard headers `Mcp-Method` / `Mcp-Name` required and must match the body; unknown method is `404` `-32601` | **Pass** | Mismatch or missing header is `400` `-32020`; `ping` on the modern path is `404` `-32601` (removed in 2026-07-28). Test section 2. |
+| 5 | 2026-07-28 standard headers `Mcp-Method` / `Mcp-Name` required and must match the body; unknown method is `404` `-32601` | **Pass** | Mismatch or missing header is `400` `-32020`; `ping` on the modern path is `404` `-32601` (removed in 2026-07-28). Test section 2; the SDK 2.6.0 Events rows are covered by the Events test (R341 below). |
 | 6 | `Accept`: legacy clients must send `application/json` and `text/event-stream`; request returns `text/event-stream` or `application/json`; POST Content-Type must be `application/json` | **Pass** | Legacy missing or partial `Accept` is `406`; missing/non-JSON `Content-Type` is `415`; legacy answers `text/event-stream`, modern answers `application/json`. Modern path tolerates a missing `Accept` because 2026-07-28 puts that requirement on the client and permits a JSON answer. Test section 3. |
 | 7 | SSE responses: `Content-Type: text/event-stream`, `event: message` events with JSON-RPC `data`, final response ends the stream; servers SHOULD send `X-Accel-Buffering: no` | **Pass** | Headers and event format are checked in test section 4. The handler forwards complete SSE lines as they arrive and propagates a client disconnect as an abort signal to the request. |
 | 8 | 2026-07-28: GET to the endpoint is `405`; `Last-Event-ID` is ignored and streams are not resumable. 2025-11-25: a server with sessions offers a standalone `GET` SSE stream and replays after `Last-Event-ID` | **Pass** | Modern GET (also with `Last-Event-ID`) is `405`; legacy GET without a live session is `405`; legacy GET with a live session and `Accept: text/event-stream` is `200` SSE. Legacy GET with `Last-Event-ID` replays only the events after it, each exactly once, with the stream's own event ids. Unknown or expired `Last-Event-ID` is `400` `-32000` with a JSON-RPC error, and the session stays usable. A POST carrying `Last-Event-ID` is served normally in both eras. Test sections 4, 5, 9 and 10. |
@@ -34,6 +34,20 @@ npx tsx tests/transport-conformance.test.ts
 | 12 | `ping` (2025-era) returns an empty result; removed in 2026-07-28 | **Pass** | Legacy `ping` returns `200` `{}`; modern `ping` returns `404` `-32601`. Test sections 2 and 6. |
 | 13 | `notifications/cancelled` (2025-era): transport accepts the notification with `202`; receiver SHOULD stop the cancelled request and MUST NOT answer it | **Pass** | In a legacy session, in-flight requests are tracked by session and request id (hard cap 1000 entries, pruned when the response finishes, on cancellation, on session close and after session TTL). A matching notification aborts the request's abort controller, is forwarded to the SDK server so the handler signal aborts, closes that request's SSE stream and cleans the table. The slow tool `web_fetch` against a 5 s upstream stops in under 1.5 s and the cancelled request gets no JSON-RPC result. An unknown id gets `202` and changes nothing. Test section 8. |
 | 14 | SSE event ids, priming event and replay buffer (2025-era sessions) | **Pass** | Session responses carry server-generated event ids (`mcp_<seq>_<rand>`) and a priming event (`2025-11-25` and newer). The in-memory buffer is bounded (default: 2000 events, 4 MiB, 5 min TTL; settings in `src/server/legacy-mcp.ts`), pruned on every read/write plus a 5 s timer, and cleared per session on `DELETE`, expiry or eviction. If a single event exceeds the byte cap it is not stored and a later resume gets the clean `400`. Test sections 9 and 10. |
+
+## SDK 2.6 standard-header addition for Events (R341)
+
+SDK 2.6.0 adds `events/poll`, `events/stream`, `events/subscribe` and
+`events/unsubscribe` to the `Mcp-Name` standard-header table (body source:
+`params.name`). On the modern 2026-07-28 path, `createMcpHandler` answers
+`400 -32020` when `Mcp-Name` is missing while `params.name` is a string, or
+when the header does not match `params.name`. `events/list` and
+`events/unsubscribe` by `id` (no `params.name`) do not need the header. The
+2.6 client sends it automatically; clients up to 2.5.0 do not, so they must
+add it or upgrade before they use our custom Events methods. `Mcp-Param-Tool`
+and the other `Mcp-Param-*` tool-argument checks are unchanged. Test: the
+Events guard in `console/tests/events-extension.test.ts` checks the `400`
+`-32020` answers for a missing and a mismatched `Mcp-Name`.
 
 ## 2027-03-30 readiness watchlist
 

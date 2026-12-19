@@ -19,9 +19,12 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { McpServer } from '@modelcontextprotocol/server'
+import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
@@ -173,6 +176,55 @@ function payloadOf(contentType: string, text: string): Record<string, any> {
 }
 
 async function main(): Promise<void> {
+  // R341 conformance: SkillsExtension must be wired through McpServer `extensions` (SDK 2.6).
+  const conformanceEntry = await skillEntry('conformance-skill', {
+    'SKILL.md': '---\nname: conformance-skill\ndescription: Conformance skill\n---\n\nConformance body.\n',
+  }, { baseUri: 'skill://mcp-aio/' })
+  const conformanceSource = () => ({
+    list: async () => ({ skills: [conformanceEntry] }),
+    get: async (uri: string) => (uri === conformanceEntry.uri ? conformanceEntry : undefined),
+    read: async () => undefined,
+    listResources: async () => [],
+  })
+  const conformanceInfo = { name: 'skills-conformance', version: '1.0.0' }
+  const skillsExtension = new SkillsExtension({ source: conformanceSource() })
+  const conformanceServer = new McpServer(conformanceInfo, { extensions: [skillsExtension] })
+  assert.ok(conformanceServer, 'McpServer must accept SkillsExtension in extensions')
+  assert.equal(skillsExtension.id, 'io.modelcontextprotocol/skills')
+  assert.throws(
+    () => new McpServer(conformanceInfo, {
+      extensions: [new SkillsExtension({ source: conformanceSource() }), new SkillsExtension({ source: conformanceSource() })],
+    }),
+    /is listed more than once/,
+    'a second skills extension must fail fast as a duplicate extension id',
+  )
+
+  // R341: attach() must appear nowhere in any src/ tree.
+  const sourceRoots = [
+    join(consoleRoot, 'agent-env-mcp-server', 'src'),
+    join(consoleRoot, '..', 'agent-env-mcp-server', 'src'),
+    join(consoleRoot, 'src'),
+    join(consoleRoot, '..', 'src'),
+  ]
+  const attachHits: string[] = []
+  const walkSource = async (dir: string): Promise<void> => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        await walkSource(full)
+      } else if (/\.(?:[cm]?[jt]sx?)$/.test(entry.name)) {
+        const lines = (await readFile(full, 'utf8')).split('\n')
+        for (const [index, line] of lines.entries()) {
+          if (/\battach\s*\(/.test(line)) {
+            attachHits.push(`${full.slice(consoleRoot.length + 1)}:${index + 1}: ${line.trim()}`)
+          }
+        }
+      }
+    }
+  }
+  for (const root of sourceRoots) await walkSource(root)
+  assert.deepEqual(attachHits, [], `attach() must not appear in src/:\n${attachHits.join('\n')}`)
+
   // R206 (L5): an error with an aenv_ token and a stored secret must not reach
   // captured stderr; describeError accepts extraSecrets from the secret store.
   const RAW_AENV_TOKEN = 'aenv_r206logsecretabcdefghijklmnopqrstuvwxyz'
@@ -307,6 +359,13 @@ async function main(): Promise<void> {
     const caps = discover.result.capabilities as Record<string, any>
     assert.ok(caps.extensions?.['io.modelcontextprotocol/skills'], 'server/discover must advertise io.modelcontextprotocol/skills')
     assert.ok(caps.resources, 'server/discover must declare resources')
+    const templates = await rpc('full', 'resources/templates/list', {})
+    assert.equal(templates.status, 200)
+    assert.equal(templates.error, undefined, JSON.stringify(templates.error))
+    const skillTemplates = ((templates.result.resourceTemplates as Array<Record<string, any>>) ?? [])
+      .filter((template) => String(template.uriTemplate ?? '').startsWith('skill://'))
+      .map((template) => template.uriTemplate)
+    assert.deepEqual(skillTemplates, ['skill://{+path}'], 'exactly one skills resource template must be registered')
 
     // 2. No tool was added to any profile.
     const listTools = async (profile: string): Promise<Array<{ name: string }>> => {

@@ -24,7 +24,6 @@ import { lstat, readFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 
 import { ProtocolError } from '@modelcontextprotocol/server'
-import type { McpServer } from '@modelcontextprotocol/server'
 import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
 import type { Skill, SkillReadResult, SkillSource } from '@modelcontextprotocol/server/ext/skills'
 
@@ -372,14 +371,13 @@ export function createSkillsSource(deps: SkillsExtensionDeps, options: { include
   }
 }
 
-/** Attaches the Skills extension to one MCP server instance (before connect). */
-export function attachSkillsExtension(
-  server: McpServer,
+/** Builds the Skills extension for `new McpServer(..., { extensions })`. */
+export function createSkillsExtension(
   deps: SkillsExtensionDeps,
   options: { includePlaybooks?: boolean; secrets?: string[] } = {},
-): SkillSource {
+): SkillsExtension {
   const source = createSkillsSource(deps, options)
-  const extension = new SkillsExtension({
+  return new SkillsExtension({
     source,
     cacheHint: { ttlMs: SKILLS_CACHE_TTL_MS, cacheScope: 'private' },
     strict: false,
@@ -390,6 +388,4 @@ export function attachSkillsExtension(
       )
     },
   })
-  extension.attach(server)
-  return source
 }

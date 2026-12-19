@@ -152,7 +152,14 @@ async function main(): Promise<void> {
         'MCP-Protocol-Version': MODERN,
         'Mcp-Method': method,
       }
-      const headerName = options.name ?? (method === 'events/poll' ? String(params.name ?? '') : method === 'tools/call' ? String(params.name ?? '') : undefined)
+      const namedMethods = new Set(['tools/call', 'prompts/get', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'])
+      const headerName = options.name !== undefined
+        ? options.name
+        : method === 'resources/read'
+          ? String(params.uri ?? '')
+          : namedMethods.has(method)
+            ? String(params.name ?? '')
+            : undefined
       if (headerName) headers['Mcp-Name'] = headerName
       const response = await fetch(`${base}/mcp?${query}`, {
         method: 'POST',
@@ -224,6 +231,14 @@ async function main(): Promise<void> {
     assert.equal((await toolsOf('gateway')).length, 5)
     assert.equal((await toolsOf('full')).length, 382)
     assert.equal((await toolsOf('full')).some((tool) => tool.name.startsWith('events/')), false, 'events methods are not tools')
+
+    // R341: SDK 2.6 requires Mcp-Name on events/* in createMcpHandler (400 / -32020).
+    const missingEventName = await rpc(adminToken, 'profile=full', 'events/poll', { name: 'feedback.created', cursor: null }, { name: '' })
+    assert.equal(missingEventName.status, 400, 'events/poll without Mcp-Name must be HTTP 400')
+    assert.equal(missingEventName.error?.code, -32020, 'events/poll without Mcp-Name must answer -32020')
+    const wrongEventName = await rpc(adminToken, 'profile=full', 'events/poll', { name: 'feedback.created', cursor: null }, { name: 'task.finished' })
+    assert.equal(wrongEventName.status, 400, 'events/poll with a mismatched Mcp-Name must be HTTP 400')
+    assert.equal(wrongEventName.error?.code, -32020, 'events/poll with a mismatched Mcp-Name must answer -32020')
 
     // 2. events/list returns the event types with schemas, delivery and paging.
     const listed = await rpc(adminToken, 'profile=full', 'events/list', {})

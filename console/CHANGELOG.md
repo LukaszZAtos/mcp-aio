@@ -5,6 +5,27 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Skills on SDK 2.6 server extension (R341)
+
+Moved `@modelcontextprotocol/server` and `@modelcontextprotocol/client` from
+`^2.4.0` to `^2.6.0` in `console/package.json` and
+`agent-env-mcp-server/package.json`; both lockfiles now resolve 2.6.0.
+`SkillsExtension` is declared through `new McpServer(..., { extensions })`:
+`agent-env-mcp-server/src/lib/skills-extension.ts` exports
+`createSkillsExtension`, and `runtime.ts` adds it after the custom Tasks/Events
+extensions. The deprecated `extension.attach(server)` call and its wrapper
+are gone. Skills behavior is unchanged: same published skills, descriptions,
+size limits, frontmatter validation, digests, cache hint and one
+`skill://{+path}` template (the doc now matches it).
+`tests/skills-extension.test.ts` now scans all `src/` trees for `attach(` and
+checks `extensions` conformance, duplicate-extension failure and one template.
+SDK 2.6 adds `Mcp-Name` enforcement for
+`events/poll|stream|subscribe|unsubscribe` (`400 -32020` on missing or
+mismatch); the Events test covers it, and `docs/transport-conformance.md` and
+`docs/skills-over-mcp.md` describe the upgrade. `Mcp-Param-Tool` validation is
+unchanged. No version bump, tool change, threshold change, publish or tag.
+Proof: `console/docs/proof/r341-skills-sdk26.md`.
+
 ### Site deploy job and Page against the repository wait (R337)
 
 `Site version` now has a `Deploy production site` job on a push to `main`: it

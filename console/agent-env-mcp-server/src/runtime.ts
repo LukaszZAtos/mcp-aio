@@ -68,7 +68,7 @@ import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
 import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
-import { attachSkillsExtension } from './lib/skills-extension.js'
+import { createSkillsExtension } from './lib/skills-extension.js'
 import { bridgeToolInputs, collectPublishedSkillTexts, scanSurface } from './lib/surface-scan.js'
 import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
@@ -2913,6 +2913,9 @@ export function buildMcpServerInstance(
     ...(oauthClientCredentialsEnabled()
       ? [{ id: OAUTH_CLIENT_CREDENTIALS_EXTENSION_ID, setup() {} }]
       : []),
+    // R341: Skills is an SDK 2.6 server extension; keep it after the custom
+    // Tasks/Events extensions so template registration order is unchanged.
+    createSkillsExtension({ skills: stores.skills, skillGate: stores.skillGate }),
   ]
   const server = new McpServer(
     { name: stores.config.name, version: stores.config.version, icons: serverIcons() },
@@ -3641,8 +3644,9 @@ export function buildMcpServerInstance(
   registerMcpAppsResources(server)
   // R83: Skills over MCP (SEP-2640): methods skills/list + skills/get and a
   // skill:// resource template over promoted skills and repo playbooks. No
-  // tools are added to tools/list.
-  attachSkillsExtension(server, { skills: stores.skills, skillGate: stores.skillGate })
+  // tools are added to tools/list. The extension is passed in `extensions`
+  // above; `registerResources` stays after it so the `agentenv://` templates
+  // keep their order.
   registerResources(server, stores.config, stores.memory, stores.skills, {
     rag: stores.rag,
     workflows: stores.workflows,
