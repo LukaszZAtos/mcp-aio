@@ -19,6 +19,7 @@ scripts and tests, with the real commands and limits.
 | [agent-ux.md](agent-ux.md) | Agent UX baseline and blind control sets |
 | [tool-discovery.md](tool-discovery.md) | Gateway discovery cost and measured schema tokens |
 | [context-cost-model.md](context-cost-model.md) | Context cost figures, cache formula and prefix hash check |
+| [registry-ledger.md](registry-ledger.md) | Registry ledger hash chain, `append`/`verify`/`report` commands and what to do when the chain breaks |
 | [suite-catalog.md](suite-catalog.md) | Suite rows from 60 up and the catalogue rule |
 | [proof-security/README.md](proof-security/README.md) | Dependency and surface scan report |
 | [operator-runbook.md](operator-runbook.md) | Operator guide, OAuth, limits, runbooks and SLOs |

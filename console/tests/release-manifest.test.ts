@@ -562,6 +562,144 @@ async function main(): Promise<void> {
     console.log('PASS R211 release manifest fixture')
     console.log('PASS R228 T12 CycloneDX SBOM, validation and release artifact presence check')
     console.log('PASS R240 release manifest generation, registry dry-run and workflow order')
+
+    // R342: registry ledger hash chain, append/verify/report.
+    const ledgerRoot = await mkdtemp(join(tmpdir(), 'mcp-aio-registry-ledger-'))
+    dirs.push(ledgerRoot)
+    const tsxCli = join(consoleDir, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+    const ledgerScript = join(consoleDir, 'scripts', 'registry-ledger.mts')
+    const ledgerCli = (...args: string[]) =>
+      spawnSync(process.execPath, [tsxCli, ledgerScript, ...args], { cwd: consoleDir, encoding: 'utf8' })
+    const writeInput = async (name: string, value: unknown) => {
+      const file = join(ledgerRoot, name)
+      await writeFile(file, `${JSON.stringify(value)}\n`, 'utf8')
+      return file
+    }
+    const evidenceHash = createHash('sha256').update('synthetic R342 evidence\n').digest('hex')
+    const entry = (overrides: Record<string, unknown> = {}) => ({
+      ts: '2026-12-19T12:00:00.000Z',
+      kind: 'probe',
+      server: 'io.github.LukaszZAtos/agent-env',
+      version: '0.2.0',
+      state: 'unverified',
+      evidenceHash,
+      ...overrides,
+    })
+    const inputs = [
+      await writeInput('input-1.json', entry()),
+      await writeInput(
+        'input-2.json',
+        entry({
+          kind: 'verify',
+          state: 'verified',
+          evidenceHash: createHash('sha256').update('synthetic R342 verify evidence\n').digest('hex'),
+        }),
+      ),
+      await writeInput(
+        'input-3.json',
+        entry({ kind: 'publish', state: 'verified', server: 'io.github.example/other', version: '1.0.0' }),
+      ),
+    ]
+    const greenLedger = join(ledgerRoot, 'green.jsonl')
+    for (const input of inputs) {
+      const result = ledgerCli('append', '--input', input, '--ledger', greenLedger)
+      assert.equal(result.status, 0, `R342 append failed: ${result.stderr || result.stdout}`)
+    }
+    const greenText = await readFile(greenLedger, 'utf8')
+    assert.equal(greenText.includes('synthetic R342 evidence'), false, 'ledger must store the evidence hash, not evidence content')
+    const lines = greenText
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, any>)
+    assert.equal(lines.length, 3)
+    assert.equal(lines[0]!.prevHash, null, 'first entry prevHash is null')
+    for (const line of lines) {
+      assert.match(String(line.hash), /^[0-9a-f]{64}$/, 'entry hash is SHA-256 hex')
+      assert.deepEqual(Object.keys(line), ['ts', 'kind', 'server', 'version', 'state', 'evidenceHash', 'prevHash', 'hash'])
+    }
+    assert.equal(lines[0]!.evidenceHash, evidenceHash, 'evidenceHash names the external evidence')
+    for (let i = 1; i < lines.length; i++) {
+      assert.equal(lines[i]!.prevHash, lines[i - 1]!.hash, 'prevHash chains to the previous entry hash')
+    }
+    const greenVerify = ledgerCli('verify', '--ledger', greenLedger)
+    assert.equal(greenVerify.status, 0, `R342 verify green failed: ${greenVerify.stderr || greenVerify.stdout}`)
+    const report = ledgerCli('report', '--ledger', greenLedger)
+    assert.equal(report.status, 0, `R342 report failed: ${report.stderr || report.stdout}`)
+    const reportJson = JSON.parse(report.stdout) as {
+      entries: number
+      verified: number
+      unverified: number
+      byKind: Record<string, number>
+      servers: Record<string, { entries: number; last: Record<string, any> }>
+      headHash: string
+    }
+    assert.equal(reportJson.entries, 3)
+    assert.equal(reportJson.verified, 2)
+    assert.equal(reportJson.unverified, 1)
+    assert.deepEqual(reportJson.byKind, { probe: 1, verify: 1, publish: 1 })
+    assert.equal(reportJson.servers['io.github.LukaszZAtos/agent-env']!.entries, 2)
+    assert.equal(reportJson.servers['io.github.LukaszZAtos/agent-env']!.last.hash, lines[1]!.hash)
+    assert.equal(reportJson.servers['io.github.example/other']!.entries, 1)
+    assert.equal(reportJson.servers['io.github.example/other']!.last.hash, lines[2]!.hash)
+    assert.equal(reportJson.headHash, lines[2]!.hash)
+    console.log('PASS R342 registry ledger: append then verify green (report 3 entries, 2 verified, 1 unverified)')
+
+    // Strict input allowlist: raw evidence, tokens and emails cannot enter the ledger.
+    const badInput = await writeInput('input-bad.json', {
+      ...entry({ ts: '2026-12-19T12:05:00.000Z' }),
+      evidence: 'raw evidence',
+      token: 'secret-token-value',
+      email: 'person@example.com',
+    })
+    const badAppend = ledgerCli('append', '--input', badInput, '--ledger', greenLedger)
+    assert.notEqual(badAppend.status, 0, 'unknown fields must be rejected')
+    assert.equal(await readFile(greenLedger, 'utf8'), greenText, 'rejected input must not change the ledger')
+    assert.equal(
+      `${badAppend.stdout}${badAppend.stderr}`.includes('secret-token-value') ||
+        `${badAppend.stdout}${badAppend.stderr}`.includes('person@example.com'),
+      false,
+      'error output must not echo rejected secret values',
+    )
+    console.log('PASS R342 registry ledger: evidenceHash-only entry and strict allowlist reject content and secrets')
+
+    // (b) Editing one entry changes its content hash and breaks verify.
+    const editedLedger = join(ledgerRoot, 'edited.jsonl')
+    const editedLines = lines.map((line) => ({ ...line }))
+    editedLines[1]!.state = 'unverified'
+    await writeFile(editedLedger, `${editedLines.map((line) => JSON.stringify(line)).join('\n')}\n`, 'utf8')
+    const editedVerify = ledgerCli('verify', '--ledger', editedLedger)
+    assert.equal(editedVerify.status, 1, `edited ledger must make verify exit 1: ${editedVerify.stdout}`)
+    assert.match(`${editedVerify.stdout}${editedVerify.stderr}`, /hash/i, 'verify names the hash failure')
+    console.log('PASS R342 registry ledger: editing one entry breaks the chain (verify exit 1)')
+
+    // (c) Deleting a middle entry leaves the next prevHash pointing at a missing hash.
+    const deletedLedger = join(ledgerRoot, 'deleted.jsonl')
+    await writeFile(
+      deletedLedger,
+      `${[lines[0], lines[2]].map((line) => JSON.stringify(line)).join('\n')}\n`,
+      'utf8',
+    )
+    const deletedVerify = ledgerCli('verify', '--ledger', deletedLedger)
+    assert.equal(deletedVerify.status, 1, `deleted middle entry must make verify exit 1: ${deletedVerify.stdout}`)
+    assert.match(`${deletedVerify.stdout}${deletedVerify.stderr}`, /prevHash|chain/i, 'verify names the chain failure')
+    console.log('PASS R342 registry ledger: deleting a middle entry breaks the chain (verify exit 1)')
+
+    // (d) Two identical runs produce identical bytes and the same hashes.
+    const identicalA = join(ledgerRoot, 'identical-a.jsonl')
+    const identicalB = join(ledgerRoot, 'identical-b.jsonl')
+    for (const target of [identicalA, identicalB]) {
+      for (const input of inputs) {
+        const result = ledgerCli('append', '--input', input, '--ledger', target)
+        assert.equal(result.status, 0, `R342 identical append failed: ${result.stderr || result.stdout}`)
+      }
+    }
+    const [identicalAText, identicalBText] = await Promise.all([
+      readFile(identicalA, 'utf8'),
+      readFile(identicalB, 'utf8'),
+    ])
+    assert.equal(identicalAText, identicalBText, 'two identical runs must write identical ledgers')
+    assert.equal(identicalAText, greenText, 'same inputs and timestamps must give the same hashes')
+    console.log('PASS R342 registry ledger: two identical runs give the same hash')
   } finally {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }

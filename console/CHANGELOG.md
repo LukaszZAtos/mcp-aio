@@ -34,6 +34,24 @@ rows did not reproduce and keep their negative tests. No tool, count, schema,
 threshold, workflow, version bump or past proof changed. Proof:
 `console/docs/proof/r336-git-hostile-config-paths.md`.
 
+### Registry ledger with hash chain (R342)
+
+Added `console/scripts/registry-ledger.mts`, an offline append-only JSONL
+ledger at `console/docs/registry-ledger.jsonl` for registry touches and their
+evidence. Each entry has `ts`, `kind`, `server`, `version`, `state`,
+`evidenceHash`, `prevHash` and `hash`. `hash` is SHA-256 of the canonical six
+entry data fields without `prevHash` and `hash`; `prevHash` chains entries and
+is `null` on the first entry. Commands are `append --input <file.json>`,
+`verify` and `report` (counts, verified/unverified, last entry per server,
+head hash), with optional `--ledger <path>`. Input accepts only the six data
+fields and an evidence SHA-256, so raw evidence, tokens, emails and secrets
+are rejected and never stored. Tests cover append+verify, an edited entry,
+a deleted middle entry and two identical runs in the existing release-manifest
+suite, so the suite count stays 88. Reading and chain-break recovery are in
+`console/docs/registry-ledger.md`. No tool, count, threshold, workflow,
+version bump or new dependency. Proof:
+`console/docs/proof/r342-registry-ledger.md`.
+
 ### Skills on SDK 2.6 server extension (R341)
 
 Moved `@modelcontextprotocol/server` and `@modelcontextprotocol/client` from
