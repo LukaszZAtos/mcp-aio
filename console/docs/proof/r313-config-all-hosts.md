@@ -321,4 +321,19 @@ URL: https://mcp.zielu.uk/mcp?profile=gateway
 
 ## CI after push
 
-Filled after the push to `main`.
+Pushed to `main` as `9df05bc88a3f10e9c90ad266e146ce7a72c41b57` (rebased on
+`00be1ae8`; the generated `console/docs/proof-security/dependency-scan.md`
+conflicted and was regenerated with `npm run security:scan`; lint and
+`check-facts` passed again after the rebase). Check-runs about five minutes
+later: 26 runs, 24 `completed/success`, 1 `completed/failure`, 1 still
+`in_progress` (`Console widths`).
+
+The single failure is `Identity and sweep preflight`, the pre-existing R307
+identity check that reports six disagreements from open decisions D29/D30
+(standalone package name/version 0.2.0 vs console 0.1.72 and
+`agent-env-mcp-server` vs `agent-env`). It is not caused by R313 and no value
+was changed; the same check fails locally on source that R313 did not touch.
+All R313-related runs passed, including Operator console, Root site, Server
+startup and memory gate, Agent UX evaluation, Documentation claims,
+Dependency and surface scan, Context cost claims and Context cost live
+measurement.
