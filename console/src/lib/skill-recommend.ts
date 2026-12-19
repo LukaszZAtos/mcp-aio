@@ -19,6 +19,21 @@ const VECTOR_DIM = 1024
  */
 // i18n-data: Polish intent stems are matched against task text and never sent to the agent.
 const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
+  database_query: ['query', 'queries', 'zapytan', 'indeks', 'index', 'explain'],
+  backup_restore: ['backup', 'restore', 'przywroc', 'odtworz', 'zapasow'],
+  test_coverage: ['coverage', 'pokryc', 'untested', 'nieprzetestowan'],
+  test_stability: ['flaky', 'intermittent', 'niestabiln', 'sporadyczn'],
+  visual_contrast: ['contrast', 'kontrast', 'wcag', 'foreground'],
+  keyboard_navigation: ['keyboard', 'klawiatur', 'focus', 'fokus', 'tabulator'],
+  incident_response: ['incident', 'incydent', 'awari', 'outage', 'postmortem'],
+  releases: ['release', 'wydan', 'changelog'],
+  credentials: ['secret', 'sekret', 'credential', 'redact', 'maskow', 'anonimiz'],
+  permissions: ['permission', 'uprawnien', 'privilege', 'przywilej', 'rbac'],
+  caching: ['cache', 'podreczn', 'buforow', 'caching'],
+  webhook_delivery: ['webhook', 'idempoten'],
+  monitoring: ['alert', 'alarm', 'monitoring', 'metryk', 'metric'],
+  containers: ['kontener', 'container', 'docker', 'kubernetes'],
+  localization: ['translation', 'tlumacz', 'lokalizacj', 'localization', 'i18n'],
   security_audit: [
     'security',
     'audit',
@@ -140,8 +155,7 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
     'typecheck',
     'ci',
     'pipeline',
-    'check',
-    'sprawdz',
+    'checklist',
   ],
   performance_profiling: [
     'profile',
@@ -245,6 +259,21 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
 }
 
 const CONCEPT_LABEL_PL: Record<string, string> = {
+  database_query: 'SQL queries and indexes',
+  backup_restore: 'backup and restore',
+  test_coverage: 'test coverage',
+  test_stability: 'test stability',
+  visual_contrast: 'visual contrast',
+  keyboard_navigation: 'keyboard navigation',
+  incident_response: 'incident response',
+  releases: 'release notes',
+  credentials: 'credential handling',
+  permissions: 'permissions',
+  caching: 'caching',
+  webhook_delivery: 'webhook delivery',
+  monitoring: 'monitoring',
+  containers: 'containers',
+  localization: 'localization',
   security_audit: 'security and audit',
   database_sql: 'databases and SQL migrations',
   documentation: 'documentation and writing',
@@ -294,12 +323,19 @@ function addFeature(vec: Float64Array, feature: string, weight: number): void {
   vec[idx] += sign * weight
 }
 
+// A report is not a repo, and restore/restart are not REST operations.
+function matchesStem(token: string, stem: string): boolean {
+  if (stem === 'repo') return token === 'repo' || token === 'repos'
+  if (stem === 'rest') return token === 'rest' || token === 'restful'
+  return token === stem || (stem.length >= 4 && token.startsWith(stem))
+}
+
 export function extractConcepts(text: string): string[] {
   const tokens = tokenize(text)
   const found = new Set<string>()
   for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
     for (const tok of tokens) {
-      if (stems.some((stem) => tok === stem || (stem.length >= 4 && tok.startsWith(stem)))) {
+      if (stems.some(stem => matchesStem(tok, stem))) {
         found.add(concept)
         break
       }
@@ -342,7 +378,7 @@ export function buildLocalSemanticVector(text: string): number[] {
   for (const [concept, stems] of Object.entries(INTENT_CONCEPT_CLUSTERS)) {
     let matches = 0
     for (const tok of tokens) {
-      if (stems.some((stem) => tok === stem || (stem.length >= 4 && tok.startsWith(stem)))) {
+      if (stems.some(stem => matchesStem(tok, stem))) {
         matches += 1
       }
     }
@@ -526,5 +562,14 @@ export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: 
   // Only an explicit identifier scores 1. Two named skills still require a choice.
   if (first?.similarity === 1 && second?.similarity !== 1) return first
   if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
+  // A shared domain is not a choice between procedures. Repetition of the
+  // same word in a title can otherwise outweigh the ambiguity margin.
+  if (second && first.matchedConcepts.length &&
+      first.matchedConcepts.every(c => second.matchedConcepts.includes(c))) {
+    const metadata = (s: S) => new Set(tokenize(s.slug + ' ' + s.name + ' ' + s.description))
+    const winner = metadata(first.skill)
+    const runner = metadata(second.skill)
+    if (!tokenize(query).some(t => t.length >= 3 && winner.has(t) && !runner.has(t))) return null
+  }
   return first
 }

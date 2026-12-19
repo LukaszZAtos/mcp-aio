@@ -323,6 +323,101 @@ async function testFailedChoice(): Promise<void> {
   }
 }
 
+async function testResumeAfterRestart(): Promise<void> {
+  const dir = await tempDir('resume')
+  const open = async (file = 'usage.json', maxBytes = 262_144) => {
+    const store = new UsageLearningStore(join(dir, file),
+      baseSettings({ scope: 'caller', callerWarmupObservations: 1, maxBytes }),
+      { now: () => Date.UTC(2026, 0, 1), callerId: () => 'synthetic-caller' })
+    await store.init()
+    return store
+  }
+  const tool = 'beta_read'
+  const search = { query: 'read report', classKey: 'read', matches: [tool] }
+  let store = await open()
+  try {
+    store.recordSearch(search)
+    store.recordToolCall({ tool, inputRequired: true, resultTokens: 7 })
+    await store.close()
+    store = await open()
+    assert.equal(store.snapshot().pending.length, 1)
+    assert.equal(store.report().usage[0]?.inputRequests, 1)
+    assert.equal(store.rankingProvider()!.hasPersonalHistory?.(tool), false)
+    store.recordToolCall({ tool, isError: true, resultTokens: 13 })
+    store.recordFailure({ kind: 'wrong_type', tool, hinted: true })
+    await store.close()
+    store = await open()
+    const { totals, failures, usage } = store.report()
+    assert.equal(totals.none, 1)
+    assert.equal(store.snapshot().pending.length, 0)
+    assert.deepEqual([failures.total, failures.withHintTotal, failures.inTtl], [1, 1, 1])
+    const row = usage[0]!
+    assert.deepEqual([row.calls, row.inputRequests, row.errors, row.resultTokens, row.weight], [2, 1, 1, 20, 0])
+    assert.equal(store.rankingProvider()!.hasPersonalHistory?.(tool), false)
+    store.recordSearch(search)
+    store.recordToolCall({ tool, inputRequired: true })
+    await store.close()
+    store = await open()
+    store.recordToolCall({ tool })
+    assert.equal(store.report().totals.top1, 1)
+    assert.equal(store.rankingProvider()!.hasPersonalHistory?.(tool), true)
+    await store.close()
+
+    // At the minimum cap, a single pending request used to survive every halving pass.
+    store = await open('compact.json', 1024)
+    for (const kind of ['unknown_tool', 'invalid_arguments', 'missing_field', 'wrong_type'] as const) {
+      store.recordFailure({ kind, tool, hinted: true })
+    }
+    const from = 'alpha'.repeat(20)
+    const to = 'beta'.repeat(25)
+    for (let i = 0; i < 5; i++) {
+      store.nextStep({ tool: from, isError: false, showHint: false })
+      store.nextStep({ tool: to, isError: false, showHint: false })
+    }
+    assert.ok(store.nextStep({ tool: from, isError: false, showHint: true }))
+    store.recordSearch({ ...search, query: 'ą'.repeat(160) })
+    store.recordToolCall({ tool, inputRequired: true })
+    await store.close()
+    assert.ok((await readFile(join(dir, 'compact.json'))).length <= 1024)
+    store = await open('compact.json', 1024)
+    assert.equal(store.report().failures.total, 4)
+    assert.equal(store.report().failures.withHintTotal, 4)
+    await store.close()
+
+    const oldLimit = process.env.AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES
+    try {
+      process.env.AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES = '2400'
+      let caller = ''
+      let now = Date.UTC(2026, 0, 1)
+      const reopen = async () => {
+        const s = new UsageLearningStore(join(dir, 'many.json'),
+          baseSettings({ scope: 'caller', callerWarmupObservations: 1 }),
+          { now: () => now, callerId: () => caller })
+        await s.init()
+        return s
+      }
+      store = await reopen()
+      for (let i = 0; i < 10; i++) {
+        caller = 'caller-' + i
+        store.recordToolCall({ tool: 'read_' + i })
+        now += 1000
+      }
+      await store.close()
+      assert.ok((await readFile(store.callerFilePath)).length <= 2400)
+      store = await reopen()
+      assert.equal(store.rankingProvider()!.hasPersonalHistory?.('read_9'), true)
+      caller = 'caller-0'
+      assert.ok(!store.rankingProvider()!.hasPersonalHistory?.('read_0'))
+    } finally {
+      if (oldLimit === undefined) delete process.env.AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES
+      else process.env.AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES = oldLimit
+    }
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
+}
+
 async function testFailureLearning(): Promise<void> {
   const dir = await tempDir('failures')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
@@ -1238,6 +1333,7 @@ async function main(): Promise<void> {
   await testLiveSearchMetrics()
   await testStore()
   await testFailedChoice()
+  await testResumeAfterRestart()
   await testFailureLearning()
   await testNextStepHints()
   await testPersistentNextStep()

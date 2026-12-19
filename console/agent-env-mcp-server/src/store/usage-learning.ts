@@ -569,7 +569,7 @@ export class UsageLearningStore {
     try {
       const raw = await readTextFileCapped(
         this.callerFilePath,
-        byteLimitFromEnv('AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES', Math.max(1024, this.settings.maxBytes) * 32),
+        this.callerByteLimit(),
         'AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES',
       )
       if (raw === null) return
@@ -1735,7 +1735,8 @@ export class UsageLearningStore {
       ttlMs: this.settings.ttlMs,
       pinLimit: this.settings.pinLimit,
     }
-    return this.trimState(this.state, Math.max(1024, this.settings.maxBytes))
+    // writeNow appends a newline which counts towards the reader's byte limit.
+    return this.trimState(this.state, Math.max(1024, this.settings.maxBytes) - 1)
   }
 
   private trimState(state: UsageLearningState, maxBytes: number): string {
@@ -1750,9 +1751,11 @@ export class UsageLearningStore {
       const keepQueries = Math.max(0, Math.min(queryEntries.length, Math.floor(queryEntries.length / 2)))
       state.tools = Object.fromEntries(toolEntries.slice(0, keepTools))
       state.queries = Object.fromEntries(queryEntries.slice(0, keepQueries))
-      if (state.zeroQueries.length > 0) state.zeroQueries = state.zeroQueries.slice(-Math.floor(state.zeroQueries.length / 2))
-      if (state.recentQueries.length > 0) state.recentQueries = state.recentQueries.slice(-Math.floor(state.recentQueries.length / 2))
-      if (state.pending.length > 0) state.pending = state.pending.slice(-Math.floor(state.pending.length / 2))
+      // A negative zero slice keeps the final row forever. Drop the older half.
+      if (state.zeroQueries.length > 0) state.zeroQueries = state.zeroQueries.slice(Math.ceil(state.zeroQueries.length / 2))
+      if (state.recentQueries.length > 0) state.recentQueries = state.recentQueries.slice(Math.ceil(state.recentQueries.length / 2))
+      // Preserve a resumable request while its owning query still fits.
+      state.pending = state.pending.filter(item => Object.hasOwn(state.queries, item.classKey))
       // R72: the byte cap drops the oldest pairs first and keeps the newest.
       const transitionEntries = Object.entries(state.transitions).sort((a, b) =>
         b[1].updatedAt.localeCompare(a[1].updatedAt),
@@ -1774,6 +1777,7 @@ export class UsageLearningStore {
       if (searchWindowEntries.length > 0) {
         state.searchWindows = Object.fromEntries(searchWindowEntries.slice(0, Math.floor(searchWindowEntries.length / 2)))
       }
+      raw = JSON.stringify(state)
       if (
         keepTools === 0 &&
         keepQueries === 0 &&
@@ -1786,12 +1790,27 @@ export class UsageLearningStore {
         Object.keys(state.searchWindows).length === 0
       )
         break
+    }
+    // Long tool names in the last transition or outstanding hint can exceed
+    // the minimum budget even after all rows have been removed.
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      state.lastSuccess = null
+      state.pendingHint = null
+      raw = JSON.stringify(state)
+    }
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      // Retain lifetime totals if even the per-kind breakdown cannot fit.
+      state.failureByKind = {}
       raw = JSON.stringify(state)
     }
     return raw
   }
 
-  private serializeCallers(): string {
+  private callerByteLimit(): number {
+    return byteLimitFromEnv('AGENT_ENV_USAGE_LEARNING_CALLER_MAX_BYTES', Math.max(1024, this.settings.maxBytes) * 32)
+  }
+
+  private serializeCallers(): string | null {
     this.enforceCallerSpaceCap()
     const now = this.now()
     const maxBytes = Math.max(1024, this.settings.maxBytes)
@@ -1809,7 +1828,21 @@ export class UsageLearningStore {
       this.trimState(space.state, maxBytes)
       spaces[key] = { updatedAt: space.updatedAt, state: space.state }
     }
-    return JSON.stringify({ version: 1, updatedAt: this.iso(now), spaces })
+    // The reader limits the entire file, including keys, wrappers and newline.
+    // Evict older persisted snapshots without deleting active caller state.
+    const snapshot = { version: 1, updatedAt: this.iso(now), spaces }
+    const cap = this.callerByteLimit() - 1
+    const raw = JSON.stringify(snapshot)
+    let bytes = Buffer.byteLength(raw)
+    if (bytes <= cap) return raw
+    const keys = Object.keys(spaces)
+    for (const [index, key] of keys.entries()) {
+      bytes -= Buffer.byteLength(JSON.stringify(key)) + 1 + Buffer.byteLength(JSON.stringify(spaces[key]))
+      if (index < keys.length - 1) bytes-- // separating comma
+      delete spaces[key]
+      if (bytes <= cap) return JSON.stringify(snapshot)
+    }
+    return null
   }
 
   private pendingWrite: Promise<void> | null = null
@@ -1826,7 +1859,8 @@ export class UsageLearningStore {
         if (writeGlobal) await writeFileAtomic(this.filePath, `${this.serialize()}\n`)
         if (writeCallers && this.scope === 'caller') {
           await ensureDir(dirname(this.callerFilePath))
-          await writeFileAtomic(this.callerFilePath, `${this.serializeCallers()}\n`)
+          const serialized = this.serializeCallers()
+          if (serialized !== null) await writeFileAtomic(this.callerFilePath, `${serialized}\n`)
         }
       } catch {
         // A full disk or a read-only home must not break a tool call.

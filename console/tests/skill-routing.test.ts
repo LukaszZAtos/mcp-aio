@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { approvedVersion, recommendSkill, searchSkillsLocalVector } from '../agent-env-mcp-server/src/lib/skill-vectors.js'
-import { recommendSkill as consoleRecommendSkill } from '../src/lib/skill-recommend.js'
+import { extractConcepts, recommendSkill as consoleRecommendSkill } from '../src/lib/skill-recommend.js'
 import { skillMarkerOf } from '../agent-env-mcp-server/src/lib/skill-run.js'
 import { SkillStore, type SkillRecord } from '../agent-env-mcp-server/src/store/skills.js'
 import { importSkillEntry } from '../agent-env-mcp-server/src/sources/import.js'
@@ -147,3 +147,8 @@ try {
 } finally {
   await rm(home, { recursive: true, force: true })
 }
+
+assert(!extractConcepts('report').includes('git_repo'))
+assert(extractConcepts('repos').includes('git_repo'))
+assert(!extractConcepts('restore restart').includes('web_http'))
+assert(extractConcepts('RESTful').includes('web_http'))
