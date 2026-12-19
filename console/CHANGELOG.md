@@ -5,6 +5,31 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Identity and hosted-sweep preflight (R307 / T87)
+
+Added `console/scripts/sweep-identity-preflight.mts`, run with
+`npx tsx scripts/sweep-identity-preflight.mts` from `console/`. It reads every
+place the identity and version is
+declared (server card, `server.json`, standalone package name and version,
+site meta and JSON-LD, README badge, npm and MCP registry status, and the
+local build's `/.well-known` documents), prints one table with value, source
+file, expected value and agree/disagree, and exits 1 on any disagreement with
+the file to change and the value it should hold. It never fixes a value and
+never publishes or writes the registry. It also simulates a credential-less
+registry sweep on the local build (no credentials and a bad token against
+`/mcp` and `/mcp?profile=gateway`), reports every status and challenge, and
+marks the `server.json` remote ineligible because of its query string. Added
+the non-blocking `Identity and sweep preflight` job to
+`.github/workflows/ci.yml`; it stays non-blocking while the known open
+decisions D29/D30 remain (card `io.github.LukaszZAtos/agent-env` 0.1.72 vs
+standalone package and `server.json` `io.github.LukaszZAtos/agent-env-mcp-server`
+0.2.0; npm 404 and no registry entry). Updated
+`console/docs/discovery-readiness.md` with v1.8.38 and v1.8.39 status and the
+preflight findings. No version bump, no package or server.json value change,
+no publish, no registry write, no auth change, no route change and no
+threshold or conformance baseline change. Proof:
+`console/docs/proof/r307-t87-sweep-identity-preflight.md`.
+
 ### Context-cost checks in CI (R304 / T84)
 
 Added the `Context cost claims` job to `.github/workflows/ci.yml` on every

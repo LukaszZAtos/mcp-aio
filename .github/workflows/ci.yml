@@ -201,6 +201,39 @@ jobs:
             sleep 5
           done
 
+  identity-preflight:
+    name: Identity and sweep preflight
+    # R307: reads every identity/version declaration, prints one agreement
+    # table, then simulates a credential-less hosted sweep against the local
+    # build. Non-blocking while the known open decisions stay unresolved:
+    # D29 identity/version split (card io.github.LukaszZAtos/agent-env 0.1.72
+    # vs agent-env-mcp-server package/server.json 0.2.0), D30 sweep auth and
+    # remote query string (?profile=gateway is ineligible and /mcp answers 401
+    # without credentials), and D4/D10 publish (npm 404, no registry entry).
+    # The job prints the exact disagreement list; make it blocking once D29
+    # and D30 are decided and the preflight exits 0.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Build the console server
+        run: npm run build:server
+      - name: Identity and hosted-sweep preflight (dry run, known mismatches listed)
+        run: npx tsx scripts/sweep-identity-preflight.mts
+
   hosting:
     name: Real Docker
     runs-on: ubuntu-latest

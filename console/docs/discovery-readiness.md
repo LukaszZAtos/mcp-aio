@@ -1,4 +1,4 @@
-# Discovery readiness against registry v1.8.38 (R293 / T78)
+# Discovery readiness against registry v1.8.38 and v1.8.39 (R293 / T78, R307 / T87)
 
 Checked: **2026-12-19**. Scope: dry run only. No publish, no tag, no secret,
 no version bump, no registry entry and no tool/suite count change. The product
@@ -23,6 +23,11 @@ the standalone npm package stays **0.2.0**.
     a missing/incomplete handshake or an ineligible URL leaves the endpoint
     **unverified**. Enforcement is disabled in preview mode; no hostname or
     URL setting is required.
+  - **MCP registry v1.8.39** was released on 2026-12-19 09:20 UTC and promoted
+    at 09:32 UTC (PR #2032). It adds admin explicit approval of verified
+    findings through sweep enforcement; only the production image changes and
+    automatic enforcement stays disabled ([v1.8.39](https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.39),
+    [PR #2032](https://github.com/modelcontextprotocol/registry/pull/2032)).
   - **Registry-hosted AI Catalog v0.9**: the registry serves its own
     `/.well-known/ai-catalog.json` (media type `application/ai-catalog+json`)
     with inline MCP Server Cards for active servers that have remotes. The
@@ -118,6 +123,49 @@ Live checks on 2026-12-19 against `https://mcp.zielu.uk` (prod still serves
    the registry API and catalog after that window; our own domain catalog is
    already live and valid.
 
+## R307 / T87 identity and hosted-sweep preflight
+
+`console/scripts/sweep-identity-preflight.mts` reads every identity and
+version declaration and prints one table (value, source file, expected,
+agrees). It exits 1 on a disagreement and names the file to change and the
+value it should hold; it never edits a value, publishes or writes the
+registry. Reproduce from `console/` after `npm run build:server`:
+
+```sh
+npx tsx scripts/sweep-identity-preflight.mts
+```
+
+The job `Identity and sweep preflight` in `.github/workflows/ci.yml` runs the
+same command on every push to `main` and every pull request. It is
+**non-blocking** while these known disagreements stay open:
+
+| Disagreement | Current value | Canonical target | Decision |
+| --- | --- | --- | --- |
+| `agent-env-mcp-server/package.json` version | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
+| `agent-env-mcp-server/package.json` `mcpName` | `io.github.LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
+| `agent-env-mcp-server/server.json` `name` | `io.github.LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
+| `agent-env-mcp-server/server.json` `version` and `packages[0].version` | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
+| legacy `/.well-known/mcp-registry-auth` `serverName` | `io.github/LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
+
+The npm package `agent-env-mcp-server` answers 404 and the MCP registry
+search returns no entry; these are recorded as absent, not as field
+disagreements, and wait on D4/D10 publish approval. Everything else agrees:
+console package, server card, AI Catalog identifier and version, setup recipe,
+legacy `mcp-server` document version and name, `src/product.ts`,
+`src/facts.ts`, all six JSON-LD `softwareVersion` entries and the README
+version badge.
+
+The local build sweep simulation sends `initialize` (2025-11-25),
+`notifications/initialized`, `tools/list` and `server/discover`
+(2026-07-28) to `/mcp` and `/mcp?profile=gateway`, with no credentials and
+with an invalid bearer token. Every call answers **401** with a Bearer
+challenge, so no handshake completes and the endpoint stays unverified. The
+`server.json` remote `https://mcp.zielu.uk/mcp?profile=gateway` is also
+**ineligible** for the v1.8.38/v1.8.39 sweep because of its query string, and
+`/mcp` without the query is still auth-protected, so a credential-less sweep
+cannot verify either route (D30). Exact table and output:
+[console/docs/proof/r307-t87-sweep-identity-preflight.md](proof/r307-t87-sweep-identity-preflight.md).
+
 ## Test coverage (offline, existing suite)
 
 `console/tests/server-card.test.ts` gains an R293 block (suite count stays 88)
@@ -147,6 +195,8 @@ recorded in `console/docs/proof/r293-t78-discovery.md`, not in the test.
 ## References (accessed 2026-12-19)
 
 - Registry release v1.8.38: <https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.38>
+- Registry release v1.8.39: <https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.39>
+- Promotion PR #2032 (admin explicit sweep approvals): <https://github.com/modelcontextprotocol/registry/pull/2032>
 - Promotion PR #2030 (hosted MCP discovery in preview mode): <https://github.com/modelcontextprotocol/registry/pull/2030>
 - Hosted sweep PR #2029: <https://github.com/modelcontextprotocol/registry/pull/2029>
 - Registry deploy notes (hosted sweep rules): <https://github.com/modelcontextprotocol/registry/blob/main/deploy/README.md>
