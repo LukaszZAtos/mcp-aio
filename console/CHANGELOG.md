@@ -46,6 +46,21 @@ version bump, tool change or route/runtime change. Limits are documented in
 `console/docs/untrusted-content.md`; proof:
 `console/docs/proof/r292-t75b-filter-drivers.md`.
 
+### CI concurrency: keep main-push checks (R294)
+
+Changed the concurrency policy in eight workflow files so a push to `main`
+keeps its checks when the next push arrives. Main pushes use one group per
+commit (`github.sha`) with `cancel-in-progress: false`; pull requests keep one
+group per ref with `cancel-in-progress: true`. This includes `ci.yml`,
+`distribution.yml`, `lighthouse.yml`, `lockfile.yml`, `site-captures.yml`,
+`site-images.yml`, `site-version.yml` and a new block in
+`startup-memory-gate.yml`. `release.yml` keeps its tag policy unchanged. No
+job, gate, threshold, trigger or required-check name changed; the expensive
+container and tarball jobs stay. Documented in `console/docs/ci-concurrency.md`
+with before/after groups and how to read a cancelled run. Version stays 0.1.72;
+no product code, test, baseline or version change. Proof:
+`console/docs/proof/r294-ci-concurrency.md`.
+
 ### Timing-gate spread diagnostics (R289 / T77)
 
 Each timing gate now writes one small machine-readable JSON report under

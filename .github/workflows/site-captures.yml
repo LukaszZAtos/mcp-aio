@@ -17,8 +17,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: site-captures
-  cancel-in-progress: true
+  # One group per commit on main; a newer push does not cancel this run.
+  group: site-captures-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: write

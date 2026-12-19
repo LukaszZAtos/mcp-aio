@@ -22,8 +22,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: site-images-${{ github.ref }}
-  cancel-in-progress: true
+  # Main pushes get one group per commit; pull requests keep one per ref.
+  group: site-images-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   images:

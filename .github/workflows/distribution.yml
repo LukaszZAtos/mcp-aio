@@ -14,8 +14,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: distribution-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Main pushes get one group per commit, so a newer push cannot cancel the
+  # tarball, action or container image checks for an older commit. Pull requests
+  # keep one group per ref and cancel an older run on the same PR.
+  group: distribution-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

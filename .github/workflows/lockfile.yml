@@ -14,8 +14,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: lockfile
-  cancel-in-progress: true
+  # One group per commit on main; a newer push does not cancel this run.
+  group: lockfile-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: write

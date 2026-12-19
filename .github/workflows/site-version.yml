@@ -14,8 +14,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: site-version-${{ github.ref }}
-  cancel-in-progress: true
+  # One group per commit; a newer push does not cancel this warning run.
+  group: site-version-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   drift:

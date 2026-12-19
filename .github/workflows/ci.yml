@@ -61,11 +61,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Later pushes wait for the run already in flight instead of killing it.
-  # `Console widths` takes ~8 minutes; cancelling it made consecutive pushes
-  # report a false failure even when the code was fine.
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # Main pushes get one group per commit, so a later push cannot cancel a
+  # running or queued run. Pull requests keep one group per ref and cancel an
+  # older run on the same PR. `Console widths` takes ~8 minutes; cancelling it
+  # made consecutive pushes report a false failure even when the code was fine.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -19,6 +19,11 @@ on:
         required: false
         default: '22'
 
+concurrency:
+  # One group per commit on main; a newer push does not cancel this gate run.
+  group: startup-memory-gate-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

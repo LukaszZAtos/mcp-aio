@@ -13,8 +13,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: lighthouse-${{ github.ref }}
-  cancel-in-progress: true
+  # One group per commit on main; a newer push does not cancel this score run.
+  group: lighthouse-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   lighthouse:
