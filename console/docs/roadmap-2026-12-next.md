@@ -202,7 +202,7 @@ Każde zadanie to jeden czat. Brief do wysłania jest pod listą. Kolejność: z
 | D4 | Publikacja npm i rejestru MCP | A: publikuj pakiet i wpis rejestru teraz; B: tylko npm, rejestr później; C: nie publikuj | A | Z6 |
 | D5 | Płatności i rozliczenia | A: zostań przy preflight + `payment_required`; B: dodać rozliczenie (wybór dostawcy, x402/MPP, portfel) | A do czasu zapytań użytkowników | backlog płatności |
 | D6 | File Uploads/Downloads (F4) | A: czekaj na beta i wsparcie hostów; B: implementuj teraz za flagą | A | backlog F4 |
-| D7 | Sampling i prompty dynamiczne | A: bez zmian (sampling off, prompty statyczne); B: włącz sampling i `completion/complete` | A | nic w tym etapie |
+| D7 | Sampling i prompty dynamiczne | A: bez zmian (sampling off, prompty statyczne); B: włącz sampling i `completion/complete`. Uwaga: sampling jest przestarzały w specyfikacji od 2026-07-28 (SEP-2577) i pozostaje domyślnie wyłączony (D7/D22); deprecacja nie zmienia zachowania | A | nic w tym etapie |
 
 **Co można zrobić bez decyzji:** Z1 (hosty), Z4 (agent panel), Z5 (MCP Apps i strona), bezpieczny wariant Z2 (budżet widoczny tylko dla `admin`), dokument i test atrapy Z7, pomiar Code Mode. To pozwala zamknąć M1 (poza pełnym D1) i M2 bez czekania.
 

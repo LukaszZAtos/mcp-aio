@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Host capability addendum and sampling deprecation note (R279 / T68)
+
+Added the dated page `console/docs/host-capabilities.md` (data 2026-12-14,
+checked 2026-12-19), linked from `console/docs/host-matrix.md`: one row per
+host for all 20 host ids with Elicitation, Tool search, Code mode, Admin
+policy, Live tool lists and Sampling, each `yes` / `partial` / `no` / `unknown`
+with a source and date from mcpclients.dev (46 clients) and the official
+matrix, or an explicit `unknown` reason where no dated source exists (MCP
+Inspector, Gemini CLI, Microsoft 365 Copilot, and Sampling for every host).
+Added the SEP-2577 sentence (sampling deprecated on 2026-07-28; stays
+functional for at least twelve months; new implementations should not adopt
+it) to `console/docs/client-compatibility.md`, `console/docs/operator-runbook.md`
+and the D7 row in `console/docs/roadmap-2026-12-next.md`, with sampling still
+off by default (`AGENT_ENV_SAMPLING_ENABLED=0`, D7/D22) and no behaviour
+change. Extended `console/tests/host-smoke.test.ts` to check the page's 20 host
+ids, the source date and the sampling-default note (88 suites stay 88). No
+change to `host-matrix.ts`, host count, setup, tools, version (0.1.72;
+382/52/88/7/20/6 unchanged; npm 0.2.0 = 88/22). Proof in
+`console/docs/proof/r279-t68-host-capabilities.md`.
+
 ### Conformance audit cross-links (R275)
 
 Linked `console/docs/mcp-conformance.md` and

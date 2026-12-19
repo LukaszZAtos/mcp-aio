@@ -13,7 +13,10 @@ the fallback.
 **Scope:** this matrix covers the 20 MCP hosts listed below. Client frameworks
 and SDKs from [PR #3664](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
 — Strands Agents, mcp-use and fast-agent — are not hosts on this list and stay
-out of scope.
+out of scope. A dated addendum for six harness capabilities (Elicitation, Tool
+search, Code mode, Admin policy, Live tool lists, Sampling) is in
+[host-capabilities.md](host-capabilities.md) (R279 / T68, data 2026-12-14,
+checked 2026-12-19); it changes no host id, count or setup default.
 
 The single source of truth is
 `agent-env-mcp-server/src/lib/host-matrix.ts` (mirrored in

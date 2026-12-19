@@ -3841,7 +3841,11 @@ zmian `nightly` i strony.
   4k systemu, 1024 tokeny, 30 s, jedno żądanie. Brak capability, odmowa,
   timeout lub wyłączony flag utrzymuje dotychczasowy błąd providera. Modern:
   `input_required` z `sampling/createMessage`; legacy: push API. Sampling to
-  capability klienta, więc serwer nie reklamuje własnego.
+  capability klienta, więc serwer nie reklamuje własnego. Sampling jest
+  przestarzały w specyfikacji MCP od 2026-07-28 (SEP-2577) i pozostaje
+  funkcjonalny przez co najmniej dwanaście miesięcy, ale nowe implementacje nie
+  powinny go dodawać. Tutaj fallback zostaje domyślnie wyłączony
+  (`AGENT_ENV_SAMPLING_ENABLED=0`, D7/D22); deprecacja niczego nie zmienia.
 
 Kod: `console/agent-env-mcp-server/src/lib/client-roots.ts`,
 `console/agent-env-mcp-server/src/lib/resource-subscriptions.ts`,

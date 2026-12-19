@@ -378,6 +378,33 @@ async function main(): Promise<void> {
     assert.match(text, /P-384/)
     assert.match(text, /2027-02-16/)
   }
+  // R279 (T68): the dated host-capability addendum covers each of the 20 host
+  // ids, states the mcpclients.dev source date and keeps sampling off by
+  // default (D7/D22, SEP-2577). It does not change the host matrix or setup.
+  const capabilityDoc = await readFile(join(process.cwd(), 'docs', 'host-capabilities.md'), 'utf8')
+  assert.match(capabilityDoc, /2026-12-14/, 'host-capabilities.md must state the mcpclients.dev source date 2026-12-14')
+  assert.match(capabilityDoc, /mcpclients\.dev/, 'host-capabilities.md must cite mcpclients.dev')
+  assert.match(capabilityDoc, /SEP-2577/, 'host-capabilities.md must cite the SEP-2577 sampling deprecation')
+  assert.match(capabilityDoc, /off by default/i, 'host-capabilities.md must state that sampling stays off by default')
+  assert.match(capabilityDoc, /AGENT_ENV_SAMPLING_ENABLED=0/, 'host-capabilities.md must state the sampling-default flag')
+  assert.match(capabilityDoc, /D7\/D22/, 'host-capabilities.md must reference D7/D22 for the sampling default')
+  const capabilityRows = new Map<string, string[]>()
+  for (const line of capabilityDoc.split('\n')) {
+    const match = /^\|\s*[^|]+\(`([a-z0-9-]+)`\)\s*\|/.exec(line)
+    if (!match) continue
+    capabilityRows.set(match[1]!, line.split('|').slice(1, -1).map((cell) => cell.trim()))
+  }
+  assert.equal(capabilityRows.size, 20, 'host-capabilities.md must have one row for each of the 20 hosts (R279)')
+  for (const host of SETUP_HOSTS) {
+    const row = capabilityRows.get(host)
+    assert.ok(row, `docs/host-capabilities.md must have a table row for ${host}`)
+    assert.equal(row!.length, 8, `${host}: host-capabilities row must have 8 columns`)
+    for (const value of row!.slice(1, 7)) {
+      assert.ok(validSupport.has(value), `${host}: invalid capability value ${value}`)
+    }
+    assert.equal(row![6], 'unknown', `${host}: sampling capability stays unknown without a dated source`)
+    assert.match(row![7]!, /mcpclients\.dev 2026-12-14|no source/, `${host}: capability row needs a dated source or an explicit no-source note`)
+  }
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR

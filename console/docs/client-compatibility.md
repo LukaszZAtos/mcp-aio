@@ -138,6 +138,11 @@ without changing `tools/list` (382 tools in 52 groups) or adding a dependency.
   result with an embedded `sampling/createMessage` and reads the retry's
   `inputResponses`; on the 2025 era it calls the push API. Sampling is a client
   capability, so the server advertises no sampling capability of its own.
+  Sampling is deprecated in the MCP specification since 2026-07-28 (SEP-2577);
+  it stays functional for at least twelve months, but new implementations
+  should not adopt it. Here the fallback stays off by default
+  (`AGENT_ENV_SAMPLING_ENABLED=0`, D7/D22) and the deprecation changes no
+  behaviour.
 
 ## Run it yourself
 
