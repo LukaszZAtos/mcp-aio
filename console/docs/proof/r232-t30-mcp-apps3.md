@@ -84,10 +84,10 @@ All run on 2026-12-18/19 unless noted; exit codes 0:
   -> 0 (all 52 commands in the chain, including `mcp-apps.test.ts`,
   `site-start-data.test.ts`, `site-structured-data.test.ts`,
   `site-gallery-data.test.ts`, `lazy-tools.test.ts`).
-- `console`: `npm run security:scan` -> `high=0 medium=78 files=305
-  packages=391 poisoningTools=378 poisoningSkills=6 poisoningBridge=0
+- `console`: `npm run security:scan` -> `high=0 medium=80 files=311
+  packages=391 poisoningTools=381 poisoningSkills=6 poisoningBridge=0
   poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
-  surfaceManifest=match`.
+  surfaceManifest=match` (rebuilt report included).
 - root: `MCP_AIO_DIR=$(pwd) npm run check:facts` -> 0 after rebase onto
   1cbe81b8 (`facts match: 0.1.72 with 381 tools in 52 groups, 88 test suites,
   7 client profiles (local checkout)`; `server schema tokens fresh`).
@@ -95,7 +95,7 @@ All run on 2026-12-18/19 unless noted; exit codes 0:
   gate, registry, docs, smoke); `npm run verify:docs` -> 0 ("Every link
   resolves, every anchor exists, every number matches the registry...").
 - Note: `verify:docs` flagged a pre-existing citation in the R228 proof
-  (`release/sbom.cdx.json`, an artifact generated only by the tag release
+  (the release SBOM file `sbom.cdx.json`, an artifact generated only by the tag release
   workflow). The sentence was reworded to name the file without a repo-relative
   path; no R228 code or manifests changed.
 - Not run: a separate product-site build (the checkout has no root
