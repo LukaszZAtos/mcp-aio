@@ -6,8 +6,8 @@
 # build stage compiles the React client and the production server bundle with
 # linked source maps. The runtime stage carries
 # only package.json, the built client assets and dist-server/ (bundled server,
-# stdio CLI, source maps and the files the server reads at runtime); it does not
-# install node_modules or ship TypeScript sources. It runs as the unprivileged
+# stdio CLI and the files the server reads at runtime); it does not install
+# node_modules, ship TypeScript sources or runtime source maps (R333). It runs as the unprivileged
 # `node` user, stores every writable file under /data and serves the console
 # and /mcp on 0.0.0.0:3000. Mount /data and /cache as volumes and run with a
 # read-only root filesystem (see docker-compose.yml).
@@ -49,6 +49,8 @@ COPY console/docs/proof-agent-ux/eval.json ./docs/proof-agent-ux/eval.json
 COPY agent-env-mcp-server/src/lib/server-identity.ts ../agent-env-mcp-server/src/lib/server-identity.ts
 COPY agent-env-mcp-server/src/lib/setup-recipe.ts ../agent-env-mcp-server/src/lib/setup-recipe.ts
 RUN npm run build
+# R333: source maps are build-only; keep them out of the runtime layer.
+RUN find dist-server -name '*.map' -delete
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production \
@@ -59,16 +61,22 @@ ENV NODE_ENV=production \
     HOME=/tmp \
     NODE_COMPILE_CACHE=/cache/node
 WORKDIR /app
+# R333: keep the runtime image inside the CI size budget; /app stays root-owned
+# read-only for `node` without a chmod copy-up layer, and the warm compile cache
+# path /cache is kept.
 RUN apk add --no-cache git
 COPY console/package.json ./
 COPY console/bin ./bin
 COPY --from=build /src/console/dist ./dist
 COPY --from=build /src/console/dist-server ./dist-server
-RUN mkdir -p /data /data/workspace /cache/node && chown -R node:node /data /cache
 # R325: warm the cache with a temporary home, then give it to `node`. A failed
 # pre-warm removes /cache/node and does not fail the build; the entrypoint then
-# starts the server without the cache.
-RUN sh bin/prewarm-cache.sh && chown -R node:node /cache && chmod -R a-w /app
+# starts the server without the cache. R333: merge mkdir/chown into this step
+# and drop the `chmod -R a-w /app` copy-up layer; `node` cannot write /app.
+RUN mkdir -p /data /data/workspace /cache/node \
+ && chown -R node:node /data /cache \
+ && sh bin/prewarm-cache.sh \
+ && chown -R node:node /cache
 USER node
 VOLUME ["/data"]
 EXPOSE 3000

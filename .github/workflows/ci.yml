@@ -812,17 +812,69 @@ jobs:
       - uses: actions/checkout@v7
       - name: Enforce first-attempt gate truth
         uses: ./.github/actions/gate-integrity
-      - name: Build the console image
-        run: docker build -f console/Dockerfile -t mcp-aio-console:ci .
-      - name: Measure image size, layers and pull-to-healthy (R333)
+      - name: Enable arm64 emulation, buildx builder and local registry (R333)
         shell: bash
         run: |
           set -euo pipefail
+          docker run --privileged --rm tonistiigi/binfmt --install arm64
+          docker buildx version
+          printf '[registry."localhost:5000"]\n  http = true\n' > /tmp/r333-buildkitd.toml
+          docker run -d --name mcp-aio-registry --network host registry:2
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/v2/ >/dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          [ "$ready" = 1 ]
+          docker buildx create --name r333-builder --driver docker-container \
+            --driver-opt network=host --config /tmp/r333-buildkitd.toml --use --bootstrap
+      - name: Build and publish amd64 and arm64 manifest list in CI (R333)
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=localhost:5000/mcp-aio-console:ci
+          docker buildx build --builder r333-builder \
+            --platform linux/amd64,linux/arm64 \
+            --tag "$tag" --push .
+          echo "local manifest list tag: $tag"
+          curl -fsS -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            http://127.0.0.1:5000/v2/mcp-aio-console/manifests/ci -o /tmp/r333-manifest.json
+          python3 - <<'PY'
+          import json
+          m = json.load(open('/tmp/r333-manifest.json'))
+          print('manifest list mediaType:', m.get('mediaType'))
+          plats = []
+          for item in m.get('manifests', []):
+              p = item.get('platform', {})
+              key = p.get('os', '') + '/' + p.get('architecture', '')
+              plats.append(key)
+              print('manifest platform:', key, 'digest:', item.get('digest', '')[:20], 'mediaType:', item.get('mediaType'))
+          if sorted(plats) != ['linux/amd64', 'linux/arm64']:
+              raise SystemExit('manifest list platforms mismatch: ' + repr(plats))
+          PY
+          # Load each platform into the daemon from the same build cache for smoke and size checks.
+          docker buildx build --builder r333-builder --platform linux/amd64 --load --tag mcp-aio-console:ci .
+          docker buildx build --builder r333-builder --platform linux/arm64 --load --tag mcp-aio-console:ci-arm64 .
+      - name: Measure image size, layers and pull-to-healthy (R333)
+        shell: bash
+        env:
+          IMAGE_SIZE_BUDGET_BYTES: '85000000'
+        run: |
+          set -euo pipefail
+          echo "image size budget: $IMAGE_SIZE_BUDGET_BYTES bytes"
+          for pair in "amd64:mcp-aio-console:ci" "arm64:mcp-aio-console:ci-arm64"; do
+            platform="${pair%%:*}"
+            platform_image="${pair#*:}"
+            bytes="$(docker image inspect "$platform_image" --format '{{.Size}}')"
+            layers="$(docker image inspect "$platform_image" --format '{{len .RootFS.Layers}}')"
+            echo "image size ($platform): $bytes bytes ($(awk -v b="$bytes" 'BEGIN{printf "%.2f", b/1000000}') MB)"
+            echo "layer count ($platform): $layers"
+            if [ "$bytes" -gt "$IMAGE_SIZE_BUDGET_BYTES" ]; then
+              echo "::error::image size $bytes exceeds budget $IMAGE_SIZE_BUDGET_BYTES bytes on $platform"
+              exit 1
+            fi
+          done
           image=mcp-aio-console:ci
-          bytes="$(docker image inspect "$image" --format '{{.Size}}')"
-          layers="$(docker image inspect "$image" --format '{{len .RootFS.Layers}}')"
-          echo "image size bytes: $bytes ($(awk -v b="$bytes" 'BEGIN{printf "%.2f", b/1000000}') MB)"
-          echo "layer count: $layers"
           docker image save "$image" -o /tmp/r333-image.tar
           docker history --no-trunc --format '{{json .}}' "$image" > /tmp/r333-history.jsonl
           python3 - <<'PY'
@@ -1034,6 +1086,7 @@ jobs:
           '
           docker exec mcp-aio-console-smoke test -r /app/dist-server/stdio.mjs
           docker exec mcp-aio-console-smoke test -r /app/dist-server/routing/prices.json
+          docker exec mcp-aio-console-smoke test ! -e /app/dist-server/stdio.mjs.map
           docker exec mcp-aio-console-smoke test -d /app/dist-server/golden/tasks
           curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
             -H 'Content-Type: application/json' \
@@ -1073,6 +1126,113 @@ jobs:
           '
           size="$(docker image inspect mcp-aio-console:ci --format '{{.Size}}')"
           echo "image bytes: $size"
+
+      - name: Run the same smoke on linux/arm64 under QEMU (R333)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker volume create mcp-aio-arm-data >/dev/null
+          docker volume create mcp-aio-arm-cache >/dev/null
+          start_ns=$(date +%s%N)
+          docker run -d --name mcp-aio-console-arm64 \
+            --platform linux/arm64 \
+            --read-only --tmpfs /tmp \
+            -v mcp-aio-arm-data:/data \
+            -v mcp-aio-arm-cache:/cache \
+            -e AGENT_ENV_UI_TOKEN=container-test-token-not-a-secret \
+            -e AGENT_ENV_DOCTOR_TIMEOUT_MS=3000 \
+            -p 3001:3000 mcp-aio-console:ci-arm64
+          cleanup() {
+            docker logs mcp-aio-console-arm64 || true
+            docker rm -f mcp-aio-console-arm64 >/dev/null 2>&1 || true
+            docker volume rm mcp-aio-arm-data >/dev/null 2>&1 || true
+            docker volume rm mcp-aio-arm-cache >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 180); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' mcp-aio-console-arm64 2>/dev/null || echo starting)"
+            if [ "$status" = healthy ]; then ready=1; break; fi
+            sleep 1
+          done
+          end_ns=$(date +%s%N)
+          if [ "$ready" != 1 ]; then
+            echo "::error::arm64 container never reported healthy under QEMU."
+            docker inspect --format '{{json .State.Health}}' mcp-aio-console-arm64 || true
+            docker logs mcp-aio-console-arm64 || true
+            exit 1
+          fi
+          echo "arm64 container health: healthy after $(( (end_ns - start_ns) / 1000000 )) ms"
+          docker inspect --format 'architecture: {{.Architecture}}' mcp-aio-console-arm64
+          health_status="$(curl -s -o /tmp/console-arm-health.txt -w '%{http_code}' http://127.0.0.1:3001/api/health)"
+          if [ "$health_status" != 200 ]; then
+            echo "::error::arm64 /api/health answered $health_status."
+            exit 1
+          fi
+          cat /tmp/console-arm-health.txt
+          echo
+          mcp_status="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3001/mcp \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')"
+          if [ "$mcp_status" != 401 ]; then
+            echo "::error::arm64 /mcp without token answered $mcp_status, not 401."
+            exit 1
+          fi
+          echo "arm64 auth check: GET /api/health -> 200, POST /mcp without token -> 401"
+          docker exec mcp-aio-console-arm64 node bin/entrypoint.mjs doctor --container \
+            | tee /tmp/console-arm-doctor.txt
+          grep -q '^ok   version: ' /tmp/console-arm-doctor.txt
+          grep -q '^ok   tools: ' /tmp/console-arm-doctor.txt
+          grep -q '^ok   groups: ' /tmp/console-arm-doctor.txt
+          grep -q '^ok   hosts: ' /tmp/console-arm-doctor.txt
+          grep -q '^ok   languages: ' /tmp/console-arm-doctor.txt
+          grep -q '^ok   cache: on ' /tmp/console-arm-doctor.txt
+          docker exec mcp-aio-console-arm64 node bin/entrypoint.mjs doctor --container --json \
+            > /tmp/console-arm-doctor.json
+          node -e '
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync("/tmp/console-arm-doctor.json", "utf8"));
+            const factsSrc = fs.readFileSync("src/facts.ts", "utf8");
+            const factText = (name) => {
+              const m = factsSrc.match(new RegExp(name + "\\s*:\\s*([^,\\n]+)"));
+              if (!m) throw new Error("missing src/facts.ts field " + name);
+              return m[1].trim().replace(/^[\x27\"]|[\x27\"]$/g, "");
+            };
+            const expected = {
+              version: factText("version"),
+              tools: Number(factText("tools")),
+              groups: Number(factText("groups")),
+            };
+            const setupSrc = fs.readFileSync("console/agent-env-mcp-server/src/setup-installer.ts", "utf8");
+            const setupBlock = setupSrc.match(/export const SETUP_HOSTS\s*=\s*\[([\s\S]*?)\]\s*(?:as const|satisfies)/);
+            const hosts = setupBlock ? (setupBlock[1].match(/[\x27"][^\x27"]+[\x27"]/g) || []).length : 0;
+            const langSrc = fs.readFileSync("console/agent-env-mcp-server/src/lib/product-i18n.ts", "utf8");
+            const langBlock = langSrc.match(/export const PRODUCT_LANGS\s*=\s*\[([\s\S]*?)\]\s*as const/);
+            const languages = langBlock ? (langBlock[1].match(/[\x27"][^\x27"]+[\x27"]/g) || []).length : 0;
+            const s = j.summary || {};
+            const errors = [];
+            if (j.ok !== true || j.exitCode !== 0 || j.healthy !== true) errors.push("doctor was not healthy");
+            if (s.version !== expected.version) errors.push("version " + s.version + " != facts " + expected.version);
+            if (s.tools !== expected.tools) errors.push("tools " + s.tools + " != facts " + expected.tools);
+            if (s.groups !== expected.groups) errors.push("groups " + s.groups + " != facts " + expected.groups);
+            if (s.hosts !== hosts || hosts === 0) errors.push("hosts " + s.hosts + " != bundled list " + hosts);
+            if (s.languages !== languages || languages === 0) errors.push("languages " + s.languages + " != bundled list " + languages);
+            if (s.cache?.state !== "on") errors.push("cache state is " + (s.cache?.state ?? "missing") + ", expected on");
+            if (errors.length) {
+              console.error("arm64 container doctor summary mismatch: " + errors.join("; "));
+              process.exit(1);
+            }
+            console.log("arm64 container doctor counts match src/facts.ts: version=" + s.version + " tools=" + s.tools + " groups=" + s.groups + " hosts=" + s.hosts + " languages=" + s.languages + " cache=" + s.cache.state);
+          '
+          docker exec mcp-aio-console-arm64 test -r /app/dist-server/stdio.mjs
+          docker exec mcp-aio-console-arm64 test ! -e /app/dist-server/stdio.mjs.map
+      - name: Stop local registry and buildx builder (R333)
+        if: always()
+        shell: bash
+        run: |
+          docker buildx rm r333-builder >/dev/null 2>&1 || true
+          docker rm -f mcp-aio-registry >/dev/null 2>&1 || true
 
   site:
     name: Root site

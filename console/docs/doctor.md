@@ -339,6 +339,15 @@ The image `HEALTHCHECK` runs `node bin/healthcheck.mjs`: a short probe of
 `/api/health`, with a 401 from `/mcp` without a token as a fallback that proves
 the process answers when auth is on.
 
+The image size budget is **85,000,000 bytes (85.0 MB)** for each of
+`linux/amd64` and `linux/arm64`. The `Console container image` job builds both
+platforms with `docker buildx`, publishes both under one manifest list tag in a
+local registry inside CI (never a public registry), fails when either platform
+image is larger than the budget, runs the amd64 smoke checks, and runs the same
+smoke checks on the arm64 variant under QEMU: health `healthy`, `/api/health`
+200, `/mcp` 401 without a token, and `doctor --container` counts matching
+`src/facts.ts`. The warm compile cache path `/cache` stays in both variants.
+
 ## Measured timings
 
 On this machine (Node 24.22.1, empty temporary directory, no network server):
