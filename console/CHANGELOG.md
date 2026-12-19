@@ -28,6 +28,21 @@ with the local adapter. No new tool, `TASK_TOOLS` change, version bump or
 baseline edit; 382/52/88/7 unchanged. Proof:
 `console/docs/proof/r285-tasks-input-resume.md`.
 
+### Console route path-normalization authorization matrix (R288 / T76)
+
+Added section 14 to `console/tests/transport-conformance.test.ts` (88 suites
+stay 88). It reads the real Express route table, finds all 431 guarded routes
+and sends each one the canonical path plus 12 path variants: trailing slash,
+leading and middle double slash, single-dot and parent `..` segments, `%2f`
+and `%2e%2e` encodings, mixed case, `.json` suffix, an extra suffix segment and
+a query string that contains a guarded path. Each route is tested without a
+token (401) and with a lower-scope token (403), for 11,206 requests. Every
+variant is refused: matched spellings return the same denial code, unmatched
+spellings return a 404, and no variant returns a 2xx page or API answer. No
+bypass was found and no product code changed. No version bump, no new tool,
+no auth, discovery, `/mcp` or OAuth change. Proof:
+`console/docs/proof/r288-t76-route-matrix.md`.
+
 ### Watchlist refresh and conformance-PR map (R281 / T72)
 
 Updated `console/docs/spec-2027-03-30.md`: added rows for SEP-3609 (Host

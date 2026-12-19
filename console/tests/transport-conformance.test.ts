@@ -2921,6 +2921,177 @@ async function main(): Promise<void> {
       )
     })
 
+    // ---------------------------------------------------------------
+    // 14. Route path-normalization authorization matrix (R288 / T76)
+    // ---------------------------------------------------------------
+    await section('14. Route path-normalization authorization matrix (R288 / T76)', async () => {
+      // R288 (T76): the Agenta MCP gateway advisory (GHSA-mrv3-5c39-74c9) was
+      // a path-substring authorization bypass. Enumerate the real Express route
+      // table and find every route whose middleware chain performs an auth or
+      // scope check. For each guarded route, send the canonical path and 12
+      // spelling variants, first without a token and then with a token that
+      // lacks the route's scope. A variant may reach the same guard or an
+      // unknown-endpoint 404, never a successful page or API answer.
+      interface RouteLayer {
+        route?: {
+          path: unknown
+          methods: Record<string, boolean>
+          stack: Array<{ handle: unknown }>
+        }
+      }
+      const router = (app as unknown as { _router?: { stack: RouteLayer[] } })._router
+      assert.ok(router, 'the real Express route table must be readable')
+      const guardedRoutes: Array<{ method: string; path: string }> = []
+      const seenRoutes = new Set<string>()
+      const methodOrder = ['get', 'post', 'put', 'patch', 'delete'] as const
+      for (const layer of router.stack) {
+        const route = layer.route
+        if (!route) continue
+        const guarded = route.stack.some((handler) => {
+          const source = String(handler.handle)
+          return (
+            source.includes('AUTH_TOKEN_MISSING') ||
+            source.includes('AUTH_SCOPE_REQUIRED') ||
+            source.includes('requireAdminScope') ||
+            source.includes('requireOperatorRole')
+          )
+        })
+        if (!guarded) continue
+        const method = methodOrder.find((candidate) => route.methods[candidate]) ?? 'get'
+        const rawPaths = Array.isArray(route.path) ? route.path.map((value) => String(value)) : [String(route.path)]
+        for (const rawPath of rawPaths) {
+          const canonical = rawPath.replace(/:[A-Za-z0-9_]+/g, 'r288')
+          const key = `${method} ${canonical}`
+          if (seenRoutes.has(key)) continue
+          seenRoutes.add(key)
+          guardedRoutes.push({ method, path: canonical })
+        }
+      }
+      // The matrix must include the named admin, traces and MCP routes even if
+      // the route table changes later. The count stays derived from the table.
+      for (const sentinel of ['/api/system/auto-update', '/api/mcp/elevations', '/api/overview', '/mcp']) {
+        assert.ok(
+          guardedRoutes.some((route) => route.path === sentinel),
+          `guarded route ${sentinel} must be present in the route table matrix`,
+        )
+      }
+      assert.ok(guardedRoutes.length >= 400, `expected the full guarded route table, got ${guardedRoutes.length} routes`)
+
+      const mintScoped = async (label: string, scopes: string[]): Promise<string> => {
+        const minted = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ label, role: 'agent', scopes }),
+        })
+        const body = (await minted.json()) as { token?: string; error?: string }
+        assert.ok(body.token, `scope token mint failed: ${body.error ?? minted.status}`)
+        return body.token!
+      }
+      // A token with only mcp:call lacks every console scope; it is refused by
+      // every requireScope guard under /api. The two inline mcp:call checks
+      // (/mcp and /api/mcp/elevate) are tested with a traces:read token instead.
+      const mcpOnlyToken = await mintScoped('r288-mcp-only', ['mcp:call'])
+      const tracesOnlyToken = await mintScoped('r288-traces-only', ['traces:read'])
+      const host = `127.0.0.1:${listenPort}`
+
+      const variantsFor = (canonical: string): Array<[string, string]> => {
+        const inner = canonical.slice(1)
+        const lastSlash = canonical.lastIndexOf('/')
+        const allSlashesEncodedRaw = `/${inner.replaceAll('/', '%2f')}`
+        const allSlashesEncoded = allSlashesEncodedRaw === canonical ? `${canonical}%2f` : allSlashesEncodedRaw
+        const lastSlashEncoded =
+          lastSlash > 0 ? `${canonical.slice(0, lastSlash)}%2f${canonical.slice(lastSlash + 1)}` : `${canonical}%2f`
+        const hasSecondSegment = /^\/[^/]+\//.test(canonical)
+        const middleDouble = hasSecondSegment ? canonical.replace(/^\/([^/]+)\//, '/$1//') : `${canonical}//`
+        const dotSegment = hasSecondSegment ? canonical.replace(/^\/([^/]+)\//, '/$1/./') : `/./${inner}`
+        const parentSegment = hasSecondSegment ? canonical.replace(/^\/([^/]+)\//, '/$1/x/../') : `/x/../${inner}`
+        const encodedParent = canonical.startsWith('/api/') ? `/api/%2e%2e${canonical}` : `/%2e%2e${canonical}`
+        return [
+          ['trailing slash', `${canonical}/`],
+          ['leading double slash', `/${canonical}`],
+          ['middle double slash', middleDouble],
+          ['single dot segment', dotSegment],
+          ['parent .. segment', parentSegment],
+          ['%2f encoded slashes', allSlashesEncoded],
+          ['%2f encoded last slash', lastSlashEncoded],
+          ['%2e%2e encoded parent', encodedParent],
+          ['mixed case', canonical.replace(/[a-z]/g, (char) => char.toUpperCase())],
+          ['.json suffix', `${canonical}.json`],
+          ['extra suffix segment', `${canonical}/r288`],
+          ['query with guarded path', `${canonical}?next=/api/system/auto-update`],
+        ]
+      }
+
+      const denialCode = (result: { json: Json | null }): string | null =>
+        (result.json?.denial?.code as string | undefined) ??
+        (result.json?.error?.data?.authorizationDenial?.code as string | undefined) ??
+        (result.json?.error?.data?.code as string | undefined) ??
+        null
+
+      const assertVariant = (
+        label: string,
+        variant: string,
+        result: { status: number; text: string; json: Json | null },
+        canonicalStatus: number,
+        canonicalCode: string | null,
+      ): void => {
+        assert.ok(
+          result.status >= 400 && result.status < 500,
+          `${label} ${variant}: expected a refusal (4xx), got ${result.status} (${result.text.slice(0, 120)})`,
+        )
+        if (result.status === canonicalStatus) {
+          assert.equal(
+            denialCode(result),
+            canonicalCode,
+            `${label} ${variant}: a matched variant must give the same authorization denial as the canonical path`,
+          )
+        } else {
+          assert.equal(
+            result.status,
+            404,
+            `${label} ${variant}: an unmatched variant must be refused as unknown endpoint 404, got ${result.status}`,
+          )
+        }
+      }
+
+      let requests = 0
+      for (const route of guardedRoutes) {
+        const canonicalPath = route.path
+        const modeCases: Array<{ label: string; token: string | null; expectedStatus: number; expectedCode: string }> = [
+          { label: 'unauthenticated', token: null, expectedStatus: 401, expectedCode: 'AUTH_TOKEN_MISSING' },
+          {
+            label: 'lower scope',
+            token: canonicalPath === '/mcp' || canonicalPath === '/api/mcp/elevate' ? tracesOnlyToken : mcpOnlyToken,
+            expectedStatus: 403,
+            expectedCode: 'AUTH_SCOPE_REQUIRED',
+          },
+        ]
+        for (const modeCase of modeCases) {
+          const headers: Record<string, string> = {
+            Host: host,
+            ...(modeCase.token ? { Authorization: `Bearer ${modeCase.token}` } : {}),
+          }
+          const canonicalResult = await rawHttp(route.method, canonicalPath, { headers })
+          requests += 1
+          assert.equal(
+            canonicalResult.status,
+            modeCase.expectedStatus,
+            `${route.method} ${canonicalPath} (${modeCase.label}): expected ${modeCase.expectedStatus}, got ${canonicalResult.status} (${canonicalResult.text.slice(0, 120)})`,
+          )
+          const canonicalCode = denialCode(canonicalResult)
+          assert.equal(canonicalCode, modeCase.expectedCode, `${route.method} ${canonicalPath} (${modeCase.label}): denial code`)
+          for (const [variantLabel, variantPath] of variantsFor(canonicalPath)) {
+            const result = await rawHttp(route.method, variantPath, { headers })
+            requests += 1
+            assertVariant(`${route.method} ${canonicalPath} (${modeCase.label})`, variantPath, result, canonicalResult.status, canonicalCode)
+          }
+        }
+      }
+      console.log(
+        `R288 route path matrix: ${guardedRoutes.length} guarded routes x 12 path variants x 2 auth modes passed (${requests} requests)`,
+      )
+    })
+
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')
   } finally {
     slowServer.closeAllConnections?.()
