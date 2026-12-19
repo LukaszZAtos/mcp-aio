@@ -96,6 +96,22 @@ const COMMON_JS = `
   'use strict';
   var pending = Object.create(null);
   var nextId = 1;
+  var hostOrigin = null;
+  function postToHost(payload) {
+    var target = hostOrigin && hostOrigin !== 'null' ? hostOrigin : '*';
+    window.parent.postMessage(payload, target);
+  }
+  function acceptsHostMessage(event) {
+    if (!event || window.parent === window) return false;
+    if (event.source !== window.parent) return false;
+    if (typeof event.origin !== 'string' || event.origin.length === 0) return false;
+    if (hostOrigin === null) hostOrigin = event.origin;
+    else if (event.origin !== hostOrigin) return false;
+    var msg = event.data;
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return false;
+    if (msg.jsonrpc !== '2.0') return false;
+    return true;
+  }
   function send(method, params, timeoutMs) {
     return new Promise(function (resolve, reject) {
       var id = nextId++;
@@ -117,7 +133,7 @@ const COMMON_JS = `
         }, timeoutMs);
       }
       try {
-        window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params || {} }, '*');
+        postToHost({ jsonrpc: '2.0', id: id, method: method, params: params || {} });
       } catch (error) {
         cleanup();
         reject(error);
@@ -126,7 +142,7 @@ const COMMON_JS = `
   }
   function notify(method, params) {
     try {
-      window.parent.postMessage({ jsonrpc: '2.0', method: method, params: params || {} }, '*');
+      postToHost({ jsonrpc: '2.0', method: method, params: params || {} });
     } catch (error) {}
   }
   function callTool(name, args) {
@@ -205,22 +221,25 @@ const COMMON_JS = `
     errorFromResult: errorFromResult
   };
   window.addEventListener('message', function (event) {
+    if (!acceptsHostMessage(event)) return;
     var msg = event.data;
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.id !== undefined && msg.id !== null && pending[msg.id]) {
-      var entry = pending[msg.id];
-      if (msg.error) entry.reject(new Error(msg.error.message || 'request failed'));
-      else entry.resolve(msg.result);
+    if (typeof msg.method === 'string') {
+      if (msg.method === 'ui/notifications/tool-result') {
+        if (!msg.params || typeof msg.params !== 'object' || Array.isArray(msg.params)) return;
+        try { window.__mcpAppsRender(extractPayload(msg.params)); } catch (error) {
+          var fallback = document.getElementById('render-error');
+          if (fallback) { fallback.hidden = false; fallback.textContent = 'Could not render the result: ' + String(error && error.message ? error.message : error); }
+        }
+      } else if (msg.method === 'ui/notifications/host-context-changed') {
+        applyTheme(msg.params && typeof msg.params === 'object' ? msg.params : {});
+      }
       return;
     }
-    if (msg.method === 'ui/notifications/tool-result') {
-      try { window.__mcpAppsRender(extractPayload(msg.params || {})); } catch (error) {
-        var fallback = document.getElementById('render-error');
-        if (fallback) { fallback.hidden = false; fallback.textContent = 'Could not render the result: ' + String(error && error.message ? error.message : error); }
-      }
-    } else if (msg.method === 'ui/notifications/host-context-changed') {
-      applyTheme(msg.params || {});
-    }
+    if (typeof msg.id !== 'number' && typeof msg.id !== 'string') return;
+    if (!pending[msg.id]) return;
+    var entry = pending[msg.id];
+    if (msg.error) entry.reject(new Error(msg.error && typeof msg.error === 'object' && typeof msg.error.message === 'string' ? msg.error.message : 'request failed'));
+    else if (Object.prototype.hasOwnProperty.call(msg, 'result')) entry.resolve(msg.result);
   });
   window.addEventListener('DOMContentLoaded', function () {
     if (window.parent === window) document.documentElement.setAttribute('data-standalone', 'true');
@@ -417,7 +436,7 @@ function shell(options: { title: string; subtitle: string; body: string; render:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; font-src 'none'; media-src 'none'">
 <title>${options.title}</title>
 <style>${BASE_CSS}</style>
 </head>

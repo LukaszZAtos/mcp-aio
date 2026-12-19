@@ -208,6 +208,55 @@ There are two independent switches:
   `mcp_apps` group (`gateway`, `minimal`, `coding`, `orchestrator`, `research`,
   `ops`) to hide the tools themselves.
 
+## Security notes (R252 / T51)
+
+The December 2026 CopilotKit advisory **GHSA-5j2v-2w22-xrm3** showed the risk
+for MCP Apps hosts: `@copilotkit/mcp-apps-renderer` before 1.93.0 relayed
+JSON-RPC to any document loaded in the widget iframe, so one external link let
+a third-party page call any connected tool. Our views do not act as a host
+relay; the regression tests in `console/tests/mcp-apps.test.ts` cover the same
+classes and name that advisory in the test comment.
+
+- **Relay is bound to the host parent.** The shared view script accepts a
+  `message` event only when `event.source === window.parent`. Messages from a
+  third-party frame, opener or other window are ignored for handshake replies,
+  `ui/notifications/tool-result`, host context and pending tool calls. The view
+  never writes to `event.source`, `window.top` or `window.opener`, and never
+  embeds another frame or document.
+- **Origin is pinned.** The first message from the parent host pins its origin;
+  later messages from another origin are ignored even with the parent window
+  reference. The first `ui/initialize` request uses `targetOrigin: "*"` because
+  a sandboxed frame does not know the host origin yet. After the host answers,
+  every message (including `tools/call`) targets only the pinned host origin.
+  A page without a host parent (standalone preview) marks itself
+  `data-standalone="true"` and trusts no inbound message.
+- **Message shape is checked.** Only JSON-RPC 2.0 objects are accepted:
+  responses need a pending numeric or string `id` and a `result` or `error`;
+  notifications are limited to `ui/notifications/tool-result` (object `params`
+  required) and `ui/notifications/host-context-changed`. An inbound message
+  never triggers an arbitrary tool call; the view's own calls stay the fixed
+  read-only set it already had (plus the existing admin Approve/Reject
+  decision through `mcp_apps_status`).
+- **CSP permits only declared origins.** Every view document carries one CSP
+  meta tag with `default-src 'none'`, inline style and script only
+  (`'unsafe-inline'`), and explicit `none` for images, connections, frames,
+  objects, base URI, forms, fonts and media. The views use no external origin
+  and no network API. `_meta.ui.csp` is omitted on the resource listing and on
+  `resources/read`, so the host applies its restrictive default and permits no
+  remote origin; if a future view needs an external origin, its
+  `_meta.ui.csp` domains must list that origin and the test checks the
+  declared set against the origins used in the HTML.
+- **Read-only stays (D17).** No write action is added to the views. The only
+  state-changing path remains the existing OOB approval decision in
+  `mcp_apps_status`, which still requires an admin caller and explicit
+  `approvalId` + `decision` inputs; all other views and attached tools are
+  read-only.
+- **Off switch still removes the UI.** `AGENT_ENV_MCP_APPS=off` (and `0`,
+  `false`, `disabled`) strips `_meta.ui` from every tool in `tools/list`,
+  including the R232 attached read-only tools, while the tools keep answering
+  text plus `structuredContent`. Removing the variable restores `_meta.ui` for
+  capable hosts only.
+
 ## Tests
 
 `console/tests/mcp-apps.test.ts` boots the console against a temporary home and
@@ -237,7 +286,15 @@ checks through `/mcp`:
   `CONSENT_ALREADY_DECIDED` for a row already decided;
 - missing `path` on `mcp_apps_diff`: `input_required` with elicitation,
   `INVALID_ARGUMENTS` with a hint without it;
-- `AGENT_ENV_MCP_APPS=off`: no `_meta.ui` even for a capable host.
+- `AGENT_ENV_MCP_APPS=off`: no `_meta.ui` even for a capable host; every
+  attached tool loses `_meta.ui`, the tools still answer text plus
+  `structuredContent`, and the UI returns after the variable is removed.
+- R252 / T51 regression (GHSA-5j2v-2w22-xrm3): for all eight views, a third-party
+  frame/document cannot complete the handshake, render, change the theme or
+  relay a tool call; `postMessage` rejects wrong source, pinned-origin mismatch
+  and wrong JSON-RPC shape; `_meta.ui.csp` and the CSP meta tag permit only
+  declared origins (none here); the view posts only to `window.parent` and,
+  after the handshake, only at the pinned host origin.
 
 Run it from `console/`:
 

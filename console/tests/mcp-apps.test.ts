@@ -12,7 +12,11 @@
  * - a missing `path` on `mcp_apps_diff` uses the R3 elicitation path
  *   (`input_required`) for a client with elicitation, and INVALID_ARGUMENTS
  *   otherwise;
- * - AGENT_ENV_MCP_APPS=off is a server-side kill switch.
+ * - AGENT_ENV_MCP_APPS=off is a server-side kill switch;
+ * - R252 / T51 regression (GHSA-5j2v-2w22-xrm3): a view cannot relay tool
+ *   calls from a third-party frame or document, `_meta.ui.csp` permits only
+ *   declared origins, `postMessage` accepts only the expected parent origin
+ *   and message shape, and the off switch still strips every UI entry.
  *
  * Run from console/:
  *   npx tsx tests/mcp-apps.test.ts
@@ -23,6 +27,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createContext, runInContext } from 'node:vm'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
@@ -31,6 +36,7 @@ import {
   MCP_APPS_EXTENSION_ID,
   MCP_APPS_MIME_TYPE,
   MCP_APPS_RESOURCES,
+  mcpAppsEnabledByEnv,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
 import {
   OobApprovalStore,
@@ -157,6 +163,117 @@ interface ToolDefinition {
   description?: string
   outputSchema?: Record<string, unknown>
   _meta?: { ui?: { resourceUri?: string; visibility?: string[] } }
+}
+
+interface ViewDocument {
+  html: string
+  readMeta?: { ui?: Record<string, any> }
+  listingMeta?: { ui?: Record<string, any> }
+}
+
+interface ViewHarness {
+  api: Record<string, any>
+  hostWindow: { postMessage: (data: unknown, targetOrigin: string) => void }
+  thirdPartyWindow: { postMessage: (data: unknown, targetOrigin: string) => void }
+  hostCalls: Array<{ data: any; targetOrigin: string }>
+  thirdPartyCalls: Array<{ data: any; targetOrigin: string }>
+  selfCalls: Array<{ data: any; targetOrigin: string }>
+  renderCalls: unknown[]
+  attrs: Record<string, string>
+  windowStub: Record<string, any>
+  dispatch: (type: string, event?: unknown) => void
+  receive: (data: unknown, source: unknown, origin: string) => void
+}
+
+const flushMessages = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+function viewCommonScript(html: string): string {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
+  assert.equal(scripts.length, 2, 'view must have a shared script and a render script')
+  return scripts[0]
+}
+
+/** Runs the shared view script against a fake host parent and a fake third-party window. */
+function makeViewHarness(html: string, options: { standalone?: boolean } = {}): ViewHarness {
+  const hostCalls: Array<{ data: any; targetOrigin: string }> = []
+  const thirdPartyCalls: Array<{ data: any; targetOrigin: string }> = []
+  const selfCalls: Array<{ data: any; targetOrigin: string }> = []
+  const renderCalls: unknown[] = []
+  const listeners: Record<string, Array<(event: any) => void>> = {}
+  const attrs: Record<string, string> = {}
+  const hostWindow = {
+    postMessage(data: unknown, targetOrigin: string) {
+      hostCalls.push({ data, targetOrigin })
+    },
+  }
+  const thirdPartyWindow = {
+    postMessage(data: unknown, targetOrigin: string) {
+      thirdPartyCalls.push({ data, targetOrigin })
+    },
+  }
+  const documentStub = {
+    documentElement: {
+      setAttribute(name: string, value: string) {
+        attrs[name] = String(value)
+      },
+      getAttribute(name: string) {
+        return attrs[name] ?? null
+      },
+    },
+    getElementById() {
+      return null
+    },
+  }
+  const windowStub: Record<string, any> = {
+    addEventListener(type: string, fn: (event: any) => void) {
+      ;(listeners[type] ??= []).push(fn)
+    },
+    postMessage(data: unknown, targetOrigin: string) {
+      selfCalls.push({ data, targetOrigin })
+    },
+  }
+  windowStub.parent = options.standalone ? windowStub : hostWindow
+  const context = createContext({ window: windowStub, document: documentStub, setTimeout, clearTimeout })
+  runInContext(viewCommonScript(html), context)
+  windowStub.__mcpAppsRender = (data: unknown) => {
+    renderCalls.push(data)
+  }
+  return {
+    api: windowStub.__mcpApps as Record<string, any>,
+    hostWindow,
+    thirdPartyWindow,
+    hostCalls,
+    thirdPartyCalls,
+    selfCalls,
+    renderCalls,
+    attrs,
+    windowStub,
+    dispatch(type, event) {
+      for (const listener of listeners[type] ?? []) listener(event)
+    },
+    receive(data, source, origin) {
+      for (const listener of listeners.message ?? []) listener({ data, source, origin })
+    },
+  }
+}
+
+function cspMetaContent(html: string): string {
+  const matches = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/g)]
+  assert.equal(matches.length, 1, 'view must carry exactly one CSP meta tag')
+  return matches[0][1]
+}
+
+/** Reads the origins a host would allow from `_meta.ui.csp`. */
+function declaredCspDomains(meta: { ui?: Record<string, any> } | undefined): string[] {
+  const csp = meta?.ui?.csp as Record<string, unknown> | undefined
+  if (!csp) return []
+  const domains: string[] = []
+  for (const key of ['connectDomains', 'resourceDomains', 'frameDomains', 'baseUriDomains']) {
+    const value = csp[key]
+    assert.ok(value === undefined || Array.isArray(value), `_meta.ui.csp.${key} must be an array when present`)
+    if (Array.isArray(value)) for (const entry of value) domains.push(String(entry))
+  }
+  return domains
 }
 
 async function main(): Promise<void> {
@@ -423,7 +540,11 @@ async function main(): Promise<void> {
     // 4. UI resources: discovery and read with the MCP Apps MIME type.
     const resourcesList = await rpc('resources/list', {}, { capabilities: UI_CAPABILITIES })
     assert.equal(resourcesList.status, 200)
-    const listedResources = (resourcesList.result.resources ?? []) as Array<{ uri: string; mimeType?: string }>
+    const listedResources = (resourcesList.result.resources ?? []) as Array<{
+      uri: string
+      mimeType?: string
+      _meta?: { ui?: Record<string, any> }
+    }>
     for (const uri of Object.values(EXPECTED_TOOL_URIS)) {
       const listed = listedResources.find((entry) => entry.uri === uri)
       assert.ok(listed, `${uri} must be in resources/list`)
@@ -467,6 +588,7 @@ async function main(): Promise<void> {
       }
     }
 
+    const viewDocuments = new Map<string, ViewDocument>()
     for (const [uri, extraCheck] of [
       [MCP_APPS_RESOURCES.serverStatus, 'Pending OOB approvals'],
       [MCP_APPS_RESOURCES.diff, 'Unified diff'],
@@ -476,13 +598,18 @@ async function main(): Promise<void> {
       const read = await rpc('resources/read', { uri }, { capabilities: UI_CAPABILITIES, toolName: uri })
       assert.equal(read.status, 200, `resources/read ${uri} must answer 200`)
       const content = read.result.contents?.[0] as
-        | { uri?: string; mimeType?: string; text?: string; _meta?: { ui?: { prefersBorder?: boolean } } }
+        | { uri?: string; mimeType?: string; text?: string; _meta?: { ui?: Record<string, any> } }
         | undefined
       assert.ok(content, `${uri} must return one content item`)
       assert.equal(content.uri, uri)
       assert.equal(content.mimeType, MCP_APPS_MIME_TYPE, `${uri} must use the MCP Apps MIME type`)
       assert.equal(content._meta?.ui?.prefersBorder, true, `${uri} must carry _meta.ui.prefersBorder`)
       const html = content.text ?? ''
+      viewDocuments.set(uri, {
+        html,
+        readMeta: content._meta,
+        listingMeta: listedResources.find((entry) => entry.uri === uri)?._meta,
+      })
       assert.ok(html.startsWith('<!DOCTYPE html>'), `${uri} must be an HTML5 document`)
       assert.ok(html.includes('<meta http-equiv="Content-Security-Policy"'), `${uri} must carry its own CSP meta tag`)
       assert.ok(html.includes('prefers-reduced-motion'), `${uri} must respect prefers-reduced-motion`)
@@ -581,10 +708,16 @@ async function main(): Promise<void> {
     // the elicitationId field; the signed requestState alone binds the answer.
     assert.deepEqual(Object.keys(builtRequest?.params ?? {}).sort(), ['message', 'mode', 'url'])
 
-    // 6. Server-side kill switch keeps every host text-only.
+    // 6. Server-side kill switch keeps every host text-only (R252 / T51: the off
+    // switch must still strip all UI metadata, including the R232 attachments).
+    for (const offValue of ['off', '0', 'false', 'disabled']) {
+      process.env.AGENT_ENV_MCP_APPS = offValue
+      assert.equal(mcpAppsEnabledByEnv(), false, `AGENT_ENV_MCP_APPS=${offValue} must disable MCP Apps`)
+    }
     process.env.AGENT_ENV_MCP_APPS = 'off'
     try {
       const offList = await rpc('tools/list', {}, { capabilities: UI_CAPABILITIES })
+      assert.equal(offList.status, 200, 'tools/list with MCP Apps off must answer 200')
       const offTools = (offList.result.tools ?? []) as ToolDefinition[]
       assert.ok(offTools.some((tool) => tool.name === 'mcp_apps_status'), 'tools stay registered when disabled')
       assert.equal(
@@ -592,9 +725,257 @@ async function main(): Promise<void> {
         0,
         'AGENT_ENV_MCP_APPS=off must strip every _meta.ui',
       )
+      assert.equal(
+        JSON.stringify(offTools).includes('ui://mcp-aio/'),
+        false,
+        'the off switch must not leave any ui:// view URI in tools/list',
+      )
+      for (const toolName of Object.keys(MCP_APPS_ATTACHED_TOOL_RESOURCE)) {
+        const offTool = offTools.find((entry) => entry.name === toolName)
+        assert.ok(offTool, `${toolName} must stay listed when MCP Apps is off`)
+        assert.equal(offTool._meta?.ui, undefined, `${toolName} must not keep _meta.ui when MCP Apps is off`)
+      }
+      // Positive: with the switch off, the tools still answer text + structuredContent.
+      const offStatus = await callTool('mcp_apps_status', {}, UI_CAPABILITIES)
+      assert.equal(offStatus.status, 200, 'mcp_apps_status must still answer 200 with MCP Apps off')
+      assert.equal(offStatus.result.isError, undefined, `mcp_apps_status failed with MCP Apps off: ${JSON.stringify(offStatus.result)}`)
+      assert.ok(offStatus.result.structuredContent?.tools?.total >= 367)
+      assert.equal(typeof offStatus.result.content?.[0]?.text, 'string', 'text fallback stays available with MCP Apps off')
     } finally {
       delete process.env.AGENT_ENV_MCP_APPS
     }
+    // Positive: after the switch is removed, a capable host sees the UI again,
+    // while a host without the extension still sees no _meta.ui.
+    assert.equal(mcpAppsEnabledByEnv(), true, 'MCP Apps must be on by default')
+    const onApps = await rpc('tools/list', {}, { capabilities: UI_CAPABILITIES })
+    const onAppsTools = (onApps.result.tools ?? []) as ToolDefinition[]
+    assert.equal(
+      onAppsTools.find((tool) => tool.name === 'mcp_apps_status')?._meta?.ui?.resourceUri,
+      MCP_APPS_RESOURCES.serverStatus,
+      'UI returns after the off switch is removed',
+    )
+    const onPlain = await rpc('tools/list', {}, { capabilities: {} })
+    const onPlainTools = (onPlain.result.tools ?? []) as ToolDefinition[]
+    assert.equal(
+      onPlainTools.filter((tool) => tool._meta?.ui?.resourceUri).length,
+      0,
+      'a host without MCP Apps still gets no _meta.ui',
+    )
+
+    // 7. R252 / T51: MCP Apps relay, CSP and cross-origin regression.
+    // Reference: GHSA-5j2v-2w22-xrm3 (@copilotkit/mcp-apps-renderer relayed
+    // JSON-RPC to any document loaded in the widget iframe). Every relay, CSP,
+    // cross-origin and postMessage case below has a negative and a positive
+    // assertion. D17: the views stay read-only; no write action is added here.
+    assert.equal(viewDocuments.size, 8, 'all eight ui:// views must be inspected')
+    const hostOrigin = 'https://host.example'
+    for (const [uri, view] of viewDocuments) {
+      const html = view.html
+
+      // Relay surface: no nested third-party frame or document, no relay back to
+      // the message sender, and only window.parent is ever a message target.
+      assert.equal(
+        /<iframe\b|<frame\b|<object\b|<embed\b|<portal\b/i.test(html),
+        false,
+        `${uri} must not embed a third-party frame or document`,
+      )
+      assert.equal(
+        /event\.source\s*\.\s*postMessage|window\.(top|opener|parent)\s*\.\s*postMessage/.test(
+          html.replace(/window\.parent\.postMessage\(payload, target\)/g, 'postToHost(payload)'),
+        ),
+        false,
+        `${uri} must not relay messages to event.source, window.top or window.opener`,
+      )
+      assert.equal(
+        /event\.source\s*\.\s*(postMessage|location|document|eval)\b/.test(html),
+        false,
+        `${uri} must never write to event.source`,
+      )
+      assert.ok(html.includes('event.source !== window.parent'), `${uri} must bind inbound messages to window.parent`)
+      assert.ok(html.includes("msg.jsonrpc !== '2.0'"), `${uri} must require JSON-RPC 2.0 messages`)
+      assert.ok(html.includes('window.parent.postMessage'), `${uri} must send messages only to window.parent`)
+
+      // CSP: the view loads nothing from the network, blocks frames and
+      // connections, and permits only inline style and script. `_meta.ui.csp`
+      // declares only origins the view uses; here that set is empty.
+      const policy = cspMetaContent(html)
+      for (const directive of [
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "img-src 'none'",
+        "connect-src 'none'",
+        "frame-src 'none'",
+        "child-src 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "font-src 'none'",
+        "media-src 'none'",
+      ]) {
+        assert.ok(policy.includes(directive), `${uri} CSP must declare ${directive}`)
+      }
+      for (const forbidden of ['*', 'http:', 'https:', 'ws:', 'wss:', 'unsafe-eval', 'data:']) {
+        assert.equal(policy.includes(forbidden), false, `${uri} CSP must not allow ${forbidden}`)
+      }
+      for (const forbiddenNetwork of [
+        'fetch(',
+        'XMLHttpRequest',
+        'WebSocket',
+        'EventSource',
+        'sendBeacon',
+        '<script src=',
+        '<link ',
+        '<img ',
+      ]) {
+        assert.equal(html.includes(forbiddenNetwork), false, `${uri} must not use network API ${forbiddenNetwork}`)
+      }
+      const htmlOrigins = new Set(html.match(/https?:\/\/[^\s"'<>)]+/g) ?? [])
+      assert.equal(htmlOrigins.size, 0, `${uri} must not reference an external origin`)
+      const declaredDomains = [
+        ...declaredCspDomains(view.listingMeta),
+        ...declaredCspDomains(view.readMeta),
+      ]
+      assert.equal(
+        declaredDomains.includes('https://evil.example'),
+        false,
+        `${uri} _meta.ui.csp must not permit an undeclared origin (negative: evil.example denied)`,
+      )
+      assert.equal(
+        declaredDomains.join(','),
+        '',
+        `${uri} _meta.ui.csp must permit no origin that the view does not use (positive: only declared origins)`,
+      )
+      const uiMetaText = JSON.stringify({ listing: view.listingMeta, read: view.readMeta })
+      assert.equal(uiMetaText.includes('http://') || uiMetaText.includes('https://'), false, `${uri} _meta.ui must not advertise a remote origin`)
+
+      // Runtime postMessage checks: a third-party frame or document cannot
+      // complete the handshake, render data, relay a tool call or pin the host
+      // origin; the real parent at the pinned origin can.
+      const harness = makeViewHarness(html)
+      harness.dispatch('DOMContentLoaded')
+      await flushMessages()
+      const initCall = harness.hostCalls.find((call) => call.data.method === 'ui/initialize')
+      assert.ok(initCall, `${uri} must send ui/initialize to its parent host`)
+      assert.equal(harness.thirdPartyCalls.length, 0, `${uri} must never post to a third-party window`)
+
+      harness.receive(
+        { jsonrpc: '2.0', id: initCall.data.id, result: { hostContext: { theme: 'light' } } },
+        harness.thirdPartyWindow,
+        'https://evil.example',
+      )
+      harness.receive(
+        { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { relayed: true } } },
+        harness.thirdPartyWindow,
+        'https://evil.example',
+      )
+      harness.receive(
+        { jsonrpc: '2.0', id: 999, method: 'tools/call', params: { name: 'mcp_apps_status', arguments: {} } },
+        harness.thirdPartyWindow,
+        'https://evil.example',
+      )
+      await flushMessages()
+      assert.equal(
+        harness.hostCalls.some((call) => call.data.method === 'ui/notifications/initialized'),
+        false,
+        `${uri} a third-party document must not complete the handshake`,
+      )
+      assert.equal(harness.attrs['data-theme'], undefined, `${uri} a third-party document must not change the theme`)
+      assert.equal(harness.renderCalls.length, 0, `${uri} a third-party document must not render a result`)
+      assert.equal(
+        harness.hostCalls.some((call) => call.data.method === 'tools/call'),
+        false,
+        `${uri} a third-party message must not relay a tool call`,
+      )
+      assert.equal(harness.thirdPartyCalls.length, 0, `${uri} the view must not reply to a third-party window`)
+
+      // Negative shape: wrong or missing JSON-RPC version, unknown notification
+      // and a notification without params are all ignored.
+      harness.receive({ id: initCall.data.id, result: { hostContext: { theme: 'light' } } }, harness.hostWindow, hostOrigin)
+      harness.receive({ jsonrpc: '1.0', id: initCall.data.id, result: { hostContext: { theme: 'light' } } }, harness.hostWindow, hostOrigin)
+      harness.receive({ jsonrpc: '2.0', method: 'ui/notifications/unknown', params: {} }, harness.hostWindow, hostOrigin)
+      harness.receive({ jsonrpc: '2.0', method: 'ui/notifications/tool-result' }, harness.hostWindow, hostOrigin)
+      await flushMessages()
+      assert.equal(
+        harness.hostCalls.some((call) => call.data.method === 'ui/notifications/initialized'),
+        false,
+        `${uri} a wrong-shape message must not complete the handshake`,
+      )
+      assert.equal(harness.renderCalls.length, 0, `${uri} a wrong-shape notification must not render`)
+
+      // Positive: expected parent + pinned origin + valid shape completes the
+      // handshake, applies the host theme and targets only the host origin.
+      harness.receive({ jsonrpc: '2.0', id: initCall.data.id, result: { hostContext: { theme: 'light' } } }, harness.hostWindow, hostOrigin)
+      await flushMessages()
+      assert.equal(harness.attrs['data-theme'], 'light', `${uri} valid host context must apply the theme`)
+      const initialized = harness.hostCalls.find((call) => call.data.method === 'ui/notifications/initialized')
+      assert.ok(initialized, `${uri} a valid initialize response must send initialized`)
+      assert.equal(
+        initialized.targetOrigin,
+        hostOrigin,
+        `${uri} must target only the known host origin after the handshake`,
+      )
+
+      // Positive: a valid tool-result notification from the host renders the payload.
+      harness.receive(
+        { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { marker: 'host', ok: true } } },
+        harness.hostWindow,
+        hostOrigin,
+      )
+      assert.deepEqual(
+        harness.renderCalls,
+        [{ marker: 'host', ok: true }],
+        `${uri} a valid host tool-result must render`,
+      )
+
+      // Negative cross-origin: after the host origin is pinned, a different
+      // origin is ignored even when the parent window reference is used.
+      harness.receive(
+        { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { marker: 'spoofed' } } },
+        harness.hostWindow,
+        'https://evil.example',
+      )
+      assert.equal(harness.renderCalls.length, 1, `${uri} a different origin after pinning must be ignored`)
+
+      // Positive: an explicit view tool call goes only to the parent at the
+      // pinned host origin; negative: a third-party window cannot resolve it.
+      const pendingCall = harness.api.callTool('mcp_apps_status', {})
+      await flushMessages()
+      const toolCall = harness.hostCalls.find((call) => call.data.method === 'tools/call')
+      assert.ok(toolCall, `${uri} the view must send its tool call to the parent host`)
+      assert.equal(toolCall.targetOrigin, hostOrigin, `${uri} the view tool call must use the pinned host origin`)
+      assert.equal(harness.thirdPartyCalls.length, 0, `${uri} the view tool call must not reach a third-party window`)
+      harness.receive(
+        { jsonrpc: '2.0', id: toolCall.data.id, result: { structuredContent: { relayed: true } } },
+        harness.thirdPartyWindow,
+        'https://evil.example',
+      )
+      await flushMessages()
+      harness.receive(
+        { jsonrpc: '2.0', id: toolCall.data.id, result: { structuredContent: { fromHost: true } } },
+        harness.hostWindow,
+        hostOrigin,
+      )
+      assert.deepEqual(
+        await pendingCall,
+        { structuredContent: { fromHost: true } },
+        `${uri} only the host response must resolve the pending view call`,
+      )
+    }
+
+    // Standalone preview: no host parent, so no inbound message is trusted and
+    // the page marks itself preview-only.
+    const standalone = makeViewHarness(viewDocuments.get(MCP_APPS_RESOURCES.serverStatus)!.html, { standalone: true })
+    standalone.dispatch('DOMContentLoaded')
+    await flushMessages()
+    assert.equal(standalone.attrs['data-standalone'], 'true', 'a standalone view marks itself as preview only')
+    standalone.receive(
+      { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { relayed: true } } },
+      standalone.windowStub,
+      'https://evil.example',
+    )
+    assert.equal(standalone.renderCalls.length, 0, 'a standalone view ignores messages without a host parent')
+    assert.equal(standalone.thirdPartyCalls.length, 0, 'a standalone view never posts to a third-party window')
 
     console.log('ALL MCP APPS TESTS PASSED')
   } finally {
