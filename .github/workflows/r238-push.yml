@@ -1,0 +1,38 @@
+name: r238 push
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply bundle
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            rm -f /tmp/push.zip /tmp/push.bundle /tmp/cookies
+            curl -fsSL -c /tmp/cookies -b /tmp/cookies -e "https://tmpfiles.org/" "https://tmpfiles.org/dl/w9AWBdjDQggi/r238-push.zip" -o /tmp/push.zip && break
+            sleep 3
+          done
+          unzip -o /tmp/push.zip -d /tmp
+          test -f /tmp/r238-push.bundle
+          git bundle verify /tmp/r238-push.bundle
+          git fetch /tmp/r238-push.bundle "refs/heads/main:refs/remotes/payload/main"
+          git checkout -B r238-push refs/remotes/payload/main
+          git config user.email "126456806+LukaszZAtos@users.noreply.github.com"
+          git config user.name "LukaszZAtos"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if git rebase origin/main; then
+              if git push origin r238-push:main; then exit 0; fi
+            else
+              git rebase --abort || true
+            fi
+            sleep 5
+          done
+          exit 1
