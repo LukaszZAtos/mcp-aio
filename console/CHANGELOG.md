@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site: OAuth conformance block with MCP 2026-07-28 checklist (R249)
+
+Added a third full-width card (`data-oauth-conformance`, anchor `#oauth-conformance`) inside the existing `#security` section in all six languages. It documents the R245 / T33 OAuth conformance work against MCP 2026-07-28: an 11-point checklist split into RFC 9207 `iss` (4 points), RFC 8707 `resource` (5 points) and CIMD-first / DCR fallback (2 points), with every point carrying a positive and a negative test in `runOAuthConformanceSuite`. The block states the CIMD-first position (`client_id_metadata_document_supported: true`, metadata document URL without writing `oauth-clients.json`, missing or invalid metadata = 400 `invalid_client` with no redirect, `AGENT_ENV_OAUTH_CIMD_ENABLED=0` disables CIMD) and keeps RFC 7591 DCR at `POST /oauth/register` as the compatibility fallback, deprecated in 2026-07-28 but not removed. It notes that the tests found no production bug, that only tests and documentation changed (0 production source files, no authorization default changed) and that client-side RFC 9207 validation is covered by the test-side validator matrix. A new page-style chart (`OAuthConformanceChart.tsx`) shows the 4/5/2 area split and 11/11 positive and 11/11 negative checklist-row coverage (row counts, not assertion counts), using palette tokens and `useDraw` for `prefers-reduced-motion`. Data lives in `src/oauth-conformance-data.ts` and is checked against the R245 checklist, proof, test suite, runbook and server source by `console/tests/site-oauth-conformance-data.test.ts`. No version, threshold, ranking, limit, tool or OAuth code change. Proof: `console/docs/proof/r249-site-oauth-conformance.md`.
+
 ### Bug hunt in R223–R236 code (R239)
 
 Reviewed the recent alerts, Continuous Improvement, twenty-host, SBOM/RFC 8707,

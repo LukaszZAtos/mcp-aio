@@ -2,6 +2,8 @@ import { Check, Lock } from '../components/icons'
 
 import { APPROVAL_ENV, APPROVAL_FACTS, AUTHORIZATION_DENIALS } from '../approvals-data'
 import { Container } from '../components/Container'
+import { OAuthConformanceChart } from '../components/charts/OAuthConformanceChart'
+import { OAUTH_CONFORMANCE_FACTS } from '../oauth-conformance-data'
 import { DPOP_ENV, TRANSPORT_ERRORS, TRANSPORT_FACTS } from '../transport-data'
 import { ConsentTrace } from '../components/diagrams/ConsentTrace'
 import { SectionHeading } from '../components/SectionHeading'
@@ -28,7 +30,18 @@ export function Control() {
   const security = lazy.security
   const approvals = security.approvals
   const transport = security.transport
+  const conformance = security.oauthConformance
   const control = lazy.control
+  const conformanceRows = OAUTH_CONFORMANCE_FACTS.groups.map((group) => ({
+    id: group.id,
+    label: conformance.groupNames[group.id],
+    count: group.count,
+  }))
+  const conformanceDesc = conformanceRows
+    .map((row) => `${row.label}: ${row.count}`)
+    .join('; ')
+  const conformanceCoverage = `${conformance.positiveLabel}: ${OAUTH_CONFORMANCE_FACTS.coverage.positive}/${OAUTH_CONFORMANCE_FACTS.totalPoints}; ${conformance.negativeLabel}: ${OAUTH_CONFORMANCE_FACTS.coverage.negative}/${OAUTH_CONFORMANCE_FACTS.totalPoints}`
+  const conformancePointNumber = (id: string) => OAUTH_CONFORMANCE_FACTS.items.findIndex((item) => item.id === id) + 1
   return (
     <section id="security" className="scroll-mt-24 band-page rhythm-tall" aria-labelledby="control-title">
       <span id="agents" className="sr-only" />
@@ -388,6 +401,109 @@ export function Control() {
               <span aria-hidden>·</span>
               <a href={`${REPO}/blob/main/${TRANSPORT_FACTS.docs.serverSource}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
                 {TRANSPORT_FACTS.docs.serverSource}
+              </a>
+            </p>
+          </article>
+        </div>
+
+        <div id="oauth-conformance" className="col-span-12 mt-6 min-w-0 scroll-mt-24" data-oauth-conformance>
+          <article aria-labelledby="oauth-conformance-title" className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 id="oauth-conformance-title" className="min-w-0 break-words t-body font-semibold text-fg">
+                {conformance.title}
+              </h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{conformance.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[96ch] break-words t-body-sm leading-[1.45] text-muted">{conformance.body}</p>
+
+            <div className="mt-6 grid gap-x-8 gap-y-7 border-t border-line pt-5 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{conformance.chartTitle}</h4>
+                  <OAuthConformanceChart
+                    className="mt-4"
+                    data={conformanceRows}
+                    title={conformance.chartTitle}
+                    desc={`${conformanceDesc}; ${conformanceCoverage}`}
+                    positiveLabel={conformance.positiveLabel}
+                    negativeLabel={conformance.negativeLabel}
+                    positive={OAUTH_CONFORMANCE_FACTS.coverage.positive}
+                    negative={OAUTH_CONFORMANCE_FACTS.coverage.negative}
+                    total={OAUTH_CONFORMANCE_FACTS.totalPoints}
+                    unitLabel={conformance.pointsLabel}
+                  />
+                  <p className="mt-4 t-mono text-[11px] uppercase tracking-[0.08em] text-warn">{conformance.chartBadge}</p>
+                  <p className="mt-1 break-words t-body-sm leading-[1.45] text-muted">{conformance.chartNote}</p>
+                </div>
+
+                <div className="mt-5 min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5" data-oauth-conformance-finding>
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{conformance.noBugTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{conformance.noBugNote}</p>
+                </div>
+              </div>
+
+              <div className="min-w-0 lg:col-span-7">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{conformance.checklistTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{conformance.checklistNote}</p>
+                <div className="mt-3 grid gap-4">
+                  {OAUTH_CONFORMANCE_FACTS.groups.map((group) => (
+                    <div key={group.id} className="min-w-0">
+                      <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-brand-text">
+                        {conformance.groupNames[group.id]} · {group.count}/{group.count}
+                      </p>
+                      <ul className="mt-1.5 grid border-t border-line">
+                        {OAUTH_CONFORMANCE_FACTS.items
+                          .filter((item) => item.group === group.id)
+                          .map((item) => (
+                            <li
+                              key={item.id}
+                              data-oauth-point={item.id}
+                              data-oauth-group={group.id}
+                              data-oauth-positive="covered"
+                              data-oauth-negative="covered"
+                              className="min-w-0 border-b border-line py-2.5"
+                            >
+                              <div className="flex min-w-0 gap-2.5">
+                                <span className="shrink-0 t-mono text-[12px] text-brand-text">
+                                  {String(conformancePointNumber(item.id)).padStart(2, '0')}
+                                </span>
+                                <p className="min-w-0 break-words t-body-sm leading-[1.45] text-soft">{conformance.items[item.id]}</p>
+                              </div>
+                              <div className="mt-1.5 flex min-w-0 flex-wrap gap-1.5 pl-7">
+                                <span className="rounded-[6px] bg-raised px-1.5 py-0.5 t-mono text-[10px] leading-[1.4] text-proof ring-1 ring-inset ring-line">
+                                  + {conformance.positiveLabel}
+                                </span>
+                                <span className="rounded-[6px] bg-raised px-1.5 py-0.5 t-mono text-[10px] leading-[1.4] text-brand-text ring-1 ring-inset ring-line">
+                                  − {conformance.negativeLabel}
+                                </span>
+                              </div>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 border-t border-line pt-3">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{conformance.areaTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{conformance.areaNote}</p>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[12px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.conformance}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {OAUTH_CONFORMANCE_FACTS.docs.conformance}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.proof}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {OAUTH_CONFORMANCE_FACTS.docs.proof}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={`${REPO}/blob/main/${OAUTH_CONFORMANCE_FACTS.docs.test}`} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {OAUTH_CONFORMANCE_FACTS.docs.test}
               </a>
             </p>
           </article>
