@@ -1,7 +1,7 @@
-# MCP conformance extension and draft scenario sweep (R278 / T71 refresh of R271 / T62)
+# MCP conformance extension and draft scenario sweep (R291 baseline refresh; R278 / T71 refresh of R271 / T62)
 
-**Date:** 2026-12-19 (R271 initial sweep; R278 / T71 Tasks fixture refresh)
-**Base commit:** `d65e6eb0` (`main` after R273; R273 is docs-only)
+**Date:** 2026-12-19 (R271 initial sweep; R278 / T71 Tasks fixture refresh; R291 baseline refresh after R285)
+**Base commit:** `ace4cd34` (`main` before R291; R291 updates only docs, baseline and proof)
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`, same package as the R263 audit and R271 sweep)
 **Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, default profile, Bearer token through a loopback proxy) with the local R264 fixture adapter (`AGENT_ENV_CONFORMANCE_FIXTURES=1`, preloaded `console/scripts/mcp-conformance-fixtures.mjs`)
 **Scope:** extension and draft/pending scenarios only. Required `2026-07-28` and `2025-11-25` results are recorded in [`mcp-conformance.md`](mcp-conformance.md); this page records the extension, pending and draft sweep. The tested endpoint stays the real `/mcp` runtime and the real tasks extension.
@@ -9,10 +9,12 @@
 This is a one-time sweep, not a CI gate. Decision D15 (whether a conformance
 job runs in CI, and whether it blocks) stays open. No workflow, threshold,
 gate, ranking, frozen set, product tool, profile or version changed. No
-fixture tool was added to the 382-tool catalogue. The audit helper
-`console/scripts/mcp-conformance-audit.mts` and the T66 expected-failures
-baseline were not edited by R278; the baseline now needs a separate update
-(see [Expected-failures baseline impact](#expected-failures-baseline-impact)).
+fixture tool was added to the 382-tool catalogue. R278 did not edit the audit
+helper `console/scripts/mcp-conformance-audit.mts` or the T66
+expected-failures baseline. R291 reran the pinned suite on current `main` and
+refreshed the baseline to the one remaining failure; the helper format,
+parser and exit semantics are unchanged. See
+[Expected-failures baseline impact](#expected-failures-baseline-impact).
 This page is cross-linked with [`mcp-conformance.md`](mcp-conformance.md).
 
 ## How the run was made
@@ -52,14 +54,18 @@ verdicts instead of a single scenario timeout. Raw artifacts are temporary
 and not committed: `/tmp/mcp-conformance-ext-r278/` (per-scenario
 `checks.json`) and the log `/tmp/r278-suite.log`.
 
-`--suite all` ran 53 server scenarios: **229 passed checks, 3 failed checks,
-8 skipped checks, 1 info check**. `--suite draft` reported `the draft suite is
-empty — no scenario targets a requirement newer than 2026-07-28 yet` and ran
-0 scenarios. `--requirements` also runs the revision's not-scored scenarios;
-the standard helper audit now reports 189 passed / 2 failed checks on
-`2026-07-28` (the two failures are the not-scored task scenarios below) and
-82 passed / 0 failed on `2025-11-25`; authorization metadata passes 2/2 on
-both revisions (see proof).
+R278 `--suite all` ran 53 server scenarios: **229 passed checks, 3 failed
+checks, 8 skipped checks, 1 info check**. `--suite draft` reported `the draft
+suite is empty — no scenario targets a requirement newer than 2026-07-28 yet`
+and ran 0 scenarios.
+
+R291 reran the standard helper on current `main` (`ace4cd34`) with
+`--output-dir /tmp/mcp-conformance-audit-r291-nobase` (no baseline). It exits
+0 and reports **192 passed / 1 failed** checks on `2026-07-28` (the one
+failure is the not-scored task semantic difference below), **82 passed / 0
+failed** on `2025-11-25`, and authorization metadata **2/2** on both revisions.
+The helper log is `/tmp/r291-audit-nobase.log`; the R291 baseline run is
+`/tmp/r291-audit-new.log`.
 
 ## Summary of the extension and draft sweep
 
@@ -71,29 +77,33 @@ noted in the table.
 | Scope | Pass | Fail | Skip | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Skills extension (SEP-2640, `io.modelcontextprotocol/skills`) | 3 | 0 | 0 | 3 |
-| Tasks extension (SEP-2663, `io.modelcontextprotocol/tasks`) | 7 | 2 | 1 | 10 |
+| Tasks extension (SEP-2663, `io.modelcontextprotocol/tasks`) | 8 | 1 | 1 | 10 |
 | Pending / draft server scenarios (`json-schema-2020-12`, `http-header-validation`, `http-custom-header-server-validation`) | 3 | 0 | 0 | 3 |
 | Authorization server draft (`authorization-server-metadata-endpoint`, `dpop`, plus `authorization-code-grant` recorded as skip) | 1 | 0 | 2 | 3 |
-| **Total** | **14** | **2** | **3** | **19** |
+| **Total** | **15** | **1** | **3** | **19** |
 
 The 13 extension scenarios (Skills + Tasks) changed from **3 pass / 9 fail / 1
-skip** in R271 to **10 pass / 2 fail / 1 skip** in R278.
+skip** in R271 to **10 pass / 2 fail / 1 skip** in R278, and now **11 pass /
+1 fail / 1 skip** after R285/R291. Skills and draft auth rows are from R278;
+Tasks and pending server rows are from the R291 helper rerun.
 
-Check-level totals for the 19-scenario scope: **113 passed, 3 failed, 10
-skipped** (R271: 81 passed, 28 failed, 10 skipped).
+Check-level totals for the 19-scenario scope: **115 passed, 1 failed, 10
+skipped** (R271: 81 passed, 28 failed, 10 skipped; R278: 113 passed, 3 failed,
+10 skipped).
 
 | Scope | Passed checks | Failed checks | Skipped checks |
 | --- | ---: | ---: | ---: |
 | Skills (SEP-2640) | 39 | 0 | 6 |
-| Tasks (SEP-2663) | 40 | 3 | 1 |
+| Tasks (SEP-2663) | 42 | 1 | 1 |
 | Pending/draft server | 32 | 0 | 0 |
 | Authorization draft | 2 | 0 | 3 |
-| **Total** | **113** | **3** | **10** |
+| **Total** | **115** | **1** | **10** |
 
-For context only: with the R264 + R278 fixture adapter, the full `--suite all`
-run passes all required `2026-07-28` scenarios and all required `2025-11-25`
-scenarios (the standard helper gives 189/2 and 82/0 at check level, with the
-only failures in the optional not-scored task scenarios below).
+For context only: with the R264 + R278 fixture adapter on current `main`, the
+R291 helper passes all required `2026-07-28` scenarios and all required
+`2025-11-25` scenarios (192 passed / 1 failed and 82 passed / 0 failed at
+check level, with the only failure in the optional not-scored task scenario
+below). R278 `--suite all` was not rerun in R291.
 
 ## Not in suite 0.2.0 (no scenario to run)
 
@@ -158,9 +168,10 @@ How the fixtures use the real product surface:
 - The adapter does not mutate `TASK_TOOLS` and does not add product tools,
   profiles, limits or gates.
 
-Result: **7 pass, 2 fail, 1 skip** across 10 scenarios; **40 passed, 3 failed,
-1 skipped checks** (R271: 0 pass, 9 fail, 1 skip; 15 passed, 27 failed, 1
-skipped checks).
+Result after R285/R291: **8 pass, 1 fail, 1 skip** across 10 scenarios; **42
+passed, 1 failed, 1 skipped checks** (R278: 7 pass, 2 fail, 1 skip; 40 passed,
+3 failed, 1 skipped checks; R271: 0 pass, 9 fail, 1 skip; 15 passed, 27
+failed, 1 skipped checks).
 
 | Scenario | Result | Passed / failed / skipped checks | Outcome and reason |
 | --- | --- | --- | --- |
@@ -169,46 +180,41 @@ skipped checks).
 | `tasks-capability-negotiation` | **Pass** | 5 / 0 / 0 | Extension advertised under `capabilities.extensions`; `tasks/*` gated with `-32021` when not declared; `slow_compute` returns sync `ToolResult` without the extension; per-request `_meta` opt-in creates a task. |
 | `tasks-wire-fields` | **Pass** | 4 / 0 / 0 | `ttlMs` / `pollIntervalMs` wire shape (no legacy `ttl` / `pollInterval`), no early TTL expiry, no `io.modelcontextprotocol/related-task` meta on the inlined result. |
 | `tasks-request-state-removal` | **Pass** | 3 / 0 / 0 | `CreateTaskResult` and `tasks/get` DetailedTask carry no `requestState`. |
-| `tasks-mrtr-input` | **Fail** | 2 / 2 / 0 | `sep-2663-tasks-get-status-input-required` passes (`confirm_delete` parks with `status:"input_required"` and a non-empty `inputRequests` map). `tasks-mrtr-tasks-update-resumes` fails: after `tasks/update` the task stays `input_required` for the 10s `waitForTerminal` window because the product resume path does not deliver `inputResponses` to the resumed handler. `tasks-mrtr-partial-fulfillment` fails for the same missing input flow: `multi_input` parks with two keys, but answering one key makes `TaskJobStore.answer` clear all pending `inputRequests` and resume; no partial remaining key is kept. See [Product bug vs semantic difference](#product-bug-vs-semantic-difference). |
+| `tasks-mrtr-input` | **Pass** | 4 / 0 / 0 | R285 fixed the input flow: `tasks/update` reads the SDK-lifted `context.mcpReq.inputResponses` (with params fallback), the runtime passes stored answers to the resumed handler, and `TaskJobStore.answer` clears only answered keys and keeps the task `input_required` until no keys remain. `sep-2663-tasks-get-status-input-required`, `tasks-mrtr-tasks-update-resumes`, `tasks-mrtr-partial-fulfillment` and `wire-schema-valid` all pass. The old helper `tasks-mrtr-input:scenario-timeout` no longer appears. |
 | `tasks-request-headers` | **Pass** | 5 / 0 / 0 | Matched `Mcp-Method` / `Mcp-Name` accepted on `tools/call` and `tasks/get`; mismatched method and mismatched `Mcp-Name` rejected with `-32020` HeaderMismatch. |
 | `tasks-dispatch-and-envelope` | **Pass** | 9 / 0 / 0 | Removed `tasks/result` and `tasks/list` return `-32601`; server-directed creation works without a client hint; legacy `task` param is ignored on sync `greet`; immediate shortcut, `resultType:"complete"` on non-task responses, strong-consistency immediate `tasks/get` and unknown taskId `-32602` all pass. |
-| `tasks-required-task-error` | **Fail** | 1 / 1 / 0 | Known product-semantic difference. The suite expects `-32021` when `failing_job` is registered as task-required and the client did not declare Tasks. MCP-AIO's Tasks extension is opt-in per request; no product tool requires Tasks, so `failing_job` returns its synchronous tool result (`isError: true`) instead. `wire-schema-valid` passes. |
+| `tasks-required-task-error` | **Fail** | 1 / 1 / 0 | Product semantic difference. The suite expects `-32021` (Missing Required Client Capability) when `failing_job` is registered as task-required and the client did not declare Tasks. MCP-AIO's Tasks extension is opt-in per request; no product tool requires Tasks, so `failing_job` returns its synchronous tool result (`isError: true`) instead. `wire-schema-valid` passes. |
 | `tasks-mrtr-composition` | **Pass** | 2 / 0 / 0 | `test_tool_with_task` returns `InputRequiredResult` on round 1 (no `taskId`), then a flat `CreateTaskResult` on round 2; the final inlined task result contains the gathered `user_name` (`Alice`). |
 
 ## Product bug vs semantic difference
 
-Two different causes remain after the fixtures replaced the missing task tools:
+R278 recorded two different causes after the fixtures replaced the missing
+task tools. R285 fixed the product bug; one semantic difference remains.
 
-1. **Product bug / gap — task input resume loses answers and partial input is
-   not preserved.** In `console/agent-env-mcp-server/src/runtime.ts`, the task
-   runner passed to `TaskJobStore.run` ignores the `answers` argument
-   (`async () => ...` at the task creation block), and the
-   `setFallbackRunner` callback takes only `(tool, args)` and never forwards
-   `inputResponses` or the request context. In
-   `console/agent-env-mcp-server/src/store/task-jobs.ts`, `TaskJobStore.answer`
-   merges any subset of responses, clears the whole `inputRequests` map and
-   sets `working` before resuming. As a result `tasks/update` does not resume
-   a parked tool with its answers, and partial fulfillment (answer one of two
-   keys, keep the other pending) is not supported. The suite reports
-   `tasks-mrtr-tasks-update-resumes` and `tasks-mrtr-partial-fulfillment` as
-   failed; the standard helper with its 20s per-scenario timeout reports
-   `tasks-mrtr-input:scenario-timeout` because the two 10s polling waits exceed
-   that timeout. No product code was changed in R278 (the task scope is the
-   audit-only adapter, docs and proof); a follow-up brief is needed to fix the
-   product task resume path and add partial-fulfillment coverage.
+1. **Resolved in R285 — task input resume lost answers and partial input was
+   not preserved.** R285 made the `tasks/update` handler read
+   `context.mcpReq.inputResponses` (the SDK lifts the reserved field off
+   params) with `params.inputResponses` as fallback. The runtime task runner
+   and fallback runner now pass stored answers to the resumed handler through
+   a copied `mcpReq.inputResponses` context. `TaskJobStore.answer` now accepts
+   only pending keys, ignores unknown and duplicate answers with no state
+   change, removes only answered keys, keeps the task `input_required` while
+   keys remain, and resumes only when none remain. Cancel while waiting uses
+   the existing contract (`cancelled`, continuation released, later answers do
+   not resume). The R291 rerun confirms `tasks-mrtr-input` is 4/4 pass and no
+   `tasks-mrtr-input:scenario-timeout` remains.
 2. **Known semantic difference — `tasks-required-task-error`.** The suite
    expects a server that registers a tool with task support `required` and
    rejects calls from a client without the Tasks capability with `-32021`.
    MCP-AIO's Tasks extension is opt-in per request and product tools never
    require Tasks; the fixture tool follows that same product contract, so the
    check stays failed as the documented difference. It is not a fixture bug
-   and not a protocol regression.
+   and not a protocol regression. No "task required" mode is added.
 
-No other product bug was found in the Tasks scenarios: 7 of the 10 Tasks
-scenarios now pass on the real `/mcp` runtime, and the two failing scenarios
-are the product input-flow gap and the documented required-task semantic
-difference. All nine previous "missing fixture tool" failures now have real
-protocol verdicts.
+No other product bug remains in the Tasks scenarios: 8 of the 10 Tasks
+scenarios pass, 1 skips for a suite-side harness limit (`tasks-status-notifications`),
+and only `tasks-required-task-error` fails on the documented semantic
+difference.
 
 ## Pending / draft server scenarios
 
@@ -229,42 +235,44 @@ protocol verdicts.
 
 ## Expected-failures baseline impact
 
-The R274 / T66 baseline
-`console/scripts/mcp-conformance-expected-failures.yaml` (27 checks in the 9
-previously failing task scenarios) was **not edited** by R278. With the R278
-fixture adapter the standard helper run with `--expected-failures` exits 1 and
-reports:
+R291 reran the pinned suite and refreshed the R274 / T66 baseline
+`console/scripts/mcp-conformance-expected-failures.yaml`. With the old 27-entry
+baseline on current `main` (`ace4cd34`), the helper exited 1 and reported:
 
-- `baseline entries=27 matched=1 unexpected=1 stale=26`;
-- `NEW tasks-mrtr-input:scenario-timeout` (not in the baseline; the helper's
-  20s timeout now yields the scenario-timeout check instead of the three
-  per-check entries);
-- 26 stale entries: all previously failing checks that now pass or are no
+- `baseline entries=27 matched=1 unexpected=0 stale=26`;
+- the 26 stale entries were the old task failures that now pass or are no
   longer emitted;
-- the only matched entry is
-  `tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required`,
-  the documented semantic difference.
+- no `NEW` failure appeared. The pre-R285 `tasks-mrtr-input:scenario-timeout`
+  is gone after R285;
+- the only matched entry was
+  `tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required`.
 
-The baseline no longer describes current results and needs a separate update
-(remove the now-passing entries, keep the documented `tasks-required-task-error`
-check, and represent the `tasks-mrtr-input` failure from the real product
-input-flow gap). The T66 detection logic and the baseline were not silently
-rewritten in R278.
+The rewritten baseline has **1 entry**, exactly the failure that remains:
 
-## Follow-ups (no product code change in R278)
+| Scenario | Check id | Reason |
+| --- | --- | --- |
+| `tasks-required-task-error` | `sep-2663-server-returns-missing-capability-when-required` | Product semantic difference: the Tasks extension is opt-in and no product tool requires Tasks, so `failing_job` returns its synchronous tool result instead of `-32021`. No "task required" mode is added. |
 
-1. **Task input resume and partial fulfillment (product bug / gap):** fix the
-   runtime task runner and fallback runner so `tasks/update` resumes a task
-   handler with its `inputResponses`, and make `TaskJobStore.answer` keep
-   unanswered input keys pending. Needs a separate brief; R278 keeps the
-   tested endpoint real and reports the failure.
-2. **`tasks-required-task-error` semantics:** the scenario expects `-32021`
-   when a tool requires the Tasks extension and the client did not declare it.
+With the new baseline the helper exits 0 and reports `baseline entries=1
+matched=1 unexpected=0 stale=0` (`baseline OK`). Without a baseline the helper
+also exits 0 and reports 192 passed / 1 failed on `2026-07-28`, 82 passed / 0
+failed on `2025-11-25`, and authorization metadata 2/2 on both revisions. The
+file format, parser, per-check keys and exit semantics are unchanged; there is
+no wildcard or ignore-all entry. No failure was unknown or left out of the
+baseline.
+
+## Follow-ups
+
+1. **Task input resume and partial fulfillment:** done in R285; verified again
+   in R291 (`tasks-mrtr-input` 4/4 pass).
+2. **`tasks-required-task-error` semantics:** kept as the one documented
+   semantic difference in the baseline. The scenario expects `-32021` when a
+   tool requires the Tasks extension and the client did not declare it.
    MCP-AIO's Tasks extension is opt-in per request; tools always answer
    synchronously without the extension. Decide only if a "task required" mode
-   is wanted (no decision needed now; it would change product behavior).
-3. **T66 baseline refresh:** update the expected-failures baseline in its own
-   proof-backed change after the product task gap is fixed or accepted.
+   is wanted; none is added.
+3. **T66 baseline refresh:** done in R291; the baseline now has 1 entry and the
+   helper exits 0 on a clean run.
 4. **Skills `directoryRead` (optional):** implement `resources/directory/read`
    only if a host needs it; all mandatory SEP-2640 checks already pass.
 5. **Not in 0.2.0:** SEP-3371 extension points, call statements, agent
@@ -275,20 +283,25 @@ rewritten in R278.
 
 ## Gates
 
-- Pinned suite run: `@modelcontextprotocol/conformance@0.2.0` (gitHead
-  `42652fa94e5797dab97380c765564ecb2d4ccbbe`); `server --suite all --timeout
-  30000` gave 53 scenarios, 229 passed / 3 failed / 8 skipped / 1 info checks;
-  `server --suite draft` gave 0 scenarios; auth metadata draft 2/2; auth dpop
-  draft 0/0 with 3 skips. Artifacts under `/tmp/mcp-conformance-ext-r278/`.
-- Standard helper without `--expected-failures`: exit 0; `2026-07-28` 189
-  passed / 2 failed checks (both are not-scored task scenarios), `2025-11-25`
-  82 passed / 0 failed checks, auth metadata 2/2 on both revisions.
-- Standard helper with `--expected-failures`: exit 1; baseline 27 entries,
-  1 matched, 1 unexpected (`tasks-mrtr-input:scenario-timeout`), 26 stale; the
-  baseline is unchanged and needs a follow-up update (see above).
+- R291 pinned helper rerun on current `main` (`ace4cd34`) with
+  `@modelcontextprotocol/conformance@0.2.0` (gitHead
+  `42652fa94e5797dab97380c765564ecb2d4ccbbe`) and local adapter:
+  - with `--expected-failures scripts/mcp-conformance-expected-failures.yaml`:
+    exit 0; `baseline entries=1 matched=1 unexpected=0 stale=0`; baseline OK;
+    log `/tmp/r291-audit-new.log`, artifacts
+    `/tmp/mcp-conformance-audit-r291-new/`.
+  - without baseline: exit 0; `2026-07-28` 192 passed / 1 failed checks,
+    `2025-11-25` 82 passed / 0 failed, auth metadata 2/2 on both revisions;
+    log `/tmp/r291-audit-nobase.log`.
+- R278 historical extension sweep (not rerun in R291): `server --suite all
+  --timeout 30000` gave 53 scenarios, 229 passed / 3 failed / 8 skipped / 1
+  info checks; `server --suite draft` gave 0 scenarios; auth metadata draft
+  2/2; auth dpop draft 0/0 with 3 skips. Artifacts under
+  `/tmp/mcp-conformance-ext-r278/`.
 - `cd agent-env-mcp-server && npm run verify:docs`: exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0 (0.1.72, 382 tools in 52
   groups, 88 test suites, 7 profiles; npm package remains 0.2.0 = 88/22).
 - `cd console && npm run lint` (`tsc --noEmit`): exit 0.
 
-Proof: `console/docs/proof/r278-t71-tasks-fixtures.md`.
+Proof: `console/docs/proof/r291-t66-baseline-refresh.md`; earlier fixture
+proof: `console/docs/proof/r278-t71-tasks-fixtures.md`.

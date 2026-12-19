@@ -24,6 +24,24 @@ and regression -18.33% to -14.61% (limit 5%). Version stays 0.1.72, 382 tools in
 52 groups, 88 suites, 7 profiles; no test assertions, `runtime.ts` or git tools
 changed. Proof: `console/docs/proof/r289-t77-timing-diagnostics.md`.
 
+### T66 expected-failures baseline refresh (R291 / T66)
+
+Refreshed `console/scripts/mcp-conformance-expected-failures.yaml` after R285.
+The old 27-entry baseline gave `matched=1 unexpected=0 stale=26` on current
+main: R285 fixed task input resume and partial fulfillment, so 26 entries now
+pass, and the old `tasks-mrtr-input:scenario-timeout` no longer appears. The
+new baseline has 1 entry, the documented product semantic difference
+`tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required`
+(Tasks is opt-in; no product tool requires Tasks, so no `-32021` and no "task
+required" mode is added). The helper with `--expected-failures` now exits 0
+with `baseline entries=1 matched=1 unexpected=0 stale=0`; without a baseline
+it exits 0 with 192 passed / 1 failed on `2026-07-28`, 82 passed / 0 failed on
+`2025-11-25`, and auth metadata 2/2 on both revisions. Updated
+`console/docs/mcp-conformance-extensions.md` with the refreshed results and
+reasons. File format, parser, exit semantics, fixture adapter, product code,
+tool catalogue and version are unchanged; 382/52/88/7 unchanged. Proof:
+`console/docs/proof/r291-t66-baseline-refresh.md`.
+
 ### Task input resume and partial fulfillment (R285)
 
 Fixed the Tasks extension input flow found by R278 / T71. `TaskJobStore.answer`
