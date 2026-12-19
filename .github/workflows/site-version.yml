@@ -1,10 +1,17 @@
 name: Site version
 
 # The page in the repository root quotes a product version, a tool count and a
-# suite count. The console releases new versions often, so this job compares the
-# two on every push to main and prints the gap. It is a warning: the step never
-# fails the run, because a page that is one release behind is not a broken
-# build. `bun run check:facts` stays the blocking check.
+# suite count, and it exposes its build identity in
+# <meta name="mcp-aio-build">. Production is deployed by hand with Freebuff
+# Sites (see console/docs/site-deploy.md), so this job checks two things on
+# every push to main, on a daily schedule and on demand:
+#   1. the page numbers against the repository: a warning only, because a page
+#      one release behind is not a broken build; `bun run check:facts` stays the
+#      blocking check for those numbers;
+#   2. the live page build identity against main: a clear failure. It makes one
+#      request to the live page, computes the expected id from this checkout,
+#      prints both values with the live entry asset and the head commit, and
+#      fails on a missing or different id. No browser, no build.
 
 on:
   push:
@@ -14,7 +21,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One group per commit; a newer push does not cancel this warning run.
+  # One group per commit; a newer push does not cancel this check run.
   group: site-version-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
@@ -36,3 +43,9 @@ jobs:
         env:
           MCP_AIO_DIR: .
         run: bun run check:repo
+      # One fetch of the live page and the head of main from this checkout. A
+      # stale production build fails here instead of passing silently.
+      - name: Live site build matches main (blocking)
+        env:
+          SITE_URL: https://mcp-aio.freebuff.site/
+        run: node scripts/check-site-build.mjs
