@@ -173,4 +173,22 @@ Run from `console/` unless shown otherwise:
 
 ## Rebase and CI
 
-Filled after commit and push.
+Rebased onto `dafb69a8` (R279/T68 and R277/T69 landed while this work ran).
+The only conflict was `console/CHANGELOG.md`; both sides' entries were kept
+(R279, R277, R276 in order) and the R275 entry below them is unchanged. All
+gates above were re-run after the rebase: `verify:docs` exit 0, `check:facts`
+exit 0, focused `capability-gaps.test.ts` exit 0, `npm run lint` exit 0.
+
+Pushed to `main` as `4ed2eb53`. CI check-runs at the first read (about 45 s
+after push): 23 runs total; 9 completed with conclusion success
+(`Composite action` was in progress at read, along with Node 20/22/24,
+Operator console, Real Chromium, Real Docker, Packed tarball, Official client
+interoperability, Root site, Console widths, Scores against the budget, Server
+speed and memory, and others); 0 failures. Completed success runs include
+`Documentation claims`, `Dependency and surface scan`, `Console container
+image`, `MCP Registry entry`, `Agent UX evaluation`, `Server memory load`,
+`Server startup and memory gate`, `npm tarball` and
+`Page against the repository`. The runs still in progress at that snapshot
+include Node 20/22/24, `Operator console`, `Real Chromium`, `Real Docker`,
+`Official client interoperability` and `Packed tarball`; no failure was shown.
+This proof update is docs-only.
