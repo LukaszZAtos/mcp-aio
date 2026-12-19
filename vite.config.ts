@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 import { STRUCTURED_DATA } from './src/i18n/structured-data.generated'
-import { injectStructuredDataHtml } from './src/i18n/seo'
+import { injectBuildIdHtml, injectStructuredDataHtml } from './src/i18n/seo'
 
 /*
   Writes the four JSON-LD scripts into <head> at build/dev time from the typed
@@ -15,7 +15,7 @@ function structuredDataPlugin(): Plugin {
   return {
     name: 'mcp-aio-structured-data',
     transformIndexHtml(html) {
-      return injectStructuredDataHtml(html, STRUCTURED_DATA.en)
+      return injectStructuredDataHtml(injectBuildIdHtml(html), STRUCTURED_DATA.en)
     },
   }
 }

@@ -1,5 +1,7 @@
 # Performance of the live page
 
+Production is published by hand with Freebuff Sites; after a push to `main`, follow [console/docs/site-deploy.md](../console/docs/site-deploy.md). `Site version` now fails when the live build identity does not match `main`.
+
 ## Why the Lighthouse job was unstable
 
 Lighthouse measures `https://mcp-aio.freebuff.site/` on every push. It failed on

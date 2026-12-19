@@ -41,6 +41,7 @@ import { uk } from '../../src/i18n/uk.ts'
 import { REPO } from '../../src/content.ts'
 import { FACTS } from '../../src/facts.ts'
 import { PRODUCT } from '../../src/product.ts'
+import { BUILD_ID_META, injectBuildIdHtml } from '../../src/i18n/seo.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const copies: Record<SeoLang, Copy> = { en, de, es, fr, uk, pl }
@@ -58,6 +59,11 @@ async function main(): Promise<void> {
   assert.equal(FACTS.version, pkg.version, 'facts.ts version matches console/package.json')
 
   const indexHtml = await readFile(join(root, 'index.html'), 'utf8')
+  const { computeSiteBuildId } = (await import('../../scripts/lib/site-build-id.mjs')) as {
+    computeSiteBuildId: (root: string) => Promise<string>
+  }
+  const exposedBuildId = injectBuildIdHtml(indexHtml).match(new RegExp(`<meta name="${BUILD_ID_META}" content="([^"]+)"`))?.[1]
+  assert.equal(exposedBuildId, await computeSiteBuildId(root), 'page build identity matches the value in the repo')
   assert.ok(!indexHtml.includes('application/ld+json'), 'index.html must not carry hand-written JSON-LD')
   assert.ok(!indexHtml.includes(pkg.version), 'index.html must not hard-code the product version')
   const seoSource = await readFile(join(root, 'src', 'i18n', 'seo.ts'), 'utf8')

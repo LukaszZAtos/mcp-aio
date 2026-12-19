@@ -39,6 +39,21 @@ fails when the control9 after-fix line in either doc differs from `eval.json`.
 No version, threshold, query set, frozen file, tool, suite or evaluation change;
 `eval.json` changed only by regeneration from the same frozen sets. Proof:
 `console/docs/proof/r298-generated-docs-truth.md`.
+### Site deploy drift check and build identity (R300)
+
+Made a stale production site visible. The root site now exposes its build
+identity as `<meta name="mcp-aio-build" content="<id>">`, a deterministic hash
+of the site sources (`scripts/lib/site-build-id.mjs`, written to
+`src/build-id.ts` by `scripts/build-id.mjs --write` and checked by
+`bun run build`). The `Site version` workflow now blocks on
+`scripts/check-site-build.mjs`: one fetch of the live page, compared with the
+id computed from `main`, printing the live build id, live entry asset and head
+commit, and failing on a missing or different id. Added `console/docs/site-deploy.md`
+with the exact manual Freebuff Sites deploy step and one line in
+`docs/performance.md`; added the page-identity assertion to
+`console/tests/site-structured-data.test.ts` (88 suites stay 88). No version,
+tool, language, calculator, chart, threshold or budget change. Proof:
+`console/docs/proof/r300-site-deploy-drift.md`.
 
 ### Tool-discovery cost table and agent-UX baseline refresh (R295)
 

@@ -1,3 +1,4 @@
+import { SITE_BUILD_ID } from '../build-id'
 import { REPO } from '../content'
 import { PRODUCT } from '../product'
 import type { Copy } from './en'
@@ -29,6 +30,17 @@ export const langPath = (lang: SeoLang) => (lang === 'en' ? '/' : `/?lang=${lang
 export function canonicalUrl(lang: SeoLang, path = '/'): string {
   const clean = path.replace(/\/+$/, '') || '/'
   return `${SITE}${clean}${lang === 'en' ? '' : `?lang=${lang}`}`
+}
+
+export const BUILD_ID_META = 'mcp-aio-build'
+
+export function injectBuildIdHtml(html: string): string {
+  const tag = `<meta name="${BUILD_ID_META}" content="${SITE_BUILD_ID}" />`
+  const pattern = new RegExp(`[ \\t]*<meta\\s+name="${BUILD_ID_META}"[^>]*>[ \\t]*\\n?`, 'i')
+  const withoutOld = html.replace(pattern, '')
+  const closing = withoutOld.indexOf('</head>')
+  if (closing < 0) return withoutOld
+  return `${withoutOld.slice(0, closing)}    ${tag}\n${withoutOld.slice(closing)}`
 }
 
 export const STRUCTURED_DATA_IDS = ['jsonld-app', 'jsonld-faq', 'jsonld-breadcrumb', 'jsonld-website'] as const
