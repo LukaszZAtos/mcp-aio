@@ -56,6 +56,15 @@ ID-JAG paths, and CIMD-first with DCR as the compatibility fallback. DCR is
 deprecated by the MCP 2026-07-28 revision but stays available until a separate
 removal decision; no auth default changed in R245.
 
+## Official MCP conformance audit (R253 / T52)
+
+A dated one-time run of the official `@modelcontextprotocol/conformance@0.2.0`
+suite against a locally started `/mcp` is recorded in
+[mcp-conformance.md](mcp-conformance.md), with pass/fail/skip tables for the
+`2026-07-28` and `2025-11-25` requirement sets, every skip reason and the
+follow-up work for missing official fixtures. No blocking CI gate was added;
+D15 is still pending.
+
 ## Limits that remain open
 
 - **Process memory, not shared between replicas.** Legacy sessions, the
