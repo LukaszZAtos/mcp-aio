@@ -20,7 +20,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          curl -fsSL -o /tmp/r262-bundle.txt 'https://tmpfiles.org/dl/weAQBSu9F32E/r262-bundle.txt'
+          curl -fsSL -o /tmp/r262-bundle.txt 'https://tmpfiles.org/dl/1797655983.e45ed3794cdbdc9a/weAQBSu9F32E/r262-bundle.txt'
           git bundle verify /tmp/r262-bundle.txt
           git fetch /tmp/r262-bundle.txt 'HEAD:refs/remotes/r262/main'
           git cherry-pick refs/remotes/r262/main
