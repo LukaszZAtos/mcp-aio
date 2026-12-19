@@ -42,6 +42,7 @@ import {
   checkLinksAndAnchors,
   checkNumericClaims,
   checkSuiteCatalog,
+  checkTaskLoopRules,
   collectMarkdown,
 } from './docs-contract.mjs'
 import { readFileSync, statSync } from 'node:fs'
@@ -762,6 +763,7 @@ if (consoleCatalogue) {
     ...checkGroupCatalog({ readmePath: resolve(repoRoot, 'console/README.md'), groups: consoleCatalogue.groups }),
   )
 }
+problems.push(...checkTaskLoopRules(repoRoot))
 
 if (problems.length > 0) {
   for (const problem of problems.slice(0, 60)) console.log(`FAIL ${problem}`)

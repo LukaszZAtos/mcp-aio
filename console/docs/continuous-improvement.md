@@ -16,6 +16,28 @@ provides the executable cost check (`context-cost-check.mts --check`, 59
 recomputed values) and the carried-history view in
 `console/docs/context-cost-model.md` as the context-cost evidence.
 
+## Round loop rules (R326)
+
+- Every task gets one class: `defect-fix`, `guard/test`, `evidence/docs`, `process/CI` or `metadata/adopt`.
+- Every task is keyed by its R-number. Task IDs come from one place: `console/docs/continuous-improvement-tasks.json`.
+- A proof header names its R-number and the task ID assigned to that R-number in the table. A task does not reuse a task ID owned by another R-number.
+- A round plans at most two `evidence/docs` or `process/CI` tasks in total. It reserves at least one task for a negative-path reproduction from that week's advisory or SDK release.
+- An audit task starts by adding a failing test. If the test passes, mark the audit `no defect` and close it without product edits.
+- Every research report includes the per-round table: planned, landed and real defect fixes, with the R-number of each fix. Do not list a fix that no report names.
+
+### Per-round table (rounds 26 to 31)
+
+| Round | Planned | Landed | Real defect fixes (R-number) |
+| --- | --- | --- | --- |
+| 26 | 8 (T50–T57) | 8 / 8 | None planned; R260, R261 (4 confirmed fixes in the window) |
+| 27 | 8 (T60–T67) | 8 / 8 | None (0) |
+| 28 | 7 (T68–T74) | 7 / 7 | R277 (T69), R276 (T70), R285 (T71 follow-up) — 3 |
+| 29 | 6 (T75–T80) | 6 / 6 | R287 + R292 (T75) — 1 |
+| 30 | 7 (T81–T87) | 7 / 7 | R303 (T83), R301, R309 — 3 |
+| 31 | 5 (T90–T94) | 5 / 5 (R317/T90, R318/T91, R321/T92, R324/T93, R319/T94) | None listed in the research report (0) |
+
+Rounds 26–30 are taken from the next round's research report. Round 31 planned tasks come from `console/docs/research/round31-2026-12.md`; no round 32 report exists yet, so its landed tasks come from the proofs on `main`. Task IDs, classes and R-number keys are in `console/docs/continuous-improvement-tasks.json`; `verify:docs` checks them against proof headers.
+
 ## What it adds and what it reuses
 
 | Block | Role in the cycle | Duplicate? |

@@ -1,0 +1,114 @@
+{
+  "schema": "continuous-improvement-tasks/v1",
+  "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
+  "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main.",
+  "legacyProofLabels": [
+    {
+      "r": "R309",
+      "taskId": "T85",
+      "reason": "The older R309 proof labels itself T85, which belongs to R308. R326 does not edit older proofs; R309 stays keyed by its R-number and the check reports no new mismatch."
+    }
+  ],
+  "rounds": [
+    {
+      "round": 26,
+      "planned": 8,
+      "landed": 8,
+      "tasks": [
+        { "taskIds": ["T50"], "r": "R251", "class": "guard/test", "planned": true, "status": "landed", "summary": "Transport auth parity matrix across every HTTP path" },
+        { "taskIds": ["T51"], "r": "R252", "class": "guard/test", "planned": true, "status": "landed", "summary": "MCP Apps relay, CSP and cross-origin regression tests" },
+        { "taskIds": ["T52"], "r": "R253", "alsoR": ["R263"], "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Official MCP conformance audit (refreshed in R263)" },
+        { "taskIds": ["T53"], "r": "R254", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "2027-03-30 readiness watchlist" },
+        { "taskIds": ["T54"], "r": "R256", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Per-row host dates and unknown reasons" },
+        { "taskIds": ["T55"], "r": "R258", "class": "guard/test", "planned": true, "status": "landed", "summary": "Prompt-cache and tool-tax stability test and USD table" },
+        { "taskIds": ["T56"], "r": "R259", "class": "guard/test", "planned": true, "status": "landed", "summary": "Cost-per-correct-answer fields in the real-model harness" },
+        { "taskIds": ["T57"], "r": "R255", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Supply-chain incident playbook" },
+        { "taskIds": [], "r": "R260", "class": "defect-fix", "planned": false, "status": "landed", "summary": "CIMD draft-03 gaps (not planned; 4 confirmed fixes in the window are R260 plus 3 in R261)" },
+        { "taskIds": [], "r": "R261", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Bug hunt: three confirmed defects repaired (not planned)" }
+      ],
+      "fixes": ["R260", "R261"],
+      "notes": "0 planned real defect fixes; R260 and R261 were not planned."
+    },
+    {
+      "round": 27,
+      "planned": 8,
+      "landed": 8,
+      "tasks": [
+        { "taskIds": ["T60"], "r": "R266", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Host matrix refresh for 18 December releases" },
+        { "taskIds": ["T61"], "r": "R267", "class": "guard/test", "planned": true, "status": "landed", "summary": "Auth extension evidence and DPoP/WIF tests" },
+        { "taskIds": ["T62"], "r": "R271", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Conformance extension and draft scenario sweep" },
+        { "taskIds": ["T63"], "r": "R268", "class": "guard/test", "planned": true, "status": "landed", "summary": "Redirect URI and consent-page injection audit" },
+        { "taskIds": ["T64"], "r": "R269", "class": "guard/test", "planned": true, "status": "landed", "summary": "Request-header trust matrix" },
+        { "taskIds": ["T65"], "r": "R270", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Cache-aware context cost addendum" },
+        { "taskIds": ["T66"], "r": "R274", "alsoR": ["R291"], "class": "guard/test", "planned": true, "status": "landed", "summary": "Expected-failures baseline for the conformance audit (refreshed in R291)" },
+        { "taskIds": ["T67"], "r": "R272", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "SDK 2.6.0 Skills/Tasks migration readiness" }
+      ],
+      "fixes": [],
+      "notes": "0 planned real defect fixes. R264 local conformance fixture adapter is test infrastructure, not a product defect; it cleared 50 of 59 fixture failures."
+    },
+    {
+      "round": 28,
+      "planned": 7,
+      "landed": 7,
+      "tasks": [
+        { "taskIds": ["T68"], "r": "R279", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "Host harness capability addendum and sampling deprecation note" },
+        { "taskIds": ["T69"], "r": "R277", "class": "defect-fix", "planned": true, "status": "landed", "summary": "CIMD plural auth-method compatibility (SEP-3149 transition)" },
+        { "taskIds": ["T70"], "r": "R276", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Workspace symlink and TOCTOU containment" },
+        { "taskIds": ["T71"], "r": "R278", "class": "guard/test", "planned": true, "status": "landed", "summary": "Tasks fixture adapter and extension re-sweep" },
+        { "taskIds": ["T72"], "r": "R281", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Watchlist refresh and conformance-PR map" },
+        { "taskIds": ["T73"], "r": "R280", "class": "guard/test", "planned": true, "status": "landed", "summary": "SEP-3609 pre-merge request-security checks" },
+        { "taskIds": ["T74"], "r": "R282", "class": "guard/test", "planned": true, "status": "landed", "summary": "Executable context-cost checks and carried history" },
+        { "taskIds": [], "r": "R285", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Task input resume (answer delivery and partial fulfillment), found by T71" }
+      ],
+      "fixes": ["R277", "R276", "R285"],
+      "notes": "3 real defect fixes: T69/R277, T70/R276 and T71/R285. R283 smoke is verification, not a defect."
+    },
+    {
+      "round": 29,
+      "planned": 6,
+      "landed": 6,
+      "tasks": [
+        { "taskIds": ["T75"], "proofAliases": ["T75b"], "r": "R287", "alsoR": ["R292"], "class": "defect-fix", "planned": true, "status": "landed", "summary": "Git workspace command-execution confinement; R292 adds filter-driver confinement (T75b)" },
+        { "taskIds": ["T76"], "r": "R288", "class": "guard/test", "planned": true, "status": "landed", "summary": "Console route path-normalization authorization matrix" },
+        { "taskIds": ["T77"], "r": "R289", "class": "process/CI", "planned": true, "status": "landed", "summary": "Timing-gate spread diagnostics and gate evidence" },
+        { "taskIds": ["T78", "T80"], "r": "R293", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Discovery readiness (T78) and stale Continuous Improvement docs sentence (T80)" },
+        { "taskIds": ["T79"], "r": "R290", "class": "guard/test", "planned": true, "status": "landed", "summary": "Live schema-prefix stability and per-profile token check" }
+      ],
+      "fixes": ["R287"],
+      "notes": "1 real defect fix: T75/R287 + R292. R283 timing-gate failures led to R289 diagnostics and the R297 cold-start performance fix, not a correctness defect."
+    },
+    {
+      "round": 30,
+      "planned": 7,
+      "landed": 7,
+      "tasks": [
+        { "taskIds": ["T81"], "r": "R302", "class": "guard/test", "planned": true, "status": "landed", "summary": "MCP Apps read-only guard" },
+        { "taskIds": ["T82"], "r": "R305", "class": "metadata/adopt", "planned": true, "status": "landed", "summary": "ext-apps 2.2.0 display-mode resource metadata" },
+        { "taskIds": ["T83"], "r": "R303", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Host/Origin parity checks and argument-echo redaction" },
+        { "taskIds": ["T84"], "r": "R304", "class": "process/CI", "planned": true, "status": "landed", "summary": "Context-cost checks in CI" },
+        { "taskIds": ["T85"], "r": "R308", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "SEP-3498 pre-review" },
+        { "taskIds": ["T86"], "r": "R306", "class": "evidence/docs", "planned": true, "status": "landed", "summary": "Post-R297 cold-start phase profile (measure only)" },
+        { "taskIds": ["T87"], "r": "R307", "class": "process/CI", "planned": true, "status": "landed", "summary": "Identity and hosted-sweep preflight" },
+        { "taskIds": [], "r": "R301", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Lock heartbeat atomic-rename race (outside the planned table)" },
+        { "taskIds": [], "r": "R309", "class": "defect-fix", "planned": false, "status": "landed", "summary": "Lazy-bundle and console API unknown-name error shape (follow-up to R303 parity tests)" }
+      ],
+      "fixes": ["R303", "R301", "R309"],
+      "notes": "3 real defect fixes: T83/R303, R301 and R309. R309 proof keeps its old T85 label as a documented legacy mismatch; T85 belongs to R308."
+    },
+    {
+      "round": 31,
+      "planned": 5,
+      "landed": 5,
+      "tasks": [
+        { "taskIds": ["T90"], "r": "R317", "class": "process/CI", "planned": true, "status": "landed", "summary": "Opt-in V8 compile cache flush for server start" },
+        { "taskIds": ["T91"], "r": "R318", "class": "process/CI", "planned": true, "status": "landed", "summary": "Identity preflight green on known D29 gaps only" },
+        { "taskIds": ["T92"], "r": "R321", "class": "guard/test", "planned": true, "status": "landed", "summary": "Compressed request-body and content-coding parity after TS SDK 1.32.3" },
+        { "taskIds": ["T93"], "r": "R324", "class": "guard/test", "planned": true, "status": "landed", "summary": "Registry v1.8.40 sweep rules in offline tests" },
+        { "taskIds": ["T94"], "r": "R319", "class": "process/CI", "planned": true, "status": "landed", "summary": "Local generated-truth check before push" }
+      ],
+      "fixes": [],
+      "notes": "No research report lists a round 31 real defect fix (0). Landed status comes from proofs on main: R317/T90, R318/T91, R321/T92, R324/T93 and R319/T94."
+    }
+  ]
+}

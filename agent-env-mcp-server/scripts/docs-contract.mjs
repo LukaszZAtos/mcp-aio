@@ -227,6 +227,128 @@ export function checkNumericClaims(root, files, expected) {
   return problems
 }
 
+const TASK_CLASSES = new Set(['defect-fix', 'guard/test', 'evidence/docs', 'process/CI', 'metadata/adopt'])
+
+/**
+ * R326 Continuous Improvement loop rules: the task table gives every task one
+ * class and keys it by R-number; task IDs live in that one table. A proof
+ * heading in the table's rounds must claim the task ID owned by its R-number.
+ * One documented legacy label (R309/T85) stays in the old proof unchanged and
+ * adds no failure; any other mismatch, or a task without a class label, fails.
+ */
+export function checkTaskLoopRules(root) {
+  const problems = []
+  const tableRel = 'console/docs/continuous-improvement-tasks.json'
+  const tablePath = join(root, tableRel)
+  if (!existsSync(tablePath)) return [`${tableRel}: task table does not exist`]
+  let table
+  try {
+    table = JSON.parse(readFileSync(tablePath, 'utf8'))
+  } catch (error) {
+    return [`${tableRel}: invalid JSON: ${error.message}`]
+  }
+
+  const owners = new Map()
+  const seenR = new Map()
+  const legacy = new Map()
+  for (const entry of table.legacyProofLabels ?? []) {
+    if (!entry || typeof entry.r !== 'string' || typeof entry.taskId !== 'string') {
+      problems.push(`${tableRel}: legacyProofLabels entry needs r and taskId`)
+      continue
+    }
+    legacy.set(`${entry.r}:${entry.taskId}`, entry)
+  }
+
+  const rounds = Array.isArray(table.rounds) ? table.rounds : []
+  if (rounds.length === 0) problems.push(`${tableRel}: no rounds in the task table`)
+  for (const round of rounds) {
+    const where = `${tableRel} round ${round.round}`
+    const plannedTasks = (round.tasks ?? []).filter((task) => task.planned === true)
+    const countIds = (tasks) => tasks.reduce((sum, task) => sum + (Array.isArray(task.taskIds) ? task.taskIds.length : 0), 0)
+    const computedPlanned = countIds(plannedTasks)
+    const computedLanded = countIds(plannedTasks.filter((task) => task.status === 'landed'))
+    if (round.planned !== computedPlanned) problems.push(`${where}: planned is ${round.planned}, but planned task IDs count ${computedPlanned}`)
+    if (round.landed !== computedLanded) problems.push(`${where}: landed is ${round.landed}, but landed task IDs count ${computedLanded}`)
+
+    for (const task of round.tasks ?? []) {
+      const label = `${where} ${task.r ?? '(no R-number)'}${task.taskIds?.length ? ` (${task.taskIds.join(', ')})` : ''}`
+      if (typeof task.class !== 'string' || !TASK_CLASSES.has(task.class)) {
+        problems.push(`${label}: task carries no valid class label ${JSON.stringify(task.class ?? null)}`)
+      }
+      const primary = typeof task.r === 'string' && /^R\d+$/.test(task.r) ? task.r : null
+      if (!primary && task.status !== 'open') problems.push(`${label}: task has no R-number key`)
+      if (primary) {
+        if (seenR.has(primary)) problems.push(`${label}: R-number ${primary} appears more than once (also ${seenR.get(primary)})`)
+        else seenR.set(primary, where)
+      }
+      const alsoR = Array.isArray(task.alsoR) ? task.alsoR : []
+      for (const extra of alsoR) {
+        if (typeof extra !== 'string' || !/^R\d+$/.test(extra)) problems.push(`${label}: invalid alsoR ${JSON.stringify(extra)}`)
+        else if (seenR.has(extra)) problems.push(`${label}: R-number ${extra} appears more than once (also ${seenR.get(extra)})`)
+        else seenR.set(extra, where)
+      }
+      const rSet = new Set([primary, ...alsoR].filter((r) => typeof r === 'string' && /^R\d+$/.test(r)))
+      const ids = [
+        ...(Array.isArray(task.taskIds) ? task.taskIds : []),
+        ...(Array.isArray(task.proofAliases) ? task.proofAliases : []),
+      ]
+      for (const id of ids) {
+        if (typeof id !== 'string' || !/^T\d+[a-z]?$/.test(id)) {
+          problems.push(`${label}: invalid task id ${JSON.stringify(id)}`)
+          continue
+        }
+        if (owners.has(id)) problems.push(`${label}: task id ${id} appears more than once (also ${owners.get(id).where})`)
+        else owners.set(id, { rSet, where: label })
+      }
+    }
+    for (const fix of round.fixes ?? []) {
+      if (typeof fix !== 'string' || !seenR.has(fix)) {
+        problems.push(`${where}: fix ${JSON.stringify(fix)} has no task entry keyed by that R-number`)
+      }
+    }
+  }
+
+  for (const entry of legacy.values()) {
+    const owner = owners.get(entry.taskId)
+    if (!owner) problems.push(`${tableRel}: legacy label ${entry.taskId} for ${entry.r} names a task ID with no owner`)
+    else if (owner.rSet.has(entry.r)) problems.push(`${tableRel}: legacy label ${entry.r}/${entry.taskId} matches its own table entry, so it is not a legacy exception`)
+  }
+
+  const proofDir = join(root, 'console/docs/proof')
+  if (!existsSync(proofDir)) {
+    problems.push('console/docs/proof: proof directory does not exist')
+    return problems
+  }
+  for (const name of readdirSync(proofDir).filter((file) => /^r\d+.*\.md$/i.test(file)).sort()) {
+    const file = join(proofDir, name)
+    const text = readFileSync(file, 'utf8')
+    const heading = text.split(/\r?\n/).find((line) => line.trim().length > 0) ?? ''
+    if (!heading.startsWith('#')) continue
+    const claimedIds = [...heading.matchAll(/\bT(\d+[a-z]?)\b/g)].map((match) => `T${match[1]}`)
+    if (claimedIds.length === 0) continue
+    const rMatch = /\bR(\d+)\b/.exec(heading)
+    const primaryR = rMatch ? `R${rMatch[1]}` : null
+    const relevant = (primaryR && seenR.has(primaryR)) || claimedIds.some((id) => owners.has(id))
+    if (!relevant) continue
+    const where = `${short(root, file)}:1`
+    if (!primaryR) {
+      problems.push(`${where}: proof claims ${claimedIds.join(', ')} without an R-number in the heading`)
+      continue
+    }
+    for (const claimed of claimedIds) {
+      const owner = owners.get(claimed)
+      if (!owner) {
+        problems.push(`${where}: proof claims task id ${claimed}, which is not assigned in ${tableRel}`)
+        continue
+      }
+      if (owner.rSet.has(primaryR)) continue
+      if (legacy.has(`${primaryR}:${claimed}`)) continue
+      problems.push(`${where}: proof claims task id ${claimed} for ${primaryR}, but the table maps ${claimed} to ${[...owner.rSet].join(', ')} (${owner.where})`)
+    }
+  }
+  return problems
+}
+
 /**
  * The changelog contract: every release from `from` up, newest first, no
  * duplicate, each with a date. `to` is the version the package publishes now.
