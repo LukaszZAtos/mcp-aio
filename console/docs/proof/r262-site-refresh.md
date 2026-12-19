@@ -168,15 +168,29 @@ in this environment. The temporary workflow commit `a83cf19d` downloaded a
 single-commit bundle from tmpfiles.org (direct `/dl/` URL), verified it,
 cherry-picked it and pushed to `main`; that transfer used the workflow token,
 so `eaeb5ef3` got no push-event CI run. The temporary workflow was removed by
-`1c39b018` (GitHub App commit); its push triggered `Site version` (success),
-`Lighthouse` (run `50445358599`) and `Distribution` (run `50445359150`,
-success), but **not** `ci.yml`, because deleting the temporary workflow file
-is outside the `ci.yml` path filter. `Lighthouse` run `50445275410` on the
-previous transfer commit `a83cf19d` was cancelled by concurrency when
-`1c39b018` pushed.
+`1c39b018` (GitHub App commit); its push triggered `Site version` and
+`Distribution` (both success), while `Lighthouse` run `50445358599` was
+cancelled by concurrency when the next commit pushed (run `50445275410` on
+`a83cf19d` was also cancelled by concurrency). Deleting the temporary
+workflow file is outside the `ci.yml` path filter, so no `ci.yml` run started
+on `1c39b018`.
 
-This proof-only update touches `console/docs/proof/`, which is in the
-`ci.yml` path filter and starts the CI run (and a fresh Lighthouse run) on
-the final R262 tree; its result is recorded in the follow-up proof update.
-The deployment happened before the push, and the live site already serves
-the new entry `index-B-Cu0qKS.js`.
+Proof-only commit `6253fb70` touched `console/docs/proof/` and started the
+final-tree workflows. All completed success:
+
+- **CI** run `50445721272`: all **17/17 jobs** passed (Node 20, Node 22,
+  Node 24, Root site, Documentation claims, Packed tarball, Official client
+  interoperability, Real Docker, Real Chromium, Console container image,
+  Console widths, Operator console, MCP Registry entry, Server speed and
+  memory, Server memory load, Agent UX evaluation, Dependency and surface
+  scan).
+- **Lighthouse** run `50445721207`: job `Scores against the budget`
+  completed success against `https://mcp-aio.freebuff.site`; thresholds in
+  `lighthouserc.json` are unchanged (Performance 95, Accessibility 100, Best
+  practices 100, SEO 100; median of 3 runs on 7 live URLs).
+- `Site version`, `Distribution`, and `Server startup and memory gate` also
+  completed success on `6253fb70`.
+
+The deployment happened before the push; the live site already serves the
+new entry `index-B-Cu0qKS.js`. This follow-up proof-only update changes no
+code or test and starts one more CI and Lighthouse run on the same tree.
