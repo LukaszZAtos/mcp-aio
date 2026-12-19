@@ -40,6 +40,24 @@ page inputs are escaped or never reflected, with no raw `<script>` or `<img>`
 tag on login, consent or error pages. No default authorization change, no new
 target or tool; `console/docs/oauth-conformance.md` documents the audit and fix.
 Proof: `console/docs/proof/r268-t63-redirect-injection.md`.
+### Auth extension evidence: DPoP, WIF and OpenID interop (R267 / T61)
+
+Ran the pinned `@modelcontextprotocol/conformance@0.2.0` authorization server
+scenario `dpop` (`draft`) against a locally started console with the new
+optional helper `console/scripts/auth-extension-evidence.mts`: default
+configuration (DPoP off) is 0 pass / 0 fail / 3 skip because DPoP is not
+advertised; with `AGENT_ENV_OAUTH_DPOP_ENABLED=1` it is 2 pass / 0 fail / 1
+skip (metadata algorithm checks pass; token-binding check is skipped because
+`aenv_` tokens are opaque). WIF and EMA extension scenarios in 0.2.0 are client
+scenarios, not authorization-server scenarios; they are recorded as skip with
+reasons, and WIF is documented as not implemented (D19). Added a dated section
+to `console/docs/oauth-conformance.md` citing the OpenID interop results, and
+`runAuthExtensionSuite` in the existing `console/tests/oauth-discovery.test.ts`
+suite (suite count stays 88) covering DPoP opt-in positive/negative behaviour
+and rejection of WIF-shaped and unknown assertions with no silent fallback.
+The tests found no production bug, so no server code changed; DPoP stays
+opt-in, default auth and DCR are unchanged. Proof:
+`console/docs/proof/r267-t61-auth-extensions.md`.
 
 ### Cost-per-correct-answer fields in the real-model eval harness (R259 / T56)
 

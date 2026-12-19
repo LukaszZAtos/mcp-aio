@@ -3080,6 +3080,261 @@ async function runDpopSuite(): Promise<void> {
   }
 }
 
+async function runAuthExtensionSuite(): Promise<void> {
+  // R267 / T61: DPoP opt-in evidence and WIF/unknown assertion rejection (no silent fallback).
+  const home = join('/tmp', `oauth-auth-ext-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const envKeys = [
+    'AGENT_ENV_OAUTH_DPOP_ENABLED',
+    'AGENT_ENV_OAUTH_DPOP_REQUIRED',
+    'AGENT_ENV_OAUTH_IDJAG_ENABLED',
+    'AGENT_ENV_OAUTH_IDJAG_ISSUERS',
+    'AGENT_ENV_OAUTH_REFRESH_ENABLED',
+    'AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const { createMcpAioApp } = await import('../server.js')
+  const { app, stopBackground } = await createMcpAioApp(testConfig(home, workspace), { disableScheduler: true })
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise<void>((resolve) => server.once('listening', () => resolve()))
+  const address = server.address()
+  if (!address || typeof address !== 'object') throw new Error('the app did not bind a port')
+  const base = `http://127.0.0.1:${address.port}`
+  try {
+    for (const key of envKeys) delete process.env[key]
+    const passcode = 'auth-ext-suite-passcode'
+    const adminSession = await claimOn(base, passcode)
+    const redirectUri = 'https://ext.example/cb'
+    const client = await registerOn(base, 'Auth Extension Evidence Client', [redirectUri])
+    const clientId = client.client_id
+    const metadata = async () =>
+      (await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json()) as Record<string, any>
+    const tokenReq = async (body: Record<string, string>, headers: Record<string, string> = {}) => {
+      const res = await fetch(`${base}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+        body: new URLSearchParams(body).toString(),
+      })
+      const text = await res.text()
+      let json: Record<string, any> = {}
+      try {
+        json = JSON.parse(text) as Record<string, any>
+      } catch {
+        // Keep raw text for leak assertions.
+      }
+      return { res, text, json }
+    }
+    const tokenCount = async (): Promise<number> => {
+      const res = await fetch(`${base}/api/access`, { headers: { Authorization: `Bearer ${adminSession}` } })
+      assert.equal(res.status, 200)
+      return ((await res.json()) as { tokens: unknown[] }).tokens.length
+    }
+    const authorizeCode = async (label: string): Promise<{ code: string; verifier: string }> => {
+      const pkce = makePkce()
+      const auth = await startAuthorize(base, {
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state: `state-ext-${label}`,
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${base}/mcp`,
+      })
+      assert.equal(auth.status, 200, `${label}: authorize page`)
+      const authHtml = await auth.text()
+      const login = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: extractRequestId(authHtml), passcode, decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      const callback = oauthRedirectUrl(login)
+      const code = callback.searchParams.get('code')
+      assert.ok(code, `${label}: approval must redirect with a code`)
+      return { code: code!, verifier: pkce.verifier }
+    }
+    const authCodeBody = (flow: { code: string; verifier: string }) => ({
+      grant_type: 'authorization_code',
+      code: flow.code,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: flow.verifier,
+      resource: `${base}/mcp`,
+    })
+
+    // Default config: DPoP and ID-JAG/WIF stay off and the default grants do not change.
+    const defaultMeta = await metadata()
+    assert.equal(defaultMeta.dpop_signing_alg_values_supported, undefined, 'DPoP must stay off by default')
+    assert.deepEqual(defaultMeta.grant_types_supported, ['authorization_code'], 'default grants must stay authorization_code only')
+    assert.equal(defaultMeta.authorization_grant_profiles_supported, undefined, 'no grant profile by default')
+    const idjagDisabled = await tokenReq({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      client_id: clientId,
+      assertion: 'x.y.z',
+      resource: `${base}/mcp`,
+    })
+    assert.equal(idjagDisabled.res.status, 400)
+    assert.equal(idjagDisabled.json.error, 'unsupported_grant_type', 'WIF jwt-bearer is not accepted while disabled')
+    assert.equal(idjagDisabled.json.access_token, undefined)
+
+    // DPoP opt-in: metadata advertises asymmetric algorithms, but a proof stays optional unless required.
+    process.env.AGENT_ENV_OAUTH_DPOP_ENABLED = '1'
+    const dpopMeta = await metadata()
+    assert.deepEqual(dpopMeta.dpop_signing_alg_values_supported, ['ES256', 'RS256', 'PS256', 'EdDSA'])
+    assert.deepEqual(dpopMeta.grant_types_supported, ['authorization_code'], 'DPoP opt-in must not enable other grants')
+    const bearerFlow = await authorizeCode('dpop-optional')
+    const bearerToken = await tokenReq(authCodeBody(bearerFlow))
+    assert.equal(bearerToken.res.status, 200, `authorization_code without DPoP must still work: ${bearerToken.text}`)
+    assert.equal(bearerToken.json.token_type, 'Bearer', 'DPoP stays optional without a proof')
+    const badProofFlow = await authorizeCode('dpop-bad-proof')
+    const beforeBadProof = await tokenCount()
+    const badProof = await tokenReq(authCodeBody(badProofFlow), { DPoP: 'not-a-dpop-proof' })
+    assert.equal(badProof.res.status, 400, 'malformed DPoP proof must be rejected')
+    assert.equal(badProof.json.error, 'invalid_dpop_proof')
+    assert.equal(badProof.json.access_token, undefined)
+    assert.equal(await tokenCount(), beforeBadProof, 'a rejected DPoP request must not issue a token')
+
+    // ID-JAG / EMA enabled: advertised as ID-JAG only; WIF and unknown assertions are rejected, never downgraded.
+    process.env.AGENT_ENV_OAUTH_IDJAG_ENABLED = '1'
+    process.env.AGENT_ENV_OAUTH_IDJAG_ISSUERS = 'https://idp.example'
+    const extMeta = await metadata()
+    assert.ok(extMeta.grant_types_supported.includes('urn:ietf:params:oauth:grant-type:token-exchange'))
+    assert.ok(extMeta.grant_types_supported.includes('urn:ietf:params:oauth:grant-type:jwt-bearer'))
+    assert.deepEqual(extMeta.authorization_grant_profiles_supported, ['urn:ietf:params:oauth:grant-profile:id-jag'])
+    const extMetaText = JSON.stringify(extMeta).toLowerCase()
+    assert.ok(!extMetaText.includes('workload'), 'WIF must not be advertised')
+    assert.ok(!extMetaText.includes('wif'), 'WIF must not be advertised')
+    assert.ok(!extMetaText.includes('token-type:jwt'), 'workload assertion type must not be advertised')
+
+    const nowSec = () => Math.floor(Date.now() / 1000)
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const idjagLike = signJwt('RS256', rsa.privateKey, { kid: 'idjag-1' }, {
+      iss: 'https://idp.example',
+      sub: 'user-1',
+      aud: base,
+      jti: `idjag-${randomBytes(6).toString('hex')}`,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+      scope: 'mcp:call',
+    })
+    const wifShaped = signJwt('RS256', rsa.privateKey, { kid: 'wif-1' }, {
+      iss: 'https://workload.example',
+      sub: 'spiffe://workload.example/agent',
+      aud: base,
+      jti: `wif-${randomBytes(6).toString('hex')}`,
+      iat: nowSec(),
+      exp: nowSec() + 300,
+      scope: 'mcp:call',
+    })
+    const beforeRejections = await tokenCount()
+    const rejections: Array<[string, Record<string, string>, string]> = [
+      [
+        'WIF-shaped subject_token_type on token-exchange',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          client_id: clientId,
+          subject_token: idjagLike,
+          subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+          resource: `${base}/mcp`,
+        },
+        'invalid_request',
+      ],
+      [
+        'unknown subject_token_type',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          client_id: clientId,
+          subject_token: idjagLike,
+          subject_token_type: 'urn:example:assertion-type',
+          resource: `${base}/mcp`,
+        },
+        'invalid_request',
+      ],
+      [
+        'unknown requested_token_type',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          client_id: clientId,
+          subject_token: idjagLike,
+          subject_token_type: 'urn:ietf:params:oauth:token-type:id-jag',
+          requested_token_type: 'urn:example:token-type',
+          resource: `${base}/mcp`,
+        },
+        'invalid_request',
+      ],
+      [
+        'missing subject_token_type',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+          client_id: clientId,
+          subject_token: idjagLike,
+          resource: `${base}/mcp`,
+        },
+        'invalid_request',
+      ],
+      [
+        'WIF assertion with unknown issuer on jwt-bearer',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          client_id: clientId,
+          assertion: wifShaped,
+          resource: `${base}/mcp`,
+        },
+        'invalid_grant',
+      ],
+      [
+        'malformed assertion on jwt-bearer',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          client_id: clientId,
+          assertion: 'not-a-jwt',
+          resource: `${base}/mcp`,
+        },
+        'invalid_grant',
+      ],
+      [
+        'missing assertion on jwt-bearer',
+        {
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          client_id: clientId,
+          resource: `${base}/mcp`,
+        },
+        'invalid_request',
+      ],
+      [
+        'unknown grant_type',
+        {
+          grant_type: 'urn:example:grant-type',
+          client_id: clientId,
+          resource: `${base}/mcp`,
+        },
+        'unsupported_grant_type',
+      ],
+    ]
+    for (const [label, body, expectedError] of rejections) {
+      const result = await tokenReq(body)
+      assert.equal(result.res.status, 400, `${label}: status (${result.text})`)
+      assert.equal(result.json.error, expectedError, `${label}: error code`)
+      assert.equal(result.json.access_token, undefined, `${label}: must not issue a token`)
+      assert.ok(!result.text.includes('aenv_'), `${label}: response must not carry a token`)
+    }
+    assert.equal(await tokenCount(), beforeRejections, 'rejected WIF/unknown assertions must not issue tokens')
+    console.log('PASS OAuth auth extensions: DPoP stays opt-in and WIF/unknown assertions are rejected without fallback')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await stopBackground?.()
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function runLifecycleSuite(): Promise<void> {
   const home = join('/tmp', `oauth-lifecycle-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   const workspace = join(home, 'workspace')
@@ -5144,6 +5399,7 @@ await runStateLimitsSuite()
 await runCimdSuite()
 await runIdjagSuite()
 await runDpopSuite()
+await runAuthExtensionSuite()
 await runLifecycleSuite()
 await runClientCredentialsSuite()
 await runInjectionAuditSuite()

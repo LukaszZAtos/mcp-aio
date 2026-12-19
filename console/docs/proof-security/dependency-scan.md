@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 82 |
+| Medium findings | 84 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 316 |
-| Source lines scanned | 171412 |
+| Source files scanned | 317 |
+| Source lines scanned | 171677 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 90 |
+| `fetch(` call sites | 97 |
 | `shell: false` occurrences | 12 |
-| Files importing `node:child_process` | 35 |
+| Files importing `node:child_process` | 36 |
 
 ## High findings
 
@@ -49,6 +49,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/agent-ux-eval.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/agent-ux-r221-blind.mts:20` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/agent-ux-results.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/auth-extension-evidence.mts:17` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/axe-scan.mts:11` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/bench-server.mts:25,26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/code-mode-eval.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -88,6 +89,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/agent-ux-r221-blind.mts:137,218` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/auth-extension-evidence.mts:109,248` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/bench-server.mts:370` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
