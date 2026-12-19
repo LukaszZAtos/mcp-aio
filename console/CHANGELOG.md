@@ -47,6 +47,24 @@ sources. No version bump, no profile change, no threshold or workflow change.
 The R314 proof now records the byte and token drift table. Proof:
 `console/docs/proof/r314-no-polish-leftovers.md`.
 
+### Local generated-truth check before a push (R319 / T94)
+
+New `npm run verify:generated` (`console/scripts/verify-generated.mts`) runs
+the read-only freshness check for every committed generated artifact and
+prints one line per artifact: fresh or stale, with the command that fixes it.
+It covers the security scan report, `capability-map.md`, the site facts files,
+the `tools/list` snapshot, the context-cost report and `src/build-id.ts`. It
+never rewrites a tracked file and exits 1 on any drift. Added `--check` to
+`console/scripts/dependency-scan.mts` so the scan report is checked without
+rewriting it, documented the command in `console/docs/contributing.md` section
+6 and added it to the `Dependency and surface scan` CI job (about 9 s). On the
+`dfe8479f` base the command found the security scan report stale (files
+325->329, medium 90->91) and `src/build-id.ts` stale; both are refreshed here.
+The context-cost drift from R314 was refreshed on main by R320 in parallel; the
+rebased tree keeps R320's values and reports all 6 artifacts fresh. No
+threshold, conformance baseline, tool surface, version or past proof change.
+Proof: `console/docs/proof/r319-t94-local-generated-truth.md`.
+
 ### Hosts: one-command config coverage guard, doctor coverage and docs (R313)
 
 All 20 hosts in `SETUP_HOSTS` already had a `config <host>` entry in

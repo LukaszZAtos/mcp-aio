@@ -94,7 +94,9 @@ patterns and names outside `[A-Za-z0-9_.-]{1,128}`.
 3. Changing `tools/list` changes the prefix hashes. See section 4: the live
    check fails while the version stays 0.1.72. Do not edit the hash file to
    hide that. Plan the release decision for that change.
-4. Run the focused checks, then the full suite:
+4.    Run `npm run verify:generated` first to confirm the generated files are
+   fresh, then the focused checks and the full suite:
+
 
    ```sh
    npx tsx tests/tool-surface.test.ts
@@ -327,6 +329,22 @@ record a separate decision with fresh evidence.
 
 Start with a clean tree and `git pull --rebase origin main`. Run the checks
 in the order the workflows run them.
+
+### Generated artifacts first (`cd console`)
+
+Before the long command lists, check that every committed generated artifact
+matches its source:
+
+```sh
+npm run verify:generated
+```
+
+It runs the read-only freshness check for the security scan report, the
+capability map, the site facts files, the `tools/list` snapshot, the
+context-cost report and `src/build-id.ts`. It prints one line per artifact:
+`fresh` or `stale`, with the command that fixes a stale one. It exits 1 on
+any stale artifact and never rewrites a tracked file. The same command runs
+in CI in the `Dependency and surface scan` job.
 
 ### Console (`cd console`)
 

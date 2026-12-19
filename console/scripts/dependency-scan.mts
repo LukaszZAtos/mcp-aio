@@ -8,6 +8,7 @@
  * Run from console/:
  *   npm run security:scan
  *   npm run security:scan -- --json   (machine-readable findings, no report write)
+ *   npm run security:scan -- --check  (check the committed report, no write)
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
@@ -31,6 +32,7 @@ interface Finding {
 }
 
 const jsonMode = process.argv.includes('--json')
+const checkMode = process.argv.includes('--check')
 
 interface SourceFile {
   path: string
@@ -344,7 +346,19 @@ async function main(): Promise<void> {
   lines.push('  sites, child-process files or `registerTool` count should be checked in review.')
   lines.push('')
 
-  await writeFile(reportPath, `${lines.join('\n')}`, 'utf8')
+  const renderedReport = `${lines.join('\n')}`
+  if (checkMode) {
+    const currentReport = await readFile(reportPath, 'utf8').catch(() => '')
+    if (currentReport !== renderedReport) {
+      console.error('FAIL security:scan report is stale; run npm run security:scan from console/.')
+      console.error(`  file: ${relative(consoleRoot, reportPath)}`)
+      process.exitCode = 1
+    } else {
+      console.log(`security:scan report is fresh: ${relative(consoleRoot, reportPath)}`)
+    }
+  } else {
+    await writeFile(reportPath, renderedReport, 'utf8')
+  }
   console.log(
     `security:scan high=${high.length} medium=${medium.length} files=${sourceFiles.length} packages=${packageNames.length} ` +
       `poisoningTools=${surface.report.counts.tools} poisoningSkills=${surface.report.counts.skills} ` +
