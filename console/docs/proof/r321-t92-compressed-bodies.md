@@ -115,6 +115,12 @@ prints one line per case:
   `npx tsx tests/oauth-discovery.test.ts` also passed separately (exit 0;
   form routes now use the shared parser).
 - `npm run lint`: PASS (exit 0).
+- `npm run i18n:gate`: PASS (exit 0; 108 UI files + server files, 101
+  allowlisted texts). The three request-body error strings that sit in an
+  error envelope are recorded with a reason in
+  `console/scripts/i18n-allow-hardcoded.json`, because they must stay
+  byte-identical on every route and are JSON error text, not console UI copy.
+  No locale or UI file changed.
 - `verify:docs`: PASS (exit 0; 29 files, 171 links, 382 tools / 52 groups, 88
   suites).
 - `check:facts`: PASS (exit 0; 382 tools / 52 groups / 7 profiles / 88 suites,

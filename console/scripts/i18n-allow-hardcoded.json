@@ -403,6 +403,18 @@
     {
       "text": "Requested skill is unavailable",
       "reason": "Server-side run error for a missing skill; returned as a run failure, not translated UI copy"
+    },
+    {
+      "text": "Nie udało się odczytać ciała żądania.",
+      "reason": "wire-level request-body error envelope: must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
+    },
+    {
+      "text": "Resend the request body.",
+      "reason": "wire-level request-body error envelope: must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
+    },
+    {
+      "text": "Nieprawidłowy JSON w żądaniu.",
+      "reason": "wire-level request-body error envelope: must stay byte-identical on /mcp, legacy SSE and the console API; sent as JSON error JSON, not console UI copy"
     }
   ],
   "paths": [
