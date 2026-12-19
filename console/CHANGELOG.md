@@ -5,6 +5,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### SEP-3609 pre-merge request-security rows (R280 / T73)
+
+Added 14 rows to the R269 header-trust matrix in
+`console/tests/transport-conformance.test.ts` (section 13; 81 rows total),
+aligned with conformance PR #633's `http-request-security` checks: untrusted
+`Host` probes (`evil.example.com`, `localhost.evil.example.com`,
+`127.0.0.1.evil.example.com`, with and without a bogus token), a JSON POST
+with missing `Host`, CORS preflight/POST with a foreign origin plus a loopback
+origin control, and POST `Content-Type` with missing, `text/plain` (also with
+an `x=application/json` parameter), form-urlencoded, multipart and
+`application/json; charset=utf-8`. All rows pass against current behaviour
+(421 for Host, 403 with no CORS header for foreign Origin, 415 for non-JSON);
+no product code changed and no real security bug was found. Documented in
+`console/docs/transport-conformance.md`: PR #633's
+`sep-3609-rejection-status` accepts only 403/401, so our 421 would fail that
+draft check (recorded, not changed before SEP-3609 merges); there is no 415
+gap on `/mcp`. `spec-2027-03-30.md` untouched (T72 owns it). No version bump,
+no auth default change, no new tool. Proof:
+`console/docs/proof/r280-t73-sep3609-checks.md`.
+
 ### Host capability addendum and sampling deprecation note (R279 / T68)
 
 Added the dated page `console/docs/host-capabilities.md` (data 2026-12-14,

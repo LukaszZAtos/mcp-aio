@@ -150,6 +150,51 @@ server without client-side URL normalisation.
 - No tested variant reached a protected handler without credentials or with a
   wrong scope, so no route or auth default was changed.
 
+## SEP-3609 pre-merge request-security checks (R280 / T73)
+
+SEP-3609 (Host validation for DNS rebinding protection) is still an open draft
+and is not merged in the 2026-07-28 specification. The draft requires a server
+on loopback or a private address to validate `Host`, reject a missing or
+untrusted `Host` with a 4xx (`403`, or `401` when it supports authorization),
+limit CORS to configured origins unless it is public, and reject a POST whose
+`Content-Type` is missing or not `application/json` (parameters ignored) with
+`415`.
+
+R280 adds 14 rows to the R269 matrix in test section 13 (reusing the same
+`rawHttp` helper and matrix runner; the run prints 81 rows). No production
+code changed and no real security bug was found. The rows are aligned with
+conformance PR #633 (`http-request-security` check IDs):
+
+- **`sep-3609-untrusted-host-rejected` / `sep-3609-rejection-status` (Pass for
+  4xx; status gap recorded).** On the loopback test listener, a JSON POST with
+  `Host: evil.example.com` (with no token and with a bogus bearer token),
+  `Host: localhost.evil.example.com` or `Host: 127.0.0.1.evil.example.com`
+  gets `421 HOST_NOT_ALLOWED` before Origin and auth, with no tool list and no
+  header/token reflection. A JSON POST with no `Host` gets `421 HOST_REQUIRED`.
+  `421` is a 4xx rejection, so it satisfies `sep-3609-untrusted-host-rejected`
+  (any 4xx). PR #633's `sep-3609-rejection-status` accepts only `403` or
+  `401`, so our `421` would fail that check at `--spec-version draft`. The
+  status code is recorded here and is not changed before SEP-3609 merges.
+- **`sep-3609-cors-restricted` (Pass).** An `OPTIONS /mcp` preflight and a
+  JSON `POST /mcp` with a valid loopback `Host` and
+  `Origin: http://evil.example.com` get `403` with no
+  `Access-Control-Allow-Origin` header (neither `*` nor the foreign origin).
+  A POST with the loopback origin gets `200` and still no wildcard CORS
+  header. `/mcp` never sends `Access-Control-Allow-Origin: *`; the wildcard
+  exists only on the public discovery endpoints (`/server-card`, the AI
+  Catalog and `/.well-known/mcp-setup.json`), which are not the MCP endpoint.
+- **`sep-3609-server-content-type` (Pass; no 415 gap).** A JSON POST with a
+  missing `Content-Type`, `text/plain`, `text/plain; x=application/json`,
+  `application/x-www-form-urlencoded` or `multipart/form-data` gets `415` with
+  `code: UNSUPPORTED_MEDIA_TYPE` and no tool list. `application/json;
+  charset=utf-8` gets `200` with the tool list. The existing section 1b and
+  section 3 checks are unchanged, and GET, DELETE and empty POST behaviour did
+  not change. There is no 415 gap on `/mcp` to record; our answer already
+  matches the draft.
+- **No default change.** No auth default, Origin rule, Host allowlist, route
+  or product code changed. `spec-2027-03-30.md` was not edited in R280 (T72
+  owns it); the watchlist link to add there is this section.
+
 ## Limits that remain open
 
 - **Process memory, not shared between replicas.** Legacy sessions, the

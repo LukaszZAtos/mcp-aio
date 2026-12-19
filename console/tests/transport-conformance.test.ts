@@ -22,7 +22,8 @@
  *   11. Auth parity matrix on every HTTP path (R251 / T50)
  *   12. Readiness watchlist reflects the completed T52 audit (R261 / R254)
  *   13. Request-header trust matrix: Host, X-Forwarded-*, Forwarded,
- *       X-Devin-*, Origin, User-Agent (R269 / T64)
+ *       X-Devin-*, Origin, User-Agent (R269 / T64), plus SEP-3609
+ *       request-security rows (R280 / T73)
  *
  * Run from console/:
  *   npx tsx tests/transport-conformance.test.ts
@@ -1753,6 +1754,7 @@ async function main(): Promise<void> {
         | 'X-Devin-*'
         | 'Origin'
         | 'User-Agent'
+        | 'Content-Type'
       type RawResult = Awaited<ReturnType<typeof rawHttp>>
       interface TrustRow {
         name: string
@@ -1814,6 +1816,12 @@ async function main(): Promise<void> {
       }
       const assertNoTools = (result: RawResult): void => {
         assert.equal(/"tools"\s*:\s*\[/.test(result.text), false, 'a refused request must not reach tools/list')
+      }
+      const assertNoWildcardCors = (result: RawResult, label: string, foreignOrigin?: string): void => {
+        const raw = result.headers['access-control-allow-origin']
+        const value = Array.isArray(raw) ? raw.join(',') : raw
+        assert.notEqual(value, '*', `${label}: /mcp must not send Access-Control-Allow-Origin: *`)
+        if (foreignOrigin) assert.notEqual(value, foreignOrigin, `${label}: /mcp must not grant CORS to a foreign origin`)
       }
 
       const baselinePost = await post(modernBody('tools/list'), { headers: modernHeaders('tools/list') })
@@ -2716,6 +2724,146 @@ async function main(): Promise<void> {
         })
       }
 
+      // --- R280 (T73): SEP-3609 pre-merge request-security rows, aligned with
+      // conformance PR #633 (http-request-security). SEP-3609 is still a draft;
+      // these rows record current behaviour and do not freeze new status codes.
+      // (a) untrusted Host probes from PR #633: any 4xx (our answer is 421).
+      for (const [label, host, bearer] of [
+        ['Host evil.example.com (no token)', 'evil.example.com', null],
+        ['Host localhost.evil.example.com', 'localhost.evil.example.com', token],
+        ['Host 127.0.0.1.evil.example.com', '127.0.0.1.evil.example.com', token],
+        ['Host evil.example.com with bogus token', 'evil.example.com', badToken],
+      ] as Array<[string, string, string | null]>) {
+        rows.push({
+          name: `SEP-3609 untrusted ${label} (negative)`,
+          header: 'Host',
+          polarity: 'negative',
+          method: 'POST',
+          path: '/mcp?profile=gateway',
+          headers: { Host: host, ...mcpHeaders({}, bearer) },
+          body: modernToolsText,
+          expect: 421,
+          check: (r) => {
+            assert.ok(r.status >= 400 && r.status < 500, `${label}: expected a 4xx rejection`)
+            assert.equal(r.json?.code, 'HOST_NOT_ALLOWED')
+            assertNoTools(r)
+            assertNoReflection(r, label, [token, badToken])
+          },
+        })
+      }
+      rows.push({
+        name: 'SEP-3609 JSON POST with missing Host (negative)',
+        header: 'Host',
+        polarity: 'negative',
+        method: 'POST',
+        path: '/mcp?profile=gateway',
+        omitHost: true,
+        headers: mcpHeaders(),
+        body: modernToolsText,
+        expect: 421,
+        check: (r) => {
+          assert.equal(r.json?.code, 'HOST_REQUIRED')
+          assertNoTools(r)
+          assertNoReflection(r, 'mcp missing Host', [token])
+        },
+      })
+      // (b) CORS: preflight and POST with a foreign Origin must not receive a
+      // wildcard or foreign Access-Control-Allow-Origin.
+      rows.push(
+        {
+          name: 'SEP-3609 CORS preflight with foreign Origin (negative)',
+          header: 'Origin',
+          polarity: 'negative',
+          method: 'OPTIONS',
+          path: '/mcp?profile=gateway',
+          headers: {
+            Host: loopback,
+            Origin: 'http://evil.example.com',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'content-type, authorization, mcp-protocol-version, mcp-method',
+          },
+          expect: 403,
+          check: (r) => {
+            assertNoWildcardCors(r, 'mcp CORS preflight foreign', 'http://evil.example.com')
+            assertNoTools(r)
+          },
+        },
+        {
+          name: 'SEP-3609 CORS POST with foreign Origin (negative)',
+          header: 'Origin',
+          polarity: 'negative',
+          method: 'POST',
+          path: '/mcp?profile=gateway',
+          headers: { Host: loopback, Origin: 'http://evil.example.com', ...mcpHeaders() },
+          body: modernToolsText,
+          expect: 403,
+          check: (r) => {
+            assertNoWildcardCors(r, 'mcp CORS POST foreign', 'http://evil.example.com')
+            assertNoTools(r)
+            assertNoReflection(r, 'mcp CORS POST foreign', [token])
+          },
+        },
+        {
+          name: 'SEP-3609 CORS POST with loopback Origin (positive)',
+          header: 'Origin',
+          polarity: 'positive',
+          method: 'POST',
+          path: '/mcp?profile=gateway',
+          headers: { Host: loopback, Origin: loopbackOrigin, ...mcpHeaders() },
+          body: modernToolsText,
+          expect: 200,
+          check: (r) => {
+            assertNoWildcardCors(r, 'mcp CORS POST loopback')
+            assertToolsBaseline(baselineToolCount)(r)
+          },
+        },
+      )
+      // (c) POST Content-Type: missing or non-JSON gets 415 (recorded current
+      // status); application/json with parameters stays 200.
+      for (const [label, contentType] of [
+        ['missing Content-Type', null],
+        ['text/plain', 'text/plain'],
+        ['text/plain; x=application/json', 'text/plain; x=application/json'],
+        ['application/x-www-form-urlencoded', 'application/x-www-form-urlencoded'],
+        ['multipart/form-data', 'multipart/form-data; boundary=r280'],
+      ] as Array<[string, string | null]>) {
+        rows.push({
+          name: `SEP-3609 POST ${label} (negative)`,
+          header: 'Content-Type',
+          polarity: 'negative',
+          method: 'POST',
+          path: '/mcp?profile=gateway',
+          headers: {
+            Host: loopback,
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+            ...modernHeaders('tools/list'),
+            ...(contentType === null ? {} : { 'Content-Type': contentType }),
+          },
+          body: modernToolsText,
+          expect: 415,
+          check: (r) => {
+            assert.equal(r.json?.code, 'UNSUPPORTED_MEDIA_TYPE')
+            assertNoTools(r)
+          },
+        })
+      }
+      rows.push({
+        name: 'SEP-3609 POST application/json; charset=utf-8 (positive)',
+        header: 'Content-Type',
+        polarity: 'positive',
+        method: 'POST',
+        path: '/mcp?profile=gateway',
+        headers: {
+          Host: loopback,
+          'Content-Type': 'application/json; charset=utf-8',
+          ...mcpHeaders(),
+        },
+        body: modernToolsText,
+        expect: 200,
+        check: assertToolsBaseline(baselineToolCount),
+      })
+
       const capturedLogs: string[] = []
       const originalWarn = console.warn
       const originalError = console.error
@@ -2745,7 +2893,7 @@ async function main(): Promise<void> {
         console.warn = originalWarn
         console.error = originalError
       }
-      const headers: HeaderName[] = ['Host', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'Forwarded', 'X-Devin-*', 'Origin', 'User-Agent']
+      const headers: HeaderName[] = ['Host', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'Forwarded', 'X-Devin-*', 'Origin', 'User-Agent', 'Content-Type']
       for (const header of headers) {
         const entry = counts.get(header)
         assert.ok(entry && entry.positive > 0, `${header}: matrix needs at least one positive expectation`)
