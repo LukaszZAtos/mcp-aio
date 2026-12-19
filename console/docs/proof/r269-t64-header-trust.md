@@ -145,5 +145,10 @@ the focused transport suite, `oauth-discovery.test.ts`, `npm test`, `lint`,
 
 ## CI after push
 
-The change and this proof are committed and pushed to `main` with rebase. The
-CI result on the new commit is recorded in the follow-up proof update.
+Pushed to `main`: `2a4f8ede` (server fix, matrix test, docs, CHANGELOG) and
+`82f3e4c7` (proof and regenerated security scan report). Check runs read about
+75 seconds after push for `82f3e4c7`
+(`/commits/82f3e4c7/check-runs`): 6 runs, 4 success (`Composite action`, `npm
+ tarball`, `Page against the repository`, `Server startup and memory gate`),
+2 in progress (`Container image`, `Scores against the budget`), 0 failures at
+that read. This proof update is a documentation-only commit.
