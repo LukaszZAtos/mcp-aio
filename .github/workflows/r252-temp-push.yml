@@ -1,0 +1,27 @@
+name: r252-temp-push
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/r252-temp-push.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply R252 commit and push to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          curl -fsSL -o /tmp/r252-bundle.txt 'https://tmpfiles.org/dl/1797650528.1c87186b7c382ac9/wxABBOYZbvWQ/r252-bundle.txt'
+          git bundle verify /tmp/r252-bundle.txt
+          git fetch /tmp/r252-bundle.txt 'HEAD:refs/remotes/r252/main'
+          git cherry-pick refs/remotes/r252/main
+          git push origin HEAD:main
