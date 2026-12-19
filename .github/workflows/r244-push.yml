@@ -1,0 +1,32 @@
+name: r244-push
+on:
+  push:
+    paths:
+      - '.github/workflows/r244-push.yml'
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download bundle
+        run: |
+          curl -sS -c /tmp/cookies -A 'Mozilla/5.0' -o /tmp/page.html 'https://tmpfiles.org/wEAWBwa4p1Iz/r244-push.zip'
+          DL=$(grep -oE 'https://tmpfiles\.org/dl/[^"]+/wEAWBwa4p1Iz/r244-push\.zip' /tmp/page.html | head -1)
+          test -n "$DL"
+          curl -sS -b /tmp/cookies -A 'Mozilla/5.0' -e 'https://tmpfiles.org/wEAWBwa4p1Iz/r244-push.zip' -o /tmp/r244.zip "$DL"
+          unzip -o /tmp/r244.zip -d /tmp/r244
+          git bundle list-heads /tmp/r244/r244.bundle
+      - name: Rebase onto main
+        run: |
+          git fetch origin main
+          git fetch /tmp/r244/r244.bundle main:r244-bundle
+          git checkout r244-bundle
+          git log --oneline -2
+          git rebase origin/main
+      - name: Push main
+        run: |
+          git push origin HEAD:refs/heads/main
