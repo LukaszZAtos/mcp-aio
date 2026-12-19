@@ -123,7 +123,7 @@ still shows `pending key`, and no real-model run happens without D13
 
 The T55 schema table and the T56 fields above stay as measured. A dated
 document, `console/docs/context-cost-model.md`, re-prices the same measured
-schema tokens (2,533 gateway / 190,610 full) and the multi-step R14 task-cost
+schema tokens (2,533 gateway / 190,601 full) and the multi-step R14 task-cost
 view (gateway / coding / full) with stated prompt-cache write and read prices
 (assumed 1.25x write and 0.10x read on the $2.00 per 1M input basis), shows
 what the numbers assume and omit, and cites arXiv 2612.25352, a2sys, Parasail

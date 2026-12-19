@@ -32,6 +32,21 @@ change. Added allowlist test cases to `console/tests/server-card.test.ts`
 (suite count stays 88). Proof:
 `console/docs/proof/r318-t91-preflight-green.md`.
 
+### Accept the localization change and refresh prefix hashes and token tables (R320)
+
+Accepted the R314 localization change and refreshed the recorded context-cost
+numbers from the current tree. Regenerated
+`console/scripts/context-cost-prefix-hashes.json` with
+`npx tsx scripts/context-cost-check.mts --live --write-hashes`, regenerated
+`console/docs/proof-agent-ux/tasks.json` and `tasks.md` with
+`npm run eval:task-cost`, and regenerated the site cost and calculator evidence
+with `node scripts/check-facts.mjs --write`. Updated the README profile table,
+`console/docs/context-cost-model.md`, `console/docs/tool-search-quality.md`,
+the measured facts and the calculator test expectations through the same
+sources. No version bump, no profile change, no threshold or workflow change.
+The R314 proof now records the byte and token drift table. Proof:
+`console/docs/proof/r314-no-polish-leftovers.md`.
+
 ### Hosts: one-command config coverage guard, doctor coverage and docs (R313)
 
 All 20 hosts in `SETUP_HOSTS` already had a `config <host>` entry in

@@ -546,7 +546,7 @@ async function main(): Promise<void> {
       assert.equal(bumped.ok, true, 'a changed hash with a changed version is a note, not a failure')
       assert.ok(bumped.notes.length > 0, 'the version change is reported as a note')
 
-      assert.ok(Math.abs(cacheCostPer1000(190_610, 1) - 819.623) < 0.001, 'gateway/full cache formula stays T74-consistent')
+      assert.ok(Math.abs(cacheCostPer1000(190_601, 1) - 819.5843) < 0.001, 'gateway/full cache formula stays T74-consistent')
       assert.ok(costDoc.includes('Live prefix check (R290 / T79)'), 'the cost model records the live check')
       assert.ok(costDoc.includes('context-cost-prefix-hashes.json'), 'the cost model names the hash file')
       assert.ok(costDoc.includes('plus or minus 1 token'), 'the cost model states the token tolerance')

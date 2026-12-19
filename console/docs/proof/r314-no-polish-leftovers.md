@@ -225,3 +225,34 @@ Run from `console/` unless noted:
 - `cd agent-env-mcp-server && npm run verify:docs` — exit 0
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` — exit 0 (facts match 0.1.72, 382 tools / 52 groups / 88 suites / 7 profiles)
 - `npm run security:scan` — exit 0 (`high=0 medium=90 files=326 packages=391`, surfacePin=match)
+
+## R320: prefix hash and token table refresh (accepted)
+
+Lukasz accepted the localization change. The recorded prefix hashes and all
+dependent token and cost tables were regenerated from the current tree, without
+hand-editing a hash or retuning a profile.
+
+Commands used:
+- `cd console && npx tsx scripts/context-cost-check.mts --live --write-hashes`
+- `cd console && npm run eval:task-cost`
+- `MCP_AIO_DIR=. node scripts/check-facts.mjs --write`
+
+| Profile | Old bytes | New bytes | Byte delta | Old tokens | New tokens | Token delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| gateway | 9,030 | 9,030 | 0 | 2,533 | 2,533 | 0 |
+| minimal | 40,458 | 40,455 | -3 | 11,485 | 11,476 | -9 |
+| coding | 72,201 | 72,201 | 0 | 20,601 | 20,601 | 0 |
+| orchestrator | 115,479 | 115,476 | -3 | 32,544 | 32,535 | -9 |
+| research | 315,053 | 315,050 | -3 | 89,267 | 89,258 | -9 |
+| ops | 399,562 | 399,559 | -3 | 113,448 | 113,439 | -9 |
+| full | 669,625 | 669,622 | -3 | 190,610 | 190,601 | -9 |
+
+The gateway and coding prefixes did not change. Minimal, orchestrator,
+research, ops and full each lost 3 bytes and 9 r50k tokens because the Polish
+`statusLabel` enum was replaced by a shorter non-empty string schema. The
+gateway and full snapshot-style estimates stay at 1,861 and 137,109, so the
+48-query tool-discovery ratio and thresholds stay unchanged. The refreshed
+R14/R15 task-cost run and the recomputed USD figures are in
+`console/docs/context-cost-model.md` and
+`console/docs/proof-agent-ux/tasks.md`. The seven profile hashes in
+`console/scripts/context-cost-prefix-hashes.json` match the current tree.

@@ -58,12 +58,12 @@ export const MEASURED = {
   date: '18 Dec 2026',
   manifest: {
     gateway: { tools: 5, tokens: 2533 },
-    minimal: { tools: 21, tokens: 11485 },
+    minimal: { tools: 21, tokens: 11476 },
     coding: { tools: 40, groups: 8, tokens: 20601 },
-    orchestrator: { tools: 57, tokens: 32544 },
-    research: { tools: 180, tokens: 89267 },
-    ops: { tools: 227, tokens: 113448 },
-    full: { tools: 382, tokens: 190610 },
+    orchestrator: { tools: 57, tokens: 32535 },
+    research: { tools: 180, tokens: 89258 },
+    ops: { tools: 227, tokens: 113439 },
+    full: { tools: 382, tokens: 190601 },
   },
   selection: {
     ref: 'a051114',
