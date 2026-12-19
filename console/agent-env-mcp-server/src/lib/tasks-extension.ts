@@ -181,7 +181,11 @@ export function createTasksExtension(store: TaskJobStore, deps?: TasksExtensionD
         guard(context)
         const current = await owned(params.taskId)
         if (current.expired) throw new ProtocolError(-32602, 'Task has expired')
-        const record = await store.answer(params.taskId, params.inputResponses ?? {})
+        // The SDK lifts inputResponses off the params wire object onto
+        // context.mcpReq before dispatch; keep params.inputResponses as a
+        // fallback for callers that still pass it inside params.
+        const inputResponses = context.mcpReq.inputResponses ?? params.inputResponses ?? {}
+        const record = await store.answer(params.taskId, inputResponses)
         if (!record) throw notFound()
         if (record.expired) throw new ProtocolError(-32602, 'Task has expired')
         return {}

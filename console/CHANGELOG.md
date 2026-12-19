@@ -5,6 +5,29 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Task input resume and partial fulfillment (R285)
+
+Fixed the Tasks extension input flow found by R278 / T71. `TaskJobStore.answer`
+in `console/agent-env-mcp-server/src/store/task-jobs.ts` now accepts only keys
+pending in `inputRequests`, ignores unknown and duplicate answers with no state
+change (SEP-2663), removes only answered keys, and resumes the runner only when
+no `inputRequests` remain; cancel while waiting for input keeps the existing
+contract (task becomes `cancelled`, the continuation is released, later
+answers do not resume it). The `tasks/update` handler in
+tasks-extension.ts now reads `context.mcpReq.inputResponses` (the SDK lifts
+the reserved field off params onto the request context) with
+`params.inputResponses` as fallback. `runtime.ts` now passes stored answers to
+the resumed handler through a copied `mcpReq.inputResponses` context for both
+the runtime task runner and the fallback runner; normal tool signatures are
+unchanged. Added focused tests in `console/tests/task-queue.test.ts` for
+answer visibility, partial fulfillment, duplicate and unknown ids, and cancel
+while waiting. Pinned `@modelcontextprotocol/conformance@0.2.0` scenarios
+`tasks-lifecycle` (9/9) and `tasks-mrtr-input` (4/4, including
+`tasks-mrtr-tasks-update-resumes` and `tasks-mrtr-partial-fulfillment`) pass
+with the local adapter. No new tool, `TASK_TOOLS` change, version bump or
+baseline edit; 382/52/88/7 unchanged. Proof:
+`console/docs/proof/r285-tasks-input-resume.md`.
+
 ### Watchlist refresh and conformance-PR map (R281 / T72)
 
 Updated `console/docs/spec-2027-03-30.md`: added rows for SEP-3609 (Host

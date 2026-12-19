@@ -5,9 +5,86 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { z } from 'zod'
+import { config } from '../agent-env-mcp-server/src/config.js'
+import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { TASK_JOB_RETENTION_MS, TaskJobStore, type TaskJobStatus } from '../agent-env-mcp-server/src/store/task-jobs.js'
 
 const input = { tool: 'demo', args: {}, profile: 'full', tokenId: null, ttlMs: 120000, pollIntervalMs: 10 }
+
+function runtimeTestConfig(home: string): Config {
+  return {
+    ...config,
+    home,
+    workspaceDir: process.cwd(),
+    sandboxDir: join(home, 'sandbox'),
+    memoryDir: join(home, 'memory'),
+    skillsDir: join(home, 'skills'),
+    tracesDir: join(home, 'traces'),
+    handoversDir: join(home, 'handovers'),
+    snapshotsDir: join(home, 'snapshots'),
+    appsDir: join(home, 'apps'),
+    browserDir: join(home, 'browser'),
+    sourcesCacheDir: join(home, 'sources-cache'),
+    tokensFile: join(home, 'tokens.json'),
+    appsFile: join(home, 'apps.json'),
+    sourcesFile: join(home, 'sources.json'),
+    tasksFile: join(home, 'tasks.json'),
+    secretsFile: join(home, 'secrets.json'),
+    graphFile: join(home, 'graph.json'),
+    embeddingsFile: join(home, 'embeddings.json'),
+    policiesFile: join(home, 'policies.json'),
+    approvalsFile: join(home, 'approvals.json'),
+    reflectionsFile: join(home, 'reflections.json'),
+    evalsFile: join(home, 'evals.json'),
+    runsFile: join(home, 'runs.json'),
+    pagesDeploymentsFile: join(home, 'cloudflare-pages.json'),
+    databasesDir: join(home, 'databases'),
+    mcpBridgeFile: join(home, 'mcp-bridge.json'),
+    automationsFile: join(home, 'automations.json'),
+    inferenceProvidersFile: join(home, 'inference-providers.json'),
+    inferenceTimeoutMs: 30_000,
+    ragIndexFile: join(home, 'rag-index.json'),
+    testRunsDir: join(home, 'test-runs'),
+    outcomesFile: join(home, 'outcomes', 'outcomes.jsonl'),
+    groundedReflectionsFile: join(home, 'reflections', 'grounded.jsonl'),
+    promotionsFile: join(home, 'promotions', 'promotions.jsonl'),
+    candidatesFile: join(home, 'trajectories', 'candidates.jsonl'),
+    goldenTasksDir: join(home, 'golden', 'tasks'),
+    goldenRunsFile: join(home, 'golden', 'runs.jsonl'),
+    goldenScheduleFile: join(home, 'golden', 'schedule.json'),
+    pricesFile: join(home, 'routing', 'prices.json'),
+    routesFile: join(home, 'routing', 'routes.jsonl'),
+    receiptsFile: join(home, 'routing', 'receipts.jsonl'),
+    budgetsFile: join(home, 'budgets.json'),
+    budgetsJournalFile: join(home, 'budgets.jsonl'),
+    adviceFile: join(home, 'optimization', 'advice.jsonl'),
+    consentsFile: join(home, 'consents', 'consents.jsonl'),
+    irreversibleGuard: false,
+    accessMode: 'write',
+    readOnly: false,
+    minRoutingTokens: 1_000,
+    routingOverheadUsd: 0.00002,
+    workflowsFile: join(home, 'workflows.json'),
+    promptsFile: join(home, 'prompts.json'),
+    orchestratorFile: join(home, 'orchestrator.json'),
+    goalsFile: join(home, 'goals.json'),
+    artifactsDir: join(home, 'artifacts'),
+    guardConfigFile: join(home, 'context-guard.json'),
+    browserSessionTtlMs: 300_000,
+    maxBrowserSessions: 3,
+    cloudflareApiBase: 'https://api.cloudflare.com/client/v4',
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareTimeoutMs: 30_000,
+    uiToken: '',
+    ssrfAllowLocal: true,
+    tokenBudgetPerCall: 25_000,
+    tokenBudgetPerSession: 2_000_000,
+    tokenBudgetWarningPct: 80,
+    tokenBudgetHardStopPct: 100,
+  }
+}
 
 async function setup(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), 'task-queue-'))
@@ -54,9 +131,12 @@ test('working acknowledgements never dispatch and concurrent replies resume only
   await a.answer(taskId, {})
   assert.deepEqual(calls, [])
   await a.pause(taskId, { prompt: {} }, null, run)
-  await Promise.all([a.answer(taskId, { yes: true }), b.answer(taskId, { yes: true })])
+  await Promise.all([
+    a.answer(taskId, { prompt: { yes: true } }),
+    b.answer(taskId, { prompt: { yes: true } }),
+  ])
   await waitFor(a, taskId, 'completed')
-  assert.deepEqual(calls, [{ yes: true }])
+  assert.deepEqual(calls, [{ prompt: { yes: true } }])
 })
 
 test('multi-step requests receive the newest answers merged with earlier replies', async t => {
@@ -123,13 +203,186 @@ test('late completion cannot override a cancellation by another store', async t 
 test('paused job resumes on a peer and persists a failure for invalid results', async t => {
   const { a, b } = await setup(t)
   const { taskId } = await a.create(input)
-  await a.pause(taskId, { choose: {} }, null)
+  await a.pause(taskId, { continue: {} }, null)
   a.dispose()
   await b.init()
   b.setFallbackRunner(async (_, __, answers) => ({ answers, unsupported: 1n }))
   await b.answer(taskId, { continue: true })
   const failed = await waitFor(b, taskId, 'failed')
   assert.match(failed.error!.message, /BigInt/i)
+})
+
+test('R285 task input resume delivers answers to the handler through the runtime fallback', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'task-input-runtime-'))
+  const home = join(dir, 'home')
+  await mkdir(home, { recursive: true })
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const stores = await createUnifiedStores(runtimeTestConfig(home))
+  t.after(async () => {
+    stores.taskJobs.dispose()
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+  })
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId: 'r285-task-input',
+    agent: 'r285-task-input',
+    profile: 'full',
+    enforcePolicyGates: false,
+  })
+  let seen: unknown = 'not-called'
+  const registerProbe = server.registerTool.bind(server) as unknown as (
+    name: string,
+    config: unknown,
+    handler: (...args: unknown[]) => unknown,
+  ) => unknown
+  registerProbe(
+    'r285_task_input_probe',
+    {
+      description: 'Test-only task input probe',
+      inputSchema: z.object({}),
+    },
+    async (_args: unknown, ctx?: unknown) => {
+      seen = (ctx as { mcpReq?: { inputResponses?: unknown } } | undefined)?.mcpReq?.inputResponses
+      const answers = (seen ?? {}) as Record<string, unknown>
+      if (!answers.confirm) {
+        return { resultType: 'input_required', inputRequests: { confirm: { method: 'elicitation/create' } } }
+      }
+      return { content: [{ type: 'text', text: 'resumed with answer' }] }
+    },
+  )
+  const record = await stores.taskJobs.create({
+    tool: 'r285_task_input_probe',
+    args: {},
+    ttlMs: 120000,
+    pollIntervalMs: 10,
+    profile: 'full',
+    tokenId: null,
+  })
+  await stores.taskJobs.pause(record.taskId, { confirm: { method: 'elicitation/create' } }, null)
+  const answer = { action: 'accept', content: { confirm: true } }
+  await stores.taskJobs.answer(record.taskId, { confirm: answer })
+  const deadline = Date.now() + 3000
+  while (Date.now() < deadline && seen === 'not-called') await sleep(10)
+  assert.deepEqual(seen, { confirm: answer }, 'the resumed handler must see inputResponses')
+  const done = await waitFor(stores.taskJobs, record.taskId, 'completed')
+  assert.match(JSON.stringify(done.result), /resumed with answer/)
+})
+
+test('R285 a task that requests input resumes with the answers visible to the handler', async t => {
+  const { a } = await setup(t)
+  const { taskId } = await a.create(input)
+  const observed: unknown[] = []
+  a.run(taskId, async answers => {
+    observed.push(answers)
+    const seen = answers as Record<string, unknown> | null
+    if (!seen?.confirm) {
+      return { resultType: 'input_required', inputRequests: { confirm: { method: 'elicitation/create' } } }
+    }
+    return { content: [{ type: 'text', text: `confirmed:${JSON.stringify(seen.confirm)}` }] }
+  }, 0)
+  await waitFor(a, taskId, 'input_required')
+  const answer = { action: 'accept', content: { confirm: true } }
+  const resumed = await a.answer(taskId, { confirm: answer })
+  assert.equal(resumed?.status, 'working')
+  const done = await waitFor(a, taskId, 'completed')
+  assert.deepEqual(observed, [null, { confirm: answer }])
+  assert.match(JSON.stringify(done.result), /confirmed/)
+})
+
+test('R285 partial inputResponses keep the task waiting and expose only pending requests', async t => {
+  const { a } = await setup(t)
+  const { taskId } = await a.create(input)
+  const calls: unknown[] = []
+  a.run(taskId, async answers => {
+    calls.push(answers)
+    const seen = (answers ?? {}) as Record<string, unknown>
+    if (!seen.first || !seen.second) {
+      return {
+        resultType: 'input_required',
+        inputRequests: { first: { method: 'elicitation/create' }, second: { method: 'elicitation/create' } },
+      }
+    }
+    return { content: [{ type: 'text', text: 'both inputs received' }] }
+  }, 0)
+  const parked = await waitFor(a, taskId, 'input_required')
+  assert.deepEqual(Object.keys(parked.inputRequests ?? {}).sort(), ['first', 'second'])
+  const afterFirst = await a.answer(taskId, { first: { action: 'accept', content: { confirm: true } } })
+  assert.equal(afterFirst?.status, 'input_required')
+  assert.deepEqual(Object.keys(afterFirst?.inputRequests ?? {}), ['second'])
+  assert.deepEqual(afterFirst?.inputResponses, { first: { action: 'accept', content: { confirm: true } } })
+  await sleep(30)
+  assert.deepEqual(calls, [null], 'a partial answer must not resume the handler')
+  assert.equal((await a.get(taskId))?.status, 'input_required')
+  const afterSecond = await a.answer(taskId, { second: { action: 'accept', content: { confirm: true } } })
+  assert.equal(afterSecond?.status, 'working')
+  const done = await waitFor(a, taskId, 'completed')
+  assert.deepEqual(calls, [
+    null,
+    {
+      first: { action: 'accept', content: { confirm: true } },
+      second: { action: 'accept', content: { confirm: true } },
+    },
+  ])
+  assert.match(JSON.stringify(done.result), /both inputs received/)
+})
+
+test('R285 duplicate answer for an already answered request is ignored without resuming', async t => {
+  const { a } = await setup(t)
+  const { taskId } = await a.create(input)
+  const calls: unknown[] = []
+  await a.pause(taskId, { first: {}, second: {} }, null, async answers => {
+    calls.push(answers)
+    return { content: [] }
+  })
+  await a.answer(taskId, { first: { ok: true } })
+  const before = await a.get(taskId)
+  assert.equal(before?.status, 'input_required')
+  assert.deepEqual(Object.keys(before?.inputRequests ?? {}), ['second'])
+  const duplicate = await a.answer(taskId, { first: { ok: false } })
+  assert.equal(duplicate?.status, 'input_required')
+  const after = await a.get(taskId)
+  assert.deepEqual(after?.inputRequests, { second: {} })
+  assert.deepEqual(after?.inputResponses, { first: { ok: true } })
+  assert.deepEqual(calls, [], 'a duplicate answer must not resume the handler')
+  await a.answer(taskId, { second: { ok: true } })
+  await waitFor(a, taskId, 'completed')
+  assert.deepEqual(calls, [{ first: { ok: true }, second: { ok: true } }])
+})
+
+test('R285 unknown request id answer is ignored with no state change', async t => {
+  const { a } = await setup(t)
+  const { taskId } = await a.create(input)
+  const calls: unknown[] = []
+  await a.pause(taskId, { confirm: {} }, null, async answers => {
+    calls.push(answers)
+    return { content: [] }
+  })
+  const before = await a.get(taskId)
+  const answered = await a.answer(taskId, { unknown: { action: 'accept' } })
+  assert.equal(answered?.status, 'input_required')
+  const after = await a.get(taskId)
+  assert.deepEqual(after?.inputRequests, { confirm: {} })
+  assert.equal(after?.inputResponses, before?.inputResponses)
+  assert.equal(after?.lastUpdatedAt, before?.lastUpdatedAt)
+  await sleep(30)
+  assert.deepEqual(calls, [], 'an unknown request id must not resume the handler')
+  assert.equal((await a.get(taskId))?.status, 'input_required')
+})
+
+test('R285 cancel while waiting for input cancels the task and later answers do not resume it', async t => {
+  const { a } = await setup(t)
+  const { taskId } = await a.create(input)
+  const calls: unknown[] = []
+  await a.pause(taskId, { confirm: {} }, null, async answers => {
+    calls.push(answers)
+    return { content: [] }
+  })
+  const cancelled = await a.cancel(taskId)
+  assert.equal(cancelled?.status, 'cancelled')
+  const later = await a.answer(taskId, { confirm: { action: 'accept' } })
+  assert.equal(later?.status, 'cancelled')
+  await sleep(30)
+  assert.deepEqual(calls, [], 'a cancelled task must not resume')
+  assert.equal((await a.get(taskId))?.status, 'cancelled')
 })
 
 test('queue summaries omit payloads and follow peer updates, deletion and expiry', async t => {

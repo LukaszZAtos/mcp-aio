@@ -319,19 +319,41 @@ export class TaskJobStore {
     })
   }
 
-  /** Updates to a working task are acknowledgements. Only a paused task may resume. */
+  /**
+   * Updates to a working task are acknowledgements. A paused task accepts only
+   * answers for its outstanding inputRequests: unknown and duplicate keys are
+   * ignored (SEP-2663), answered keys leave the map, and the runner resumes
+   * only when no inputRequests remain pending.
+   */
   async answer(taskId: string, responses: Record<string, unknown>, now = Date.now()): Promise<TaskJobView | null> {
     const resume = await this.transition(taskId, async record => {
       if (!record) return null
       const expired = this.isExpired(record, now)
       const view = { ...record, expired }
       if (expired || this.disposed || record.status !== 'input_required') return { view }
+      const pending = record.inputRequests ?? {}
+      const pendingKeys = Object.keys(pending)
+      const acceptedEntries = pendingKeys.length === 0
+        ? Object.entries(responses)
+        : Object.entries(responses).filter(([key]) => Object.prototype.hasOwnProperty.call(pending, key))
+      // Unknown, duplicate (already answered) or empty answers change nothing.
+      if (acceptedEntries.length === 0) return { view }
+      const accepted = Object.fromEntries(acceptedEntries)
+      const answers = { ...(record.inputResponses ?? {}), ...accepted }
+      const remainingKeys = pendingKeys.filter(key => !Object.prototype.hasOwnProperty.call(accepted, key))
+      if (remainingKeys.length > 0) {
+        const inputRequests = Object.fromEntries(remainingKeys.map(key => [key, pending[key]]))
+        const updated = await this.write({
+          ...record, inputRequests, inputResponses: answers,
+          lastUpdatedAt: new Date(now).toISOString(),
+        })
+        return { view: { ...updated, expired: false } }
+      }
       const fallback = this.fallbackRunner
       const runner = this.live.get(taskId)?.runner ?? (fallback
         ? (values: Record<string, unknown> | null) => fallback(record.tool, record.args, values)
         : null)
       if (!runner) return { view }
-      const answers = { ...(record.inputResponses ?? {}), ...responses }
       localOwners.add(this.owner)
       const updated = await this.write({
         ...record, owner: this.owner, status: 'working', inputRequests: null,

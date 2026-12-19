@@ -2293,7 +2293,10 @@ function installPolicyGuardAndFilter(
       // budget, the per-dependency circuit breaker, safe retries (read-only or
       // idempotent tools only) and write idempotency, then records the policy
       // facts in the trace meta through the slot the tracing wrapper opened.
-      const invokeWithResilience = async (honorRequestSignal = true): Promise<McpToolRawResult> => {
+      const invokeWithResilience = async (
+        honorRequestSignal = true,
+        callArgs: unknown[] = guardedArgs,
+      ): Promise<McpToolRawResult> => {
         // A background task outlives the tools/call response, so the request's
         // abort signal (which fires when that response is sent) must not cancel it.
         const protocolSignal = honorRequestSignal
@@ -2316,7 +2319,7 @@ function installPolicyGuardAndFilter(
           },
           async (signal) => {
             const executionSignal = cancelSignal ? AbortSignal.any([signal, cancelSignal]) : signal
-            return (await runWithExecutionSignal(executionSignal, async () => await handler(...guardedArgs))) as McpToolRawResult
+            return (await runWithExecutionSignal(executionSignal, async () => await handler(...callArgs))) as McpToolRawResult
           },
         )
         const slot = resilienceMetaSlot()
@@ -2340,8 +2343,11 @@ function installPolicyGuardAndFilter(
         })
         options.taskJobs.run(
           record.taskId,
-          async () =>
-            ((await finish(await finalizePaid(await invokeWithResilience(false)))) ?? { content: [] }) as TaskJobToolResult,
+          async answers =>
+            ((await finish(await finalizePaid(await invokeWithResilience(
+              false,
+              taskResumeCallArgs(guardedArgs, ctx, answers),
+            )))) ?? { content: [] }) as TaskJobToolResult,
           record.pollIntervalMs,
         )
         return createTaskResult(record)
@@ -2399,6 +2405,26 @@ function installPolicyGuardAndFilter(
   }
 }
 
+
+/**
+ * R285: on a resumed task run, give the same handler a context copy whose
+ * `mcpReq.inputResponses` holds the answers from `tasks/update`. Normal calls
+ * keep their original argument list and signature; only task runs replace the
+ * context for the resumed handler invocation.
+ */
+function taskResumeCallArgs(
+  callArgs: unknown[],
+  ctx: ServerContext | undefined,
+  answers: Record<string, unknown> | null,
+): unknown[] {
+  if (answers === null) return callArgs
+  const base = ctx as (ServerContext & { mcpReq?: Record<string, unknown> }) | undefined
+  const resumedCtx = {
+    ...(base ?? {}),
+    mcpReq: { ...(base?.mcpReq ?? {}), inputResponses: answers },
+  } as unknown as ServerContext
+  return callArgs.length > 1 ? [callArgs[0], resumedCtx, ...callArgs.slice(2)] : [callArgs[0], resumedCtx]
+}
 
 /** R86: the client declared the MCP resources capability on this request. */
 function clientSupportsResources(ctx: ServerContext | undefined): boolean {
@@ -2943,7 +2969,7 @@ export function buildMcpServerInstance(
   // A task paused for input can be resumed by `tasks/update` on any instance
   // that shares the home: the stored call runs through the same guarded
   // handler the original request used, without the creation-time context.
-  stores.taskJobs.setFallbackRunner(async (tool, args) => {
+  stores.taskJobs.setFallbackRunner(async (tool, args, answers) => {
     const fn = handlerRegistry.get(tool)
     if (!fn) {
       return {
@@ -2951,7 +2977,8 @@ export function buildMcpServerInstance(
         content: [{ type: 'text', text: `Tool "${tool}" is not available in this session.` }],
       }
     }
-    const raw = (await fn(args)) as TaskJobToolResult | undefined
+    const resumedCtx = answers === null ? undefined : ({ mcpReq: { inputResponses: answers } } as unknown as ServerContext)
+    const raw = (await fn(args, resumedCtx)) as TaskJobToolResult | undefined
     return raw ?? { content: [] }
   })
 
