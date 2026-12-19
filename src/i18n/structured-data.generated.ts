@@ -103,7 +103,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "How do I keep the context small?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pick a client profile: coding keeps 40 tools from 8 groups in context, gateway keeps 5 meta-tools instead of 382. Every result is also capped, so one long log cannot fill the window."
+              "text": "Pick a client profile: coding keeps 40 tools from 8 groups in context, gateway keeps 5 tools instead of 382. Every result is also capped, so one long log cannot fill the window."
             }
           },
           {
@@ -247,7 +247,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Wie halte ich den Kontext klein?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Wählen Sie ein Client-Profil: coding hält 40 Werkzeuge aus 8 Gruppen im Kontext, gateway hält 5 Meta-Werkzeuge statt 382. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann."
+              "text": "Wählen Sie ein Client-Profil: coding hält 40 Werkzeuge aus 8 Gruppen im Kontext, gateway hält 5 Werkzeuge statt 382. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann."
             }
           },
           {
@@ -391,7 +391,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "¿Cómo mantengo pequeño el contexto?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Elija un perfil de cliente: programación mantiene 40 herramientas de 8 grupos en contexto, gateway mantiene 5 metaherramientas en lugar de 382. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana."
+              "text": "Elija un perfil de cliente: programación mantiene 40 herramientas de 8 grupos en contexto, gateway mantiene 5 herramientas en lugar de 382. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana."
             }
           },
           {
@@ -535,7 +535,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Comment garder le contexte petit ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Choisissez un profil client : programmation garde 40 outils de 8 groupes en contexte, passerelle garde 5 méta-outils au lieu de 382. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre."
+              "text": "Choisissez un profil client : programmation garde 40 outils de 8 groupes en contexte, passerelle garde 5 outils au lieu de 382. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre."
             }
           },
           {
@@ -679,7 +679,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Як тримати контекст малим?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Виберіть клієнтський профіль: програмування тримає в контексті 40 інструментів із 8 груп, шлюз — 5 мета-інструменти замість 382. Кожен результат також обмежено, тож один довгий лог не заповнить вікно."
+              "text": "Виберіть клієнтський профіль: програмування тримає в контексті 40 інструментів із 8 груп, шлюз — 5 інструментів замість 382. Кожен результат також обмежено, тож один довгий лог не заповнить вікно."
             }
           },
           {
@@ -823,7 +823,7 @@ export const STRUCTURED_DATA: Record<SeoLang, StructuredDataEntry[]> = {
             "name": "Jak utrzymać mały kontekst?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Wybierz profil klienta: coding utrzymuje 40 narzędzi z 8 grup w kontekście, gateway utrzymuje 5 meta-narzędzia zamiast 382. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna."
+              "text": "Wybierz profil klienta: coding utrzymuje 40 narzędzi z 8 grup w kontekście, gateway utrzymuje 5 narzędzi zamiast 382. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna."
             }
           },
           {

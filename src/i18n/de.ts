@@ -126,7 +126,7 @@ export const de: Copy = {
         title: 'Weniger Modellkosten pro erledigter Aufgabe',
         body: `Jeder Aufruf wird mit seiner Größe und den geschätzten Kosten verfolgt, ein Budget-Werkzeug prognostiziert die nächsten 14 Tage, und ${FACTS.profiles} Client-Profile zeigen nur die Gruppen, die eine Sitzung braucht. Die Assistenzwerkzeuge erledigen fünf Aufgaben ganz ohne Schlüssel und ohne Netzwerk.`,
         points: [
-          `Das Gateway-Profil hält ${MEASURED.manifest.gateway.tools} Meta-Werkzeuge im Kontext: ${fmt(MEASURED.manifest.gateway.tokens)} Tokens gegenüber ${fmt(MEASURED.manifest.full.tokens)} für full, ${gatewaySavedPct} % weniger Schema-Tokens pro Zug.`,
+          `Das Gateway-Profil hält ${MEASURED.manifest.gateway.tools} Werkzeuge im Kontext: ${fmt(MEASURED.manifest.gateway.tokens)} Tokens gegenüber ${fmt(MEASURED.manifest.full.tokens)} für full, ${gatewaySavedPct} % weniger Schema-Tokens pro Zug.`,
           'Profilgetrimmte Kataloge von gateway bis full: Eine Coding-Sitzung bezahlt keine Gruppen, die sie nicht aufrufen kann.',
           'Fünf lokale Assistenzwerkzeuge — Zusammenfassung, Diff-Review, Commit-Nachricht, Fehlererklärung, Changelog — versenden nichts und kosten nichts.',
           'Ein Prozess auf Ihrem Rechner ersetzt einen bezahlten Platz für Gedächtnis, Hosting, Vorschauen und eine Statusseite.',
@@ -158,11 +158,11 @@ export const de: Copy = {
     stats: [
       { value: `${FACTS.groups}`, label: 'Gruppen, die Sie ausblenden können', note: 'Ein Profil zeigt nur die Gruppen, die eine Sitzung braucht.' },
       { value: `${FACTS.profiles}`, label: 'Client-Profile', note: 'gateway, minimal, coding, orchestrator, research, ops und full.' },
-      { value: pct(gatewaySavedPct, 0), label: 'weniger Schema pro Zug', note: 'Das Gateway-Profil hält drei Meta-Werkzeuge im Kontext statt des Katalogs.' },
+      { value: pct(gatewaySavedPct, 0), label: 'weniger Schema pro Zug', note: 'Das Gateway-Profil hält seinen Gateway-Werkzeugsatz im Kontext statt des Katalogs.' },
     ],
     filter: {
       title: 'Den Katalog vor dem ersten Zug kürzen',
-      body: 'Werkzeugdefinitionen werden bei jeder Verbindung bezahlt, bevor das Modell die Aufgabe liest. Ein Profil wählt die Gruppen, die ein Client braucht: Cursor und Claude Code können das Coding-Profil nutzen, ein Research-Agent das Research-Profil, und das Gateway-Profil stellt drei Meta-Werkzeuge (tool_search, tool_dispatch, code_mode_exec) vor den Rest.',
+      body: 'Werkzeugdefinitionen werden bei jeder Verbindung bezahlt, bevor das Modell die Aufgabe liest. Ein Profil wählt die Gruppen, die ein Client braucht: Cursor und Claude Code können das Coding-Profil nutzen, ein Research-Agent das Research-Profil, und das Gateway-Profil stellt vier Meta-Werkzeuge (tool_search, tool_describe, tool_dispatch, code_mode_exec) plus submit_feedback vor den Rest.',
       code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
       after: 'Eine Coding-Sitzung bezahlt Coding-Gruppen, nicht den ganzen Katalog.',
     },
@@ -177,7 +177,7 @@ export const de: Copy = {
     },
   },
   profiles: {
-    gateway: { label: 'Gateway', blurb: 'Drei Meta-Werkzeuge im Kontext, der ganze Katalog hinter tool_search.' },
+    gateway: { label: 'Gateway', blurb: `${MEASURED.manifest.gateway.tools} Gateway-Werkzeuge im Kontext, der ganze Katalog hinter tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Gedächtnis, Skills, Umgebung und Quellen. Das kleinste Schema, das sich lohnt.' },
     coding: { label: 'Coding', blurb: 'Dateien, Git, Test, Sandbox, Gedächtnis, Skills und Artefakte: 40 Werkzeuge.' },
     orchestrator: { label: 'Orchestrator', blurb: 'Pfad-Leases, Verträge, Ziele und Übergaben für mehrere Agenten in einem Ordner.' },
@@ -558,7 +558,7 @@ export const de: Copy = {
       },
       {
         q: 'Wie halte ich den Kontext klein?',
-        a: `Wählen Sie ein Client-Profil: coding hält ${MEASURED.manifest.coding.tools} Werkzeuge aus ${MEASURED.manifest.coding.groups} Gruppen im Kontext, gateway hält ${MEASURED.manifest.gateway.tools} Meta-Werkzeuge statt ${MEASURED.manifest.full.tools}. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann.`,
+        a: `Wählen Sie ein Client-Profil: coding hält ${MEASURED.manifest.coding.tools} Werkzeuge aus ${MEASURED.manifest.coding.groups} Gruppen im Kontext, gateway hält ${MEASURED.manifest.gateway.tools} Werkzeuge statt ${MEASURED.manifest.full.tools}. Jedes Ergebnis ist zudem gedeckelt, sodass ein langes Log das Fenster nicht füllen kann.`,
       },
       {
         q: 'Wo liegen die Grenzen?',

@@ -130,7 +130,7 @@ export const fr: Copy = {
         title: 'Moins de dépense de modèle par tâche terminée',
         body: `Chaque appel est tracé avec sa taille et son coût estimé, un outil de budget prévoit les 14 prochains jours et ${FACTS.profiles} profils clients n’exposent que les groupes dont une session a besoin. Les outils assistés accomplissent cinq tâches sans clé et sans réseau.`,
         points: [
-          `Le profil passerelle garde ${MEASURED.manifest.gateway.tools} méta-outils en contexte\u00A0: ${fmt(MEASURED.manifest.gateway.tokens)} jetons contre ${fmt(MEASURED.manifest.full.tokens)} pour le profil complet, soit ${pct(gatewaySavedPct, 0)} de jetons de schéma en moins par tour.`,
+          `Le profil passerelle garde ${MEASURED.manifest.gateway.tools} outils en contexte\u00A0: ${fmt(MEASURED.manifest.gateway.tokens)} jetons contre ${fmt(MEASURED.manifest.full.tokens)} pour le profil complet, soit ${pct(gatewaySavedPct, 0)} de jetons de schéma en moins par tour.`,
           'Des catalogues ajustés par profil, de la passerelle au profil complet\u00A0: une session de programmation ne paie jamais pour des groupes qu’elle ne peut pas appeler.',
           'Cinq outils assistés locaux — résumé, revue de diff, message de commit, explication d’erreur et journal des modifications — n’envoient rien et ne coûtent rien.',
           'Un processus sur votre machine remplace un siège payant pour la mémoire, l’hébergement, les aperçus et une page d’état.',
@@ -162,11 +162,11 @@ export const fr: Copy = {
     stats: [
       { value: `${FACTS.groups}`, label: 'groupes que vous pouvez masquer', note: 'Un profil n’expose que les groupes dont une session a besoin.' },
       { value: `${FACTS.profiles}`, label: 'profils clients', note: 'passerelle, minimal, programmation, orchestrateur, recherche, ops et complet.' },
-      { value: pct(gatewaySavedPct, 0), label: 'de schéma en moins par tour', note: 'Le profil passerelle garde trois méta-outils en contexte au lieu du catalogue.' },
+      { value: pct(gatewaySavedPct, 0), label: 'de schéma en moins par tour', note: 'Le profil passerelle garde l’ensemble d’outils passerelle en contexte au lieu du catalogue.' },
     ],
     filter: {
       title: 'Réduire le catalogue avant le premier tour',
-      body: 'Les définitions d’outils sont payées à chaque connexion, avant que le modèle lise la tâche. Un profil choisit les groupes dont un client a besoin\u00A0: Cursor et Claude Code peuvent utiliser le profil programmation, un agent de recherche le profil recherche, et le profil passerelle place trois méta-outils (tool_search, tool_dispatch, code_mode_exec) devant le reste.',
+      body: 'Les définitions d’outils sont payées à chaque connexion, avant que le modèle lise la tâche. Un profil choisit les groupes dont un client a besoin\u00A0: Cursor et Claude Code peuvent utiliser le profil programmation, un agent de recherche le profil recherche, et le profil passerelle place quatre méta-outils (tool_search, tool_describe, tool_dispatch, code_mode_exec) plus submit_feedback devant le reste.',
       code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
       after: 'Une session de programmation paie pour les groupes de programmation, pas pour tout le catalogue.',
     },
@@ -181,7 +181,7 @@ export const fr: Copy = {
     },
   },
   profiles: {
-    gateway: { label: 'Passerelle', blurb: 'Trois méta-outils en contexte, tout le catalogue derrière tool_search.' },
+    gateway: { label: 'Passerelle', blurb: `${MEASURED.manifest.gateway.tools} outils passerelle en contexte, tout le catalogue derrière tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Mémoire, compétences, environnement et sources. Le plus petit schéma qui vaille la peine.' },
     coding: { label: 'Programmation', blurb: 'Fichiers, git, tests, bac à sable, mémoire, compétences et artefacts\u00A0: 40 outils.' },
     orchestrator: { label: 'Orchestrateur', blurb: 'Baux de chemin, contrats, objectifs et passations pour plusieurs agents sur un dossier.' },
@@ -562,7 +562,7 @@ export const fr: Copy = {
       },
       {
         q: 'Comment garder le contexte petit\u00A0?',
-        a: `Choisissez un profil client\u00A0: programmation garde ${fmt(MEASURED.manifest.coding.tools)} outils de ${fmt(MEASURED.manifest.coding.groups)} groupes en contexte, passerelle garde ${fmt(MEASURED.manifest.gateway.tools)} méta-outils au lieu de ${fmt(MEASURED.manifest.full.tools)}. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre.`,
+        a: `Choisissez un profil client\u00A0: programmation garde ${fmt(MEASURED.manifest.coding.tools)} outils de ${fmt(MEASURED.manifest.coding.groups)} groupes en contexte, passerelle garde ${fmt(MEASURED.manifest.gateway.tools)} outils au lieu de ${fmt(MEASURED.manifest.full.tools)}. Chaque résultat est aussi plafonné, pour qu’un long journal ne puisse pas remplir la fenêtre.`,
       },
       {
         q: 'Quelles sont les limites\u00A0?',

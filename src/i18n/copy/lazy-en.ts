@@ -342,6 +342,7 @@ export const lazyEn = {
         'The browser reads one page per call unless a browser session is opened: no clicks, cookies or logins.',
         'Pages was tested against a local stand-in for the Cloudflare API, not a live account; the first real deploy is yours.',
         'The MCP server package is not on npm yet: install from the repository or the tarball.',
+        'Official MCP conformance audit (R253; suite 0.2.0, requirements 2026-07-28 and 2025-11-25): 25 pass, 59 fail and 52 skip scenarios; required server scenarios fail on tests that need fixture tools this server does not define. See console/docs/mcp-conformance.md.',
       ],
     },
   },
@@ -545,7 +546,7 @@ export const lazyEn = {
     tableCaption: 'All seven client profiles sorted from the lowest to the highest tools/list token cost.',
     columns: { profile: 'Profile', tools: 'Tools', tokens: 'tools/list tokens', use: 'What it is for' },
     use: {
-      gateway: 'The small meta-tool set with tool_search, tool_dispatch and code_mode_exec in front of the whole catalogue.',
+      gateway: 'The small gateway set — tool_search, tool_describe, tool_dispatch, code_mode_exec and submit_feedback — in front of the whole catalogue.',
       minimal: 'Read-only memory, skills, environment and sources for light sessions that need to keep notes.',
       coding: 'Files, git, tests, sandbox, memory, skills and artifacts for everyday coding.',
       orchestrator: 'Path leases, contracts, goals, handovers and shared tasks for several agents on one folder.',
@@ -568,7 +569,7 @@ export const lazyEn = {
     head: {
       eyebrow: 'Cost in tokens',
       title: 'What it costs',
-      sub: 'Measured from repository files: schema cost for seven profiles, the measured cost of a task and a small estimate for your own call count. All numbers are tokens; no dollar prices.',
+      sub: 'Measured from repository files: schema cost for seven profiles, the measured cost of a task and a small estimate for your own call count. Measured costs are tokens. USD is an estimate only: at $2 per million tokens and one load per session, 1,000 sessions cost about $5.07 with gateway vs $381.22 with full (R258, no cache discount).',
     },
     chart: {
       heading: 'Tool schema cost per profile',
@@ -906,7 +907,7 @@ export const lazyEn = {
       decisionsLabel: 'Decisions',
       decisionsNote: 'Adopted requires a met hypothesis; reverted needs a rollback description; every decision appends an outcome line with source continuous_improvement.',
       hookTitle: 'R225 context optimizer: on main',
-      hookNote: 'Category context, secondary metrics tokens_pack, relevance_accuracy, task_success and cost, and context outcome lines are wired and tested. R225 is now on main: the context_optimizer tool (pack, feedback, history), automatic prompt history and measured schema costs are documented in the context optimizer guide and the runbook section Context optimizer (R225).',
+      hookNote: 'Category context, secondary metrics tokens_pack, relevance_accuracy, task_success and cost, and context outcome lines are wired and tested. R225 is now on main: the context_optimizer tool (pack, feedback, history), automatic prompt history and measured schema costs are documented in the context optimizer guide and the runbook section Context optimizer (R225). R243 connects that hook end to end and was measured in the real-flow test/demo: sourceTokens 731 → packageTokens 350 (381 fewer tokens, −52.12%), with the cycle recording before 731 and measuring after 350 (meetsHypothesis=true). That is separate from the R226 sample chart (1,000 → 760) and the R225 frozen-set measurement (2,084 → 415).',
     },
     alerts: {
       badge: 'R223 · Operator alerts',
@@ -1003,7 +1004,7 @@ export const lazyEn = {
         rag: 'RAG hits',
       },
       historyTitle: 'Prompt history without full prompt text',
-      historyNote: 'Each prompt-bearing tool call keeps only whitelisted fields: a 200-character redacted snippet, SHA-256 hash, profile, tool, up to 8 tools used, token counts, duration, outcome and time. Full prompt text is never stored. AGENT_ENV_PROMPT_HISTORY=0 disables writing and reading; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES caps the file at 4 MiB by default.',
+      historyNote: 'Each prompt-bearing tool call keeps only whitelisted fields: a 200-character redacted snippet and the SHA-256 hash of that stored snippet (R248), profile, tool, up to 8 tools used, token counts, duration, outcome and time. Full prompt text is never stored. AGENT_ENV_PROMPT_HISTORY=0 disables writing and reading; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES caps the file at 4 MiB by default.',
       historyFileLabel: 'History file',
       historyFieldsLabel: 'Stored fields',
       historyFullLabel: 'Full prompt text',
@@ -1025,7 +1026,7 @@ export const lazyEn = {
     sub: 'Three read-only MCP Apps tools and eight views: server status with pending OOB approvals, diff, budgets, per-token cost, approvals, an approvals and tasks board, a memory and knowledge explorer, and a test and sandbox inspector.',
     heading: 'Read-only tools, eight views',
     intro: 'An MCP Apps host declares `text/html;profile=mcp-app` under `io.modelcontextprotocol/ui`; the `mcp_apps_*` tools and existing read-only tools then list `ui://mcp-aio/...` resources rendered in a sandboxed frame. Per-token cost and OOB approval views are admin-only (day/week/month, token/USD limits, warningPct, forecast; decisions without arguments or secrets). The board, explorer and inspector attach to existing read-only tools and show safe fields only: no arguments, secrets, raw values, outputs or failure messages. Without the extension the host gets the same tools and data as text; `AGENT_ENV_MCP_APPS=off` strips every view.',
-    listNote: 'All eight load no external assets: inline CSS and JS only, with a CSP meta tag and reduced-motion rules.',
+    listNote: 'All eight load no external assets: inline CSS and JS only, with a CSP meta tag that sets default-src to none and explicit none for images, connections, frames, objects, base URI, forms, fonts and media, plus reduced-motion rules. Messages are accepted only from window.parent, the host origin is pinned on the first parent message, and standalone previews ignore messages; replies go only to window.parent and target the pinned origin after the first handshake (R252).',
     sampleData: 'Sample data',
     swipe: 'swipe sideways for the full view',
     items: {
@@ -1178,7 +1179,7 @@ export const lazyEn = {
       tokensLabel: 'tokens',
       gatewayProfileLabel: 'gateway profile',
       manifestLabel: 'tools/list manifest',
-      body: `The recommended profile for every host exposes ${MEASURED.manifest.gateway.tools} tools — \`code_mode_exec\`, \`tool_dispatch\` and \`tool_search\` — and costs ${fmt(MEASURED.manifest.gateway.tokens)} tokens in tools/list. The full profile costs ${fmt(MEASURED.manifest.full.tokens)} tokens in the same measurement.`,
+      body: `The recommended profile for every host exposes ${MEASURED.manifest.gateway.tools} tools — \`code_mode_exec\`, \`submit_feedback\`, \`tool_describe\`, \`tool_dispatch\` and \`tool_search\` — and costs ${fmt(MEASURED.manifest.gateway.tokens)} tokens in tools/list. The full profile costs ${fmt(MEASURED.manifest.full.tokens)} tokens in the same measurement.`,
       source: { label: 'console/docs/proof-agent-ux/gateway.md', href: `${REPO}/blob/main/console/docs/proof-agent-ux/gateway.md` },
     },
     docker: {
@@ -1251,7 +1252,7 @@ export const lazyEn = {
     "processes": "Background processes that outlive the call: start, list, read logs from an offset, stop.",
     "orchestrator": "Multi-agent workstreams: sync, path leases, contracts, handoffs and checkpoints.",
     "dojo_scheduler": "Scheduled practice runs for the agent: create, toggle, run now, delete.",
-    "gateway": "tool_dispatch and code_mode_exec; the gateway profile adds tool_search as its third meta-tool.",
+    "gateway": "tool_describe, tool_dispatch and code_mode_exec; the gateway profile adds tool_search and submit_feedback.",
     "goals": "Goals with create, update, verify and close, so work has a definition of done.",
     "optimization_journal": "The optimisation journal and its analysis tools: insights, pruning, consolidation and the record of every change.",
     "mcp_apps": "Three read-only MCP Apps tools plus existing read-only tools, with eight self-contained HTML views: status, diff, budget, token budget, approvals, approvals and tasks, memory explorer, test and sandbox inspector.",

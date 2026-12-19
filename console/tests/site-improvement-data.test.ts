@@ -225,6 +225,33 @@ async function main(): Promise<void> {
   assert.ok(copies.en.cycle.demoBadge.startsWith('Demo'), 'EN demo badge is English')
   assert.ok(copies.en.cycle.hookTitle.includes('R225'), 'EN hook title names R225')
 
+  // R262: refreshed site copy keeps the measured numbers, estimates and limits from the proofs.
+  const [proof243, proof252, proof253, proof258] = await Promise.all([
+    read('console/docs/proof/r243-context-ci-hook.md'),
+    read('console/docs/proof/r252-t51-mcp-apps-relay.md'),
+    read('console/docs/proof/r253-t52-mcp-conformance.md'),
+    read('console/docs/proof/r258-t55-prompt-cache.md'),
+  ])
+  assert.ok(proof243.includes('sourceTokens=731') && proof243.includes('packageTokens=350') && proof243.includes('-52.1204%') && proof243.includes('meetsHypothesis=true'), 'R243 proof records the measured flow')
+  assert.ok(proof252.includes('event.source === window.parent') && proof252.includes("default-src 'none'"), 'R252 proof records origin pinning and CSP')
+  assert.ok(proof253.includes('25 pass, 59 fail, 52 skip'), 'R253 proof records the scenario totals')
+  assert.ok(proof258.includes('$5.07') && proof258.includes('$381.22') && proof258.includes('$2.00'), 'R258 proof records the USD estimate and formula')
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const lazy = await read(`src/i18n/copy/lazy-${code}.ts`)
+    assert.equal(/no dollar prices|keine Dollarpreise|sin precios en dólares|aucun prix en dollars|bez cen w dolarach|без цін у доларах/.test(lazy), false, `${code}: no stale "no dollar prices" claim`)
+    assert.ok(lazy.includes('R243') && lazy.includes('731') && lazy.includes('350') && /52[.,]12/.test(lazy), `${code}: R243 measured 731 -> 350 (-52.12%)`)
+    assert.ok(lazy.includes('R248') && /of that stored snippet|dieses gespeicherten Ausschnitts|ese extracto guardado|cet extrait stocké|tego zapisanego fragmentu|цього збереженого фрагмента/.test(lazy), `${code}: R248 hash covers the stored snippet`)
+    assert.ok(lazy.includes('R252') && lazy.includes('window.parent') && /host origin is pinned|pins the host origin|przypinany|festgelegt|se fija|épinglée|фіксується/.test(lazy), `${code}: R252 origin pinning and CSP note`)
+    assert.ok(lazy.includes('R253') && lazy.includes('25') && lazy.includes('59') && lazy.includes('52') && lazy.includes('console/docs/mcp-conformance.md'), `${code}: R253 conformance totals and link`)
+    assert.ok(lazy.includes('R258') && /5[.,]07/.test(lazy) && /381[.,]22/.test(lazy), `${code}: R258 USD estimate marked`)
+    if (code !== 'pl') assert.equal(POLISH_ONLY.test(lazy), false, `${code}: no Polish-only diacritics in refreshed copy`)
+  }
+  for (const catalog of [await read('src/i18n/en.ts'), await read('src/i18n/pl.ts')]) {
+    assert.equal(/keeps \$\{MEASURED\.manifest\.gateway\.tools\} meta-tools|utrzymuje w kontekście \$\{fmt\(MEASURED\.manifest\.gateway\.tools\)\} meta-narzędzia/.test(catalog), false, 'gateway count is labelled as tools, not meta-tools')
+  }
+  assert.ok((await read('src/i18n/en.ts')).includes('four meta-tools (tool_search, tool_describe, tool_dispatch, code_mode_exec) plus submit_feedback'), 'EN gateway copy lists four meta-tools plus submit_feedback')
+  assert.ok((await read('src/i18n/pl.ts')).includes('cztery meta-narzędzia (tool_search, tool_describe, tool_dispatch, code_mode_exec) oraz submit_feedback'), 'PL gateway copy lists four meta-tools plus submit_feedback')
+
   console.log(
     'site improvement data tests passed: R226 3 tools in optimization_journal, demo example inputs labelled, frozen set hash matches; R223 4 event types, resource, admin endpoint, forecast fields and OTel names match; forecast samples match src/mcp-apps-data.ts; 6 language copies complete',
   )

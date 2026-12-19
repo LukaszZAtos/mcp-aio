@@ -324,6 +324,7 @@ export const lazyPl: LazyCopy = {
         'Przeglądarka czyta jedną stronę na wywołanie, chyba że otwarto sesję przeglądarki: bez klikania, ciasteczek i logowania.',
         'Pages było testowane wobec lokalnego zastępnika API Cloudflare, a nie prawdziwego konta; pierwsze prawdziwe wdrożenie należy do Ciebie.',
         'Pakiet serwera MCP nie jest jeszcze na npm: zainstaluj go z repozytorium albo z archiwum tar.',
+        'Oficjalny audyt zgodności MCP (R253; zestaw 0.2.0, wymagania 2026-07-28 i 2025-11-25): 25 zaliczonych, 59 nieudanych i 52 pominiętych scenariuszy; wymagane scenariusze serwera padają na testach potrzebujących narzędzi-fixture, których ten serwer nie definiuje. Zobacz console/docs/mcp-conformance.md.',
       ],
     },
   },
@@ -527,7 +528,7 @@ export const lazyPl: LazyCopy = {
     tableCaption: 'Wszystkie siedem profili klienta od najniższego do najwyższego kosztu tokenów tools/list.',
     columns: { profile: 'Profil', tools: 'Narzędzia', tokens: 'tokeny tools/list', use: 'Do czego służy' },
     use: {
-      gateway: 'Mały zestaw meta-narzędzi z tool_search, tool_dispatch i code_mode_exec przed całym katalogiem.',
+      gateway: 'Mały zestaw gateway — tool_search, tool_describe, tool_dispatch, code_mode_exec i submit_feedback — przed całym katalogiem.',
       minimal: 'Pamięć, umiejętności, środowisko i źródła tylko do odczytu dla lekkich sesji, które robią notatki.',
       coding: 'Pliki, git, testy, piaskownica, pamięć, umiejętności i artefakty do codziennego kodowania.',
       orchestrator: 'Dzierżawy ścieżek, kontrakty, cele, przekazania i wspólne zadania dla kilku agentów w jednym folderze.',
@@ -550,7 +551,7 @@ export const lazyPl: LazyCopy = {
     head: {
       eyebrow: 'Koszt w tokenach',
       title: 'Ile to kosztuje',
-      sub: 'Zmierzone z plików repozytorium: koszt schematu dla siedmiu profili, zmierzony koszt zadania i mały szacunek dla Twojej liczby wywołań. Wszystkie liczby to tokeny; bez cen w dolarach.',
+      sub: 'Zmierzone z plików repozytorium: koszt schematu dla siedmiu profili, zmierzony koszt zadania i mały szacunek dla Twojej liczby wywołań. Zmierzone koszty to tokeny. USD to wyłącznie szacunek: przy 2 USD za milion tokenów i jednym ładowaniu na sesję 1 000 sesji kosztuje około 5,07 USD z gateway wobec 381,22 USD z full (R258, bez rabatu cache).',
     },
     chart: {
       heading: 'Koszt schematu narzędzi według profilu',
@@ -888,7 +889,7 @@ export const lazyPl: LazyCopy = {
       decisionsLabel: 'Decyzje',
       decisionsNote: 'Adopted wymaga spełnionej hipotezy; reverted wymaga opisu cofnięcia; każda decyzja dopisuje wiersz wyniku ze źródłem continuous_improvement.',
       hookTitle: 'Optymalizator kontekstu R225: na main',
-      hookNote: 'Kategoria context, metryki dodatkowe tokens_pack, relevance_accuracy, task_success i cost oraz wiersze wyników kontekstu są podłączone i przetestowane. R225 jest już na main: narzędzie context_optimizer (pack, feedback, history), automatyczna historia promptów i zmierzone koszty schematu są opisane w przewodniku optymalizatora kontekstu i w sekcji runbooka Context optimizer (R225).',
+      hookNote: 'Kategoria context, metryki dodatkowe tokens_pack, relevance_accuracy, task_success i cost oraz wiersze wyników kontekstu są podłączone i przetestowane. R225 jest już na main: narzędzie context_optimizer (pack, feedback, history), automatyczna historia promptów i zmierzone koszty schematu są opisane w przewodniku optymalizatora kontekstu i w sekcji runbooka Context optimizer (R225). R243 łączy ten hook od końca do końca i został zmierzony w rzeczywistym przepływie test/demo: sourceTokens 731 → packageTokens 350 (381 tokenów mniej, −52,12%), a cykl zapisuje wartość przed 731 i mierzy po 350 (meetsHypothesis=true). To wynik odrębny od przykładowego wykresu R226 (1 000 → 760) i od pomiaru zamrożonego zestawu R225 (2 084 → 415).',
     },
     alerts: {
       badge: 'R223 · Alerty operatora',
@@ -985,7 +986,7 @@ export const lazyPl: LazyCopy = {
         rag: 'Trafienia RAG',
       },
       historyTitle: 'Historia promptów bez pełnej treści',
-      historyNote: 'Każde wywołanie narzędzia z promptem zapisuje tylko pola z listy dozwolonych: fragment po redakcji do 200 znaków, skrót SHA-256, profil, narzędzie, do 8 użytych narzędzi, liczniki tokenów, czas trwania, wynik i czas. Pełna treść promptu nigdy nie jest zapisywana. AGENT_ENV_PROMPT_HISTORY=0 wyłącza zapis i odczyt; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES ogranicza plik domyślnie do 4 MiB.',
+      historyNote: 'Każde wywołanie narzędzia z promptem zapisuje tylko pola z listy dozwolonych: fragment po redakcji do 200 znaków i skrót SHA-256 tego zapisanego fragmentu (R248), profil, narzędzie, do 8 użytych narzędzi, liczniki tokenów, czas trwania, wynik i czas. Pełna treść promptu nigdy nie jest zapisywana. AGENT_ENV_PROMPT_HISTORY=0 wyłącza zapis i odczyt; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES ogranicza plik domyślnie do 4 MiB.',
       historyFileLabel: 'Plik historii',
       historyFieldsLabel: 'Zapisywane pola',
       historyFullLabel: 'Pełna treść promptu',
@@ -1007,7 +1008,7 @@ export const lazyPl: LazyCopy = {
     sub: 'Trzy narzędzia MCP Apps tylko do odczytu i osiem widoków: status serwera z oczekującymi zgodami OOB, różnica, budżety, koszt per token, zgody, tablica zgod i zadań, eksplorator pamięci i wiedzy oraz inspektor testów i piaskownicy.',
     heading: 'Narzędzia tylko do odczytu, osiem widoków',
     intro: 'Host MCP Apps musi zadeklarować rozszerzenie `text/html;profile=mcp-app` pod `io.modelcontextprotocol/ui` w swoich możliwościach; wtedy narzędzia `mcp_apps_*` i istniejące narzędzia tylko do odczytu wymieniają zasoby `ui://mcp-aio/...`, które klient renderuje w piaskownicowej ramce. Widoki kosztu per token i zgod OOB pokazują dane tylko administratorowi (okresy day/week/month, limity tokenów i USD, warningPct oraz prognoza; decyzje OOB bez argumentów i sekretów). Tablica, eksplorator i inspektor są podpięte pod istniejące narzędzia tylko do odczytu i pokazują wyłącznie bezpieczne pola: bez argumentów, sekretów, surowych wartości, wyjścia i komunikatów błędów. Host, który nie deklaruje rozszerzenia, dostaje te same narzędzia i dane strukturalne jako zwykły tekst, czyli wersję zapasową. Ustaw `AGENT_ENV_MCP_APPS=off` na serwerze, by usunąć każdy widok na wszystkich hostach; narzędzia zostają zarejestrowane i dalej działają.',
-    listNote: 'Wszystkie osiem nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP i regułami ograniczonego ruchu.',
+    listNote: 'Wszystkie osiem nie ładuje zewnętrznych zasobów: tylko wbudowany CSS i JS, ze znacznikiem meta CSP ustawiającym default-src na none i jawnym none dla obrazów, połączeń, ramek, obiektów, bazowego URI, formularzy, fontów i mediów oraz regułami ograniczonego ruchu. Komunikaty są przyjmowane tylko z window.parent, origin hosta jest przypinany przy pierwszej wiadomości rodzica, a samodzielne podglądy ignorują komunikaty; odpowiedzi idą tylko do window.parent i po pierwszym handshake celują w przypięty origin (R252).',
     sampleData: 'Dane przykładowe',
     swipe: 'przesuń w bok, by zobaczyć pełny widok',
     items: {
@@ -1160,7 +1161,7 @@ export const lazyPl: LazyCopy = {
       tokensLabel: 'tokeny',
       gatewayProfileLabel: 'profil gateway',
       manifestLabel: 'manifest tools/list',
-      body: `Rekomendowany profil dla każdego hosta udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} — \`code_mode_exec\`, \`tool_describe\`, \`tool_dispatch\` i \`tool_search\` — i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów w tools/list. Pełny profil kosztuje ${fmt(MEASURED.manifest.full.tokens)} tokenów w tym samym pomiarze.`,
+      body: `Rekomendowany profil dla każdego hosta udostępnia ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'narzędzie', few: 'narzędzia', many: 'narzędzi' })} — \`code_mode_exec\`, \`submit_feedback\`, \`tool_describe\`, \`tool_dispatch\` i \`tool_search\` — i kosztuje ${fmt(MEASURED.manifest.gateway.tokens)} tokenów w tools/list. Pełny profil kosztuje ${fmt(MEASURED.manifest.full.tokens)} tokenów w tym samym pomiarze.`,
       source: { label: 'console/docs/proof-agent-ux/gateway.md', href: `${REPO}/blob/main/console/docs/proof-agent-ux/gateway.md` },
     },
     docker: {
@@ -1233,7 +1234,7 @@ export const lazyPl: LazyCopy = {
     "processes": "Procesy w tle, które żyją dłużej niż wywołanie: start, lista, odczyt logów od przesunięcia, stop.",
     "orchestrator": "Strumienie pracy wielu agentów: synchronizacja, dzierżawy ścieżek, kontrakty, przekazania i punkty kontrolne.",
     "dojo_scheduler": "Zaplanowane biegi praktyki dla agenta: utwórz, przełącz, uruchom teraz, usuń.",
-    "gateway": "tool_describe, tool_dispatch i code_mode_exec; profil gateway dodaje tool_search jako czwarte meta-narzędzie.",
+    "gateway": "tool_describe, tool_dispatch i code_mode_exec; profil gateway dodaje tool_search i submit_feedback.",
     "goals": "Cele z tworzeniem, aktualizacją, weryfikacją i zamykaniem, żeby praca miała definicję ukończenia.",
     "optimization_journal": "Dziennik optymalizacji i jego narzędzia analizy: spostrzeżenia, przycinanie, konsolidacja i zapis każdej zmiany.",
     "mcp_apps": "Trzy narzędzia MCP Apps tylko do odczytu oraz istniejące narzędzia tylko do odczytu z ośmioma samodzielnymi widokami HTML: status, różnice, budżet, budżet per token, zgody, zgody i zadania, eksplorator pamięci, inspektor testów i piaskownicy.",

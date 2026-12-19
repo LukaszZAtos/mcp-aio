@@ -89,9 +89,9 @@ export type StructuredDataEntry = { id: StructuredDataId; data: StructuredDataDo
 
 /*
   The product is the hosted MCP server; it is not a desktop application tied to
-  one operating system. `#pricing` measures token costs only and says plainly
-  that it has no dollar prices, so the page has no free monetary plan to
-  advertise and no currency to quote in an Offer. `offers` is therefore
+  one operating system. `#pricing` measures token costs and labels the USD
+  figure as an estimate; it advertises no free monetary plan and no fixed
+  price, so there is no currency to quote in an Offer. `offers` is therefore
   deliberately left out.
 */
 export const OPERATING_SYSTEM = 'Cloud'

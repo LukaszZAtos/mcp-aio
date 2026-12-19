@@ -318,6 +318,7 @@ export const lazyFr: LazyCopy = {
         'Le navigateur lit une page par appel sauf si une session de navigateur est ouverte\u00A0: pas de clics, de cookies ni de connexions.',
         'Pages a été testé contre un substitut local de l’API Cloudflare, pas un compte réel\u00A0; le premier vrai déploiement est le vôtre.',
         'Le paquet du serveur MCP n’est pas encore sur npm\u00A0: installez depuis le dépôt ou l’archive.',
+        'Audit officiel de conformité MCP (R253, suite 0.2.0, exigences 2026-07-28 et 2025-11-25)\u00A0: 25 scénarios réussis, 59 échoués et 52 ignorés\u00A0; les scénarios serveur requis échouent sur des tests qui demandent des outils fixture que ce serveur ne définit pas. Voir console/docs/mcp-conformance.md.',
       ],
     },
   },
@@ -521,7 +522,7 @@ export const lazyFr: LazyCopy = {
     tableCaption: 'Les sept profils clients triés du coût tools/list le plus bas au plus élevé.',
     columns: { profile: 'Profil', tools: 'Outils', tokens: 'jetons tools/list', use: 'À quoi ça sert' },
     use: {
-      gateway: 'Le petit ensemble de méta-outils avec tool_search, tool_dispatch et code_mode_exec devant tout le catalogue.',
+      gateway: 'Le petit ensemble passerelle — tool_search, tool_describe, tool_dispatch, code_mode_exec et submit_feedback — devant tout le catalogue.',
       minimal: 'Mémoire, compétences, environnement et sources en lecture seule pour les sessions légères qui ont besoin de garder des notes.',
       coding: 'Fichiers, git, tests, bac à sable, mémoire, compétences et artefacts pour le code quotidien.',
       orchestrator: 'Baux de chemin, contrats, objectifs, passations et tâches partagées pour plusieurs agents sur un dossier.',
@@ -544,7 +545,7 @@ export const lazyFr: LazyCopy = {
     head: {
       eyebrow: 'Coût en jetons',
       title: 'Ce que ça coûte',
-      sub: 'Mesuré dans les fichiers du dépôt : coût du schéma pour sept profils, coût mesuré d’une tâche et petite estimation pour votre nombre d’appels. Tous les chiffres sont en jetons ; aucun prix en dollars.',
+      sub: 'Mesuré dans les fichiers du dépôt : coût du schéma pour sept profils, coût mesuré d’une tâche et petite estimation pour votre nombre d’appels. Les coûts mesurés sont en jetons. L’USD n’est qu’une estimation\u00A0: à 2 USD par million de jetons et un chargement par session, 1\u202F000 sessions coûtent environ 5,07 USD avec passerelle contre 381,22 USD avec full (R258, sans remise de cache).',
     },
     chart: {
       heading: 'Coût du schéma par profil',
@@ -882,7 +883,7 @@ export const lazyFr: LazyCopy = {
       decisionsLabel: 'Décisions',
       decisionsNote: 'Adopted exige une hypothèse satisfaite ; reverted demande une description de retour arrière ; chaque décision ajoute une ligne de résultat de source continuous_improvement.',
       hookTitle: 'Optimiseur de contexte R225 : sur main',
-      hookNote: 'La catégorie context, les métriques secondaires tokens_pack, relevance_accuracy, task_success et cost, ainsi que les lignes de résultat de contexte sont câblées et testées. R225 est désormais sur main : l’outil context_optimizer (pack, feedback, history), l’historique automatique des prompts et les coûts de schéma mesurés sont documentés dans le guide de l’optimiseur de contexte et dans la section Context optimizer (R225) du runbook.',
+      hookNote: 'La catégorie context, les métriques secondaires tokens_pack, relevance_accuracy, task_success et cost, ainsi que les lignes de résultat de contexte sont câblées et testées. R225 est désormais sur main : l’outil context_optimizer (pack, feedback, history), l’historique automatique des prompts et les coûts de schéma mesurés sont documentés dans le guide de l’optimiseur de contexte et dans la section Context optimizer (R225) du runbook. R243 relie ce crochet de bout en bout et a été mesuré dans le test/démo de flux réel\u00A0: sourceTokens 731 → packageTokens 350 (381 jetons en moins, −52,12 %), le cycle enregistrant avant 731 puis mesurant après 350 (meetsHypothesis=true). C’est distinct du graphique d’exemple R226 (1\u202F000 → 760) et de la mesure du jeu figé R225 (2\u202F084 → 415).',
     },
     alerts: {
       badge: 'R223 · Alertes opérateur',
@@ -979,7 +980,7 @@ export const lazyFr: LazyCopy = {
         rag: 'Résultats RAG',
       },
       historyTitle: 'Historique des prompts sans le texte complet',
-      historyNote: 'Chaque appel d’outil porteur de prompt ne garde que des champs autorisés : un extrait masqué de 200 caractères au plus, hash SHA-256, profil, outil, jusqu’à 8 outils utilisés, compteurs de jetons, durée, résultat et heure. Le texte complet du prompt n’est jamais stocké. AGENT_ENV_PROMPT_HISTORY=0 désactive l’écriture et la lecture ; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES plafonne le fichier à 4 MiB par défaut.',
+      historyNote: 'Chaque appel d’outil porteur de prompt ne garde que des champs autorisés : un extrait masqué de 200 caractères au plus et le hash SHA-256 de cet extrait stocké (R248), profil, outil, jusqu’à 8 outils utilisés, compteurs de jetons, durée, résultat et heure. Le texte complet du prompt n’est jamais stocké. AGENT_ENV_PROMPT_HISTORY=0 désactive l’écriture et la lecture ; AGENT_ENV_PROMPT_HISTORY_MAX_BYTES plafonne le fichier à 4 MiB par défaut.',
       historyFileLabel: 'Fichier d’historique',
       historyFieldsLabel: 'Champs stockés',
       historyFullLabel: 'Texte complet du prompt',
@@ -1001,7 +1002,7 @@ export const lazyFr: LazyCopy = {
     sub: 'Trois outils MCP Apps en lecture seule et huit vues : état du serveur avec approbations OOB en attente, diff, budgets, coût par jeton, approbations, tableau des approbations et des tâches, explorateur de mémoire et de connaissances, et inspecteur de tests et de bac à sable.',
     heading: 'Outils en lecture seule, huit vues',
     intro: 'Un hôte MCP Apps doit déclarer l’extension `text/html;profile=mcp-app` sous `io.modelcontextprotocol/ui` dans ses capacités\u00A0; les outils `mcp_apps_*` et les outils existants en lecture seule listent alors des ressources `ui://mcp-aio/...` que le client rend dans un cadre isolé. Les vues coût par jeton et approbations OOB ne montrent leurs données qu’aux administrateurs (périodes day/week/month, limites en jetons et en USD, warningPct, prévision linéaire\u00A0; décisions OOB sans arguments ni secrets). Le tableau, l’explorateur et l’inspecteur sont attachés à des outils existants en lecture seule et ne montrent que des champs sûrs : sans arguments, secrets, valeurs brutes, sorties ni messages d’échec. Un hôte qui ne déclare pas l’extension reçoit les mêmes outils et les mêmes données structurées en texte simple, ce qui est le repli. Mettez `AGENT_ENV_MCP_APPS=off` sur le serveur pour retirer chaque vue à tous les hôtes\u00A0; les outils restent enregistrés et continuent de fonctionner.',
-    listNote: 'Les huit ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP et des règles de mouvement réduit.',
+    listNote: 'Les huit ne chargent aucune ressource externe\u00A0: CSS et JS en ligne seulement, avec une balise meta CSP qui fixe default-src à none et none explicite pour images, connexions, cadres, objets, URI de base, formulaires, polices et médias, plus des règles de mouvement réduit. Les messages ne sont acceptés que depuis window.parent, l’origine de l’hôte est épinglée au premier message du parent, et les aperçus autonomes ignorent les messages\u00A0; les réponses vont uniquement à window.parent et ciblent l’origine épinglée après le premier handshake (R252).',
     sampleData: 'Données d’exemple',
     swipe: 'glissez latéralement pour la vue complète',
     items: {
@@ -1154,7 +1155,7 @@ export const lazyFr: LazyCopy = {
       tokensLabel: 'jetons',
       gatewayProfileLabel: 'profil passerelle',
       manifestLabel: 'manifeste tools/list',
-      body: `Le profil recommandé pour chaque hôte expose ${fmt(MEASURED.manifest.gateway.tools)} outils — \`code_mode_exec\`, \`tool_dispatch\` et \`tool_search\` — et coûte ${fmt(MEASURED.manifest.gateway.tokens)} jetons dans tools/list. Le profil complet coûte ${fmt(MEASURED.manifest.full.tokens)} jetons dans la même mesure.`,
+      body: `Le profil recommandé pour chaque hôte expose ${fmt(MEASURED.manifest.gateway.tools)} outils — \`code_mode_exec\`, \`submit_feedback\`, \`tool_describe\`, \`tool_dispatch\` et \`tool_search\` — et coûte ${fmt(MEASURED.manifest.gateway.tokens)} jetons dans tools/list. Le profil complet coûte ${fmt(MEASURED.manifest.full.tokens)} jetons dans la même mesure.`,
       source: { label: 'console/docs/proof-agent-ux/gateway.md', href: `${REPO}/blob/main/console/docs/proof-agent-ux/gateway.md` },
     },
     docker: {
@@ -1227,7 +1228,7 @@ export const lazyFr: LazyCopy = {
     "processes": "Processus d’arrière-plan qui survivent à l’appel\\u00A0: démarrer, lister, lire les journaux depuis un offset, arrêter.",
     "orchestrator": "Flux de travail multi-agents\\u00A0: synchronisation, baux de chemin, contrats, passations et points de contrôle.",
     "dojo_scheduler": "Sessions d’entraînement planifiées pour l’agent\\u00A0: créer, activer, lancer maintenant, supprimer.",
-    "gateway": "tool_dispatch et code_mode_exec\\u00A0; le profil passerelle ajoute tool_search comme troisième méta-outil.",
+    "gateway": "tool_dispatch et code_mode_exec\\u00A0; le profil passerelle ajoute tool_search et submit_feedback.",
     "goals": "Objectifs avec créer, mettre à jour, vérifier et clore, pour que le travail ait une définition de terminé.",
     "optimization_journal": "Le journal d’optimisation et ses outils d’analyse\\u00A0: idées, élagage, consolidation et trace de chaque changement.",
     "mcp_apps": "Trois outils MCP Apps en lecture seule et des outils existants en lecture seule avec huit vues HTML autonomes\\u00A0: état, diff, budget, budget par jeton, approbations, approbations et tâches, explorateur de mémoire, inspecteur de tests et de bac à sable.",

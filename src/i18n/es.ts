@@ -132,7 +132,7 @@ export const es: Copy = {
         title: 'Menos gasto en modelos por tarea terminada',
         body: `Cada llamada se traza con su tamaño y su coste estimado, una herramienta de presupuesto prevé los próximos 14 días y ${FACTS.profiles} perfiles de cliente exponen solo los grupos que una sesión necesita. Las herramientas de asistencia realizan cinco tareas sin clave y sin red.`,
         points: [
-          `El perfil de gateway mantiene ${fmt(MEASURED.manifest.gateway.tools)} metaherramientas en contexto: ${fmt(MEASURED.manifest.gateway.tokens)} tokens frente a ${fmt(MEASURED.manifest.full.tokens)} del perfil completo, ${pct(gatewaySavedPct)} menos tokens de esquema por turno.`,
+          `El perfil de gateway mantiene ${fmt(MEASURED.manifest.gateway.tools)} herramientas en contexto: ${fmt(MEASURED.manifest.gateway.tokens)} tokens frente a ${fmt(MEASURED.manifest.full.tokens)} del perfil completo, ${pct(gatewaySavedPct)} menos tokens de esquema por turno.`,
           'Catálogos recortados por perfil, de gateway a completo: una sesión de programación nunca paga por grupos que no puede llamar.',
           'Cinco herramientas locales de asistencia —resumen, revisión de diferencias, mensaje de commit, explicación de errores y registro de cambios— no envían nada y no cuestan nada.',
           'Un proceso en su máquina sustituye un puesto de pago para memoria, alojamiento, vistas previas y una página de estado.',
@@ -164,11 +164,11 @@ export const es: Copy = {
     stats: [
       { value: `${FACTS.groups}`, label: 'grupos que puede ocultar', note: 'Un perfil expone solo los grupos que una sesión necesita.' },
       { value: `${FACTS.profiles}`, label: 'perfiles de cliente', note: 'gateway, mínimo, programación, orquestador, investigación, operaciones y completo.' },
-      { value: pct(gatewaySavedPct), label: 'menos esquema por turno', note: 'El perfil de gateway mantiene tres metaherramientas en contexto en lugar del catálogo.' },
+      { value: pct(gatewaySavedPct), label: 'menos esquema por turno', note: 'El perfil de gateway mantiene el conjunto de herramientas gateway en contexto en lugar del catálogo.' },
     ],
     filter: {
       title: 'Recorte el catálogo antes del primer turno',
-      body: 'Las definiciones de herramientas se pagan en cada conexión, antes de que el modelo lea la tarea. Un perfil elige los grupos que un cliente necesita: Cursor y Claude Code pueden usar el perfil de programación, un agente de investigación el perfil de investigación, y el perfil de gateway sitúa tres metaherramientas (tool_search, tool_dispatch, code_mode_exec) delante del resto.',
+      body: 'Las definiciones de herramientas se pagan en cada conexión, antes de que el modelo lea la tarea. Un perfil elige los grupos que un cliente necesita: Cursor y Claude Code pueden usar el perfil de programación, un agente de investigación el perfil de investigación, y el perfil de gateway sitúa cuatro metaherramientas (tool_search, tool_describe, tool_dispatch, code_mode_exec) más submit_feedback delante del resto.',
       code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
       after: 'Una sesión de programación paga por grupos de programación, no por todo el catálogo.',
     },
@@ -183,7 +183,7 @@ export const es: Copy = {
     },
   },
   profiles: {
-    gateway: { label: 'Gateway', blurb: 'Tres metaherramientas en contexto, todo el catálogo detrás de tool_search.' },
+    gateway: { label: 'Gateway', blurb: `${fmt(MEASURED.manifest.gateway.tools)} herramientas de gateway en contexto, todo el catálogo detrás de tool_search.` },
     minimal: { label: 'Mínimo', blurb: 'Memoria, habilidades, entorno y fuentes. El esquema más pequeño que merece la pena.' },
     coding: { label: 'Programación', blurb: 'Archivos, git, pruebas, sandbox, memoria, habilidades y artefactos: 40 herramientas.' },
     orchestrator: { label: 'Orquestador', blurb: 'Concesiones de rutas, contratos, objetivos y traspasos para varios agentes en una carpeta.' },
@@ -564,7 +564,7 @@ export const es: Copy = {
       },
       {
         q: '¿Cómo mantengo pequeño el contexto?',
-        a: `Elija un perfil de cliente: programación mantiene ${MEASURED.manifest.coding.tools} herramientas de ${MEASURED.manifest.coding.groups} grupos en contexto, gateway mantiene ${MEASURED.manifest.gateway.tools} metaherramientas en lugar de ${MEASURED.manifest.full.tools}. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana.`,
+        a: `Elija un perfil de cliente: programación mantiene ${MEASURED.manifest.coding.tools} herramientas de ${MEASURED.manifest.coding.groups} grupos en contexto, gateway mantiene ${MEASURED.manifest.gateway.tools} herramientas en lugar de ${MEASURED.manifest.full.tools}. Cada resultado también está limitado, así que un registro largo no puede llenar la ventana.`,
       },
       {
         q: '¿Cuáles son los límites?',

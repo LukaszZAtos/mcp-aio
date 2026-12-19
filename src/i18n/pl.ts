@@ -136,7 +136,7 @@ export const pl: Copy = {
         title: 'Mniejsze wydatki na model na każdy ukończony task',
         body: `Każde wywołanie jest śledzone wraz z rozmiarem i szacowanym kosztem, narzędzie budżetu prognozuje kolejne 14 dni, a ${fmt(FACTS.profiles)} profili klienta udostępnia tylko grupy, których sesja potrzebuje. Narzędzia wsparcia wykonują pięć zadań bez klucza i bez sieci.`,
         points: [
-          `Profil gateway utrzymuje w kontekście ${fmt(MEASURED.manifest.gateway.tools)} meta-narzędzia: ${fmt(MEASURED.manifest.gateway.tokens)} tokenów wobec ${fmt(MEASURED.manifest.full.tokens)} dla pełnego profilu, o ${pct(gatewaySavedPct)} mniej tokenów schematu na turę.`,
+          `Profil gateway utrzymuje w kontekście ${fmt(MEASURED.manifest.gateway.tools)} narzędzi: ${fmt(MEASURED.manifest.gateway.tokens)} tokenów wobec ${fmt(MEASURED.manifest.full.tokens)} dla pełnego profilu, o ${pct(gatewaySavedPct)} mniej tokenów schematu na turę.`,
           'Katalogi przycinane przez profile od gateway do pełnego: sesja kodowania nie płaci za grupy, których nie może wywołać.',
           'Pięć lokalnych narzędzi wsparcia — streszczenie, przegląd różnic, wiadomość commita, wyjaśnienie błędu, changelog — nic nie wysyła i nic nie kosztuje.',
           'Jeden proces na Twojej maszynie zastępuje płatne miejsce na pamięć, hosting, podglądy i stronę statusu.',
@@ -168,11 +168,11 @@ export const pl: Copy = {
     stats: [
       { value: `${fmt(FACTS.groups)}`, label: 'grup, które możesz ukryć', note: 'Profil udostępnia tylko grupy potrzebne sesji.' },
       { value: `${fmt(FACTS.profiles)}`, label: 'profili klienta', note: 'gateway, minimal, coding, orchestrator, research, ops i full.' },
-      { value: `${pct(gatewaySavedPct)}`, label: 'mniej schematu na turę', note: `Profil gateway utrzymuje w kontekście ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'meta-narzędzie', few: 'meta-narzędzia', many: 'meta-narzędzi' })} zamiast całego katalogu.` },
+      { value: `${pct(gatewaySavedPct)}`, label: 'mniej schematu na turę', note: 'Profil gateway utrzymuje w kontekście zestaw narzędzi gateway zamiast całego katalogu.' },
     ],
     filter: {
       title: 'Przytnij katalog przed pierwszą turą',
-      body: `Za definicje narzędzi płaci się przy każdym połączeniu, zanim model przeczyta zadanie. Profil wybiera grupy potrzebne klientowi: Cursor i Claude Code mogą działać na profilu coding, agent badawczy na profilu research, a profil gateway stawia przed resztą ${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'meta-narzędzie', few: 'meta-narzędzia', many: 'meta-narzędzi' })} (tool_search, tool_describe, tool_dispatch, code_mode_exec).`,
+      body: `Za definicje narzędzi płaci się przy każdym połączeniu, zanim model przeczyta zadanie. Profil wybiera grupy potrzebne klientowi: Cursor i Claude Code mogą działać na profilu coding, agent badawczy na profilu research, a profil gateway stawia przed resztą cztery meta-narzędzia (tool_search, tool_describe, tool_dispatch, code_mode_exec) oraz submit_feedback.`,
       code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
       after: 'Sesja kodowania płaci za grupy kodowania, a nie za cały katalog.',
     },
@@ -187,7 +187,7 @@ export const pl: Copy = {
     },
   },
   profiles: {
-    gateway: { label: 'Gateway', blurb: `${fmt(MEASURED.manifest.gateway.tools)} ${plural(MEASURED.manifest.gateway.tools, { one: 'meta-narzędzie', few: 'meta-narzędzia', many: 'meta-narzędzi' })} w kontekście, cały katalog za tool_search.` },
+    gateway: { label: 'Gateway', blurb: `${fmt(MEASURED.manifest.gateway.tools)} narzędzi gateway w kontekście, cały katalog za tool_search.` },
     minimal: { label: 'Minimalny', blurb: 'Pamięć, umiejętności, środowisko i źródła. Najmniejszy schemat, jaki ma sens.' },
     coding: { label: 'Kodowanie', blurb: 'Pliki, git, testy, piaskownica, pamięć, umiejętności i artefakty: 40 narzędzi.' },
     orchestrator: { label: 'Orkiestrator', blurb: 'Dzierżawy ścieżek, kontrakty, cele i przekazania dla kilku agentów w jednym folderze.' },
@@ -568,7 +568,7 @@ export const pl: Copy = {
       },
       {
         q: 'Jak utrzymać mały kontekst?',
-        a: `Wybierz profil klienta: coding utrzymuje ${fmt(MEASURED.manifest.coding.tools)} narzędzi z ${fmt(MEASURED.manifest.coding.groups)} grup w kontekście, gateway utrzymuje ${fmt(MEASURED.manifest.gateway.tools)} meta-narzędzia zamiast ${fmt(MEASURED.manifest.full.tools)}. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna.`,
+        a: `Wybierz profil klienta: coding utrzymuje ${fmt(MEASURED.manifest.coding.tools)} narzędzi z ${fmt(MEASURED.manifest.coding.groups)} grup w kontekście, gateway utrzymuje ${fmt(MEASURED.manifest.gateway.tools)} narzędzi zamiast ${fmt(MEASURED.manifest.full.tools)}. Każdy wynik ma też limit, więc jeden długi log nie wypełni okna.`,
       },
       {
         q: 'Jakie są limity?',

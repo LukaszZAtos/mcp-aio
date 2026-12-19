@@ -125,7 +125,7 @@ export const en = {
         title: 'Less model spend per finished task',
         body: `Every call is traced with its size and estimated cost, a budget tool forecasts the next 14 days, and ${FACTS.profiles} client profiles expose only the groups a session needs. The assist tools run five jobs with no key and no network at all.`,
         points: [
-          `The gateway profile keeps ${MEASURED.manifest.gateway.tools} meta-tools in context: ${fmt(MEASURED.manifest.gateway.tokens)} tokens against ${fmt(MEASURED.manifest.full.tokens)} for full, ${gatewaySavedPct}% fewer schema tokens per turn.`,
+          `The gateway profile keeps ${MEASURED.manifest.gateway.tools} tools in context: ${fmt(MEASURED.manifest.gateway.tokens)} tokens against ${fmt(MEASURED.manifest.full.tokens)} for full, ${gatewaySavedPct}% fewer schema tokens per turn.`,
           'Profile-trimmed catalogues from gateway to full: a coding session never pays for groups it cannot call.',
           'Five local assist tools — summarize, diff review, commit message, explain error, changelog — send nothing and cost nothing.',
           'One process on your machine replaces a paid seat for memory, hosting, previews and a status page.',
@@ -157,11 +157,11 @@ export const en = {
     stats: [
       { value: `${FACTS.groups}`, label: 'groups you can hide', note: 'A profile exposes only the groups a session needs.' },
       { value: `${FACTS.profiles}`, label: 'client profiles', note: 'gateway, minimal, coding, orchestrator, research, ops and full.' },
-      { value: `${gatewaySavedPct}%`, label: 'less schema per turn', note: 'The gateway profile keeps three meta-tools in context instead of the catalogue.' },
+      { value: `${gatewaySavedPct}%`, label: 'less schema per turn', note: 'The gateway profile keeps its gateway tools in context instead of the catalogue.' },
     ],
     filter: {
       title: 'Cut the catalogue before the first turn',
-      body: 'Tool definitions are paid on every connection, before the model reads the task. A profile picks the groups a client needs: Cursor and Claude Code can run the coding profile, a research agent the research profile, and the gateway profile puts three meta-tools (tool_search, tool_dispatch, code_mode_exec) in front of the rest.',
+      body: 'Tool definitions are paid on every connection, before the model reads the task. A profile picks the groups a client needs: Cursor and Claude Code can run the coding profile, a research agent the research profile, and the gateway profile puts four meta-tools (tool_search, tool_describe, tool_dispatch, code_mode_exec) plus submit_feedback in front of the rest.',
       code: 'MCP_CLIENT_PROFILES = gateway · minimal · coding · orchestrator · research · ops · full',
       after: 'A coding session pays for coding groups, not for the whole catalogue.',
     },
@@ -176,7 +176,7 @@ export const en = {
     },
   },
   profiles: {
-    gateway: { label: 'Gateway', blurb: 'Three meta-tools in context, the whole catalogue behind tool_search.' },
+    gateway: { label: 'Gateway', blurb: `${MEASURED.manifest.gateway.tools} gateway tools in context, the whole catalogue behind tool_search.` },
     minimal: { label: 'Minimal', blurb: 'Memory, skills, environment and sources. The smallest schema worth having.' },
     coding: { label: 'Coding', blurb: 'Files, git, test, sandbox, memory, skills and artifacts: 40 tools.' },
     orchestrator: { label: 'Orchestrator', blurb: 'Path leases, contracts, goals and handovers for several agents on one folder.' },
@@ -557,7 +557,7 @@ export const en = {
       },
       {
         q: 'How do I keep the context small?',
-        a: `Pick a client profile: coding keeps ${MEASURED.manifest.coding.tools} tools from ${MEASURED.manifest.coding.groups} groups in context, gateway keeps ${MEASURED.manifest.gateway.tools} meta-tools instead of ${MEASURED.manifest.full.tools}. Every result is also capped, so one long log cannot fill the window.`,
+        a: `Pick a client profile: coding keeps ${MEASURED.manifest.coding.tools} tools from ${MEASURED.manifest.coding.groups} groups in context, gateway keeps ${MEASURED.manifest.gateway.tools} tools instead of ${MEASURED.manifest.full.tools}. Every result is also capped, so one long log cannot fill the window.`,
       },
       {
         q: 'What are the limits?',
