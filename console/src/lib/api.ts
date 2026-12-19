@@ -105,7 +105,8 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !options?.skipAuth && onUnauthorizedCallback) {
+    if (response.status === 401 && !options?.skipAuth && !options?.signal?.aborted &&
+      headers.Authorization === (inMemoryBearerToken ? `Bearer ${inMemoryBearerToken}` : undefined) && onUnauthorizedCallback) {
       onUnauthorizedCallback()
     }
     const errMsg =
@@ -132,36 +133,90 @@ export interface StreamEventMessage {
   payload?: Record<string, unknown>
 }
 
-export async function openRealtimeEventStream(callbacks: {
-  onOpen: () => void
+// Return cleanup immediately, even while the first one-time ticket is pending.
+export function openRealtimeEventStream(callbacks: {
+  onOpen: (reconnected: boolean) => void
   onEvent: (msg: StreamEventMessage) => void
   onDisconnect: () => void
-}): Promise<() => void> {
-  if (!inMemoryBearerToken) {
-    callbacks.onDisconnect()
-    return () => undefined
-  }
-  const { ticket } = await apiRequest<{ ticket: string }>('/api/events/ticket', { method: 'POST' })
-  const es = new EventSource(`/api/events?ticket=${encodeURIComponent(ticket)}`)
+}): () => void {
+  const token = inMemoryBearerToken
+  let stopped = false
+  let failures = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let attempt: AbortController | undefined
+  let stream: EventSource | undefined
 
-  es.onopen = () => {
-    callbacks.onOpen()
+  function release() {
+    clearTimeout(timer)
+    attempt?.abort()
+    stream?.close()
+    stream = undefined
   }
-  es.onmessage = (evt) => {
+
+  async function connect() {
+    if (stopped || token !== inMemoryBearerToken) return
+    if (!token) {
+      callbacks.onDisconnect()
+      return
+    }
+    const controller = new AbortController()
+    attempt = controller
+    const active = () => !controller.signal.aborted && token === inMemoryBearerToken
+
+    function disconnect(retry = true) {
+      if (!active()) return
+      release()
+      callbacks.onDisconnect()
+      if (retry && !stopped) {
+        const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5))
+        timer = setTimeout(connect, delay)
+      }
+    }
+
+    // The server emits a heartbeat every 20s. Silent proxy disconnects
+    // don't always trigger EventSource.onerror, so allow three missed beats.
+    function armWatchdog() {
+      clearTimeout(timer)
+      timer = setTimeout(() => disconnect(), 65_000)
+    }
+
+    armWatchdog()
     try {
-      const parsed = JSON.parse(evt.data) as StreamEventMessage
-      callbacks.onEvent(parsed)
-    } catch {
-      // Ignore malformed frame
+      const { ticket } = await apiRequest<{ ticket: string }>('/api/events/ticket', {
+        method: 'POST', signal: controller.signal,
+      })
+      if (!active()) return
+      if (!ticket) return disconnect(false)
+      stream = new EventSource(`/api/events?ticket=${encodeURIComponent(ticket)}`)
+      stream.onopen = () => {
+        if (!active()) return
+        armWatchdog()
+        const reconnected = failures > 0
+        failures = 0
+        callbacks.onOpen(reconnected)
+      }
+      stream.onmessage = (evt) => {
+        if (!active()) return
+        armWatchdog()
+        try {
+          callbacks.onEvent(JSON.parse(evt.data) as StreamEventMessage)
+        } catch {
+          // Ignore malformed frames.
+        }
+      }
+      // Native auto-reconnect would reuse an already consumed ticket.
+      stream.onerror = () => disconnect()
+    } catch (error) {
+      disconnect(error instanceof ApiRequestError
+        ? error.status >= 500 || error.status === 408 || error.status === 429
+        : error instanceof TypeError)
     }
   }
-  es.onerror = () => {
-    es.close()
-    callbacks.onDisconnect()
-  }
 
+  void connect()
   return () => {
-    es.close()
+    stopped = true
+    release()
   }
 }
 

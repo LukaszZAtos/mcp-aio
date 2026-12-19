@@ -72,3 +72,20 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 ```
 
 Test z opóźnionym startem lokalnego backendu potwierdził ponowienie kontroli zdrowia. POST, /mcp i /api/events omijają dodatkowe ponowienia. Długie połączenia nadal wymagają osobnego mechanizmu wznowienia. Szczegóły ustawień opisuje [dokumentacja Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+
+## Iteracja 3 — ochrona pierwszego wyniku i wznowienie zdarzeń
+
+W konsoli wynik o najwyższym dopasowaniu statycznym zachowuje pierwsze miejsce. Historia użycia nadal porządkuje alternatywy. Przy remisie użytkownik z wystarczającą historią własnych wywołań może otrzymać preferowane narzędzie. Globalna popularność nie rozstrzyga takiego remisu. Kolejność po personalizacji może różnić się od kolejności według samej punktacji. Wyjaśnienie dopasowania pokazuje też wpływ premii za użycie.
+
+Uruchom `npm run eval:usage-ranking` w katalogu console. Test porównuje strategie na tej samej historii i sprawdza każdą poprawną odpowiedź bazową. Utrata nawet jednej powoduje błąd, również gdy średnia trafność nie spadła. Dotyczy to globalnego rankingu. Zachowanie oddzielnych użytkowników i ich preferencji sprawdza usage-learning.test.ts.
+
+| Strategia | Pierwsze miejsce | Utracone poprawne odpowiedzi |
+| --- | --- | --- |
+| Statyczna | 181/182 | 0 |
+| Poprzednia bez przypinania | 179/182 | 2 |
+| Poprzednia z przypinaniem | 176/182 | 5 |
+| Z ochroną pierwszego wyniku | 181/182 | 0 |
+
+Wszystkie warianty osiągnęły 182/182 w pierwszej trójce i 0/24 błędnych sugestii. Wynik potwierdza zachowanie trafności na tym zestawie. Wzrost skuteczności wymaga niezależnego pomiaru na trudniejszych przykładach.
+
+Strumień konsoli /api/events pobiera nowy bilet po rozłączeniu lub 65 sekundach bez ramek. Opóźnienie ponowienia rośnie od sekundy do 30 sekund. Odpowiedź 401 lub 403 przy pobieraniu biletu zatrzymuje próby. Zamknięcie widoku anuluje oczekiwanie. Po wznowieniu konsola odświeża stan. Ten mechanizm nie odtwarza każdej utraconej ramki i nie zmienia transportu klientów /mcp.

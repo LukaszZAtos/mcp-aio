@@ -56,7 +56,6 @@ import { usePaletteShortcut } from './lib/use-palette-shortcut'
 import { AuthGate } from './components/AuthGate'
 import {
   apiRequest,
-  ApiRequestError,
   formatRelativeSeconds,
   openRealtimeEventStream,
   setMemoryBearerToken,
@@ -647,64 +646,28 @@ export default function App() {
   // Real-time SSE connection with one-time ticket
   useEffect(() => {
     if (!session) return
-    let active = true
     void fetchOverview()
-
-    let retryTimer: number | undefined
-    let failures = 0
-    const reconnect = () => {
-      if (!active || retryTimer !== undefined) return
-      setSseConnected(false)
-      const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5))
-      retryTimer = window.setTimeout(() => {
-        retryTimer = undefined
-        if (active) void connect()
-      }, delay)
-    }
-
-    const connect = async () => {
-      try {
-        const closeFn = await openRealtimeEventStream({
-          onOpen: () => {
-            if (!active) return
-            if (failures > 0) {
-              failures = 0
-              setRefreshSignal(s => s + 1)
-              void fetchOverview()
-            }
-            setSseConnected(true)
-            setLastSyncIso(new Date().toISOString())
-          },
-          onEvent: (msg) => {
-            if (!active) return
-            setLastSyncIso(msg.ts || new Date().toISOString())
-            if (msg.type !== 'heartbeat' && msg.type !== 'connected') {
-              setRefreshSignal((s) => s + 1)
-              void fetchOverview()
-            }
-          },
-          onDisconnect: reconnect,
-        })
-        if (!active) {
-          closeFn()
-        } else {
-          streamCleanupRef.current = closeFn
+    const close = openRealtimeEventStream({
+      onOpen: (reconnected) => {
+        if (reconnected) {
+          setRefreshSignal(s => s + 1)
+          void fetchOverview()
         }
-      } catch (error) {
-        if (!active) return
-        if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-          setSseConnected(false)
-          return
+        setSseConnected(true)
+        setLastSyncIso(new Date().toISOString())
+      },
+      onEvent: (msg) => {
+        setLastSyncIso(msg.ts || new Date().toISOString())
+        if (msg.type !== 'heartbeat' && msg.type !== 'connected') {
+          setRefreshSignal((s) => s + 1)
+          void fetchOverview()
         }
-        reconnect()
-      }
-    }
-
-    void connect()
+      },
+      onDisconnect: () => setSseConnected(false),
+    })
+    streamCleanupRef.current = close
     return () => {
-      active = false
-      window.clearTimeout(retryTimer)
-      streamCleanupRef.current?.()
+      close()
       streamCleanupRef.current = null
     }
   }, [session, fetchOverview])
