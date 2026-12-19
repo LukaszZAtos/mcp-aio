@@ -4882,6 +4882,261 @@ async function runOAuthConformanceSuite(): Promise<void> {
   }
 }
 
+/**
+ * R268 / T63: redirect URI and consent/error page injection audit (Sylius lesson).
+ * Every unsafe scheme, control character, quote, backslash or userinfo in a
+ * redirect URI must be rejected on both DCR and CIMD paths. Every stored
+ * client name, operator label and scope text that reaches a consent, login or
+ * error page must be HTML-escaped and must never run as script.
+ */
+async function runInjectionAuditSuite(): Promise<void> {
+  const home = join('/tmp', `oauth-injection-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(home, { recursive: true })
+  const metadata = await startMetadataServer()
+  const envKeys = [
+    'AGENT_ENV_OAUTH_CIMD_ENABLED',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP',
+    'AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE',
+    'AGENT_ENV_OAUTH_CIMD_TIMEOUT_MS',
+    'AGENT_ENV_OAUTH_CIMD_MAX_BYTES',
+    'AGENT_ENV_OAUTH_CIMD_CACHE_TTL_MS',
+    'AGENT_ENV_OAUTH_CIMD_CACHE_MAX_ENTRIES',
+  ]
+  const saved = new Map(envKeys.map((key) => [key, process.env[key]]))
+  const jsonRoute = (body: unknown): MetadataRoute => (_req, res) => {
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(body))
+  }
+  try {
+    for (const key of envKeys) delete process.env[key]
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_HTTP = '1'
+    process.env.AGENT_ENV_OAUTH_CIMD_ALLOW_PRIVATE = '1'
+    const operatorLabel = '<img src=x onerror=alert(1)>'
+    const service = new OAuthService({
+      home,
+      maxClients: 20,
+      verifyOperatorCredential: async () => ({ label: operatorLabel, role: 'admin' }),
+      issueToken: async () => ({ token: 'aenv_injection_test', record: { expiresAt: null } }),
+    })
+    const badRedirects: Array<[string, string]> = [
+      ['javascript scheme', 'javascript:alert(1)'],
+      ['javascript scheme with mixed case', 'JaVaScRiPt:alert(1)'],
+      ['data scheme', 'data:text/html,<script>alert(1)</script>'],
+      ['vbscript scheme', 'vbscript:msgbox(1)'],
+      ['NUL control character', 'https://client.example/cb\u0000x'],
+      ['BEL control character', 'https://client.example/cb\u0007x'],
+      ['DEL control character', 'https://client.example/cb\u007fx'],
+      ['CR control character', 'https://client.example/cb\rx'],
+      ['LF control character', 'https://client.example/cb\nx'],
+      ['TAB control character', 'https://client.example/cb\tx'],
+      ['double quote', 'https://client.example/cb"x'],
+      ['single quote', "https://client.example/cb'x"],
+      ['backslash', 'https://client.example\\cb'],
+      ['angle brackets', 'https://client.example/cb<script>'],
+      ['userinfo with password', 'https://user:pass@client.example/cb'],
+      ['userinfo with user only', 'https://user@client.example/cb'],
+    ]
+    const authorize = (clientIdValue: string, overrides: Record<string, string> = {}) => {
+      const pkce = makePkce()
+      return service.beginAuthorization({
+        query: {
+          response_type: 'code',
+          client_id: clientIdValue,
+          redirect_uri: 'https://client.example/cb',
+          scope: 'mcp:call',
+          state: `state-inj-${randomBytes(4).toString('hex')}`,
+          code_challenge: pkce.challenge,
+          code_challenge_method: 'S256',
+          ...overrides,
+        },
+        baseUrl: 'https://mcp.example',
+        clientKey: '127.0.0.1',
+        session: null,
+      })
+    }
+
+    // DCR redirect URI matrix: every listed scheme or character is rejected.
+    let registerKey = 0
+    for (const [label, uri] of badRedirects) {
+      const res = await service.registerClient({ client_name: 'Bad Redirect Client', redirect_uris: [uri] }, `10.0.0.${++registerKey}`)
+      assert.equal(res.status, 400, `DCR must reject redirect URI with ${label}: ${JSON.stringify(uri)}`)
+      assert.equal(
+        (res.json as { error?: string }).error,
+        'invalid_redirect_uri',
+        `DCR must return invalid_redirect_uri for ${label}`,
+      )
+    }
+    // Valid redirect URIs keep working: HTTPS, loopback with port, query and percent-encoding.
+    for (const uri of [
+      'https://client.example/cb',
+      'http://127.0.0.1:8080/cb',
+      'http://localhost/cb?x=1',
+      'https://client.example/cb%22x',
+      'https://[::1]:9000/cb',
+    ]) {
+      const res = await service.registerClient({ client_name: 'Good Redirect Client', redirect_uris: [uri] }, `10.0.0.${++registerKey}`)
+      assert.equal(res.status, 201, `DCR must accept valid redirect URI ${uri}: ${JSON.stringify(res.json)}`)
+    }
+
+    // CIMD redirect URI matrix: the same cases fail with invalid_client and never redirect.
+    for (const [index, [label, uri]] of badRedirects.entries()) {
+      const path = `/bad-redirect-${index}.json`
+      metadata.routes.set(path, jsonRoute(cimdDocument(`${metadata.base}${path}`, { redirect_uris: [uri] })))
+      await assert.rejects(
+        fetchCimdClient(`${metadata.base}${path}`),
+        (error: any) => error?.code === 'invalid_client',
+        `CIMD must reject redirect URI with ${label}: ${JSON.stringify(uri)}`,
+      )
+    }
+    const badCimdAuthorize = await authorize(`${metadata.base}/bad-redirect-0.json`, {
+      redirect_uri: 'javascript:alert(1)',
+    })
+    assert.equal(badCimdAuthorize.status, 400, 'CIMD authorize must reject a javascript redirect URI')
+    assert.equal(badCimdAuthorize.location, undefined, 'CIMD rejection must never redirect')
+    assert.equal((badCimdAuthorize.json as { error?: string }).error, 'invalid_client')
+    const validCimdPath = '/valid-redirect.json'
+    metadata.routes.set(validCimdPath, jsonRoute(cimdDocument(`${metadata.base}${validCimdPath}`, {
+      redirect_uris: ['https://cimd.example/callback', 'http://127.0.0.1:7777/cb?x=1'],
+    })))
+    const validCimd = await fetchCimdClient(`${metadata.base}${validCimdPath}`)
+    assert.deepEqual(validCimd.redirect_uris, ['https://cimd.example/callback', 'http://127.0.0.1:7777/cb?x=1'])
+
+    // DCR client_name that breaks HTML is stored, then escaped on login and consent pages.
+    const dcrHtmlName = "</strong><script>alert('dcr')</script>"
+    const dcrReg = await service.registerClient(
+      { client_name: dcrHtmlName, redirect_uris: ['https://client.example/cb'] },
+      `10.0.0.${++registerKey}`,
+    )
+    assert.equal(dcrReg.status, 201, `DCR must accept a client with an HTML-breaking name: ${JSON.stringify(dcrReg.json)}`)
+    const dcrClientId = String((dcrReg.json as { client_id: string }).client_id)
+    const dcrBegin = await authorize(dcrClientId)
+    assert.equal(dcrBegin.status, 200, `DCR authorize with HTML-breaking client_name failed: ${JSON.stringify(dcrBegin.json)}`)
+    const dcrLoginHtml = String(dcrBegin.html ?? '')
+    assert.ok(!/<script/i.test(dcrLoginHtml), 'login page must not contain a raw script tag')
+    assert.ok(!dcrLoginHtml.includes('</strong><script'), 'login page must not contain the raw stored client name')
+    assert.ok(
+      dcrLoginHtml.includes('&lt;/strong&gt;&lt;script&gt;alert(&#39;dcr&#39;)&lt;/script&gt;'),
+      'login page must show the escaped DCR client name',
+    )
+    const dcrRequestId = extractRequestId(dcrLoginHtml)
+    const dcrLogin = await service.login({
+      body: { request_id: dcrRequestId, passcode: 'op-pass' },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(dcrLogin.status, 303)
+    const dcrToken = /mcp_aio_oauth_session=([^;]+)/.exec(String(dcrLogin.headers?.['Set-Cookie'] ?? ''))?.[1]
+    assert.ok(dcrToken, 'login must set the operator session cookie')
+    const dcrConsent = await service.consentPage({
+      requestId: dcrRequestId,
+      session: { token: dcrToken!, label: 'operator' },
+      clientKey: '127.0.0.1',
+    })
+    assert.equal(dcrConsent.status, 200, `consent page failed: ${JSON.stringify(dcrConsent.json)}`)
+    const dcrConsentHtml = String(dcrConsent.html ?? '')
+    assert.ok(!/<script/i.test(dcrConsentHtml), 'consent page must not contain a raw script tag')
+    assert.ok(!/<img/i.test(dcrConsentHtml), 'consent page must not contain a raw img tag')
+    assert.ok(dcrConsentHtml.includes('&lt;/strong&gt;&lt;script&gt;'), 'consent page must show the escaped DCR client name')
+    assert.ok(dcrConsentHtml.includes('&lt;img src=x onerror=alert(1)&gt;'), 'consent page must show the escaped operator label')
+
+    // CIMD client_name that breaks HTML is escaped on login and consent pages.
+    const cimdHtmlName = '"><img src=x onerror="alert(1)"><script>alert(2)</script>'
+    const cimdHtmlPath = '/html-name.json'
+    metadata.routes.set(cimdHtmlPath, jsonRoute(cimdDocument(`${metadata.base}${cimdHtmlPath}`, { client_name: cimdHtmlName })))
+    const cimdBegin = await authorize(`${metadata.base}${cimdHtmlPath}`, {
+      redirect_uri: 'https://cimd.example/callback',
+    })
+    assert.equal(cimdBegin.status, 200, `CIMD authorize with HTML-breaking client_name failed: ${JSON.stringify(cimdBegin.json)}`)
+    const cimdLoginHtml = String(cimdBegin.html ?? '')
+    assert.ok(!/<script/i.test(cimdLoginHtml), 'CIMD login page must not contain a raw script tag')
+    assert.ok(!/<img/i.test(cimdLoginHtml), 'CIMD login page must not contain a raw img tag')
+    assert.ok(cimdLoginHtml.includes('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'), 'CIMD login page must show the escaped client name')
+    const cimdRequestId = extractRequestId(cimdLoginHtml)
+    const cimdLogin = await service.login({
+      body: { request_id: cimdRequestId, passcode: 'op-pass' },
+      clientKey: '127.0.0.1',
+      baseUrl: 'https://mcp.example',
+    })
+    assert.equal(cimdLogin.status, 303)
+    const cimdToken = /mcp_aio_oauth_session=([^;]+)/.exec(String(cimdLogin.headers?.['Set-Cookie'] ?? ''))?.[1]
+    assert.ok(cimdToken, 'CIMD login must set the operator session cookie')
+    const cimdConsent = await service.consentPage({
+      requestId: cimdRequestId,
+      session: { token: cimdToken!, label: 'operator' },
+      clientKey: '127.0.0.1',
+    })
+    assert.equal(cimdConsent.status, 200)
+    const cimdConsentHtml = String(cimdConsent.html ?? '')
+    assert.ok(!/<script/i.test(cimdConsentHtml), 'CIMD consent page must not contain a raw script tag')
+    assert.ok(!/<img/i.test(cimdConsentHtml), 'CIMD consent page must not contain a raw img tag')
+    assert.ok(cimdConsentHtml.includes('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'), 'CIMD consent page must show the escaped client name')
+
+    // Scope text that breaks HTML cannot become a scope name or reach a page unescaped.
+    for (const [label, scope] of [
+      ['script tag', 'mcp:call <script>alert(1)</script>'],
+      ['attribute break', 'mcp:call " onmouseover="alert(1)'],
+      ['quote and backslash', "mcp:call '\\<b>"],
+    ] as const) {
+      const pkce = makePkce()
+      const res = await service.beginAuthorization({
+        query: {
+          response_type: 'code',
+          client_id: dcrClientId,
+          redirect_uri: 'https://client.example/cb',
+          scope,
+          state: 'state-scope-injection',
+          code_challenge: pkce.challenge,
+          code_challenge_method: 'S256',
+        },
+        baseUrl: 'https://mcp.example',
+        clientKey: '127.0.0.1',
+        session: null,
+      })
+      assert.equal(res.status, 302, `bad scope (${label}) must redirect with invalid_scope`)
+      const location = String(res.location ?? '')
+      assert.ok(!location.includes('<script'), `bad scope location must not contain a raw script tag (${label})`)
+      const callback = new URL(location)
+      assert.equal(callback.searchParams.get('error'), 'invalid_scope')
+      assert.equal(callback.searchParams.get('state'), 'state-scope-injection')
+      const description = String(callback.searchParams.get('error_description') ?? '')
+      assert.ok(!description.includes('<script'), 'scope error text must not echo the rejected scope')
+      assert.ok(!description.includes('onmouseover'), 'scope error text must not echo the rejected scope')
+      assert.match(description, /Supported scopes are: mcp:call mcp:write admin\./)
+    }
+
+    // Error pages: request values such as state, redirect_uri and client_id never echo raw.
+    const stateError = await authorize(dcrClientId, { state: '<script>alert(1)</script>' })
+    assert.equal(stateError.status, 400)
+    assert.equal(stateError.location, undefined)
+    const stateErrorHtml = String(stateError.html ?? '')
+    assert.ok(!/<script/i.test(stateErrorHtml), 'state error page must not contain a raw script tag')
+    assert.ok(!stateErrorHtml.includes('alert(1)'), 'state error page must not reflect the rejected state')
+    const redirectError = await authorize(dcrClientId, { redirect_uri: 'javascript:alert(1)' })
+    assert.equal(redirectError.status, 400, 'authorize must reject an unregistered javascript redirect URI')
+    assert.equal(redirectError.location, undefined, 'authorize rejection must never redirect')
+    const redirectErrorHtml = String(redirectError.html ?? '')
+    assert.ok(!/<script/i.test(redirectErrorHtml), 'redirect error page must not contain a raw script tag')
+    assert.ok(!redirectErrorHtml.includes('javascript:'), 'redirect error page must not echo the rejected redirect URI')
+    const clientError = await authorize('<script>alert(1)</script>')
+    assert.equal(clientError.status, 400)
+    assert.equal(clientError.location, undefined)
+    const clientErrorHtml = String(clientError.html ?? '')
+    assert.ok(!/<script/i.test(clientErrorHtml), 'client error page must not contain a raw script tag')
+    assert.ok(!clientErrorHtml.includes('alert(1)'), 'client error page must not reflect the unknown client_id')
+
+    console.log('PASS OAuth injection audit: redirect schemes/chars rejected on DCR and CIMD, client_name/scope/error HTML escaped')
+  } finally {
+    for (const key of envKeys) {
+      const value = saved.get(key)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await metadata.close()
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 await main()
 await runLoopbackRedirectSuite()
 await runPersistenceSuite()
@@ -4891,5 +5146,6 @@ await runIdjagSuite()
 await runDpopSuite()
 await runLifecycleSuite()
 await runClientCredentialsSuite()
+await runInjectionAuditSuite()
 await runOAuthConformanceSuite()
 console.log('PASS OAuth persistence: process restart, two replicas, single-use race, TTL cleanup, state caps and size limit')

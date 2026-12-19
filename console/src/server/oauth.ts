@@ -300,7 +300,9 @@ function isLoopbackHttpHost(hostname: string): boolean {
 export function validRedirectUri(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const value = raw.trim()
-  if (!value || value.length > 500 || /[\s*]/.test(value)) return null
+  // R268: reject whitespace, wildcards, controls, quotes, backslashes and angle brackets;
+  // RFC 3986 URIs never contain them and raw control characters can corrupt headers.
+  if (!value || value.length > 500 || /[\s*"'\\<>\u0000-\u001f\u007f]/.test(value)) return null
   let url: URL
   try {
     url = new URL(value)
@@ -1170,7 +1172,7 @@ export class OAuthService {
           status: 400,
           json: {
             error: 'invalid_redirect_uri',
-            error_description: 'Each redirect URI must be an HTTPS URL or an HTTP loopback URL, without wildcards or fragments.',
+            error_description: 'Each redirect URI must be an HTTPS URL or an HTTP loopback URL, without wildcards, fragments or unsafe characters.',
           },
         }
       }

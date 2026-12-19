@@ -114,6 +114,49 @@ assurance:
   SEP-3149 question about requiring `token_endpoint_auth_methods_supported` is
   unchanged.
 
+## Redirect URI and consent-page injection audit (R268 / T63)
+
+R268 adds negative tests for the Sylius lesson (2026-12-17: stored
+`javascript:` redirect URI through open DCR) and for HTML-breaking client names
+and scope text on the OAuth pages. The audit runs in the new
+`runInjectionAuditSuite` in `console/tests/oauth-discovery.test.ts` (the suite
+count stays 88). The tests found one real bug, now fixed in both redirect URI
+validators; no auth default, endpoint or tool changed.
+
+- **Redirect URI scheme and character matrix (Pass after fix).** On both the
+  DCR path (`POST /oauth/register`, `validRedirectUri`) and the CIMD path
+  (`fetchCimdClient`, `validCimdRedirectUri`), these values are rejected with
+  `400 invalid_redirect_uri` (DCR) or `400 invalid_client` (CIMD): `javascript:alert(1)`,
+  `JaVaScRiPt:alert(1)`, `data:text/html,<script>alert(1)</script>`,
+  `vbscript:msgbox(1)`, NUL/BEL/DEL/CR/LF/TAB control characters, double quote,
+  single quote, backslash, angle brackets, and userinfo (`https://user:pass@...`,
+  `https://user@...`). CIMD rejections never redirect and expose no fetch detail.
+- **Bug found and fixed.** `validRedirectUri` and `validCimdRedirectUri` only
+  rejected whitespace and `*`. The WHATWG URL parser accepted the rest and the
+  raw value (with control characters, `"`, `\'`, `\\`, `<`, `>`) was stored and
+  later shown on the consent page or used to build a redirect. Both validators
+  now reject `[\s*"'\\<>\u0000-\u001f\u007f]`, which no valid RFC 3986 HTTP(S)
+  redirect URI contains. The DCR error text now mentions unsafe characters.
+- **Valid redirect URIs unchanged (Pass).** `https://client.example/cb`,
+  `http://127.0.0.1:8080/cb`, `http://localhost/cb?x=1`,
+  `https://client.example/cb%22x` and `https://[::1]:9000/cb` still register,
+  parse and complete the flow; CIMD accepts HTTPS and HTTP loopback URIs with
+  ports and queries. No default authorization behaviour changed.
+- **DCR and CIMD `client_name` HTML escaping (Pass).** A DCR client named
+  `</strong><script>alert('dcr')</script>` and a CIMD client named
+  `"><img src=x onerror="alert(1)"><script>alert(2)</script>` are stored or
+  fetched, then rendered on the login and consent pages only as escaped text
+  (`&lt;...&gt;`, `&#39;`, `&quot;`). Neither page contains a raw `<script` or
+  `<img` tag, so no stored value runs as script. The operator label shown as
+  `Signed in as` is escaped the same way.
+- **Scope text and error pages (Pass).** Scope names are allowlisted
+  (`mcp:call`, `mcp:write`, `admin`). A request with `scope` holding `<script>`, quote/attribute text or backslashes redirects with `error=invalid_scope`
+  and a fixed `Supported scopes are: ...` description that does not echo the
+  rejected scope; the `Location` header is percent-encoded. Error pages for a
+  bad `state`, unregistered `javascript:` `redirect_uri` or unknown HTML
+  `client_id` return `400`, no `Location`, and never reflect the supplied value
+  raw. No page contains a raw script tag.
+
 ## DCR deprecation position
 
 The MCP 2026-07-28 revision deprecates Dynamic Client Registration (RFC 7591)
