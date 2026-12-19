@@ -135,5 +135,12 @@ was already current in this workspace; the job runs the same step and
 
 ## 5. CI
 
-Filled after commit and push; check the check-run for `Fetch the five captures`
-on the new `main` commit.
+First push: `be94f67b` (`fix(ci): retire the dead site capture source`).
+
+- `Fetch the five captures` (job `155779464200`): **success**.
+- `Documentation claims`, `Node 20` and `Node 22` failed on `be94f67b` because
+  this doc cited the generated captures manifest JSON, which does not exist in a
+  clean checkout before the script runs. The citation was removed in a follow-up
+  commit. `Fetch the five captures` itself was green
+  on `be94f67b`. The follow-up commit touches the workflow comment so the
+  capture job runs again and reports on the final `main` commit.

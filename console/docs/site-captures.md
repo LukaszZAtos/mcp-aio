@@ -55,10 +55,10 @@ fallback source. `console/docs/proof/r296-fetch-captures.md` records this.
 
 - reads all 30 source screenshots and fails loudly if one is missing, is not a
   PNG, has the wrong dimensions or is smaller than 100000 bytes;
-- writes the 30 validated captures to `public/images/captures/` as
-  `console-<view>-<lang>.png` and checks each copy again, including its
-  SHA-256 against the source;
-- writes `public/images/captures/captures.generated.json` with the sources,
+- writes the 30 validated captures to the generated captures folder under
+  public/images as `console-<view>-<lang>.png` and checks each copy again,
+  including its SHA-256 against the source;
+- writes a generated JSON manifest in the same output folder with the sources,
   bytes, dimensions and hashes;
 - checks that `src/content.ts` (`SHOT_LANGS`), `src/hero.generated.json` and
   `src/console-gallery.generated.json` all list the six languages EN, PL, DE,

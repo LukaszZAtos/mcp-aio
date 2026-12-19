@@ -7,7 +7,8 @@ name: Site captures
 # repository screenshots under console/docs/proof-i18n/shots/, then builds the
 # site from the committed six-language hero screenshots so the image checks and
 # language set are proven on every run. No external fetch and no silent no-op.
-# See console/docs/site-captures.md.
+# See console/docs/site-captures.md. Docs must cite only committed files so
+# verify:docs passes from a clean checkout before the script generates files.
 
 on:
   push:
