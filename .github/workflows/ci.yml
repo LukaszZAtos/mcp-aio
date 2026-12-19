@@ -826,38 +826,38 @@ jobs:
           docker image save "$image" -o /tmp/r333-image.tar
           docker history --no-trunc --format '{{json .}}' "$image" > /tmp/r333-history.jsonl
           python3 - <<'PY'
-import json, re, tarfile
-hist = [json.loads(line) for line in open('/tmp/r333-history.jsonl') if line.strip()]
-units = {'B': 1, 'kB': 1000, 'KB': 1000, 'MB': 10**6, 'GB': 10**9, 'KiB': 1024, 'MiB': 1024**2, 'GiB': 1024**3}
-def parse(s):
-    m = re.match(r'\s*([0-9.]+)\s*([A-Za-z]+)?', s or '0B')
-    if not m:
-        return 0
-    return int(float(m.group(1)) * units.get(m.group(2) or 'B', 1))
-with tarfile.open('/tmp/r333-image.tar') as tf:
-    members = {m.name: m.size for m in tf.getmembers()}
-    manifest = json.load(tf.extractfile('manifest.json'))
-    layer_paths = manifest[0].get('Layers', [])
-    sizes = []
-    for p in layer_paths:
-        if p in members:
-            sizes.append(members[p])
-        else:
-            cand = [v for k, v in members.items() if k.endswith('/' + p) or k == p]
-            sizes.append(cand[0] if cand else 0)
-hist_oldest = list(reversed(hist))
-nonzero = [h for h in hist_oldest if parse(h.get('Size', '0B')) > 0]
-print('rootfs layers:', len(sizes), 'sum layer bytes:', sum(sizes))
-rows = []
-for i, size in enumerate(sizes):
-    src = nonzero[i].get('CreatedBy', '') if len(nonzero) == len(sizes) else ''
-    rows.append((i + 1, size, src))
-for idx, size, src in sorted(rows, key=lambda r: r[1], reverse=True)[:5]:
-    print(f'top layer {idx}: {size} bytes ({size/1000000:.2f} MB) ' + src.replace('\n', ' ')[:140])
-print('history top five:')
-for h in sorted(hist, key=lambda h: parse(h.get('Size', '0B')), reverse=True)[:5]:
-    print("  " + h.get('Size', '0B') + " | " + h.get('CreatedBy', '').replace('\n', ' ')[:140])
-PY
+          import json, re, tarfile
+          hist = [json.loads(line) for line in open('/tmp/r333-history.jsonl') if line.strip()]
+          units = {'B': 1, 'kB': 1000, 'KB': 1000, 'MB': 10**6, 'GB': 10**9, 'KiB': 1024, 'MiB': 1024**2, 'GiB': 1024**3}
+          def parse(s):
+              m = re.match(r'\s*([0-9.]+)\s*([A-Za-z]+)?', s or '0B')
+              if not m:
+                  return 0
+              return int(float(m.group(1)) * units.get(m.group(2) or 'B', 1))
+          with tarfile.open('/tmp/r333-image.tar') as tf:
+              members = {m.name: m.size for m in tf.getmembers()}
+              manifest = json.load(tf.extractfile('manifest.json'))
+              layer_paths = manifest[0].get('Layers', [])
+              sizes = []
+              for p in layer_paths:
+                  if p in members:
+                      sizes.append(members[p])
+                  else:
+                      cand = [v for k, v in members.items() if k.endswith('/' + p) or k == p]
+                      sizes.append(cand[0] if cand else 0)
+          hist_oldest = list(reversed(hist))
+          nonzero = [h for h in hist_oldest if parse(h.get('Size', '0B')) > 0]
+          print('rootfs layers:', len(sizes), 'sum layer bytes:', sum(sizes))
+          rows = []
+          for i, size in enumerate(sizes):
+              src = nonzero[i].get('CreatedBy', '') if len(nonzero) == len(sizes) else ''
+              rows.append((i + 1, size, src))
+          for idx, size, src in sorted(rows, key=lambda r: r[1], reverse=True)[:5]:
+              print(f'top layer {idx}: {size} bytes ({size/1000000:.2f} MB) ' + src.replace('\n', ' ')[:140])
+          print('history top five:')
+          for h in sorted(hist, key=lambda h: parse(h.get('Size', '0B')), reverse=True)[:5]:
+              print("  " + h.get('Size', '0B') + " | " + h.get('CreatedBy', '').replace('\n', ' ')[:140])
+          PY
           docker volume create r333-data >/dev/null
           docker volume create r333-cache >/dev/null
           start_ns=$(date +%s%N)
