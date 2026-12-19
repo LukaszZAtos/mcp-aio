@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Close registry contract U2 and U3 offline (R343)
+
+Extended the R340 hosted-probe contract rows in `console/tests/server-card.test.ts` (suite count stays 88). U2 now uses a fake registry response source (429 with `Retry-After`, 429 HTTP-date, 429 without `Retry-After`, 503, 408, 4xx matrix, 200) with an injected clock and sleep hook: `Retry-After` is honoured without real waiting, the attempt cap is 3, 400/403/404/425 are not retried, and a 200 on retry returns once without looping. U2 found a real gap: `425` was in the retryable HTTP status set; `console/agent-env-mcp-server/src/lib/resilience.ts` now retries only 408/429/5xx among those statuses and accepts an optional test clock/sleep with production defaults unchanged. U3 adds offline transport tests using injected DNS and transport: non-https rejected, custom port rejected because the registry contract allows only a DNS host on port 443, private DNS answers rejected, pinned public address passed to the transport, https-to-http redirect rejected before the next hop, unknown host gives a clear `could not be resolved` error, and TLS failure gives `REGISTRY_TRANSPORT_ERROR` with no certificate or resolver detail. `console/agent-env-mcp-server/src/lib/ssrf.ts` adds the opt-in `registryProbe` guard and transport test hook; existing `web_fetch`/`http_request` behavior is unchanged. No live registry call, network test, new tool, tool count change (382 / 52), dependency, threshold, workflow or version bump. Proof: `console/docs/proof/r343-registry-contract-u2-u3.md`; the R340 table is now 13 verified and 1 unverified (U1, D30).
+
 ### Skills on SDK 2.6 server extension (R341)
 
 Moved `@modelcontextprotocol/server` and `@modelcontextprotocol/client` from

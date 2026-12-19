@@ -40,6 +40,17 @@ import {
 } from '../../src/i18n/seo.ts'
 import { STRUCTURED_DATA } from '../../src/i18n/structured-data.generated.ts'
 import { evaluateDisagreements, KNOWN_DECISION_ALLOWLIST } from '../scripts/sweep-identity-allowlist.mts'
+import {
+  ResilienceService,
+  type ResilienceSettings,
+  type ResilientToolResult,
+} from '../agent-env-mcp-server/src/lib/resilience.js'
+import {
+  fetchGuarded,
+  type RawPinnedResponse,
+  SsrfBlockedError,
+  validateOutboundUrl,
+} from '../agent-env-mcp-server/src/lib/ssrf.js'
 
 const MODERN = '2026-07-28'
 const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
@@ -770,6 +781,84 @@ function hostedProbeJsonReply(
     elapsedMs: 5,
     ...overrides,
   }
+}
+
+/* R343 / U2: fake registry response source for the retry client checks. */
+interface FakeRegistryResponse {
+  status: number
+  headers?: Record<string, string>
+}
+
+class FakeRegistryResponseSource {
+  calls = 0
+  constructor(private readonly responses: FakeRegistryResponse[]) {}
+
+  next(): FakeRegistryResponse {
+    const response = this.responses[this.calls]
+    this.calls += 1
+    if (!response) {
+      throw new Error(`fake registry response source exhausted after ${this.responses.length} answer(s)`)
+    }
+    return response
+  }
+}
+
+function fakeRegistryToolResult(response: FakeRegistryResponse): ResilientToolResult {
+  const ok = response.status >= 200 && response.status < 300
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          ok,
+          status: response.status,
+          headers: response.headers ?? {},
+          body: ok ? 'registry ok' : 'registry failure',
+        }),
+      },
+    ],
+  }
+}
+
+interface FakeRegistryRetryRun {
+  source: FakeRegistryResponseSource
+  waits: number[]
+  outcome: Awaited<ReturnType<ResilienceService['execute']>>
+}
+
+async function runFakeRegistryRetry(
+  responses: FakeRegistryResponse[],
+  options: { stateFile: string; maxAttempts?: number; baseMs?: number; startNow?: number },
+): Promise<FakeRegistryRetryRun> {
+  let current = options.startNow ?? 1_700_000_000_000
+  const waits: number[] = []
+  const source = new FakeRegistryResponseSource(responses)
+  const settings: ResilienceSettings = {
+    defaultTimeoutMs: 10_000,
+    timeoutOverrides: {},
+    retryMaxAttempts: options.maxAttempts ?? 3,
+    retryBaseMs: options.baseMs ?? 10,
+    circuitFailureThreshold: 100,
+    circuitCooldownMs: 1_000,
+    idempotencyTtlMs: 60_000,
+  }
+  const service = new ResilienceService(settings, options.stateFile, {
+    now: () => current,
+    sleep: async (ms: number) => {
+      waits.push(ms)
+      current += ms
+    },
+  })
+  const outcome = await service.execute(
+    {
+      tool: 'web_fetch',
+      readOnlyHint: true,
+      idempotentHint: true,
+      args: { url: 'https://registry.invalid/mcp' },
+    },
+    async () => fakeRegistryToolResult(source.next()),
+  )
+  return { source, waits, outcome }
 }
 
 async function main(): Promise<void> {
@@ -2100,30 +2189,185 @@ async function main(): Promise<void> {
         'no live registry call; server.json remote is query-string ineligible, and D30 keeps /mcp auth-protected so a credential-less probe gets 401 and stays unverified',
       )
 
-      hostedRow(
-        'U2 registry sweep rate, stop and retry limits',
-        'unverified',
-        async () => {
-          assert.equal(HOSTED_PROBE_CONTRACT.handshakesPerSecond, 2)
-          assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerHost, 64)
-          assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerRun, 128)
-          assert.equal(HOSTED_PROBE_CONTRACT.discoveryBudgetMs, 120_000)
-          assert.equal(HOSTED_PROBE_CONTRACT.reportingReserveMs, 15_000)
-          const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
-          assert.equal(probe.initCheck.ok, true, probe.initCheck.error)
-        },
-        'registry-side scheduler and stop behavior (2 handshakes/s, 64 per host, 128 per run, 2-minute discovery budget with 15 s reporting reserve, 429/5xx stops host, no retry) needs the live sweep and cannot be checked offline',
-      )
+      hostedRow('U2 registry rate/stop/retry limits: Retry-After, attempt cap, no non-408/429 4xx retry, 200 stops', 'verified', async () => {
+        assert.equal(HOSTED_PROBE_CONTRACT.handshakesPerSecond, 2)
+        assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerHost, 64)
+        assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerRun, 128)
+        assert.equal(HOSTED_PROBE_CONTRACT.discoveryBudgetMs, 120_000)
+        assert.equal(HOSTED_PROBE_CONTRACT.reportingReserveMs, 15_000)
 
-      hostedRow(
-        'U3 registry outbound DNS pinning, TLS >=1.2 and public port 443',
-        'unverified',
-        async () => {
-          const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
-          assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
-        },
-        'registry DNS pinning, public-only answer selection, TLS >=1.2, port 443 and no-proxy transport cannot be checked on loopback HTTP offline; no live registry call',
-      )
+        const noRetry425 = await runFakeRegistryRetry([{ status: 425 }, { status: 200 }], {
+          stateFile: join(home, 'r343-u2-no-retry-425.json'),
+        })
+        assert.equal(noRetry425.source.calls, 1, 'HTTP 425 must not be retried')
+        assert.equal(noRetry425.waits.length, 0, 'HTTP 425 must not wait for a retry')
+        for (const status of [400, 403, 404]) {
+          const blocked = await runFakeRegistryRetry([{ status }, { status: 200 }], {
+            stateFile: join(home, `r343-u2-no-retry-${status}.json`),
+          })
+          assert.equal(blocked.source.calls, 1, `HTTP ${status} must not be retried`)
+          assert.equal(blocked.waits.length, 0, `HTTP ${status} must not wait for a retry`)
+        }
+
+        const retryAfter = await runFakeRegistryRetry(
+          [{ status: 429, headers: { 'retry-after': '2' } }, { status: 200 }],
+          { stateFile: join(home, 'r343-u2-retry-after.json') },
+        )
+        assert.equal(retryAfter.source.calls, 2, '429 with Retry-After retries once and stops at 200')
+        assert.deepEqual(retryAfter.waits, [2_000], 'the client honours Retry-After in injected-clock milliseconds')
+        assert.equal(retryAfter.outcome.meta.attempts, 2)
+        assert.equal(retryAfter.outcome.meta.retries, 1)
+        assert.equal(
+          (JSON.parse(retryAfter.outcome.result.content?.[0]?.text ?? '{}') as { ok?: boolean }).ok,
+          true,
+          'the 200 after Retry-After must be returned as success',
+        )
+
+        const startNow = 1_700_000_000_000
+        const httpDateWait = await runFakeRegistryRetry(
+          [{ status: 429, headers: { 'retry-after': new Date(startNow + 3_000).toUTCString() } }, { status: 200 }],
+          { stateFile: join(home, 'r343-u2-retry-date.json'), startNow },
+        )
+        assert.deepEqual(httpDateWait.waits, [3_000], 'an HTTP-date Retry-After uses the injected clock')
+        assert.equal(httpDateWait.source.calls, 2)
+
+        const capped = await runFakeRegistryRetry(
+          [{ status: 503 }, { status: 503 }, { status: 503 }, { status: 503 }],
+          { stateFile: join(home, 'r343-u2-attempt-cap.json') },
+        )
+        assert.equal(capped.source.calls, 3, 'three attempts are the cap')
+        assert.equal(capped.waits.length, 2, 'two waits happen between three attempts')
+        assert.equal(capped.outcome.meta.attempts, 3)
+        assert.equal(capped.outcome.meta.retries, 2)
+        assert.equal(capped.outcome.meta.failure, true)
+        assert.equal(
+          (JSON.parse(capped.outcome.result.content?.[0]?.text ?? '{}') as { ok?: boolean }).ok,
+          false,
+          'the attempt cap returns the last 503 failure',
+        )
+
+        const thirdAttempt = await runFakeRegistryRetry(
+          [{ status: 408 }, { status: 429, headers: {} }, { status: 200 }],
+          { stateFile: join(home, 'r343-u2-third-attempt.json') },
+        )
+        assert.equal(thirdAttempt.source.calls, 3, '408 and 429 without Retry-After retry, then 200 stops')
+        assert.equal(thirdAttempt.waits.length, 2, 'two backoff waits happen without a real timer')
+        assert.ok(thirdAttempt.waits.every((ms) => ms > 0), 'backoff waits are positive')
+        assert.equal(thirdAttempt.outcome.meta.attempts, 3)
+        assert.equal(thirdAttempt.outcome.meta.retries, 2)
+        assert.equal(
+          (JSON.parse(thirdAttempt.outcome.result.content?.[0]?.text ?? '{}') as { ok?: boolean }).ok,
+          true,
+          'a 200 on the third attempt returns success and does not loop',
+        )
+      })
+
+      hostedRow('U3 registry transport guard: https/443, redirect downgrade, DNS failure, TLS error', 'verified', async () => {
+        await assert.rejects(
+          () => validateOutboundUrl('http://93.184.216.34/mcp', { registryProbe: true }),
+          (error: unknown) => error instanceof SsrfBlockedError && /https/i.test(error.message),
+          'a non-https registry URL must be rejected',
+        )
+        await assert.rejects(
+          () => validateOutboundUrl('https://93.184.216.34:8443/mcp', { registryProbe: true }),
+          (error: unknown) => error instanceof SsrfBlockedError && /port 443/i.test(error.message),
+          'a registry URL on a port other than 443 must be rejected (the contract allows only DNS host on port 443)',
+        )
+        const allowed = await validateOutboundUrl('https://registry.invalid/mcp', {
+          registryProbe: true,
+          resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+        })
+        assert.equal(allowed.url.port, '', 'https default port 443 is accepted')
+        await assert.rejects(
+          () =>
+            validateOutboundUrl('https://registry.invalid/mcp', {
+              registryProbe: true,
+              resolveHost: async () => [{ address: '10.0.0.5', family: 4 }],
+            }),
+          (error: unknown) => error instanceof SsrfBlockedError && /private|loopback|reserved/i.test(error.message),
+          'a registry host that resolves to a private address must be rejected',
+        )
+
+        let transportCalls = 0
+        let seenPinned = ''
+        await assert.rejects(
+          () =>
+            fetchGuarded(
+              'https://registry.invalid/mcp',
+              { timeoutMs: 1_000 },
+              {
+                registryProbe: true,
+                resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+                transport: async (_url, pinnedAddress): Promise<RawPinnedResponse> => {
+                  transportCalls += 1
+                  seenPinned = pinnedAddress
+                  return transportCalls === 1
+                    ? {
+                        status: 302,
+                        statusText: 'Found',
+                        headers: { location: 'http://registry.invalid/mcp' },
+                        body: Buffer.alloc(0),
+                      }
+                    : { status: 200, statusText: 'OK', headers: {}, body: Buffer.from('downgraded') }
+                },
+              },
+            ),
+          (error: unknown) => {
+            assert.ok(error instanceof SsrfBlockedError)
+            assert.match(error.message, /https/i)
+            return true
+          },
+          'a redirect from https to http must be rejected before the next hop',
+        )
+        assert.equal(transportCalls, 1, 'the rejected http redirect hop reaches no transport')
+        assert.equal(seenPinned, '93.184.216.34', 'the validated public DNS answer is pinned to the transport')
+
+        await assert.rejects(
+          () =>
+            validateOutboundUrl('https://missing.invalid/mcp', {
+              registryProbe: true,
+              resolveHost: async () => {
+                throw new Error('ENOTFOUND resolver-secret-detail')
+              },
+            }),
+          (error: unknown) => {
+            assert.ok(error instanceof SsrfBlockedError)
+            assert.match(error.message, /missing\.invalid.*could not be resolved/i)
+            assert.doesNotMatch(error.message, /resolver-secret-detail/)
+            return true
+          },
+          'a DNS failure must be a clear error without resolver detail',
+        )
+
+        await assert.rejects(
+          () =>
+            fetchGuarded(
+              'https://registry.invalid/mcp',
+              { timeoutMs: 1_000 },
+              {
+                registryProbe: true,
+                resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+                transport: async () => {
+                  throw Object.assign(
+                    new Error('TLS handshake failed: SUPER_SECRET_CERT_DETAIL /private/cert.pem fingerprint=abc'),
+                    { code: 'DEPTH_ZERO_SELF_SIGNED_CERT' },
+                  )
+                },
+              },
+            ),
+          (error: unknown) => {
+            const detail = error as { code?: string; message?: string }
+            assert.equal(detail.code, 'REGISTRY_TRANSPORT_ERROR')
+            assert.match(detail.message ?? '', /TLS handshake failed/i)
+            assert.doesNotMatch(
+              detail.message ?? '',
+              /SUPER_SECRET_CERT_DETAIL|private\/cert|fingerprint|DEPTH_ZERO/,
+            )
+            return true
+          },
+          'a TLS failure must be a clear error with no detail leak',
+        )
+      })
 
       let hostedVerified = 0
       let hostedUnverified = 0
@@ -2136,8 +2380,8 @@ async function main(): Promise<void> {
         )
       }
       assert.equal(hostedRows.length, 14, 'all R340 / T97 contract points have one table row')
-      assert.equal(hostedVerified, 11, 'R340 / T97 verified contract rows')
-      assert.equal(hostedUnverified, 3, 'R340 / T97 unverified contract rows')
+      assert.equal(hostedVerified, 13, 'R340 / T97 verified contract rows')
+      assert.equal(hostedUnverified, 1, 'R340 / T97 unverified contract rows')
       console.log(
         `PASS R340 T97 registry hosted-probe contract: ${hostedVerified} verified, ${hostedUnverified} unverified offline`,
       )

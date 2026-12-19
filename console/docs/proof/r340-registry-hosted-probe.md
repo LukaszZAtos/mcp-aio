@@ -77,12 +77,13 @@ the exact credential-less request.
 | V10 | Probe never calls a tool | Recorded request methods are exactly `initialize`, `notifications/initialized`, `tools/list`; no `tools/call` | - | verified |
 | V11 | 6 s probe timeout and no retries; slow answer fails | Full handshake completes below 6,000 ms with exactly three requests | Loopback fault route waits 6.5 s; request aborts at 6 s and checker refuses the slow answer | verified |
 | U1 | Public credential-less hosted probe | Credential-less `initialize` against `/mcp` answers 401 with a Bearer challenge; the endpoint stays unverified under D30; `server.json` remote is query-string ineligible | - | **unverified**: no live registry call; D30 keeps `/mcp` auth-protected, so a real sweep receives 401 and leaves it unverified |
-| U2 | Registry sweep rate, stop and retry limits | Contract constants recorded: 2 handshakes/s, 64 per host, 128 per run, 2-minute discovery budget with 15 s reserve, 429/5xx stops host, no retry | - | **unverified**: registry-side scheduler and stop behavior needs the live sweep and cannot be checked offline |
-| U3 | Registry outbound DNS pinning, TLS >=1.2 and public port 443 | Loopback HTTP handshake works, but local HTTP cannot exercise the registry transport | - | **unverified**: DNS pinning, public-IP selection, TLS 1.2+, port 443 and no-proxy transport need a live registry call |
+| U2 | Registry rate, stop and retry limits | Verified by `U2 registry rate/stop/retry limits: Retry-After, attempt cap, no non-408/429 4xx retry, 200 stops` (R343): the fake registry response source covers 429 with `Retry-After`, 503, 408, 429 without `Retry-After` and 200 on the third attempt; the injected clock/sleep proves `Retry-After` waits 2,000 ms and an HTTP-date waits 3,000 ms with no real waiting; the attempt cap is 3; 400/403/404/425 each make 1 call with 0 waits; 200 stops after a retry. Contract constants stay 2 handshakes/s, 64 per host, 128 per run, 2-minute discovery budget with 15 s reserve. | HTTP 425 retry was red before fix (`2 !== 1`); now 1 call | verified |
+| U3 | Registry transport (DNS pinning, TLS >=1.2, public port 443) | Verified by `U3 registry transport guard: https/443, redirect downgrade, DNS failure, TLS error` (R343): non-https rejected; custom port rejected (the contract allows only a DNS host on port 443; explicit custom ports are not allowed); private DNS answer rejected; pinned public address reaches the injected transport; https-to-http redirect rejected before the second transport call; unknown host gives a clear `could not be resolved` error with no resolver detail; TLS failure gives `REGISTRY_TRANSPORT_ERROR` with no cert/secret detail. | Old `validateOutboundUrl` accepted `http://` (`U3_BEFORE_HTTP_ACCEPTED http: 93.184.216.34`); raw TLS error detail leaked before the wrapper | verified |
 
-Counts: **11 verified contract points, 3 unverified contract points**. Every
-unverified point is named above (U1, U2, U3) with its reason and does not
-pretend to pass. No other contract point is unverified.
+Counts: **13 verified contract points, 1 unverified contract point**. Every
+unverified point is named above (U1) with its reason and does not pretend to
+pass. No other contract point is unverified. R343 closes U2 and U3; see
+`console/docs/proof/r343-registry-contract-u2-u3.md`.
 
 ## Handler fix found by the new row
 

@@ -128,6 +128,31 @@ export interface SsrfOptions {
   allowLocal?: boolean
   /** Test hook: replace DNS resolution; production uses node:dns/promises lookup. */
   resolveHost?: (host: string) => Promise<Array<{ address: string; family: number }>>
+  /** Registry hosted probe contract: HTTPS, port 443, no query/fragment, sanitized transport errors. */
+  registryProbe?: boolean
+  /** Test hook: replace the pinned HTTP(S) transport; no test reaches the internet. */
+  transport?: (
+    url: URL,
+    pinnedAddress: string,
+    init: { method: string; headers?: Record<string, string>; body?: string; signal: AbortSignal },
+  ) => Promise<RawPinnedResponse>
+}
+
+export class RegistryTransportError extends Error {
+  readonly code = 'REGISTRY_TRANSPORT_ERROR'
+  constructor(message: string) {
+    super(message)
+    this.name = 'RegistryTransportError'
+  }
+}
+
+function registryTransportFailure(error: unknown): RegistryTransportError {
+  const name = error instanceof Error ? error.name : ''
+  const text = error instanceof Error ? error.message : ''
+  if (/tls|ssl|cert|handshake|self[- ]signed|verify|eproto/i.test(`${name} ${text}`)) {
+    return new RegistryTransportError('Registry probe TLS handshake failed; certificate details were omitted.')
+  }
+  return new RegistryTransportError('Registry probe connection failed; transport details were omitted.')
 }
 
 function checkAddress(address: string, host: string, opts: SsrfOptions): void {
@@ -146,6 +171,17 @@ export async function validateOutboundUrl(rawUrl: string, opts: SsrfOptions = {}
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new SsrfBlockedError('only http:// and https:// URLs are allowed.')
+  }
+  if (opts.registryProbe) {
+    if (url.protocol !== 'https:') {
+      throw new SsrfBlockedError('a registry probe requires an https:// URL.')
+    }
+    if (url.port && url.port !== '443') {
+      throw new SsrfBlockedError('a registry probe requires port 443; custom ports are not allowed by the contract.')
+    }
+    if (url.search || url.hash) {
+      throw new SsrfBlockedError('a registry probe URL must not contain a query string or fragment.')
+    }
   }
   if (url.username || url.password) {
     throw new SsrfBlockedError('credentials in the URL are not allowed; use headers or {{secret:name}} placeholders.')
@@ -184,7 +220,7 @@ export interface GuardedFetchResult {
   body: Buffer
 }
 
-interface RawPinnedResponse {
+export interface RawPinnedResponse {
   status: number
   statusText: string
   headers: Record<string, string>
@@ -285,12 +321,19 @@ export async function fetchGuarded(
     const checked = await validateOutboundUrl(currentUrl, opts)
     const pinnedAddress = checked.addresses[0]!
     const signal = combineWithBudgetSignal(init.timeoutMs)
-    const raw = await requestPinned(checked.url, pinnedAddress, {
-      method,
-      headers: init.headers,
-      body: method === 'GET' || method === 'HEAD' ? undefined : body,
-      signal,
-    })
+    const transport = opts.transport ?? requestPinned
+    let raw: RawPinnedResponse
+    try {
+      raw = await transport(checked.url, pinnedAddress, {
+        method,
+        headers: init.headers,
+        body: method === 'GET' || method === 'HEAD' ? undefined : body,
+        signal,
+      })
+    } catch (error) {
+      if (opts.registryProbe) throw registryTransportFailure(error)
+      throw error
+    }
     if (REDIRECT_STATUS.has(raw.status)) {
       const location = raw.headers.location
       if (!location) throw new SsrfBlockedError('redirect response has no Location header.')

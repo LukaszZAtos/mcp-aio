@@ -185,7 +185,7 @@ function resultText(result: ResilientToolResult): string {
     .join('\n')
 }
 
-const RETRYABLE_HTTP_STATUS = new Set([408, 425, 429, 500, 502, 503, 504])
+const RETRYABLE_HTTP_STATUS = new Set([408, 429, 500, 502, 503, 504])
 const NON_RETRYABLE_CODES = new Set([
   'INVALID_ARGUMENTS',
   'APPROVAL_REQUIRED',
@@ -200,18 +200,18 @@ const NON_RETRYABLE_CODES = new Set([
   'TIMEOUT',
 ])
 
-function parseRetryAfter(headers: unknown): number | null {
+function parseRetryAfter(headers: unknown, now: number = Date.now()): number | null {
   if (!headers || typeof headers !== 'object') return null
   const raw = (headers as Record<string, unknown>)['retry-after'] ?? (headers as Record<string, unknown>)['Retry-After']
   if (typeof raw !== 'string' && typeof raw !== 'number') return null
   const text = String(raw).trim()
   if (/^\d+(?:\.\d+)?$/.test(text)) return Math.min(60_000, Math.max(0, Math.round(Number(text) * 1000)))
   const date = Date.parse(text)
-  if (Number.isFinite(date)) return Math.min(60_000, Math.max(0, date - Date.now()))
+  if (Number.isFinite(date)) return Math.min(60_000, Math.max(0, date - now))
   return null
 }
 
-function classifyResult(result: ResilientToolResult): { failed: boolean; retryable: boolean; retryAfterMs: number | null; reason: string } {
+function classifyResult(result: ResilientToolResult, now: number = Date.now()): { failed: boolean; retryable: boolean; retryAfterMs: number | null; reason: string } {
   const payload = parsedText(result)
   if (result.isError) {
     const code = typeof payload?.code === 'string' ? payload.code : null
@@ -224,7 +224,7 @@ function classifyResult(result: ResilientToolResult): { failed: boolean; retryab
       /timeout|timed out|abort|fetch failed|econn|enotfound|eai_again|socket|network|unavailable|upstream|rate limit|too many|429|500|502|503|504/i.test(
         message,
       )
-    return { failed: true, retryable, retryAfterMs: parseRetryAfter(payload?.headers), reason: code ?? 'error' }
+    return { failed: true, retryable, retryAfterMs: parseRetryAfter(payload?.headers, now), reason: code ?? 'error' }
   }
   if (payload && payload.ok === false) {
     const status = typeof payload.status === 'number' ? payload.status : null
@@ -232,7 +232,7 @@ function classifyResult(result: ResilientToolResult): { failed: boolean; retryab
       return {
         failed: true,
         retryable: true,
-        retryAfterMs: status === 429 ? parseRetryAfter(payload.headers) : null,
+        retryAfterMs: status === 429 ? parseRetryAfter(payload.headers, now) : null,
         reason: `HTTP ${status}`,
       }
     }
@@ -256,20 +256,32 @@ export function resilienceSettingsFromConfig(config: Config): ResilienceSettings
   }
 }
 
+export interface ResilienceRuntime {
+  /** Test hook: replace the wall clock used for retry deadlines and Retry-After dates. */
+  now?: () => number
+  /** Test hook: replace the real retry sleep. Production uses setTimeout. */
+  sleep?: (ms: number) => Promise<void>
+}
+
 export class ResilienceService {
   private readonly breakers = new Map<string, BreakerState>()
   private readonly idempotency = new Map<string, IdempotencyEntry>()
   private readonly stateFile: string
   private readonly lockDir: string
+  private readonly now: () => number
+  private readonly wait: (ms: number) => Promise<void>
   private loaded = false
   private loadPromise: Promise<void> | null = null
 
   constructor(
     private readonly settings: ResilienceSettings,
     stateFile?: string,
+    runtime: ResilienceRuntime = {},
   ) {
     this.stateFile = stateFile ?? join('/tmp', 'agent-env-resilience-memory.json')
     this.lockDir = join(dirname(this.stateFile), '.locks')
+    this.now = runtime.now ?? (() => Date.now())
+    this.wait = runtime.sleep ?? sleep
   }
 
   getStateFile(): string {
@@ -618,7 +630,7 @@ export class ResilienceService {
     await this.refreshState()
     const meta: Record<string, unknown> = {}
     const budgetMs = spec.timeoutMs ?? this.timeoutFor(spec.tool, spec.group)
-    const deadline = Date.now() + budgetMs
+    const deadline = this.now() + budgetMs
     meta.timeoutMs = budgetMs
     const dependency = this.dependencyForTool(spec.tool)
     if (dependency) meta.dependency = dependency
@@ -721,7 +733,7 @@ export class ResilienceService {
             meta,
           }
         }
-        const remaining = deadline - Date.now()
+        const remaining = deadline - this.now()
         if (remaining <= 0) {
           await finishPending(lastResult ?? { content: [] }, false)
           return this.timeoutOutcome(spec, budgetMs, meta, attempts, retries, dependency)
@@ -766,7 +778,7 @@ export class ResilienceService {
             meta,
           }
         }
-        if (race.kind === 'timeout' || timedOut || Date.now() >= deadline) {
+        if (race.kind === 'timeout' || timedOut || this.now() >= deadline) {
           invokePromise.catch(() => undefined)
           await finishPending(lastResult ?? { content: [] }, false)
           return this.timeoutOutcome(spec, budgetMs, meta, attempts, retries, dependency)
@@ -783,7 +795,7 @@ export class ResilienceService {
           result = race.result
         }
         lastResult = result
-        const cls = classifyResult(result)
+        const cls = classifyResult(result, this.now())
         if (!cls.failed) {
           if (dependency) await this.recordCircuitSuccess(dependency)
           meta.attempts = attempts
@@ -796,9 +808,9 @@ export class ResilienceService {
         if (!canRetry) break
         const jitter = cls.retryAfterMs === null ? Math.round(this.settings.retryBaseMs * (0.8 + Math.random() * 0.4)) : 0
         const waitMs = cls.retryAfterMs !== null ? cls.retryAfterMs : Math.max(1, this.settings.retryBaseMs * 2 ** (attempt - 1)) + jitter
-        if (Date.now() + waitMs + 25 >= deadline) break
+        if (this.now() + waitMs + 25 >= deadline) break
         retries += 1
-        await sleep(waitMs)
+        await this.wait(waitMs)
       }
 
       const finalResult = lastResult ?? failCode('UPSTREAM_UNAVAILABLE', `Tool "${spec.tool}" failed.`, 'Check the upstream service and retry once if safe.')

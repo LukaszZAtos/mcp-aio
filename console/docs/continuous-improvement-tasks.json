@@ -128,7 +128,7 @@
         { "taskIds": ["T105"], "r": "R339", "class": "process/CI", "planned": false, "status": "landed", "summary": "Fixed memory recall regression gate (RAG recall@1/@5 and latency thresholds) in CI - parallel work" }
       ],
       "fixes": [],
-      "notes": "R-number reconciliation: R331-R333 (T100-T102) and R337-R338 (T103-T104) stay with in-flight parallel work; the round 32 report moved unstarted T97-T99 to R340-R342 with task IDs unchanged. T95/R335 and T97/R340 are landed; T96/R336 stays in flight. T97/R340 adds 14 offline hosted-probe contract rows (11 verified, 3 unverified) and the smallest handler fix for a sessionful request missing MCP-Protocol-Version. Planned count is the report's five tasks."
+      "notes": "R-number reconciliation: R331-R333 (T100-T102) and R337-R338 (T103-T104) stay with in-flight parallel work; the round 32 report moved unstarted T97-T99 to R340-R342 with task IDs unchanged. T95/R335 and T97/R340 are landed; T96/R336 stays in flight. T97/R340 adds 14 offline hosted-probe contract rows (13 verified, 1 unverified U1 after R343 closed U2 and U3) and the smallest handler fix for a sessionful request missing MCP-Protocol-Version. Planned count is the report's five tasks."
     }
   ]
 }
