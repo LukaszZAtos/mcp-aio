@@ -172,11 +172,7 @@ export const readOnlyResultSchema = z
       .object({
         dataOnly: z.literal(true),
         source: z.string(),
-        notice: z.string(),
-        hash: z.string().optional(),
-        contentHash: z.string().optional(),
-        hashAlgorithm: z.string().optional(),
-        fetchedAt: z.string().optional(),
+        hash: z.string(),
       })
       .passthrough()
       .optional(),

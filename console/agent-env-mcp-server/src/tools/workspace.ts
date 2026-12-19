@@ -111,17 +111,21 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
       inputSchema: z.object({
         path: z.string().min(1).max(500),
         content: z.string().max(500_000),
-        scope: z.enum(['workspace', 'sandbox']).optional().default('workspace'),
+        // R331: zod v4 marks `.default()` properties as required in JSON
+        // Schema. Keep the default advertised, but make scope optional so an
+        // agent that omits it does not send the default on every call.
+        scope: z.enum(['workspace', 'sandbox']).optional().meta({ default: 'workspace' }),
       }),
       outputSchema: outputSchemaFor('fs_write'),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {
       try {
-        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const scope = args.scope ?? 'workspace'
+        const { target } = await resolveWorkspaceTarget(config, scope, args.path, options)
         await writeFileAtomic(target, args.content)
         return okJson({
-          scope: args.scope,
+          scope,
           path: args.path,
           bytes: Buffer.byteLength(args.content, 'utf8'),
         })

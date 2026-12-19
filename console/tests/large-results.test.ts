@@ -354,10 +354,10 @@ async function main(): Promise<void> {
     assert.ok(artifactMarkerIndex > 0, 'artifact content must carry the untrusted-content marker')
     const artifactBody = artifactText.slice(0, artifactMarkerIndex)
     const artifactMarker = artifactText.slice(artifactMarkerIndex + 1)
-    assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource\]/)
-    assert.ok(artifactMarker.includes(`contentHash=${env.sha256}`), 'artifact marker must carry the raw artifact hash')
+    assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource hash=/)
+    assert.ok(artifactMarker.includes(`hash=${env.sha256}`), 'artifact marker must carry the raw artifact hash')
     assert.ok(Buffer.byteLength(artifactBody, 'utf8') <= link.size, 'sanitisation never grows the artifact body')
-    assert.match(artifactMarker, /contentHash=[a-f0-9]{64} hashAlgorithm=sha256/)
+    assert.match(artifactMarker, /hash=[a-f0-9]{64}\]$/)
     assert.equal(artifactText.split('[UNTRUSTED_CONTENT').length - 1, 1, 'the marker must appear exactly once')
 
     // The artifact board and slice resources are untrusted JSON data too.

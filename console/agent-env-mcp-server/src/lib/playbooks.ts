@@ -420,7 +420,7 @@ export function playbookById(id: string): Playbook | undefined {
 /** Short title list sent in the start instructions (progressive disclosure). */
 export const PLAYBOOK_TITLES_LINE = `Playbooks (ready macros, full body on demand): ${PLAYBOOKS.map(
   (playbook) => `${playbook.id} = ${playbook.title}`,
-).join('; ')}. Read one with the resource agentenv://playbooks/<id> (index: agentenv://playbooks).`
+).join('; ')}. Read one: agentenv://playbooks/<id> (index: agentenv://playbooks).`
 
 /** Compact index returned by agentenv://playbooks: no step bodies, only titles and tools. */
 export function playbooksIndex(): Record<string, unknown> {

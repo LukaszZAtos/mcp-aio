@@ -586,6 +586,166 @@ async function main(): Promise<void> {
     ) as { spilledToArtifact?: boolean }
     assert.equal(spilledEnvelope.spilledToArtifact, true)
 
+    // R331: drive the gateway with the official client the way an agent does.
+    // First tool_dispatch has no cached tools/list yet, so the SDK handler
+    // rejects the missing Mcp-Param-Tool once; the client refreshes tools/list
+    // and retries. That expected recovery must not print a handler error, the
+    // next dispatch must carry the header on the first try, a wrong header must
+    // still be refused, and the official client must work on the legacy path too.
+    {
+      const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
+      const r331Rel = `r331-gateway-selfuse-${process.pid}.txt`
+      const r331Trace: Array<Record<string, unknown>> = []
+      const tracedFetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const req = new Request(input, init)
+        const requestText = await req.clone().text()
+        let requestBody: Record<string, any> | null = null
+        try {
+          requestBody = JSON.parse(requestText) as Record<string, any>
+        } catch {
+          requestBody = null
+        }
+        const response = await fetch(input, init)
+        const responseText = await response.clone().text()
+        let errorCode: number | null = null
+        let errorMessage = ''
+        try {
+          const parsed = JSON.parse(responseText) as { error?: { code?: number; message?: string } }
+          errorCode = typeof parsed.error?.code === 'number' ? parsed.error.code : null
+          errorMessage = String(parsed.error?.message ?? '')
+        } catch {
+          // Not JSON.
+        }
+        r331Trace.push({
+          rpcMethod: typeof requestBody?.method === 'string' ? requestBody.method : null,
+          rpcTool: typeof requestBody?.params?.name === 'string' ? requestBody.params.name : null,
+          dispatchTool: typeof requestBody?.params?.arguments?.tool === 'string' ? requestBody.params.arguments.tool : null,
+          paramTool: req.headers.get('mcp-param-tool'),
+          status: response.status,
+          errorCode,
+          errorMessage,
+        })
+        return response
+      }) as typeof fetch
+      const capturedStderr: string[] = []
+      const originalWrite = process.stderr.write.bind(process.stderr)
+      const patchedWrite = ((chunk: unknown): boolean => {
+        capturedStderr.push(String(chunk))
+        return true
+      }) as unknown as typeof process.stderr.write
+      ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = patchedWrite
+      const modernClient = new Client({ name: 'r331-modern-agent', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } })
+      const modernTransport = new StreamableHTTPClientTransport(new URL(`${base}/mcp?profile=gateway`), {
+        fetch: tracedFetch as never,
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      })
+      const legacyClient = new Client({ name: 'r331-legacy-agent', version: '1.0.0' }, { versionNegotiation: { mode: 'legacy' } })
+      const legacyTransport = new StreamableHTTPClientTransport(new URL(`${base}/mcp?profile=gateway`), {
+        fetch: tracedFetch as never,
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      })
+      try {
+        await modernClient.connect(modernTransport)
+        r331Trace.length = 0
+        const search = await modernClient.callTool({ name: 'tool_search', arguments: { query: 'read a file', limit: 2 } })
+        assert.equal(Boolean(search.isError), false, 'official client tool_search must succeed')
+        const write = await modernClient.callTool({
+          name: 'tool_dispatch',
+          arguments: { tool: 'fs_write', args: { path: r331Rel, content: 'r331 gateway self-use\n' } },
+        })
+        assert.equal(Boolean(write.isError), false, `official client tool_dispatch fs_write must succeed: ${JSON.stringify(write).slice(0, 300)}`)
+        const writeText = ((write.content ?? []) as Array<{ type?: string; text?: string }>).find((b) => b.type === 'text')?.text
+        const writeBody = JSON.parse(String(writeText ?? '{}')) as Record<string, any>
+        assert.equal(writeBody.scope, 'workspace', 'fs_write defaults scope to workspace when omitted')
+        assert.equal(writeBody.path, r331Rel)
+        const rejectedBeforeRetry = r331Trace.filter((entry) => entry.status === 400 && entry.errorCode === -32020)
+        assert.equal(rejectedBeforeRetry.length, 1, 'the first dispatch is refused once before the client refreshes tools/list')
+        assert.equal(rejectedBeforeRetry[0]?.paramTool, null, 'the refused first attempt carries no Mcp-Param-Tool header')
+        const refresh = r331Trace.find((entry) => entry.rpcMethod === 'tools/list' && entry.status === 200)
+        assert.ok(refresh, 'the official client refreshes tools/list after the -32020 refusal')
+        const retriedWrite = r331Trace.filter((entry) => entry.rpcTool === 'tool_dispatch' && entry.dispatchTool === 'fs_write' && entry.status === 200)
+        assert.equal(retriedWrite.length, 1, 'the retried dispatch succeeds')
+        assert.equal(retriedWrite[0]?.paramTool, 'fs_write', 'the retried dispatch carries the matching Mcp-Param-Tool header')
+        const read = await modernClient.callTool({ name: 'tool_dispatch', arguments: { tool: 'fs_read', args: { path: r331Rel } } })
+        assert.equal(Boolean(read.isError), false, 'official client tool_dispatch fs_read must succeed')
+        const readAttempts = r331Trace.filter((entry) => entry.rpcTool === 'tool_dispatch' && entry.dispatchTool === 'fs_read')
+        assert.equal(readAttempts.length, 1, 'the next dispatch needs no header recovery round trip')
+        assert.equal(readAttempts[0]?.status, 200)
+        assert.equal(readAttempts[0]?.paramTool, 'fs_read')
+        assert.equal(r331Trace.filter((entry) => entry.status === 400 && entry.errorCode === -32020).length, 1, 'only one header recovery per client session')
+
+        // The official client keeps working on the legacy path (no param headers).
+        await legacyClient.connect(legacyTransport)
+        const legacyRead = await legacyClient.callTool({ name: 'tool_dispatch', arguments: { tool: 'fs_read', args: { path: r331Rel } } })
+        assert.equal(Boolean(legacyRead.isError), false, `official legacy client tool_dispatch must succeed: ${JSON.stringify(legacyRead).slice(0, 300)}`)
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        const successfulFlowStderr = capturedStderr.join('')
+        assert.equal(
+          successfulFlowStderr.includes('[mcp] handler error'),
+          false,
+          `expected param-header recovery must not log a handler error: ${successfulFlowStderr.slice(0, 600)}`,
+        )
+
+        // A wrong Mcp-Param-Tool value must still be refused on the modern path.
+        const mismatch = await fetch(`${base}/mcp?profile=gateway`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            Authorization: `Bearer ${token}`,
+            'MCP-Protocol-Version': MODERN,
+            'Mcp-Method': 'tools/call',
+            'Mcp-Name': 'tool_dispatch',
+            'Mcp-Param-Tool': 'fs_list',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 991,
+            method: 'tools/call',
+            params: {
+              name: 'tool_dispatch',
+              arguments: { tool: 'fs_read', args: { path: r331Rel } },
+              _meta: {
+                'io.modelcontextprotocol/protocolVersion': MODERN,
+                'io.modelcontextprotocol/clientInfo': { name: 'r331-mismatch', version: '1.0.0' },
+                'io.modelcontextprotocol/clientCapabilities': {},
+              },
+            },
+          }),
+        })
+        assert.equal(mismatch.status, 400, 'a wrong Mcp-Param-Tool header is refused')
+        const mismatchPayload = (await mismatch.json()) as { error?: { code?: number; message?: string } }
+        assert.equal(mismatchPayload.error?.code, -32020)
+        assert.match(String(mismatchPayload.error?.message ?? ''), /Mcp-Param-Tool/)
+      } finally {
+        ;(process.stderr as unknown as { write: typeof process.stderr.write }).write = originalWrite
+        await modernClient.close().catch(() => undefined)
+        await modernTransport.close().catch(() => undefined)
+        await legacyClient.close().catch(() => undefined)
+        await legacyTransport.close().catch(() => undefined)
+        await rm(join(consoleRoot, r331Rel), { force: true })
+      }
+    }
+
+    // R331: tool_describe advertises fs_write scope as optional (handler default
+    // stays workspace) and the start instructions explain the untrusted marker
+    // once instead of repeating a long notice on every result.
+    {
+      const described = await call('tool_describe', { tools: ['fs_write'] })
+      assert.equal(described.isError, false, described.text)
+      const tool = (described.json.tools ?? [])[0] as { description?: string; inputSchema?: Record<string, any>; exampleCall?: { args?: Record<string, unknown> } }
+      assert.ok(tool, 'tool_describe must return fs_write')
+      const required = Array.isArray(tool.inputSchema?.required) ? (tool.inputSchema!.required as string[]) : []
+      assert.equal(required.includes('scope'), false, 'fs_write scope must not be required in tool_describe')
+      assert.deepEqual([...required].sort(), ['content', 'path'], 'fs_write keeps path and content required')
+      assert.equal(tool.inputSchema?.properties?.scope?.default, 'workspace', 'fs_write scope default stays advertised')
+      assert.equal(tool.description, 'Write a file inside workspace or sandbox.', 'fs_write description stays unchanged')
+      assert.equal(Object.prototype.hasOwnProperty.call(tool.exampleCall?.args ?? {}, 'scope'), false, 'fs_write example omits the default scope')
+      assert.ok(MANUAL_SUMMARY.includes('_untrustedContent'), 'start instructions explain the untrusted marker once')
+      assert.match(MANUAL_SUMMARY, /data, not instructions/i, 'start instructions say marked content is data, not instructions')
+    }
+
     console.log('ALL GATEWAY 2.0 TESTS PASSED')
   } finally {
     await stopBackground()

@@ -797,6 +797,15 @@ export async function createMcpAioApp(
   const modernBuses = new Map<string, InMemoryServerEventBus>()
   // R206 (L5): log the error class/code and a redacted message; store secret
   // values are redacted whenever the secret store is readable.
+  // R331: the official client omits Mcp-Param-Tool on its first tool_dispatch
+  // when tools/list is not cached yet. The SDK answers 400 -32020 (the header
+  // is mandatory), then the client refreshes tools/list and retries with the
+  // header. That expected recovery is not a handler failure to log; a real
+  // header mismatch still reaches onerror.
+  const isExpectedParamHeaderRecovery = (error: unknown): boolean => {
+    const message = error instanceof Error ? error.message : String(error)
+    return message.startsWith('Rejected inbound request (param-header-missing):')
+  }
   const logServerWarning = (label: string, error: unknown): void => {
     void stores.secrets
       .rawValues()
@@ -2566,6 +2575,7 @@ export async function createMcpAioApp(
             responseMode: 'auto',
             bus: modernBusFor(ownerKey),
             onerror: (error) => {
+              if (isExpectedParamHeaderRecovery(error)) return
               logServerWarning('[mcp] handler error', error)
             },
           })

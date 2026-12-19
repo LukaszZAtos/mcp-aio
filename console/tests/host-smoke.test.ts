@@ -818,8 +818,8 @@ async function main(): Promise<void> {
       const artifactMarkerIndex = artifactText.lastIndexOf('\n[UNTRUSTED_CONTENT')
       assert.ok(artifactMarkerIndex > 0, 'the full artifact must carry the untrusted-content marker')
       const artifactMarker = artifactText.slice(artifactMarkerIndex + 1)
-      assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource\]/)
-      assert.ok(artifactMarker.includes(`contentHash=${envelope.sha256}`), 'artifact marker hash must match the envelope')
+      assert.match(artifactMarker, /^\[UNTRUSTED_CONTENT source=artifact:resource hash=/)
+      assert.ok(artifactMarker.includes(`hash=${envelope.sha256}`), 'artifact marker hash must match the envelope')
       assert.ok(Buffer.byteLength(artifactText.slice(0, artifactMarkerIndex), 'utf8') <= link!.size, 'sanitised artifact body fits the link size')
       assert.equal(artifactText.split('[UNTRUSTED_CONTENT').length - 1, 1, 'artifact marker must appear once')
     })
@@ -957,7 +957,7 @@ async function main(): Promise<void> {
       const ownMarkerIndex = ownText.lastIndexOf('\n[UNTRUSTED_CONTENT')
       assert.ok(ownMarkerIndex > 0, 'token A artifact carries the untrusted marker')
       const ownMarker = ownText.slice(ownMarkerIndex + 1)
-      assert.ok(ownMarker.includes(`contentHash=${aEnvelope.sha256}`), 'token A artifact marker carries the raw hash')
+      assert.ok(ownMarker.includes(`hash=${aEnvelope.sha256}`), 'token A artifact marker carries the raw hash')
       assert.ok(Buffer.byteLength(ownText.slice(0, ownMarkerIndex), 'utf8') <= aLink!.size, 'sanitised artifact body fits the link size')
 
       const submittedA = await agentAClient!.callTool({
