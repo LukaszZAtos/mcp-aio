@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -150,6 +150,34 @@ async function main(): Promise<void> {
     const listed = parse(await tools.get('continuous_improvement_experiment')!.handler({ action: 'list', category: 'tool_search' }))
     assert.equal(listed.count, 1)
 
+    // R239: frozenSetPath must stay inside workspaceDir by path segment, not by a string prefix.
+    const boundaryStore = new ContinuousImprovementStore(join(dir, 'boundary', 'experiments.json'), { workspaceDir: join(dir, 'ws') })
+    await boundaryStore.init()
+    await mkdir(join(dir, 'ws'), { recursive: true })
+    await mkdir(join(dir, 'ws2'), { recursive: true })
+    await writeFile(join(dir, 'ws', 'frozen.txt'), 'inside\n', 'utf8')
+    await writeFile(join(dir, 'ws2', 'frozen.txt'), 'sibling\n', 'utf8')
+    const insideSha = createHash('sha256').update('inside\n').digest('hex')
+    const siblingSha = createHash('sha256').update('sibling\n').digest('hex')
+    const boundaryBase = {
+      category: 'tool_search' as const,
+      title: 'Boundary frozen set',
+      description: 'Frozen set path must not escape the workspace through a sibling prefix.',
+      hypothesis: { statement: 'Boundary check', metric: 'top1', expectedDirection: 'increase' as const },
+      before: { value: 1 },
+      measurement: { frozenSetName: 'boundary', controlMode: 'before_after' as const },
+    }
+    const insideRecord = await boundaryStore.record({
+      ...boundaryBase,
+      measurement: { ...boundaryBase.measurement, frozenSetPath: 'frozen.txt', frozenSetSha256: insideSha },
+    })
+    assert.equal(insideRecord.measurement.frozenSetVerified, true, 'a frozen set inside workspaceDir verifies')
+    const siblingRecord = await boundaryStore.record({
+      ...boundaryBase,
+      measurement: { ...boundaryBase.measurement, frozenSetPath: '../ws2/frozen.txt', frozenSetSha256: siblingSha },
+    })
+    assert.equal(siblingRecord.measurement.frozenSetVerified, false, 'a sibling directory sharing the workspace prefix is outside workspaceDir')
+
     // 3. Decision rules: cannot decide before measure; non-improving cannot be adopted; revert needs rollback.
     const earlyDecide = await tools.get('continuous_improvement_experiment')!.handler({
       action: 'decide',
@@ -181,6 +209,15 @@ async function main(): Promise<void> {
     assert.equal(outcomeAfterAdopt.records[0]!.source, 'continuous_improvement')
     assert.equal(outcomeAfterAdopt.records[0]!.kind, 'experiment_adopted')
     assert.equal((outcomeAfterAdopt.records[0]!.evidence as any).experimentId, expA.id)
+    const reDecide = await tools.get('continuous_improvement_experiment')!.handler({
+      action: 'decide',
+      id: expA.id,
+      options: { decision: 'inconclusive', reason: 'second decision' },
+    })
+    assert.equal(reDecide.isError, true, 'a decided experiment cannot be decided again')
+    assert.match(reDecide.content[0]!.text!, /already has decision adopted/)
+    await outcomes.waitForPending()
+    assert.equal((await outcomes.all()).records.length, 1, 'a refused second decision appends no outcome')
 
     // Non-improving experiment: adopted is refused, reverted without rollback is refused, reverted with rollback succeeds.
     const expB = parse(await tools.get('continuous_improvement_experiment')!.handler({
@@ -304,6 +341,10 @@ async function main(): Promise<void> {
     assert.equal(pureA.proposals.length, 3)
     assert.equal(pureA.deviations[0]!.severity >= pureA.deviations[1]!.severity, true)
     assert.equal(JSON.stringify(pureA).includes('toolId'), false)
+    const scopedToolSearch = buildCycleProposals(pureInput, 3, 'tool_search')
+    assert.equal(scopedToolSearch.proposals.length, 1, 'category filter runs before the top-3 selection')
+    assert.equal(scopedToolSearch.proposals[0]!.sourceDeviation, 'dev_trace_errors')
+    assert.equal(scopedToolSearch.deviations.every((row) => row.category === 'tool_search'), true)
 
     // 6. KPI trend: current/previous/change/changePct/trend/improving for experiment metrics and outcomes.
     const baseExperiment = (id: string, patch: Partial<ImprovementExperiment>): ImprovementExperiment => ({
@@ -380,6 +421,13 @@ async function main(): Promise<void> {
     const markdown = renderContinuousImprovementReport(report)
     assert.match(markdown, /\| tokens_pack \| — \| 950 \| 900 \| 50 \| 5.5556% \| up \| no \| experiment ledger \|/)
     assert.match(markdown, /\| outcome_success_rate \| ratio \| 0\.5 \| 1 \| -0\.5 \| -50% \| down \| no \| outcome ledger \|/)
+    const weirdReport = buildKpiReport(
+      [baseExperiment('ci_weird', { hypothesis: { statement: 'x', metric: 'a|b\nc', expectedDirection: 'increase' } })],
+      [],
+      '2026-12-18T00:00:00.000Z',
+    )
+    const weirdMarkdown = renderContinuousImprovementReport(weirdReport)
+    assert.match(weirdMarkdown, /\| a\\\|b c \|/, 'pipes and newlines in a metric are escaped in the Markdown table')
 
     // Tool report + save: JSON and Markdown files are written from the real ledger.
     const savedReply = await tools.get('continuous_improvement_report')!.handler({ format: 'both', save: true })
@@ -391,6 +439,11 @@ async function main(): Promise<void> {
     assert.match(savedMd, /Continuous Improvement report/)
     assert.ok(saved.kpis.some((k: any) => k.id === 'tokens_pack' && k.trend === 'insufficient_data' || k.trend === 'down'))
     assert.equal(saved.summary.experiments, 3)
+    const limited = parse(await tools.get('continuous_improvement_report')!.handler({ format: 'json', limit: 1 }))
+    assert.equal(limited.summary.experiments, 1, 'limit caps the experiments included in the KPI calculation')
+    assert.deepEqual(limited.kpis, limited.json.kpis, 'top-level kpis match the JSON report')
+    assert.equal(limited.json.summary.experiments, 1)
+    assert.equal(limited.json.kpis.some((k: any) => k.id === 'revert_rate'), false, 'one experiment cannot produce a revert_rate KPI')
 
     // 7. No secrets in stored experiment or report files.
     const secretRecord = parse(await tools.get('continuous_improvement_experiment')!.handler({

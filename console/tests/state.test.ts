@@ -400,6 +400,7 @@ let sourceHome = ''
 // 8. R139 setup installer and config remote/OAuth variant (console tree).
 {
   const { renderConfigSnippet } = await import('../agent-env-mcp-server/src/config-snippets.js')
+  const { renderHostConfig } = await import('../agent-env-mcp-server/src/hostconfig.js')
   const { inspectHostConfig, runSetup } = await import('../agent-env-mcp-server/src/setup-installer.js')
   const entry = join(root, 'dist-entry.mjs')
   const remote = renderConfigSnippet('cursor', entry, { oauth: true })
@@ -410,6 +411,16 @@ let sourceHome = ''
   const tokenVariant = renderConfigSnippet('cursor', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' })
   assert.ok(tokenVariant?.includes('Bearer ${env:AENV_TOKEN}'), 'token variant is only an environment reference')
   assert.ok(!/aenv_[0-9a-f]/.test(tokenVariant ?? ''), 'no token value in a snippet')
+
+  // R239: OpenClaw and OpenCode header reference syntax matches their host docs in every snippet path.
+  const openclawParsed = JSON.parse(renderConfigSnippet('openclaw', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' }) ?? '{}')
+  assert.equal(openclawParsed.mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${AENV_TOKEN}', 'OpenClaw header uses ${VAR}')
+  const opencodeParsed = JSON.parse(renderConfigSnippet('opencode', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' }) ?? '{}')
+  assert.equal(opencodeParsed.mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${env:AENV_TOKEN}', 'OpenCode header uses ${env:VAR}')
+  const openclawHost = JSON.parse(renderHostConfig('openclaw', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' }))
+  assert.equal(openclawHost.mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${AENV_TOKEN}', 'renderHostConfig OpenClaw header uses ${VAR}')
+  const opencodeHost = JSON.parse(renderHostConfig('opencode', entry, { oauth: true, tokenEnv: 'AENV_TOKEN' }))
+  assert.equal(opencodeHost.mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${env:AENV_TOKEN}', 'renderHostConfig OpenCode header uses ${env:VAR}')
 
   const setupRoot = join(root, 'setup-r139')
   const setupHome = join(setupRoot, 'home')
@@ -423,6 +434,12 @@ let sourceHome = ''
   const dry = await runSetup(['--host', 'cursor', '--json'], { cwd: setupProject, env })
   assert.equal(dry.exitCode, 0)
   assert.equal(dry.plan.wrote, false)
+  const opencodePlan = await runSetup(['--host', 'opencode', '--json', '--token-env', 'AENV_TOKEN'], { cwd: setupProject, env })
+  assert.equal(opencodePlan.exitCode, 0)
+  assert.equal(JSON.parse(opencodePlan.plan.snippet).mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${env:AENV_TOKEN}', 'setup OpenCode header uses ${env:VAR}')
+  const openclawPlan = await runSetup(['--host', 'openclaw', '--json', '--token-env', 'AENV_TOKEN'], { cwd: setupProject, env })
+  assert.equal(openclawPlan.exitCode, 0)
+  assert.equal(JSON.parse(openclawPlan.plan.snippet).mcp.servers['mcp-aio'].headers.Authorization, 'Bearer ${AENV_TOKEN}', 'setup OpenClaw header uses ${VAR}')
   assert.equal(await readFile(setupConfig, 'utf8'), before, 'dry-run leaves the host config unchanged')
   const applied = await runSetup(['--host', 'cursor', '--apply', '--json'], { cwd: setupProject, env })
   assert.equal(applied.exitCode, 0)

@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { buildOtelBudgetMetricsPayload, buildOtelMetricsPayload, buildOtelPayload, OTEL_DURATION_BUCKETS, resetOtelMetrics } from '../agent-env-mcp-server/src/lib/otel.js'
 import { shortTokenLabel } from '../agent-env-mcp-server/src/lib/operator-alerts.js'
 import { recordPrometheusToolCall, resetPrometheusMetrics } from '../agent-env-mcp-server/src/lib/prometheus-metrics.js'
+import { buildTokenBudgetForecast } from '../agent-env-mcp-server/src/lib/token-period-budget.js'
 import { evaluateSloAlertChanges } from '../agent-env-mcp-server/src/product/slo-alerts.js'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -1519,6 +1520,12 @@ async function runOperatorAlertTests(): Promise<void> {
     assert.equal(budgetMeta.forecast.basis, 'current_rate')
     assert.equal(typeof budgetMeta.forecast.projectedExceeded, 'boolean')
     assert.equal(budgetMeta.state, 'stop')
+    const atLimitForecast = buildTokenBudgetForecast({
+      usedTokens: 100, usedUsd: 0, limitTokens: 200, limitUsd: null, remainingTokens: 100, remainingUsd: null,
+      exceeded: false, calls: 1, windowStartMs: 1_000, windowEndMs: 2_000, nowMs: 1_500,
+    })
+    assert.equal(atLimitForecast.projectedTokens, 200)
+    assert.equal(atLimitForecast.projectedExceeded, true, 'a projection that reaches the token limit counts as exceeded, like the snapshot')
 
     const warnDelivery = await waitFor((entry) => {
       try { return (JSON.parse(entry.body) as Record<string, any>).type === 'budget.warning' } catch { return false }
@@ -1679,6 +1686,8 @@ async function runOperatorAlertTests(): Promise<void> {
     recordPrometheusToolCall({
       tool: 'evil"tool\nx{leak="prompt"}', profile: 'full', status: 'error', durationMs: 12, tokens: 5, costUsd: 0.00001,
     })
+    recordPrometheusToolCall({ tool: 'r239\ncollide', profile: 'full', status: 'ok', durationMs: 1 })
+    recordPrometheusToolCall({ tool: 'r239 collide', profile: 'full', status: 'ok', durationMs: 1 })
     const scrape = await fetch(`${base}/metrics`, {
       headers: { Authorization: `Bearer ${adminToken.token}` },
     })
@@ -1734,6 +1743,9 @@ async function runOperatorAlertTests(): Promise<void> {
     assert.ok(okCalls && okCalls.value >= 1, 'real memory_set call is counted with catalog group and profile')
     const errorCalls = findSample('mcp_server_calls_total', { profile: 'full', tool_name: 'evil"tool x{leak="prompt"}', status: 'error' })
     assert.ok(errorCalls && errorCalls.value === 1, 'error series is counted; quotes and newlines are escaped')
+    const collided = parsedSamples.filter((sample) => sample.name === 'mcp_server_calls_total' && sample.labels.tool_name === 'r239 collide' && sample.labels.profile === 'full' && sample.labels.status === 'ok')
+    assert.equal(collided.length, 1, 'normalized control characters keep one Prometheus series per label set')
+    assert.equal(collided[0]!.value, 2, 'names that differ only by newline merge into one series')
     const durationCount = findSample('mcp_server_operation_duration_seconds_count', { profile: 'full', tool_group: 'memory', tool_name: 'memory_set', status: 'ok' })
     assert.equal(durationCount?.value, okCalls!.value, 'histogram count matches call counter')
     for (const bound of [...OTEL_DURATION_BUCKETS.map(String), '+Inf']) {

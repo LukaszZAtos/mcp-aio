@@ -349,7 +349,7 @@ export function buildTokenBudgetForecast(input: {
   }
   const projectedExceeded =
     input.exceeded ||
-    (input.limitTokens !== null && projectedTokens > input.limitTokens) ||
+    (input.limitTokens !== null && projectedTokens >= input.limitTokens) ||
     (input.limitUsd !== null && projectedUsd + 1e-12 >= input.limitUsd)
   const note = !hasUsage
     ? 'No usage in this window yet; the forecast shows no burn rate.'

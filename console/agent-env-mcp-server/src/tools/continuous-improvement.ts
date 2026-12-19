@@ -116,8 +116,9 @@ export async function collectCycleInput(deps: ContinuousImprovementDeps, now = n
   }
 }
 
-export async function collectKpiReport(deps: ContinuousImprovementDeps, now = new Date().toISOString()): Promise<KpiReport> {
-  const experiments = await deps.store.list({ limit: 500 })
+export async function collectKpiReport(deps: ContinuousImprovementDeps, now = new Date().toISOString(), limit = 500): Promise<KpiReport> {
+  const capped = Math.min(Math.max(Math.trunc(limit), 1), 500)
+  const experiments = await deps.store.list({ limit: capped })
   const outcomes = await deps.outcomes.all()
   return buildKpiReport(experiments, outcomes.records, now)
 }
@@ -141,15 +142,8 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
     async (args) => {
       try {
         const input = await collectCycleInput(deps)
-        const result = buildCycleProposals(input, args.limit)
-        const filtered = args.category
-          ? {
-              ...result,
-              deviations: result.deviations.filter((row) => row.category === args.category),
-              proposals: result.proposals.filter((row) => row.category === args.category),
-            }
-          : result
-        return okJson({ ok: true, ...filtered })
+        const result = buildCycleProposals(input, args.limit, args.category)
+        return okJson({ ok: true, ...result })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -347,7 +341,7 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
     },
     async (args) => {
       try {
-        const report = await collectKpiReport(deps)
+        const report = await collectKpiReport(deps, undefined, args.limit)
         const markdown = renderContinuousImprovementReport(report)
         const files: Record<string, string> = {}
         if (args.save) {
@@ -359,7 +353,7 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
           ok: true,
           generatedAt: report.generatedAt,
           summary: report.summary,
-          kpis: report.kpis.slice(0, args.limit),
+          kpis: report.kpis,
           ...(args.format !== 'markdown' ? { json: report } : {}),
           ...(args.format !== 'json' ? { markdown } : {}),
           ...(Object.keys(files).length > 0 ? { files } : {}),

@@ -416,7 +416,7 @@ function argvToString(argv: string[]): string {
 
 function tokenReference(host: SetupHost, envName: string): string {
   if (host === 'vscode') return `Bearer \${input:aenv-token}`
-  if (host === 'cursor' || host === 'windsurf') return `Bearer \${env:${envName}}`
+  if (host === 'cursor' || host === 'windsurf' || host === 'opencode') return `Bearer \${env:${envName}}`
   if (host === 'gemini-cli') return `Bearer $${envName}`
   return `Bearer \${${envName}}`
 }

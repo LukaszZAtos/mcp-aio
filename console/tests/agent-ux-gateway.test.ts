@@ -15,6 +15,7 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { MANUAL, MANUAL_SUMMARY } from '../agent-env-mcp-server/src/manual.js'
 import { TOOL_GROUPS } from '../agent-env-mcp-server/src/tools/env.js'
+import { buildProjectionTree, projectFields } from '../agent-env-mcp-server/src/tools/gateway.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -498,6 +499,14 @@ async function main(): Promise<void> {
     assert.equal(unknownProjected.isError, false, unknownProjected.text)
     assert.equal(unknownProjected.json.result.caught, true)
     assert.match(String(unknownProjected.json.result.message), /TOKEN_POLICY_DENIED|no_such_projected_tool/)
+
+    // R239: projection keeps "__proto__" as an own JSON field and never touches Object.prototype.
+    const protoData = JSON.parse('{"__proto__":{"polluted":"yes"},"ok":1}')
+    const protoProjected = projectFields(protoData, buildProjectionTree(['__proto__.polluted', 'ok'])) as Record<string, unknown>
+    assert.equal(Object.getPrototypeOf(protoProjected), Object.prototype, 'projected result keeps a normal prototype')
+    assert.equal(Object.prototype.hasOwnProperty.call(protoProjected, '__proto__'), true, '__proto__ stays an own field')
+    assert.equal(JSON.stringify(protoProjected), '{"__proto__":{"polluted":"yes"},"ok":1}')
+    assert.equal(({} as any).polluted, undefined, 'projection never pollutes Object.prototype')
 
     const toolError = await call('code_mode_exec', {
       code: `

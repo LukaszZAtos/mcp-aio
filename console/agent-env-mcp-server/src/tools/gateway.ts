@@ -117,7 +117,7 @@ function parseProjectionPath(field: string): ProjectionToken[] {
   return tokens
 }
 
-function buildProjectionTree(fields: unknown): ProjectionNode {
+export function buildProjectionTree(fields: unknown): ProjectionNode {
   if (!Array.isArray(fields) || fields.length === 0) {
     throw new Error('mcp.callProjected: fields must be a non-empty array of field paths (strings).')
   }
@@ -164,7 +164,7 @@ function projectValue(source: unknown, node: ProjectionNode): { found: boolean; 
       if (!Object.prototype.hasOwnProperty.call(record, key)) continue
       const projected = projectValue(record[key], child)
       if (!projected.found) continue
-      out[key] = projected.value
+      Object.defineProperty(out, key, { value: projected.value, enumerable: true, writable: true, configurable: true })
       found = true
     }
     return found ? { found: true, value: out } : { found: false, value: undefined }
@@ -172,7 +172,7 @@ function projectValue(source: unknown, node: ProjectionNode): { found: boolean; 
   return { found: false, value: undefined }
 }
 
-function projectFields(data: unknown, tree: ProjectionNode): unknown {
+export function projectFields(data: unknown, tree: ProjectionNode): unknown {
   if (data === null || data === undefined) return {}
   const projected = projectValue(data, tree)
   return projected.found ? projected.value : {}

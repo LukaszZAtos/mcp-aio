@@ -69,7 +69,7 @@ function envFor(entryPath: string, options?: HostConfigOptions): { args: string[
 function tokenHeader(host: string, tokenEnv?: string): string | undefined {
   if (!tokenEnv) return undefined
   if (host === 'vscode') return 'Bearer ${input:aenv-token}'
-  if (host === 'cursor' || host === 'windsurf' || host === 'copilot-cli') return `Bearer \${env:${tokenEnv}}`
+  if (host === 'cursor' || host === 'windsurf' || host === 'copilot-cli' || host === 'opencode') return `Bearer \${env:${tokenEnv}}`
   if (host === 'gemini-cli') return `Bearer $${tokenEnv}`
   return `Bearer \${${tokenEnv}}`
 }

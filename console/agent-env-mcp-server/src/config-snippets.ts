@@ -122,7 +122,7 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
   }
 
   if (normalized === 'openclaw' || normalized === 'opencode') {
-    const header = tokenVar ? `Bearer \${env:${tokenVar}}` : undefined
+    const header = tokenVar ? (normalized === 'opencode' ? `Bearer \${env:${tokenVar}}` : `Bearer \${${tokenVar}}`) : undefined
     const entry = {
       ...(normalized === 'opencode' ? { type: 'remote' } : {}),
       url,

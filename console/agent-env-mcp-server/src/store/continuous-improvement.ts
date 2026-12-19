@@ -19,7 +19,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
@@ -307,7 +307,7 @@ function proposal(
  * hypothesis with a target and a frozen-set experiment draft. Deterministic for
  * the same input, so tests and reports can compare runs.
  */
-export function buildCycleProposals(input: CycleInput, limit = 3): CycleResult {
+export function buildCycleProposals(input: CycleInput, limit = 3, category?: ImprovementCategory): CycleResult {
   const deviations: CycleDeviation[] = []
   const outcomes = input.outcomes
   const traces = input.traces
@@ -418,8 +418,9 @@ export function buildCycleProposals(input: CycleInput, limit = 3): CycleResult {
     }
   }
 
-  deviations.sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id))
-  const selected = deviations.slice(0, Math.max(1, Math.min(3, limit)))
+  const scoped = category ? deviations.filter((deviation) => deviation.category === category) : deviations
+  scoped.sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id))
+  const selected = scoped.slice(0, Math.max(1, Math.min(3, limit)))
   const proposals: CycleProposal[] = []
   for (const deviation of selected) {
     if (deviation.metric === 'outcome_success_rate') {
@@ -546,7 +547,7 @@ export function buildCycleProposals(input: CycleInput, limit = 3): CycleResult {
 
   return {
     generatedAt: input.generatedAt,
-    deviations,
+    deviations: scoped,
     proposals,
     pendingExperiments,
     dataSources: {
@@ -761,6 +762,10 @@ export function buildKpiReport(
   }
 }
 
+function markdownCell(value: string | null | undefined): string {
+  return String(value ?? '—').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ')
+}
+
 export function renderContinuousImprovementReport(report: KpiReport): string {
   const lines = [
     '# Continuous Improvement report',
@@ -778,7 +783,7 @@ export function renderContinuousImprovementReport(report: KpiReport): string {
     for (const kpi of report.kpis) {
       const num = (value: number | null): string => (value === null ? '—' : String(value))
       lines.push(
-        `| ${kpi.id} | ${kpi.unit ?? '—'} | ${num(kpi.current)} | ${num(kpi.previous)} | ${num(kpi.change)} | ${kpi.changePct === null ? '—' : `${kpi.changePct}%`} | ${kpi.trend} | ${kpi.improving === null ? '—' : kpi.improving ? 'yes' : 'no'} | ${kpi.source} |`,
+        `| ${markdownCell(kpi.id)} | ${markdownCell(kpi.unit)} | ${num(kpi.current)} | ${num(kpi.previous)} | ${num(kpi.change)} | ${kpi.changePct === null ? '—' : `${kpi.changePct}%`} | ${kpi.trend} | ${kpi.improving === null ? '—' : kpi.improving ? 'yes' : 'no'} | ${markdownCell(kpi.source)} |`,
       )
     }
   }
@@ -847,7 +852,8 @@ export class ContinuousImprovementStore {
     }
     if (measurement.frozenSetPath && this.workspaceDir) {
       const full = resolve(this.workspaceDir, measurement.frozenSetPath)
-      if (!full.startsWith(this.workspaceDir)) return false
+      const rel = relative(this.workspaceDir, full)
+      if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false
       try {
         const bytes = await readFile(full)
         const actual = createHash('sha256').update(bytes).digest('hex')
@@ -1013,6 +1019,9 @@ export class ContinuousImprovementStore {
       const index = all.findIndex((item) => item.id === input.id)
       if (index < 0) throw new Error(`Experiment "${input.id}" not found. Use action=list to find an experiment id.`)
       const current = all[index]!
+      if (current.decision.status !== 'pending') {
+        throw new Error(`Experiment "${input.id}" already has decision ${current.decision.status}; record a new experiment instead.`)
+      }
       if (!current.result || !current.after) {
         throw new Error(`Experiment "${input.id}" has no after measurement yet; call action=measure before deciding.`)
       }

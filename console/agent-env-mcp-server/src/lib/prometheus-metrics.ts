@@ -68,9 +68,9 @@ function safeProfile(value: string | undefined): string {
 }
 
 function safeToolName(value: string): string {
-  const raw = typeof value === 'string' ? value.trim() : ''
+  const raw = (typeof value === 'string' ? value.trim() : '').replace(/[\r\n\t\u0000-\u001f\u007f]/g, ' ').trim()
   if (!raw) return 'unknown'
-  return raw.slice(0, 120)
+  return raw.slice(0, 120).trim() || 'unknown'
 }
 
 /** Record one finished tool call. Numbers are clamped, names are names only. */
