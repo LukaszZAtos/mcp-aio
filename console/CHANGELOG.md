@@ -22,6 +22,26 @@ blocking a push. Updated the reproduce section of
 figure, tool, route, `runtime.ts`, git tool, console guard, timing gate or
 conformance baseline changed; `context-cost-check.mts` was not edited. Proof:
 `console/docs/proof/r304-t84-context-cost-ci.md`.
+### MCP Apps ext-apps 2.2.0 display-mode metadata (R305 / T82)
+
+The eight MCP Apps UI resources now carry `_meta.ui.availableDisplayModes:
+["inline", "fullscreen"]` and `_meta.ui.preferredDisplayMode: "inline"` on
+both the `resources/list` entry and the `resources/read` content item. The
+fields exist in the draft ext-apps specification and in ext-apps v2.2.0
+(released 2026-12-16, PR #845), not in the stable 2026-01-26 specification, so
+they are gated behind one constant, `MCP_APPS_RESOURCE_DISPLAY_MODE_META` in
+`console/agent-env-mcp-server/src/mcp-apps/spec.ts`; setting it to `false`
+removes them in one line. Values are validated against the ext-apps 2.2.0
+`McpUiDisplayModeSchema` values (`inline`, `fullscreen`, `pip`); an unknown
+mode or a preferred mode outside the list throws instead of passing through.
+The views advertise only `inline` and `fullscreen` (no `pip` claim), stay
+read-only, and keep `appCapabilities.availableDisplayModes` in `ui/initialize`
+as the deprecated host fallback. No tool metadata changed: no
+`_meta.ui.entrypoints`, `tools/list` stays at 382 tools and byte-identical,
+all seven prefix hashes stay unchanged. No new tool, version bump,
+threshold, startup gate, p95 limit, conformance baseline, git tool, console
+route or other tool shape change. Proof:
+`console/docs/proof/r305-t82-ext-apps-metadata.md`.
 
 ### Atomic lock heartbeat and state test flake removal (R301)
 

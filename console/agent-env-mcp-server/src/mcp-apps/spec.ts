@@ -22,6 +22,67 @@ export const MCP_APPS_EXTENSION_ID = 'io.modelcontextprotocol/ui'
 export const MCP_APPS_MIME_TYPE = 'text/html;profile=mcp-app'
 export const MCP_APPS_PROTOCOL_VERSION = '2026-01-26'
 
+/**
+ * R305 / T82: display-mode metadata on the UI resource `_meta.ui`.
+ *
+ * `availableDisplayModes` and `preferredDisplayMode` are defined in ext-apps
+ * v2.2.0 (released 2026-12-16, PR #845) and in the draft specification
+ * (`specification/draft/apps.mdx`). The stable 2026-01-26 specification still
+ * declares display modes only through `appCapabilities.availableDisplayModes`,
+ * and ext-apps marks that field deprecated while keeping it as the host
+ * fallback. Removing the two resource fields is a one-line change: set this
+ * constant to false (the fields then disappear from resources/list and
+ * resources/read).
+ */
+export const MCP_APPS_RESOURCE_DISPLAY_MODE_META = true
+
+/** ext-apps v2.2.0 `McpUiDisplayModeSchema` allowed values. */
+export const MCP_APPS_DISPLAY_MODE_VALUES = ['inline', 'fullscreen', 'pip'] as const
+export type McpUiDisplayMode = (typeof MCP_APPS_DISPLAY_MODE_VALUES)[number]
+
+/**
+ * Modes our views can actually serve. The views send the same list as the
+ * deprecated `appCapabilities.availableDisplayModes` fallback in `ui/initialize`.
+ * `pip` is not advertised because no view implements picture-in-picture.
+ */
+export const MCP_APPS_SUPPORTED_DISPLAY_MODES: readonly McpUiDisplayMode[] = ['inline', 'fullscreen']
+export const MCP_APPS_PREFERRED_DISPLAY_MODE: McpUiDisplayMode = 'inline'
+
+export interface McpAppsDisplayModeMeta {
+  availableDisplayModes: McpUiDisplayMode[]
+  preferredDisplayMode: McpUiDisplayMode
+}
+
+/**
+ * Builds and validates the display-mode metadata for `_meta.ui`. Unknown
+ * display modes and a preferred mode outside `availableDisplayModes` are
+ * rejected, never passed through to a host.
+ */
+export function mcpAppsDisplayModeMeta(
+  modes: readonly string[] = MCP_APPS_SUPPORTED_DISPLAY_MODES,
+  preferred: string = MCP_APPS_PREFERRED_DISPLAY_MODE,
+): McpAppsDisplayModeMeta {
+  const allowed = MCP_APPS_DISPLAY_MODE_VALUES as readonly string[]
+  if (!Array.isArray(modes) || modes.length === 0) {
+    throw new Error('mcp-apps: availableDisplayModes must be a non-empty array')
+  }
+  const unknown = modes.filter((mode) => !allowed.includes(mode))
+  if (unknown.length > 0) {
+    throw new Error(`mcp-apps: unknown display mode: ${unknown.join(', ')}`)
+  }
+  if (!allowed.includes(preferred)) {
+    throw new Error(`mcp-apps: unknown preferred display mode: ${preferred}`)
+  }
+  const unique = [...new Set(modes)]
+  if (!unique.includes(preferred)) {
+    throw new Error(`mcp-apps: preferred display mode ${preferred} is not in availableDisplayModes`)
+  }
+  return {
+    availableDisplayModes: unique as McpUiDisplayMode[],
+    preferredDisplayMode: preferred as McpUiDisplayMode,
+  }
+}
+
 export const MCP_APPS_RESOURCES = {
   serverStatus: 'ui://mcp-aio/server-status',
   diff: 'ui://mcp-aio/diff',

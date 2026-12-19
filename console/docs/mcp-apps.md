@@ -13,10 +13,13 @@ returns the same text block and `structuredContent` on every host, with or
 without MCP Apps support. The extension only decides whether `tools/list` also
 carries `_meta.ui`.
 
-Sources checked on 15 December 2026:
+Sources checked on 19 December 2026:
 
 - <https://modelcontextprotocol.io/docs/extensions/apps>
 - <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx>
+- <https://github.com/modelcontextprotocol/ext-apps/releases/tag/v2.2.0> (released 2026-12-16)
+- <https://github.com/modelcontextprotocol/ext-apps/pull/845> (merged 2026-12-16)
+- <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx> (draft)
 
 ## Tools, resources and views
 
@@ -149,15 +152,17 @@ No second elicitation mechanism exists.
    client capabilities.
 
 2. **Prefetch / discovery.** The host may read the `ui://` resources from
-   `resources/list` (they carry `mimeType: "text/html;profile=mcp-app"`) or use
-   the URI from the tool definition directly. All eight resources are listed.
+   `resources/list` (they carry `mimeType: "text/html;profile=mcp-app"` and the
+   same `_meta.ui` as the read result) or use the URI from the tool definition
+   directly. All eight resources are listed.
 
 3. **Resource fetch.** `resources/read` for one of the eight URIs returns one
    content item with `mimeType: "text/html;profile=mcp-app"`, the HTML in `text`
-   and `_meta.ui.prefersBorder: true`. The resource advertises no external
-   origins (`_meta.ui.csp` is omitted), so the host applies its restrictive
-   default CSP; inline script and inline style are the only things the view
-   needs.
+   and `_meta.ui` with `prefersBorder: true`, `availableDisplayModes:
+   ["inline", "fullscreen"]` and `preferredDisplayMode: "inline"` (see Display
+   modes below). The resource advertises no external origins (`_meta.ui.csp`
+   is omitted), so the host applies its restrictive default CSP; inline script
+   and inline style are the only things the view needs.
 
 4. **Sandboxed render.** The host renders the HTML in a sandboxed iframe and
    acts as the MCP peer for the view. The view sends `ui/initialize` with
@@ -171,6 +176,54 @@ No second elicitation mechanism exists.
 5. **Rendering the answer.** The view reads `structuredContent` first and falls
    back to parsing the first JSON `text` block. Outside a host (`window.parent
    === window`) the page shows a small preview notice instead of live data.
+
+## Display modes (R305 / T82)
+
+Sources checked on 19 December 2026:
+
+- ext-apps v2.2.0 release, published 2026-12-16:
+  <https://github.com/modelcontextprotocol/ext-apps/releases/tag/v2.2.0>
+- ext-apps PR #845, merged 2026-12-16:
+  <https://github.com/modelcontextprotocol/ext-apps/pull/845>
+- draft specification: <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx>
+- stable 2026-01-26 specification:
+  <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx>
+
+**Status: draft.** The two resource fields are in the draft specification and
+in the released ext-apps v2.2.0 types and generated schema
+(`McpUiDisplayModeSchema` = `"inline" | "fullscreen" | "pip"`), but they are
+not in the stable 2026-01-26 specification, which declares display modes only
+through `appCapabilities.availableDisplayModes`. ext-apps v2.2.0 marks that
+capability field deprecated and keeps it as the host fallback. Both resource
+fields are gated behind one constant, `MCP_APPS_RESOURCE_DISPLAY_MODE_META` in
+`console/agent-env-mcp-server/src/mcp-apps/spec.ts`: setting it to `false`
+removes both fields from every `resources/list` entry and every
+`resources/read` content item in one line.
+
+- **UI resource `_meta.ui`** carries `availableDisplayModes: ["inline",
+  "fullscreen"]` and `preferredDisplayMode: "inline"`. The same object is sent
+  on the listing entry and on the read content item. `preferredDisplayMode` is
+  a hint for the first render and the host may ignore it; the view reads the
+  mode it actually got from `hostContext.displayMode`.
+- **Tool metadata** carries no display-mode fields and no
+  `_meta.ui.entrypoints`. This keeps `tools/list` byte-identical and the seven
+  prefix hashes unchanged.
+- **View `ui/initialize`** keeps `appCapabilities: { availableDisplayModes:
+  ["inline", "fullscreen"] }` as the deprecated fallback for hosts that do not
+  read the resource metadata. If both are present, the resource list wins.
+
+The supported modes are `inline` and `fullscreen` only. No view implements
+picture-in-picture, so `pip` is not advertised even though it is a valid
+`McpUiDisplayMode`. Display modes change presentation only: the views stay
+read-only and no mode adds a write action, download, top-level navigation or
+external origin. An unknown display mode is rejected by
+`mcpAppsDisplayModeMeta` (and by the ext-apps SDK schema, which rejects the
+whole resource metadata object for one unknown mode) instead of being passed
+through to the host.
+
+The T81 static read-only guard (download/navigation checks in the MCP Apps
+suite) is not on `main` at the time of this change, so no compatibility check
+for it was added here.
 
 ## Console preview
 

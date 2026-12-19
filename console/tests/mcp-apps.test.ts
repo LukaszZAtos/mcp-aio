@@ -28,14 +28,20 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createContext, runInContext } from 'node:vm'
+import { z } from 'zod'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
   MCP_APPS_ATTACHED_TOOL_RESOURCE,
+  MCP_APPS_DISPLAY_MODE_VALUES,
   MCP_APPS_EXTENSION_ID,
   MCP_APPS_MIME_TYPE,
+  MCP_APPS_PREFERRED_DISPLAY_MODE,
+  MCP_APPS_RESOURCE_DISPLAY_MODE_META,
   MCP_APPS_RESOURCES,
+  MCP_APPS_SUPPORTED_DISPLAY_MODES,
+  mcpAppsDisplayModeMeta,
   mcpAppsEnabledByEnv,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
 import {
@@ -56,6 +62,31 @@ const UI_CAPABILITIES = {
     [MCP_APPS_EXTENSION_ID]: { mimeTypes: [MCP_APPS_MIME_TYPE] },
   },
 }
+
+// R305 / T82: local mirror of the ext-apps v2.2.0 schema types
+// (`McpUiDisplayModeSchema` and the two display-mode fields on
+// `McpUiResourceMeta`). The package is not a dependency; this keeps the
+// resource metadata checked against the published allowed values.
+const ExtAppsDisplayModeSchema = z.union([z.literal('inline'), z.literal('fullscreen'), z.literal('pip')])
+const ExtAppsResourceMetaUiSchema = z
+  .object({
+    prefersBorder: z.boolean().optional(),
+    availableDisplayModes: z.array(ExtAppsDisplayModeSchema).optional(),
+    preferredDisplayMode: ExtAppsDisplayModeSchema.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      value.preferredDisplayMode !== undefined &&
+      value.availableDisplayModes !== undefined &&
+      !value.availableDisplayModes.includes(value.preferredDisplayMode)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'preferredDisplayMode must be listed in availableDisplayModes',
+      })
+    }
+  })
 
 const EXPECTED_TOOL_URIS: Record<string, string> = {
   mcp_apps_status: MCP_APPS_RESOURCES.serverStatus,
@@ -409,6 +440,21 @@ async function main(): Promise<void> {
     const plainList = await rpc('tools/list', {}, { capabilities: {} })
     assert.equal(plainList.status, 200, 'tools/list without MCP Apps must answer 200')
     const plainTools = (plainList.result.tools ?? []) as ToolDefinition[]
+    assert.equal(plainTools.length, 382, 'tools/list must keep 382 tools without MCP Apps')
+    assert.equal(
+      plainTools.some((tool) => (tool._meta?.ui as Record<string, unknown> | undefined)?.entrypoints !== undefined),
+      false,
+      'tools must not carry _meta.ui.entrypoints',
+    )
+    assert.deepEqual([...MCP_APPS_DISPLAY_MODE_VALUES], ['inline', 'fullscreen', 'pip'], 'ext-apps v2.2.0 allowed display modes')
+    assert.equal(MCP_APPS_RESOURCE_DISPLAY_MODE_META, true, 'display-mode resource metadata is enabled')
+    assert.deepEqual([...MCP_APPS_SUPPORTED_DISPLAY_MODES], ['inline', 'fullscreen'], 'views advertise only inline and fullscreen')
+    assert.equal(MCP_APPS_PREFERRED_DISPLAY_MODE, 'inline', 'views prefer inline')
+    assert.equal(MCP_APPS_SUPPORTED_DISPLAY_MODES.includes('pip'), false, 'views must not claim pip')
+    assert.deepEqual(mcpAppsDisplayModeMeta(), { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' })
+    assert.throws(() => mcpAppsDisplayModeMeta(['inline', 'popup'], 'inline'), /unknown display mode/, 'unknown display mode must be rejected')
+    assert.throws(() => mcpAppsDisplayModeMeta(['inline', 'fullscreen'], 'popup'), /unknown preferred display mode/, 'unknown preferred mode must be rejected')
+    assert.throws(() => mcpAppsDisplayModeMeta(['inline'], 'fullscreen'), /not in availableDisplayModes/, 'preferred mode outside the list must be rejected')
     for (const [name, uri] of Object.entries(EXPECTED_TOOL_URIS)) {
       const tool = plainTools.find((entry) => entry.name === name)
       assert.ok(tool, `${name} must be listed without MCP Apps`)
@@ -424,6 +470,26 @@ async function main(): Promise<void> {
     const appsList = await rpc('tools/list', {}, { capabilities: UI_CAPABILITIES })
     assert.equal(appsList.status, 200, 'tools/list with MCP Apps must answer 200')
     const appsTools = (appsList.result.tools ?? []) as ToolDefinition[]
+    assert.equal(appsTools.length, 382, 'tools/list must keep 382 tools with MCP Apps')
+    for (const tool of appsTools) {
+      assert.equal(
+        (tool._meta?.ui as Record<string, unknown> | undefined)?.entrypoints,
+        undefined,
+        `${tool.name ?? 'tool'} must not add _meta.ui.entrypoints`,
+      )
+    }
+    const assertDisplayModeMeta = (label: string, ui: Record<string, any> | undefined): void => {
+      const parsed = ExtAppsResourceMetaUiSchema.safeParse(ui)
+      assert.equal(
+        parsed.success,
+        true,
+        `${label} _meta.ui must match ext-apps 2.2.0: ${parsed.success ? '' : parsed.error.issues.map((issue) => issue.message).join('; ')}`,
+      )
+      assert.deepEqual(ui?.availableDisplayModes, ['inline', 'fullscreen'], `${label} must advertise inline and fullscreen`)
+      assert.equal(ui?.preferredDisplayMode, 'inline', `${label} must prefer inline`)
+      assert.equal(ui?.availableDisplayModes?.includes('pip'), false, `${label} must not claim pip`)
+      assert.equal('entrypoints' in ((ui ?? {}) as Record<string, unknown>), false, `${label} must not add entrypoints`)
+    }
     for (const [name, uri] of Object.entries(EXPECTED_TOOL_URIS)) {
       const tool = appsTools.find((entry) => entry.name === name)
       assert.ok(tool, `${name} must be listed with MCP Apps`)
@@ -549,11 +615,13 @@ async function main(): Promise<void> {
       const listed = listedResources.find((entry) => entry.uri === uri)
       assert.ok(listed, `${uri} must be in resources/list`)
       assert.equal(listed.mimeType, MCP_APPS_MIME_TYPE)
+      assertDisplayModeMeta(`${uri} resources/list`, listed._meta?.ui)
     }
     for (const uri of [...FOCUSED_RESOURCE_CHECKS.map(([focusedUri]) => focusedUri)]) {
       const listed = listedResources.find((entry) => entry.uri === uri)
       assert.ok(listed, `${uri} focused view must be in resources/list`)
       assert.equal(listed.mimeType, MCP_APPS_MIME_TYPE)
+      assertDisplayModeMeta(`${uri} resources/list`, listed._meta?.ui)
     }
     for (const [toolName, uri] of Object.entries(MCP_APPS_ATTACHED_TOOL_RESOURCE)) {
       const plain = plainTools.find((entry) => entry.name === toolName)
@@ -604,6 +672,7 @@ async function main(): Promise<void> {
       assert.equal(content.uri, uri)
       assert.equal(content.mimeType, MCP_APPS_MIME_TYPE, `${uri} must use the MCP Apps MIME type`)
       assert.equal(content._meta?.ui?.prefersBorder, true, `${uri} must carry _meta.ui.prefersBorder`)
+      assertDisplayModeMeta(`${uri} resources/read`, content._meta?.ui)
       const html = content.text ?? ''
       viewDocuments.set(uri, {
         html,

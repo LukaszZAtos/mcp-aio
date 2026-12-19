@@ -10,7 +10,12 @@ import {
   testInspectorHtml,
   tokenBudgetHtml,
 } from './views.js'
-import { MCP_APPS_MIME_TYPE, MCP_APPS_RESOURCES } from './spec.js'
+import {
+  MCP_APPS_MIME_TYPE,
+  MCP_APPS_RESOURCE_DISPLAY_MODE_META,
+  MCP_APPS_RESOURCES,
+  mcpAppsDisplayModeMeta,
+} from './spec.js'
 
 interface UiResourceDefinition {
   name: string
@@ -96,8 +101,10 @@ const UI_RESOURCES: UiResourceDefinition[] = [
  * because hosts read it from the read result and fall back to the listing.
  */
 export function registerMcpAppsResources(server: McpServer): void {
+  // R305 / T82: draft ext-apps 2.2.0 fields, gated by one constant in spec.ts.
+  const displayModeMeta = MCP_APPS_RESOURCE_DISPLAY_MODE_META ? mcpAppsDisplayModeMeta() : {}
+  const uiMeta = { ui: { prefersBorder: true, ...displayModeMeta } }
   for (const resource of UI_RESOURCES) {
-    const uiMeta = { ui: { prefersBorder: true } }
     server.registerResource(
       resource.name,
       resource.uri,
