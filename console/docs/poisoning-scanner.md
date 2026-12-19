@@ -120,6 +120,16 @@ manifest (`console/docs/release-manifest.md`) can include
 bytes, and can copy `toolDescriptionsDigest` and `skillsDigest` into manifest
 metadata. No signature enforcement is turned on by this work.
 
+## Incident response
+
+When a finding may come from a malicious server, package, bridge or release,
+follow [incident-response.md](incident-response.md) (R255 / T57). It maps
+surface digests, this scanner, the signed audit bundle, trace review, token
+revocation, webhook and host shutdown, snapshot restore, manifest signature,
+SBOM, npm provenance, reporting and credential rotation to existing commands
+and endpoints. The page also lists the December 2026 cases (Zotero,
+mcp-atlassian, Okta, CopilotKit) as worked exercises.
+
 ## Limits
 
 - This is a warning layer, not a guarantee. Research on tool poisoning reports

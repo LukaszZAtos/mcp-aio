@@ -4540,3 +4540,15 @@ tools, tokens, outcome, duration) are written to
 append an outcome ledger entry. No rule keys on a tool id or name.
 
 Rules, storage, security and tests are in [context-optimizer.md](context-optimizer.md).
+
+## 61. Playbook incydentu łańcucha dostaw (R255 / T57)
+
+Podejrzany serwer MCP, pakiet, wydanie, mostek, skill albo opis narzędzia ma
+jedną stronę procedury: [incident-response.md](incident-response.md). Kroki są
+w tej kolejności: rozpoznanie (digesty powierzchni, skaner opisów, weryfikacja
+paczki audytu, przegląd śladów), powstrzymanie (uniewążnienie tokenu,
+wyłączenie webhooków i hosta, przywrócenie snapshotu), weryfikacja (podpis
+manifestu, SBOM CycloneDX, provenance npm), zgłoszenie i rotacja
+poświadczeń. Każdy krok wskazuje istniejącą komendę, endpoint albo dokument;
+strona zawiera też cztery ćwiczenia z grudnia 2026 (Zotero, mcp-atlassian,
+Okta, CopilotKit).
