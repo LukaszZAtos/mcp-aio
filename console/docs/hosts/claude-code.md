@@ -66,11 +66,28 @@ Source: <https://code.claude.com/docs/en/mcp>
 
 ## Host support (2026-12-19)
 
-- Versions: min 2.1.332, verified 2.1.352 (December 2026). Skills over MCP is
-  public beta since 2.1.332 (2026-11-24).
+- Versions: min 2.1.332, verified 2.1.353 (2026-12-18). Skills from MCP servers
+  are generally available since 2.1.353; public beta since 2.1.332
+  (2026-11-24).
 - Extensions: Apps no; Client Credentials no; EMA yes (ID-JAG, admin-policy
   gated); Skills yes; Tasks yes (needs a 2026-07-28 connection); Events partial
   (beta).
+- MCP skills: 2.1.353 (2026-12-18) makes Skills from MCP servers generally
+  available.
+- Auth-header and hook defaults in 2.1.353 that affect MCP connections:
+  - `mcp_tool` hooks now block the action they guard in some cases when the
+    server connection or session is lost. Set `"onFailure": "continue"` on the
+    hook to let the action go ahead.
+  - MCP sign-in from a link now asks for confirmation after the browser step,
+    with No selected; sessions that cannot ask are sent to `/mcp`.
+  - The `x-api-key` change for requests that use `ANTHROPIC_AUTH_TOKEN` with a
+    custom `ANTHROPIC_BASE_URL` is proxy model authentication, not the MCP
+    `Authorization` header: only `ANTHROPIC_API_KEY`, `apiKeyHelper` or a
+    custom header sets it (set one if a proxy answers 401). Our MCP connection
+    still uses OAuth or `Authorization: Bearer`.
+- Also in 2.1.353: Claude Code reconnects HTTP MCP servers after an `Invalid
+  session ID` error and fixes duplicate MCP tool calls after an HTTP credential
+  rejection.
 - Events: 2.1.349 (2026-12-16) adds opt-in beta MCP event subscriptions for
   Pro, Max and Ultra in interactive terminal sessions; it stays off unless the
   user opts in.
@@ -85,6 +102,7 @@ Source: <https://code.claude.com/docs/en/mcp>
 - Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
   [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349),
   [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352),
+  [v2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353),
   [mcpclients.dev](https://mcpclients.dev/clients/claude-code/).
 
 Run `doctor --host claude-code --json` for the same row and advice.

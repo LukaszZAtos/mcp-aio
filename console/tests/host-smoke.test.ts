@@ -338,6 +338,46 @@ async function main(): Promise<void> {
     )
     assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
   }
+  // R266 (T60): 18 December host releases are refreshed with dated sources.
+  // Claude Code 2.1.353 (2026-12-18), Codex 0.179.0 (published 2026-12-17 UTC)
+  // and the Devin identity-header connection note carry checkedAt 2026-12-19.
+  // Claude Desktop stays verified at 18.35363.2 because 19.39161.1 was not probed.
+  const claudeCodeRow = hostMatrixEntry('claude-code')
+  assert.equal(claudeCodeRow.verifiedVersion, '2.1.353')
+  assert.equal(claudeCodeRow.checkedAt, '2026-12-19')
+  assert.equal(claudeCodeRow.skills, 'yes')
+  assert.ok(claudeCodeRow.sources.includes('https://github.com/anthropics/claude-code/releases/tag/v2.1.353'))
+  assert.match(claudeCodeRow.protocolNote, /generally available/i)
+  assert.match(claudeCodeRow.protocolNote, /mcp_tool hooks/)
+  assert.match(claudeCodeRow.protocolNote, /onFailure/)
+  assert.match(claudeCodeRow.protocolNote, /x-api-key/)
+  assert.match(claudeCodeRow.protocolNote, /not the MCP Authorization header/i)
+  const codexRow = hostMatrixEntry('codex')
+  assert.equal(codexRow.verifiedVersion, '0.179.0')
+  assert.equal(codexRow.checkedAt, '2026-12-19')
+  assert.ok(codexRow.sources.includes('https://github.com/openai/codex/releases/tag/rust-v0.179.0'))
+  assert.match(codexRow.protocolNote, /0\.179\.0/)
+  assert.match(codexRow.protocolNote, /temporary HTTP startup failure/i)
+  assert.match(codexRow.protocolNote, /#67948/)
+  const windsurfRow = hostMatrixEntry('windsurf')
+  assert.equal(windsurfRow.verifiedVersion, '3.17.16')
+  assert.equal(windsurfRow.checkedAt, '2026-12-19')
+  assert.ok(windsurfRow.sources.includes('https://docs.devin.ai/release-notes/overview'))
+  assert.match(windsurfRow.protocolNote, /X-Devin-Session-Id/)
+  assert.match(windsurfRow.protocolNote, /X-Devin-Bot-Id/)
+  assert.match(windsurfRow.protocolNote, /X-Devin-Automation-Id/)
+  assert.match(windsurfRow.protocolNote, /off by default/i)
+  assert.match(windsurfRow.protocolNote, /not authentication/i)
+  const claudeDesktopRow = hostMatrixEntry('claude-desktop')
+  assert.equal(claudeDesktopRow.verifiedVersion, '18.35363.2')
+  assert.equal(claudeDesktopRow.checkedAt, undefined)
+  const hostMatrixDoc = await readFile(join(process.cwd(), 'docs', 'host-matrix.md'), 'utf8')
+  const claudeHostDoc = await readFile(join(process.cwd(), 'docs', 'hosts', 'claude.md'), 'utf8')
+  for (const text of [hostMatrixDoc, claudeHostDoc]) {
+    assert.match(text, /mcp-client-2026-11-21/)
+    assert.match(text, /P-384/)
+    assert.match(text, /2027-02-16/)
+  }
   const startedAt = performance.now()
   const previousHome = process.env.AGENT_ENV_HOME
   const previousWorkspace = process.env.AGENT_ENV_WORKSPACE_DIR

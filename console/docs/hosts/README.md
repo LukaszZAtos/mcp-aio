@@ -122,7 +122,7 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Postman | [postman.md](postman.md) | No config file; add in the Postman app UI or CLI | Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback; no file merge. | `config postman` (prints connection) |
 | Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
 
-Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). The Claude Code row was rechecked on 2026-12-19 (2.1.349 opt-in beta event subscriptions; 2.1.352 per-parameter MCP rules). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
+Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). Claude Code, Codex and Devin Desktop were rechecked on 2026-12-19 (Claude Code 2.1.353 MCP skills GA and hook/sign-in defaults, Codex 0.179.0 MCP tools restored after a temporary HTTP startup failure, Devin identity-header connection note). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 
 ### Refresh checklist (older than 45 days)
 
@@ -203,8 +203,9 @@ and grok-build (`.grok/config.toml` / `~/.grok/config.toml`, TOML
 `[mcp_servers.mcp-aio]`) files; openclaw, opencode, postman and
 microsoft-365-copilot print a snippet and notes because they use another
 config shape or no file. Every host has a page in `console/docs/hosts/` with a
-`Host support (<checked date>)` section (Claude Code shows 2026-12-19; all
-other rows show the global 2026-12-18 date). See [../host-matrix.md](../host-matrix.md).
+`Host support (<checked date>)` section (Claude Code, Codex and Devin Desktop
+show 2026-12-19; all other rows show the global 2026-12-18 date). See
+[../host-matrix.md](../host-matrix.md).
 
 ### Connection notes outside the matrix (checked 2026-12-19)
 
@@ -214,6 +215,14 @@ These are not matrix host rows; the host count stays 20.
   servers inside a private network without a public endpoint. Our hosted
   endpoint is public, so the steps in [claude.md](claude.md) do not change; use
   a tunnel only for an internal MCP server.
+- **Claude platform (2026-12-18):** the MCP connector returns images from MCP
+  tools in beta with `mcp-client-2026-11-21`; TLS certificates for the Claude
+  API, Claude Console and claude.ai move to P-384 keys (enable TLS 1.3 or
+  P-384 if your client or proxy uses TLS 1.2 without P-384; check certificate
+  pins); auto mode requires server-side safety checks from 2027-02-16
+  (Claude Code 2.1.345+, Claude Desktop 19.9903.1+; gateways must pass
+  requests and responses unchanged). See [claude.md](claude.md) for details;
+  Claude Desktop stays verified at 18.35363.2 because 19.39161.1 was not probed.
 - **Google Workspace Studio (2026-12-17/18):** approval history and saved
   "Always allow" permissions (saved permissions expire after 90 days),
   read/list/search for personal accounts without confirmation prompts, and new

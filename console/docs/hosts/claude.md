@@ -1,6 +1,7 @@
 # Connecting MCP-AIO to Claude (claude.ai and Claude Desktop)
 
-Checked against the Anthropic documentation on 15 December 2026:
+Checked against the Anthropic documentation on 15 December 2026; Claude
+platform notes added on 19 December 2026:
 
 - <https://claude.com/docs/connectors/custom/add-unlisted>
 - <https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp>
@@ -32,6 +33,35 @@ without a public endpoint. Our hosted endpoint `https://mcp.zielu.uk/mcp` is
 public, so the connector and OAuth steps on this page do not change. Use a
 tunnel only for an MCP server that is itself private; it is not a new host or
 a replacement for the remote connector.
+
+## Claude platform notes (2026-12-18)
+
+These are Claude platform and Claude app notes; our hosted MCP endpoint, OAuth
+flow and setup defaults do not change.
+
+- **Images from MCP tools (beta):** the MCP connector can return images from
+  MCP tools in beta on the Messages API. With `mcp-client-2026-11-21` as the
+  only MCP beta header, Claude receives the image a remote tool returns and
+  the response includes it in the `mcp_tool_result` block. See
+  [MCP connector: images from MCP tools](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#mcp-tool-images).
+- **TLS certificates move to P-384 keys:** the certificates for the Claude API,
+  Claude Console and claude.ai are changing to P-384 keys. Most clients need
+  no changes. If a client or proxy uses TLS 1.2 without P-384, enable TLS 1.3
+  (recommended) or P-384 now, and check certificate pins; the Claude API will
+  require TLS 1.3 in the future. This is about connections to Anthropic, not
+  our MCP endpoint certificate.
+- **Auto mode changes on 2027-02-16:** auto mode will require server-side
+  safety checks and client-side checks will stop working. Update Claude Code
+  to 2.1.345 or later and Claude Desktop to 19.9903.1 or later. Any LLM gateway
+  or proxy must pass requests and responses through unchanged and route them
+  to a Claude model; settings that turn off server-side checks will no longer
+  apply. See
+  [Auto mode changes on February 16, 2027](https://claude.com/changelog/auto-mode-changes-february-16).
+- Claude Desktop stays verified at 18.35363.2: 19.39161.1 is listed as latest
+  on 2026-12-17 but was not probed. These notes do not change the connector
+  steps below; `mcp_apps_status` and the other tools work without changes.
+- Sources: [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview)
+  and [MCP connector docs](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector).
 
 ## Current state of MCP-AIO auth
 

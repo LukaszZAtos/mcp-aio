@@ -54,7 +54,7 @@ substitutes an empty string and the server answers 401.
 
 Source: <https://docs.windsurf.com/plugins/cascade/mcp>
 
-## Host support (2026-12-18)
+## Host support (2026-12-19)
 
 - Versions: min 3.16.16, verified 3.17.16 (2026-12-09; local MCP sign-in and
   registry enforcement).
@@ -72,7 +72,17 @@ Source: <https://docs.windsurf.com/plugins/cascade/mcp>
   source. Pass `--config <path>` or set `DEVEN_CONFIG` (`WINDSURF_CONFIG` is
   still accepted).
 - Known limit: the tool list refreshes only with the manual refresh button.
+- Devin identity headers (connection note, 2026-12-17): the Devin cloud agent
+  (separate from Devin Desktop 3.17.16) lets organization and enterprise
+  admins opt in to **Send Devin identity headers** on HTTP and SSE MCP server
+  installations. It sends `X-Devin-Session-Id`, `X-Devin-Bot-Id` and
+  `X-Devin-Automation-Id` on outgoing MCP requests for gateway logging and
+  attribution and is off by default. These headers are client-supplied
+  metadata for logging, not authentication; keep OAuth or a Bearer token. No
+  setup or config change is needed for our server.
+- Checked: 2026-12-19 (per-row `checkedAt`).
 - Sources: [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog),
+  [Devin release notes](https://docs.devin.ai/release-notes/overview),
   [config file](https://docs.devin.ai/cli/reference/configuration/config-file),
   [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp),
   [mcpclients.dev](https://mcpclients.dev/clients/windsurf/).

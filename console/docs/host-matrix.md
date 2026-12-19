@@ -6,8 +6,9 @@ added six 2026 hosts: OpenClaw, OpenCode, Google Antigravity, Grok Build,
 Postman and Microsoft 365 Copilot. Devin Desktop is the new name of Windsurf;
 host id `windsurf` stays for existing configs and the aliases `devin` and
 `devin-desktop` are accepted). Each row may carry its own `checkedAt` date;
-the Claude Code row was rechecked on **2026-12-19** (R256). Without a row
-date, the global `HOST_MATRIX_CHECKED` date is the fallback.
+the Claude Code, Codex and Devin Desktop rows were rechecked on **2026-12-19**
+(R256, R266). Without a row date, the global `HOST_MATRIX_CHECKED` date is
+the fallback.
 
 **Scope:** this matrix covers the 20 MCP hosts listed below. Client frameworks
 and SDKs from [PR #3664](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
@@ -37,8 +38,8 @@ it (Microsoft 365 Copilot: no source).
 
 | Host | Min version | Verified version | Apps | CC | EMA | Skills | Tasks | Events | Default era |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code (`claude-code`) | 2.1.332 | 2.1.352 | no | no | yes | yes | yes | partial (beta) | auto |
-| Codex (`codex`) | 0.174.0 | 0.178.0 | no | no | partial | no | no | no | auto (stdio); legacy on HTTP |
+| Claude Code (`claude-code`) | 2.1.332 | 2.1.353 | no | no | yes | yes | yes | partial (beta) | auto |
+| Codex (`codex`) | 0.174.0 | 0.179.0 | no | no | partial | no | no | no | auto (stdio); legacy on HTTP |
 | Cursor (`cursor`) | 3.33.23 | 3.33.23 | yes | no | no | no | no | no | auto (HTTP); legacy on stdio |
 | VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.149.0 | yes | no | yes | yes | yes | no | legacy (2025-11-25) |
 | MCP Inspector (`inspector`) | 2.19.0 | 2.20.0 | yes | no | yes | yes | yes | yes | legacy (use `--protocol-era auto`) |
@@ -174,25 +175,50 @@ it (Microsoft 365 Copilot: no source).
   extension. Client Credentials is closed in R227; EMA, Skills, Tasks and
   Events are `no`.
 
-## Per-row dates and notes (R256, 2026-12-19)
+## Per-row dates and notes (R256/R266, 2026-12-19)
 
 Each matrix entry may carry optional `checkedAt` (ISO `YYYY-MM-DD`) and
 `unknownReason`. A row uses its own `checkedAt` when present; otherwise the
-global `HOST_MATRIX_CHECKED` (2026-12-18) is the fallback. The Claude Code row
-sets `checkedAt: '2026-12-19'`; every other row still uses the global date.
-Microsoft 365 Copilot stores its unknown protocol era reason in
-`unknownReason`; an `unknown` cell or default era still needs a concrete reason
-in `unknownReason` or `protocolNote`. Host count stays 20 and no setup default
-changes.
+global `HOST_MATRIX_CHECKED` (2026-12-18) is the fallback. The Claude Code,
+Codex and Devin Desktop rows set `checkedAt: '2026-12-19'`; every other row
+still uses the global date. Microsoft 365 Copilot stores its unknown protocol
+era reason in `unknownReason`; an `unknown` cell or default era still needs a
+concrete reason in `unknownReason` or `protocolNote`. Host count stays 20 and
+no setup default changes.
 
-- **Claude Code 2.1.349 (2026-12-16):** opt-in beta MCP event subscriptions
-  for Pro, Max and Ultra in interactive terminal sessions. Events is now
-  `partial (beta)`; it stays off unless the user opts in.
+- **Claude Code 2.1.353 (2026-12-18):** Skills from MCP servers are now
+  generally available (public beta since 2.1.332 on 2026-11-24). Two default
+  changes touch MCP connections: `mcp_tool` hooks now block the action they
+  guard in some cases when their server connection or session is lost (set
+  `"onFailure": "continue"` on the hook to let the action go ahead), and MCP
+  sign-in from a link now asks for confirmation with No selected (sessions
+  that cannot ask are sent to `/mcp`). The `x-api-key` change for requests
+  that use `ANTHROPIC_AUTH_TOKEN` with a custom `ANTHROPIC_BASE_URL` (only
+  `ANTHROPIC_API_KEY`, `apiKeyHelper` or a custom header sets it) is proxy model
+  authentication, not the MCP `Authorization` header; our MCP connection still
+  uses OAuth or `Authorization: Bearer`. The release also reconnects HTTP MCP
+  servers after an `Invalid session ID` error and fixes duplicate MCP tool
+  calls after an HTTP credential rejection.
 - **Claude Code 2.1.352 (2026-12-17):** deny and ask rules on one parameter of
   an MCP tool in settings files (for example
   `mcp__github__create_pull_request(repo:acme*)`) and a `pluginRedirects`
   managed setting. These are host policy settings; server settings stay
   unchanged.
+- **Claude Code 2.1.349 (2026-12-16):** opt-in beta MCP event subscriptions
+  for Pro, Max and Ultra in interactive terminal sessions. Events is
+  `partial (beta)`; it stays off unless the user opts in.
+- **Codex 0.179.0 (published 2026-12-17):** restores MCP tools on later turns
+  after a temporary HTTP startup failure (#67948), adds server-name completion
+  for `/mcp login` (#67641), and honors loopback IPs and explicit ports in MCP
+  OAuth callbacks (#68346). The protocol era is unchanged (stdio auto, HTTP
+  legacy 2025-06-18).
+- **Devin identity headers (connection note, 2026-12-17):** the Devin cloud
+  agent (separate from Devin Desktop 3.17.16) lets organization and enterprise
+  admins opt in to **Send Devin identity headers** on HTTP and SSE MCP server
+  installations. It sends `X-Devin-Session-Id`, `X-Devin-Bot-Id` and
+  `X-Devin-Automation-Id` on outgoing MCP requests for gateway logging and
+  attribution and is off by default. These headers are client-supplied
+  metadata for logging, not authentication; keep OAuth or a Bearer token.
 
 ## Connection notes outside the matrix (checked 2026-12-19)
 
@@ -204,6 +230,22 @@ connection notes only.
   endpoint. Our hosted endpoint is public, so the connector and OAuth steps in
   [hosts/claude.md](hosts/claude.md) do not change; use a tunnel only for an
   internal MCP server.
+- **Claude platform (2026-12-18):** the MCP connector can return images from
+  MCP tools in beta on the Messages API with the `mcp-client-2026-11-21` beta
+  header; Claude receives the image a remote tool returns and the response
+  includes it in the `mcp_tool_result` block ([MCP connector docs](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector)).
+  TLS certificates for the Claude API, Claude Console and claude.ai move to
+  P-384 keys; most clients need no changes, but a client or proxy on TLS 1.2
+  without P-384 should enable TLS 1.3 (recommended) or P-384 now and check
+  certificate pins; the Claude API will require TLS 1.3 in the future. Auto
+  mode will require server-side safety checks from **2027-02-16** and
+  client-side checks stop working: update to Claude Code 2.1.345+ and Claude
+  Desktop 19.9903.1+, and make any LLM gateway pass requests and responses
+  unchanged and route them to a Claude model
+  ([auto mode changelog](https://claude.com/changelog/auto-mode-changes-february-16)).
+  These are Claude platform and app notes; our MCP endpoint, OAuth flow and
+  setup defaults do not change. Claude Desktop stays verified at 18.35363.2
+  because 19.39161.1 (listed 2026-12-17) was not probed.
 - **Google Workspace Studio (2026-12-17/18):** approval history and saved
   "Always allow" permissions management, with saved permissions expiring after
   90 days; read/list/search for personal accounts without confirmation
@@ -333,14 +375,15 @@ without an explicit reason: an allowed entry has the reason in `unknownReason`
 - [Inspector 2.19.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.19.0) and [2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0)
 - [Inspector protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras)
 - [Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852)
-- [Claude Code MCP support](https://mcpclients.dev/clients/claude-code/), [docs](https://code.claude.com/docs/en/mcp), [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349) and [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352)
-- [Codex MCP support](https://mcpclients.dev/clients/codex/), [MCP docs](https://developers.openai.com/codex/mcp), [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) and [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)
+- [Claude Code MCP support](https://mcpclients.dev/clients/claude-code/), [docs](https://code.claude.com/docs/en/mcp), [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349), [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352) and [v2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
+- [Codex MCP support](https://mcpclients.dev/clients/codex/), [MCP docs](https://developers.openai.com/codex/mcp), [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0), [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0) and [0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)
 - [Cursor MCP support](https://mcpclients.dev/clients/cursor/) and [MCP docs](https://cursor.com/docs/mcp)
 - [VS Code MCP support](https://mcpclients.dev/clients/vs-code/)
 - [Claude app MCP support](https://mcpclients.dev/clients/claude-app/), [connector authentication](https://claude.com/docs/connectors/building/authentication), [Enterprise Managed Auth](https://claude.com/docs/connectors/building/enterprise-managed-auth), [Desktop changelog](https://claude.com/docs/cowork/changelog), [Skills over MCP changelog](https://claude.com/changelog/mcp-servers-now-deliver-skills) and [claude-ai-mcp#45](https://github.com/anthropics/claude-ai-mcp/issues/45)
 - [Goose MCP support](https://mcpclients.dev/clients/goose/), [config files](https://goose-docs.ai/docs/guides/config-files), [1.62.0](https://github.com/aaif-goose/goose/releases/tag/v1.62.0), [1.63.0](https://github.com/aaif-goose/goose/releases/tag/v1.63.0) and [issue #12068](https://github.com/aaif-goose/goose/issues/12068)
 - [Hermes Agent MCP support](https://mcpclients.dev/clients/hermes-agent/), [MCP docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp), [MCP config reference](https://hermes-agent.nousresearch.com/docs/reference/mcp-config-reference), [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7) and [PR #172057](https://github.com/NousResearch/hermes-agent/pull/172057)
-- [Devin Desktop / Windsurf MCP support](https://mcpclients.dev/clients/windsurf/), [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog), [Devin config file](https://docs.devin.ai/cli/reference/configuration/config-file), [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp) and [docs.windsurf.com](https://docs.windsurf.com/plugins/cascade/mcp)
+- [Devin Desktop / Windsurf MCP support](https://mcpclients.dev/clients/windsurf/), [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog), [Devin release notes](https://docs.devin.ai/release-notes/overview), [Devin config file](https://docs.devin.ai/cli/reference/configuration/config-file), [Cascade MCP docs](https://docs.devin.ai/windsurf/plugins/cascade/mcp) and [docs.windsurf.com](https://docs.windsurf.com/plugins/cascade/mcp)
+- [Claude Platform release notes (2026-12-18)](https://platform.claude.com/docs/en/release-notes/overview), [MCP connector images](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [auto mode changes on 2027-02-16](https://claude.com/changelog/auto-mode-changes-february-16)
 - [Gemini CLI MCP docs](https://geminicli.com/docs/tools/mcp-server/), [configuration](https://geminicli.com/docs/reference/configuration.md), [0.74.0](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.0), [0.74.1](https://github.com/google-gemini/gemini-cli/releases/tag/v0.74.1), [changelog](https://github.com/google-gemini/gemini-cli/blob/main/docs/changelogs/index.md), [#30500](https://github.com/google-gemini/gemini-cli/issues/30500), [#30522](https://github.com/google-gemini/gemini-cli/issues/30522) and [#30745](https://github.com/google-gemini/gemini-cli/issues/30745)
 - [Copilot CLI MCP support](https://mcpclients.dev/clients/copilot-cli/), [v1.0.128](https://github.com/github/copilot-cli/releases/tag/v1.0.128), [Copilot MCP docs](https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp-in-your-github-copilot-environment) and [Copilot CLI MCP config](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
 - [Zed MCP support](https://mcpclients.dev/clients/zed/), [Zed MCP docs](https://zed.dev/docs/ai/mcp) and [v1.33.0](https://github.com/zed-industries/zed/releases/tag/v1.33.0)
