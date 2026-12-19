@@ -14,11 +14,11 @@
  *   npx tsx scripts/agent-ux-bench.mts --holdout
  *   npx tsx scripts/agent-ux-bench.mts --catalog-only
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { config } from '../agent-env-mcp-server/src/config.js'
+import { tmpdir } from 'node:os'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -59,7 +59,7 @@ interface QueryResult extends QueryEntry {
   error?: string
 }
 
-function homeConfig(home: string): Config {
+function homeConfig(home: string, config: Config): Config {
   return {
     ...config,
     home,
@@ -140,10 +140,27 @@ const USE_OR_RETURN_CUE =
   /\b(when|use|call|before|after|returns?|output|result|zwraca|zwr[oó][cć]|wynik|kiedy|u[zż]yj|wywo[łl]aj|przed|po)\b/i
 
 async function main(): Promise<void> {
-  const home = join('/tmp', `agent-ux-bench-${Date.now()}`)
-  await mkdir(home, { recursive: true })
+  const home = await mkdtemp(join(tmpdir(), 'agent-ux-bench-'))
+  try {
+    await runBenchmark(home)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
+async function runBenchmark(home: string): Promise<void> {
+  const outcomes = process.argv.includes('--outcomes')
+  if (outcomes) {
+    // This CLI runs in its own process. Isolate all store paths before loading config.
+    for (const key of Object.keys(process.env)) if (key.startsWith('AGENT_ENV_')) delete process.env[key]
+    process.env.AGENT_ENV_HOME = home
+    process.env.AGENT_ENV_WORKSPACE_DIR = join(home, 'workspace')
+    process.env.AGENT_ENV_SKILL_SYNC = '0'
+    await mkdir(process.env.AGENT_ENV_WORKSPACE_DIR)
+  }
+  const { config } = await import('../agent-env-mcp-server/src/config.js')
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home), { disableScheduler: true })
+  const { app, stopBackground } = await createMcpAioApp(outcomes ? config : homeConfig(home, config), { disableScheduler: true })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -217,6 +234,7 @@ async function main(): Promise<void> {
           'MCP-Protocol-Version': MODERN,
           'Mcp-Method': method,
           ...(toolName ? { 'Mcp-Name': toolName } : {}),
+          ...(toolName === 'tool_dispatch' ? { 'Mcp-Param-Tool': String((params.arguments as { tool: string }).tool) } : {}),
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -235,6 +253,15 @@ async function main(): Promise<void> {
       const text = await response.text()
       const contentType = response.headers.get('content-type') ?? ''
       return { status: response.status, payload: payloadOf(contentType, text), headers: response.headers }
+    }
+
+    if (outcomes) {
+      const { evaluateOutcomes } = await import('./lib/task-outcomes.mts')
+      const report = await evaluateOutcomes(config.workspaceDir, (name, args) =>
+        rpc('gateway', 'tools/call', { name, arguments: args }, name))
+      console.log(JSON.stringify(report))
+      if (report.completed !== report.tasks) process.exitCode = 1
+      return
     }
 
     const listAllTools = async (profile: string): Promise<{ tools: RawTool[]; pages: number }> => {
@@ -697,7 +724,6 @@ async function main(): Promise<void> {
     await stopBackground()
     server.closeAllConnections?.()
     await new Promise<void>((done) => server.close(() => done()))
-    await rm(home, { recursive: true, force: true })
   }
 }
 
