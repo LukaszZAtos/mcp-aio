@@ -18,6 +18,7 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
@@ -426,6 +427,349 @@ function evaluateWebsitePageRead(fixture: WebsitePageReadFixture): { allowed: bo
   if (fixture.pageMs > SWEEP_RULES.websitePageRequestMs) reasons.push('page time limit exceeded')
   if (fixture.elapsedMs + fixture.pageMs > SWEEP_RULES.websitePageTotalMs) reasons.push('total sweep time limit exceeded')
   return { allowed: reasons.length === 0, reasons }
+}
+
+/*
+  R340 / T97: offline contract for the registry v1.8.37-v1.8.40 hosted-probe
+  handshake. The constants and checks follow the stored registry release notes
+  and the pinned v1.8.40 mcp_probe.go / hosted_probe.go / hosted.go sources.
+  No live registry call is made; requests go only to our loopback handler.
+*/
+const HOSTED_PROBE_CONTRACT = {
+  protocol: '2025-11-25',
+  acceptedProtocols: ['2025-11-25', '2025-06-18', '2025-03-26'],
+  timeoutMs: 6_000,
+  maxRpcBodyBytes: 1 << 20,
+  maxResponseHeaderBytes: 32 << 10,
+  handshakesPerSecond: 2,
+  maxProbesPerHost: 64,
+  maxProbesPerRun: 128,
+  discoveryBudgetMs: 2 * 60_000,
+  reportingReserveMs: 15_000,
+  retries: 0,
+} as const
+
+const HOSTED_INITIALIZE_PAYLOAD = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: HOSTED_PROBE_CONTRACT.protocol,
+    capabilities: {},
+    clientInfo: { name: 'mcp-registry', version: '1' },
+  },
+} as const
+
+const HOSTED_INITIALIZED_PAYLOAD = { jsonrpc: '2.0', method: 'notifications/initialized' } as const
+const HOSTED_TOOLS_LIST_PAYLOAD = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} } as const
+const HOSTED_INIT_REPLY = JSON.stringify({
+  jsonrpc: '2.0',
+  id: 1,
+  result: {
+    protocolVersion: '2025-11-25',
+    capabilities: { tools: {} },
+    serverInfo: { name: 'fixture', version: '1' },
+  },
+})
+
+interface HostedProbeHttpReply {
+  status: number
+  contentType: string
+  headers: Record<string, string>
+  body: string
+  elapsedMs: number
+  error?: string
+}
+
+interface HostedProbeReplyCheck {
+  ok: boolean
+  error?: string
+  result?: Record<string, any>
+  sessionId?: string
+}
+
+type HostedProbeStage = 'initialize' | 'initialized' | 'tools-list'
+
+function hostedHeaderSize(headers: Record<string, string>): number {
+  let bytes = 2
+  for (const [key, value] of Object.entries(headers)) bytes += Buffer.byteLength(`${key}: ${value}\r\n`, 'utf8')
+  return bytes
+}
+
+function hostedMediaType(contentType: string): string | null {
+  const media = contentType.split(';')[0]?.trim().toLowerCase()
+  return media ? media : null
+}
+
+function validHostedSessionId(value: string): boolean {
+  if (value.length === 0 || value.length > 2048) return false
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (code < 0x21 || code > 0x7e) return false
+  }
+  return true
+}
+
+function decodeHostedEnvelope(payload: unknown, id: number): { ok: boolean; result?: Record<string, any> } {
+  if (!payload || typeof payload !== 'object') return { ok: false }
+  const message = payload as { jsonrpc?: unknown; id?: unknown; method?: unknown; error?: unknown; result?: unknown }
+  if (
+    message.jsonrpc !== '2.0' ||
+    message.id !== id ||
+    (message.method !== undefined && message.method !== '') ||
+    (message.error !== undefined && message.error !== null) ||
+    !Object.prototype.hasOwnProperty.call(message, 'result') ||
+    !message.result ||
+    typeof message.result !== 'object'
+  ) {
+    return { ok: false }
+  }
+  return { ok: true, result: message.result as Record<string, any> }
+}
+
+function decodeHostedProbeBody(mediaType: string, body: string, id: number): { ok: boolean; result?: Record<string, any> } {
+  if (mediaType === 'application/json') {
+    try {
+      return decodeHostedEnvelope(JSON.parse(body), id)
+    } catch {
+      return { ok: false }
+    }
+  }
+  if (mediaType === 'text/event-stream') {
+    let data = ''
+    for (const line of body.split(/\r?\n/)) {
+      if (line.startsWith('data:')) {
+        data += line.slice(5).replace(/^ /, '') + '\n'
+      }
+      if (line !== '') continue
+      const payload = data.trim()
+      data = ''
+      if (!payload) continue
+      let message: Record<string, any>
+      try {
+        message = JSON.parse(payload) as Record<string, any>
+      } catch {
+        return { ok: false }
+      }
+      if (
+        (message.id === undefined || message.id === null) &&
+        message.jsonrpc === '2.0' &&
+        typeof message.method === 'string' &&
+        message.method.startsWith('notifications/') &&
+        message.error === undefined &&
+        message.result === undefined
+      ) {
+        continue
+      }
+      return decodeHostedEnvelope(message, id)
+    }
+  }
+  return { ok: false }
+}
+
+function checkHostedProbeReply(
+  stage: HostedProbeStage,
+  reply: HostedProbeHttpReply,
+  timeoutMs: number = HOSTED_PROBE_CONTRACT.timeoutMs,
+): HostedProbeReplyCheck {
+  if (reply.error) {
+    return {
+      ok: false,
+      error: reply.error.toLowerCase().includes('timeout') || reply.error.toLowerCase().includes('abort')
+        ? `slow answer: ${reply.error}`
+        : reply.error,
+    }
+  }
+  if (reply.elapsedMs >= timeoutMs) {
+    return { ok: false, error: `slow answer: ${reply.elapsedMs} ms reaches the ${timeoutMs} ms probe timeout` }
+  }
+  const headerBytes = hostedHeaderSize(reply.headers)
+  if (headerBytes > HOSTED_PROBE_CONTRACT.maxResponseHeaderBytes) {
+    return {
+      ok: false,
+      error: `response headers ${headerBytes} bytes exceed the 32 KiB limit`,
+    }
+  }
+  if (stage === 'initialized') {
+    if (reply.status !== 202) return { ok: false, error: `notification answered HTTP ${reply.status}, expected 202` }
+    if (Buffer.byteLength(reply.body, 'utf8') !== 0) {
+      return { ok: false, error: 'notification answer must have an empty body' }
+    }
+    return { ok: true }
+  }
+  if (reply.status !== 200) return { ok: false, error: `RPC answered HTTP ${reply.status}, expected 200` }
+  const bodyBytes = Buffer.byteLength(reply.body, 'utf8')
+  if (bodyBytes > HOSTED_PROBE_CONTRACT.maxRpcBodyBytes) {
+    return { ok: false, error: `response body ${bodyBytes} bytes exceeds the 1 MiB limit` }
+  }
+  const mediaType = hostedMediaType(reply.contentType)
+  if (mediaType !== 'application/json' && mediaType !== 'text/event-stream') {
+    return { ok: false, error: `wrong content type: ${reply.contentType || '(missing)'}` }
+  }
+  const id = stage === 'initialize' ? 1 : 2
+  const decoded = decodeHostedProbeBody(mediaType, reply.body, id)
+  if (!decoded.ok || !decoded.result) {
+    return { ok: false, error: `response does not carry a matching JSON-RPC result for id ${id}` }
+  }
+  if (stage === 'initialize') {
+    const result = decoded.result
+    if (!(HOSTED_PROBE_CONTRACT.acceptedProtocols as readonly string[]).includes(String(result.protocolVersion))) {
+      return { ok: false, error: `unsupported negotiated protocol: ${String(result.protocolVersion)}` }
+    }
+    if (
+      typeof result.serverInfo?.name !== 'string' ||
+      result.serverInfo.name.length === 0 ||
+      typeof result.serverInfo?.version !== 'string' ||
+      result.serverInfo.version.length === 0
+    ) {
+      return { ok: false, error: 'initialize response needs non-empty serverInfo name and version' }
+    }
+    if (!result.capabilities?.tools || typeof result.capabilities.tools !== 'object') {
+      return { ok: false, error: 'initialize response needs the tools capability object' }
+    }
+    const sessionId = reply.headers['mcp-session-id']
+    if (sessionId !== undefined && !validHostedSessionId(sessionId)) {
+      return { ok: false, error: 'initialize response carries an invalid Mcp-Session-Id' }
+    }
+    return { ok: true, result, ...(sessionId !== undefined ? { sessionId } : {}) }
+  }
+  const tools = decoded.result.tools
+  if (!Array.isArray(tools) || tools.length === 0) {
+    return { ok: false, error: 'tools/list must return a non-empty tools array' }
+  }
+  for (const tool of tools as Array<Record<string, any>>) {
+    if (typeof tool?.name !== 'string' || tool.name.trim().length === 0) {
+      return { ok: false, error: 'every tool needs a non-empty name' }
+    }
+    if (!tool.inputSchema || typeof tool.inputSchema !== 'object' || tool.inputSchema.type !== 'object') {
+      return { ok: false, error: `tool ${String(tool.name)} needs an object inputSchema` }
+    }
+  }
+  return { ok: true, result: decoded.result }
+}
+
+async function sendHostedProbeRequest(
+  url: string,
+  payload: unknown,
+  options: { authToken?: string; protocol?: string; session?: string; timeoutMs?: number; contentType?: string } = {},
+): Promise<HostedProbeHttpReply> {
+  const timeoutMs = options.timeoutMs ?? HOSTED_PROBE_CONTRACT.timeoutMs
+  const headers: Record<string, string> = {
+    Accept: 'application/json, text/event-stream',
+    'Content-Type': options.contentType ?? 'application/json',
+  }
+  if (options.authToken) headers.Authorization = `Bearer ${options.authToken}`
+  if (options.protocol) headers['MCP-Protocol-Version'] = options.protocol
+  if (options.session) headers['Mcp-Session-Id'] = options.session
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const started = Date.now()
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+    const body = await res.text()
+    const replyHeaders: Record<string, string> = {}
+    res.headers.forEach((value, key) => {
+      replyHeaders[key.toLowerCase()] = value
+    })
+    return {
+      status: res.status,
+      contentType: res.headers.get('content-type') ?? '',
+      headers: replyHeaders,
+      body,
+      elapsedMs: Date.now() - started,
+    }
+  } catch (error) {
+    const aborted = controller.signal.aborted
+    return {
+      status: 0,
+      contentType: '',
+      headers: {},
+      body: '',
+      elapsedMs: Date.now() - started,
+      error: aborted
+        ? `timeout after ${timeoutMs} ms`
+        : error instanceof Error
+          ? error.message
+          : String(error),
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+interface HostedProbeOutcome {
+  endpoint: string
+  init: HostedProbeHttpReply
+  initCheck: HostedProbeReplyCheck
+  ready?: HostedProbeHttpReply
+  readyCheck?: HostedProbeReplyCheck
+  list?: HostedProbeHttpReply
+  listCheck?: HostedProbeReplyCheck
+  protocol?: string
+  sessionId?: string
+  requestMethods: string[]
+  totalElapsedMs: number
+}
+
+async function runHostedProbe(
+  endpoint: string,
+  options: { authToken?: string; timeoutMs?: number } = {},
+): Promise<HostedProbeOutcome> {
+  const started = Date.now()
+  const requestMethods = ['initialize']
+  const init = await sendHostedProbeRequest(endpoint, HOSTED_INITIALIZE_PAYLOAD, options)
+  const initCheck = checkHostedProbeReply('initialize', init, options.timeoutMs)
+  const outcome: HostedProbeOutcome = {
+    endpoint,
+    init,
+    initCheck,
+    requestMethods,
+    totalElapsedMs: Date.now() - started,
+  }
+  if (!initCheck.ok || !initCheck.result) return outcome
+  outcome.protocol = String(initCheck.result.protocolVersion)
+  outcome.sessionId = initCheck.sessionId
+  const subsequent = {
+    authToken: options.authToken,
+    protocol: outcome.protocol,
+    session: outcome.sessionId,
+    timeoutMs: options.timeoutMs,
+  }
+  requestMethods.push('notifications/initialized')
+  const ready = await sendHostedProbeRequest(endpoint, HOSTED_INITIALIZED_PAYLOAD, subsequent)
+  const readyCheck = checkHostedProbeReply('initialized', ready, options.timeoutMs)
+  outcome.ready = ready
+  outcome.readyCheck = readyCheck
+  if (!readyCheck.ok) {
+    outcome.totalElapsedMs = Date.now() - started
+    return outcome
+  }
+  requestMethods.push('tools/list')
+  const list = await sendHostedProbeRequest(endpoint, HOSTED_TOOLS_LIST_PAYLOAD, subsequent)
+  const listCheck = checkHostedProbeReply('tools-list', list, options.timeoutMs)
+  outcome.list = list
+  outcome.listCheck = listCheck
+  outcome.totalElapsedMs = Date.now() - started
+  return outcome
+}
+
+function hostedProbeJsonReply(
+  payload: unknown,
+  overrides: Partial<HostedProbeHttpReply> = {},
+): HostedProbeHttpReply {
+  return {
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    elapsedMs: 5,
+    ...overrides,
+  }
 }
 
 async function main(): Promise<void> {
@@ -1495,6 +1839,312 @@ async function main(): Promise<void> {
 
     assert.equal(sweepCases.length, 10, 'all R324 / T93 named sweep cases ran')
     console.log(`PASS R324 T93 registry sweep rules: ${sweepCases.length} named offline cases (v1.8.40)`)
+
+    // (12) R340 / T97: registry hosted-probe contract against our /mcp handler (offline).
+    const hostedFaultServer = createServer((req, res) => {
+      const path = req.url?.split('?')[0] ?? ''
+      if (path === '/oversized') {
+        const pad = HOSTED_PROBE_CONTRACT.maxRpcBodyBytes + 1 - Buffer.byteLength(HOSTED_INIT_REPLY)
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(HOSTED_INIT_REPLY + ' '.repeat(pad))
+        return
+      }
+      if (path === '/slow') {
+        const timer = setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(HOSTED_INIT_REPLY)
+        }, 6_500)
+        req.on('close', () => clearTimeout(timer))
+        return
+      }
+      if (path === '/wrong-type') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        res.end(HOSTED_INIT_REPLY)
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((resolve) => hostedFaultServer.listen(0, '127.0.0.1', () => resolve()))
+    const hostedFaultAddress = hostedFaultServer.address()
+    const hostedFaultPort =
+      typeof hostedFaultAddress === 'object' && hostedFaultAddress ? hostedFaultAddress.port : 0
+    const hostedFaultBase = `http://127.0.0.1:${hostedFaultPort}`
+    const ourMcpEndpoint = `${base}/mcp`
+    const hostedRows: Array<{
+      point: string
+      status: 'verified' | 'unverified'
+      reason?: string
+      run: () => Promise<void> | void
+    }> = []
+    const hostedRow = (
+      point: string,
+      status: 'verified' | 'unverified',
+      run: () => Promise<void> | void,
+      reason?: string,
+    ): void => {
+      hostedRows.push({ point, status, reason, run })
+    }
+    try {
+      hostedRow('V1 initialize request shape and headers accepted by /mcp', 'verified', async () => {
+        const reply = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_INITIALIZE_PAYLOAD, {
+          authToken: token,
+        })
+        const check = checkHostedProbeReply('initialize', reply)
+        assert.equal(check.ok, true, check.error)
+        assert.equal(check.result?.protocolVersion, '2025-11-25')
+      })
+
+      hostedRow('V2 request Content-Type application/json; wrong request type refused', 'verified', async () => {
+        const good = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_INITIALIZE_PAYLOAD, {
+          authToken: token,
+        })
+        assert.equal(good.status, 200)
+        const bad = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_INITIALIZE_PAYLOAD, {
+          authToken: token,
+          contentType: 'text/plain',
+        })
+        assert.equal(bad.status, 415)
+        assert.match(bad.body, /Content-Type must be application\/json/i)
+      })
+
+      hostedRow('V3 response media type JSON or SSE; wrong response type refused', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.initCheck.ok, true, probe.initCheck.error)
+        const media = hostedMediaType(probe.init.contentType)
+        assert.ok(
+          media === 'application/json' || media === 'text/event-stream',
+          `our handler answered ${probe.init.contentType}`,
+        )
+        const wrongHttp = await sendHostedProbeRequest(`${hostedFaultBase}/wrong-type`, HOSTED_INITIALIZE_PAYLOAD)
+        const wrong = checkHostedProbeReply('initialize', wrongHttp)
+        assert.equal(wrong.ok, false)
+        assert.match(wrong.error ?? '', /content type/i)
+        const jsonOk = checkHostedProbeReply(
+          'initialize',
+          hostedProbeJsonReply({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+              protocolVersion: '2025-11-25',
+              capabilities: { tools: {} },
+              serverInfo: { name: 'fixture', version: '1' },
+            },
+          }),
+        )
+        assert.equal(jsonOk.ok, true, jsonOk.error)
+      })
+
+      hostedRow('V4 response headers <=32 KiB; oversized headers refused', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.initCheck.ok, true, probe.initCheck.error)
+        const actual = hostedHeaderSize(probe.init.headers)
+        assert.ok(
+          actual <= HOSTED_PROBE_CONTRACT.maxResponseHeaderBytes,
+          `our handler headers were ${actual} bytes`,
+        )
+        const over = checkHostedProbeReply('initialize', {
+          ...probe.init,
+          headers: { ...probe.init.headers, 'x-pad': 'a'.repeat(HOSTED_PROBE_CONTRACT.maxResponseHeaderBytes) },
+        })
+        assert.equal(over.ok, false)
+        assert.match(over.error ?? '', /headers/i)
+      })
+
+      hostedRow('V5 each RPC answer <=1 MiB; oversized answer refused', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        for (const reply of [probe.init, probe.ready!, probe.list!]) {
+          assert.ok(
+            Buffer.byteLength(reply.body, 'utf8') <= HOSTED_PROBE_CONTRACT.maxRpcBodyBytes,
+            `our handler reply was ${Buffer.byteLength(reply.body, 'utf8')} bytes`,
+          )
+        }
+        const oversized = await sendHostedProbeRequest(`${hostedFaultBase}/oversized`, HOSTED_INITIALIZE_PAYLOAD)
+        const check = checkHostedProbeReply('initialize', oversized)
+        assert.equal(check.ok, false)
+        assert.match(check.error ?? '', /1 MiB|exceeds/i)
+      })
+
+      hostedRow('V6 initialize result contract; invalid results refused', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        const check = probe.initCheck
+        assert.equal(check.ok, true, check.error)
+        const result = check.result!
+        assert.ok(
+          (HOSTED_PROBE_CONTRACT.acceptedProtocols as readonly string[]).includes(String(result.protocolVersion)),
+          `negotiated ${String(result.protocolVersion)}`,
+        )
+        assert.ok(typeof result.serverInfo?.name === 'string' && result.serverInfo.name.length > 0)
+        assert.ok(typeof result.serverInfo?.version === 'string' && result.serverInfo.version.length > 0)
+        assert.ok(result.capabilities?.tools && typeof result.capabilities.tools === 'object')
+        assert.ok(probe.sessionId && validHostedSessionId(probe.sessionId), 'our session header must be valid')
+
+        const badProtocol = checkHostedProbeReply(
+          'initialize',
+          hostedProbeJsonReply({ jsonrpc: '2.0', id: 1, result: { ...result, protocolVersion: '1999-01-01' } }),
+        )
+        assert.equal(badProtocol.ok, false)
+        const missingServerInfo = checkHostedProbeReply(
+          'initialize',
+          hostedProbeJsonReply({
+            jsonrpc: '2.0',
+            id: 1,
+            result: { ...result, serverInfo: { name: '', version: '1' } },
+          }),
+        )
+        assert.equal(missingServerInfo.ok, false)
+        const missingTools = checkHostedProbeReply(
+          'initialize',
+          hostedProbeJsonReply({ jsonrpc: '2.0', id: 1, result: { ...result, capabilities: {} } }),
+        )
+        assert.equal(missingTools.ok, false)
+        const badSession = checkHostedProbeReply(
+          'initialize',
+          hostedProbeJsonReply(
+            { jsonrpc: '2.0', id: 1, result },
+            { headers: { 'content-type': 'application/json', 'mcp-session-id': 'bad session id!' } },
+          ),
+        )
+        assert.equal(badSession.ok, false)
+      })
+
+      hostedRow('V7 session reuse and MCP-Protocol-Version; missing handshake header refused', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.initCheck.ok, true, probe.initCheck.error)
+        assert.equal(probe.readyCheck?.ok, true, probe.readyCheck?.error)
+        assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        assert.ok(probe.sessionId && validHostedSessionId(probe.sessionId))
+
+        const noProtocol = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_TOOLS_LIST_PAYLOAD, {
+          authToken: token,
+          session: probe.sessionId,
+        })
+        assert.equal(
+          noProtocol.status,
+          400,
+          `sessionful tools/list without MCP-Protocol-Version must be 400 (got ${noProtocol.status})`,
+        )
+        assert.match(noProtocol.body, /MCP-Protocol-Version/)
+        const invalidProtocol = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_TOOLS_LIST_PAYLOAD, {
+          authToken: token,
+          protocol: '1999-01-01',
+          session: probe.sessionId,
+        })
+        assert.equal(invalidProtocol.status, 400)
+      })
+
+      hostedRow('V8 notifications/initialized expects 202 and empty body', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.readyCheck?.ok, true, probe.readyCheck?.error)
+        assert.equal(probe.ready?.status, 202)
+        assert.equal(probe.ready?.body, '')
+        const wrongStatus = checkHostedProbeReply('initialized', { ...probe.ready!, status: 200 })
+        assert.equal(wrongStatus.ok, false)
+        const nonEmpty = checkHostedProbeReply('initialized', { ...probe.ready!, body: '{}' })
+        assert.equal(nonEmpty.ok, false)
+      })
+
+      hostedRow('V9 tools/list non-empty names and object input schemas', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        const tools = probe.listCheck?.result?.tools as Array<Record<string, any>>
+        assert.ok(Array.isArray(tools) && tools.length > 0)
+        assert.equal(tools.length, toolNames.length, 'registry probe sees the same full tool catalogue')
+        for (const tool of tools) {
+          assert.ok(typeof tool.name === 'string' && tool.name.trim().length > 0)
+          assert.equal(tool.inputSchema?.type, 'object', `tool ${String(tool.name)} inputSchema.type`)
+        }
+        const empty = checkHostedProbeReply(
+          'tools-list',
+          hostedProbeJsonReply({ jsonrpc: '2.0', id: 2, result: { tools: [] } }),
+        )
+        assert.equal(empty.ok, false)
+        const badSchema = checkHostedProbeReply(
+          'tools-list',
+          hostedProbeJsonReply({ jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'x', inputSchema: { type: 'array' } }] } }),
+        )
+        assert.equal(badSchema.ok, false)
+      })
+
+      hostedRow('V10 probe executes no tool (initialize, notification, tools/list only)', 'verified', async () => {
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        assert.deepEqual(probe.requestMethods, ['initialize', 'notifications/initialized', 'tools/list'])
+        assert.equal(probe.requestMethods.includes('tools/call'), false)
+      })
+
+      hostedRow('V11 6 s probe timeout and no retry; slow answer refused', 'verified', async () => {
+        assert.equal(HOSTED_PROBE_CONTRACT.timeoutMs, 6_000)
+        assert.equal(HOSTED_PROBE_CONTRACT.retries, 0)
+        const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+        assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        assert.equal(probe.requestMethods.length, 3)
+        assert.ok(probe.totalElapsedMs < HOSTED_PROBE_CONTRACT.timeoutMs, `probe took ${probe.totalElapsedMs} ms`)
+        const slow = await sendHostedProbeRequest(`${hostedFaultBase}/slow`, HOSTED_INITIALIZE_PAYLOAD)
+        const slowCheck = checkHostedProbeReply('initialize', slow)
+        assert.equal(slowCheck.ok, false)
+        assert.match(slowCheck.error ?? '', /timeout|slow/i)
+      })
+
+      hostedRow(
+        'U1 public credential-less hosted probe leaves the endpoint unverified (D30)',
+        'unverified',
+        async () => {
+          const reply = await sendHostedProbeRequest(ourMcpEndpoint, HOSTED_INITIALIZE_PAYLOAD)
+          assert.equal(reply.status, 401)
+          assert.match(reply.headers['www-authenticate'] ?? '', /Bearer/i)
+          const check = checkHostedProbeReply('initialize', reply)
+          assert.equal(check.ok, false)
+        },
+        'no live registry call; server.json remote is query-string ineligible, and D30 keeps /mcp auth-protected so a credential-less probe gets 401 and stays unverified',
+      )
+
+      hostedRow(
+        'U2 registry sweep rate, stop and retry limits',
+        'unverified',
+        async () => {
+          assert.equal(HOSTED_PROBE_CONTRACT.handshakesPerSecond, 2)
+          assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerHost, 64)
+          assert.equal(HOSTED_PROBE_CONTRACT.maxProbesPerRun, 128)
+          assert.equal(HOSTED_PROBE_CONTRACT.discoveryBudgetMs, 120_000)
+          assert.equal(HOSTED_PROBE_CONTRACT.reportingReserveMs, 15_000)
+          const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+          assert.equal(probe.initCheck.ok, true, probe.initCheck.error)
+        },
+        'registry-side scheduler and stop behavior (2 handshakes/s, 64 per host, 128 per run, 2-minute discovery budget with 15 s reporting reserve, 429/5xx stops host, no retry) needs the live sweep and cannot be checked offline',
+      )
+
+      hostedRow(
+        'U3 registry outbound DNS pinning, TLS >=1.2 and public port 443',
+        'unverified',
+        async () => {
+          const probe = await runHostedProbe(ourMcpEndpoint, { authToken: token })
+          assert.equal(probe.listCheck?.ok, true, probe.listCheck?.error)
+        },
+        'registry DNS pinning, public-only answer selection, TLS >=1.2, port 443 and no-proxy transport cannot be checked on loopback HTTP offline; no live registry call',
+      )
+
+      let hostedVerified = 0
+      let hostedUnverified = 0
+      for (const row of hostedRows) {
+        await row.run()
+        if (row.status === 'verified') hostedVerified += 1
+        else hostedUnverified += 1
+        console.log(
+          `PASS R340 T97 hosted-probe ${row.status} row: ${row.point}${row.reason ? ` [unverified: ${row.reason}]` : ''}`,
+        )
+      }
+      assert.equal(hostedRows.length, 14, 'all R340 / T97 contract points have one table row')
+      assert.equal(hostedVerified, 11, 'R340 / T97 verified contract rows')
+      assert.equal(hostedUnverified, 3, 'R340 / T97 unverified contract rows')
+      console.log(
+        `PASS R340 T97 registry hosted-probe contract: ${hostedVerified} verified, ${hostedUnverified} unverified offline`,
+      )
+    } finally {
+      hostedFaultServer.closeAllConnections?.()
+      await new Promise<void>((resolve) => hostedFaultServer.close(() => resolve()))
+    }
     console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
     console.log('PASS R138 signed manifest: Ed25519 valid/invalid signature, digest change, default off and no private key leaks')
     console.log('PASS R293 discovery readiness: Server Card schema v1, AI Catalog v0.9, server.json 2025-12-11, well-known/OAuth metadata and site JSON-LD (6 languages)')

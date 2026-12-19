@@ -26,6 +26,10 @@ mismatch); the Events test covers it, and `docs/transport-conformance.md` and
 unchanged. No version bump, tool change, threshold change, publish or tag.
 Proof: `console/docs/proof/r341-skills-sdk26.md`.
 
+### Registry hosted-probe offline contract tests (R340 / T97)
+
+Added a table-driven offline contract for the registry v1.8.37-v1.8.40 hosted-probe handshake to the existing sweep suite in `console/tests/server-card.test.ts` (suite count stays 88). The 14 rows cover the initialize request shape and headers, request and response content types (JSON or SSE, wrong type refused), the 1 MiB per-RPC body cap and 32 KiB response-header cap, the initialize result and session header checks, `MCP-Protocol-Version` and session reuse, HTTP 202 with an empty body for `notifications/initialized`, a non-empty `tools/list` with object input schemas, no tool execution, the 6 s probe timeout without retries, and negative paths for an oversized answer, a slow answer, a wrong content type and a missing handshake header. One row found a real handler gap: a sessionful legacy request without `MCP-Protocol-Version` used to fall back to 2025-03-26 and answer 200; `console/server.ts` now answers 400 (`-32000`) for that sessionful request while the stateless legacy default stays unchanged. No live registry call, new tool, tool count change (382 / 52), dependency, threshold, workflow or version bump. Proof: `console/docs/proof/r340-registry-hosted-probe.md` (11 contract points verified offline, 3 unverified with reasons named).
+
 ### Site deploy job and Page against the repository wait (R337)
 
 `Site version` now has a `Deploy production site` job on a push to `main`: it

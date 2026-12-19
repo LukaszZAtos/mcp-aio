@@ -2310,6 +2310,20 @@ export async function createMcpAioApp(
       const sanitizedPresentedSession = sanitizeSessionId(presentedMcpSessionRaw)
       const presentedLegacySession =
         !requestIsModern && sanitizedPresentedSession ? legacySessions.get(sanitizedPresentedSession) : undefined
+      // R340: a session request is a post-initialize request. MCP clients MUST
+      // send the negotiated MCP-Protocol-Version header; reject a session without
+      // it instead of silently defaulting a sessionful call to 2025-03-26.
+      if (presentedLegacySession && !firstString(req.headers['mcp-protocol-version'])) {
+        res.status(400).json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32000,
+            message: 'Bad Request: MCP-Protocol-Version header is required on a session request.',
+          },
+          id: null,
+        })
+        return
+      }
       const legacyInitializeRequested =
         !requestIsModern && req.method === 'POST' && bodyMessageList.some((m) => m.method === 'initialize')
       const creatingLegacySession = legacyInitializeRequested && !presentedLegacySession
