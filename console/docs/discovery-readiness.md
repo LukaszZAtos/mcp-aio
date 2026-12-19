@@ -1,4 +1,4 @@
-# Discovery readiness against registry v1.8.38 and v1.8.39 (R293 / T78, R307 / T87)
+# Discovery readiness against registry v1.8.40 (R293 / T78, R307 / T87, R324 / T93)
 
 Checked: **2026-12-19**. Scope: dry run only. No publish, no tag, no secret,
 no version bump, no registry entry and no tool/suite count change. The product
@@ -28,6 +28,25 @@ the standalone npm package stays **0.2.0**.
     findings through sweep enforcement; only the production image changes and
     automatic enforcement stays disabled ([v1.8.39](https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.39),
     [PR #2032](https://github.com/modelcontextprotocol/registry/pull/2032)).
+    An explicit approval is accepted only for verified holds, removals and
+    dismissals; it expires after ten minutes, needs the latest complete signed
+    unpaused run within eight hours, and a hosted edit (reference removal)
+    also needs signed discovery within ten minutes of observation. Changed
+    evidence or live listing revisions are refused on recheck. Coverage-only
+    checks and decisions that need individual review stay excluded.
+  - **MCP registry v1.8.40** was released on 2026-12-19 14:07 UTC (PR #2035)
+    and promotes v1.8.39's explicit sweep approvals plus the `websiteUrl`
+    website-setup review path ([v1.8.40](https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.40),
+    [PR #2035](https://github.com/modelcontextprotocol/registry/pull/2035)).
+    A listing can give manual setup instructions through `websiteUrl`; a
+    website-only listing is left alone, and a missing package with a website
+    alternative goes to `review` from its first observation, including when
+    the page is unavailable or checks are skipped. Generic homepage, login,
+    failed or unvisited pages stay uncertain and never authorize a hold or
+    removal. Confirmed malware keeps its existing hold handling. The signed
+    sweep reads pages anonymously over HTTPS only (30 s total, 4 s per page,
+    1 request/s, 4 per host, 16 per run; no links, redirects, scripts or
+    credentials; a connection failure, 429 or 5xx stops that host).
   - **Registry-hosted AI Catalog v0.9**: the registry serves its own
     `/.well-known/ai-catalog.json` (media type `application/ai-catalog+json`)
     with inline MCP Server Cards for active servers that have remotes. The
@@ -63,7 +82,7 @@ Live checks on 2026-12-19 against `https://mcp.zielu.uk` (prod still serves
 | Custom setup recipe: `/.well-known/mcp-setup.json` | No upstream schema; our documented v1 contract (server, headers, OAuth metadata links, profile, resources, next steps) | 200 `application/json; charset=utf-8`; cross-links point to the two OAuth documents above and the gateway `/mcp?profile=gateway` endpoint | Valid; no tool names, host names or secrets. |
 | `/.well-known/mcp.json` | **No current MCP registry, Server Card, AI Catalog or SEP-2127 document defines this path.** Domain-level MCP discovery uses `/.well-known/ai-catalog.json` (and the catalog points at `/server-card`). | 404 `{"error":"not_found"}` | Correctly absent; no unbacked document was added. |
 | Site JSON-LD: `https://mcp-aio.freebuff.site/` | schema.org `SoftwareApplication`, `FAQPage`, `BreadcrumbList`, `WebSite` built from copy/version data; no invented `offers`, FAQ matches visible questions; `/en/` and `/pl/` answer 200 | Four JSON-LD blocks in the root page (checked live) and committed snapshots for six languages (`en`, `de`, `es`, `fr`, `uk`, `pl`) | Valid against the field rules; version equals 0.1.72. |
-| Registry hosted sweep preview (v1.8.38) | Eligible remote: HTTPS, DNS host, port 443, no query string/fragment/percent escapes/template/redirect; no credentials sent; initialize + initialized + non-empty tools list with object input schemas | Remote is `https://mcp.zielu.uk/mcp?profile=gateway`; an unauthenticated `initialize` probe returns **401** with `WWW-Authenticate: Bearer resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource", scope="mcp:call"` | **Not verifiable by the preview sweep**: the query string makes the remote ineligible and the OAuth challenge gives no verified handshake. This affects only the hosted-breakage fallback check; it does not invalidate the card, catalog or `server.json`. |
+| Registry hosted sweep (v1.8.40) | Eligible remote: HTTPS, DNS host, port 443, no query string/fragment/percent escapes/template/redirect; no credentials sent; initialize + initialized + non-empty tools list with object input schemas. Explicit approvals need a fresh (under 10 min) review, latest complete signed run (under 8 h) and fresh signed discovery for hosted edits; coverage-only and individual-review findings are excluded. A `websiteUrl` gives a manual setup path: missing package goes to review from first observation, website-only listings are left alone, confirmed malware stays held; page reads are anonymous HTTPS only (30 s total, 4 s/page, 1/s, 4/host, 16/run; no links, redirects, scripts or credentials) | Remote is `https://mcp.zielu.uk/mcp?profile=gateway`; an unauthenticated `initialize` probe returns **401** with `WWW-Authenticate: Bearer resource_metadata="https://mcp.zielu.uk/.well-known/oauth-protected-resource", scope="mcp:call"` | **Not verifiable by the sweep**: the query string makes the remote ineligible and the OAuth challenge gives no verified handshake. This affects only the hosted-breakage fallback check; it does not invalidate the card, catalog or `server.json`. |
 
 ## Findings: no served field was wrong or missing
 
@@ -110,13 +129,17 @@ Live checks on 2026-12-19 against `https://mcp.zielu.uk` (prod still serves
    says they SHOULD agree. Decide how to align names/versions at D4/D10 (a
    version or name change now is explicitly out of scope for R293).
 4. **Hosted sweep cannot confirm our remote as written.** The gateway query
-   string (`?profile=gateway`) is rejected by the v1.8.38 sweep before DNS, and
+   string (`?profile=gateway`) is rejected by the v1.8.40 sweep before DNS, and
    the sweep sends no credentials so the auth-protected `/mcp` answers 401. A
    query-free default profile or a deliberately credential-free probe endpoint
    would be a product/security decision, not a schema fix; none was changed in
    R293. Preview enforcement is disabled, so this does not block a listing; it
    means the "hosted alternative" fallback proof will be absent if the npm
-   package is ever missing. Record the decision for D4/D10.
+   package is ever missing. Before an npm publish, a missing package with a
+   `websiteUrl` goes to review instead of a broken-package hold; after publish
+   the package exists, so `websiteUrl` matters only again if the package goes
+   missing or checks are skipped. D33 (`websiteUrl` policy) stays open with
+   Lukasz; no listing was published and `server.json` was not changed.
 5. **Registry AI Catalog refresh window.** After publishing, the registry's
    `/.well-known/ai-catalog.json` is a shared snapshot that can lag by up to an
    hour (the registry serves 503 if its snapshot is over an hour old). Verify
@@ -170,9 +193,9 @@ The local build sweep simulation sends `initialize` (2025-11-25),
 with an invalid bearer token. Every call answers **401** with a Bearer
 challenge, so no handshake completes and the endpoint stays unverified. The
 `server.json` remote `https://mcp.zielu.uk/mcp?profile=gateway` is also
-**ineligible** for the v1.8.38/v1.8.39 sweep because of its query string, and
-`/mcp` without the query is still auth-protected, so a credential-less sweep
-cannot verify either route (D30). Exact table and output:
+**ineligible** for the v1.8.40 sweep because of its query string, and `/mcp`
+without the query is still auth-protected, so a credential-less sweep cannot
+verify either route (D30). Exact table and output:
 [console/docs/proof/r307-t87-sweep-identity-preflight.md](proof/r307-t87-sweep-identity-preflight.md).
 
 ## Test coverage (offline, existing suite)
@@ -201,11 +224,22 @@ The separate existing `console/tests/site-structured-data.test.ts` remains the
 deeper check that the snapshots match the visible copy. Live HTTP checks are
 recorded in `console/docs/proof/r293-t78-discovery.md`, not in the test.
 
+R324 / T93 adds 10 named offline cases to the same suite (suite count stays
+88) that check the v1.8.40 rules: explicit approval accepted (and refused when
+older than ten minutes, conflict-changed, stale or ineligible run, or missing/
+stale signed discovery for a hosted edit); coverage-only and individual-review
+findings excluded; remote entry without the required setup refused; the
+`websiteUrl` setup path accepted once set and refused before it is set; and
+bounded anonymous HTTPS page reads, including confirmed malware staying held.
+Proof: `console/docs/proof/r324-t93-registry-rules.md`.
+
 ## References (accessed 2026-12-19)
 
 - Registry release v1.8.38: <https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.38>
 - Registry release v1.8.39: <https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.39>
+- Registry release v1.8.40: <https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.40>
 - Promotion PR #2032 (admin explicit sweep approvals): <https://github.com/modelcontextprotocol/registry/pull/2032>
+- Website setup review PR #2035: <https://github.com/modelcontextprotocol/registry/pull/2035>
 - Promotion PR #2030 (hosted MCP discovery in preview mode): <https://github.com/modelcontextprotocol/registry/pull/2030>
 - Hosted sweep PR #2029: <https://github.com/modelcontextprotocol/registry/pull/2029>
 - Registry deploy notes (hosted sweep rules): <https://github.com/modelcontextprotocol/registry/blob/main/deploy/README.md>

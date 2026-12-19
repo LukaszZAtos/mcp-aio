@@ -221,6 +221,213 @@ function rpcPayload(contentType: string, text: string): Record<string, any> {
   return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, any>
 }
 
+/*
+  R324 / T93: pure offline model of the registry v1.8.40 sweep rules.
+  v1.8.39 added explicit approvals of verified findings; v1.8.40 added the
+  websiteUrl manual-setup review path and bounded anonymous website reads.
+  The helpers below take fixtures only: no network, no live registry call.
+*/
+const SWEEP_RULES = {
+  approvalTtlMs: 10 * 60_000,
+  latestSignedRunTtlMs: 8 * 60 * 60_000,
+  signedDiscoveryTtlMs: 10 * 60_000,
+  websitePageTotalMs: 30_000,
+  websitePageRequestMs: 4_000,
+  websiteRequestsPerSecond: 1,
+  websiteRequestsPerHost: 4,
+  websiteRequestsPerRun: 16,
+  hostedRemotesPerListing: 4,
+} as const
+
+const WEBSITE_SWEEP_SAFETY = {
+  protocol: 'https',
+  anonymous: true,
+  followsLinks: false,
+  followsRedirects: false,
+  executesScripts: false,
+  sendsCredentials: false,
+  stopsHostOn: ['connection-failure', '429', '5xx'],
+} as const
+
+type SweepFindingKind =
+  | 'verified-hold'
+  | 'verified-remove-reference'
+  | 'verified-dismiss'
+  | 'coverage'
+  | 'individual-review'
+
+type SweepAction = 'hold' | 'remove-reference' | 'dismiss'
+
+interface SweepRunFixture {
+  signed: boolean
+  complete: boolean
+  paused: boolean
+  latest: boolean
+  observedAtMs: number
+}
+
+interface SweepApprovalFixture {
+  nowMs: number
+  approvedAtMs: number
+  run: SweepRunFixture
+  finding: SweepFindingKind
+  action: SweepAction
+  discovery?: { signed: boolean; observedAtMs: number } | null
+  listingRevisionMatches?: boolean
+  evidenceStillValid?: boolean
+}
+
+function evaluateSweepApproval(fixture: SweepApprovalFixture): { accepted: boolean; reasons: string[] } {
+  const reasons: string[] = []
+  if (fixture.finding === 'coverage') reasons.push('coverage-only checks stay excluded')
+  if (fixture.finding === 'individual-review') reasons.push('decision needs individual review')
+  if (!fixture.run.signed) reasons.push('run is not signed')
+  if (!fixture.run.complete) reasons.push('run is not complete')
+  if (fixture.run.paused) reasons.push('run is paused')
+  if (!fixture.run.latest) reasons.push('run is not the latest complete signed run')
+  if (fixture.nowMs - fixture.run.observedAtMs > SWEEP_RULES.latestSignedRunTtlMs) {
+    reasons.push('run is older than eight hours')
+  }
+  if (fixture.nowMs - fixture.approvedAtMs >= SWEEP_RULES.approvalTtlMs) {
+    reasons.push('approval is ten minutes old or more')
+  }
+  if (fixture.listingRevisionMatches === false) reasons.push('live listing revision changed')
+  if (fixture.evidenceStillValid === false) reasons.push('upstream evidence changed')
+  if (fixture.action === 'remove-reference') {
+    if (!fixture.discovery?.signed) reasons.push('hosted edit needs signed discovery')
+    else if (fixture.nowMs - fixture.discovery.observedAtMs >= SWEEP_RULES.signedDiscoveryTtlMs) {
+      reasons.push('signed discovery is ten minutes old or more')
+    }
+  }
+  return { accepted: reasons.length === 0, reasons }
+}
+
+function evaluateSweepRemoteUrl(url: string): { eligible: boolean; reasons: string[] } {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return { eligible: false, reasons: ['not a valid URL'] }
+  }
+  const reasons: string[] = []
+  if (parsed.protocol !== 'https:') reasons.push('not https')
+  if (parsed.port !== '') reasons.push('non-default port')
+  if (parsed.username || parsed.password) reasons.push('credentials in URL')
+  if (parsed.search) reasons.push('query string')
+  if (parsed.hash) reasons.push('fragment')
+  if (/%[0-9a-f]{2}/i.test(url)) reasons.push('percent escape')
+  if (/[{}]/.test(url)) reasons.push('template')
+  if (parsed.pathname !== '/mcp') reasons.push('not an /mcp endpoint')
+  const host = parsed.hostname.toLowerCase()
+  if (
+    !host.includes('.') ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    host === '::1' ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(host)
+  ) {
+    reasons.push('local, private or IP host')
+  }
+  return { eligible: reasons.length === 0, reasons }
+}
+
+function sweepHostedOutcome(url: string, credentiallessStatus: number): 'ineligible' | 'unverified' | 'verified' {
+  const urlCheck = evaluateSweepRemoteUrl(url)
+  if (!urlCheck.eligible) return 'ineligible'
+  if (credentiallessStatus === 200) return 'verified'
+  return 'unverified'
+}
+
+type WebsiteMode = 'website-only' | 'missing-package' | 'present-package'
+type WebsitePageCheck = 'setup-hints' | 'generic-homepage' | 'login-prompt' | 'failed-request' | 'unvisited' | 'skipped'
+
+interface WebsiteSetupFixture {
+  mode: WebsiteMode
+  websiteUrl?: string | null
+  pageCheck?: WebsitePageCheck
+  malwareConfirmed?: boolean
+  completeObservations?: number
+  hostedEndpointVerified?: boolean
+}
+
+function evaluateSweepWebsiteSetup(fixture: WebsiteSetupFixture): { decision: string; reason: string } {
+  if (fixture.malwareConfirmed) {
+    return { decision: 'malware-hold', reason: 'confirmed malware keeps its advisory handling even with a website' }
+  }
+  if (fixture.mode === 'present-package' || fixture.mode === 'website-only') {
+    return { decision: 'leave-alone', reason: 'website-only and working-package listings are left alone' }
+  }
+  if (fixture.websiteUrl) {
+    return {
+      decision: 'review',
+      reason: 'a missing package with a website setup path goes to review from the first observation; an unavailable or skipped page never authorizes a hold',
+    }
+  }
+  if (fixture.hostedEndpointVerified) {
+    return { decision: 'would-remove-reference', reason: 'a verified hosted endpoint can support package removal while keeping the website' }
+  }
+  if ((fixture.completeObservations ?? 1) < 2) {
+    return { decision: 'wait', reason: 'a missing package needs two matching complete observations 6 to 36 hours apart' }
+  }
+  return { decision: 'would-hold', reason: 'a repeatedly broken package with no website setup option recommends a hold' }
+}
+
+interface WebsitePageReadFixture {
+  url: string
+  anonymous: boolean
+  redirects: boolean
+  links: boolean
+  scripts: boolean
+  credentials: boolean
+  hostRequests: number
+  runRequests: number
+  elapsedMs: number
+  pageMs: number
+  hostStoppedBy?: 'connection-failure' | '429' | '5xx'
+}
+
+function evaluateWebsitePageRead(fixture: WebsitePageReadFixture): { allowed: boolean; reasons: string[] } {
+  const reasons: string[] = []
+  let parsed: URL
+  try {
+    parsed = new URL(fixture.url)
+  } catch {
+    return { allowed: false, reasons: ['not a valid URL'] }
+  }
+  if (parsed.protocol !== 'https:') reasons.push('page read is not https')
+  if (parsed.username || parsed.password) reasons.push('page URL holds credentials')
+  const host = parsed.hostname.toLowerCase()
+  if (
+    !host.includes('.') ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    host === '::1' ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(host)
+  ) {
+    reasons.push('page host is local, private or an IP address')
+  }
+  if (!fixture.anonymous || fixture.credentials) reasons.push('credentials are not sent')
+  if (fixture.redirects) reasons.push('redirects are not followed')
+  if (fixture.links) reasons.push('links are not followed')
+  if (fixture.scripts) reasons.push('scripts are not executed')
+  if (fixture.hostStoppedBy) reasons.push(`host stopped after ${fixture.hostStoppedBy}`)
+  if (fixture.hostRequests > SWEEP_RULES.websiteRequestsPerHost) reasons.push('host request limit exceeded')
+  if (fixture.runRequests > SWEEP_RULES.websiteRequestsPerRun) reasons.push('run request limit exceeded')
+  if (fixture.pageMs > SWEEP_RULES.websitePageRequestMs) reasons.push('page time limit exceeded')
+  if (fixture.elapsedMs + fixture.pageMs > SWEEP_RULES.websitePageTotalMs) reasons.push('total sweep time limit exceeded')
+  return { allowed: reasons.length === 0, reasons }
+}
+
 async function main(): Promise<void> {
   const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
   const schema = JSON.parse(
@@ -1047,6 +1254,247 @@ async function main(): Promise<void> {
       'stale allowlist failure must name D29 and the field',
     )
 
+    // (11) R324 / T93: registry v1.8.40 sweep rules (offline fixtures only).
+    const sweepCases: string[] = []
+    const sweepCase = (name: string, check: () => void): void => {
+      check()
+      sweepCases.push(name)
+      console.log(`PASS R324 T93 registry sweep case: ${name}`)
+    }
+
+    const sweepNow = 1_000_000_000
+    const freshRun: SweepRunFixture = {
+      signed: true,
+      complete: true,
+      paused: false,
+      latest: true,
+      observedAtMs: sweepNow - 5 * 60_000,
+    }
+    const freshApproval: SweepApprovalFixture = {
+      nowMs: sweepNow,
+      approvedAtMs: sweepNow - 60_000,
+      run: freshRun,
+      finding: 'verified-hold',
+      action: 'hold',
+      listingRevisionMatches: true,
+      evidenceStillValid: true,
+    }
+
+    sweepCase('explicit approval accepted', () => {
+      const hold = evaluateSweepApproval(freshApproval)
+      assert.equal(hold.accepted, true, hold.reasons.join('; '))
+      const dismissal = evaluateSweepApproval({
+        ...freshApproval,
+        finding: 'verified-dismiss',
+        action: 'dismiss',
+      })
+      assert.equal(dismissal.accepted, true, dismissal.reasons.join('; '))
+      const removal = evaluateSweepApproval({
+        ...freshApproval,
+        finding: 'verified-remove-reference',
+        action: 'remove-reference',
+        discovery: { signed: true, observedAtMs: sweepNow - 3 * 60_000 },
+      })
+      assert.equal(removal.accepted, true, removal.reasons.join('; '))
+    })
+
+    sweepCase('approval older than ten minutes refused', () => {
+      const stale = evaluateSweepApproval({
+        ...freshApproval,
+        approvedAtMs: sweepNow - SWEEP_RULES.approvalTtlMs,
+      })
+      assert.equal(stale.accepted, false)
+      assert.ok(stale.reasons.some((reason) => reason.includes('approval is ten minutes old or more')))
+      const conflict = evaluateSweepApproval({ ...freshApproval, listingRevisionMatches: false })
+      assert.equal(conflict.accepted, false)
+      assert.ok(conflict.reasons.some((reason) => reason.includes('listing revision changed')))
+      const evidenceChanged = evaluateSweepApproval({ ...freshApproval, evidenceStillValid: false })
+      assert.equal(evidenceChanged.accepted, false)
+      assert.ok(evidenceChanged.reasons.some((reason) => reason.includes('evidence changed')))
+    })
+
+    sweepCase('latest complete signed run within eight hours required', () => {
+      const oldRun = evaluateSweepApproval({
+        ...freshApproval,
+        run: { ...freshRun, observedAtMs: sweepNow - SWEEP_RULES.latestSignedRunTtlMs - 1 },
+      })
+      assert.equal(oldRun.accepted, false)
+      assert.ok(oldRun.reasons.some((reason) => reason.includes('older than eight hours')))
+      for (const brokenRun of [
+        { ...freshRun, signed: false },
+        { ...freshRun, complete: false },
+        { ...freshRun, paused: true },
+        { ...freshRun, latest: false },
+      ]) {
+        const result = evaluateSweepApproval({ ...freshApproval, run: brokenRun })
+        assert.equal(result.accepted, false)
+      }
+    })
+
+    sweepCase('hosted edit requires signed discovery within ten minutes', () => {
+      const base: SweepApprovalFixture = {
+        ...freshApproval,
+        finding: 'verified-remove-reference',
+        action: 'remove-reference',
+      }
+      const freshDiscovery = evaluateSweepApproval({
+        ...base,
+        discovery: { signed: true, observedAtMs: sweepNow - 2 * 60_000 },
+      })
+      assert.equal(freshDiscovery.accepted, true, freshDiscovery.reasons.join('; '))
+      const missing = evaluateSweepApproval({ ...base, discovery: null })
+      assert.equal(missing.accepted, false)
+      assert.ok(missing.reasons.some((reason) => reason.includes('signed discovery')))
+      const unsigned = evaluateSweepApproval({
+        ...base,
+        discovery: { signed: false, observedAtMs: sweepNow - 60_000 },
+      })
+      assert.equal(unsigned.accepted, false)
+      const staleDiscovery = evaluateSweepApproval({
+        ...base,
+        discovery: { signed: true, observedAtMs: sweepNow - SWEEP_RULES.signedDiscoveryTtlMs },
+      })
+      assert.equal(staleDiscovery.accepted, false)
+      assert.ok(staleDiscovery.reasons.some((reason) => reason.includes('ten minutes old or more')))
+    })
+
+    sweepCase('coverage-only and individual-review findings excluded', () => {
+      const coverage = evaluateSweepApproval({ ...freshApproval, finding: 'coverage' })
+      assert.equal(coverage.accepted, false)
+      assert.ok(coverage.reasons.some((reason) => reason.includes('coverage-only')))
+      const individual = evaluateSweepApproval({ ...freshApproval, finding: 'individual-review' })
+      assert.equal(individual.accepted, false)
+      assert.ok(individual.reasons.some((reason) => reason.includes('individual review')))
+    })
+
+    sweepCase('remote entry without the required setup refused', () => {
+      const serverJsonRemoteUrl = String(serverJson.remotes?.[0]?.url ?? '')
+      const ourRemote = evaluateSweepRemoteUrl(serverJsonRemoteUrl)
+      assert.equal(ourRemote.eligible, false, 'query-string server.json remote must stay ineligible')
+      assert.ok(ourRemote.reasons.includes('query string'))
+      assert.equal(sweepHostedOutcome(serverJsonRemoteUrl, 401), 'ineligible')
+      const eligibleUrl = 'https://mcp.zielu.uk/mcp'
+      assert.equal(evaluateSweepRemoteUrl(eligibleUrl).eligible, true)
+      assert.equal(sweepHostedOutcome(eligibleUrl, 200), 'verified')
+      assert.equal(sweepHostedOutcome(eligibleUrl, 401), 'unverified', '401 /mcp stays unverified')
+      for (const refused of [
+        'http://mcp.zielu.uk/mcp',
+        'https://mcp.zielu.uk:8443/mcp',
+        'https://mcp.zielu.uk/mcp?profile=gateway',
+        'https://mcp.zielu.uk/mcp#frag',
+        'https://user:pass@mcp.zielu.uk/mcp',
+        'https://mcp.zielu.uk/mcp/%2e%2e',
+        'https://mcp.zielu.uk/{profile}/mcp',
+        'https://localhost/mcp',
+        'https://192.168.1.10/mcp',
+      ]) {
+        assert.equal(evaluateSweepRemoteUrl(refused).eligible, false, refused)
+      }
+      assert.equal(SWEEP_RULES.hostedRemotesPerListing, 4, 'the hosted sweep probes only the first four remotes')
+    })
+
+    sweepCase('websiteUrl setup path accepted once it is set', () => {
+      const websiteUrl = 'https://github.com/LukaszZAtos/mcp-aio/tree/main/agent-env-mcp-server'
+      for (const pageCheck of [
+        'setup-hints',
+        'failed-request',
+        'skipped',
+        'unvisited',
+        'generic-homepage',
+        'login-prompt',
+      ] as const) {
+        const result = evaluateSweepWebsiteSetup({
+          mode: 'missing-package',
+          websiteUrl,
+          pageCheck,
+        })
+        assert.equal(result.decision, 'review', pageCheck)
+      }
+      const websiteOnly = evaluateSweepWebsiteSetup({ mode: 'website-only', websiteUrl })
+      assert.equal(websiteOnly.decision, 'leave-alone')
+    })
+
+    sweepCase('websiteUrl setup path refused before it is set', () => {
+      const first = evaluateSweepWebsiteSetup({ mode: 'missing-package', websiteUrl: null, completeObservations: 1 })
+      assert.equal(first.decision, 'wait')
+      const repeated = evaluateSweepWebsiteSetup({
+        mode: 'missing-package',
+        websiteUrl: null,
+        completeObservations: 2,
+      })
+      assert.equal(repeated.decision, 'would-hold')
+      assert.notEqual(repeated.decision, 'review')
+      const verifiedHosted = evaluateSweepWebsiteSetup({
+        mode: 'missing-package',
+        websiteUrl: null,
+        completeObservations: 2,
+        hostedEndpointVerified: true,
+      })
+      assert.equal(verifiedHosted.decision, 'would-remove-reference')
+    })
+
+    sweepCase('confirmed malware stays held despite websiteUrl', () => {
+      const malware = evaluateSweepWebsiteSetup({
+        mode: 'missing-package',
+        websiteUrl: 'https://github.com/LukaszZAtos/mcp-aio/tree/main/agent-env-mcp-server',
+        pageCheck: 'setup-hints',
+        malwareConfirmed: true,
+      })
+      assert.equal(malware.decision, 'malware-hold')
+    })
+
+    sweepCase('bounded anonymous HTTPS page sweep', () => {
+      assert.equal(WEBSITE_SWEEP_SAFETY.protocol, 'https')
+      assert.equal(WEBSITE_SWEEP_SAFETY.anonymous, true)
+      assert.equal(WEBSITE_SWEEP_SAFETY.followsLinks, false)
+      assert.equal(WEBSITE_SWEEP_SAFETY.followsRedirects, false)
+      assert.equal(WEBSITE_SWEEP_SAFETY.executesScripts, false)
+      assert.equal(WEBSITE_SWEEP_SAFETY.sendsCredentials, false)
+      assert.deepEqual([...WEBSITE_SWEEP_SAFETY.stopsHostOn], ['connection-failure', '429', '5xx'])
+      assert.equal(SWEEP_RULES.websitePageTotalMs, 30_000)
+      assert.equal(SWEEP_RULES.websitePageRequestMs, 4_000)
+      assert.equal(SWEEP_RULES.websiteRequestsPerSecond, 1)
+      assert.equal(SWEEP_RULES.websiteRequestsPerHost, 4)
+      assert.equal(SWEEP_RULES.websiteRequestsPerRun, 16)
+
+      const allowedFixture: WebsitePageReadFixture = {
+        url: 'https://example.com/setup',
+        anonymous: true,
+        redirects: false,
+        links: false,
+        scripts: false,
+        credentials: false,
+        hostRequests: 1,
+        runRequests: 1,
+        elapsedMs: 1_000,
+        pageMs: 500,
+      }
+      const allowed = evaluateWebsitePageRead(allowedFixture)
+      assert.equal(allowed.allowed, true, allowed.reasons.join('; '))
+
+      const refusedFixtures: Array<[string, Partial<WebsitePageReadFixture>]> = [
+        ['http page', { url: 'http://example.com/setup' }],
+        ['redirect', { redirects: true }],
+        ['link follow', { links: true }],
+        ['script', { scripts: true }],
+        ['credential', { credentials: true }],
+        ['not anonymous', { anonymous: false }],
+        ['host limit', { hostRequests: 5 }],
+        ['run limit', { runRequests: 17 }],
+        ['page time', { pageMs: 4_001 }],
+        ['total time', { elapsedMs: 27_000, pageMs: 4_000 }],
+        ['host stop', { hostStoppedBy: '429' }],
+        ['connection stop', { hostStoppedBy: 'connection-failure' }],
+        ['5xx stop', { hostStoppedBy: '5xx' }],
+      ]
+      for (const [label, override] of refusedFixtures) {
+        const refused = evaluateWebsitePageRead({ ...allowedFixture, ...override })
+        assert.equal(refused.allowed, false, label)
+      }
+    })
+
+    assert.equal(sweepCases.length, 10, 'all R324 / T93 named sweep cases ran')
+    console.log(`PASS R324 T93 registry sweep rules: ${sweepCases.length} named offline cases (v1.8.40)`)
     console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
     console.log('PASS R138 signed manifest: Ed25519 valid/invalid signature, digest change, default off and no private key leaks')
     console.log('PASS R293 discovery readiness: Server Card schema v1, AI Catalog v0.9, server.json 2025-12-11, well-known/OAuth metadata and site JSON-LD (6 languages)')

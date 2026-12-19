@@ -200,8 +200,11 @@ local registry or host, see
 
 ## Discovery readiness check (R293 / T78, 2026-12-19)
 
-Re-checked against MCP registry v1.8.38 hosted discovery preview and the
-current schemas (dry run only; no publish or version change). Live responses
+Re-checked against MCP registry v1.8.40 hosted discovery sweep and the
+current schemas (dry run only; no publish or version change). v1.8.40 adds
+explicit sweep approvals and the `websiteUrl` setup review path; the hosted
+sweep rules are checked offline in `console/tests/server-card.test.ts` and
+listed in [discovery-readiness.md](discovery-readiness.md). Live responses
 from `https://mcp.zielu.uk`: `/server-card` 200 `application/mcp-server-card+json;
 charset=utf-8`, `/.well-known/ai-catalog.json` 200 `application/ai-catalog+json;
 charset=utf-8`, `/.well-known/mcp-setup.json` 200 `application/json;

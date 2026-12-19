@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Registry sweep rules and offline tests for v1.8.40 (R324 / T93)
+
+Updated the offline registry-sweep checks in
+`console/tests/server-card.test.ts` (10 named cases, suite count stays 88) and
+the hosted-sweep docs (`console/docs/discovery-readiness.md`,
+`console/docs/discovery.md`) to registry v1.8.40: explicit approval of verified
+findings with ten-minute approval and signed-discovery freshness, the latest
+complete signed run within eight hours, exclusion of coverage-only and
+individual-review findings, and the `websiteUrl` manual-setup review path for
+missing packages (including unavailable/skipped page checks, confirmed malware
+still held, and bounded anonymous HTTPS page reads). The query-string
+`server.json` remote stays ineligible and `/mcp` stays auth-protected (401).
+No publish, live registry call, server, identity, threshold, conformance
+baseline or workflow change; D29/D30/D33 stay open. No version bump. Proof:
+`console/docs/proof/r324-t93-registry-rules.md`.
+
 ### Site: full-page look pass after round 30 (R316)
 
 Fixed the flaws from the full-page pass in EN and PL at 375, 768 and 1440 px:
