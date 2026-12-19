@@ -19,6 +19,7 @@ git push origin v0.2.0
 | Tag | A tag that is not `v` + the `version` in `package.json`; a tag on a commit that is not on `origin/main` |
 | Gate | Anything `npm test` fails: the build, the end-to-end suite, `verify:registry` (the entry against `package.json`), `verify:docs`, the smoke checks |
 | Installed copy | Anything `npm run verify:install` fails: it packs the tagged commit, installs the tarball into an empty folder, and holds the getting-started pages to that copy |
+| Release manifest | A missing `RELEASE_SIGNING_KEY_PEM` repository secret (PKCS8 PEM Ed25519 private key): the manifest generator stops before publishing and writes no manifest. It signs the release files but does not enable verification in auto-update or `upgrade` (D3) |
 | Registry | A version that is already published — npm does not allow replacing one |
 
 Only after those pass does it publish. It then polls
@@ -113,6 +114,7 @@ After this, `NPM_TOKEN` is gone and the release path is OIDC only.
 | `The tagged commit is not on origin/main` | The tag points at a commit that never reached main | Merge it first, then tag the merge commit |
 | `… is already on npm` | The version was published before | Bump the version; npm never replaces a published version |
 | `npm accepted the publish but … does not read back yet` | Registry replication lag beyond 25 seconds, or the publish landed under another name | Re-run `npm view <name>@<version> version` by hand before doing anything else |
+| `release-manifest: missing signing key in RELEASE_SIGNING_KEY_PEM` | The repository secret with the Ed25519 private key is not set | Generate an Ed25519 pair offline, store the PKCS8 PEM private key as the `RELEASE_SIGNING_KEY_PEM` Actions secret, and add the public key to the trust anchor when D3 enables verification. No manifest is written and nothing is published |
 
 ## SBOM, attestation and release artifacts (R228 / T12)
 
@@ -135,7 +137,21 @@ the exact bytes the attestation covers. The job needs `id-token: write` and
 job builds the same SBOM for each packed tarball, uploads it as the `sbom`
 artifact and attests it on non-PR runs.
 
-Before asking the npm registry anything, the release job also runs:
+Before asking the npm registry anything, the release job creates and signs the
+manifest from the files in `release/`:
+
+```sh
+node scripts/release-manifest.mjs --dir release --version <version> --tag v<version> --commit <sha> --surface ../console/surface-pin.json
+```
+
+The step reads the private key from the `RELEASE_SIGNING_KEY_PEM` repository
+secret (PKCS8 PEM, Ed25519), copies the four surface fields from
+`console/surface-pin.json`, writes the canonical manifest and detached
+signature, and verifies its own signature before writing. It never prints the
+key. If the secret is missing, the step stops before publishing and writes no
+manifest; no other secret is created by this workflow.
+
+It then runs:
 
 ```sh
 node scripts/require-release-artifacts.mjs release
@@ -145,17 +161,18 @@ This step fails when `release-manifest.json` or
 `release-manifest.json.sig` in the `release` directory is missing or empty. It only checks that
 the artifacts are present; it does not verify the manifest signature, does not
 change auto-update or `upgrade`, and is not the enforced signed-manifest gate
-(T11 waits for decision D3). Until the signed-manifest pipeline produces those
-files, a tag run stops at this step before publishing; place the signed files
-in `agent-env-mcp-server/release/` before tagging, or let the future pipeline
-produce them there. The format is in
+(T11 waits for decision D3). The manifest currently lists the files in the
+release directory (tarball, SBOM, checksum files); the public-key registry and
+GitHub Release publication still wait for D3. The format is in
 [`console/docs/release-manifest.md`](../../console/docs/release-manifest.md).
 
-Local checks from `agent-env-mcp-server/`:
+Local checks from `agent-env-mcp-server/` (the generator needs a local test key
+in `RELEASE_SIGNING_KEY_PEM`, never a production key in the repository):
 
 ```sh
 node scripts/sbom.mjs --output release/sbom.cdx.json
 node scripts/sbom.mjs --validate release/sbom.cdx.json
+node scripts/release-manifest.mjs --dir release --version <version> --tag v<version> --commit <sha> --surface ../console/surface-pin.json
 node scripts/require-release-artifacts.mjs release
 ```
 
@@ -219,11 +236,15 @@ not in the tarball.
 
    ```sh
    cd agent-env-mcp-server
-   npm run publish:registry -- --dry-run   # prints the two commands, no network, no publish
+   npm run publish:registry -- --dry-run   # prints the two commands, no network, no publish; works before the CLI is installed
    mcp-publisher validate server.json      # schema and registry rules, no publish (CI runs this line too)
    mcp-publisher login github              # device flow in the browser; manual only
    npm run publish:registry                # validate, then publish with v1.8.27 policies
    ```
+
+   A real `validate` or `publish` needs `mcp-publisher` v1.8.27 or newer on
+   `PATH` (or `MCP_PUBLISHER` pointing at it); `--dry-run` only prints the
+   commands and works without the binary.
 
 5. Read it back from the public API:
 

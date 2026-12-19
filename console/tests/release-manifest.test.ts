@@ -413,7 +413,111 @@ async function main(): Promise<void> {
     assert.notEqual(noManifest.status, 0, 'missing manifest must fail the presence check')
     assert.match(noManifest.stderr, /release-manifest\.json is missing/)
 
-    // Workflows carry SBOM generation, SBOM attestation and the presence check.
+    // R240: the release manifest generator builds and signs artifacts from real files.
+    const generatedDir = join(sbomDir, 'release-generated')
+    await mkdir(join(generatedDir, 'nested'), { recursive: true })
+    await writeFile(join(generatedDir, 'agent-env-mcp-server-0.2.0.tgz'), 'tarball bytes\n')
+    await writeFile(join(generatedDir, 'nested', 'notes.txt'), 'nested bytes\n')
+    const surfacePath = join(sbomDir, 'surface-pin.json')
+    await writeFile(
+      surfacePath,
+      JSON.stringify({
+        schemaVersion: 1,
+        algorithm: 'sha256',
+        toolDescriptionsDigest: 'a'.repeat(64),
+        skillsDigest: 'b'.repeat(64),
+        toolCount: 381,
+        skillCount: 6,
+      }),
+    )
+    const manifestKeys = generateKeyPairSync('ed25519')
+    const manifestPrivatePem = manifestKeys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+    const manifestScript = join(agentDir, 'scripts', 'release-manifest.mjs')
+    const manifestGen = spawnSync(
+      process.execPath,
+      [
+        manifestScript,
+        '--dir',
+        generatedDir,
+        '--version',
+        '0.2.0',
+        '--tag',
+        'v0.2.0',
+        '--commit',
+        '0123456789abcdef0123456789abcdef01234567',
+        '--created-at',
+        '2026-12-19T00:00:00Z',
+        '--surface',
+        surfacePath,
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, RELEASE_SIGNING_KEY_PEM: manifestPrivatePem },
+      },
+    )
+    assert.equal(manifestGen.status, 0, `manifest generator failed: ${manifestGen.stderr}`)
+    assert.match(manifestGen.stdout, /release-manifest: signed 2 files for 0\.2\.0 \(v0\.2\.0\)/)
+    assert.ok(!manifestGen.stdout.includes('BEGIN PRIVATE KEY'), 'generator must never print the key')
+    const generatedRaw = await readFile(join(generatedDir, 'release-manifest.json'), 'utf8')
+    assert.equal(generatedRaw, canonicalJson(JSON.parse(generatedRaw)), 'generated manifest must be canonical')
+    const generatedManifest = JSON.parse(generatedRaw) as ReleaseManifest & { surface?: Record<string, any> }
+    assert.equal(generatedManifest.version, '0.2.0')
+    assert.equal(generatedManifest.tag, 'v0.2.0')
+    assert.equal(generatedManifest.createdAt, '2026-12-19T00:00:00Z')
+    assert.deepEqual(generatedManifest.files.map((file) => file.path), [
+      'agent-env-mcp-server-0.2.0.tgz',
+      'nested/notes.txt',
+    ])
+    assert.equal(generatedManifest.surface?.toolCount, 381)
+    assert.equal(generatedManifest.surface?.toolDescriptionsDigest, 'a'.repeat(64))
+    assert.equal(
+      generatedManifest.keyId,
+      keyIdFor(manifestKeys.publicKey),
+      'manifest keyId must match the private key public half',
+    )
+    const generatedSig = await readFile(join(generatedDir, 'release-manifest.json.sig'), 'utf8')
+    assert.match(generatedSig, /^[A-Za-z0-9_-]{86}$/, 'signature must be 64 base64url bytes with no newline')
+    const generatedResult = await verifyRelease(generatedDir, '0.2.0', [
+      { keyId: keyIdFor(manifestKeys.publicKey), publicKey: manifestKeys.publicKey },
+    ])
+    assert.equal(generatedResult.code, 'OK', `generated manifest must verify: ${generatedResult.reason}`)
+    // Missing key fails with an actionable message and writes no manifest.
+    const noKeyDir = join(sbomDir, 'release-nokey')
+    await mkdir(noKeyDir)
+    await writeFile(join(noKeyDir, 'agent-env-mcp-server-0.2.0.tgz'), 'tarball bytes\n')
+    const envWithoutKey = { ...process.env }
+    delete envWithoutKey.RELEASE_SIGNING_KEY_PEM
+    const noKey = spawnSync(
+      process.execPath,
+      [manifestScript, '--dir', noKeyDir, '--version', '0.2.0', '--tag', 'v0.2.0', '--commit', '0123456789abcdef0123456789abcdef01234567'],
+      { encoding: 'utf8', env: envWithoutKey },
+    )
+    assert.notEqual(noKey.status, 0, 'missing signing key must fail')
+    assert.match(noKey.stderr, /RELEASE_SIGNING_KEY_PEM/)
+    assert.match(noKey.stderr, /No manifest was written/)
+    const noKeyManifestWritten = await readFile(join(noKeyDir, 'release-manifest.json'), 'utf8').then(
+      () => true,
+      () => false,
+    )
+    assert.equal(noKeyManifestWritten, false, 'missing key must not leave a manifest behind')
+
+    // R240: publish:registry --dry-run prints commands even before mcp-publisher is installed.
+    const registryDryRun = spawnSync(
+      process.execPath,
+      [join(agentDir, 'scripts', 'publish-registry.mjs'), '--dry-run'],
+      {
+        cwd: agentDir,
+        encoding: 'utf8',
+        env: { ...process.env, MCP_PUBLISHER: 'mcp-publisher-r240-missing' },
+      },
+    )
+    assert.equal(registryDryRun.status, 0, `publish:registry --dry-run failed: ${registryDryRun.stderr}`)
+    assert.match(registryDryRun.stdout, /mcp-publisher-r240-missing is not installed on PATH/)
+    assert.match(registryDryRun.stdout, /validate: mcp-publisher-r240-missing validate /)
+    assert.match(registryDryRun.stdout, /publish:  mcp-publisher-r240-missing publish --skip-existing --retry-timeout=4m /)
+    assert.match(registryDryRun.stdout, /dry run: no network call, no login, no publish/)
+
+    // Workflows carry SBOM generation, manifest signing, SBOM attestation and the presence check.
     const releaseYml = await readFile(join(consoleDir, '..', '.github', 'workflows', 'release.yml'), 'utf8')
     const distributionYml = await readFile(
       join(consoleDir, '..', '.github', 'workflows', 'distribution.yml'),
@@ -422,11 +526,17 @@ async function main(): Promise<void> {
     for (const marker of [
       'node scripts/sbom.mjs --output release/sbom.cdx.json',
       'node scripts/sbom.mjs --validate release/sbom.cdx.json',
+      'scripts/release-manifest.mjs',
+      'RELEASE_SIGNING_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY_PEM }}',
       'actions/attest-sbom@v2',
       'require-release-artifacts.mjs release',
     ]) {
       assert.ok(releaseYml.includes(marker), `release.yml must include ${marker}`)
     }
+    assert.ok(
+      releaseYml.indexOf('scripts/release-manifest.mjs') < releaseYml.indexOf('require-release-artifacts.mjs release'),
+      'release.yml must create and sign the manifest before the presence check',
+    )
     for (const marker of [
       'node scripts/sbom.mjs --output sbom.cdx.json',
       'node scripts/sbom.mjs --validate sbom.cdx.json',
@@ -437,6 +547,7 @@ async function main(): Promise<void> {
 
     console.log('PASS R211 release manifest fixture')
     console.log('PASS R228 T12 CycloneDX SBOM, validation and release artifact presence check')
+    console.log('PASS R240 release manifest generation, registry dry-run and workflow order')
   } finally {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }

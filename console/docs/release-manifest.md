@@ -81,8 +81,10 @@ a key missing from the trusted registry is `MANIFEST_KEY_UNKNOWN`.
 
 ## Public key and trust
 
-- **Trust anchor:** `release-public-keys.json` is included in the installed
-  package (`agent-env-mcp-server` and the console) and in the repository root.
+- **Trust anchor (planned):** `release-public-keys.json` is designed to ship in
+  the installed package (`agent-env-mcp-server` and the console) and in the
+  repository root. It is not in the repository or the tarball yet: creating the
+  production key pair and adding the public-key registry is part of decision D3.
   Verification reads the **installed** copy from the package or image, not the
   copy from a downloaded tarball; otherwise a compromised branch could replace
   the key together with the code.
@@ -125,7 +127,7 @@ A shortened example (the real file lists every release file and is one line
 without spaces):
 
 ```json
-{"algorithm":"Ed25519","commit":"0123456789abcdef0123456789abcdef01234567","createdAt":"2026-12-18T12:00:00Z","files":[{"path":"console/package.json","sha256":"2f5a6f1c0e6b0d6a6f8f1c1e9a3b7d4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b","size":2148},{"path":"package.json","sha256":"9b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c","size":1320}],"hashAlgorithm":"SHA-256","keyId":"ed25519:0123456789abcdef01234567","product":"mcp-aio","schemaVersion":1,"surface":{"skillCount":6,"skillsDigest":"6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8","toolCount":378,"toolDescriptionsDigest":"f9ec436046e8f7315d56cf6e1d1085f8f0339d0d5e6ba1977ba80f176e32b7fe"},"tag":"v0.1.72","treeDigest":"7c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e","version":"0.1.72"}
+{"algorithm":"Ed25519","commit":"0123456789abcdef0123456789abcdef01234567","createdAt":"2026-12-18T12:00:00Z","files":[{"path":"console/package.json","sha256":"2f5a6f1c0e6b0d6a6f8f1c1e9a3b7d4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b","size":2148},{"path":"package.json","sha256":"9b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c","size":1320}],"hashAlgorithm":"SHA-256","keyId":"ed25519:0123456789abcdef01234567","product":"mcp-aio","schemaVersion":1,"surface":{"skillCount":6,"skillsDigest":"6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8","toolCount":382,"toolDescriptionsDigest":"5036a36ff4f3a52565ca1ff7ac55fb3888fb76c13ef9847010eec59c84caa2e0"},"tag":"v0.1.72","treeDigest":"7c1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e","version":"0.1.72"}
 ```
 
 The signature file `release-manifest.json.sig` contains for example `5Hq3...`
@@ -167,7 +169,11 @@ the code and a short reason without secrets.
    (`MANIFEST_KEY_UNKNOWN`), an unlisted file (`MANIFEST_FILE_UNLISTED`) and a
    non-canonical manifest (`MANIFEST_NOT_CANONICAL`).
 4. checks the R228/T12 CycloneDX SBOM generator and validator, the release
-   artifact presence check, and the workflow markers (see below).
+   artifact presence check, and the workflow markers (see below);
+5. checks the R240 release manifest generator (canonical bytes, key id, file
+   list, tree digest, surface fields, self-verification, missing-key failure),
+   `publish:registry --dry-run` without an installed `mcp-publisher`, and the
+   release workflow order (sign before the presence check).
 
 The test does not touch `console/src/server/auto-update.ts` or
 `agent-env-mcp-server/src/upgrade.ts`.
@@ -193,14 +199,18 @@ digest, and both publish commands publish that same tarball path. The job has
 `distribution.yml` generates and attests the same SBOM for every packed
 tarball and uploads it as the `sbom` artifact.
 
-Before any registry query or publish, the release job runs
-`node scripts/require-release-artifacts.mjs release`. It fails when
-`release-manifest.json` or `release-manifest.json.sig` in the `release`
-directory is missing or empty. This is a **presence check only**: it does not verify the
-signature and does not enable enforcement in auto-update or `upgrade` (T11
-waits for D3). Until the signed-manifest pipeline supplies those files, a tag
-run stops at this step before publishing; the files belong in
-`agent-env-mcp-server/release/`.
+Before any registry query or publish, the release job creates the manifest
+with `node scripts/release-manifest.mjs` and signs it with the
+`RELEASE_SIGNING_KEY_PEM` repository secret (PKCS8 PEM Ed25519). The generator
+lists every file in the release directory (tarball, SBOM, checksum files),
+computes `treeDigest`, copies the four surface fields from
+`console/surface-pin.json`, verifies its own signature and writes the canonical
+manifest and detached signature. It then runs
+`node scripts/require-release-artifacts.mjs release`. That is a **presence
+check only**: it does not verify the signature and does not enable enforcement
+in auto-update or `upgrade` (T11 waits for D3). A tag run without the secret
+stops at the generator step with a clear message before publishing; the files
+stay in `agent-env-mcp-server/release/` for the workflow artifact.
 
 Details of the release path and manual checks are in
 [`agent-env-mcp-server/docs/releasing.md`](../../agent-env-mcp-server/docs/releasing.md).
@@ -256,9 +266,11 @@ The following work is **outside R211** and is not done yet.
 2. **Release publication** — the workflow in `.github/workflows/` (on tag `v*`)
    builds the release tarball, hashes files and sizes, creates the canonical
    manifest, signs it with a key from CI secret (`RELEASE_SIGNING_KEY_PEM`,
-   CI secrets only, never in the repository), and publishes the manifest,
-   signature and checksums in the GitHub Release. The public key enters the
-   package through a normal commit (no secret).
+   CI secrets only, never in the repository), and uploads the manifest,
+   signature and checksums as workflow artifacts. R240 added the manifest
+   generator `agent-env-mcp-server/scripts/release-manifest.mjs`; publishing the
+   manifest and public-key registry in a GitHub Release, and adding the trust
+   anchor to the package, still remain after D3.
 3. **Auto-update before build** — in `console/src/server/auto-update.ts`, after
    downloading the tarball and before `npm ci`/`npm run build`, fetch the
    manifest and signature for the SHA, verify the signature, `keyId` and

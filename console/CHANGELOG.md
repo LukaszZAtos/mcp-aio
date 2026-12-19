@@ -45,6 +45,33 @@ manual translation of new site sections was needed. Docs:
 ### Site: Continuous Improvement (R226) and cost alerts with forecast (R223) sections (R238)
 
 Added the `#improvement` section to the public site in six languages, between `#learning` and `#inside`. The Continuous Improvement card shows the cycle -> experiment -> report flow, the three `optimization_journal` tools (`continuous_improvement_cycle`, `continuous_improvement_experiment`, `continuous_improvement_report`), store `$AGENT_ENV_HOME/improvement/experiments.json`, admin API `/api/continuous-improvement/*`, decisions, the real R221 frozen-set SHA-256 and the R225 context hook status (hook ready; R225 module not on `main`, stated as in progress). Its KPI chart is explicitly labelled demo output from example inputs (tokens_pack 1000 -> 760, cost 0.4 -> 0.32, task_success 0.7 -> 0.72, relevance_accuracy 0.8 -> 0.82), computed by the tool; no live experiment ledger is committed. The cost alerts card shows Events `budget.warning`/`budget.exceeded`/`slo.warning`/`slo.critical`, resource `agentenv://alerts`, admin `GET /api/operator-alerts`, forecast fields (basis `current_rate` plus the separate R220 `linear_window` row forecast), OpenTelemetry token/cost/budget names and runbook section 58. Its forecast chart uses the two sample token budgets already in `src/mcp-apps-data.ts` and is labelled sample data, not live production telemetry. New data module `src/improvement-data.ts`, two palette-token CSS charts using `useDraw`, and `console/tests/site-improvement-data.test.ts` check facts against the repository; all six lazy copies are complete with no Polish fallback. R230 Prometheus `/metrics` landed upstream during the round and is not described as part of these blocks. `Home.tsx` now uses a minimal `SECTION_ORDER` so main JS stays within budget (99.4 kB of 100 kB); the optional footer links were dropped for the same budget. Version stays 0.1.72; no tool, threshold, ranking, limit, publish, tag or force-push change. Gates: console i18n gate, console lint, seven site tests, root check:facts, root typecheck, root build within budget (main JS 99.4 kB of 100 kB, lazy Improvement chunk 4.1 kB gzip) and `agent-env-mcp-server` verify:docs all pass. Deployed to production with Freebuff Sites (site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, request `r238-deploy-20261219-01`, operation `2a1d3904-d653-443b-b88e-d55c4306b8b4`, `published: true`, deployed_at `2026-12-19T00:31:34.309Z`) using the recorded `replaceChat`; live HTTP 200 in six languages with new asset assets/index-BShOD5Pn.js, axe 0 and overflow 0 at 1024/1440/390, localized section texts, 381 tools, no 378 and no Polish fallback outside PL. Proof: `console/docs/proof/r238-site-improvement-alerts.md`.
+### Release readiness audit for public 0.2.0 (R240)
+
+Audited the full release path on `main` after rebasing onto R225 (`context_optimizer`): npm tarball and dry-run
+publish, `server.json` and registry scripts, CycloneDX SBOM, release and
+distribution workflows, release manifest/signature, release docs and MCPB/OCI.
+No publish, tag, version bump or threshold change; package stays 0.2.0 and
+console stays 0.1.72 (382 tools / 52 groups / 88 suites / 7 profiles). Fixed
+the workflow gap where `release.yml` required a signed manifest that no step
+created: added `agent-env-mcp-server/scripts/release-manifest.mjs` (canonical
+manifest, SHA-256/size file list, treeDigest, surface fields from
+`console/surface-pin.json`, Ed25519 signature from `RELEASE_SIGNING_KEY_PEM`,
+self-check, no key output) and a signing step before the presence check. Fixed
+`publish:registry --dry-run` to print commands without an installed
+`mcp-publisher` (real runs still need v1.8.27+). Corrected stale release docs:
+tarball is 303 files / 671.6 kB packed / 2.8 MB unpacked, manifest example is
+382 tools with the current digest, the public-key trust anchor is marked
+planned rather than present, and `auto-update` wording matches the fact that
+verification is still not enforced (D3). Extended
+`console/tests/release-manifest.test.ts` with generator, missing-key, registry
+dry-run and workflow-order tests, plus a day-of-release checklist in
+`console/docs/proof/r240-release-readiness.md`. Gates: console lint/build/i18n
+and full `npm test` exit 0, security scan high=0 and surface pins match;
+package `npm test` 557 passed with `verify:install`, `verify:registry`, SBOM
+and publish dry-runs exit 0; `check:facts` exit 0. Docker builds, live
+workflows and registry/npm publishing were not run; D3, D4/D10 and first-token
+choices remain for Lukasz.
+
 
 ### Site: live production verification in six languages (R236)
 

@@ -128,6 +128,18 @@ jobs:
         with:
           subject-path: agent-env-mcp-server/${{ steps.artifact.outputs.path }}
           sbom-path: agent-env-mcp-server/release/sbom.cdx.json
+      - name: Create and sign the release manifest
+        shell: bash
+        env:
+          RELEASE_SIGNING_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          node scripts/release-manifest.mjs \
+            --dir release \
+            --version "${{ steps.version.outputs.value }}" \
+            --tag "$GITHUB_REF_NAME" \
+            --commit "$GITHUB_SHA" \
+            --surface ../console/surface-pin.json
       - name: Require the release manifest and its signature
         shell: bash
         run: node scripts/require-release-artifacts.mjs release

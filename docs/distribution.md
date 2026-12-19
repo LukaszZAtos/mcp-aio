@@ -19,7 +19,7 @@ npm pack                 # agent-env-mcp-server-0.2.0.tgz
 npm publish --dry-run    # checks name, version, files, access; needs no token
 ```
 
-The archive holds 263 files and 534 kB (packed; 2.2 MB unpacked):
+The archive holds 303 files and 671.6 kB (671,640 bytes packed; 2.8 MB unpacked):
 
 - `dist/` — compiled JavaScript, `.js.map` and `.d.ts` type declarations;
 - `README.md`, `CHANGELOG.md`, `LICENSE` (MIT), `mcp.example.json`, `docs/`.

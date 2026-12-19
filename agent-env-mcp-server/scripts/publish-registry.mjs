@@ -87,6 +87,34 @@ function run(command, commandArgs, options = {}) {
   return result
 }
 
+const relativeServer = serverFile.startsWith('/') ? serverFile : resolve(packageRoot, serverFile)
+const validateArgs = ['validate', relativeServer]
+const publishArgs = ['publish', '--skip-existing', `--retry-timeout=${retryTimeout}`, relativeServer]
+
+// A dry run only prints the two commands. It needs neither the CLI nor network
+// access, so it works on a fresh checkout before mcp-publisher is installed.
+if (dryRun) {
+  const probe = spawnSync(publisher, ['--version'], {
+    cwd: packageRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (probe.error) {
+    console.log(`${publisher} is not installed on PATH; install v1.8.27 or newer before a real publish`)
+  } else {
+    const match = `${probe.stdout}\n${probe.stderr}`.match(/\b(\d+)\.(\d+)\.(\d+)\b/)
+    console.log(
+      match
+        ? `mcp-publisher ${match.slice(1, 4).join('.')} (structured publish errors v1.8.27+)`
+        : `cannot read the ${publisher} version; install v1.8.27 or newer before a real publish`,
+    )
+  }
+  console.log(`validate: ${publisher} validate ${relativeServer}`)
+  console.log(`publish:  ${publisher} publish --skip-existing --retry-timeout=${retryTimeout} ${relativeServer}`)
+  console.log('dry run: no network call, no login, no publish')
+  process.exit(0)
+}
+
 const versionResult = run(publisher, ['--version'], { capture: true })
 if (versionResult.status !== 0) {
   console.error(`publish:registry: ${publisher} --version failed`)
@@ -108,18 +136,6 @@ if (tooOld) {
     `publish:registry: mcp-publisher ${gotVersion.join('.')} is too old; v1.8.27 or newer is required for structured publish errors, bounded missing-release retries and --skip-existing.`,
   )
   process.exit(1)
-}
-
-const relativeServer = serverFile.startsWith('/') ? serverFile : resolve(packageRoot, serverFile)
-const validateArgs = ['validate', relativeServer]
-const publishArgs = ['publish', '--skip-existing', `--retry-timeout=${retryTimeout}`, relativeServer]
-
-if (dryRun) {
-  console.log(`mcp-publisher ${gotVersion.join('.')} (structured publish errors v1.8.27+)`)
-  console.log(`validate: ${publisher} validate ${relativeServer}`)
-  console.log(`publish:  ${publisher} publish --skip-existing --retry-timeout=${retryTimeout} ${relativeServer}`)
-  console.log('dry run: no network call, no login, no publish')
-  process.exit(0)
 }
 
 // Validate first, without login or credentials. This catches schema and
