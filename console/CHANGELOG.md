@@ -20,6 +20,18 @@ still held, and bounded anonymous HTTPS page reads). The query-string
 No publish, live registry call, server, identity, threshold, conformance
 baseline or workflow change; D29/D30/D33 stay open. No version bump. Proof:
 `console/docs/proof/r324-t93-registry-rules.md`.
+### Build identity: checked and fresh on main (R322)
+
+R319 had already regenerated `src/build-id.ts` to `a568cdd8f29df048` from tree
+`6086a2e3`, replacing the stale `ddc5ec48cf60c2cd` seen on the R315 push (R320
+and R317 moved the site inputs in between). R323 (`efd689d0`) then changed
+site source files and regenerated the id to `ce8fa0ae3d08012d` in the same
+commit. On the final tree R322 ran `node scripts/build-id.mjs --write`: the id
+was already present and `node scripts/build-id.mjs --check` passed. `bun run
+build` and the console `site-structured-data` test pass, so `Root site` and
+`Operator console` have the matching build identity. No source, test,
+workflow, threshold, token hash or scan report change by R322. Proof:
+`console/docs/proof/r322-build-id-refresh.md`.
 
 ### Site: full-page look pass after round 30 (R316)
 
