@@ -29,6 +29,23 @@ following sections) with the measured profile table and tolerances; extended
 T55/T56/T65 numbers, `--check` (114 USD figures) and version 0.1.72 unchanged.
 Proof: `console/docs/proof/r290-t79-live-prefix.md`.
 
+### Git filter driver confinement (R292 / T75b)
+
+Closed the repo-local clean/smudge filter path left open by R287 / T75. The
+shared local git helper in `console/agent-env-mcp-server/src/git/service.ts`
+and `console/agent-env-mcp-server/src/git/pull-request.ts` now read workspace
+`.gitattributes` files (root, nested and `.git/info/attributes`), collect every
+`filter=<name>` value and add `-c filter.<name>.clean=cat`,
+`-c filter.<name>.smudge=cat` and `-c filter.<name>.process=` to each call. It
+also disables `core.attributesFile` and system attributes
+(`GIT_ATTR_NOSYSTEM=1`). Normal repositories with plain `text=auto`, `eol=lf`
+and `linguist-*` attributes still status, diff, log and commit. Extended
+`testR287GitConfinement` in `console/tests/execution-security.test.ts` with a
+hostile filter driver and a plain-attributes repo (88 suites stay 88). No
+version bump, tool change or route/runtime change. Limits are documented in
+`console/docs/untrusted-content.md`; proof:
+`console/docs/proof/r292-t75b-filter-drivers.md`.
+
 ### Timing-gate spread diagnostics (R289 / T77)
 
 Each timing gate now writes one small machine-readable JSON report under

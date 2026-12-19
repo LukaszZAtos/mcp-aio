@@ -346,13 +346,9 @@ What still runs and why:
   the execution keys above are overridden explicitly.
 - `pr_create` still commits and pushes as before when the token and remote are
   configured. Network access and push credentials are not changed by this fix.
-- Repository-local clean/smudge filter drivers are not in the fixed override
-  list. If a repository defines `filter.<name>.clean` in `.git/config` and
-  selects it through `.gitattributes`, `git add` or commit can still run that
-  filter. Keep workspace repositories trusted for filter attributes, or decide
-  a follow-up that closes this path. Other tools that run commands
-  (`sandbox_exec`, test runners) are separate tools with their own consent and
-  sandbox rules.
+- Repository-local clean/smudge filter drivers were the R287 limit and are
+  closed in R292 below. Other tools that run commands (`sandbox_exec`, test
+  runners) are separate tools with their own consent and sandbox rules.
 - Local `.git/config` is still untrusted input for every key not listed above;
   a hostile repository can still make git fail or report wrong ordinary status,
   which is a denial of normal work, not command execution.
@@ -372,3 +368,61 @@ absolute path and `../work-evil` through `fs_read` and `fs_list`; each is
 refused and contains no secret.
 
 Proof: `console/docs/proof/r287-t75-git-confinement.md`.
+
+## Git filter drivers are neutralised (R292 / T75b)
+
+R287 left one repo-config execution path open: a repository that declares
+`filter.<name>.clean` or `filter.<name>.smudge` in `.git/config` and selects it
+with `filter=<name>` in `.gitattributes` can run a command on checkout, add,
+diff or status. R292 closes it in the shared helper
+`console/agent-env-mcp-server/src/git/service.ts` and in
+`console/agent-env-mcp-server/src/git/pull-request.ts`.
+
+What is isolated (R292):
+
+- Before each git call, `collectWorkspaceFilterNames` reads every workspace
+  `.gitattributes` file that can apply: the root file, nested directory files
+  and `.git/info/attributes`. It follows only regular directories inside the
+  workspace (no symlinks) and stops after 10,000 directories. It collects every
+  value from `filter=<name>` tokens, including macro lines.
+- `buildLocalGitSafetyArgs` adds
+  `-c filter.<name>.clean=cat -c filter.<name>.smudge=cat -c filter.<name>.process=`
+  for every collected name. The clean and smudge paths become plain `cat`, so
+  git reads or writes the raw bytes and runs no repository command. The process
+  filter path is empty, so no long-running filter starts.
+- Every call also gets `-c core.attributesFile=/dev/null` (`NUL` on Windows) and
+  the environment gets `GIT_ATTR_NOSYSTEM=1`, so global and system attributes
+  cannot select a filter. The repository `.gitattributes` is still read by git
+  for normal attributes; it is not refused.
+- Plain attributes such as `text=auto`, `eol=lf` and `linguist-*` still work:
+  they select git's built-in text conversion or reporting, not an external
+  command. A normal repository with those attributes still supports status,
+  diff, log and commit.
+
+What still runs and remaining limits:
+
+- The workspace `.gitattributes` scan is bounded to 10,000 directories. A
+  filter selected only by a file deeper than that bound, or one created in the
+  small window after the scan and before git starts, is not neutralised. A
+  single-user local workspace is not exposed to that race; a multi-user
+  workspace already relies on the same local trust boundary as R276.
+- A repository that uses an external filter to change content (for example
+  Git LFS) now gets the raw bytes through `cat`: no external command runs, but
+  the converted content is not applied. Commit and diff see the bytes stored
+  in the file.
+- The rest of R287 stays unchanged: non-execution `.git/config` keys are still
+  read; network access and the explicit `pr_create` credential helper handoff
+  stay; `sandbox_exec` and test runners are separate tools with their own
+  consent and sandbox rules.
+
+The regression test is the extended `testR287GitConfinement` in
+`console/tests/execution-security.test.ts` (88 suites stay 88). It adds a
+hostile `.gitattributes` line `*.txt diff=evil filter=r287evil`, a tracked
+modified `a.txt`, and a `[filter "r287evil"]` config whose `clean` and `smudge`
+commands point at the marker script. Before R292 the filter ran during
+`git_diff` and emptied the converted content; the test now passes with no
+marker. The same test also creates a normal repository with `.gitattributes`
+`text=auto eol=lf linguist-documentation=false` and checks that status, diff,
+log and commit still work.
+
+Proof: `console/docs/proof/r292-t75b-filter-drivers.md`.

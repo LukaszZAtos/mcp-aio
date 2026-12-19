@@ -10,15 +10,15 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 84 |
+| Medium findings | 85 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 320 |
-| Source lines scanned | 173973 |
+| Source lines scanned | 174558 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 97 |
+| `fetch(` call sites | 100 |
 | `shell: false` occurrences | 12 |
 | Files importing `node:child_process` | 36 |
 
@@ -93,6 +93,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/axe-scan.mts:128` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/bench-server.mts:467` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/code-mode-eval.mts:126,192` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/context-cost-check.mts:475,507` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/distribution-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/docs-contract-proof.mts:16` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-de-audit.mts:212` | Plain HTTP URL literal in source; check localhost-only use. |

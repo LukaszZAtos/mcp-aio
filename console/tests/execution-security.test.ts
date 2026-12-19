@@ -2372,9 +2372,14 @@ async function testR287GitConfinement(): Promise<void> {
     await setupGit(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'add', 'a.txt'])
     await setupGit(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'commit', '-m', 'R287 base commit'])
     await writeFile(join(workspace, 'a.txt'), 'changed\n', 'utf8')
-    await writeFile(join(workspace, '.gitattributes'), '*.txt diff=evil\n', 'utf8')
+    await writeFile(
+      join(workspace, '.gitattributes'),
+      '*.txt diff=evil filter=r287evil\n',
+      'utf8',
+    )
 
-    // Hostile repository config: fsmonitor, diff drivers, hooksPath and an alias.
+    // Hostile repository config: fsmonitor, diff drivers, clean/smudge filters,
+    // hooksPath and an alias.
     await appendFile(
       join(workspace, '.git', 'config'),
       [
@@ -2389,6 +2394,9 @@ async function testR287GitConfinement(): Promise<void> {
         '[diff "evil"]',
         `\ttextconv = ${evilScript} textconv`,
         `\tcommand = ${evilScript} diff-command`,
+        '[filter "r287evil"]',
+        `\tclean = ${evilScript} filter-clean`,
+        `\tsmudge = ${evilScript} filter-smudge`,
         '',
       ].join('\n'),
       'utf8',
@@ -2470,8 +2478,38 @@ async function testR287GitConfinement(): Promise<void> {
       assert.equal(result.text.includes(siblingSecret), false, `${tool} must not leak sibling content`)
       assert.match(result.text, /escapes allowed root|outside/i, `${tool} must explain the refusal: ${result.text}`)
     }
+    // A normal repository with plain text attributes must keep working: the
+    // filter hardening must not refuse every repository that has .gitattributes.
+    const normalWork = join(root, 'normal')
+    await mkdir(normalWork, { recursive: true })
+    await writeFile(
+      join(normalWork, '.gitattributes'),
+      '*.txt text=auto eol=lf linguist-documentation=false\n',
+      'utf8',
+    )
+    await writeFile(join(normalWork, 'plain.txt'), 'line\n', 'utf8')
+    const normalGit = promisify(execFile)
+    const normalRun = async (args: string[]): Promise<void> => {
+      await normalGit('git', args, { cwd: normalWork, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+    }
+    await normalRun(['init', '-b', 'main'])
+    await normalRun(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'add', '.gitattributes', 'plain.txt'])
+    await normalRun(['-c', 'user.name=R287 Test', '-c', 'user.email=r287@example.invalid', 'commit', '-m', 'R287 normal base'])
+    await writeFile(join(normalWork, 'plain.txt'), 'line changed\n', 'utf8')
+    const normalService = new GitService(testConfig(home, normalWork))
+    const normalStatus = await normalService.status()
+    assert.equal(normalStatus.isRepo, true, 'normal plain-attributes repo must remain a repo')
+    assert.equal(normalStatus.clean, false, 'normal modified file must stay visible')
+    const normalDiff = await normalService.diff({ path: 'plain.txt' })
+    assert.match(normalDiff.diff, /changed/, 'normal diff must work with plain text attributes')
+    const normalLog = await normalService.log(5)
+    assert.ok(normalLog.commits.some((entry) => entry.subject.includes('R287 normal base')), 'normal log must work')
+    const normalCommit = await normalService.commit({ message: 'R287 normal commit', stageAll: true })
+    assert.match(normalCommit.hash, /^[a-f0-9]{40}$/, 'normal commit must succeed with plain text attributes')
+    assert.equal(await markerExists(), false, 'normal repo work must not run the hostile script')
+
     console.log(
-      'PASS R287 git confinement: fsmonitor/diff driver/alias/hooks script never ran, normal status/diff/log/branch/commit work, sibling prefix refused',
+      'PASS R287 git confinement: fsmonitor/diff driver/filter driver/alias/hooks script never ran, normal status/diff/log/branch/commit work, sibling prefix refused',
     )
   } finally {
     await rm(root, { recursive: true, force: true }).catch(() => undefined)

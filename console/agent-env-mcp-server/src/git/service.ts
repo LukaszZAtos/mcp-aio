@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { relative } from 'node:path'
+import { lstat, readFile, readdir } from 'node:fs/promises'
+import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
@@ -81,6 +82,7 @@ export function buildSafeGitEnv(extraEnv: Record<string, string> = {}): NodeJS.P
     LC_ALL: 'C.UTF-8',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: GIT_CONFIG_EMPTY,
+    GIT_ATTR_NOSYSTEM: '1',
     ...extraEnv,
   }
 }
@@ -95,14 +97,84 @@ export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
   'protocol.ext.allow=never',
   '-c',
   'core.pager=cat',
+  '-c',
+  `core.attributesFile=${GIT_CONFIG_EMPTY}`,
 ]
+
+function collectFilterNamesFromText(text: string, names: Set<string>): void {
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    for (const token of line.split(/\s+/)) {
+      if (!token.startsWith('filter=')) continue
+      let name = token.slice('filter='.length)
+      if ((name.startsWith('"') && name.endsWith('"')) || (name.startsWith("'") && name.endsWith("'"))) {
+        name = name.slice(1, -1)
+      }
+      name = name.trim()
+      if (name && !/[\0\r\n]/.test(name)) names.add(name)
+    }
+  }
+}
+
+async function readAttributesFile(filePath: string, names: Set<string>): Promise<void> {
+  try {
+    const info = await lstat(filePath)
+    if (!info.isFile() || info.isSymbolicLink()) return
+    collectFilterNamesFromText(await readFile(filePath, 'utf8'), names)
+  } catch {
+    // Missing or unreadable attributes files do not apply.
+  }
+}
+
+/**
+ * R292 / T75b: read every workspace `.gitattributes` that can apply (root,
+ * nested directories and `.git/info/attributes`) and collect each filter name.
+ * Only regular directories inside the workspace are visited; symlinks are not
+ * followed. The scan is bounded so a huge workspace cannot stall a local tool.
+ */
+export async function collectWorkspaceFilterNames(workspaceDir: string): Promise<string[]> {
+  const names = new Set<string>()
+  const root = resolve(workspaceDir)
+  const stack = [root]
+  let visited = 0
+  const MAX_DIRS = 10_000
+  while (stack.length > 0 && visited < MAX_DIRS) {
+    const dir = stack.pop()!
+    visited += 1
+    await readAttributesFile(join(dir, '.gitattributes'), names)
+    let entries
+    try {
+      entries = await readdir(dir, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name === '.git') continue
+      stack.push(join(dir, entry.name))
+    }
+  }
+  await readAttributesFile(join(root, '.git', 'info', 'attributes'), names)
+  return [...names].sort()
+}
+
+/** Base safety flags plus a neutral `cat` filter for every repo filter name. */
+export async function buildLocalGitSafetyArgs(workspaceDir: string): Promise<string[]> {
+  const filterNames = await collectWorkspaceFilterNames(workspaceDir)
+  const args = [...LOCAL_GIT_SAFETY_ARGS]
+  for (const name of filterNames) {
+    args.push('-c', `filter.${name}.clean=cat`, '-c', `filter.${name}.smudge=cat`, '-c', `filter.${name}.process=`)
+  }
+  return args
+}
 
 export class GitService {
   constructor(private readonly config: Config) {}
 
   private async runGit(args: string[], timeoutMs = 20_000): Promise<{ stdout: string; stderr: string }> {
     try {
-      const { stdout, stderr } = await execFileAsync('git', [...LOCAL_GIT_SAFETY_ARGS, ...args], {
+      const safetyArgs = await buildLocalGitSafetyArgs(this.config.workspaceDir)
+      const { stdout, stderr } = await execFileAsync('git', [...safetyArgs, ...args], {
         cwd: this.config.workspaceDir,
         env: buildSafeGitEnv(),
         timeout: timeoutMs,

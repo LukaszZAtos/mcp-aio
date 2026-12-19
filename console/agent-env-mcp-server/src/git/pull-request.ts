@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
 import { redactText } from '../lib/redact.js'
-import { buildSafeGitEnv, LOCAL_GIT_SAFETY_ARGS, type GitService, type GitStatusView } from './service.js'
+import { buildLocalGitSafetyArgs, buildSafeGitEnv, type GitService, type GitStatusView } from './service.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -215,7 +215,8 @@ export class PullRequestService {
     extraEnv: Record<string, string> = {},
   ): Promise<{ stdout: string; stderr: string }> {
     try {
-      const { stdout, stderr } = await execFileAsync('git', [...LOCAL_GIT_SAFETY_ARGS, ...args], {
+      const safetyArgs = await buildLocalGitSafetyArgs(this.workspace)
+      const { stdout, stderr } = await execFileAsync('git', [...safetyArgs, ...args], {
         cwd: this.workspace,
         env: buildSafeGitEnv(extraEnv),
         timeout: timeoutMs,
