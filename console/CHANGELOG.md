@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Watchlist refresh and conformance-PR map (R281 / T72)
+
+Updated `console/docs/spec-2027-03-30.md`: added rows for SEP-3609 (Host
+validation, JSON POST, Origin rule; partial via R269/T64 and R280/T73 rows;
+421 vs 403/401 gap recorded), SEP-3646 (HTTP/2 over stdio; not applicable),
+SEP-3602 (HTTPS for protected endpoints; hosted HTTPS, local tests HTTP),
+SEP-3635 (file uploads; P1 in review, D6 stays wait), call statements (Agents
+IG #31 vote 2026-12-18, conformance #640; not implemented, D23 open), SEP-3371
+(no wire change, conformance #632) and agent discovery (agents-wg#22,
+conformance #556). Updated SEP-3149 for R277 / T69 (`dafb69a8`, still draft)
+and SEP-2792 (accepted, not merged; D24 open), added the conformance-PR map
+(#632, #633, #635, #638, #640, #556), the 2027-01-08 review and 2027-01-15
+soft-freeze reminders, and recorded D22 sampling after SEP-2577, D23 call
+statements and D24 SEP-2792 as still open (recommendation A each; not
+decided). No code, version, tool, gate threshold, ranking, frozen set or host
+change (0.1.72; 382/52/88/7/20/6 unchanged). Proof:
+`console/docs/proof/r281-t72-watchlist.md`.
+
 ### SEP-3609 pre-merge request-security rows (R280 / T73)
 
 Added 14 rows to the R269 header-trust matrix in
