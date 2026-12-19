@@ -12,9 +12,10 @@ jobs:
       - name: Apply R347 blocker docs
         shell: bash
         run: |
+          set -euxo pipefail
           cat .github/r347-part-1 .github/r347-part-2 | base64 -d | xz -d > /tmp/r347.patch
           git apply --check /tmp/r347.patch
           git apply /tmp/r347.patch
-          git add console/CHANGELOG.md console/docs/sdk-2.6-readiness.md console/docs/proof/r347-sdk-2-6-1.md
+          git add -f console/CHANGELOG.md console/docs/sdk-2.6-readiness.md console/docs/proof/r347-sdk-2-6-1.md
           git -c user.name=Freebuff -c user.email=cloud@freebuff.local commit -m "docs: record R347 SDK 2.6.1 npm blocker [skip ci]"
           git push origin HEAD:main
