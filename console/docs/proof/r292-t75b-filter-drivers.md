@@ -123,4 +123,23 @@ neutralised (R292 / T75b)". Short version:
 
 ## Push and CI
 
-Pending.
+Commit `e8aec9fb` pushed to `main` (rebased on `83fddf32`, after R290 / T79 and
+R291). A later commit `22db76df` landed on `main` while CI was queued.
+
+CI check-runs on `e8aec9fb` at the read (6): 4 completed success, 1 completed
+failure, 1 still in progress.
+
+- Success: `Composite action`, `Container image`, `Page against the repository`
+  and `npm tarball`.
+- In progress: `Scores against the budget`.
+- Failure: `Server startup and memory gate`,
+  `coldStartMs=686.59 (limit 675)`. This is the same cold-start timing miss as
+  R283 and R287; R292 changes no server startup code or build input. No
+  threshold was changed.
+- The `CI` run 623 is still pending on the shared `main` concurrency group, and
+  `Lighthouse` run 694 is in progress. Other workflows for this commit:
+  `Distribution` and `Site version` completed success.
+
+All required local gates passed on the rebased tree: focused suite, `npm test`,
+`npm run lint`, `verify:docs`, `check:facts` and `security:scan` with a matching
+committed report.
