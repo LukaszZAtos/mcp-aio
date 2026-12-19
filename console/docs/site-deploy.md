@@ -1,11 +1,9 @@
-# Site deploy (manual)
+# Site deploy
 
-Production at <https://mcp-aio.freebuff.site/> is deployed by hand with
-Freebuff Sites. No GitHub Actions workflow publishes it: `Site images` builds
-and checks images, `Lighthouse` measures the live page, and `Site version`
-fails when the live page's build identity does not match `main`.
-`Site version` runs after every push, so a forgotten deploy shows up as a failed
-check.
+Production at <https://mcp-aio.freebuff.site/> is deployed with Freebuff Sites.
+This document records how deploy has run, the evidence for that path, what the
+automated job in `Site version` now tries to do, and the exact manual step when
+the job cannot deploy.
 
 The page exposes its build identity as
 `<meta name="mcp-aio-build" content="<id>">`, generated from the site sources
@@ -13,7 +11,79 @@ by `scripts/build-id.mjs` (`src/build-id.ts`). A site change requires
 `node scripts/build-id.mjs --write` in the same commit, and `bun run build`
 fails when `src/build-id.ts` is stale.
 
-## Exact step after a push to `main`
+## How deploy runs today
+
+### Which workflow deploys?
+
+None of the workflows in `.github/workflows/` deployed production before R337.
+The repository history and the workflow headers say the same thing:
+
+- `Lighthouse` says: "The site is deployed by Freebuff Sites, not by this
+  workflow, so the run on a push measures the deployment that is live at that
+  moment."
+- `CI` (`Root site`) installs from `bun.lock`, runs `bun run typecheck`, runs
+  `bun run build`, checks branding and serves the build locally. It does not
+  publish anything.
+- `Site images` checks every image in the build; `Site captures` generates the
+  five captures and builds the site; `Site version` compares the live page with
+  the repository. None calls Freebuff Sites or deploys on a push.
+- `console/docs/proof/r300-site-deploy-drift.md` records the same finding:
+  production was published by hand with Freebuff Sites, and no Actions workflow
+  or Pages deploy existed.
+
+The Freebuff Sites activity for site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`
+(production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`) contains only
+interactive chat deployments: `originApp` is `desktop` or `web`, every entry
+carries an `originChatId`, and the request ids are round deploys such as
+`r262-deploy-20261219-01`, `r295-production-20261219-fix-01`,
+`r300-production-20261219-04`, `r312-transfer-20261219-01`,
+`r323-production-20261219-03`, `r326-production-20261219-clean` and
+`r331-site-restore-20261219-a2`. No deployment operation came from GitHub
+Actions.
+
+### Which secret or token?
+
+There was no Freebuff Sites token in the repository or in Actions. The
+credentials the workflows do use are all GitHub or npm credentials:
+
+- `GITHUB_TOKEN` is automatic and, with the workflow permissions,
+  `contents: read` for checks; `Distribution` adds `packages: write` on the
+  container job to push to ghcr.io using `secrets.GITHUB_TOKEN`.
+- `Release` uses `id-token: write` (npm trusted publishing) and only the first
+  release path reads `NPM_TOKEN`; `RELEASE_SIGNING_KEY_PEM` signs the release
+  manifest. `ci.yml` optionally reads `CONTEXT_COST_LIVE_TOKEN`.
+- None of these can call Freebuff Sites. A Freebuff Sites deploy is a
+  `POST /api/v1/sites/<siteId>/environments/production/deployments` request
+  with a Freebuff bearer token and an idempotency key; the token belongs to the
+  signed-in Freebuff account, not to GitHub. The connected chat performs the
+  deploy through its Sites tool.
+
+### Why it does not start on every push to `main`
+
+There is no deploy trigger and no deploy credential for the push event. A push
+to `main` starts the check workflows, not a deploy. History shows the gap:
+
+| When (UTC, 2026-12-19) | Event | What happened |
+| --- | --- | --- |
+| `04:39:17Z` to `04:39:20Z` | `r262-deploy-20261219-01` | Manual production deploy; live build served R262. |
+| `11:17:42Z` | commit `af450928` (R295) | Pushed to `main`; no deploy workflow started. |
+| `11:17:47Z` to `11:18:11Z` | `Site version` run `50480835721` | Completed `success` although the live page was still the R262 build; the only live check was warning-only. |
+| `11:17:47Z` to `11:22:53Z` | `Lighthouse` run `50480835746` | Completed `success`; it measured the stale R262 page. |
+| `11:17:47Z` to `11:26:01Z` | `CI` run `50480835759` | Completed `success`; `Root site` built the pushed tree locally, not production. |
+| `11:39:02Z` to `11:39:05Z` | `r295-production-20261219-fix-01` | Manual fix deploy, about seven hours after the R262 build. |
+| `19:23:50Z` | commit `47b2e0a3` (R329) | Pushed to `main`; `Page against the repository` failed at `19:38:01Z` because production served an older build than the sources; it passed only after a later chat restored the site by hand. |
+| `19:57:51Z` | `r331-site-restore-20261219-a2` | Manual production restore; live build id `3a5a77bb51c2ecde`. |
+| `19:59:04Z` to `19:59:19Z` | `Page against the repository` on `20f4d6cc` (run `50532914749`) | Failed again: live build `3a5a77bb51c2ecde` versus source build `f37d33c8f5967c15`. |
+
+The same pattern repeats for every site-changing round: another chat pushes
+`main`, deploys the new build manually with `r...-production-...`, and the
+live build id finally matches. Between the push and that manual deploy,
+`Page against the repository` is red on an otherwise healthy commit.
+
+### What a human has to do after a push
+
+Until Freebuff Sites can be deployed from the workflow, a human or a chat with
+the Sites tool runs the deploy after the push:
 
 1. Start from the pushed commit:
 
@@ -72,3 +142,29 @@ The first deployment of a site already owned by another chat can be refused
 with `site_deployed_from_another_chat`; only use `replaceChat` with the
 recorded id when the user explicitly asks this chat's build to replace that
 deployment.
+
+## Automated deploy job and the missing permission
+
+R337 adds a `Deploy production site` job to the `Site version` workflow on a
+push to `main` (and manual dispatch). The job installs from `bun.lock`, runs
+`bun run typecheck`, runs `bun run build`, stages the Worker module and client
+assets with a production manifest, and calls `scripts/deploy-site.mjs`. If the
+deploy succeeds, the next step runs `node scripts/check-site-build.mjs
+--wait-for-live`, which polls until the live build id equals the source build
+id and fails if it does not.
+
+That job cannot deploy with the credentials the repository has. GitHub Actions
+only has the automatic `GITHUB_TOKEN`, scoped to this GitHub repository with
+`contents: read`. The missing permission is **Freebuff Sites production deploy
+permission** for site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63` environment
+`production`: write access to `/api/v1/sites` using a Freebuff bearer token.
+`GITHUB_TOKEN` cannot authenticate to Freebuff Sites, and the repository has
+no Freebuff Sites credential. The job stops at `scripts/deploy-site.mjs` and
+prints this missing permission in its log. No new secret was added and no
+token is requested in chat.
+
+`Page against the repository` now depends on `deploy` (`needs: deploy` with
+`if: always()`), so on a push it waits for the deploy job of the same commit
+and then runs the single-fetch live comparison. It still fails when the live
+build id is missing or differs from the source build id. On the daily schedule
+the deploy job is skipped and the comparison runs as before.

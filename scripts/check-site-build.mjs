@@ -1,13 +1,19 @@
 /*
   Checks that production serves the site built from the current main tree.
 
-  It makes ONE HTTP request to the live page (no browser, no build) and reads
-  <meta name="mcp-aio-build">, then compares it with the id computed from the
-  checked-out repository and prints both values, the live entry asset and the
-  head commit. A missing meta tag or a different id exits 1.
+  By default it makes ONE HTTP request to the live page (no browser, no build)
+  and reads <meta name="mcp-aio-build">, then compares it with the id computed
+  from the checked-out repository and prints both values, the live entry asset
+  and the head commit. A missing meta tag or a different id exits 1.
+
+  With --wait-for-live it polls the live page until the id matches or the
+  timeout (SITE_LIVE_WAIT_MS, default 300000 ms) expires, then applies the same
+  strict pass/fail rules. The deploy job uses this after a deploy. The drift
+  check keeps the default single fetch.
 
   node scripts/check-site-build.mjs
   node scripts/check-site-build.mjs --expected <id>     test override
+  node scripts/check-site-build.mjs --wait-for-live     poll after a deploy
 
   SITE_URL overrides https://mcp-aio.freebuff.site/ (used for local checks).
 */
@@ -17,9 +23,12 @@ import { computeSiteBuildId } from './lib/site-build-id.mjs'
 
 const SITE_URL = process.env.SITE_URL || 'https://mcp-aio.freebuff.site/'
 const META_NAME = 'mcp-aio-build'
+const args = process.argv.slice(2)
+const WAIT_FOR_LIVE = args.includes('--wait-for-live')
+const WAIT_MS = Number(process.env.SITE_LIVE_WAIT_MS ?? (WAIT_FOR_LIVE ? 300000 : 0))
+const POLL_MS = Number(process.env.SITE_LIVE_POLL_MS ?? 5000)
 
 function expectedOverride() {
-  const args = process.argv.slice(2)
   const index = args.indexOf('--expected')
   if (index >= 0) return args[index + 1] ?? ''
   const inline = args.find((arg) => arg.startsWith('--expected='))
@@ -42,6 +51,32 @@ function fetchUrl(raw) {
   return url
 }
 
+async function fetchLive(url) {
+  let response
+  try {
+    response = await fetch(url, {
+      redirect: 'follow',
+      headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+      signal: AbortSignal.timeout(20000),
+    })
+  } catch (error) {
+    return {
+      error: `could not fetch ${url.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+    }
+  }
+  if (!response.ok) {
+    return { error: `${url.toString()} answered HTTP ${response.status}` }
+  }
+  const html = await response.text()
+  return {
+    liveBuild: html.match(new RegExp(`<meta\\s+name="${META_NAME}"\\s+content="([^"]+)"`, 'i'))?.[1] ?? '(missing)',
+    liveAsset:
+      html.match(/<script[^>]+src="(\/assets\/[^"]+\.js)"/i)?.[1] ??
+      html.match(/(\/assets\/index-[^"]+\.js)/i)?.[1] ??
+      '(missing)',
+  }
+}
+
 const expected = expectedOverride() || (await computeSiteBuildId('.'))
 const commit = headCommit()
 const url = fetchUrl(SITE_URL)
@@ -51,26 +86,34 @@ console.log(`  live URL:         ${url.toString()}`)
 console.log(`  head commit:      ${commit}`)
 console.log(`  expected build:   ${expected}`)
 
-let response
-try {
-  response = await fetch(url, {
-    redirect: 'follow',
-    headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
-    signal: AbortSignal.timeout(20000),
-  })
-} catch (error) {
-  console.error(`site build check: FAIL: could not fetch ${url.toString()}: ${error instanceof Error ? error.message : String(error)}`)
-  process.exit(1)
+const started = Date.now()
+const deadline = started + (WAIT_FOR_LIVE ? Math.max(0, WAIT_MS) : 0)
+const pollMs = Math.max(1, Number.isFinite(POLL_MS) ? POLL_MS : 5000)
+let attempt = 0
+let live
+
+for (;;) {
+  attempt += 1
+  live = await fetchLive(url)
+  if (WAIT_FOR_LIVE) {
+    if (live.error) {
+      console.log(`  attempt ${attempt}: ${live.error}`)
+    } else {
+      console.log(`  attempt ${attempt}: live build id ${live.liveBuild} (asset ${live.liveAsset})`)
+    }
+  }
+  if (live.error) {
+    if (!WAIT_FOR_LIVE || Date.now() >= deadline) {
+      console.error(`site build check: FAIL: ${live.error}`)
+      process.exit(1)
+    }
+  } else if (!WAIT_FOR_LIVE || live.liveBuild === expected || Date.now() >= deadline) {
+    break
+  }
+  await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, Math.max(1, deadline - Date.now()))))
 }
 
-if (!response.ok) {
-  console.error(`site build check: FAIL: ${url.toString()} answered HTTP ${response.status}`)
-  process.exit(1)
-}
-
-const html = await response.text()
-const liveBuild = html.match(new RegExp(`<meta\\s+name="${META_NAME}"\\s+content="([^"]+)"`, 'i'))?.[1] ?? '(missing)'
-const liveAsset = html.match(/<script[^>]+src="(\/assets\/[^"]+\.js)"/i)?.[1] ?? html.match(/(\/assets\/index-[^"]+\.js)/i)?.[1] ?? '(missing)'
+const { liveBuild, liveAsset } = live
 
 console.log(`  live build id:    ${liveBuild}`)
 console.log(`  live entry asset: ${liveAsset}`)

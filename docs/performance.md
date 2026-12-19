@@ -1,6 +1,6 @@
 # Performance of the live page
 
-Production is published by hand with Freebuff Sites; after a push to `main`, follow [console/docs/site-deploy.md](../console/docs/site-deploy.md). `Site version` now fails when the live build identity does not match `main`.
+Production is published with Freebuff Sites. `Site version` runs a `Deploy production site` job on a push to `main`; it stops with the exact missing Freebuff Sites production deploy permission because GitHub Actions has no Freebuff Sites credential (see [console/docs/site-deploy.md](../console/docs/site-deploy.md)). Until that permission exists, follow the manual steps in that document after a push. `Page against the repository` waits for the deploy job of the same commit and fails when the live build identity does not match `main`.
 
 ## Why the Lighthouse job was unstable
 

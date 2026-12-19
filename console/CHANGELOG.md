@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Site deploy job and Page against the repository wait (R337)
+
+`Site version` now has a `Deploy production site` job on a push to `main`: it
+builds the root site, stages the Worker module, client assets and manifest, and
+calls `scripts/deploy-site.mjs`. The job stops with a clear log because the
+repository has no Freebuff Sites credential: `GITHUB_TOKEN` is scoped to this
+GitHub repository (`contents: read`) and lacks Freebuff Sites production deploy
+permission for site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`; no new secret was
+added. `Page against the repository` now waits for that deploy job of the same
+commit (`needs: deploy` with `if: always()`) before its single-fetch comparison,
+so a push no longer fails in the short pre-deploy window while a real live
+mismatch or a missing `mcp-aio-build` meta tag still fails. `console/docs/site-deploy.md`
+now records how deploy runs today, with repository and Sites-history evidence,
+and `scripts/check-site-build.mjs` has an opt-in `--wait-for-live` mode for the
+post-deploy check. No site design, page content, tool, count, threshold,
+Lighthouse budget, version or past proof changed. Proof:
+`console/docs/proof/r337-site-deploy-follows-main.md`.
+
 ### Fetch response body cap at 5 MiB while streaming (R335 / T95)
 
 Added a 5 MiB (5,242,880-byte) encoded response-body cap to the pinned fetch path in `console/agent-env-mcp-server/src/lib/ssrf.ts` (`MAX_RESPONSE_BYTES`, `ResponseTooLargeError`). `requestPinned` now counts raw streamed bytes before storing each chunk, drops the chunk that crosses the cap, destroys the response and request, and rejects with `RESPONSE_TOO_LARGE` while the body is still arriving. `web_fetch` and `http_request` return that code with a hint naming the cap and a smaller/range request; `http_request` keeps secret redaction. No decompression, new dependency, tool-schema change, tool count change or threshold move; the existing 64 KiB cap and other limits stay unchanged. Proof: `console/docs/proof/r335-fetch-response-cap.md`. A local 5,308,416-byte response was fully accepted before the fix and is refused after it; a 16 MiB chunked stream stops at 5,308,416 bytes sent before the upstream sees the close, and a response exactly at 5,242,880 bytes still succeeds. Focused resilience test failed before the fix and passes after it; `npm test`, `npm run lint`, `verify:docs` and `check:facts` pass. D35 was approved as option A.
