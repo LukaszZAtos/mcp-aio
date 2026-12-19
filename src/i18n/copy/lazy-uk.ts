@@ -1198,7 +1198,7 @@ export const lazyUk: LazyCopy = {
       {
         tag: 'Одна форма помилки',
         title: 'Та сама форма помилки на кожному транспорті',
-        body: `Кінцева точка /mcp, API консолі та потік подій відповідають на неправильний Host або Origin одним JSON-тілом: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED або ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. У разі розбіжності між заголовком і тілом надане значення замінюється на [redacted]. Невідома назва інструмента повертає ${PROTECTIONS.unknownToolHttp} з JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found у застосунку та зібраній збірці, modern і legacy; API консолі повертає ${PROTECTIONS.consoleNotFound} із тим самим текстом повідомлення. ${PROTECTIONS.headerCases} випадків заголовків і ${PROTECTIONS.errorCases} випадків помилок проходять на застосунку та зібраній збірці.`,
+        body: `Хибний Host або Origin: одне тіло помилки JSON у /mcp, API консолі та потоці подій: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Розбіжність: [redacted]; невідомий інструмент: ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} у застосунку й збірці (консоль ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} заголовків і ${PROTECTIONS.errorCases} помилок проходять в обох.`,
       },
       {
         tag: 'Перевірені хости',

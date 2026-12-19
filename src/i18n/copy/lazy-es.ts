@@ -1195,7 +1195,7 @@ export const lazyEs: LazyCopy = {
       {
         tag: 'Una forma de error',
         title: 'La misma forma de error en cada transporte',
-        body: `El endpoint /mcp, la API de consola y el flujo de eventos responden a un Host u Origin incorrecto con un mismo cuerpo JSON: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED o ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Una discrepancia entre cabecera y cuerpo sustituye el valor enviado por [redacted]. Un nombre de herramienta desconocido responde ${PROTECTIONS.unknownToolHttp} con JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found en la app y en el paquete construido, modern y legacy; la API de consola devuelve ${PROTECTIONS.consoleNotFound} con el mismo texto de mensaje. ${PROTECTIONS.headerCases} casos de cabecera y ${PROTECTIONS.errorCases} casos de error pasan en la app y en el paquete construido.`,
+        body: `Host u Origin incorrecto: un cuerpo JSON de error en /mcp, API de consola y flujo de eventos: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Diferencia: [redacted]; herramienta desconocida: ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} en app y paquete (consola ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} casos de cabecera y ${PROTECTIONS.errorCases} de error pasan en ambos.`,
       },
       {
         tag: 'Hosts comprobados',

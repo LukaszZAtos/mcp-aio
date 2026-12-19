@@ -124,3 +124,130 @@ the live page `<meta name="mcp-aio-build">` must read
 `node scripts/check-site-build.mjs` is run against live `main` after the
 deploy. Lighthouse runs on the pushed head; its result is reported with the
 task reply.
+
+## R323 — closing the two open flaws
+
+Both flaws R316 left open are closed. The site keeps the Retro terminal look,
+the palette, six languages, lazy chunks and the budget. No new dependency, no
+new section, no new marketing sentence, no version bump. No server code, test,
+threshold, workflow or older proof file was changed. Version stays `0.1.72`.
+
+### 1. `#protections`, 768 and 1440, all 6 languages
+
+- Card order is now **Read-only views · Verified live build · One error shape ·
+  Checked hosts**, so the two short cards sit together and the two longer cards
+  sit together. The reorder is in `src/sections/Protections.tsx`.
+- The long **One error shape** body is shortened in all six lazy copy files.
+  It keeps the one JSON error body on `/mcp`, the console API and the event
+  stream; the header/body mismatch `[redacted]` answer; the unknown-tool answer
+  on app and bundle and the console API; and the header/error case counts. Every
+  status code and number comes from `PROTECTIONS`: `421 HOST_REQUIRED`,
+  `421 HOST_NOT_ALLOWED`, `403 -32000`, `200 JSON-RPC -32602`, `404` console,
+  `30` header cases and `15` error cases. No claim was added.
+- English body after the cut: “Bad Host or Origin: one JSON error body on /mcp,
+  console API and event stream: 421 HOST_REQUIRED, 421 HOST_NOT_ALLOWED,
+  403 -32000. Mismatch: [redacted]; unknown tool: 200 JSON-RPC -32602 on app and
+  bundle (console 404). 30 header and 15 error cases pass on both.”
+- Largest blank inside a card beyond its normal 20 px bottom padding (px), before
+  and after:
+
+| Language | 1440 before | 1440 after | 768 before | 768 after |
+| --- | ---: | ---: | ---: | ---: |
+| EN | 131 | 27 | 244 | 26 |
+| PL | 139 | 34 | 211 | 26 |
+| DE | 106 | 52 | 238 | 79 |
+| ES | 165 | 34 | 271 | 60 |
+| FR | 165 | 34 | 271 | 60 |
+| UK | 165 | 60 | 271 | 52 |
+
+### 2. `#inside`, `#faq`, `#install`, `#connect`, 1440, all 6 languages
+
+All changes are layout only, with existing copy and existing facts:
+
+- **Inside** (`src/sections/Inside.tsx`): the language title, sub and four
+  stats move under the theme block in the left column; the key chart/table,
+  four language points and source links stay in the right column. On mobile the
+  order stays themes → languages title/stats → key chart → points → sources.
+- **FAQ** (`src/sections/Faq.tsx`): ten questions become two ruled columns,
+  four questions on the left and six plus the existing “Open an issue” note on
+  the right. The first question stays open. At 768 and 375 the two columns stack
+  in reading order.
+- **Install** (`src/sections/Install.tsx`): the three distribution tracks and
+  the three steps stay side by side; the existing config and requirements grid
+  moves to a full-width ruled row under both columns.
+- **Connect** (`src/sections/Connect.tsx`, `ConnectGateway.tsx`,
+  `ConnectDocker.tsx`): the gateway profile becomes a compact full-width strip
+  above the two columns (title/body/source left, the two measured numbers right
+  at desktop); hosts stay on the left and Docker on the right. The rule between
+  gateway and Docker is no longer needed.
+
+Natural content-height difference between the two columns (px, absolute; before
+was `left − right` on the old split):
+
+| Section | Measure | EN | PL | DE | ES | FR | UK |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Inside | before | 995 | 913 | 944 | 916 | 943 | 944 |
+| Inside | after | 15 | 124 | 121 | 121 | 121 | 147 |
+| FAQ | before | 659 | 659 | 686 | 660 | 686 | 686 |
+| FAQ | after | 4 | 23 | 4 | 4 | 4 | 4 |
+| Install | before | 593 | 645 | 621 | 645 | 700 | 673 |
+| Install | after | 14 | 66 | 42 | 66 | 95 | 94 |
+| Connect | before | 438 | 509 | 434 | 457 | 412 | 461 |
+| Connect | after | 10 | 81 | 7 | 29 | 16 | 33 |
+
+No horizontal page scroll or clipped text appeared in any language at 1440 or
+768 after the changes.
+
+### 3. Language check and other sections
+
+Checked at 1440 and 768 in all six languages (`en`, `pl`, `de`, `es`, `fr`,
+`uk`) on the built site:
+
+- **Protections**: card contents keep all codes and numbers; the largest
+  stretched-card blank is 79 px at 768 and 60 px at 1440 (was up to 271 px at
+  768 and 165 px at 1440).
+- **Inside / FAQ / Install / Connect**: measured in the table above; all stay
+  within 15–147 px for Inside and 4–95 px for the other three (were 412–995 px).
+  No section adds a horizontal scroller.
+- **Every other section** (hero, savings, tools, catalog-search, knowledge, ai,
+  hosting, security, console, quality, learning, improvement, proof, agent-ux,
+  mcp-apps, whats-new, start, profiles, pricing, kalkulator, cta): scanned in
+  all six languages at 1440 and 768 for horizontal overflow, elements past the
+  section edge and a card stretched with empty lower padding. Result: 0
+  overflow, 0 clipped elements, 0 card-stretch cases. Sections outside the four
+  named split/faq layouts were not changed; their existing asymmetric
+  editorial column heights (for example Savings, Quality and Security) stay as
+  they were before R323 and are not regressions from this pass.
+
+### Before and after captures
+
+Full section captures from the local build (sticky header hidden), EN and PL at
+768 and 1440. `before` was built from `f1cbbe51` before the edits; `after` from
+the final build `ce8fa0ae3d08012d`. PNGs are palette-optimized copies in this
+folder.
+
+| Section | Language | Before 1440 | After 1440 | Before 768 | After 768 |
+| --- | --- | --- | --- | --- | --- |
+| Protections | EN | [`r323-before-protections-en-1440.png`](r323-before-protections-en-1440.png) | [`r323-after-protections-en-1440.png`](r323-after-protections-en-1440.png) | [`r323-before-protections-en-768.png`](r323-before-protections-en-768.png) | [`r323-after-protections-en-768.png`](r323-after-protections-en-768.png) |
+| Protections | PL | [`r323-before-protections-pl-1440.png`](r323-before-protections-pl-1440.png) | [`r323-after-protections-pl-1440.png`](r323-after-protections-pl-1440.png) | [`r323-before-protections-pl-768.png`](r323-before-protections-pl-768.png) | [`r323-after-protections-pl-768.png`](r323-after-protections-pl-768.png) |
+| Inside | EN | [`r323-before-inside-en-1440.png`](r323-before-inside-en-1440.png) | [`r323-after-inside-en-1440.png`](r323-after-inside-en-1440.png) | [`r323-before-inside-en-768.png`](r323-before-inside-en-768.png) | [`r323-after-inside-en-768.png`](r323-after-inside-en-768.png) |
+| Inside | PL | [`r323-before-inside-pl-1440.png`](r323-before-inside-pl-1440.png) | [`r323-after-inside-pl-1440.png`](r323-after-inside-pl-1440.png) | [`r323-before-inside-pl-768.png`](r323-before-inside-pl-768.png) | [`r323-after-inside-pl-768.png`](r323-after-inside-pl-768.png) |
+| FAQ | EN | [`r323-before-faq-en-1440.png`](r323-before-faq-en-1440.png) | [`r323-after-faq-en-1440.png`](r323-after-faq-en-1440.png) | [`r323-before-faq-en-768.png`](r323-before-faq-en-768.png) | [`r323-after-faq-en-768.png`](r323-after-faq-en-768.png) |
+| FAQ | PL | [`r323-before-faq-pl-1440.png`](r323-before-faq-pl-1440.png) | [`r323-after-faq-pl-1440.png`](r323-after-faq-pl-1440.png) | [`r323-before-faq-pl-768.png`](r323-before-faq-pl-768.png) | [`r323-after-faq-pl-768.png`](r323-after-faq-pl-768.png) |
+| Install | EN | [`r323-before-install-en-1440.png`](r323-before-install-en-1440.png) | [`r323-after-install-en-1440.png`](r323-after-install-en-1440.png) | [`r323-before-install-en-768.png`](r323-before-install-en-768.png) | [`r323-after-install-en-768.png`](r323-after-install-en-768.png) |
+| Install | PL | [`r323-before-install-pl-1440.png`](r323-before-install-pl-1440.png) | [`r323-after-install-pl-1440.png`](r323-after-install-pl-1440.png) | [`r323-before-install-pl-768.png`](r323-before-install-pl-768.png) | [`r323-after-install-pl-768.png`](r323-after-install-pl-768.png) |
+| Connect | EN | [`r323-before-connect-en-1440.png`](r323-before-connect-en-1440.png) | [`r323-after-connect-en-1440.png`](r323-after-connect-en-1440.png) | [`r323-before-connect-en-768.png`](r323-before-connect-en-768.png) | [`r323-after-connect-en-768.png`](r323-after-connect-en-768.png) |
+| Connect | PL | [`r323-before-connect-pl-1440.png`](r323-before-connect-pl-1440.png) | [`r323-after-connect-pl-1440.png`](r323-after-connect-pl-1440.png) | [`r323-before-connect-pl-768.png`](r323-before-connect-pl-768.png) | [`r323-after-connect-pl-768.png`](r323-after-connect-pl-768.png) |
+
+### Changes
+
+- `src/sections/Protections.tsx`: balanced card order.
+- `src/i18n/copy/lazy-{en,pl,de,es,fr,uk}.ts`: concise One error shape body.
+- `src/sections/Inside.tsx`: themes + language overview left; key chart and
+  language points right.
+- `src/sections/Faq.tsx`: 4 + 6 two-column ruled list with the issue note.
+- `src/sections/Install.tsx`: config and requirements moved to a full-width row.
+- `src/sections/Connect.tsx`, `src/components/ConnectGateway.tsx`,
+  `src/components/ConnectDocker.tsx`: gateway strip above hosts and Docker.
+- `src/build-id.ts`: `ce8fa0ae3d08012d`.
+- No CHANGELOG entry: no documented number moved; version stays `0.1.72`.

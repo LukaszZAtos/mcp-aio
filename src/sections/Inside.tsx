@@ -8,10 +8,10 @@ import { formatNumber, useI18n } from '../i18n'
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
 
 /*
-  Layout: duo. The eight themes on the left with their real accent and the four
-  contrast pairs suite 81 computes; the six active languages on the right with
-  the counts, the audited routes and the links to the catalog sources. On a
-  phone the long tables sit behind one summary line each.
+  Layout: duo. The eight themes and the language overview with the counts sit
+  on the left; the key chart, the audited routes and the language points sit on
+  the right, so both columns fill the same height. On a phone the long tables
+  sit behind one summary line each.
 */
 export function Inside() {
   const { t, lang } = useI18n()
@@ -73,23 +73,25 @@ export function Inside() {
                 {themes.source.label}
               </a>
             </p>
+
+            <div className="mt-10 border-t border-line pt-6">
+              <h3 className="t-body font-semibold text-fg">{languages.title}</h3>
+              <p className="mt-1 t-body-sm text-muted">{languages.subInline}</p>
+
+              <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-4">
+                {languages.stats.map((s) => (
+                  <li key={s.label}>
+                    <p className="t-h3 text-brand-text">{s.value}</p>
+                    <p className="mt-0.5 t-body-sm text-fg">{s.label}</p>
+                    <p className="mt-0.5 t-body-sm leading-[1.35] break-words text-faint">{s.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           <div className="min-w-0 lg:col-span-5">
-            <h3 className="t-body font-semibold text-fg">{languages.title}</h3>
-            <p className="mt-1 t-body-sm text-muted">{languages.subInline}</p>
-
-            <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-4">
-              {languages.stats.map((s) => (
-                <li key={s.label}>
-                  <p className="t-h3 text-brand-text">{s.value}</p>
-                  <p className="mt-0.5 t-body-sm text-fg">{s.label}</p>
-                  <p className="mt-0.5 t-body-sm leading-[1.35] break-words text-faint">{s.note}</p>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-5 border-t border-line pt-4">
+            <div className="border-t border-line pt-4">
               <h4 className="t-body-sm font-semibold text-fg">{languages.keysHeading}</h4>
               <Bars
                 className="mt-3"

@@ -1190,7 +1190,7 @@ export const lazyDe: LazyCopy = {
       {
         tag: 'Eine Fehlerform',
         title: 'Dieselbe Fehlerform auf jedem Transport',
-        body: `Der /mcp-Endpunkt, die Konsolen-API und der Ereignisstrom antworten auf einen falschen Host oder Origin mit einem JSON-Body: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED oder ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Bei einer Abweichung zwischen Header und Body wird der gelieferte Wert durch [redacted] ersetzt. Ein unbekannter Werkzeugname antwortet mit ${PROTECTIONS.unknownToolHttp} und JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found in der App und im gebauten Bundle, modern und legacy; die Konsolen-API liefert ${PROTECTIONS.consoleNotFound} mit demselben Meldungstext. ${PROTECTIONS.headerCases} Header-Fälle und ${PROTECTIONS.errorCases} Fehlerfälle bestehen auf der App und dem gebauten Bundle.`,
+        body: `Falscher Host oder Origin: ein JSON-Fehlerbody auf /mcp, in der Konsolen-API und im Ereignisstrom: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Abweichung: [redacted]; unbekanntes Tool: ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} in App und Bundle (Konsole ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} Header- und ${PROTECTIONS.errorCases} Fehlerfälle bestehen in beiden.`,
       },
       {
         tag: 'Geprüfte Hosts',

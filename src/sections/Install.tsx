@@ -85,36 +85,36 @@ export function Install() {
                 )
               })}
             </ol>
+          </div>
+        </div>
 
-            <div className="mt-6 grid gap-6 sm:grid-cols-2">
-              <div className="relative min-w-0">
-                <p className="t-body-sm font-semibold text-fg">{inst.config.title}</p>
-                <pre className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 pt-9 pb-3 t-mono leading-[1.7] whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line">
-                  {INSTALL_CONFIG_JSON.map((line) => (
-                    <div key={line}>{line}</div>
-                  ))}
-                </pre>
-                <CopyButton text={INSTALL_CONFIG_JSON.join('\n')} label={inst.copyJson} className="absolute top-9 right-1.5" />
-              </div>
-              <div>
-                <p className="t-body-sm font-semibold text-fg">{inst.requirementsHeading}</p>
-                <dl className="mt-2 grid">
-                  {inst.requirements.map((r) => (
-                    <div key={r.app} className="border-t border-line py-2">
-                      <dt className="t-mono text-brand-text">{r.app}</dt>
-                      <dd className="mt-0.5 t-body-sm leading-[1.4] text-muted">{r.needs}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-2 t-body-sm leading-[1.4] text-faint">
-                  {inst.reference.prefix}{' '}
-                  <a href={TOOL_REF} target="_blank" rel="noreferrer" className="text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
-                    {inst.reference.linkLabel}
-                  </a>
-                  {inst.reference.suffix}
-                </p>
-              </div>
-            </div>
+        <div className="col-span-12 mt-10 grid gap-6 border-t border-line pt-8 sm:grid-cols-2">
+          <div className="relative min-w-0">
+            <p className="t-body-sm font-semibold text-fg">{inst.config.title}</p>
+            <pre className="scrollbar-thin mt-2 overflow-x-auto rounded-[10px] bg-page px-3 pt-9 pb-3 t-mono leading-[1.7] whitespace-pre-wrap break-words text-muted ring-1 ring-inset ring-line">
+              {INSTALL_CONFIG_JSON.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </pre>
+            <CopyButton text={INSTALL_CONFIG_JSON.join('\n')} label={inst.copyJson} className="absolute top-9 right-1.5" />
+          </div>
+          <div>
+            <p className="t-body-sm font-semibold text-fg">{inst.requirementsHeading}</p>
+            <dl className="mt-2 grid">
+              {inst.requirements.map((r) => (
+                <div key={r.app} className="border-t border-line py-2">
+                  <dt className="t-mono text-brand-text">{r.app}</dt>
+                  <dd className="mt-0.5 t-body-sm leading-[1.4] text-muted">{r.needs}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2 t-body-sm leading-[1.4] text-faint">
+              {inst.reference.prefix}{' '}
+              <a href={TOOL_REF} target="_blank" rel="noreferrer" className="text-brand-text underline decoration-brand/40 underline-offset-4 hover:decoration-brand">
+                {inst.reference.linkLabel}
+              </a>
+              {inst.reference.suffix}
+            </p>
           </div>
         </div>
       </Container>

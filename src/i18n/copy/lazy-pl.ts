@@ -1198,7 +1198,7 @@ export const lazyPl: LazyCopy = {
       {
         tag: 'Jedna forma błędu',
         title: 'Ta sama forma błędu na każdym transporcie',
-        body: `Endpoint /mcp, API konsoli i strumień zdarzeń odpowiadają na zły Host lub Origin jednym ciałem JSON: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED albo ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Rozbieżność nagłówka i ciała zamienia podaną wartość na [redacted]. Nieznana nazwa narzędzia zwraca ${PROTECTIONS.unknownToolHttp} z JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found w aplikacji i zbudowanym pakiecie, modern i legacy; API konsoli zwraca ${PROTECTIONS.consoleNotFound} z tym samym tekstem komunikatu. ${PROTECTIONS.headerCases} przypadków nagłówka i ${PROTECTIONS.errorCases} przypadków błędu przechodzi w aplikacji i zbudowanym pakiecie.`,
+        body: `Zły Host lub Origin: jedno ciało błędu JSON w /mcp, API konsoli i strumieniu zdarzeń: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Niezgodność: [redacted]; nieznane narzędzie: ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} w aplikacji i pakiecie (konsola ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} nagłówka i ${PROTECTIONS.errorCases} błędów przechodzi w obu.`,
       },
       {
         tag: 'Sprawdzone hosty',

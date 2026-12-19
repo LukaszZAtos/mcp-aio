@@ -1192,7 +1192,7 @@ export const lazyFr: LazyCopy = {
       {
         tag: 'Une forme d’erreur',
         title: 'La même forme d’erreur sur chaque transport',
-        body: `Le point de terminaison /mcp, l’API de console et le flux d’événements répondent à un Host ou un Origin invalide avec un même corps JSON : ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED ou ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Un écart entre en-tête et corps remplace la valeur fournie par [redacted]. Un nom d’outil inconnu répond ${PROTECTIONS.unknownToolHttp} avec JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found sur l’application et le paquet construit, modern et legacy ; l’API de console renvoie ${PROTECTIONS.consoleNotFound} avec le même texte de message. ${PROTECTIONS.headerCases} cas d’en-tête et ${PROTECTIONS.errorCases} cas d’erreur passent sur l’application et le paquet construit.`,
+        body: `Host ou Origin invalide : un corps JSON d’erreur sur /mcp, console et flux d’événements : ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Écart : [redacted] ; outil inconnu : ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} sur l’app et le paquet (console ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} cas d’en-tête et ${PROTECTIONS.errorCases} d’erreur passent sur les deux.`,
       },
       {
         tag: 'Hôtes vérifiés',

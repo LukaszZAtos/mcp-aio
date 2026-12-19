@@ -12,7 +12,7 @@ export function ConnectDocker() {
   if (!lazy) return null
   const d = lazy.connect.docker
   return (
-    <div className="mt-8 border-t border-line pt-6">
+    <div className="min-w-0">
       <h3 className="t-body font-semibold text-fg">{d.title}</h3>
       <p className="mt-1 max-w-[56ch] t-body-sm leading-[1.45] text-muted">{d.body}</p>
 

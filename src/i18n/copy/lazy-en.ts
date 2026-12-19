@@ -1217,7 +1217,7 @@ export const lazyEn = {
       {
         tag: 'One error shape',
         title: 'The same error shape on every transport',
-        body: `The /mcp endpoint, console API and event stream answer a bad Host or Origin with one JSON body: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED or ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. A header and body mismatch replaces the supplied value with [redacted]. An unknown tool name answers ${PROTECTIONS.unknownToolHttp} with JSON-RPC ${PROTECTIONS.unknownToolCode} Tool <name> not found on the app and the built bundle, modern and legacy; the console API returns ${PROTECTIONS.consoleNotFound} with the same message text. ${PROTECTIONS.headerCases} header cases and ${PROTECTIONS.errorCases} error cases pass on the app and the built bundle.`,
+        body: `Bad Host or Origin: one JSON error body on /mcp, console API and event stream: ${PROTECTIONS.hostRequired} HOST_REQUIRED, ${PROTECTIONS.hostNotAllowed} HOST_NOT_ALLOWED, ${PROTECTIONS.originRefused} ${PROTECTIONS.originErrorCode}. Mismatch: [redacted]; unknown tool: ${PROTECTIONS.unknownToolHttp} JSON-RPC ${PROTECTIONS.unknownToolCode} on app and bundle (console ${PROTECTIONS.consoleNotFound}). ${PROTECTIONS.headerCases} header and ${PROTECTIONS.errorCases} error cases pass on both.`,
       },
       {
         tag: 'Checked hosts',

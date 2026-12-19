@@ -18,13 +18,17 @@ export function Protections() {
         <SectionHeading id="protections-title" eyebrow={p.heading.eyebrow} title={p.heading.title} sub={p.heading.sub} />
 
         <ul className="col-span-12 mt-10 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-          {p.cards.map((card) => (
-            <li key={card.tag} className="min-w-0 rounded-[12px] bg-page p-5 ring-1 ring-inset ring-line">
-              <p className="font-mono text-[12px] leading-[1.4] tracking-[0.14em] uppercase text-brand-text">{card.tag}</p>
-              <h3 className="mt-2 t-h3 text-fg">{card.title}</h3>
-              <p className="mt-2 t-body-sm leading-[1.5] break-words text-muted">{card.body}</p>
-            </li>
-          ))}
+          {([0, 3, 1, 2] as const).map((index) => {
+            const card = p.cards[index]
+            if (!card) return null
+            return (
+              <li key={card.tag} className="min-w-0 rounded-[12px] bg-page p-5 ring-1 ring-inset ring-line">
+                <p className="font-mono text-[12px] leading-[1.4] tracking-[0.14em] uppercase text-brand-text">{card.tag}</p>
+                <h3 className="mt-2 t-h3 text-fg">{card.title}</h3>
+                <p className="mt-2 t-body-sm leading-[1.5] break-words text-muted">{card.body}</p>
+              </li>
+            )
+          })}
         </ul>
 
         <div className="col-span-12 mt-6 grid gap-2 border-t border-line pt-5">
