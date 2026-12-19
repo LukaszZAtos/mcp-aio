@@ -19,11 +19,13 @@
  *   8. Legacy cancellation really stops a slow tool
  *   9. Legacy stream resumption delivers missing events exactly once
  *   10. Legacy memory bounds, buffer expiry and hundreds of sessions
+ *   11. Auth parity matrix on every HTTP path (R251 / T50)
  *
  * Run from console/:
  *   npx tsx tests/transport-conformance.test.ts
  */
 import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { createServer as createLocalServer, request as httpRequest } from 'node:http'
 import { dirname, join } from 'node:path'
@@ -1324,6 +1326,390 @@ async function main(): Promise<void> {
       } finally {
         await expiryApp.close()
       }
+    })
+
+    // ---------------------------------------------------------------
+    // 11. Auth parity matrix on every HTTP path (R251 / T50)
+    // ---------------------------------------------------------------
+    await section('11. Auth parity matrix on every HTTP path (R251 / T50)', async () => {
+      const mintScoped = async (label: string, role: 'admin' | 'agent', scopes: string[]): Promise<string> => {
+        const res = await fetch(`${base}/api/tokens`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ label, role, scopes }),
+        })
+        const body = (await res.json()) as { token?: string; error?: string }
+        assert.ok(body.token, `matrix token ${label} mint failed: ${body.error ?? res.status}`)
+        return body.token!
+      }
+      const tracesToken = await mintScoped('auth-matrix-traces', 'agent', ['traces:read'])
+      const mcpOnlyToken = await mintScoped('auth-matrix-mcp-only', 'agent', ['mcp:call'])
+      const tracesAdminToken = await mintScoped('auth-matrix-traces-admin', 'admin', ['traces:read'])
+      const invalidToken = `aenv_${'0'.repeat(64)}`
+      const authHeaders: Record<string, Record<string, string>> = {
+        none: {},
+        bad: { Authorization: `Bearer ${invalidToken}` },
+        mcpOnly: { Authorization: `Bearer ${mcpOnlyToken}` },
+        traces: { Authorization: `Bearer ${tracesToken}` },
+        tracesAdmin: { Authorization: `Bearer ${tracesAdminToken}` },
+        admin: { Authorization: `Bearer ${token}` },
+      }
+      type MatrixCredential = keyof typeof authHeaders
+      interface MatrixResult {
+        status: number
+        headers: Record<string, string | string[] | undefined>
+        text: string
+        contentType: string
+        json: Json | null
+      }
+      interface MatrixRow {
+        name: string
+        method: string
+        path: string
+        as: MatrixCredential
+        expect: number | number[]
+        code?: string
+        headers?: Record<string, string>
+        body?: string
+        host?: string
+        omitHost?: boolean
+        check?: (result: MatrixResult, code: string | undefined) => void
+      }
+      const rows: MatrixRow[] = []
+      const legacyBodyText = JSON.stringify(legacyList)
+      const modernBodyText = JSON.stringify(modernBody('tools/list'))
+      const mcpPost = (credential: MatrixCredential, extra: Record<string, string> = {}): MatrixRow => ({
+        name: `POST /mcp legacy ${credential}`,
+        method: 'POST',
+        path: '/mcp?profile=gateway',
+        as: credential,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER, ...extra },
+        body: legacyBodyText,
+        expect: 200,
+      })
+      const mcpModern = (credential: MatrixCredential): MatrixRow => ({
+        name: `POST /mcp modern ${credential}`,
+        method: 'POST',
+        path: '/mcp?profile=gateway',
+        as: credential,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...modernHeaders('tools/list') },
+        body: modernBodyText,
+        expect: 200,
+      })
+      const listedTools: MatrixRow['check'] = (result) => {
+        assert.match(result.text, /"tools"\s*:\s*\[/, 'an authorised tools/list answer must carry tools')
+        assert.equal(result.text.includes('transport-conformance-token'), false, 'no token value leaks in the answer')
+      }
+      rows.push(
+        { ...mcpPost('none'), name: 'POST /mcp legacy none', expect: 401, code: 'AUTH_TOKEN_MISSING', check: (r) => assert.equal(/"tools"\s*:/.test(r.text), false, 'unauthenticated request must not reach tools/list') },
+        { ...mcpPost('bad'), name: 'POST /mcp legacy bad token', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { ...mcpPost('traces'), name: 'POST /mcp legacy wrong scope', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { ...mcpPost('mcpOnly'), name: 'POST /mcp legacy mcp:call token', expect: 200, check: listedTools },
+        { ...mcpPost('admin'), name: 'POST /mcp legacy admin token', expect: 200, check: listedTools },
+        { ...mcpModern('none'), name: 'POST /mcp modern none', expect: 401, code: 'AUTH_TOKEN_MISSING', check: (r) => assert.equal(/"tools"\s*:/.test(r.text), false, 'unauthenticated modern request must not reach tools/list') },
+        { ...mcpModern('bad'), name: 'POST /mcp modern bad token', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { ...mcpModern('traces'), name: 'POST /mcp modern wrong scope', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { ...mcpModern('mcpOnly'), name: 'POST /mcp modern mcp:call token', expect: 200, check: listedTools },
+        { ...mcpModern('admin'), name: 'POST /mcp modern admin token', expect: 200, check: listedTools },
+      )
+      for (const credential of ['none', 'bad', 'mcpOnly', 'admin'] as MatrixCredential[]) {
+        rows.push({
+          name: `GET /sse ${credential}`,
+          method: 'GET',
+          path: '/sse',
+          as: credential,
+          expect: 404,
+          check: (r) => assert.equal(r.text.includes('jsonrpc'), false, '/sse has no console handler and no JSON-RPC answer'),
+        })
+        rows.push({
+          name: `POST /messages ${credential}`,
+          method: 'POST',
+          path: '/messages',
+          as: credential,
+          headers: { 'Content-Type': 'application/json' },
+          body: legacyBodyText,
+          expect: 404,
+          check: (r) => assert.equal(r.text.includes('jsonrpc'), false, '/messages has no console handler and no JSON-RPC answer'),
+        })
+      }
+      rows.push(
+        { name: 'GET /api/health none (public)', method: 'GET', path: '/api/health', as: 'none', expect: 200, check: (r) => assert.equal(r.json?.ok, true) },
+        { name: 'GET /api/health bad token (public)', method: 'GET', path: '/api/health', as: 'bad', expect: 200 },
+        { name: 'GET /api/overview none', method: 'GET', path: '/api/overview', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/overview bad token', method: 'GET', path: '/api/overview', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'GET /api/overview wrong scope', method: 'GET', path: '/api/overview', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/overview traces:read token', method: 'GET', path: '/api/overview', as: 'traces', expect: 200 },
+        { name: 'GET /api/overview admin token', method: 'GET', path: '/api/overview', as: 'admin', expect: 200 },
+        { name: 'GET /api/mcp/sessions none', method: 'GET', path: '/api/mcp/sessions', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/mcp/sessions bad token', method: 'GET', path: '/api/mcp/sessions', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'GET /api/mcp/sessions wrong scope', method: 'GET', path: '/api/mcp/sessions', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/mcp/sessions traces scope without admin', method: 'GET', path: '/api/mcp/sessions', as: 'tracesAdmin', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/mcp/sessions admin token', method: 'GET', path: '/api/mcp/sessions', as: 'admin', expect: 200, check: (r) => assert.ok(r.json?.summary, 'admin route reaches its handler') },
+        { name: 'POST /api/mcp/elevate none', method: 'POST', path: '/api/mcp/elevate', as: 'none', headers: { 'Content-Type': 'application/json' }, body: '{}', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'POST /api/mcp/elevate bad token', method: 'POST', path: '/api/mcp/elevate', as: 'bad', headers: { 'Content-Type': 'application/json' }, body: '{}', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'POST /api/mcp/elevate wrong scope', method: 'POST', path: '/api/mcp/elevate', as: 'traces', headers: { 'Content-Type': 'application/json' }, body: '{}', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'POST /api/mcp/elevate mcp:call token', method: 'POST', path: '/api/mcp/elevate', as: 'mcpOnly', headers: { 'Content-Type': 'application/json' }, body: '{}', expect: 200 },
+        { name: 'POST /api/mcp/elevate admin token', method: 'POST', path: '/api/mcp/elevate', as: 'admin', headers: { 'Content-Type': 'application/json' }, body: '{}', expect: 200 },
+      )
+      rows.push(
+        { name: 'GET /api/artifacts none', method: 'GET', path: '/api/artifacts', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts bad token', method: 'GET', path: '/api/artifacts', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'GET /api/artifacts wrong scope', method: 'GET', path: '/api/artifacts', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/artifacts traces:read token', method: 'GET', path: '/api/artifacts', as: 'traces', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts), 'artifacts handler returns its list') },
+        { name: 'GET /api/artifacts admin token', method: 'GET', path: '/api/artifacts', as: 'admin', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts)) },
+        { name: 'GET /api/artifacts/:id none', method: 'GET', path: '/api/artifacts/art_0000000000000000', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts/:id bad token', method: 'GET', path: '/api/artifacts/art_0000000000000000', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'GET /api/artifacts/:id wrong scope', method: 'GET', path: '/api/artifacts/art_0000000000000000', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/artifacts/:id admin token', method: 'GET', path: '/api/artifacts/art_0000000000000000', as: 'admin', expect: 404, check: (r) => assert.notEqual(r.status, 401, 'admin reaches the handler; the missing id is 404') },
+        { name: 'DELETE /api/artifacts/:id none', method: 'DELETE', path: '/api/artifacts/art_0000000000000000', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'DELETE /api/artifacts/:id bad token', method: 'DELETE', path: '/api/artifacts/art_0000000000000000', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'DELETE /api/artifacts/:id wrong scope', method: 'DELETE', path: '/api/artifacts/art_0000000000000000', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'DELETE /api/artifacts/:id traces without admin', method: 'DELETE', path: '/api/artifacts/art_0000000000000000', as: 'traces', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'DELETE /api/artifacts/:id admin token', method: 'DELETE', path: '/api/artifacts/art_0000000000000000', as: 'admin', expect: 404 },
+        { name: 'POST /api/events/ticket none', method: 'POST', path: '/api/events/ticket', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'POST /api/events/ticket bad token', method: 'POST', path: '/api/events/ticket', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'POST /api/events/ticket wrong scope', method: 'POST', path: '/api/events/ticket', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'POST /api/events/ticket traces:read token', method: 'POST', path: '/api/events/ticket', as: 'traces', expect: 200, check: (r) => assert.match(String(r.json?.ticket ?? ''), /^tkt_[a-f0-9]+$/) },
+        { name: 'POST /api/events/ticket admin token', method: 'POST', path: '/api/events/ticket', as: 'admin', expect: 200, check: (r) => assert.match(String(r.json?.ticket ?? ''), /^tkt_[a-f0-9]+$/) },
+        { name: 'GET /api/events no ticket', method: 'GET', path: '/api/events', as: 'none', expect: 401, code: 'SSE_TICKET_EXPIRED' },
+        { name: 'GET /api/events bad ticket', method: 'GET', path: '/api/events?ticket=tkt_invalid', as: 'none', expect: 401, code: 'SSE_TICKET_EXPIRED' },
+        { name: 'GET /api/events admin bearer without ticket', method: 'GET', path: '/api/events', as: 'admin', expect: 401, code: 'SSE_TICKET_EXPIRED' },
+        { name: 'GET /api/events/subscriptions none', method: 'GET', path: '/api/events/subscriptions', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/events/subscriptions bad token', method: 'GET', path: '/api/events/subscriptions', as: 'bad', expect: 401, code: 'AUTH_TOKEN_INVALID' },
+        { name: 'GET /api/events/subscriptions wrong scope', method: 'GET', path: '/api/events/subscriptions', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/events/subscriptions traces:read token', method: 'GET', path: '/api/events/subscriptions', as: 'traces', expect: 200, check: (r) => assert.equal(r.json?.ok, true) },
+        { name: 'GET /api/events/subscriptions admin token', method: 'GET', path: '/api/events/subscriptions', as: 'admin', expect: 200, check: (r) => assert.equal(r.json?.ok, true) },
+      )
+      const redirectUri = 'https://client.example/callback'
+      const validRegistration = await rawHttp('POST', '/oauth/register', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Auth Parity Matrix Client',
+          redirect_uris: [redirectUri],
+          grant_types: ['authorization_code'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        }),
+      })
+      assert.equal(validRegistration.status, 201, `OAuth register must accept a valid client: ${validRegistration.text.slice(0, 200)}`)
+      const oauthClientId = String(validRegistration.json?.client_id ?? '')
+      assert.match(oauthClientId, /^mcp_/, 'a valid registration returns a client id')
+      let passed = 1 // positive row: valid OAuth registration (RFC 7591, public by design)
+      const makePkce = (): { verifier: string; challenge: string } => {
+        const verifier = randomBytes(32).toString('base64url')
+        return { verifier, challenge: createHash('sha256').update(verifier, 'utf8').digest('base64url') }
+      }
+      const pkce = makePkce()
+      const authorizeQuery = new URLSearchParams({
+        response_type: 'code',
+        client_id: oauthClientId,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state: 'state-auth-matrix',
+        code_challenge: pkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${base}/mcp`,
+      }).toString()
+      const invalidRegisterBody = JSON.stringify({ client_name: 'invalid', redirect_uris: ['http://insecure.example/cb'] })
+      for (const credential of ['none', 'bad', 'mcpOnly', 'admin'] as MatrixCredential[]) {
+        rows.push({
+          name: `POST /oauth/register invalid ${credential}`,
+          method: 'POST',
+          path: '/oauth/register',
+          as: credential,
+          headers: { 'Content-Type': 'application/json' },
+          body: invalidRegisterBody,
+          expect: 400,
+          code: 'invalid_redirect_uri',
+        })
+      }
+      rows.push(
+        { name: 'GET /.well-known/oauth-protected-resource none (public)', method: 'GET', path: '/.well-known/oauth-protected-resource', as: 'none', expect: 200, check: (r) => assert.ok(r.json?.resource) },
+        { name: 'GET /.well-known/oauth-protected-resource bad token (public)', method: 'GET', path: '/.well-known/oauth-protected-resource', as: 'bad', expect: 200 },
+        { name: 'GET /.well-known/oauth-protected-resource wrong scope (public)', method: 'GET', path: '/.well-known/oauth-protected-resource', as: 'mcpOnly', expect: 200 },
+        { name: 'GET /.well-known/oauth-protected-resource admin (public)', method: 'GET', path: '/.well-known/oauth-protected-resource', as: 'admin', expect: 200 },
+        { name: 'GET /.well-known/oauth-unknown none', method: 'GET', path: '/.well-known/oauth-unknown', as: 'none', expect: 404, code: 'not_found' },
+        { name: 'GET /authorize no params none', method: 'GET', path: '/authorize', as: 'none', expect: 400 },
+        { name: 'GET /authorize no params bad token', method: 'GET', path: '/authorize', as: 'bad', expect: 400 },
+        { name: 'GET /authorize no params wrong scope', method: 'GET', path: '/authorize', as: 'mcpOnly', expect: 400 },
+        { name: 'GET /authorize no params admin bearer', method: 'GET', path: '/authorize', as: 'admin', expect: 400 },
+        { name: 'GET /authorize valid query (public)', method: 'GET', path: `/authorize?${authorizeQuery}`, as: 'none', expect: 200, check: (r) => assert.match(r.text, /Operator sign-in|consent/i, 'a valid authorize request renders the operator sign-in') },
+        { name: 'GET /authorize valid query bad token (public)', method: 'GET', path: `/authorize?${authorizeQuery}`, as: 'bad', expect: 200 },
+      )
+      const badTokenForm = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: 'bogus-code',
+        redirect_uri: redirectUri,
+        client_id: oauthClientId,
+        code_verifier: pkce.verifier,
+      }).toString()
+      for (const credential of ['none', 'bad', 'mcpOnly', 'admin'] as MatrixCredential[]) {
+        rows.push({
+          name: `POST /token bogus code ${credential}`,
+          method: 'POST',
+          path: '/token',
+          as: credential,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: badTokenForm,
+          expect: 400,
+          code: 'invalid_grant',
+        })
+      }
+      rows.push({
+        name: 'POST /token unknown client (invalid_grant, no client enumeration)',
+        method: 'POST',
+        path: '/token',
+        as: 'none',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', code: 'bogus-code', redirect_uri: redirectUri, client_id: 'mcp_unknown_client', code_verifier: pkce.verifier }).toString(),
+        expect: 400,
+        code: 'invalid_grant',
+      })
+      rows.push(
+        { name: 'POST /mcp legacy bad Host none', method: 'POST', path: '/mcp?profile=gateway', as: 'none', host: 'evil.example', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_NOT_ALLOWED', check: (r) => assert.equal(/\"tools\"\s*:/.test(r.text), false) },
+        { name: 'POST /mcp legacy bad Host admin', method: 'POST', path: '/mcp?profile=gateway', as: 'admin', host: 'evil.example', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_NOT_ALLOWED' },
+        { name: 'GET /api/artifacts bad Host none', method: 'GET', path: '/api/artifacts', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts bad Host wrong scope', method: 'GET', path: '/api/artifacts', as: 'mcpOnly', host: 'evil.example', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/artifacts bad Host admin', method: 'GET', path: '/api/artifacts', as: 'admin', host: 'evil.example', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts), 'Host is checked on /mcp; API routes rely on bearer auth and still require it') },
+        { name: 'GET /api/overview bad Host none', method: 'GET', path: '/api/overview', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/mcp/sessions bad Host none', method: 'GET', path: '/api/mcp/sessions', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'POST /api/events/ticket bad Host none', method: 'POST', path: '/api/events/ticket', as: 'none', host: 'evil.example', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts missing Host none', method: 'GET', path: '/api/artifacts', as: 'none', omitHost: true, expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'POST /mcp legacy missing Host none', method: 'POST', path: '/mcp?profile=gateway', as: 'none', omitHost: true, headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER }, body: legacyBodyText, expect: 421, code: 'HOST_REQUIRED' },
+      )
+      const normalizedLegacy = (name: string, path: string, credential: MatrixCredential, expect: number, extra: Partial<MatrixRow> = {}): MatrixRow => ({
+        name,
+        method: 'POST',
+        path,
+        as: credential,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': LEGACY_WITH_HEADER },
+        body: legacyBodyText,
+        expect,
+        ...extra,
+      })
+      rows.push(
+        normalizedLegacy('POST /mcp/ legacy none', '/mcp/', 'none', 401, { code: 'AUTH_TOKEN_MISSING' }),
+        normalizedLegacy('POST /mcp/ legacy bad token', '/mcp/', 'bad', 401, { code: 'AUTH_TOKEN_INVALID' }),
+        normalizedLegacy('POST /mcp/ legacy mcp:call token', '/mcp/', 'mcpOnly', 200, { check: listedTools }),
+        normalizedLegacy('POST /mcp/ legacy admin token', '/mcp/', 'admin', 200, { check: listedTools }),
+        normalizedLegacy('POST //mcp legacy none (no route)', '//mcp', 'none', 404, { check: (r) => assert.equal(r.text.includes('jsonrpc'), false) }),
+        normalizedLegacy('POST //mcp legacy admin (no route)', '//mcp', 'admin', 404),
+        normalizedLegacy('POST /%6dcp legacy none (encoded)', '/%6dcp', 'none', 404, { check: (r) => assert.equal(r.text.includes('jsonrpc'), false) }),
+        normalizedLegacy('POST /%6dcp legacy admin (encoded)', '/%6dcp', 'admin', 404),
+        normalizedLegacy('POST /mcp%2f legacy none (encoded slash)', '/mcp%2f', 'none', 404, { check: (r) => assert.equal(r.text.includes('jsonrpc'), false) }),
+        normalizedLegacy('POST /mcp%2f legacy admin (encoded slash)', '/mcp%2f', 'admin', 404),
+        { name: 'GET /API/artifacts none (case-insensitive route)', method: 'GET', path: '/API/artifacts', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /API/artifacts wrong scope (case-insensitive route)', method: 'GET', path: '/API/artifacts', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /API/artifacts admin (case-insensitive route)', method: 'GET', path: '/API/artifacts', as: 'admin', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts)) },
+        { name: 'GET /api/artifacts/ none (trailing slash)', method: 'GET', path: '/api/artifacts/', as: 'none', expect: 401, code: 'AUTH_TOKEN_MISSING' },
+        { name: 'GET /api/artifacts/ wrong scope (trailing slash)', method: 'GET', path: '/api/artifacts/', as: 'mcpOnly', expect: 403, code: 'AUTH_SCOPE_REQUIRED' },
+        { name: 'GET /api/artifacts/ admin (trailing slash)', method: 'GET', path: '/api/artifacts/', as: 'admin', expect: 200, check: (r) => assert.ok(Array.isArray(r.json?.artifacts)) },
+        { name: 'GET /api//artifacts none (double slash)', method: 'GET', path: '/api//artifacts', as: 'none', expect: 404 },
+        { name: 'GET /api//artifacts admin (double slash)', method: 'GET', path: '/api//artifacts', as: 'admin', expect: 404 },
+        { name: 'GET /api/%61rtifacts none (encoded letter)', method: 'GET', path: '/api/%61rtifacts', as: 'none', expect: 404 },
+        { name: 'GET /api/%61rtifacts admin (encoded letter)', method: 'GET', path: '/api/%61rtifacts', as: 'admin', expect: 404 },
+        { name: 'GET /api/events/../artifacts none (dot segment)', method: 'GET', path: '/api/events/../artifacts', as: 'none', expect: 404 },
+        { name: 'GET /api/events/../artifacts admin (dot segment)', method: 'GET', path: '/api/events/../artifacts', as: 'admin', expect: 404 },
+        { name: 'GET //api/artifacts none (double slash)', method: 'GET', path: '//api/artifacts', as: 'none', expect: 404 },
+        { name: 'GET //api/artifacts admin (double slash)', method: 'GET', path: '//api/artifacts', as: 'admin', expect: 404 },
+      )
+      for (const row of rows) {
+        const headers: Record<string, string> = { ...authHeaders[row.as], ...(row.headers ?? {}) }
+        if (row.body !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) {
+          headers['Content-Type'] = 'application/json'
+        }
+        if (row.host !== undefined) headers.Host = row.host
+        const result = await rawHttp(row.method, row.path, { headers, body: row.body, omitHost: row.omitHost })
+        const expected = Array.isArray(row.expect) ? row.expect : [row.expect]
+        assert.ok(
+          expected.includes(result.status),
+          `${row.name}: expected ${expected.join('/')} got ${result.status} (${result.text.slice(0, 120).replace(/\s+/g, ' ')})`,
+        )
+        const code =
+          result.json?.code ??
+          result.json?.denial?.code ??
+          result.json?.error?.data?.authorizationDenial?.code ??
+          (typeof result.json?.error === 'string' ? result.json.error : undefined)
+        if (row.code) assert.equal(code, row.code, `${row.name}: expected code ${row.code} got ${String(code)}`)
+        row.check?.(result, code)
+        passed += 1
+      }
+
+      // Positive events row: a one-time ticket opens the SSE stream; no ticket or a bad ticket is refused above.
+      const ticketRes = await rawHttp('POST', '/api/events/ticket', { headers: { ...authHeaders.traces } })
+      assert.equal(ticketRes.status, 200)
+      const sseTicket = String(ticketRes.json?.ticket ?? '')
+      const sseRes = await fetch(`${base}/api/events?ticket=${encodeURIComponent(sseTicket)}`)
+      assert.equal(sseRes.status, 200, 'a valid one-time ticket opens the events stream')
+      assert.match(sseRes.headers.get('content-type') ?? '', /^text\/event-stream/)
+      const sseReader = sseRes.body!.getReader()
+      const firstChunk = await sseReader.read()
+      assert.match(new TextDecoder().decode(firstChunk.value ?? new Uint8Array()), /"type":"connected"/)
+      await sseReader.cancel().catch(() => undefined)
+      passed += 1
+
+      // Positive OAuth row: full authorization code flow with PKCE, operator login and consent.
+      const flowPkce = makePkce()
+      const flowQuery = new URLSearchParams({
+        response_type: 'code',
+        client_id: oauthClientId,
+        redirect_uri: redirectUri,
+        scope: 'mcp:call',
+        state: 'state-auth-flow',
+        code_challenge: flowPkce.challenge,
+        code_challenge_method: 'S256',
+        resource: `${base}/mcp`,
+      }).toString()
+      const authorizePage = await fetch(`${base}/authorize?${flowQuery}`, { redirect: 'manual' })
+      assert.equal(authorizePage.status, 200)
+      const authorizeHtml = await authorizePage.text()
+      const loginRequestId = /name="request_id" value="([^"]+)"/.exec(authorizeHtml)?.[1]
+      assert.ok(loginRequestId, 'authorize page carries request_id')
+      const loginRes = await fetch(`${base}/oauth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ request_id: loginRequestId!, passcode: 'transport-conformance-password' }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(loginRes.status, 303, `OAuth operator login must redirect, got ${loginRes.status}`)
+      const cookieMatch = /mcp_aio_oauth_session=([^;]+)/.exec(loginRes.headers.get('set-cookie') ?? '')
+      assert.ok(cookieMatch?.[1], 'OAuth login sets the operator session cookie')
+      const cookie = `mcp_aio_oauth_session=${cookieMatch![1]}`
+      const consentPage = await fetch(`${base}${loginRes.headers.get('location') ?? ''}`, { headers: { Cookie: cookie } })
+      assert.equal(consentPage.status, 200)
+      const consentHtml = await consentPage.text()
+      const consentRequestId = /name="request_id" value="([^"]+)"/.exec(consentHtml)?.[1]
+      assert.ok(consentRequestId, 'consent page carries request_id')
+      const approveRes = await fetch(`${base}/oauth/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
+        body: new URLSearchParams({ request_id: consentRequestId!, decision: 'approve' }).toString(),
+        redirect: 'manual',
+      })
+      assert.ok(approveRes.status === 302 || approveRes.status === 303, `consent approval must redirect, got ${approveRes.status}`)
+      const approvalCode = new URL(approveRes.headers.get('location') ?? '', redirectUri).searchParams.get('code')
+      assert.ok(approvalCode, 'consent approval returns an authorization code')
+      const tokenRes = await fetch(`${base}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: approvalCode!,
+          redirect_uri: redirectUri,
+          client_id: oauthClientId,
+          code_verifier: flowPkce.verifier,
+          resource: `${base}/mcp`,
+        }).toString(),
+        redirect: 'manual',
+      })
+      assert.equal(tokenRes.status, 200, `valid OAuth code exchange must return a token: ${await tokenRes.clone().text()}`)
+      const tokenJson = (await tokenRes.json()) as Json
+      assert.match(String(tokenJson.access_token ?? ''), /^aenv_/)
+      assert.equal(tokenJson.scope, 'mcp:call')
+      passed += 1
+
+      assert.equal(passed, rows.length + 3, `matrix row count mismatch: passed ${passed}, expected ${rows.length + 3}`)
+      console.log(`R251 auth parity matrix: ${passed} rows passed (${rows.length} matrix rows + 3 positive protocol rows)`)
     })
 
     console.log('TRANSPORT CONFORMANCE SUITE PASSED')

@@ -64,6 +64,91 @@ suite against a locally started `/mcp` is recorded in
 `2026-07-28` and `2025-11-25` requirement sets, every skip reason and the
 follow-up work for missing official fixtures. No blocking CI gate was added;
 D15 is still pending.
+## Auth parity matrix on every HTTP path (R251 / T50)
+
+The executable matrix is test section 11 in
+`console/tests/transport-conformance.test.ts`. It runs every HTTP path with
+four credential rows where they make sense: no credentials, a wrong scope
+(a valid token without the required scope), an invalid token (`aenv_` with
+an unknown value) and a valid token. The valid token is either a narrow
+`mcp:call` token, a `traces:read` token with role `agent`, a `traces:read`
+token with role `admin` but no `admin` scope, or the full admin token. There
+are **119 passing rows**: 116 matrix rows plus 3 positive protocol rows
+(valid OAuth client registration, one-time SSE ticket stream, full OAuth
+authorization code flow with PKCE, operator login and consent). The run prints
+`R251 auth parity matrix: 119 rows passed (116 matrix rows + 3 positive
+protocol rows)`. No production bug was found and no default auth behaviour or
+route changed in R251.
+
+| Path (method) | No credentials | Wrong scope | Invalid token | Valid token | Positive / negative evidence |
+| --- | --- | --- | --- | --- | --- |
+| `/mcp` modern 2026-07-28 (POST) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`mcp:call` needed) | `401 AUTH_TOKEN_INVALID` | `200` with `tools` list | positive: valid `mcp:call` and admin tokens list tools; negative: unauthenticated body has no `tools` |
+| `/mcp` legacy (POST) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` | `401 AUTH_TOKEN_INVALID` | `200` SSE with `tools` list | positive: valid `mcp:call` and admin tokens list tools; negative: unauthenticated body has no `tools` |
+| `/sse` (GET) | `404` | `404` | `404` | `404` | not a console route (legacy clients use `/mcp` with the 2025-era handshake); no handler and no JSON-RPC answer with any credential |
+| `/messages` (POST) | `404` | `404` | `404` | `404` | not a console route; no handler and no JSON-RPC answer with any credential |
+| `/api/overview` (GET) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`traces:read`) | `401 AUTH_TOKEN_INVALID` | `200` | positive: `traces:read` and admin tokens answer; negative: each smaller credential stops at middleware |
+| `/api/health` (GET, public) | `200` | `200` | `200` | `200` | public by design; returns `ok: true` and no user data |
+| `/api/mcp/sessions` (GET, admin) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`traces:read`; `traces:read` without the `admin` scope is also `403`) | `401 AUTH_TOKEN_INVALID` | `200` | positive: admin token reaches the summary; negative: operator role without the `admin` scope is refused |
+| `/api/mcp/elevate` (POST) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`mcp:call`) | `401 AUTH_TOKEN_INVALID` | `200` | positive: `mcp:call` and admin tokens answer; negative: a `traces:read` token is refused |
+| `/api/artifacts` (GET) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`traces:read`) | `401 AUTH_TOKEN_INVALID` | `200` | positive: `traces:read` and admin tokens return the list; negative: wrong scope gets `403`, not data |
+| `/api/artifacts/:id` (GET) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` | `401 AUTH_TOKEN_INVALID` | `404` for an unknown valid id | negative: no credential reaches the handler; positive: admin reaches it and gets the missing-id `404` |
+| `/api/artifacts/:id` (DELETE) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`admin`; `traces:read` without `admin` is also `403`) | `401 AUTH_TOKEN_INVALID` | `404` for an unknown valid id | negative: wrong scope returns `403` before the route, not `404`; positive: admin reaches the handler |
+| `/api/events/ticket` (POST) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`traces:read`) | `401 AUTH_TOKEN_INVALID` | `200` `tkt_...` | positive: `traces:read` and admin tokens get a one-time ticket; negative: no ticket without auth or scope |
+| `/api/events` (GET) | `401 SSE_TICKET_EXPIRED` | `401 SSE_TICKET_EXPIRED` (no ticket is issued to that scope) | `401 SSE_TICKET_EXPIRED` | `200` SSE with a fresh one-time ticket | negative: no ticket, bad ticket and admin bearer without a ticket are all `401`; positive: the ticket opens `text/event-stream` with a `connected` event |
+| `/api/events/subscriptions` (GET) | `401 AUTH_TOKEN_MISSING` | `403 AUTH_SCOPE_REQUIRED` (`traces:read`) | `401 AUTH_TOKEN_INVALID` | `200` | positive: `traces:read` and admin tokens answer `ok: true`; negative: wrong scope is refused |
+| `/.well-known/oauth-protected-resource` (GET, public) | `200` | `200` | `200` | `200` | public OAuth metadata by spec; unknown `/.well-known/*` path is `404 not_found` |
+| `/oauth/register` (POST, public DCR) | invalid body: `400 invalid_redirect_uri`; valid body: `201` | invalid body: `400` | invalid body: `400` | invalid body: `400` | public by RFC 7591; positive: a valid registration returns a client id; negative: an insecure redirect is rejected with or without a bearer token |
+| `/authorize` (GET, public) | no params: `400`; valid query: `200` sign-in page | no params: `400` | no params: `400` | no params: `400` | public by design; positive: a valid PKCE query renders the operator sign-in; negative: missing or bad parameters are `400` and a bearer token never replaces the consent cookie |
+| `/token` (POST) | bogus code: `400 invalid_grant` | bogus code: `400 invalid_grant` | bogus code: `400 invalid_grant` | bogus code: `400 invalid_grant` | positive: the full authorization code flow returns `200` with an `aenv_` token of scope `mcp:call`; negative: bogus code, unknown client (also `400 invalid_grant`, no client enumeration) and a bearer token alone never mint a token |
+
+### Credential rows and status codes
+
+- No credentials means no `Authorization` header. Protected routes answer `401`
+  with `denial.code = AUTH_TOKEN_MISSING`; `/mcp` answers a JSON-RPC error
+  with `error.data.authorizationDenial.code = AUTH_TOKEN_MISSING`.
+- Invalid token is a well-formed `aenv_` value that matches no record; the code
+  is `AUTH_TOKEN_INVALID`.
+- Wrong scope is a valid token without the scope the route requires (`mcp:call`,
+  `traces:read` or `admin`); the code is `AUTH_SCOPE_REQUIRED` and the route
+  handler is never reached (the nested artifact `DELETE` returns `403`, not the
+  `404` an authenticated handler would return).
+- Valid token rows prove the positive path reaches the handler with the right
+  scope, and unauthenticated bodies never contain tool lists, artifacts, ticket
+  values or token values.
+- Public routes (health, OAuth metadata, registration and the authorize page)
+  ignore a bearer token by design and never issue a token without a valid
+  request. They are listed in the table with the reason.
+
+### `Host` header cases
+
+- `/mcp` checks `Host` before `Origin` and before auth: a foreign `Host` gets
+  `421 HOST_NOT_ALLOWED`, a missing or duplicated `Host` gets `421
+  HOST_REQUIRED`, both with no tool list in the body (also covered in section
+  1b). The same refusal applies with or without a token.
+- API routes (`/api/artifacts`, `/api/overview`, `/api/mcp/sessions`,
+  `/api/events/ticket`) do not validate `Host`; they rely on bearer auth and
+  still refuse a foreign or missing `Host` when credentials are absent or lack
+  the scope (`401`/`403`). With a valid admin token the request answers `200`
+  with any `Host`; this is recorded as an open limit below, not an auth bypass,
+  and the `Host` guard scope was not changed in R251.
+
+### Path normalisation cases
+
+All normalisation rows use the raw HTTP client so the literal path reaches the
+server without client-side URL normalisation.
+
+- `/mcp/` (trailing slash) matches the `/mcp` handler and keeps the same auth:
+  no credentials `401`, invalid token `401`, `mcp:call` and admin tokens `200`.
+- `/api/artifacts/` (trailing slash) and `/API/artifacts` (case-insensitive
+  Express route) match the artifacts handler with the same auth: `401` without
+  credentials, `403` for a wrong scope, `200` for `traces:read` or admin.
+- `//mcp`, `//api/artifacts`, `/%6dcp`, `/mcp%2f`, `/api/%61rtifacts` and the
+  literal `/api/events/../artifacts` do not match a route: they answer `404`
+  with or without a valid token, and no protected handler runs. Standard HTTP
+  clients also collapse `..` before sending, so the server only sees the
+  normalised path in that case.
+- No tested variant reached a protected handler without credentials or with a
+  wrong scope, so no route or auth default was changed.
 
 ## Limits that remain open
 
@@ -97,3 +182,9 @@ D15 is still pending.
   origins). The allowlist is not built from the request `Host` or
   `X-Forwarded-Host`, so a DNS-rebinding request with a matching attacker Host
   and Origin is still rejected.
+- **`Host` validation applies to `/mcp` only (R251 observation).** API routes
+  on the console (`/api/*`, OAuth routes) do not check `Host`; they require
+  bearer credentials or a one-time ticket, and every unauthenticated or
+  wrong-scope request is refused with `401`/`403` (test section 11). An
+  authenticated admin request reaches the API with any `Host`. Extending the
+  `Host` guard to the API is not an auth fix and was left unchanged in R251.
