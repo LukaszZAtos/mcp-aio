@@ -20,8 +20,8 @@ workflow or site source change, and no version bump.
 - Files: `r327-shots/before/<view>-<width>.png` and
   `r327-shots/after/<view>-<width>.png` (40 pairs), plus measured
   `r327-shots/{before,after}/audit.json` (`pageScrollWidth`, clipped elements,
-  overflow, tiny controls, `break-all`/`anywhere` usage). Before pages were
-  newline-normalized and a stray `before/debug.png` was deleted.
+  overflow, tiny controls, `break-all`/`anywhere` usage). A stray debug
+  capture in the before folder was deleted.
 - Automated checks against the final build:
   - `OVERFLOW_ROUTES_375 ok`: 49 routes at 375 px, no horizontal page scroll
     (`scrollWidth == 375`).
