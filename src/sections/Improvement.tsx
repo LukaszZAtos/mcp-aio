@@ -1,4 +1,5 @@
 import { AlertForecastChart } from '../components/charts/AlertForecastChart'
+import { ContextPackChart } from '../components/charts/ContextPackChart'
 import { ImprovementDeltaChart } from '../components/charts/ImprovementDeltaChart'
 import { MetricFamiliesChart } from '../components/charts/MetricFamiliesChart'
 import { Container } from '../components/Container'
@@ -14,6 +15,7 @@ import {
   type ImprovementKpi,
   type ImprovementKpiId,
 } from '../improvement-data'
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../context-optimizer-data'
 import { PROMETHEUS_FACTS } from '../observability-data'
 
 const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
@@ -24,16 +26,21 @@ function blob(path: string) {
 }
 
 /*
-  R238/R241: Continuous Improvement (R226), operator cost alerts with forecast
-  (R223) and Prometheus /metrics with OpenTelemetry (R230/R223). Every fact
-  comes from src/improvement-data.ts and src/observability-data.ts, checked
+  R238/R241/R244: Continuous Improvement (R226), operator cost alerts with
+  forecast (R223), Prometheus /metrics with OpenTelemetry (R230/R223) and the
+  R225 context optimizer. Every fact comes from src/improvement-data.ts,
+  src/observability-data.ts and src/context-optimizer-data.ts, checked
   against the repository docs, source and sample payloads by
-  console/tests/site-improvement-data.test.ts and
-  console/tests/site-observability-data.test.ts. The R226 chart is explicitly
-  labelled as demo output from example inputs, not a live measurement; the
-  R223 chart uses the sample token budgets from src/mcp-apps-data.ts and says
-  that no live production alert telemetry is committed; the R241 chart shows
-  metric-family counts derived from the R230 source, not live scrape values.
+  console/tests/site-improvement-data.test.ts,
+  console/tests/site-observability-data.test.ts and
+  console/tests/site-context-optimizer-data.test.ts. The R226 chart is
+  explicitly labelled as demo output from example inputs, not a live
+  measurement; the R223 chart uses the sample token budgets from
+  src/mcp-apps-data.ts and says that no live production alert telemetry is
+  committed; the R241 chart shows metric-family counts derived from the R230
+  source, not live scrape values; the R244 chart shows the frozen R225
+  context-pack measurement (local ceil(chars/4) estimates for context
+  selection only, not model answer quality or host token billing).
 */
 export function Improvement() {
   const { lang, t } = useI18n()
@@ -88,6 +95,29 @@ export function Improvement() {
     count: PROMETHEUS_FACTS.metrics.filter((metric) => metric.type === type).length,
   }))
   const metricDesc = metricTypeRows.map((row) => `${row.label}: ${num(row.count)}`).join('; ')
+
+  const packRows = [
+    {
+      id: 'before' as const,
+      label: a.contextOptimizer.beforeLabel,
+      tokens: CONTEXT_PACK_MEASUREMENT.beforeTokens,
+      hits: CONTEXT_PACK_MEASUREMENT.hitsBefore,
+    },
+    {
+      id: 'after' as const,
+      label: a.contextOptimizer.afterLabel,
+      tokens: CONTEXT_PACK_MEASUREMENT.afterTokens,
+      hits: CONTEXT_PACK_MEASUREMENT.hitsAfter,
+    },
+  ]
+  const packDesc = packRows
+    .map(
+      (row) =>
+        `${row.label}: ${num(row.tokens)} ${a.contextOptimizer.unit}, ${a.contextOptimizer.hitsLabel} ${row.hits}/${CONTEXT_PACK_MEASUREMENT.totalTasks}`,
+    )
+    .join('; ')
+  const packReductionPct =
+    Math.round((1 - CONTEXT_PACK_MEASUREMENT.afterTokens / CONTEXT_PACK_MEASUREMENT.beforeTokens) * 1000) / 10
 
   return (
     <section id="improvement" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="improvement-title">
@@ -431,6 +461,165 @@ export function Improvement() {
               <span aria-hidden>·</span>
               <a href={blob(PROMETHEUS_FACTS.docs.source)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
                 {PROMETHEUS_FACTS.docs.source}
+              </a>
+            </p>
+          </article>
+
+          <article
+            id="context-optimizer"
+            data-context-optimizer
+            className="min-w-0 scroll-mt-24 rounded-card border border-line-strong bg-panel p-5 sm:p-6 lg:col-span-12"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{a.contextOptimizer.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{a.contextOptimizer.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[96ch] break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.body}</p>
+
+            <div className="mt-6 grid gap-x-8 gap-y-7 border-t border-line pt-5 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-5">
+                <div className="min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.chartTitle}</h4>
+                  <ContextPackChart
+                    className="mt-4"
+                    data={packRows}
+                    title={a.contextOptimizer.chartTitle}
+                    desc={packDesc}
+                    hitsLabel={a.contextOptimizer.hitsLabel}
+                    unitLabel={a.contextOptimizer.unit}
+                    totalTasks={CONTEXT_PACK_MEASUREMENT.totalTasks}
+                  />
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3">
+                    <div className="min-w-0">
+                      <p className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.reductionLabel}</p>
+                      <p className="mt-0.5 t-mono text-[15px] font-semibold tabular-nums text-brand-text">
+                        -{formatNumber(packReductionPct, lang, 1)}%
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.tasksLabel}</p>
+                      <p className="mt-0.5 t-mono text-[15px] font-semibold tabular-nums text-soft">
+                        {CONTEXT_PACK_MEASUREMENT.hitsAfter}/{CONTEXT_PACK_MEASUREMENT.totalTasks}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-4 t-mono text-[11px] uppercase tracking-[0.08em] text-warn">{a.contextOptimizer.chartBadge}</p>
+                  <p className="mt-1 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.chartNote}</p>
+                </div>
+              </div>
+
+              <div className="min-w-0 lg:col-span-7">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.budgetTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.budgetNote}</p>
+                <dl className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-3">
+                  <div className="min-w-0">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.defaultLabel}</dt>
+                    <dd className="mt-0.5 t-mono text-[12px] text-soft">{CONTEXT_OPTIMIZER_FACTS.budget.defaultTokens}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.rangeLabel}</dt>
+                    <dd className="mt-0.5 t-mono text-[12px] text-soft">
+                      {CONTEXT_OPTIMIZER_FACTS.budget.minTokens}–{CONTEXT_OPTIMIZER_FACTS.budget.maxTokens}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.perCallLabel}</dt>
+                    <dd className="mt-0.5 min-w-0 break-words t-mono text-[12px] text-soft">
+                      <code className="break-all">{CONTEXT_OPTIMIZER_FACTS.budget.env}</code>
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="mt-5 border-t border-line pt-4">
+                  <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.sourcesTitle}</h4>
+                  <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.sourcesNote}</p>
+                  <ul className="mt-3 grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
+                    {CONTEXT_OPTIMIZER_FACTS.sources.map((source) => (
+                      <li key={source.id} className="min-w-0">
+                        <p className="break-words t-body-sm leading-[1.35] text-soft">{a.contextOptimizer.sourceNames[source.id]}</p>
+                        <code className={`${CODE} mt-1 text-[10px]`}>{source.citation}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-x-8 gap-y-7 border-t border-line pt-5 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.historyTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.historyNote}</p>
+                <dl className="mt-3 grid gap-2 border-t border-line pt-3">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.historyFileLabel}</dt>
+                    <dd className="min-w-0 max-w-full"><code className={`${CODE} break-all`}>{CONTEXT_OPTIMIZER_FACTS.promptHistory.file}</code></dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.historyFieldsLabel}</dt>
+                    <dd className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+                      {[...CONTEXT_OPTIMIZER_FACTS.promptHistory.fields, ...CONTEXT_OPTIMIZER_FACTS.promptHistory.optionalFields].map((field) => (
+                        <code key={field} className={CODE}>{field}</code>
+                      ))}
+                    </dd>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <dt className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.historyFullLabel}</dt>
+                    <dd className="break-words t-body-sm text-soft">{a.contextOptimizer.historyFullValue}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="min-w-0">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.feedbackTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.feedbackNote}</p>
+                <div className="mt-3 border-t border-line pt-3">
+                  <p className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.feedbackOutcomesLabel}</p>
+                  <ul className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+                    {CONTEXT_OPTIMIZER_FACTS.feedback.outcomes.map((outcome) => (
+                      <li key={outcome} className="min-w-0 max-w-full"><code className={CODE}>{outcome}</code></li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="mt-3 min-w-0">
+                  <p className="t-mono text-[10px] uppercase tracking-[0.08em] text-faint">{a.contextOptimizer.feedbackWeightsLabel}</p>
+                  <p className="mt-1 break-words t-mono text-[11px] leading-[1.5] text-soft">
+                    {`source ±${CONTEXT_OPTIMIZER_FACTS.feedback.sourceStep} (${CONTEXT_OPTIMIZER_FACTS.feedback.sourceMin}-${CONTEXT_OPTIMIZER_FACTS.feedback.sourceMax}) · term ±${CONTEXT_OPTIMIZER_FACTS.feedback.termStep} (${CONTEXT_OPTIMIZER_FACTS.feedback.termMin}-${CONTEXT_OPTIMIZER_FACTS.feedback.termMax})`}
+                  </p>
+                </div>
+                <p className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
+                  <span className="uppercase tracking-[0.08em]">{a.contextOptimizer.feedbackLedgerLabel}</span>
+                  <code className={`${CODE} break-all`}>{CONTEXT_OPTIMIZER_FACTS.feedback.ledgerSource}</code>
+                  <code className={`${CODE} break-all`}>{CONTEXT_OPTIMIZER_FACTS.feedback.ledgerKind}</code>
+                  <span>workPerformed: false</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-5 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.citationsTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.citationsNote}</p>
+                <p className="mt-2 min-w-0"><code className={`${CODE} break-all`}>{CONTEXT_OPTIMIZER_FACTS.citations.format}</code></p>
+              </div>
+              <div className="min-w-0">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.contextOptimizer.ciTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.contextOptimizer.ciNote}</p>
+              </div>
+            </div>
+
+            <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-line pt-4 t-mono text-[11px] leading-[1.5] text-faint">
+              <span>{t.ui.source}</span>
+              <span aria-hidden>·</span>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {CONTEXT_OPTIMIZER_FACTS.docs.guide}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {CONTEXT_OPTIMIZER_FACTS.docs.proof}
+              </a>
+              <span aria-hidden>·</span>
+              <a href={blob(CONTEXT_OPTIMIZER_FACTS.docs.tool)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                {CONTEXT_OPTIMIZER_FACTS.docs.tool}
               </a>
             </p>
           </article>

@@ -176,6 +176,8 @@ async function main(): Promise<void> {
     'ALERT_FACTS.endpoint',
     'data-observability',
     'PROMETHEUS_FACTS.metrics',
+    'data-context-optimizer',
+    'CONTEXT_OPTIMIZER_FACTS.sources',
     't.ui.source',
   ]) {
     assert.ok(section.includes(marker), `section includes ${marker}`)

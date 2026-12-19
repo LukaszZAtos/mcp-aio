@@ -1,0 +1,306 @@
+/**
+ * Root site R244 context optimizer data suite: the R225 card must show only
+ * facts from the repository, with the frozen measurement honestly labelled and
+ * full six-language copy. Run from console/:
+ *   npx tsx tests/site-context-optimizer-data.test.ts
+ */
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const read = (path: string) => readFile(join(root, path), 'utf8')
+
+const POLISH_ONLY = /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/
+const POLISH_GUARDS = [
+  'Optymalizator kontekstu',
+  'Jeden pakiet kontekstu',
+  'Pomiar na zamrożonym',
+  'Mniej tokenów',
+  'Wymagane fakty',
+  'Historia promptów bez',
+]
+
+function shape(value: unknown): unknown {
+  if (Array.isArray(value)) return ['array', value.length, value.length ? shape(value[0]) : null]
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [key, shape(item)]),
+    )
+  }
+  return typeof value
+}
+
+async function main(): Promise<void> {
+  const [guide, proof, runbook, testSource, toolSource, libSource, storeSource, historySource, configSource, envSource, ciDoc, section, chart] =
+    await Promise.all([
+      read('console/docs/context-optimizer.md'),
+      read('console/docs/proof/r225-context-optimizer.md'),
+      read('console/docs/operator-runbook.md'),
+      read('console/tests/context-optimizer.test.ts'),
+      read('console/agent-env-mcp-server/src/tools/context-optimizer.ts'),
+      read('console/agent-env-mcp-server/src/lib/context-optimizer.ts'),
+      read('console/agent-env-mcp-server/src/store/context-optimizer.ts'),
+      read('console/agent-env-mcp-server/src/store/prompt-history.ts'),
+      read('console/agent-env-mcp-server/src/config.ts'),
+      read('console/agent-env-mcp-server/src/tools/env.ts'),
+      read('console/docs/continuous-improvement.md'),
+      read('src/sections/Improvement.tsx'),
+      read('src/components/charts/ContextPackChart.tsx'),
+    ])
+
+  // Every documented path exists and has readable content.
+  for (const [name, path] of Object.entries(CONTEXT_OPTIMIZER_FACTS.docs)) {
+    assert.ok((await read(path)).length > 0, `docs.${name} exists: ${path}`)
+  }
+
+  // Tool, group and actions.
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.tool, 'context_optimizer')
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.group, 'optimization_advice')
+  assert.deepEqual([...CONTEXT_OPTIMIZER_FACTS.actions], ['pack', 'feedback', 'history'])
+  assert.ok(toolSource.includes("z.enum(['pack', 'feedback', 'history'])"), 'tool declares pack, feedback and history')
+  assert.ok(envSource.includes("group: 'optimization_advice'") && /optimization_advice[\s\S]{0,300}context_optimizer/.test(envSource), 'context_optimizer sits in optimization_advice')
+  assert.ok(guide.includes('`context_optimizer`') && guide.includes('`optimization_advice`'), 'guide names tool and group')
+  assert.ok(runbook.includes('### Context optimizer (R225)') && runbook.includes('context_optimizer'), 'runbook documents R225')
+
+  // Hard budget: default 900, env clamp 200-4000, per-call 200-4000.
+  assert.deepEqual(CONTEXT_OPTIMIZER_FACTS.budget, {
+    defaultTokens: 900,
+    minTokens: 200,
+    maxTokens: 4000,
+    env: 'AGENT_ENV_CONTEXT_PACK_BUDGET',
+  })
+  const budgetMatch = configSource.match(
+    /contextOptimizerBudget:\s*Math\.min\((\d+),\s*Math\.max\((\d+),\s*intEnv\('AGENT_ENV_CONTEXT_PACK_BUDGET',\s*(\d+)\)\)\)/,
+  )
+  assert.ok(budgetMatch, 'config clamps AGENT_ENV_CONTEXT_PACK_BUDGET')
+  assert.equal(Number(budgetMatch![1]), CONTEXT_OPTIMIZER_FACTS.budget.maxTokens)
+  assert.equal(Number(budgetMatch![2]), CONTEXT_OPTIMIZER_FACTS.budget.minTokens)
+  assert.equal(Number(budgetMatch![3]), CONTEXT_OPTIMIZER_FACTS.budget.defaultTokens)
+  assert.ok(toolSource.includes('.min(200)') && toolSource.includes('.max(4000)'), 'tool schema accepts 200-4000')
+  assert.ok(toolSource.includes('deps.config.contextOptimizerBudget ?? 900'), 'tool fallback is 900')
+  assert.ok(guide.includes('Default: 900 tokens') && guide.includes('200-4000') && guide.includes('AGENT_ENV_CONTEXT_PACK_BUDGET'), 'guide documents budget')
+  assert.ok(proof.includes('`AGENT_ENV_CONTEXT_PACK_BUDGET` default 900, clamped 200-4000'), 'proof documents budget')
+  assert.ok(guide.includes('hard token budget') && proof.includes('hard token budget'), 'docs call the budget hard')
+
+  // Ten sources and their citation shapes match the source union and guide table.
+  const unionMatch = libSource.match(/export type ContextSourceType =\n([\s\S]*?)\n\n/)
+  assert.ok(unionMatch, 'ContextSourceType union exists')
+  const unionIds = [...unionMatch![1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1])
+  assert.deepEqual([...unionIds].sort(), CONTEXT_OPTIMIZER_FACTS.sources.map((source) => source.id).sort())
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.sources.length, 10)
+  for (const source of CONTEXT_OPTIMIZER_FACTS.sources) {
+    assert.ok(guide.includes(`\`${source.citation}\``), `guide lists citation ${source.citation}`)
+    assert.ok(guide.includes(source.id.replace(/_/g, ' ')) || guide.includes(source.id), `guide names source ${source.id}`)
+    assert.ok(libSource.includes(`'${source.id}'`), `source union/lib references ${source.id}`)
+  }
+  assert.ok(toolSource.includes("sourceType: 'prompt_history'") && toolSource.includes("sourceType: 'handoff_capsule'") && toolSource.includes("sourceType: 'rag'"), 'tool collects prompt history, capsules and RAG')
+  assert.ok(guide.includes('All input is local workspace data under `AGENT_ENV_HOME`') && guide.includes('no\nnetwork calls'), 'guide says input is local and offline')
+  assert.ok(proof.includes('only local workspace stores are read; no network call'), 'proof says local only')
+
+  // Prompt history: whitelist, 200-char snippet, hash, 4 MiB cap, disable switch, no full text.
+  const history = CONTEXT_OPTIMIZER_FACTS.promptHistory
+  assert.equal(history.file, '$AGENT_ENV_HOME/prompt-history.jsonl')
+  assert.equal(history.fileEnv, 'AGENT_ENV_PROMPT_HISTORY_FILE')
+  assert.equal(history.enabledEnv, 'AGENT_ENV_PROMPT_HISTORY')
+  assert.equal(history.disableValue, '0')
+  assert.equal(history.maxBytesEnv, 'AGENT_ENV_PROMPT_HISTORY_MAX_BYTES')
+  assert.equal(history.defaultMaxBytes, 4 * 1024 * 1024)
+  assert.equal(history.maxSnippetChars, 200)
+  assert.equal(history.maxToolsUsed, 8)
+  assert.equal(history.fullContentStored, false)
+  assert.equal(Number(historySource.match(/PROMPT_SNIPPET_CHARS = (\d+)/)?.[1]), history.maxSnippetChars)
+  assert.equal(historySource.match(/defaultBytes:\s*4 \* 1024 \* 1024/) !== null, true)
+  assert.ok(historySource.includes(', 8)'), 'source caps toolsUsed at 8')
+  assert.ok(historySource.includes("envName: 'AGENT_ENV_PROMPT_HISTORY_MAX_BYTES'"), 'source names byte-limit env')
+  assert.ok(historySource.includes('AGENT_ENV_PROMPT_HISTORY=0'), 'store documents the disable env')
+  assert.ok(configSource.includes('AGENT_ENV_PROMPT_HISTORY_FILE?.trim()'), 'config reads the prompt history file env')
+  assert.ok(configSource.includes("AGENT_ENV_PROMPT_HISTORY_FILE?.trim() || join(home, 'prompt-history.jsonl')"), 'config wires prompt-history.jsonl')
+  assert.ok(configSource.includes("boolEnv('AGENT_ENV_PROMPT_HISTORY', true)"), 'prompt history is on by default')
+  assert.ok(configSource.includes("intEnv('AGENT_ENV_PROMPT_HISTORY_MAX_BYTES', 4 * 1024 * 1024)"), 'config defaults to 4 MiB')
+  assert.ok(toolSource.includes(`${history.historyResponseFlag}: false`), 'history response reports fullContentStored false')
+  const historySection = guide.slice(guide.indexOf('## Prompt history'), guide.indexOf('## Feedback'))
+  for (const key of history.promptKeys) assert.ok(historySection.includes(`\`${key}\``), `guide lists prompt key ${key}`)
+  for (const key of history.promptKeys) assert.ok(historySource.includes(`'${key}'`), `source whitelists prompt key ${key}`)
+  for (const field of [...history.fields, ...history.optionalFields]) {
+    assert.ok(historySection.includes(`\`${field}\``), `guide lists history field ${field}`)
+    assert.ok(historySource.includes(field), `source stores history field ${field}`)
+  }
+  assert.ok(guide.includes('Full prompt text is never stored'), 'guide says full prompt text is never stored')
+  assert.ok(guide.includes('`AGENT_ENV_PROMPT_HISTORY=0`') && guide.includes('`AGENT_ENV_PROMPT_HISTORY_MAX_BYTES`') && guide.includes('4 MiB'), 'guide documents prompt history switch and cap')
+  assert.ok(testSource.includes('UNIQUE_TAIL_SHOULD_NOT_BE_STORED') && testSource.includes('full prompt text is not stored'), 'R225 test proves tail is not stored')
+  assert.ok(testSource.includes('snippet is capped at 200 characters'), 'R225 test proves the 200-char cap')
+
+  // Feedback, learned weights, outcome ledger and state file.
+  const fb = CONTEXT_OPTIMIZER_FACTS.feedback
+  assert.deepEqual([...fb.outcomes], ['success', 'partial', 'failed', 'unknown'])
+  assert.ok(toolSource.includes("z.enum(['success', 'partial', 'failed', 'unknown'])"), 'tool accepts the four feedback outcomes')
+  assert.equal(Number(storeSource.match(/const SOURCE_STEP = ([\d.]+)/)?.[1]), fb.sourceStep)
+  assert.equal(Number(storeSource.match(/const TERM_STEP = ([\d.]+)/)?.[1]), fb.termStep)
+  assert.equal(Number(storeSource.match(/const MAX_PACKS = (\d+)/)?.[1]), fb.maxPacks)
+  assert.equal(Number(storeSource.match(/const MAX_FEEDBACK = (\d+)/)?.[1]), fb.maxFeedback)
+  assert.equal(Number(libSource.match(/sourceMin: ([\d.]+)/)?.[1]), fb.sourceMin)
+  assert.equal(Number(libSource.match(/sourceMax: ([\d.]+)/)?.[1]), fb.sourceMax)
+  assert.equal(Number(libSource.match(/termMin: ([\d.]+)/)?.[1]), fb.termMin)
+  assert.equal(Number(libSource.match(/termMax: ([\d.]+)/)?.[1]), fb.termMax)
+  assert.equal(fb.ledgerSource, 'context_optimizer')
+  assert.equal(fb.ledgerKind, 'context_pack_feedback')
+  assert.equal(fb.workPerformed, false)
+  assert.equal(fb.stateFile, '$AGENT_ENV_HOME/context-optimizer.json')
+  assert.equal(fb.stateEnv, 'AGENT_ENV_CONTEXT_OPTIMIZER_FILE')
+  assert.ok(toolSource.includes("source: 'context_optimizer'") && toolSource.includes("kind: 'context_pack_feedback'"), 'tool appends the context_pack_feedback ledger line')
+  assert.ok(toolSource.includes('workPerformed: false'), 'feedback ledger line keeps workPerformed false')
+  assert.ok(configSource.includes("process.env.AGENT_ENV_CONTEXT_OPTIMIZER_FILE?.trim() || join(home, 'context-optimizer.json')"), 'config wires context-optimizer.json')
+  for (const text of ['0.06', '0.03', '0.5-1.8', '0.75-1.3', 'source: "context_optimizer"', 'context_pack_feedback', 'workPerformed: false', '$AGENT_ENV_HOME/context-optimizer.json', 'AGENT_ENV_CONTEXT_OPTIMIZER_FILE']) {
+    assert.ok(guide.includes(text), `guide documents feedback fact ${text}`)
+  }
+  assert.ok(guide.includes('Packs are capped at 50 and feedback records at 200'), 'guide documents pack and feedback caps')
+  assert.ok(proof.includes('0.06') && proof.includes('0.03') && proof.includes('0.5-1.8') && proof.includes('0.75-1.3'), 'proof records weight steps and bounds')
+  assert.ok(guide.includes('There are no rules by\n  tool id or tool name.') && proof.includes('never keys rules\n  on a tool id or name.'), 'docs say rules never key on tool id or name')
+  assert.ok(testSource.includes('used handover source weight rises on success') && testSource.includes('used source weight falls on failure'), 'R225 test checks weight direction')
+
+  // Citations, dedupe and redaction.
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.citations.format, '[source: <type>:<ref>; relevance <score>]')
+  assert.ok(guide.includes(CONTEXT_OPTIMIZER_FACTS.citations.format), 'guide uses the citation format')
+  assert.ok(libSource.includes('[source: ${item.citation}; relevance ${item.relevance}]'), 'lib emits the citation format')
+  assert.ok(libSource.includes('seenFingerprints') && libSource.includes('seenSources'), 'lib dedupes by content fingerprint and citation')
+  assert.ok(guide.includes('Duplicates are removed by content fingerprint and by citation'), 'guide explains dedupe')
+  assert.ok(proof.includes('Duplicates are removed by content fingerprint and citation'), 'proof explains dedupe')
+  assert.ok(CONTEXT_OPTIMIZER_FACTS.citations.redaction === 'redactText' && libSource.includes('redactText') && toolSource.includes('redacts secrets'), 'lib redacts text and tool declares secret redaction')
+  assert.ok(guide.includes('redactText') && guide.includes('never includes a raw secret'), 'guide documents redaction')
+  assert.ok(testSource.includes('api key not in package') && testSource.includes('bearer token not in package'), 'R225 test checks secret redaction')
+  assert.ok(libSource.includes('Math.ceil(text.length / 4)'), 'estimateTokens is ceil(chars / 4)')
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.tokenEstimator, 'ceil(chars / 4)')
+  assert.ok(guide.includes('ceil(chars / 4)') && proof.includes('ceil(chars / 4)'), 'docs state the token estimator')
+
+  // Frozen measurement: 4 tasks, 10 archive notes, 400 budget, 2084 -> 415, 4/4 hits.
+  const m = CONTEXT_PACK_MEASUREMENT
+  assert.deepEqual([...m.frozenTasks], ['release', 'billing', 'incident', 'onboarding'])
+  assert.equal(m.totalTasks, 4)
+  assert.equal(m.matchingExcerpts, 4)
+  assert.equal(m.archivedNotes, 10)
+  assert.equal(m.budgetTokens, 400)
+  assert.equal(m.beforeTokens, 2084)
+  assert.equal(m.afterTokens, 415)
+  assert.equal(m.hitsBefore, 4)
+  assert.equal(m.hitsAfter, 4)
+  assert.equal(m.tunedAfterFirstRun, false)
+  assert.equal(m.tokenEstimator, 'ceil(chars / 4)')
+  const frozenMatch = testSource.match(/const frozenTasks = \[([\s\S]*?)\n    \]/)
+  assert.ok(frozenMatch, 'test defines frozenTasks')
+  assert.deepEqual([...frozenMatch![1].matchAll(/id: '([^']+)'/g)].map((match) => match[1]), [...m.frozenTasks])
+  assert.ok(testSource.includes('Array.from({ length: 10 }'), 'test adds 10 unrelated archive notes')
+  assert.ok(testSource.includes('maxTokenBudget: 400'), 'frozen pack uses a 400-token budget')
+  assert.ok(testSource.includes('not tuned after the first run'), 'test says the set was not tuned after the first run')
+  assert.ok(testSource.includes('assert.equal(hitsAfter, hitsBefore'), 'test checks hits are preserved')
+  assert.ok(proof.includes('4 tasks (`release`, `billing`, `incident`, `onboarding`)'), 'proof names the frozen tasks')
+  assert.ok(proof.includes('4 matching source excerpts plus 10 unrelated archive notes'), 'proof records 4 matching excerpts plus 10 archive notes')
+  assert.ok(proof.includes('400-token budget'), 'proof records the 400-token budget')
+  assert.ok(proof.includes('| Total tokens (4 tasks) | 2,084 | 415 |'), 'proof table has 2,084 -> 415')
+  assert.ok(proof.includes('| Required fact hits | 4 / 4 | 4 / 4 |'), 'proof table has 4/4 hits')
+  assert.ok(proof.includes('beforeTokens=2084 afterTokens=415 hitsBefore=4 hitsAfter=4'), 'proof PASS output matches measurement')
+  assert.ok(proof.includes('does not measure end-to-end model answer\nquality or live token billing in a host'), 'proof states measurement scope honestly')
+  assert.ok(guide.includes('estimates rather than a tokenizer run'), 'guide says token counts are local estimates')
+  assert.ok(testSource.includes('raw source dump vs packed context') || testSource.includes('Before = dump'), 'test describes before/after scope')
+
+  // Continuous Improvement link uses category context; R243 hook details are not claimed.
+  assert.equal(CONTEXT_OPTIMIZER_FACTS.continuousImprovementCategory, 'context')
+  assert.ok(ciDoc.includes('R225 context optimizer') && ciDoc.includes('category (`context`)'), 'Continuous Improvement doc links R225 under category context')
+  assert.ok(guide.includes('context') && guide.includes('outcome ledger'), 'guide mentions context outcomes')
+
+  // Section and chart wiring.
+  for (const marker of [
+    'data-context-optimizer',
+    'id="context-optimizer"',
+    'ContextPackChart',
+    'CONTEXT_OPTIMIZER_FACTS',
+    'CONTEXT_PACK_MEASUREMENT',
+    'CONTEXT_OPTIMIZER_FACTS.sources',
+    'CONTEXT_OPTIMIZER_FACTS.promptHistory.file',
+    'CONTEXT_OPTIMIZER_FACTS.docs.guide',
+    'CONTEXT_OPTIMIZER_FACTS.docs.proof',
+    'CONTEXT_OPTIMIZER_FACTS.docs.tool',
+  ]) {
+    assert.ok(section.includes(marker), `section includes ${marker}`)
+  }
+  for (const marker of [
+    'useDraw',
+    'var(--color-',
+    'data-context-pack-chart',
+    'data-context-pack-stage=',
+    'data-context-pack-tokens=',
+    'data-context-pack-hits=',
+    'role="img"',
+  ]) {
+    assert.ok(chart.includes(marker), `chart includes ${marker}`)
+  }
+
+  // Six-language copy: same shape, technical terms, honest numbers, no Polish fallback.
+  const loadCopy = async (code: string) => {
+    const mod = await import(`../../src/i18n/copy/lazy-${code}.ts`)
+    return (mod as Record<string, any>)[`lazy${code[0]!.toUpperCase()}${code.slice(1)}`].improvement.contextOptimizer
+  }
+  const copies: Record<string, any> = {}
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) copies[code] = await loadCopy(code)
+  const englishShape = shape(copies.en)
+  for (const code of ['pl', 'de', 'es', 'fr', 'uk']) {
+    assert.deepEqual(shape(copies[code]), englishShape, `${code} context optimizer copy has the same shape as EN`)
+  }
+  const sourceIds = CONTEXT_OPTIMIZER_FACTS.sources.map((source) => source.id).sort()
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const copy = copies[code]
+    assert.deepEqual(Object.keys(copy.sourceNames).sort(), sourceIds)
+    for (const id of sourceIds) assert.ok(copy.sourceNames[id].length > 0, `${code} names source ${id}`)
+    const serialized = JSON.stringify(copy)
+    for (const term of [
+      'R225',
+      'context_optimizer',
+      'optimization_advice',
+      'AGENT_ENV_CONTEXT_PACK_BUDGET',
+      '900',
+      '200-4000',
+      'AGENT_ENV_PROMPT_HISTORY=0',
+      'AGENT_ENV_PROMPT_HISTORY_MAX_BYTES',
+      '4 MiB',
+      '0.06',
+      '0.03',
+      '0.5-1.8',
+      '0.75-1.3',
+      'success',
+      'partial',
+      'failed',
+      'unknown',
+      'redactText',
+      'workPerformed',
+      'context',
+      '400',
+      '415',
+      '4/4',
+      'ceil(chars / 4)',
+      'SHA-256',
+      '200',
+    ]) {
+      assert.ok(serialized.includes(term), `${code} context optimizer copy keeps technical term ${term}`)
+    }
+    assert.match(copy.chartNote, /2[ ,.\u00a0\u202f]?084/, `${code} chart note shows 2,084`)
+    assert.ok(copy.chartBadge.length > 20 && copy.chartNote.includes('400') && copy.chartNote.includes('415'), `${code} labels the measurement scope`)
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(serialized), false, `${code} context optimizer copy has no Polish-only diacritics`)
+      for (const guard of POLISH_GUARDS) assert.equal(serialized.includes(guard), false, `${code} context optimizer copy has no Polish fallback: ${guard}`)
+    }
+  }
+
+  console.log(
+    'site context optimizer data tests passed: R225 10 sources, hard budget 900 (200-4000), prompt history 200-char snippet and 4 MiB cap without full text, feedback weights and ledger, citations/redaction and frozen measurement 2084 -> 415 with 4/4 hits match source and docs; 6 language copies complete',
+  )
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})
