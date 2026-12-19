@@ -65,7 +65,7 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 		path /api/health /api/tools/catalog /api/skills /api/sources
 	}
 	reverse_proxy @catalogReads 127.0.0.1:18467 {
-		lb_try_duration 8s
+		lb_try_duration 20s
 		lb_try_interval 250ms
 	}
 	reverse_proxy 127.0.0.1:18467
@@ -118,3 +118,5 @@ Optymalizator MCP stosuje teraz tę samą zasadę co konsola. Automatyczna rekom
 Osobny pomiar `npm run eval:transfer` korzysta z sześciu nowych anglojęzycznych procedur oraz 16 nowych próśb. Na 12 obsługiwanych zapytań pierwsza propozycja była poprawna 6 razy, a automatyczny wybór 4 razy (1/6 PL, 3/6 EN). Pozostałe zapytania, w tym 4 spoza katalogu, nie wywołały wyboru. Nie dostrajano algorytmu na tych danych. Kolejnym krokiem jest porównanie wyszukiwania wielojęzycznego z obecnym algorytmem na większej próbie.
 
 Przy awarii pojedynczych źródeł `env_overview` podaje `partial`, listę `unavailable` i nieznane liczności jako `null`. Pola list pozostają tablicami. W `browser_open` pomocniczy odczyt HTTP i renderowanie działają równolegle. Odczyt HTTP sprawdza adres przed każdym przekierowaniem i ma wspólny limit czasu.
+
+Podczas restartu odczyt zdrowia zwrócił HTTP 502 po 8,68 s. Po zwiększeniu czasu ponowień do 20 s test na osobnej instancji Caddy z opóźnionym startem backendu zakończył GET kodem 200 po 11,53 s. POST przy niedostępnym backendzie natychmiast zwrócił 502. Klient musi mieć odpowiednio długi limit czasu.
