@@ -25,7 +25,7 @@ Now read from the measured result:
 | --- | --- | --- |
 | `tool-discovery-eval.mts` control paragraphs | after-fix scores, query totals | bound to measured control metrics |
 | `tool-discovery-eval.mts` accuracy table | hard thresholds | bound to configured thresholds |
-| `tool-discovery-eval.mts` task section | "Five" tasks, "three" profiles | count bound to `tasks.tasks.length`; profile count replaced by profile names (a numeric "3 profiles" tripped `verify:docs` against the 7-profile fact) |
+| `tool-discovery-eval.mts` task section | "Five" tasks, "three" profiles | count bound to `tasks.tasks.length`; profile count replaced by profile names (a numeric profile count tripped `verify:docs` against the 7-profile fact) |
 | `agent-ux-eval.mts` eval.md "Ocena" paragraph | `6/6`, `20` | `20` bound to `scenarioCount`; `6/6` replaced by "the elicitation results" |
 | `tool-discovery-eval.mts` narrative | round names, first-run scores, probe scores (`r68`/`r80`), historical 376-tool count, step range 6-12, product limits | left static; covered by a new note: "Static historical text (round names, first-run and probe scores, the historical 376-tool count, task step ranges and product limits) was last reviewed 2026-12-19." |
 | `markdownScaleReport`, `markdownHardReport`, `markdownControlReport` | measured values | already computed from the report objects; only static rule/formula prose remains |
@@ -67,5 +67,6 @@ exit 1. Restored the file; the same command printed `ok control9 doc matches eva
 - `cd console && npm run eval:agent-ux`: exit 0 (output above).
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs`: exit 0, guard passes; hand edit fails as shown.
 - `cd console && npm run lint`: exit 0.
-- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (first run caught the "3 profiles" numeric against the 7-profile fact; fixed to profile names, then passed).
+- `cd agent-env-mcp-server && npm run verify:docs`: exit 0 (first run caught the numeric profile count against the 7-profile fact; fixed to profile names, then passed). After the R296/R297 merge the only failure was `console/docs/site-captures.md` from R296; it passed again after the upstream `docs(ci): cite only committed capture files` fix.
+- `cd console && npm run security:scan`: exit 0, `high=0`; refreshed `console/docs/proof-security/dependency-scan.md` for the scanned source lines added by R298.
 - `cd console && npm test`: exit 0 on the final tree (88 suites, exit code recorded from the background run; the first foreground run hit the 5-minute command limit). An earlier background run failed in `tests/state.test.ts` at the lock-heartbeat JSON parse under full-suite load; the same suite passed alone (`state.test.ts: all checks passed`) and the full run passed on retry. No test code was changed.
