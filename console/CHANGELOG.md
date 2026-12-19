@@ -9,6 +9,31 @@ Notable changes to the operator console in `console/`. The format follows
 
 Extended the R340 hosted-probe contract rows in `console/tests/server-card.test.ts` (suite count stays 88). U2 now uses a fake registry response source (429 with `Retry-After`, 429 HTTP-date, 429 without `Retry-After`, 503, 408, 4xx matrix, 200) with an injected clock and sleep hook: `Retry-After` is honoured without real waiting, the attempt cap is 3, 400/403/404/425 are not retried, and a 200 on retry returns once without looping. U2 found a real gap: `425` was in the retryable HTTP status set; `console/agent-env-mcp-server/src/lib/resilience.ts` now retries only 408/429/5xx among those statuses and accepts an optional test clock/sleep with production defaults unchanged. U3 adds offline transport tests using injected DNS and transport: non-https rejected, custom port rejected because the registry contract allows only a DNS host on port 443, private DNS answers rejected, pinned public address passed to the transport, https-to-http redirect rejected before the next hop, unknown host gives a clear `could not be resolved` error, and TLS failure gives `REGISTRY_TRANSPORT_ERROR` with no certificate or resolver detail. `console/agent-env-mcp-server/src/lib/ssrf.ts` adds the opt-in `registryProbe` guard and transport test hook; existing `web_fetch`/`http_request` behavior is unchanged. No live registry call, network test, new tool, tool count change (382 / 52), dependency, threshold, workflow or version bump. Proof: `console/docs/proof/r343-registry-contract-u2-u3.md`; the R340 table is now 13 verified and 1 unverified (U1, D30).
 
+### Hostile git repository config paths closed (R336)
+
+Audited every git command the server runs and every repository-owned setting
+that can reach it. Added `testR336GitHostileConfigPaths` to the existing
+`console/tests/execution-security.test.ts` suite (88 suites stay 88) with 17
+rows, one per path, each on a temporary hostile repository. Before the fix 7
+paths reproduced: `core.fsmonitor` through `verify_diff_review` and
+`verify_repo_secrets_hygiene`; `credential.helper` and per-URL credential
+config during push; `core.sshCommand` and `GIT_SSH_COMMAND`; `url.*.insteadOf`
+and `url.*.pushInsteadOf` redirecting the push and token to another host;
+`remote.origin.receivepack` running a script on push; and
+`remote.origin.pushurl` redirecting the push. Fixes: `LOCAL_GIT_SAFETY_ARGS` in
+`console/agent-env-mcp-server/src/git/service.ts` now also sets
+`core.sshCommand=false`, `credential.helper=` (clears repository and per-URL
+helpers), `protocol.allow=never` with http/https/file allowed, and
+`remote.origin.uploadpack=git-upload-pack`; the R329 signing flags stay. The
+git calls in `console/agent-env-mcp-server/src/tools/verification.ts` now use
+the same safety args and clean env, and its diff passes `--no-ext-diff
+--no-textconv`. `PullRequestService` refuses non-http(s), non-file remotes and
+refuses a push URL rewritten to a different http(s) host or redirected from a
+local remote, and pushes with `--receive-pack=git-receive-pack`. The other 10
+rows did not reproduce and keep their negative tests. No tool, count, schema,
+threshold, workflow, version bump or past proof changed. Proof:
+`console/docs/proof/r336-git-hostile-config-paths.md`.
+
 ### Skills on SDK 2.6 server extension (R341)
 
 Moved `@modelcontextprotocol/server` and `@modelcontextprotocol/client` from

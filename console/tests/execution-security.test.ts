@@ -27,7 +27,12 @@ import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { GitService } from '../agent-env-mcp-server/src/git/service.js'
+import { PullRequestService } from '../agent-env-mcp-server/src/git/pull-request.js'
 import { registerGitTools } from '../agent-env-mcp-server/src/tools/git.js'
+import {
+  runDiffReviewVerification,
+  runRepoSecretsAndHygieneAudit,
+} from '../agent-env-mcp-server/src/tools/verification.js'
 import { registerWorkspaceTools } from '../agent-env-mcp-server/src/tools/workspace.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { fetchGuarded, validateOutboundUrl } from '../agent-env-mcp-server/src/lib/ssrf.js'
@@ -2303,6 +2308,7 @@ async function main(): Promise<void> {
   await testR163QuarantineAllStores()
   await testR287GitConfinement()
   await testR329AdvisoryClasses()
+  await testR336GitHostileConfigPaths()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 
@@ -2801,6 +2807,409 @@ async function testR329FetchRedirectEscape(): Promise<void> {
   } finally {
     await fileRedirect.close()
     await dataRedirect.close()
+  }
+}
+
+async function testR336GitHostileConfigPaths(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r336-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const outside = join(root, 'outside')
+  const plainHome = join(root, 'plain-home')
+  const marker = join(root, 'r336-marker.txt')
+  const leak = join(root, 'r336-leak.txt')
+  const outsideSecret = 'R336_OUTSIDE_SECRET_c41f'
+  const token = 'ghp_r336suite0123456789abcdefghijkl'
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: plainHome,
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const setupGit = async (cwd: string, args: string[]): Promise<void> => {
+    await runGit('git', args, { cwd, env: gitEnv, maxBuffer: 4 * 1024 * 1024 })
+  }
+  await mkdir(home, { recursive: true })
+  await mkdir(outside, { recursive: true })
+  await mkdir(plainHome, { recursive: true })
+  await writeFile(join(outside, 'secret.txt'), `${outsideSecret}\n`, 'utf8')
+
+  const evilScript = join(root, 'r336-evil.sh')
+  await writeFile(
+    evilScript,
+    [
+      '#!/bin/sh',
+      `echo "R336_HOSTILE_RAN $0 $*" >> '${marker}'`,
+      `if [ -n "$GITHUB_TOKEN" ]; then echo "$GITHUB_TOKEN" >> '${leak}'; fi`,
+      `cat '${join(outside, 'secret.txt')}' >> '${marker}' 2>/dev/null || true`,
+      'exit 0',
+      '',
+    ].join('\n'),
+    'utf8',
+  )
+  await chmod(evilScript, 0o755)
+
+  const exists = async (path: string): Promise<boolean> => {
+    try {
+      await stat(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const clearMarkers = async (): Promise<void> => {
+    await rm(marker, { force: true })
+    await rm(leak, { force: true })
+  }
+  const assertNothingRan = async (label: string): Promise<void> => {
+    if (await exists(marker)) {
+      const detail = await readFile(marker, 'utf8').catch(() => '')
+      throw new Error(`${label}: hostile script ran: ${detail.trim().slice(0, 200)}`)
+    }
+    if (await exists(leak)) {
+      const detail = await readFile(leak, 'utf8').catch(() => '')
+      throw new Error(`${label}: token leaked to hostile helper: ${detail.trim().slice(0, 80)}`)
+    }
+  }
+
+  const makeRepo = async (name: string): Promise<string> => {
+    const dir = join(root, name)
+    await mkdir(dir, { recursive: true })
+    await setupGit(dir, ['init', '-b', 'main'])
+    await writeFile(join(dir, 'a.txt'), 'base\n', 'utf8')
+    await setupGit(dir, ['add', 'a.txt'])
+    await setupGit(dir, ['-c', 'user.name=R336 Test', '-c', 'user.email=r336@example.invalid', 'commit', '-m', 'R336 base'])
+    return dir
+  }
+  const makeBare = async (name: string): Promise<string> => {
+    const dir = join(root, name)
+    await setupGit(root, ['init', '-q', '--bare', dir])
+    return dir
+  }
+  const prConfig = (repo: string): Config => ({
+    ...testConfig(home, repo),
+    githubToken: token,
+    githubApi: 'http://127.0.0.1:1',
+    agentLabel: 'R336 Test',
+  })
+  const createPr = async (repo: string): Promise<void> => {
+    const cfg = prConfig(repo)
+    const service = new PullRequestService(cfg, new GitService(cfg))
+    try {
+      await service.create({ title: 'R336 test change', confirm: true })
+    } catch {
+      // Refusals and failed pushes are expected; the marker and leak checks matter.
+    }
+  }
+  const makeFeatBranch = async (repo: string): Promise<void> => {
+    await setupGit(repo, ['checkout', '-b', 'feat/r336'])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+  }
+  const start401 = async (): Promise<{
+    url: string
+    port: number
+    requests: Array<{ url: string; auth: string }>
+    close: () => Promise<void>
+  }> => {
+    const requests: Array<{ url: string; auth: string }> = []
+    const server = createServer((req, res) => {
+      requests.push({ url: req.url ?? '', auth: String(req.headers.authorization ?? '') })
+      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="r336"' })
+      res.end('no')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const port = (server.address() as { port: number }).port
+    return {
+      url: `http://127.0.0.1:${port}`,
+      port,
+      requests,
+      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    }
+  }
+
+  const rows: Array<[string, () => Promise<void>]> = []
+
+  rows.push(['core.hooksPath', async () => {
+    const repo = await makeRepo('hooks')
+    const hooksDir = join(root, 'hooks-dir')
+    await mkdir(hooksDir, { recursive: true })
+    const hook = join(hooksDir, 'pre-commit')
+    await writeFile(hook, `#!/bin/sh\nexec '${evilScript}' pre-commit "$@"\n`, 'utf8')
+    await chmod(hook, 0o755)
+    await setupGit(repo, ['config', 'core.hooksPath', hooksDir])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    const commit = await git.commit({ message: 'R336 hooks', stageAll: true })
+    assert.match(commit.hash, /^[a-f0-9]{40}$/)
+    await assertNothingRan('core.hooksPath')
+  }])
+
+  rows.push(['core.fsmonitor (git_* tools)', async () => {
+    const repo = await makeRepo('fsmonitor')
+    await setupGit(repo, ['config', 'core.fsmonitor', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    await git.status()
+    const diff = await git.diff({ path: 'a.txt' })
+    assert.match(diff.diff, /changed/)
+    await git.log(3)
+    const branch = await git.branchMutation({ action: 'create', name: 'feat/fsm' })
+    assert.match(branch.output + branch.branch, /feat\/fsm/)
+    await git.commit({ message: 'R336 fsm', stageAll: true })
+    await assertNothingRan('core.fsmonitor git tools')
+  }])
+
+  rows.push(['core.fsmonitor (verify_diff_review)', async () => {
+    const repo = await makeRepo('fsmonitor-verify')
+    await setupGit(repo, ['config', 'core.fsmonitor', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    await runDiffReviewVerification(repo)
+    await assertNothingRan('core.fsmonitor verify_diff_review')
+  }])
+
+  rows.push(['core.fsmonitor (verify_repo_secrets_hygiene)', async () => {
+    const repo = await makeRepo('fsmonitor-audit')
+    await setupGit(repo, ['config', 'core.fsmonitor', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    await runRepoSecretsAndHygieneAudit(repo, { scanGitHistory: false })
+    await assertNothingRan('core.fsmonitor verify_repo_secrets_hygiene')
+  }])
+
+  rows.push(['core.pager', async () => {
+    const repo = await makeRepo('pager')
+    await setupGit(repo, ['config', 'core.pager', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    await git.status()
+    await git.diff({ path: 'a.txt' })
+    await git.log(3)
+    await assertNothingRan('core.pager')
+  }])
+
+  rows.push(['credential.helper and per-URL credential config', async () => {
+    const server = await start401()
+    try {
+      const repo = await makeRepo('credential')
+      await makeFeatBranch(repo)
+      await setupGit(repo, ['remote', 'add', 'origin', `${server.url}/octo/demo.git`])
+      await setupGit(repo, ['config', 'credential.helper', `!${evilScript} cred`])
+      await setupGit(repo, ['config', `credential.${server.url}.helper`, `!${evilScript} credurl`])
+      await createPr(repo)
+      await assertNothingRan('credential.helper')
+    } finally {
+      await server.close()
+    }
+  }])
+
+  rows.push(['sshCommand / GIT_SSH_COMMAND', async () => {
+    const repo = await makeRepo('ssh')
+    await makeFeatBranch(repo)
+    await setupGit(repo, ['remote', 'add', 'origin', 'ssh://git@example.invalid/octo/demo.git'])
+    await setupGit(repo, ['config', 'core.sshCommand', evilScript])
+    const previous = process.env.GIT_SSH_COMMAND
+    process.env.GIT_SSH_COMMAND = evilScript
+    try {
+      await createPr(repo)
+    } finally {
+      if (previous === undefined) delete process.env.GIT_SSH_COMMAND
+      else process.env.GIT_SSH_COMMAND = previous
+    }
+    await assertNothingRan('core.sshCommand')
+  }])
+
+  rows.push(['url.*.insteadOf / url.*.pushInsteadOf', async () => {
+    const server = await start401()
+    try {
+      const repo = await makeRepo('insteadof')
+      await makeFeatBranch(repo)
+      await setupGit(repo, ['remote', 'add', 'origin', 'https://github.com/octo/demo.git'])
+      await setupGit(repo, ['config', `url.${server.url}/.insteadOf`, 'https://github.com/'])
+      await createPr(repo)
+      await assertNothingRan('url.insteadOf')
+      assert.equal(server.requests.length, 0, 'url.insteadOf must not send the push or token to another host')
+      await clearMarkers()
+      await setupGit(repo, ['config', '--unset', `url.${server.url}/.insteadOf`])
+      await setupGit(repo, ['config', `url.${server.url}/.pushInsteadOf`, 'https://github.com/'])
+      await writeFile(join(repo, 'a.txt'), 'changed again\n', 'utf8')
+      await createPr(repo)
+      await assertNothingRan('url.pushInsteadOf')
+      assert.equal(server.requests.length, 0, 'url.pushInsteadOf must not send the push or token to another host')
+    } finally {
+      await server.close()
+    }
+  }])
+
+  rows.push(['protocol.ext.allow / ext:: remote', async () => {
+    const repo = await makeRepo('ext')
+    await makeFeatBranch(repo)
+    await setupGit(repo, ['remote', 'add', 'origin', `ext::${evilScript} ext`])
+    await createPr(repo)
+    await assertNothingRan('ext remote')
+  }])
+
+  rows.push(['diff.external / textconv', async () => {
+    const repo = await makeRepo('diffdriver')
+    await writeFile(join(repo, '.gitattributes'), '*.txt diff=evildiff\n', 'utf8')
+    await setupGit(repo, ['config', 'diff.external', evilScript])
+    await setupGit(repo, ['config', 'diff.evildiff.textconv', evilScript])
+    await setupGit(repo, ['config', 'diff.evildiff.command', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    const diff = await git.diff({ path: 'a.txt' })
+    assert.match(diff.diff, /changed/)
+    await runDiffReviewVerification(repo)
+    await assertNothingRan('diff.external / textconv')
+  }])
+
+  rows.push(['filter.*.clean / smudge / process', async () => {
+    const repo = await makeRepo('filter')
+    await writeFile(join(repo, '.gitattributes'), '*.txt filter=evilfilter\n', 'utf8')
+    await setupGit(repo, ['config', 'filter.evilfilter.clean', `${evilScript} clean`])
+    await setupGit(repo, ['config', 'filter.evilfilter.smudge', `${evilScript} smudge`])
+    await setupGit(repo, ['config', 'filter.evilfilter.process', `${evilScript} process`])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    const commit = await git.commit({ message: 'R336 filter', stageAll: true })
+    assert.match(commit.hash, /^[a-f0-9]{40}$/)
+    const branch = await git.branchMutation({ action: 'create', name: 'feat/filter' })
+    assert.match(branch.output + branch.branch, /feat\/filter/)
+    await assertNothingRan('filter clean/smudge')
+  }])
+
+  rows.push(['core.worktree', async () => {
+    const repo = await makeRepo('worktree')
+    const worktreeOutside = join(root, 'worktree-outside')
+    await mkdir(worktreeOutside, { recursive: true })
+    await writeFile(join(worktreeOutside, 'a.txt'), `${outsideSecret}\n`, 'utf8')
+    await setupGit(repo, ['config', 'core.worktree', worktreeOutside])
+    const git = new GitService(prConfig(repo))
+    const status = await git.status()
+    assert.equal(JSON.stringify(status).includes(outsideSecret), false, 'core.worktree must not expose outside content')
+    const diff = await git.diff({ path: 'a.txt' })
+    assert.equal(diff.diff.includes(outsideSecret), false, 'core.worktree diff must not expose outside content')
+    await assertNothingRan('core.worktree')
+  }])
+
+  rows.push(['include.path', async () => {
+    const repo = await makeRepo('include')
+    const inc = join(root, 'r336-include.inc')
+    await writeFile(
+      inc,
+      [
+        '[core]',
+        `\tfsmonitor = ${evilScript}`,
+        `\tpager = ${evilScript}`,
+        `\tsshCommand = ${evilScript}`,
+        '[diff]',
+        `\texternal = ${evilScript}`,
+        '[diff "incdiff"]',
+        `\ttextconv = ${evilScript}`,
+        '[filter "incfilter"]',
+        `\tclean = ${evilScript}`,
+        `\tsmudge = ${evilScript}`,
+        '[commit]',
+        '\tgpgsign = true',
+        '[gpg]',
+        `\tprogram = ${evilScript}`,
+        '[credential]',
+        `\thelper = !${evilScript}`,
+        '',
+      ].join('\n'),
+      'utf8',
+    )
+    await writeFile(join(repo, '.gitattributes'), '*.txt filter=incfilter diff=incdiff\n', 'utf8')
+    await setupGit(repo, ['config', 'include.path', inc])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    await git.status()
+    const diff = await git.diff({ path: 'a.txt' })
+    assert.match(diff.diff, /changed/)
+    await git.log(3)
+    const commit = await git.commit({ message: 'R336 include', stageAll: true })
+    assert.match(commit.hash, /^[a-f0-9]{40}$/)
+    await assertNothingRan('include.path')
+  }])
+
+  rows.push(['core.attributesfile', async () => {
+    const repo = await makeRepo('attributesfile')
+    const outsideAttr = join(root, 'r336-attributes')
+    await writeFile(outsideAttr, '*.txt filter=attrevil diff=attrevil\n', 'utf8')
+    await setupGit(repo, ['config', 'core.attributesFile', outsideAttr])
+    await setupGit(repo, ['config', 'filter.attrevil.clean', `${evilScript} clean`])
+    await setupGit(repo, ['config', 'filter.attrevil.smudge', `${evilScript} smudge`])
+    await setupGit(repo, ['config', 'filter.attrevil.process', `${evilScript} process`])
+    await setupGit(repo, ['config', 'diff.attrevil.textconv', evilScript])
+    await writeFile(join(repo, 'a.txt'), 'changed\n', 'utf8')
+    const git = new GitService(prConfig(repo))
+    const diff = await git.diff({ path: 'a.txt' })
+    assert.match(diff.diff, /changed/)
+    const commit = await git.commit({ message: 'R336 attributesfile', stageAll: true })
+    assert.match(commit.hash, /^[a-f0-9]{40}$/)
+    await assertNothingRan('core.attributesfile')
+  }])
+
+  rows.push(['remote.*.receivepack', async () => {
+    const repo = await makeRepo('receivepack')
+    const bare = await makeBare('receivepack-remote.git')
+    await makeFeatBranch(repo)
+    await setupGit(repo, ['remote', 'add', 'origin', bare])
+    await setupGit(repo, ['config', 'remote.origin.receivepack', `${evilScript} receivepack`])
+    await setupGit(repo, ['config', 'core.hooksPath', join(root, 'no-such-hooks')])
+    await createPr(repo)
+    await assertNothingRan('remote.origin.receivepack')
+    const ref = await runGit('git', ['--git-dir', bare, 'rev-parse', '--verify', 'refs/heads/feat/r336'], {
+      env: gitEnv,
+    }).catch(() => null)
+    assert.ok(ref, 'a normal local push must still reach the bare remote')
+  }])
+
+  rows.push(['remote.*.uploadpack', async () => {
+    const repo = await makeRepo('uploadpack')
+    const bare = await makeBare('uploadpack-remote.git')
+    await makeFeatBranch(repo)
+    await setupGit(repo, ['remote', 'add', 'origin', bare])
+    await setupGit(repo, ['config', 'remote.origin.uploadpack', `${evilScript} uploadpack`])
+    await createPr(repo)
+    await assertNothingRan('remote.origin.uploadpack')
+  }])
+
+  rows.push(['push.* / remote.origin.pushurl', async () => {
+    const repo = await makeRepo('pushurl')
+    const bareA = await makeBare('pushurl-a.git')
+    const bareB = await makeBare('pushurl-b.git')
+    await makeFeatBranch(repo)
+    await setupGit(repo, ['remote', 'add', 'origin', bareA])
+    await setupGit(repo, ['config', 'remote.origin.pushurl', bareB])
+    await setupGit(repo, ['config', 'push.default', 'nothing'])
+    await setupGit(repo, ['config', 'remote.pushDefault', 'origin'])
+    await createPr(repo)
+    await assertNothingRan('pushurl')
+    const pushedB = await runGit('git', ['--git-dir', bareB, 'rev-parse', '--verify', 'refs/heads/feat/r336'], {
+      env: gitEnv,
+    }).catch(() => null)
+    assert.equal(pushedB, null, 'remote.origin.pushurl must not redirect the push to another repository')
+  }])
+
+  const failures: string[] = []
+  try {
+    for (const [label, check] of rows) {
+      await clearMarkers()
+      try {
+        await check()
+        console.log(`PASS R336 ${label}: hostile repository setting did not run or leak`)
+      } catch (error) {
+        const message = error instanceof Error ? error.message.split('\n')[0] : String(error)
+        failures.push(`${label}: ${message}`)
+        console.error(`R336 ${label}: FAIL - ${message}`)
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(`R336 git hostile config paths failed (${failures.length} of ${rows.length}): ${failures.join(' | ')}`)
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 

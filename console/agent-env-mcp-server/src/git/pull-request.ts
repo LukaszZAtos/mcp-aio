@@ -184,6 +184,26 @@ const MESSAGES = {
 }
 
 
+function isHttpGitUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function isLocalGitUrl(url: string): boolean {
+  return (
+    url.startsWith('/') ||
+    url.startsWith('./') ||
+    url.startsWith('../') ||
+    url.startsWith('~') ||
+    url.startsWith('file://') ||
+    /^[A-Za-z]:[\\/]/.test(url)
+  )
+}
+
 function humanizeBranch(branch: string): string {
   const cleaned = branch.replace(/^(feature|feat|fix|chore|docs|refactor|test|perf|build|ci)\//i, '')
   const prefix = /^(feature|feat|fix|chore|docs|refactor|test|perf|build|ci)\//i.exec(branch)?.[1]?.toLowerCase()
@@ -263,6 +283,14 @@ export class PullRequestService {
       if (url) break
     }
     if (!url) throw new PullRequestError('NO_REMOTE', MESSAGES.noRemote, MESSAGES.noRemoteHint)
+    // R336: refuse ext::, ssh://, git:// and other non-http(s), non-file remotes.
+    if (!isHttpGitUrl(url) && !isLocalGitUrl(url)) {
+      throw new PullRequestError(
+        'UNSUPPORTED_REMOTE',
+        'The "origin" remote uses an unsupported URL scheme. Only http(s) and local file remotes are allowed.',
+        'Set origin to an https:// GitHub repository URL, or a local path for a test remote.',
+      )
+    }
     const httpsMatch = /^https?:\/\/(?:[^@/]+@)?([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url)
     if (httpsMatch) {
       return { owner: httpsMatch[2]!, repo: httpsMatch[3]!, url, isHttp: true }
@@ -274,6 +302,16 @@ export class PullRequestService {
     // A local path remote is still a remote; it cannot open a pull request, but
     // a test repository can be pushed to it.
     return { owner: '', repo: '', url, isHttp: false }
+  }
+
+  /** The push URL after repository url.*.insteadOf, pushInsteadOf and pushurl. */
+  private async effectivePushUrl(): Promise<string> {
+    try {
+      const res = await this.run(['remote', 'get-url', '--push', 'origin'], 8_000)
+      return res.stdout.trim()
+    } catch {
+      return ''
+    }
   }
 
   private token(): string {
@@ -600,6 +638,33 @@ export class PullRequestService {
     const token = this.requireToken()
     const base = (input.base ?? 'main').trim()
 
+    // R336: repository config must not redirect the push (or its token) to a
+    // different remote. A rewrite to a local path is allowed (test remotes);
+    // a different http(s) URL or a non-file scheme is refused.
+    const effectiveUrl = await this.effectivePushUrl()
+    if (!effectiveUrl) throw new PullRequestError('NO_REMOTE', MESSAGES.noRemote, MESSAGES.noRemoteHint)
+    if (!isHttpGitUrl(effectiveUrl) && !isLocalGitUrl(effectiveUrl)) {
+      throw new PullRequestError(
+        'UNSUPPORTED_REMOTE',
+        'The "origin" push URL uses an unsupported URL scheme. Only http(s) and local file remotes are allowed.',
+        'Remove the repository url.* / remote.* push rewrite and use an https:// GitHub remote.',
+      )
+    }
+    if (isHttpGitUrl(effectiveUrl) && effectiveUrl !== remote.url) {
+      throw new PullRequestError(
+        'REMOTE_REWRITTEN',
+        'The "origin" push URL is rewritten by repository config to another URL, so the push was refused.',
+        'Remove the repository url.*.insteadOf / pushInsteadOf / pushurl setting that changes origin.',
+      )
+    }
+    if (isLocalGitUrl(remote.url) && effectiveUrl !== remote.url) {
+      throw new PullRequestError(
+        'REMOTE_REWRITTEN',
+        'The "origin" push URL is redirected by repository config, so the push was refused.',
+        'Remove the repository pushurl / url.* setting that changes origin.',
+      )
+    }
+
     // The scan from pr_prepare runs again here: a file that should not ship must
     // not reach the push because the caller skipped the first step.
     const prepared = await this.prepare({ base, runGates: false, maxFiles: 500 })
@@ -647,6 +712,7 @@ export class PullRequestService {
           '-c',
           'credential.helper=!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f',
           'push',
+          '--receive-pack=git-receive-pack',
           '--set-upstream',
           'origin',
           `HEAD:refs/heads/${branch}`,

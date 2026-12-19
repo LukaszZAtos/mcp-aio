@@ -94,8 +94,6 @@ export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
   '-c',
   `core.hooksPath=${GIT_CONFIG_EMPTY}`,
   '-c',
-  'protocol.ext.allow=never',
-  '-c',
   'core.pager=cat',
   '-c',
   `core.attributesFile=${GIT_CONFIG_EMPTY}`,
@@ -104,6 +102,23 @@ export const LOCAL_GIT_SAFETY_ARGS: readonly string[] = [
   'commit.gpgsign=false',
   '-c',
   'tag.gpgsign=false',
+  // R336: no repository ssh command, credential helper or non-http/file protocol.
+  '-c',
+  'core.sshCommand=false',
+  '-c',
+  'credential.helper=',
+  '-c',
+  'protocol.allow=never',
+  '-c',
+  'protocol.ext.allow=never',
+  '-c',
+  'protocol.http.allow=always',
+  '-c',
+  'protocol.https.allow=always',
+  '-c',
+  'protocol.file.allow=always',
+  '-c',
+  'remote.origin.uploadpack=git-upload-pack',
 ]
 
 function collectFilterNamesFromText(text: string, names: Set<string>): void {
