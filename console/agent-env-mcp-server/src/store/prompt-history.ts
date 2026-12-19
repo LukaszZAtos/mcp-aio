@@ -156,12 +156,13 @@ export class PromptHistoryStore {
     const extraSecrets = input.extraSecrets ?? []
     const safePrompt = redactText(prompt, extraSecrets).replace(/\s+/g, ' ').trim()
     if (!safePrompt) return null
+    const snippet = safePrompt.slice(0, PROMPT_SNIPPET_CHARS)
     const entry: PromptHistoryEntry = {
       version: 1,
       id: `ph_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`,
       ts: new Date().toISOString(),
-      contentHash: createHash('sha256').update(safePrompt, 'utf8').digest('hex'),
-      snippet: safePrompt.slice(0, PROMPT_SNIPPET_CHARS),
+      contentHash: createHash('sha256').update(snippet, 'utf8').digest('hex'),
+      snippet,
       profile: cleanText(input.profile, extraSecrets, 40) || 'unknown',
       tool: cleanText(input.tool, extraSecrets, 80) || 'unknown',
       toolsUsed: cleanStringList(input.toolsUsed ?? [input.tool], extraSecrets, 8),

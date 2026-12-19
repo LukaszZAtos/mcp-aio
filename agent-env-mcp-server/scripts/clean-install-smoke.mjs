@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const EXPECTED = {
   tools: 88,
   groups: 22,
-  gatewayTools: ['tool_describe', 'tool_dispatch', 'code_mode_exec', 'submit_feedback', 'tool_search'],
+  gatewayTools: ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'],
   remoteUrl: 'https://mcp.zielu.uk/mcp?profile=gateway',
 }
 

@@ -92,28 +92,134 @@ const MAX_PACKS = 50
 const MAX_FEEDBACK = 200
 const SOURCE_STEP = 0.06
 const TERM_STEP = 0.03
+const SOURCE_TYPES: ContextSourceType[] = [
+  'prompt_history',
+  'handover',
+  'handoff_capsule',
+  'trace_pattern',
+  'memory',
+  'reflection',
+  'skill',
+  'knowledge',
+  'fact',
+  'rag',
+]
+const OUTCOMES: ContextFeedbackOutcome[] = ['success', 'partial', 'failed', 'unknown']
+const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function emptyState(): ContextOptimizerState {
   return { version: 1, sourceWeights: {}, termWeights: {}, packs: [], feedback: [] }
+}
+
+function ownNumber(weights: Record<string, number>, key: string): number | undefined {
+  if (!Object.prototype.hasOwnProperty.call(weights, key)) return undefined
+  const value = weights[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
 function normalizeWeights(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const out: Record<string, number> = {}
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (RESERVED_KEYS.has(key)) continue
     if (typeof value === 'number' && Number.isFinite(value)) out[key.slice(0, 60)] = value
   }
   return out
+}
+
+function normalizeStoredItem(raw: unknown): StoredContextItem | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.id !== 'string' || !obj.id) return null
+  const sourceType = SOURCE_TYPES.includes(obj.sourceType as ContextSourceType)
+    ? (obj.sourceType as ContextSourceType)
+    : null
+  if (!sourceType) return null
+  return {
+    id: obj.id.slice(0, 80),
+    sourceType,
+    sourceRef: typeof obj.sourceRef === 'string' ? obj.sourceRef.slice(0, 160) : '',
+    tokens: Math.max(0, Math.round(finiteNumber(obj.tokens, 0))),
+    relevance: clamp(finiteNumber(obj.relevance, 0), 0, 1),
+  }
+}
+
+function normalizePack(raw: unknown): StoredContextPack | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.id !== 'string' || !obj.id) return null
+  const items = Array.isArray(obj.items)
+    ? obj.items
+        .map(normalizeStoredItem)
+        .filter((item): item is StoredContextItem => item !== null)
+        .slice(0, 100)
+    : []
+  const queryTerms = Array.isArray(obj.queryTerms)
+    ? obj.queryTerms
+        .filter((term): term is string => typeof term === 'string' && term.length > 0)
+        .map((term) => term.slice(0, 40))
+        .slice(0, 20)
+    : []
+  return {
+    id: obj.id.slice(0, 80),
+    createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
+    sessionId: typeof obj.sessionId === 'string' && obj.sessionId ? obj.sessionId.slice(0, 120) : null,
+    queryHash: typeof obj.queryHash === 'string' ? obj.queryHash.slice(0, 128) : '',
+    queryTerms,
+    maxTokenBudget: Math.max(0, Math.round(finiteNumber(obj.maxTokenBudget, 0))),
+    packageTokens: Math.max(0, Math.round(finiteNumber(obj.packageTokens, 0))),
+    sourceTokens: Math.max(0, Math.round(finiteNumber(obj.sourceTokens, 0))),
+    includedItems: Math.max(0, Math.round(finiteNumber(obj.includedItems, items.length))),
+    rejectedItems: Math.max(0, Math.round(finiteNumber(obj.rejectedItems, 0))),
+    items,
+  }
+}
+
+function normalizeFeedback(raw: unknown): ContextFeedbackRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = raw as Record<string, unknown>
+  if (typeof obj.id !== 'string' || !obj.id) return null
+  const stringList = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(0, 100) : []
+  const sourceDeltas: Record<string, number> = {}
+  if (obj.sourceDeltas && typeof obj.sourceDeltas === 'object' && !Array.isArray(obj.sourceDeltas)) {
+    for (const [key, value] of Object.entries(obj.sourceDeltas as Record<string, unknown>)) {
+      if (RESERVED_KEYS.has(key)) continue
+      if (typeof value === 'number' && Number.isFinite(value)) sourceDeltas[key.slice(0, 60)] = value
+    }
+  }
+  return {
+    id: obj.id.slice(0, 80),
+    at: typeof obj.at === 'string' ? obj.at.slice(0, 40) : '',
+    packId: typeof obj.packId === 'string' ? obj.packId.slice(0, 80) : '',
+    usedItemIds: stringList(obj.usedItemIds),
+    unusedItemIds: stringList(obj.unusedItemIds),
+    outcome: OUTCOMES.includes(obj.outcome as ContextFeedbackOutcome)
+      ? (obj.outcome as ContextFeedbackOutcome)
+      : 'unknown',
+    sourceDeltas,
+    termDelta: finiteNumber(obj.termDelta, 0),
+  }
 }
 
 function normalizeState(raw: unknown): ContextOptimizerState {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyState()
   const obj = raw as Record<string, unknown>
   const packs = Array.isArray(obj.packs)
-    ? (obj.packs as StoredContextPack[]).filter((pack) => pack && typeof pack.id === 'string').slice(0, MAX_PACKS)
+    ? obj.packs
+        .map(normalizePack)
+        .filter((pack): pack is StoredContextPack => pack !== null)
+        .slice(0, MAX_PACKS)
     : []
   const feedback = Array.isArray(obj.feedback)
-    ? (obj.feedback as ContextFeedbackRecord[]).filter((entry) => entry && typeof entry.id === 'string').slice(-MAX_FEEDBACK)
+    ? obj.feedback
+        .map(normalizeFeedback)
+        .filter((entry): entry is ContextFeedbackRecord => entry !== null)
+        .slice(-MAX_FEEDBACK)
     : []
   return {
     version: 1,
@@ -248,7 +354,8 @@ export class ContextOptimizerStore {
           const average = (counts.used * direction + counts.unused * perItemUnused) / total
           const delta = SOURCE_STEP * average
           sourceDeltas[sourceType] = round(delta)
-          const previous = state.sourceWeights[sourceType] ?? 1
+          if (RESERVED_KEYS.has(sourceType)) continue
+          const previous = ownNumber(state.sourceWeights, sourceType) ?? 1
           state.sourceWeights[sourceType] = round(
             clamp(previous + delta, CONTEXT_WEIGHT_DEFAULTS.sourceMin, CONTEXT_WEIGHT_DEFAULTS.sourceMax),
           )
@@ -258,7 +365,8 @@ export class ContextOptimizerStore {
           input.outcome === 'success' ? (usedItemIds.length > 0 ? 0.4 : -0.1) : input.outcome === 'partial' ? 0.2 : -0.4
         const termDelta = TERM_STEP * termDirection
         for (const term of pack.queryTerms) {
-          const previous = state.termWeights[term] ?? 1
+          if (RESERVED_KEYS.has(term)) continue
+          const previous = ownNumber(state.termWeights, term) ?? 1
           state.termWeights[term] = round(clamp(previous + termDelta, CONTEXT_WEIGHT_DEFAULTS.termMin, CONTEXT_WEIGHT_DEFAULTS.termMax))
         }
         const feedback: ContextFeedbackRecord = {

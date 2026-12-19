@@ -25,6 +25,27 @@ version, threshold, ranking, gate or frozen set changed.
 
 Hardened the MCP Apps views and extended `console/tests/mcp-apps.test.ts` for GHSA-5j2v-2w22-xrm3 (the CopilotKit MCP Apps renderer relayed JSON-RPC from any document in the widget iframe). Fixed a real gap found by the regression tests: the shared view script accepted `message` events from any window and origin and checked only part of the payload shape. The listener now accepts only `event.source === window.parent`, pins the host origin on the first parent message, requires JSON-RPC 2.0 (`id` + `result`/`error` for responses; only `ui/notifications/tool-result` with object params or `ui/notifications/host-context-changed` for notifications), ignores inbound messages in standalone previews, and sends only to `window.parent` — `targetOrigin: "*"` only for the first `ui/initialize` handshake, then the pinned host origin for every message including `tools/call`. The CSP meta tag now lists explicit `none` for images, connections, frames, objects, base URI, forms, fonts and media next to `default-src 'none'` and inline style/script; `_meta.ui.csp` stays omitted (no declared remote origins). Views stay read-only (D17); no write action is added. New tests cover all eight views with negative and positive assertions for third-party frame/document relay, origin pinning, wrong message shape, CSP declared origins and the `AGENT_ENV_MCP_APPS=off` switch (all tools, including the R232 attachments, lose `_meta.ui`, tools still answer text plus `structuredContent`, and the UI returns when the variable is removed). `console/docs/mcp-apps.md` has a security note. Version stays 0.1.72 with 382 tools in 52 groups, 88 suites, 7 profiles, 20 hosts and 6 languages; no tool, threshold, ranking, limit, gate, publish, tag or force-push change. Proof: `console/docs/proof/r252-t51-mcp-apps-relay.md`.
 
+### Bug hunt in R225 context optimizer and R240/R242/R246 release code (R248)
+
+Reviewed newer code not covered by R239 and fixed five confirmed defects with
+regression tests. The context optimizer now reads only own finite weight keys,
+so query terms like `constructor` or `__proto__` no longer produce `NaN`
+relevance or package text. Damaged `context-optimizer.json` state is
+normalized (packs, items, source types, query terms, feedback, weights) so
+feedback and the experiment snapshot no longer throw. Prompt history
+`contentHash` is SHA-256 of the redacted 200-character snippet as documented,
+not of the full prompt. The `context_optimizer` history action searches the
+whole stored file (up to 500 entries) before applying `limit`, so an old match
+is not hidden by newer entries. The R246 clean-install smoke script now sorts
+`EXPECTED.gatewayTools` before comparing sorted remote `tools/list` names.
+R240 manifest/registry code, R242 dashboard and rule consistency, and R246
+smoke behavior were reviewed with no further confirmed defect; two suspected
+points without a confirmed failure are listed in the proof. No version,
+threshold, ranking, limit, tool, eval set or `src/` change. Gates passed:
+console lint/build, security scan (`high=0`), `check:facts`, `verify:docs`,
+package tests (557 passed) and all 60 console test entries in staged chunks.
+Proof: `console/docs/proof/r248-bug-hunt-context-release.md`.
+
 ### Consistency and drift audit after R223–R233 (R235)
 
 Audited counters and references against the current 382 tools in 52 groups, 88 suites, 7 profiles, 20 hosts and 6 languages. Fixed the duplicate runbook section `## 20.` by moving the append-only read-only/hash block to the end as `## 60.` (sections now run uniquely 1–60), added the missing six host ids to runbook section 56 and six host rows to `console/docs/hosts/README.md`, and fixed the blank-line boundary before the R242 Grafana subsection in section 58. Replaced stale `2,443` gateway schema tokens with `2,533` in current docs, stale `378` values in the README banner, server comments, tool-discovery table/test marker and runbook with `382`, corrected the retry-safety counts to 174/108/100 from the 382-tool snapshot, and annotated the frozen 378-tool scale row. Replaced the wrong hardcoded control12 catalogue count with wording shared by `console/docs/tool-discovery.md` and its generator, and updated the release-manifest fixture to `toolCount: 382`. Checked R230 Prometheus/R242 Grafana consistency, duplicate 0.1.72 CHANGELOG headings, generated facts (surface pin 382, capability map 382/52, structured data 382), Polish fragments in non-Polish site copy, dead keys in checked site data and skipped tests. Historical research/proof snapshots with 378 or 14 hosts were left frozen and reported. No version, tool, profile, threshold, ranking, limit, publish, tag or force-push change; no `src/` change. Gates passed: console lint/build, root build within budget, i18n gate, full console tests split into chunks, agent-env tests (557 passed), security scan (`high=0`), `check:facts`, `verify:docs`. Proof: `console/docs/proof/r235-consistency-audit.md`.

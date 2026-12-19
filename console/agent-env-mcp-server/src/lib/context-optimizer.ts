@@ -116,6 +116,13 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+/** Read only an own numeric weight, so inherited keys like `constructor` or `__proto__` never score. */
+function ownWeight(weights: Record<string, number> | undefined, key: string): number | undefined {
+  if (!weights || !Object.prototype.hasOwnProperty.call(weights, key)) return undefined
+  const value = weights[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
 function normalizeForDedupe(value: string): string {
   return value
     .toLowerCase()
@@ -175,10 +182,10 @@ export function rankAndPack(input: {
     const phrase = queryLower.length >= 3 && text.includes(queryLower) ? 0.12 : 0
     const authority = clamp(candidate.authority ?? DEFAULT_AUTHORITY[candidate.sourceType] ?? 0.65, 0, 1)
     const recency = recencyScore(candidate.timestamp, nowMs)
-    const sourceWeight = clamp(sourceWeights[candidate.sourceType] ?? 1, 0.3, 2.5)
+    const sourceWeight = clamp(ownWeight(sourceWeights, candidate.sourceType) ?? 1, 0.3, 2.5)
     const termWeight =
       queryTerms.length > 0
-        ? queryTerms.reduce((sum, term) => sum + clamp(termWeights[term] ?? 1, 0.5, 2), 0) / queryTerms.length
+        ? queryTerms.reduce((sum, term) => sum + clamp(ownWeight(termWeights, term) ?? 1, 0.5, 2), 0) / queryTerms.length
         : 1
     const relevance = roundScore((0.7 * overlap + 0.2 * authority + phrase + recency) * sourceWeight * termWeight)
     const candidateTokens = estimateTokens(title) + estimateTokens(excerpt) + 4

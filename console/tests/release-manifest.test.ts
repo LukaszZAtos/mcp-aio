@@ -545,6 +545,20 @@ async function main(): Promise<void> {
       assert.ok(distributionYml.includes(marker), `distribution.yml must include ${marker}`)
     }
 
+    // R248 regression: clean-install-smoke compares sorted tool names with a sorted expected list.
+    const cleanInstallSource = await readFile(join(agentDir, 'scripts', 'clean-install-smoke.mjs'), 'utf8')
+    const gatewayMatch = /gatewayTools:\s*\[([^\]]*)\]/.exec(cleanInstallSource)
+    assert.ok(gatewayMatch, 'clean-install-smoke declares gatewayTools')
+    const gatewayNames = [...gatewayMatch![1]!.matchAll(/'([^']+)'/g)].map((match) => match[1]!)
+    assert.deepEqual(gatewayNames, [...gatewayNames].sort(), 'expected gateway tool names must be sorted')
+    assert.deepEqual([...gatewayNames].sort(), [
+      'code_mode_exec',
+      'submit_feedback',
+      'tool_describe',
+      'tool_dispatch',
+      'tool_search',
+    ])
+
     console.log('PASS R211 release manifest fixture')
     console.log('PASS R228 T12 CycloneDX SBOM, validation and release artifact presence check')
     console.log('PASS R240 release manifest generation, registry dry-run and workflow order')

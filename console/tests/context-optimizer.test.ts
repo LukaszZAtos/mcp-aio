@@ -6,7 +6,8 @@
  * small frozen before/after measurement (raw source dump vs packed context).
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -16,6 +17,10 @@ import {
   type ContextCandidate,
 } from '../agent-env-mcp-server/src/lib/context-optimizer.js'
 import { ContextOptimizerStore } from '../agent-env-mcp-server/src/store/context-optimizer.js'
+import {
+  registerContextOptimizerTool,
+  type ContextOptimizerDeps,
+} from '../agent-env-mcp-server/src/tools/context-optimizer.js'
 import {
   extractPromptFromArgs,
   PromptHistoryStore,
@@ -158,6 +163,11 @@ async function main(): Promise<void> {
     assert.ok(recorded)
     assert.equal(recorded!.snippet.length <= 200, true, 'snippet is capped at 200 characters')
     assert.match(recorded!.contentHash, /^[0-9a-f]{64}$/)
+    assert.equal(
+      recorded!.contentHash,
+      createHash('sha256').update(recorded!.snippet, 'utf8').digest('hex'),
+      'contentHash is SHA-256 of the redacted snippet, not of the full prompt',
+    )
     assert.equal(recorded!.toolsUsed.length, 2)
     const rawHistory = await readFile(historyFile, 'utf8')
     assert.ok(!rawHistory.includes(secret), 'secret is not stored in prompt history')
@@ -313,6 +323,115 @@ async function main(): Promise<void> {
     }
     assert.ok(afterTokens < beforeTokens, 'packed context uses fewer tokens than the source dump')
     assert.equal(hitsAfter, hitsBefore, 'packed context keeps every required frozen fact')
+
+    // 8. Regression R248: inherited object keys must never be read as learned term weights.
+    const prototypeQuery = rankAndPack({
+      query: 'constructor __proto__ release check',
+      maxTokenBudget: 200,
+      candidates: [
+        {
+          sourceType: 'knowledge',
+          sourceRef: 'release/policy',
+          title: 'Release policy',
+          excerpt: 'release check constructor __proto__ policy',
+        },
+      ],
+    })
+    assert.ok(prototypeQuery.items.length > 0, 'prototype-key query still packs a matching item')
+    for (const item of prototypeQuery.items) {
+      assert.ok(Number.isFinite(item.relevance), `relevance stays finite for term ${item.title}`)
+    }
+    assert.ok(!prototypeQuery.package.includes('NaN'), 'package never prints NaN relevance')
+
+    // 9. Regression R248: a damaged state file is normalized, never a crash.
+    const brokenPath = join(dir, 'context-optimizer-broken.json')
+    await writeFile(
+      brokenPath,
+      JSON.stringify({
+        version: 1,
+        sourceWeights: { handover: 'oops', __proto__: 5 },
+        termWeights: { constructor: 4, deploy: 1.2 },
+        packs: [
+          {
+            id: 'broken-pack',
+            queryTerms: ['deploy', '__proto__'],
+            items: [
+              { id: 'item-1', sourceType: 'memory', sourceRef: 'm', tokens: 5, relevance: 0.5 },
+              { id: 'bad', sourceType: 'not_a_source' },
+            ],
+          },
+          { id: 5 },
+        ],
+        feedback: [
+          { id: 'fb-broken', packId: 'broken-pack' },
+          null,
+          { id: 'fb-2', packId: 'broken-pack', usedItemIds: ['item-1'], outcome: 'success' },
+        ],
+      }),
+    )
+    const broken = new ContextOptimizerStore(brokenPath)
+    const brokenSnapshot = await broken.experimentSnapshot()
+    assert.equal(brokenSnapshot.packs, 1, 'only the valid pack survives normalization')
+    assert.equal(brokenSnapshot.feedbackRecords, 2, 'valid feedback entries survive normalization')
+    const brokenFeedback = await broken.applyFeedback({
+      packId: 'broken-pack',
+      usedItemIds: ['item-1'],
+      outcome: 'success',
+    })
+    assert.equal(brokenFeedback.ok, true, 'feedback on a repaired state succeeds')
+    assert.ok(
+      Number.isFinite(brokenFeedback.weights!.termWeights.deploy ?? 1),
+      'learned term weight stays finite after corrupted state',
+    )
+    assert.ok((brokenFeedback.weights!.termWeights.deploy ?? 1) > 1.2, 'learned weight moves from its stored value')
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(brokenFeedback.weights!.termWeights, '__proto__'),
+      false,
+      'reserved key __proto__ is never stored as a weight',
+    )
+
+    // 10. Regression R248: history query searches the whole file, not only the newest limit entries.
+    const searchHistory = new PromptHistoryStore(join(dir, 'prompt-history-search.jsonl'))
+    await searchHistory.record({
+      prompt: 'oldest needle prompt for history search',
+      profile: 'coding',
+      tool: 'memory_search',
+      inputTokens: 5,
+      outputTokens: 2,
+      durationMs: 1,
+      outcome: 'success',
+    })
+    for (let index = 0; index < 24; index += 1) {
+      await searchHistory.record({
+        prompt: `unrelated workspace prompt number ${index}`,
+        profile: 'coding',
+        tool: 'memory_search',
+        inputTokens: 5,
+        outputTokens: 2,
+        durationMs: 1,
+        outcome: 'success',
+      })
+    }
+    type ToolHandler = (args: Record<string, unknown>) => Promise<{ content: Array<{ type: string; text?: string }> }>
+    const handlers = new Map<string, ToolHandler>()
+    registerContextOptimizerTool(
+      {
+        registerTool(name: string, _config: unknown, handler: unknown) {
+          if (name === 'context_optimizer') handlers.set(name, handler as ToolHandler)
+        },
+      } as never,
+      { promptHistory: searchHistory } as unknown as ContextOptimizerDeps,
+      { sessionId: 'ses-history-search', agent: 'tester' } as never,
+    )
+    const historyHandler = handlers.get('context_optimizer')
+    assert.ok(historyHandler, 'context_optimizer tool registered')
+    const historyReply = await historyHandler({ action: 'history', query: 'needle', limit: 5 })
+    const historyBody = JSON.parse(
+      historyReply.content.map((part: { type: string; text?: string }) => part.text ?? '').join('\n'),
+    )
+    assert.equal(historyBody.ok, true)
+    assert.equal(historyBody.count, 1, 'history query finds the oldest matching entry beyond the newest limit')
+    assert.ok(historyBody.entries[0].snippet.includes('needle'))
 
     process.stdout.write(
       `PASS R225 context optimizer: budget=ok dedupe=ok citations=ok redaction=ok feedback=ok empty=ok frozenTasks=${frozenTasks.length} beforeTokens=${beforeTokens} afterTokens=${afterTokens} hitsBefore=${hitsBefore} hitsAfter=${hitsAfter}\n`,

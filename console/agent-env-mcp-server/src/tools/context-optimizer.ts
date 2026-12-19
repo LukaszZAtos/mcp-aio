@@ -85,16 +85,18 @@ export function registerContextOptimizerTool(
     async (args) => {
       try {
         if (args.action === 'history') {
-          const listed = await deps.promptHistory.list({ limit: args.limit ?? 20 })
+          const limit = args.limit ?? 20
           const queryLower = (args.query ?? '').trim().toLowerCase()
           const terms = queryLower ? tokenizeContext(queryLower) : []
+          // A query must search all stored history, not only the newest `limit` entries.
+          const listed = await deps.promptHistory.list({ limit: queryLower ? 500 : limit })
           const entries = listed.entries
             .filter((entry) => {
               if (!queryLower) return true
               const text = `${entry.snippet} ${entry.toolsUsed.join(' ')} ${entry.profile}`.toLowerCase()
               return text.includes(queryLower) || terms.some((term) => text.includes(term))
             })
-            .slice(0, args.limit ?? 20)
+            .slice(0, limit)
           return okJson({
             ok: true,
             action: 'history',
