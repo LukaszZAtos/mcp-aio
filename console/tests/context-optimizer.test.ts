@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { checkContextCostModel } from '../scripts/context-cost-check.mts'
 
 import {
   estimateTokens,
@@ -459,6 +462,23 @@ async function main(): Promise<void> {
     assert.equal(deepBody.ok, true)
     assert.equal(deepBody.count, 1, 'history query searches past the newest 500 entries')
     assert.ok(deepBody.entries[0].snippet.includes('needle'))
+
+    // R282 (T74): every USD number in the context cost model recomputes from
+    // the stated tokens and cache multipliers (internal helper, no new suite).
+    {
+      const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+      const costDoc = await readFile(join(consoleRoot, 'docs', 'context-cost-model.md'), 'utf8')
+      const costCheck = checkContextCostModel(costDoc)
+      assert.equal(
+        costCheck.ok,
+        true,
+        `context cost figures must recompute within a cent: ${costCheck.mismatches.join('; ')}`,
+      )
+      assert.ok(costCheck.docFigures.length > 50, 'the doc carries the USD figures')
+      assert.ok(costDoc.includes('context-cost-check.mts'), 'the doc names the internal check script')
+      assert.ok(costDoc.includes('382-tool catalogue'), 'the doc keeps the script out of the tool catalogue')
+      assert.ok(costDoc.includes('T56 stays linear until D13'), 'T56 stays linear until D13')
+    }
 
     process.stdout.write(
       `PASS R225 context optimizer: budget=ok dedupe=ok citations=ok redaction=ok feedback=ok empty=ok frozenTasks=${frozenTasks.length} beforeTokens=${beforeTokens} afterTokens=${afterTokens} hitsBefore=${hitsBefore} hitsAfter=${hitsAfter}\n`,

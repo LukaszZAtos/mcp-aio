@@ -23,6 +23,23 @@ decided). No code, version, tool, gate threshold, ranking, frozen set or host
 change (0.1.72; 382/52/88/7/20/6 unchanged). Proof:
 `console/docs/proof/r281-t72-watchlist.md`.
 
+### Executable context-cost checks and carried history (R282 / T74)
+
+Added the internal script `console/scripts/context-cost-check.mts` (not an MCP
+tool; must not be added to the 382-tool catalogue). It recomputes every USD
+figure in `console/docs/context-cost-model.md` from the stated token counts,
+prices and 1.25x / 0.10x cache multipliers; `--check` exits non-zero when any
+figure is off by more than a cent. Extended the existing suite
+`console/tests/context-optimizer.test.ts` with the helper check (88 suites stay
+88). Added section 4 "Carried history sensitivity" to the cost model using
+stated assumptions, the Field Logic (2026-12-17), TokenBill (2026-12-18) and
+Parasail (2026-12-16) evidence, with growing (g = 42,800 per call) and flat
+(150,000 and 193,300 tokens) history rows that show the schema USD staying at
+$819.62 per 1,000 sessions while its share drops. T55/T56/T65 numbers, frozen
+sets, harness and thresholds are unchanged; T56 stays linear until D13. No
+version bump, no new tool. Proof:
+`console/docs/proof/r282-t74-context-cost-check.md`.
+
 ### SEP-3609 pre-merge request-security rows (R280 / T73)
 
 Added 14 rows to the R269 header-trust matrix in

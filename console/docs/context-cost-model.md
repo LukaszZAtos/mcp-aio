@@ -146,7 +146,69 @@ a gateway session in absolute dollars, and why a gateway session already
 starts 16.4x cheaper per task than full even at linear prices
 (`$0.1928` vs `$3.1584`).
 
-## 4. What these numbers assume and what they omit
+## 4. Carried history sensitivity (R282 / T74)
+
+The T65 numbers above count the schema, tool arguments and output only. A real
+host also resends the conversation history on each call. This section adds
+that term under stated assumptions. It does not change T55, T56 or the T65
+numbers above.
+
+Assumptions:
+
+- Full profile, one session with `N = 10` model calls, schema `190,610`
+  tokens, cache multipliers 1.25x write and 0.10x read, $2.00/M input.
+- History is a cacheable prefix: a block is written once (1.25x) when it first
+  appears and read (0.10x) on each later call that reuses it.
+- Growing history: every call adds `g` tokens; call `i` carries `(i - 1) x g`
+  tokens of earlier history. With `g = 42,800` (Field Logic median starting
+  context) the average carried history is `9 x 42,800 / 2 = 192,600` tokens,
+  close to the Field Logic average carried context of 193,300 tokens. History
+  cost per session is
+  `g x 2.00 / 1M x sum over i = 2..N of (1.25 + 0.10 x (N - i))`; for `N = 10`
+  the sum is `9 x 1.25 + 36 x 0.10 = 14.85`.
+- Flat history: every call resends the same `H` tokens; the cache factor is
+  then the schema factor `1.25 + 0.10 x 9 = 2.15`.
+
+Per 1,000 sessions, full profile, N = 10 calls:
+
+| History assumption | Schema USD | History USD (cached) | Total cached USD | Linear total USD (no cache) |
+| --- | ---: | ---: | ---: | ---: |
+| None (T65 section 2) | $819.62 | $0.00 | $819.62 | $3,812.20 |
+| Growing, g = 42,800 per call | $819.62 | $1,271.16 | $2,090.78 | $7,664.20 |
+| Flat 150,000 tokens per call | $819.62 | $645.00 | $1,464.62 | $6,812.20 |
+| Flat 193,300 tokens per call | $819.62 | $831.19 | $1,650.81 | $7,678.20 |
+
+The schema USD stays `$819.62` in every row: the T65 schema cost does not
+change when history grows. What changes is its share of the cached session:
+100% with no history, 39.2% with growing history, 56.0% with flat 150,000 and
+49.6% with flat 193,300. Cache saving against the linear total is 78.5% with
+no history and 72.7% with growing history (history adds more uncached-prefix
+writes relative to the model calls). A schema-only view therefore overstates
+the relative weight of the schema in a long session, while the absolute
+dollars above are a lower bound because they still omit system prompts,
+retrieval, user messages and tool-response text.
+
+Evidence cited:
+
+- **Field Logic (2026-12-17)**: 916 transcripts, 711 sessions, 57,451 requests
+  and 11.6B tokens; 11.1B tokens were re-read context; median starting context
+  42,800 tokens, average carried context 193,300 tokens, and 37% of sessions
+  above 150K tokens. The 150,000 and 193,300 rows are anchored on these
+  numbers.
+- **TokenBill (2026-12-18)**: eight official servers measured 489-17,161 tokens
+  per request (Notion 17,161); prompt caching cut the assumed monthly cost by
+  about 89%. Request payloads can exceed the schema alone, so the cache terms
+  matter even for small servers.
+- **Parasail (2026-12-16)**: 78% cache coverage, but two prefix-changing calls
+  caused 52% of uncached input. A growing history changes the prefix on every
+  call, so the formula above prices each new block as a 1.25x write.
+
+T56 stays linear until D13: `console/scripts/real-model-eval.mts` prices
+measured input and output at operator prices with no cache or history term.
+When D13 is answered and a real-model run exists, those fields get their first
+measured prices and this section can be re-evaluated.
+
+## 5. What these numbers assume and what they omit
 
 Assumed:
 
@@ -178,7 +240,7 @@ Omitted (so the numbers are lower bounds for a full session cost):
   cache terms. They stay linear until a real-model run exists (D13 is open,
   `pending key`).
 
-## 5. External evidence
+## 6. External evidence
 
 - **arXiv 2612.25352 (2026-12-15, "Frames")**: across 206,753 model calls and
   14,022 sessions, 89.9% of prompt tokens came from cache, yet cache writes
@@ -196,12 +258,19 @@ Omitted (so the numbers are lower bounds for a full session cost):
 
 Links: <https://arxiv.org/abs/2612.25352>, <https://a2sys.ai/blog/where-does-an-agents-money-go/>,
 <https://www.parasail.io/blog/prompt-caching-long-context-cost>,
-<https://arxiv.org/abs/2612.28833>.
+<https://arxiv.org/abs/2612.28833>,
+<https://theprimary.com/ai-tech/2026-12-17/interactive-coding-sessions-multiply-token-costs>,
+<https://tokenbill.dev/blog/mcp-server-token-costs/>.
 
-## 6. Reproduce
+## 7. Reproduce
 
-All formulas in sections 1-3 can be recomputed by hand from the token counts
-and prices shown; the proof `console/docs/proof/r270-t65-context-cost-model.md`
-lists the exact arithmetic and inputs. Source token counts: `src/facts.ts`
-measured schema values and `console/docs/proof-agent-ux/tasks.md` (current trace
-run of the R14 tasks). Existing T55/T56 outputs are unchanged.
+Every USD figure in this page is recomputed by the internal script
+`console/scripts/context-cost-check.mts` from the token counts and multipliers
+above (`npx tsx scripts/context-cost-check.mts --check`; it exits non-zero when
+any figure is off by more than a cent). The script is an internal check only:
+it is not an MCP tool and must not be added to the 382-tool catalogue. The
+proof `console/docs/proof/r270-t65-context-cost-model.md` lists the T65 hand
+arithmetic and inputs; `console/docs/proof/r282-t74-context-cost-check.md`
+records the script check. Source token counts: `src/facts.ts` measured schema
+values and `console/docs/proof-agent-ux/tasks.md` (current trace run of the
+R14 tasks). Existing T55/T56 outputs are unchanged.
