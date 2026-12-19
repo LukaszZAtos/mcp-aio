@@ -22,4 +22,6 @@ jobs:
           base64 -d /tmp/r337.b64 > /tmp/r337.bundle
           git fetch /tmp/r337.bundle HEAD:r337-incoming
           git cherry-pick 2f3a0909..r337-incoming
+          git checkout origin/main -- .github/workflows/site-version.yml
+          git commit --amend --no-edit
           git push origin HEAD:main
