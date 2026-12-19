@@ -1,0 +1,10 @@
+{
+  "key": "architecture/server-compile-cache",
+  "value": "R317 adds an opt-in V8 compile cache through NODE_COMPILE_CACHE. When the variable is set, server.ts flushes the cache at the listening step; when it is unset the startup path is unchanged. R325 pre-warms the cache in the console Docker image with bin/prewarm-cache.sh, marks it .prewarmed and falls back to a normal start when the cache is missing, read-only or unwritable. The cache holds compiled code only, never tokens or state.",
+  "tags": ["architecture", "performance", "r317", "r325"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

@@ -1,0 +1,10 @@
+{
+  "key": "architecture/state-quarantine",
+  "value": "R163: every JSON state store moves unreadable or schema-invalid files to a quarantine directory instead of silently resetting them. The store reports the corruption summary at startup and keeps the original bytes for recovery.",
+  "tags": ["architecture", "state", "r163"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

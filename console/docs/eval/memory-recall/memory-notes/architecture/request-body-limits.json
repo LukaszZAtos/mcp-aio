@@ -1,0 +1,10 @@
+{
+  "key": "architecture/request-body-limits",
+  "value": "R321 / T92: console/server.ts parseRequestBody accepts gzip, deflate and br request bodies on every route and build. JSON routes stop decompressing at 1 MiB (REQUEST_BODY_JSON_LIMIT_BYTES); form routes stop at 64 KiB (REQUEST_BODY_FORM_LIMIT_BYTES). Unknown encodings return 415 UNSUPPORTED_CONTENT_ENCODING, corrupt streams 400 INVALID_CONTENT_ENCODING and oversized bodies 413 REQUEST_BODY_TOO_LARGE. Dynamic responses stay uncompressed and the reverse proxy compresses them.",
+  "tags": ["architecture", "transport", "r321"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

@@ -1,0 +1,796 @@
+{
+  "label": "after",
+  "generatedAt": "2026-12-19T20:40:42.572Z",
+  "frozenSet": {
+    "path": "console/docs/eval/memory-recall/memory-recall-questions.json",
+    "sha256": "c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c",
+    "questions": 40,
+    "categories": {
+      "tool": 10,
+      "doc": 10,
+      "constant": 8,
+      "proof": 6,
+      "memory": 6
+    }
+  },
+  "corpus": {
+    "files": 383,
+    "chunks": 5255,
+    "bytes": 4452596,
+    "collection": "eval-workspace",
+    "source": "console docs top level + console docs/proof + agent-env src lib/tools/paid + agent-env-mcp-server/docs/memory.md + frozen memory notes"
+  },
+  "measurement": {
+    "repeatsPerQuery": 5,
+    "ragQuestionCount": 40,
+    "toolSearchQuestionCount": 10,
+    "latency": "median of 5 in-process repetitions per question, then median and nearest-rank p95 across questions; one warm-up query excluded"
+  },
+  "rag": {
+    "results": [
+      {
+        "id": "tool-01",
+        "category": "tool",
+        "query": "How do I save a persistent note that survives a restart?",
+        "expected": "console/agent-env-mcp-server/src/tools/memory.ts",
+        "rank": 4,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/docs/agent-ux.md",
+          "console/docs/agent-ux.md",
+          "console/agent-env-mcp-server/src/tools/memory.ts",
+          "console/agent-env-mcp-server/src/tools/evaluation.ts"
+        ],
+        "ms": 50.596
+      },
+      {
+        "id": "tool-02",
+        "category": "tool",
+        "query": "Find notes I stored earlier about a topic",
+        "expected": "console/agent-env-mcp-server/src/tools/memory.ts",
+        "rank": null,
+        "predicted": [
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "agent-env-mcp-server/docs/memory.md",
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/tools/promotion.ts"
+        ],
+        "ms": 87.118
+      },
+      {
+        "id": "tool-03",
+        "category": "tool",
+        "query": "Search my indexed repository documents for a passage",
+        "expected": "console/agent-env-mcp-server/src/tools/rag.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/rag.ts",
+          "console/agent-env-mcp-server/src/tools/rag.ts",
+          "console/agent-env-mcp-server/src/tools/rag.ts",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/agent-env-mcp-server/src/tools/rag.ts"
+        ],
+        "ms": 49.769
+      },
+      {
+        "id": "tool-04",
+        "category": "tool",
+        "query": "Add a folder of source files to the local knowledge index",
+        "expected": "console/agent-env-mcp-server/src/tools/rag.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/rag.ts",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/docs/capability-map.md",
+          "console/agent-env-mcp-server/src/lib/capabilities.ts",
+          "console/docs/site-captures.md"
+        ],
+        "ms": 61.525
+      },
+      {
+        "id": "tool-05",
+        "category": "tool",
+        "query": "Run a program with separate arguments in an isolated sandbox cell",
+        "expected": "console/agent-env-mcp-server/src/tools/sandbox.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/sandbox.ts",
+          "console/agent-env-mcp-server/src/tools/sandbox.ts",
+          "console/agent-env-mcp-server/src/tools/sandbox.ts",
+          "console/agent-env-mcp-server/src/tools/sandbox.ts",
+          "console/agent-env-mcp-server/src/tools/sandbox.ts"
+        ],
+        "ms": 60.374
+      },
+      {
+        "id": "tool-06",
+        "category": "tool",
+        "query": "Show the latest commits in this git repository",
+        "expected": "console/agent-env-mcp-server/src/tools/git.ts",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/docs/proof/r294-ci-concurrency.md",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/docs/i18n.md",
+          "console/docs/operator-runbook.md"
+        ],
+        "ms": 75.634
+      },
+      {
+        "id": "tool-07",
+        "category": "tool",
+        "query": "Download a web page and return its readable text",
+        "expected": "console/agent-env-mcp-server/src/tools/web.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/web.ts",
+          "console/agent-env-mcp-server/src/lib/capabilities.ts",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/docs/capability-map.md",
+          "console/docs/agent-ux.md"
+        ],
+        "ms": 67.252
+      },
+      {
+        "id": "tool-08",
+        "category": "tool",
+        "query": "Add an item to the shared task list",
+        "expected": "console/agent-env-mcp-server/src/tools/tasks.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/tasks.ts",
+          "console/docs/agent-ux.md",
+          "console/docs/agent-ux.md",
+          "console/agent-env-mcp-server/src/tools/notebook.ts",
+          "console/docs/agent-ux.md"
+        ],
+        "ms": 82.19
+      },
+      {
+        "id": "tool-09",
+        "category": "tool",
+        "query": "Run the project test suite and summarize results",
+        "expected": "console/agent-env-mcp-server/src/tools/test.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/test.ts",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts",
+          "console/agent-env-mcp-server/src/lib/playbooks.ts",
+          "console/agent-env-mcp-server/src/tools/promotion.ts",
+          "console/agent-env-mcp-server/src/tools/test.ts"
+        ],
+        "ms": 66.994
+      },
+      {
+        "id": "tool-10",
+        "category": "tool",
+        "query": "Create a scoped API token for an agent",
+        "expected": "console/agent-env-mcp-server/src/tools/tokens.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/tools/tokens.ts",
+          "console/agent-env-mcp-server/src/tools/agents.ts",
+          "console/agent-env-mcp-server/src/tools/agents.ts",
+          "console/agent-env-mcp-server/src/lib/profiler.ts",
+          "console/docs/proof/r175-list-changed-all-tokens.md"
+        ],
+        "ms": 68.901
+      },
+      {
+        "id": "doc-01",
+        "category": "doc",
+        "query": "How does tool_search rank tools and what does the compact result include?",
+        "expected": "console/docs/tool-discovery.md",
+        "rank": 4,
+        "predicted": [
+          "console/docs/agent-ux.md",
+          "console/docs/usage-learning.md",
+          "console/docs/agent-ux.md",
+          "console/docs/tool-discovery.md",
+          "console/docs/usage-learning.md"
+        ],
+        "ms": 60.752
+      },
+      {
+        "id": "doc-02",
+        "category": "doc",
+        "query": "Which request body encodings are supported and what are the decompressed size limits?",
+        "expected": "console/docs/transport-conformance.md",
+        "rank": 3,
+        "predicted": [
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/transport-conformance.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/transport-conformance.md"
+        ],
+        "ms": 60.163
+      },
+      {
+        "id": "doc-03",
+        "category": "doc",
+        "query": "How do OAuth protected resource and authorization server metadata work?",
+        "expected": "console/docs/oauth-conformance.md",
+        "rank": null,
+        "predicted": [
+          "console/docs/discovery-readiness.md",
+          "console/docs/self-setup.md",
+          "console/docs/proof/r144-mcp-setup-json.md",
+          "console/docs/proof/r140-oauth-one-screen.md",
+          "console/docs/server-card.md"
+        ],
+        "ms": 64.833
+      },
+      {
+        "id": "doc-04",
+        "category": "doc",
+        "query": "How do I export and import memory notes as a tarball?",
+        "expected": "agent-env-mcp-server/docs/memory.md",
+        "rank": 1,
+        "predicted": [
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/tools/memory.ts",
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/lib/elicitation.ts",
+          "agent-env-mcp-server/docs/memory.md"
+        ],
+        "ms": 62.733
+      },
+      {
+        "id": "doc-05",
+        "category": "doc",
+        "query": "How does the poisoning scanner classify prompt injection in untrusted content?",
+        "expected": "console/docs/poisoning-scanner.md",
+        "rank": 2,
+        "predicted": [
+          "console/docs/incident-response.md",
+          "console/docs/poisoning-scanner.md",
+          "console/docs/untrusted-content.md",
+          "console/docs/untrusted-content.md",
+          "console/docs/incident-response.md"
+        ],
+        "ms": 64.402
+      },
+      {
+        "id": "doc-06",
+        "category": "doc",
+        "query": "How do MCP Apps read-only views enforce read-only tool access?",
+        "expected": "console/docs/mcp-apps.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/mcp-apps.md",
+          "console/docs/proof/r302-t81-apps-readonly-guard.md",
+          "console/docs/mcp-apps.md",
+          "console/docs/mcp-apps.md",
+          "console/docs/mcp-apps.md"
+        ],
+        "ms": 78.415
+      },
+      {
+        "id": "doc-07",
+        "category": "doc",
+        "query": "How are corrupt state files moved to quarantine?",
+        "expected": "console/docs/state.md",
+        "rank": null,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/json-store.ts",
+          "console/docs/operator-runbook.md",
+          "console/agent-env-mcp-server/src/lib/json-store.ts",
+          "console/docs/proof/r155-state-quarantine-agent-limits.md",
+          "console/agent-env-mcp-server/src/tools/memory.ts"
+        ],
+        "ms": 67.767
+      },
+      {
+        "id": "doc-08",
+        "category": "doc",
+        "query": "How does usage learning rank tools and show next likely tool hints?",
+        "expected": "console/docs/usage-learning.md",
+        "rank": 2,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/tracing.ts",
+          "console/docs/usage-learning.md",
+          "console/agent-env-mcp-server/src/lib/tracing.ts",
+          "console/docs/usage-learning.md",
+          "console/docs/usage-learning.md"
+        ],
+        "ms": 68.367
+      },
+      {
+        "id": "doc-09",
+        "category": "doc",
+        "query": "How does the context optimizer pack and score context candidates?",
+        "expected": "console/docs/context-optimizer.md",
+        "rank": 2,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts",
+          "console/docs/context-optimizer.md",
+          "console/agent-env-mcp-server/src/tools/context-optimizer.ts",
+          "console/docs/context-optimizer.md",
+          "console/docs/context-optimizer.md"
+        ],
+        "ms": 81.651
+      },
+      {
+        "id": "doc-10",
+        "category": "doc",
+        "query": "How do host setup smoke checks cover every host configuration?",
+        "expected": "console/docs/host-smoke.md",
+        "rank": null,
+        "predicted": [
+          "console/docs/proof/r149-hosts-setup-doctor.md",
+          "console/docs/README.md",
+          "console/docs/host-matrix.md",
+          "console/docs/doctor.md",
+          "console/docs/proof/r222-bug-hunt.md"
+        ],
+        "ms": 79.189
+      },
+      {
+        "id": "constant-01",
+        "category": "constant",
+        "query": "Where is the default maximum size for reading JSON state files defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/json-store.ts",
+        "rank": 3,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/bounded-read.ts",
+          "console/docs/state.md",
+          "console/agent-env-mcp-server/src/lib/json-store.ts",
+          "console/docs/large-results.md",
+          "console/docs/state.md"
+        ],
+        "ms": 70.677
+      },
+      {
+        "id": "constant-02",
+        "category": "constant",
+        "query": "Where is the maximum number of top-level tool parameters defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+          "console/docs/proof/r315-contributor-guide.md",
+          "console/docs/proof/r221-blind-set.md",
+          "console/docs/continuous-improvement.md"
+        ],
+        "ms": 78.163
+      },
+      {
+        "id": "constant-03",
+        "category": "constant",
+        "query": "Where is the cache TTL for the Skills extension defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/skills-extension.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/skills-extension.ts",
+          "console/agent-env-mcp-server/src/lib/skills-extension.ts",
+          "console/docs/sdk-2.6-readiness.md",
+          "console/docs/sdk-2.6-readiness.md",
+          "console/docs/skills-over-mcp.md"
+        ],
+        "ms": 73.02
+      },
+      {
+        "id": "constant-04",
+        "category": "constant",
+        "query": "Where is the default TTL for paid tool consent defined?",
+        "expected": "console/agent-env-mcp-server/src/paid/consents.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/paid/consents.ts",
+          "console/agent-env-mcp-server/src/paid/consents.ts",
+          "console/docs/paid-tools.md",
+          "console/agent-env-mcp-server/src/paid/consents.ts",
+          "console/agent-env-mcp-server/src/paid/cli.ts"
+        ],
+        "ms": 65.752
+      },
+      {
+        "id": "constant-05",
+        "category": "constant",
+        "query": "Where is the heartbeat interval for the Events extension stream defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/events-extension.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/agent-env-mcp-server/src/lib/events-extension.ts",
+          "console/docs/events.md",
+          "console/docs/host-smoke.md"
+        ],
+        "ms": 75.391
+      },
+      {
+        "id": "constant-06",
+        "category": "constant",
+        "query": "Where are the context optimizer relevance and excerpt defaults defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/context-optimizer.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts",
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts",
+          "console/docs/context-optimizer.md",
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts",
+          "console/agent-env-mcp-server/src/lib/context-optimizer.ts"
+        ],
+        "ms": 62.251
+      },
+      {
+        "id": "constant-07",
+        "category": "constant",
+        "query": "Where is the tokenizer encoding constant defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/token-count.ts",
+        "rank": 2,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts",
+          "console/agent-env-mcp-server/src/lib/token-count.ts",
+          "console/agent-env-mcp-server/src/lib/schema-tokens.generated.ts",
+          "console/agent-env-mcp-server/src/lib/token-count.ts",
+          "console/agent-env-mcp-server/src/tools/telemetry.ts"
+        ],
+        "ms": 51.196
+      },
+      {
+        "id": "constant-08",
+        "category": "constant",
+        "query": "Where is the list response page size constant defined?",
+        "expected": "console/agent-env-mcp-server/src/lib/list-order.ts",
+        "rank": 1,
+        "predicted": [
+          "console/agent-env-mcp-server/src/lib/list-order.ts",
+          "console/agent-env-mcp-server/src/lib/ssrf.ts",
+          "agent-env-mcp-server/docs/memory.md",
+          "console/agent-env-mcp-server/src/lib/list-order.ts",
+          "console/agent-env-mcp-server/src/lib/skills-extension.ts"
+        ],
+        "ms": 68.996
+      },
+      {
+        "id": "proof-01",
+        "category": "proof",
+        "query": "Find the proof for R321 compressed request bodies.",
+        "expected": "console/docs/proof/r321-t92-compressed-bodies.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md"
+        ],
+        "ms": 75.155
+      },
+      {
+        "id": "proof-02",
+        "category": "proof",
+        "query": "Find the proof for R317 V8 compile cache.",
+        "expected": "console/docs/proof/r317-v8-compile-cache.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r317-v8-compile-cache.md"
+        ],
+        "ms": 84.928
+      },
+      {
+        "id": "proof-03",
+        "category": "proof",
+        "query": "Find the proof for R325 compile cache in the Docker image.",
+        "expected": "console/docs/proof/r325-docker-compile-cache.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md"
+        ],
+        "ms": 98.334
+      },
+      {
+        "id": "proof-04",
+        "category": "proof",
+        "query": "Find the proof for R329 hostile repository gpg.program.",
+        "expected": "console/docs/proof/r329-december-advisory-audit.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/eval/memory-recall/memory-notes/incidents/hostile-repo-gpg-program.json",
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/proof/r329-december-advisory-audit.md"
+        ],
+        "ms": 92.444
+      },
+      {
+        "id": "proof-05",
+        "category": "proof",
+        "query": "Find the proof for R330 container doctor.",
+        "expected": "console/docs/proof/r330-container-doctor.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r330-container-doctor.md",
+          "console/docs/proof/r330-container-doctor.md",
+          "console/docs/proof/r330-container-doctor.md",
+          "console/docs/proof/r330-container-doctor.md",
+          "console/docs/proof/r330-container-doctor.md"
+        ],
+        "ms": 63.057
+      },
+      {
+        "id": "proof-06",
+        "category": "proof",
+        "query": "Find the proof for R318 identity preflight allowlist.",
+        "expected": "console/docs/proof/r318-t91-preflight-green.md",
+        "rank": 1,
+        "predicted": [
+          "console/docs/proof/r318-t91-preflight-green.md",
+          "console/docs/proof/r318-t91-preflight-green.md",
+          "console/docs/proof/r318-t91-preflight-green.md",
+          "console/docs/proof/r318-t91-preflight-green.md",
+          "console/docs/discovery-readiness.md"
+        ],
+        "ms": 59.527
+      },
+      {
+        "id": "memory-01",
+        "category": "memory",
+        "query": "What memory note records the request body size limits and supported encodings?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/architecture/request-body-limits.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/architecture/request-body-limits.json",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md",
+          "console/docs/transport-conformance.md",
+          "console/docs/proof/r321-t92-compressed-bodies.md"
+        ],
+        "ms": 65.929
+      },
+      {
+        "id": "memory-02",
+        "category": "memory",
+        "query": "What memory note records the decision to stay on SDK 2.5.0?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/decisions/sdk-2.6-adoption.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/decisions/sdk-2.6-adoption.json",
+          "console/docs/sdk-2.6-readiness.md",
+          "console/docs/proof/r272-t67-sdk-readiness.md",
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts",
+          "console/agent-env-mcp-server/src/lib/tool-surface.ts"
+        ],
+        "ms": 75.182
+      },
+      {
+        "id": "memory-03",
+        "category": "memory",
+        "query": "What memory note records that registry sweep enforcement stays disabled?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/decisions/registry-sweep-enforcement.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/decisions/registry-sweep-enforcement.json",
+          "console/docs/discovery-readiness.md",
+          "console/docs/discovery-readiness.md",
+          "console/docs/proof/r293-t78-discovery.md",
+          "console/docs/proof/r293-t78-discovery.md"
+        ],
+        "ms": 73.291
+      },
+      {
+        "id": "memory-04",
+        "category": "memory",
+        "query": "What memory note lists the checks to run before a push?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/operations/pre-push-checks.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/operations/pre-push-checks.json",
+          "console/agent-env-mcp-server/src/lib/seed-content.ts",
+          "console/docs/ci-concurrency.md",
+          "agent-env-mcp-server/docs/memory.md",
+          "console/docs/proof/r251-t50-auth-parity.md"
+        ],
+        "ms": 77.398
+      },
+      {
+        "id": "memory-05",
+        "category": "memory",
+        "query": "What memory note records the hostile repository gpg.program incident?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/incidents/hostile-repo-gpg-program.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/incidents/hostile-repo-gpg-program.json",
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/docs/proof/r329-december-advisory-audit.md",
+          "console/agent-env-mcp-server/src/tools/tool-search.ts"
+        ],
+        "ms": 72.752
+      },
+      {
+        "id": "memory-06",
+        "category": "memory",
+        "query": "What memory note explains the server compile cache?",
+        "expected": "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
+        "rank": 1,
+        "predicted": [
+          "console/docs/eval/memory-recall/memory-notes/architecture/server-compile-cache.json",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md",
+          "console/docs/proof/r317-v8-compile-cache.md",
+          "console/docs/proof/r325-docker-compile-cache.md"
+        ],
+        "ms": 61.514
+      }
+    ],
+    "recallAt1": 0.675,
+    "recallAt5": 0.875,
+    "medianMs": 68.634,
+    "p95Ms": 87.118
+  },
+  "toolSearch": {
+    "results": [
+      {
+        "id": "tool-01",
+        "category": "tool",
+        "query": "How do I save a persistent note that survives a restart?",
+        "expected": "memory_set",
+        "rank": 1,
+        "predicted": [
+          "memory_set",
+          "handover_save",
+          "memory_get",
+          "memory_list",
+          "memory_delete"
+        ],
+        "ms": 23.343
+      },
+      {
+        "id": "tool-02",
+        "category": "tool",
+        "query": "Find notes I stored earlier about a topic",
+        "expected": "memory_search",
+        "rank": 1,
+        "predicted": [
+          "memory_search",
+          "memory_get",
+          "memory_list",
+          "memory_set",
+          "memory_delete"
+        ],
+        "ms": 17.53
+      },
+      {
+        "id": "tool-03",
+        "category": "tool",
+        "query": "Search my indexed repository documents for a passage",
+        "expected": "rag_search",
+        "rank": null,
+        "predicted": [
+          "git_log",
+          "git_diff",
+          "git_branch",
+          "git_commit",
+          "git_status"
+        ],
+        "ms": 13.99
+      },
+      {
+        "id": "tool-04",
+        "category": "tool",
+        "query": "Add a folder of source files to the local knowledge index",
+        "expected": "rag_index_workspace",
+        "rank": 1,
+        "predicted": [
+          "rag_index_workspace",
+          "source_add",
+          "orchestrator_claim_paths",
+          "fs_write",
+          "rag_ingest_text"
+        ],
+        "ms": 18.742
+      },
+      {
+        "id": "tool-05",
+        "category": "tool",
+        "query": "Run a program with separate arguments in an isolated sandbox cell",
+        "expected": "sandbox_run",
+        "rank": 1,
+        "predicted": [
+          "sandbox_run",
+          "sandbox_create",
+          "sandbox_exec",
+          "sandbox_list",
+          "sandbox_destroy"
+        ],
+        "ms": 13.99
+      },
+      {
+        "id": "tool-06",
+        "category": "tool",
+        "query": "Show the latest commits in this git repository",
+        "expected": "git_log",
+        "rank": 1,
+        "predicted": [
+          "git_log",
+          "git_commit",
+          "git_status",
+          "git_branch",
+          "git_diff"
+        ],
+        "ms": 12.686
+      },
+      {
+        "id": "tool-07",
+        "category": "tool",
+        "query": "Download a web page and return its readable text",
+        "expected": "web_fetch",
+        "rank": 1,
+        "predicted": [
+          "web_fetch",
+          "doc_to_markdown",
+          "pages_delete",
+          "pages_deploy",
+          "pages_status"
+        ],
+        "ms": 7.436
+      },
+      {
+        "id": "tool-08",
+        "category": "tool",
+        "query": "Add an item to the shared task list",
+        "expected": "task_add",
+        "rank": 1,
+        "predicted": [
+          "task_add",
+          "task_list",
+          "orchestrator_list_task_plans",
+          "golden_task_save",
+          "task_remove"
+        ],
+        "ms": 10.038
+      },
+      {
+        "id": "tool-09",
+        "category": "tool",
+        "query": "Run the project test suite and summarize results",
+        "expected": "test_run",
+        "rank": 1,
+        "predicted": [
+          "test_run",
+          "test_detect",
+          "test_failures",
+          "test_rerun_failed",
+          "eval_suite_list"
+        ],
+        "ms": 6.106
+      },
+      {
+        "id": "tool-10",
+        "category": "tool",
+        "query": "Create a scoped API token for an agent",
+        "expected": "token_create",
+        "rank": 1,
+        "predicted": [
+          "token_create",
+          "agent_create",
+          "agent_revoke_token",
+          "agent_rotate_token",
+          "agent_handoff_capsule_create"
+        ],
+        "ms": 5.053
+      }
+    ],
+    "catalogTools": 382,
+    "recallAt1": 0.9,
+    "recallAt5": 0.9,
+    "medianMs": 13.338,
+    "p95Ms": 23.343
+  }
+}

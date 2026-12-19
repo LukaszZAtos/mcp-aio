@@ -41,7 +41,43 @@ try {
   assert.equal(bigResult.indexedFiles, 0)
   assert.equal(bigResult.totalChunksAdded, 0)
   assert.deepEqual(bigResult.files, [])
+
+  // R332 / T101: natural-language queries must find snake_case constants and
+  // code identifiers without typing the identifier exactly.
+  for (const index of [1, 2, 3]) {
+    await store.ingestText({
+      collection: 'retry',
+      title: `retry-guide-${index}.md`,
+      sourcePath: `retry-guide-${index}.md`,
+      content: `Retry guide ${index}. A short retry guide about retry attempts and backoff.`,
+    })
+  }
+  const retryDoc = await store.ingestText({
+    collection: 'retry',
+    title: 'retry-policy.ts',
+    sourcePath: 'retry-policy.ts',
+    content: 'export function runWithRetry() {\n  return MAX_RETRY_ATTEMPTS\n}\nexport const MAX_RETRY_ATTEMPTS = 3\n',
+  })
+  assert.ok(retryDoc.document.id)
+  const natural = await store.search({ query: 'Where is the maximum number of retry attempts defined?', collection: 'retry', limit: 5 })
+  assert.equal(natural.hits[0]?.sourcePath, 'retry-policy.ts', 'a natural-language query must rank the constant document first')
+
+  // R332 / T101: the cached index must refresh after a workspace file changes.
+  const refreshPath = join(dir, 'refresh.txt')
+  await writeFile(refreshPath, 'alpha policy for the old release gate')
+  await store.indexWorkspace({ path: 'refresh.txt', collection: 'refresh' })
+  const beforeChange = await store.search({ query: 'old release gate', collection: 'refresh', limit: 5 })
+  assert.match(beforeChange.hits[0]?.excerpt ?? '', /old release gate/)
+  await writeFile(refreshPath, 'omega policy for the new deploy gate')
+  const refreshed = await store.indexWorkspace({ path: 'refresh.txt', collection: 'refresh' })
+  assert.equal(refreshed.indexedFiles, 1)
+  const afterChange = await store.search({ query: 'new deploy gate', collection: 'refresh', limit: 5 })
+  assert.match(afterChange.hits[0]?.excerpt ?? '', /new deploy gate/)
+  const gone = await store.search({ query: 'old release gate', collection: 'refresh', limit: 5 })
+  assert.equal(gone.hits.some((hit) => /old release gate/.test(hit.excerpt)), false, 'stale text must not stay after a refresh')
+
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
+  console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

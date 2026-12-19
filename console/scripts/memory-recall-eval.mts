@@ -1,0 +1,332 @@
+#!/usr/bin/env tsx
+/**
+ * R332 / T101: measure the knowledge store on the frozen 40-question set.
+ *
+ * Measures recall@1, recall@5, median latency and p95 latency for:
+ * - the RAG index over the workspace docs, proofs, source files and memory notes
+ * - tool_search over the full 382-tool catalogue (tool-finding questions)
+ *
+ * The script verifies the frozen question-set SHA-256 before it runs any query.
+ * It never changes the question file.
+ *
+ * Run from console/:
+ *   npx tsx scripts/memory-recall-eval.mts --label before --write docs/eval/memory-recall/run-before.json
+ */
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, extname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { config } from '../agent-env-mcp-server/src/config.js'
+import { RagStore } from '../agent-env-mcp-server/src/store/rag.js'
+import { searchToolCatalog } from '../agent-env-mcp-server/src/tools/tool-search.js'
+import { loadSnapshotCatalog } from './lib/agent-ux-scale.mts'
+
+interface FrozenQuestion {
+  id: string
+  category: 'tool' | 'doc' | 'constant' | 'proof' | 'memory'
+  query: string
+  expected: { path: string; tool?: string; constant?: string }
+}
+
+interface FrozenSet {
+  schema: string
+  frozenAt: string
+  questions: FrozenQuestion[]
+}
+
+interface QueryResult {
+  id: string
+  category: string
+  query: string
+  expected: string
+  rank: number | null
+  predicted: string[]
+  ms: number
+}
+
+const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const repoRoot = resolve(consoleRoot, '..')
+const evalDir = join(consoleRoot, 'docs', 'eval', 'memory-recall')
+const questionsPath = join(evalDir, 'memory-recall-questions.json')
+const sidecarPath = `${questionsPath}.sha256`
+const snapshotPath = join(consoleRoot, 'docs', 'proof-agent-ux', 'tools-snapshot.json')
+
+const ALLOWED_TEXT_EXTENSIONS = new Set([
+  '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.md', '.mdx', '.txt',
+  '.yaml', '.yml', '.toml', '.html', '.css', '.scss', '.sql', '.sh', '.py',
+  '.go', '.rs', '.java', '.kt', '.rb', '.php', '.c', '.h', '.cpp', '.hpp',
+  '.xml', '.csv', '.graphql', '.prisma', '.dockerfile',
+])
+const MAX_FILE_BYTES = 256_000
+const REPEATS = 5
+
+function argValue(name: string): string | null {
+  const prefix = `--${name}=`
+  const hit = process.argv.find((arg) => arg.startsWith(prefix))
+  if (hit) return hit.slice(prefix.length)
+  const index = process.argv.indexOf(`--${name}`)
+  return index >= 0 ? (process.argv[index + 1] ?? null) : null
+}
+
+function hasFlag(name: string): boolean {
+  return process.argv.includes(`--${name}`)
+}
+
+function sha256Hex(text: string): string {
+  return createHash('sha256').update(text).digest('hex')
+}
+
+function round(value: number, digits = 3): number {
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!
+}
+
+function p95(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const rank = Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)
+  return sorted[Math.max(0, rank)]!
+}
+
+async function walkFiles(dir: string, skip: (fullPath: string) => boolean): Promise<string[]> {
+  const out: string[] = []
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+  entries.sort((a, b) => a.name.localeCompare(b.name))
+  for (const entry of entries) {
+    const full = join(dir, entry.name)
+    if (skip(full)) continue
+    if (entry.isDirectory()) {
+      out.push(...(await walkFiles(full, skip)))
+      continue
+    }
+    if (!entry.isFile()) continue
+    const ext = extname(entry.name).toLowerCase()
+    if (!ALLOWED_TEXT_EXTENSIONS.has(ext)) continue
+    const info = await stat(full)
+    if (info.size === 0 || info.size > MAX_FILE_BYTES) continue
+    out.push(full)
+  }
+  return out
+}
+
+async function corpusFiles(): Promise<string[]> {
+  const files: string[] = []
+  const docsDir = join(consoleRoot, 'docs')
+  for (const entry of (await readdir(docsDir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isFile() && entry.name.endsWith('.md')) files.push(join(docsDir, entry.name))
+  }
+  const skip = (full: string): boolean => {
+    const rel = relative(repoRoot, full).replace(/\\/g, '/')
+    if (rel === 'console/docs/proof/r332-memory-recall.md') return true
+    return false
+  }
+  files.push(...(await walkFiles(join(docsDir, 'proof'), skip)))
+  files.push(...(await walkFiles(join(consoleRoot, 'agent-env-mcp-server', 'src', 'lib'), skip)))
+  files.push(...(await walkFiles(join(consoleRoot, 'agent-env-mcp-server', 'src', 'tools'), skip)))
+  files.push(...(await walkFiles(join(consoleRoot, 'agent-env-mcp-server', 'src', 'paid'), skip)))
+  files.push(join(repoRoot, 'agent-env-mcp-server', 'docs', 'memory.md'))
+  files.push(...(await walkFiles(join(evalDir, 'memory-notes'), skip)))
+  return [...new Set(files)].sort()
+}
+
+async function verifyFrozenSet(): Promise<{ text: string; set: FrozenSet; sidecar: string; questionsHash: string }> {
+  const text = await readFile(questionsPath, 'utf8')
+  const sidecarRaw = (await readFile(sidecarPath, 'utf8')).trim()
+  const sidecar = sidecarRaw.split(/\s+/)[0] ?? ''
+  const actual = sha256Hex(text)
+  if (!sidecar || sidecar !== actual) {
+    throw new Error(`frozen question set hash mismatch: sidecar=${sidecar || '(empty)'} actual=${actual}`)
+  }
+  const parsed = JSON.parse(text) as FrozenSet
+  if (parsed.questions.length !== 40) throw new Error(`frozen set must have 40 questions, got ${parsed.questions.length}`)
+  const ids = new Set(parsed.questions.map((q) => q.id))
+  if (ids.size !== parsed.questions.length) throw new Error('frozen set has duplicate question ids')
+  for (const question of parsed.questions) {
+    if (!question.expected.path) throw new Error(`question ${question.id} has no expected path`)
+    if (question.category === 'tool' && !question.expected.tool) {
+      throw new Error(`tool question ${question.id} has no expected tool`)
+    }
+  }
+  return { text, set: parsed, sidecar, questionsHash: actual }
+}
+
+async function buildRagIndex(): Promise<{ store: RagStore; stats: { files: number; chunks: number; bytes: number } }> {
+  const tempDir = await mkdtemp(join(tmpdir(), 'memory-recall-'))
+  const store = new RagStore(join(tempDir, 'rag-index.json'), { ...config, workspaceDir: repoRoot })
+  await store.init()
+  const files = await corpusFiles()
+  let bytes = 0
+  for (const file of files) {
+    const content = await readFile(file, 'utf8')
+    bytes += Buffer.byteLength(content, 'utf8')
+    const rel = relative(repoRoot, file).replace(/\\/g, '/')
+    await store.ingestText({
+      collection: 'eval-workspace',
+      title: rel,
+      sourcePath: rel,
+      content,
+      tags: ['eval', 'workspace', extname(rel).replace('.', '') || 'file'],
+    })
+  }
+  const collections = await store.listCollections()
+  return { store, stats: { files: files.length, chunks: collections.totalChunks, bytes } }
+}
+
+async function measureRag(
+  questions: FrozenQuestion[],
+  store: RagStore,
+): Promise<{ results: QueryResult[]; recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }> {
+  await store.search({ query: 'warm up the rag index', collection: 'eval-workspace', limit: 5 })
+  const results: QueryResult[] = []
+  for (const question of questions) {
+    const latencies: number[] = []
+    let predicted: string[] = []
+    for (let repeat = 0; repeat < REPEATS; repeat += 1) {
+      const started = performance.now()
+      const response = await store.search({ query: question.query, collection: 'eval-workspace', limit: 5 })
+      latencies.push(performance.now() - started)
+      if (repeat === 0) {
+        predicted = response.hits.map((hit) => hit.sourcePath ?? hit.title)
+      }
+    }
+    const rank = predicted.indexOf(question.expected.path) + 1
+    results.push({
+      id: question.id,
+      category: question.category,
+      query: question.query,
+      expected: question.expected.path,
+      rank: rank > 0 ? rank : null,
+      predicted,
+      ms: round(median(latencies)),
+    })
+  }
+  const latencies = results.map((item) => item.ms)
+  const hit1 = results.filter((item) => item.rank === 1).length
+  const hit5 = results.filter((item) => item.rank !== null && item.rank <= 5).length
+  return {
+    results,
+    recallAt1: round(hit1 / results.length, 4),
+    recallAt5: round(hit5 / results.length, 4),
+    medianMs: round(median(latencies)),
+    p95Ms: round(p95(latencies)),
+  }
+}
+
+async function measureToolSearch(
+  questions: FrozenQuestion[],
+): Promise<{ results: QueryResult[]; catalogTools: number; recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }> {
+  const catalog = await loadSnapshotCatalog(snapshotPath)
+  searchToolCatalog(catalog, { query: 'warm up the tool search catalog', limit: 5 })
+  const toolQuestions = questions.filter((question) => question.category === 'tool')
+  const results: QueryResult[] = []
+  for (const question of toolQuestions) {
+    const expected = question.expected.tool!
+    const latencies: number[] = []
+    let predicted: string[] = []
+    for (let repeat = 0; repeat < REPEATS; repeat += 1) {
+      const started = performance.now()
+      const response = searchToolCatalog(catalog, { query: question.query, limit: 5 })
+      latencies.push(performance.now() - started)
+      if (repeat === 0) predicted = response.matches.map((match) => match.name)
+    }
+    const rank = predicted.indexOf(expected) + 1
+    results.push({
+      id: question.id,
+      category: question.category,
+      query: question.query,
+      expected,
+      rank: rank > 0 ? rank : null,
+      predicted,
+      ms: round(median(latencies)),
+    })
+  }
+  const latencies = results.map((item) => item.ms)
+  const hit1 = results.filter((item) => item.rank === 1).length
+  const hit5 = results.filter((item) => item.rank !== null && item.rank <= 5).length
+  return {
+    results,
+    catalogTools: catalog.length,
+    recallAt1: round(hit1 / results.length, 4),
+    recallAt5: round(hit5 / results.length, 4),
+    medianMs: round(median(latencies)),
+    p95Ms: round(p95(latencies)),
+  }
+}
+
+function markdownSummary(label: string, report: Record<string, unknown>): string {
+  const rag = report.rag as { recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }
+  const tool = report.toolSearch as { recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }
+  return [
+    `label=${label}`,
+    `rag recall@1=${rag.recallAt1} recall@5=${rag.recallAt5} median=${rag.medianMs}ms p95=${rag.p95Ms}ms`,
+    `tool_search recall@1=${tool.recallAt1} recall@5=${tool.recallAt5} median=${tool.medianMs}ms p95=${tool.p95Ms}ms`,
+  ].join('\n')
+}
+
+async function main(): Promise<void> {
+  const label = argValue('label') ?? 'run'
+  const writePath = argValue('write')
+  const frozen = await verifyFrozenSet()
+  const startedAt = new Date().toISOString()
+  const { store, stats } = await buildRagIndex()
+  try {
+    const rag = await measureRag(frozen.set.questions, store)
+    const toolSearch = await measureToolSearch(frozen.set.questions)
+    const report = {
+      label,
+      generatedAt: startedAt,
+      frozenSet: {
+        path: relative(repoRoot, questionsPath).replace(/\\/g, '/'),
+        sha256: frozen.sidecar,
+        questions: frozen.set.questions.length,
+        categories: frozen.set.questions.reduce<Record<string, number>>((acc, question) => {
+          acc[question.category] = (acc[question.category] ?? 0) + 1
+          return acc
+        }, {}),
+      },
+      corpus: {
+        files: stats.files,
+        chunks: stats.chunks,
+        bytes: stats.bytes,
+        collection: 'eval-workspace',
+        source: 'console docs top level + console docs/proof + agent-env src lib/tools/paid + agent-env-mcp-server/docs/memory.md + frozen memory notes',
+      },
+      measurement: {
+        repeatsPerQuery: REPEATS,
+        ragQuestionCount: frozen.set.questions.length,
+        toolSearchQuestionCount: frozen.set.questions.filter((q) => q.category === 'tool').length,
+        latency: 'median of 5 in-process repetitions per question, then median and nearest-rank p95 across questions; one warm-up query excluded',
+      },
+      rag,
+      toolSearch,
+    }
+    const json = `${JSON.stringify(report, null, 2)}\n`
+    if (writePath) {
+      const target = resolve(consoleRoot, writePath)
+      await writeFile(target, json, 'utf8')
+      console.log(`WROTE ${target}`)
+    }
+    console.log(markdownSummary(label, report))
+    console.log(`frozen_set_sha256=${frozen.sidecar}`)
+    console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks}`)
+    if (!hasFlag('no-json')) console.log(JSON.stringify(report))
+  } finally {
+    // Store path is under a temporary directory; remove its parent directory.
+    const storePath = (store as unknown as { filePath: string }).filePath
+    if (storePath) await rm(dirname(storePath), { recursive: true, force: true })
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.stack ?? error.message : String(error))
+  process.exitCode = 1
+})

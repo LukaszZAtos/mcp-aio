@@ -1,0 +1,10 @@
+{
+  "key": "decisions/sdk-2.6-adoption",
+  "value": "Decision D34: stay on the resolved TypeScript SDK 2.5.0 for now. Keep the deprecated Skills extract attach path and the custom Events extension. The SDK 2.6.0 Skills extensions migration remains a plan (T98 / R338) and does not run until a dedicated conformance and baseline window.",
+  "tags": ["decision", "sdk", "d34"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

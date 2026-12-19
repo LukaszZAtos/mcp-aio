@@ -124,12 +124,50 @@ function normalizeCollection(raw?: string): string {
   return clean
 }
 
+const TOKEN_ALIASES: Record<string, string> = {
+  maximum: 'max',
+  minimum: 'min',
+}
+
+// Query-side function words. They stay in indexed text, but they do not score
+// on their own; otherwise every chunk matches and trigram work dominates.
+const QUERY_STOPWORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'being', 'but', 'by', 'can',
+  'could', 'did', 'do', 'does', 'done', 'for', 'from', 'had', 'has', 'have', 'how',
+  'i', 'if', 'in', 'into', 'is', 'it', 'its', 'may', 'me', 'might', 'must', 'my',
+  'no', 'not', 'of', 'on', 'or', 'our', 'shall', 'should', 'than', 'that', 'the',
+  'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'to', 'was',
+  'we', 'were', 'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why',
+  'will', 'with', 'would', 'you', 'your',
+])
+
+function tokenizeQuery(text: string): string[] {
+  return tokenize(text).filter((token) => !QUERY_STOPWORDS.has(token))
+}
+
+function normalizeToken(token: string): string {
+  const aliased = TOKEN_ALIASES[token] ?? token
+  if (aliased.length > 4 && aliased.endsWith('ies')) return `${aliased.slice(0, -3)}y`
+  if (aliased.length > 3 && aliased.endsWith('s') && !aliased.endsWith('ss')) return aliased.slice(0, -1)
+  return aliased
+}
+
 function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}_./-]+/gu, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 2)
+  // R332 / T101: index both the whole token and its identifier parts.
+  // `STATE_FILE_MAX_BYTES_DEFAULT` contributes state/file/max/bytes/default,
+  // `readJsonStateFile` contributes read/json/state/file, and path segments
+  // contribute their words. Natural-language queries can then match code,
+  // constants, file paths and memory-note keys without exact spelling.
+  const camelSplit = text.replace(/([\p{Ll}\p{N}])([\p{Lu}])/gu, '$1 $2').toLowerCase()
+  const rawTokens = camelSplit.replace(/[^\p{L}\p{N}_./-]+/gu, ' ').split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  for (const raw of rawTokens) {
+    if (raw.length >= 2) out.push(normalizeToken(raw))
+    for (const part of raw.split(/[_./-]+/u)) {
+      if (part.length >= 2) out.push(normalizeToken(part))
+    }
+  }
+  return out
 }
 
 function trigramMap(text: string): Map<string, number> {
@@ -251,8 +289,17 @@ function isRagIndexFile(value: unknown): boolean {
   return Array.isArray(v.documents) && Array.isArray(v.chunks)
 }
 
+interface RagSearchCache {
+  stamp: string
+  data: RagIndexFile
+  docById: Map<string, RagDocumentRecord>
+  tokens: string[][]
+  titleTokens: Array<Set<string>>
+}
+
 export class RagStore {
   private readonly lockDir: string
+  private searchCache: RagSearchCache | null = null
 
   constructor(
     private readonly filePath: string,
@@ -284,6 +331,27 @@ export class RagStore {
   private async writeFile(data: RagIndexFile): Promise<void> {
     await ensureDir(dirname(this.filePath))
     await writeFileAtomic(this.filePath, `${JSON.stringify(data, null, 2)}\n`)
+    this.searchCache = null
+  }
+
+  private async fileStamp(): Promise<string> {
+    const info = await stat(this.filePath).catch(() => null)
+    return info ? `${info.mtimeMs}:${info.size}` : 'missing'
+  }
+
+  private async readSearchCache(): Promise<RagSearchCache> {
+    const stamp = await this.fileStamp()
+    if (this.searchCache && this.searchCache.stamp === stamp) return this.searchCache
+    const data = await this.readFile()
+    const cache: RagSearchCache = {
+      stamp,
+      data,
+      docById: new Map(data.documents.map((d) => [d.id, d])),
+      tokens: data.chunks.map((chunk) => tokenize(`${chunk.title} ${chunk.text}`)),
+      titleTokens: data.chunks.map((chunk) => new Set(tokenize(chunk.title))),
+    }
+    this.searchCache = cache
+    return cache
   }
 
   async listCollections(): Promise<{
@@ -513,9 +581,14 @@ export class RagStore {
     const collectionFilter = input.collection?.trim() ? normalizeCollection(input.collection) : null
     const limit = Math.min(Math.max(input.limit ?? 8, 1), 30)
 
-    const data = await this.readFile()
-    const docById = new Map(data.documents.map((d) => [d.id, d]))
-    const candidates = collectionFilter ? data.chunks.filter((c) => c.collection === collectionFilter) : data.chunks
+    const cached = await this.readSearchCache()
+    const { data, docById } = cached
+    const candidateIndices: number[] = []
+    for (let i = 0; i < data.chunks.length; i += 1) {
+      const chunk = data.chunks[i]!
+      if (!collectionFilter || chunk.collection === collectionFilter) candidateIndices.push(i)
+    }
+    const candidates = candidateIndices.map((index) => data.chunks[index]!)
     if (candidates.length === 0) {
       return {
         query,
@@ -525,23 +598,30 @@ export class RagStore {
       }
     }
 
-    const qTokens = tokenize(query)
+    const qTokens = tokenizeQuery(query)
     const qUnique = [...new Set(qTokens)]
+    const qSet = new Set(qUnique)
     const qTrigrams = trigramMap(query)
+    if (qUnique.length === 0) {
+      return { query, collection: collectionFilter, totalCandidates: candidates.length, hits: [] }
+    }
 
-    // Compute document frequency (DF) for BM25
+    // Compute document frequency (DF) for BM25 over cached tokenized chunks.
     const df = new Map<string, number>()
-    const chunkTokensList: string[][] = []
+    const chunkTfs: Array<Map<string, number>> = new Array(candidates.length)
+    const chunkLengths: number[] = new Array(candidates.length)
     let totalLen = 0
 
-    for (const chunk of candidates) {
-      const toks = tokenize(`${chunk.title} ${chunk.text}`)
-      chunkTokensList.push(toks)
+    for (let i = 0; i < candidates.length; i += 1) {
+      const toks = cached.tokens[candidateIndices[i]!] ?? []
+      chunkLengths[i] = toks.length
       totalLen += toks.length
-      const seen = new Set(toks)
-      for (const qt of qUnique) {
-        if (seen.has(qt)) df.set(qt, (df.get(qt) ?? 0) + 1)
+      const tf = new Map<string, number>()
+      for (const t of toks) {
+        if (qSet.has(t)) tf.set(t, (tf.get(t) ?? 0) + 1)
       }
+      chunkTfs[i] = tf
+      for (const key of tf.keys()) df.set(key, (df.get(key) ?? 0) + 1)
     }
 
     const avgLen = Math.max(1, totalLen / candidates.length)
@@ -550,29 +630,48 @@ export class RagStore {
     const b = 0.75
     const lowerQuery = query.toLowerCase()
 
-    const scored: RagSearchHit[] = []
+    // First pass: lexical BM25 and title-path overlap for every candidate.
+    // Trigrams are a reranker for the strongest lexical candidates only; this
+    // keeps query latency low and stops trigram noise from lifting unrelated
+    // chunks that share no useful word.
+    const baseScores: number[] = new Array(candidates.length)
     for (let i = 0; i < candidates.length; i += 1) {
       const chunk = candidates[i]!
-      const toks = chunkTokensList[i]!
-      const tf = new Map<string, number>()
-      for (const t of toks) tf.set(t, (tf.get(t) ?? 0) + 1)
-
+      const toksLen = chunkLengths[i]!
+      const tf = chunkTfs[i]!
       let bm25 = 0
       for (const qt of qUnique) {
         const f = tf.get(qt) ?? 0
         if (f === 0) continue
         const nq = df.get(qt) ?? 0
         const idf = Math.log(1 + (N - nq + 0.5) / (nq + 0.5))
-        bm25 += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * toks.length) / avgLen)))
+        bm25 += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * toksLen) / avgLen)))
       }
+      const titleExact = chunk.title.toLowerCase().includes(lowerQuery)
+      const titleTokens = cached.titleTokens[candidateIndices[i]!]
+      const titleTermHits = titleTokens ? qUnique.filter((term) => titleTokens.has(term)).length : 0
+      baseScores[i] = bm25 * 0.65 + (titleExact ? 0.9 : 0) + titleTermHits * 0.3
+    }
+    const RERANK_LIMIT = 160
+    const rerankIndices = candidates.length <= RERANK_LIMIT
+      ? candidates.map((_, index) => index)
+      : candidates
+          .map((_, index) => index)
+          .filter((index) => baseScores[index]! > 0)
+          .sort((a, b) => baseScores[b]! - baseScores[a]! || a - b)
+          .slice(0, RERANK_LIMIT)
 
-      const triScore = cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
+    const scored: RagSearchHit[] = []
+    for (const i of rerankIndices) {
+      const chunk = candidates[i]!
       const match = chunk.text.toLowerCase().indexOf(lowerQuery)
+      const titleExact = chunk.title.toLowerCase().includes(lowerQuery)
+      const triScore = baseScores[i]! > 0 || match >= 0 || titleExact
+        ? cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
+        : 0
       const excerptStart = Math.max(0, match - 160)
       const exactBonus = match >= 0 ? 1.25 : 0
-      const titleBonus = chunk.title.toLowerCase().includes(lowerQuery) ? 0.9 : 0
-
-      const hybridScore = bm25 * 0.65 + triScore * 3.0 + exactBonus + titleBonus
+      const hybridScore = baseScores[i]! + triScore * 3.0 + exactBonus
       if (hybridScore <= 0.12) continue
 
       const doc = docById.get(chunk.docId)

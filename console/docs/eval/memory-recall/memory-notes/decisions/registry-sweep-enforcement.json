@@ -1,0 +1,10 @@
+{
+  "key": "decisions/registry-sweep-enforcement",
+  "value": "Registry sweep enforcement stays disabled (decision D30). The remote https://mcp.zielu.uk/mcp?profile=gateway stays ineligible and unverified because of the query string and because /mcp requires auth (401). The website setup listing question stays open as D33. R324 and R337 cover the offline sweep rules only; no live registry call or publish occurs.",
+  "tags": ["decision", "registry", "d30"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

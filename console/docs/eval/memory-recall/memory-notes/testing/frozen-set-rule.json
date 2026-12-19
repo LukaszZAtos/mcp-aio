@@ -1,0 +1,10 @@
+{
+  "key": "testing/frozen-set-rule",
+  "value": "Publish the first result on a frozen evaluation set unchanged. Do not edit or tune the frozen set after the first run; use a new set for a new experiment. Record the SHA-256 of the set with the result and keep the before and after runs on the same bytes.",
+  "tags": ["testing", "eval", "process"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

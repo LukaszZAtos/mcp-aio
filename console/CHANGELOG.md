@@ -47,6 +47,26 @@ the arm64 image is 76,551,090 bytes (76.55 MB, 11 layers). The base
 conformance baseline, past proof, new workflow or new dependency changed.
 Proof: `console/docs/proof/r333-multiarch-image.md`.
 
+### Knowledge store measured on 40 real questions (R332 / T101)
+
+Added a frozen 40-question evaluation set in
+`console/docs/eval/memory-recall/` (10 tool, 10 doc, 8 constant, 6 proof,
+6 memory-note questions; SHA-256 `c625de1d…5758c`) and
+`console/scripts/memory-recall-eval.mts`. First result, published unchanged:
+RAG recall@1 0.375, recall@5 0.725, median 1051.293 ms, p95 1131.624 ms;
+`tool_search` recall@1/@5 0.9/0.9, median 13.113 ms, p95 20.920 ms. Changed
+only the RAG query path and ranking in
+`console/agent-env-mcp-server/src/store/rag.ts`: code-aware tokenization
+(split camelCase and `_ . / -`, plural and `max`/`min` normalization),
+query-side stopwords, a parsed/tokenized index cache keyed by file
+`mtimeMs:size`, and bounded trigram rerank over the top 160 lexical
+candidates. Second run on the same frozen set: RAG recall@1 0.675, recall@5
+0.875, median 68.634 ms, p95 87.118 ms; `tool_search` unchanged at 0.9/0.9.
+Added the failing-then-passing natural-language identifier test and the
+workspace-file refresh test to the existing `rag-index-integrity` suite (88
+suites stay 88). No new tool, dependency, threshold, workflow or version
+change. Proof: `console/docs/proof/r332-memory-recall.md`.
+
 ### Hostile repository gpg.program execution blocked (R329)
 
 Audited the December 2026 MCP reference-server advisory classes against our

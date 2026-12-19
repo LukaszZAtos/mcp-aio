@@ -1,0 +1,10 @@
+{
+  "key": "operations/pre-push-checks",
+  "value": "Before a push run npm test, npm run lint, npm run verify:docs, node scripts/check-facts.mjs and npm run verify:generated from the documented directories. Run npm run security:scan when source code changed. Keep 382 tools, 52 groups, 7 profiles, 88 suites, 20 hosts and 6 languages unchanged unless the task says otherwise. Do not bump the version outside a release cut.",
+  "tags": ["operations", "gates", "release"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

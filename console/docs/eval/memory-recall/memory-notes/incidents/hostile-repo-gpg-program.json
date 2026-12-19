@@ -1,0 +1,10 @@
+{
+  "key": "incidents/hostile-repo-gpg-program",
+  "value": "R329: a hostile workspace repository with commit.gpgsign=true and gpg.program pointing at a script made git_commit run the script. The shared local git safety flags now pass -c commit.gpgsign=false and -c tag.gpgsign=false so signing cannot start a repository-defined program. The regression test lives in the existing execution-security suite.",
+  "tags": ["incident", "git", "security", "r329"],
+  "author": "repo",
+  "authors": ["repo"],
+  "sessionId": null,
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}
