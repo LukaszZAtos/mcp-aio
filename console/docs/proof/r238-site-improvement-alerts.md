@@ -121,4 +121,23 @@ Local checks on 2026-12-19 after rebasing onto `main` at `2a0601be`:
 
 ## Live deployment
 
-Pending; to be recorded after the production deploy and live checks.
+Deployed the same build with Freebuff Sites production on 2026-12-19: site
+`3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment
+`cac1aa4b-a1eb-4990-b353-196df700a4a1`, manifest `deploy.json`, request
+`r238-deploy-20261219-01`, deploy operation
+`2a1d3904-d653-443b-b88e-d55c4306b8b4`, state succeeded. The retry used the
+recorded `replaceChat` `204f8f8c-62e7-4ace-bce2-5e64da5e0e28` as explicitly
+requested for this deployment. Environment inspect: `published: true`,
+`deployed_at` 2026-12-19T00:31:34.309Z, URL https://mcp-aio.freebuff.site.
+
+Live checks:
+
+- HTTP 200 for `/` and `?lang=en|pl|de|es|fr|uk`; `/api/health` HTTP 200 with
+  ok true.
+- Entry asset served in all six languages: assets/index-BShOD5Pn.js; lazy
+  Improvement chunk: assets/Improvement-BR3pT1IS.js; no old entry asset.
+- Browser live checks in all six languages at 1024, 1440 and 390 px: axe
+  violations 0, horizontal overflow 0, HTTP 200, page errors 0, both charts
+  rendered (4 KPI rows, 2 forecast rows), localized headings and texts,
+  demo values 1000 -> 760 and sample values 82%, 117.1%, 30%, 54.5% present,
+  381 tools present, 378 absent, no Polish-only diacritics outside PL.
