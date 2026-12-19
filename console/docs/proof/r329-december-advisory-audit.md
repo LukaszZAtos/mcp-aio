@@ -108,4 +108,29 @@ Run from `console/` unless shown otherwise:
 
 ## Push and CI
 
-Pending.
+Commit `47b2e0a3` was pushed to `main` after rebasing onto `21282a6e` (R333
+CI baseline commits). Other chats moved `main` to `290f1dbf` while the checks
+ran.
+
+CI check-runs on `47b2e0a3` (`27` total): `26` success, `1` failure,
+`0` pending.
+
+- Success: `Root site`, `Operator console`, `Console widths`, `Node 20`, `Node
+  22`, `Node 24`, `Documentation claims`, `Dependency and surface scan`,
+  `Context cost claims`, `Context cost live measurement`, `Scores against the
+  budget`, `Server startup and memory gate`, `Server speed and memory`,
+  `Server memory load`, `Real Chromium`, `Real Docker`, `Every image in the
+  build`, `Console container image`, `Container image`, `Packed tarball`, `npm
+  tarball`, `Composite action`, `MCP Registry entry`, `Official client
+  interoperability`, `Agent UX evaluation` and `Identity and sweep preflight`.
+  The `Site images`, `Lighthouse` and `Distribution` workflow runs for
+  `47b2e0a3` also completed success.
+- Failure: `Page against the repository`. The site inputs moved when another
+  chat changed `console/package.json` (`bf7148ad`), so the tree now computes
+  build id `27183e8be49be003` (regenerated here and green in `Root site` and
+  `Operator console`). Live production still serves `ce8fa0ae3d08012d`, and
+  production is deployed by hand with Freebuff Sites (`site-version.yml`
+  comment, `console/docs/site-deploy.md`). The live check therefore reports
+  `live build ce8fa0ae3d08012d does not match main build 27183e8be49be003`
+  until the site is deployed. The same check failed for the neighboring main
+  commits `21282a6e`, `c33c52ea`, `3aadc956` and `290f1dbf`.
