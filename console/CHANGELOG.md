@@ -5,6 +5,19 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Identity preflight: allowlist known D29 gaps and block again (R318 / T91)
+
+`console/scripts/sweep-identity-preflight.mts` now passes (exit 0, dated WARN
+list) only when its disagreements equal the exact six-entry D29 allowlist in
+`console/scripts/sweep-identity-allowlist.mts` (D32-A). A new field, a changed
+value or a fixed gap still in the allowlist exits 1 and names the decision.
+Removed `continue-on-error: true` from the `Identity and sweep preflight` job
+in `.github/workflows/ci.yml`, so the job blocks again on every push. No
+identity, version, publish, auth, tool, threshold or conformance baseline
+change. Added allowlist test cases to `console/tests/server-card.test.ts`
+(suite count stays 88). Proof:
+`console/docs/proof/r318-t91-preflight-green.md`.
+
 ### Hosts: one-command config coverage guard, doctor coverage and docs (R313)
 
 All 20 hosts in `SETUP_HOSTS` already had a `config <host>` entry in

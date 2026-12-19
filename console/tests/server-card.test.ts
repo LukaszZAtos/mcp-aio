@@ -38,6 +38,7 @@ import {
   jsonLdText,
 } from '../../src/i18n/seo.ts'
 import { STRUCTURED_DATA } from '../../src/i18n/structured-data.generated.ts'
+import { evaluateDisagreements, KNOWN_DECISION_ALLOWLIST } from '../scripts/sweep-identity-allowlist.mts'
 
 const MODERN = '2026-07-28'
 const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
@@ -995,9 +996,61 @@ async function main(): Promise<void> {
       assert.equal(website.inLanguage, lang)
     }
 
+    // (10) R318 / T91: D32-A known-decision allowlist for the identity preflight.
+    const knownDisagreements = KNOWN_DECISION_ALLOWLIST.map((entry) => ({
+      field: entry.field,
+      value: entry.value,
+      expected: entry.expected,
+    }))
+    assert.equal(KNOWN_DECISION_ALLOWLIST.length, 6, 'the D29 allowlist pins exactly six known disagreements')
+    assert.ok(
+      KNOWN_DECISION_ALLOWLIST.every((entry) => entry.decision === 'D29'),
+      'every allowlist entry names its open decision D29',
+    )
+
+    // Case 1: a known pair passes (all six exact allowlisted disagreements give warnings only).
+    const knownResult = evaluateDisagreements(knownDisagreements)
+    assert.equal(knownResult.ok, true, 'known D29 pairs must pass with warnings')
+    assert.equal(knownResult.known.length, 6, 'all six known pairs must be reported as warnings')
+    assert.deepEqual(knownResult.failures, [], 'known pairs must not produce failures')
+
+    // Case 2: a changed value fails and names the decision.
+    const changedResult = evaluateDisagreements(
+      knownDisagreements.map((row) =>
+        row.field === 'server.json version' ? { ...row, value: '0.3.0' } : row,
+      ),
+    )
+    assert.equal(changedResult.ok, false, 'a changed known value must fail')
+    assert.ok(
+      changedResult.failures.some((line) => line.includes('D29') && line.includes('server.json version')),
+      'changed value failure must name D29 and the field',
+    )
+
+    // Case 3: a new field fails and is not hidden by the allowlist.
+    const newFieldResult = evaluateDisagreements([
+      ...knownDisagreements,
+      { field: 'site facts version', value: '9.9.9', expected: '0.1.72' },
+    ])
+    assert.equal(newFieldResult.ok, false, 'a new disagreement must fail')
+    assert.ok(
+      newFieldResult.failures.some((line) => line.includes('site facts version') && line.includes('new disagreement')),
+      'new field failure must name the new field',
+    )
+
+    // Case 4: a fixed pair still left in the allowlist fails and names the decision.
+    const fixedResult = evaluateDisagreements(
+      knownDisagreements.filter((row) => row.field !== 'standalone package version'),
+    )
+    assert.equal(fixedResult.ok, false, 'a fixed gap still in the allowlist must fail')
+    assert.ok(
+      fixedResult.failures.some((line) => line.includes('D29') && line.includes('standalone package version')),
+      'stale allowlist failure must name D29 and the field',
+    )
+
     console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
     console.log('PASS R138 signed manifest: Ed25519 valid/invalid signature, digest change, default off and no private key leaks')
     console.log('PASS R293 discovery readiness: Server Card schema v1, AI Catalog v0.9, server.json 2025-12-11, well-known/OAuth metadata and site JSON-LD (6 languages)')
+    console.log('PASS R318 T91 identity preflight allowlist: known pairs pass; changed value, new field and stale fixed pair fail')
   } finally {
     server.close()
     stopBackground?.()

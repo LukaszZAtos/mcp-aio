@@ -136,16 +136,25 @@ npx tsx scripts/sweep-identity-preflight.mts
 ```
 
 The job `Identity and sweep preflight` in `.github/workflows/ci.yml` runs the
-same command on every push to `main` and every pull request. It is
-**non-blocking** while these known disagreements stay open:
+same command on every push to `main` and every pull request. Since R318 / T91
+(D32-A) it is **blocking again**: it exits 0 with a dated WARN list only when
+the disagreement set equals the exact six-entry allowlist in
+`console/scripts/sweep-identity-allowlist.mts`. A new field, a changed value
+or a fixed gap still left in the allowlist exits 1 and names the decision.
+The six allowlisted disagreements, all owned by D29:
 
 | Disagreement | Current value | Canonical target | Decision |
 | --- | --- | --- | --- |
 | `agent-env-mcp-server/package.json` version | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
 | `agent-env-mcp-server/package.json` `mcpName` | `io.github.LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
 | `agent-env-mcp-server/server.json` `name` | `io.github.LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
-| `agent-env-mcp-server/server.json` `version` and `packages[0].version` | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
+| `agent-env-mcp-server/server.json` `version` | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
+| `agent-env-mcp-server/server.json` `packages[0].version` | 0.2.0 | 0.1.72 (or move the card/console to 0.2.0) | D29-A/B |
 | legacy `/.well-known/mcp-registry-auth` `serverName` | `io.github/LukaszZAtos/agent-env-mcp-server` | `io.github.LukaszZAtos/agent-env` | D29 |
+
+D30 (sweep auth and the remote query string) is not a disagreement row; the
+preflight records the 401 sweep answers and the ineligible remote in its
+output, and the allowlist is empty on D29 settlement only.
 
 The npm package `agent-env-mcp-server` answers 404 and the MCP registry
 search returns no entry; these are recorded as absent, not as field

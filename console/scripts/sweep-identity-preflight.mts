@@ -15,6 +15,11 @@
  * (hosted-sweep auth/remote policy) date undecided, so the known mismatches
  * stay visible instead of being fixed here.
  *
+ * R318 / T91 (D32-A): the six known D29 disagreements are pinned exactly in
+ * `scripts/sweep-identity-allowlist.mts`. The preflight exits 0 with a dated
+ * WARN list only when the disagreement set equals that allowlist; a new
+ * field, a changed value or a fixed gap still in the allowlist exits 1.
+ *
  * Run from console/ after `npm run build:server`:
  *   npx tsx scripts/sweep-identity-preflight.mts
  */
@@ -25,6 +30,8 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { evaluateDisagreements } from './sweep-identity-allowlist.mts'
 
 const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = resolve(consoleRoot, '..')
@@ -574,16 +581,30 @@ async function main(): Promise<void> {
   )
 
   const disagreements = rows.filter((row) => row.status === 'DISAGREE')
+  const evaluation = evaluateDisagreements(disagreements)
+  const today = new Date().toISOString().slice(0, 10)
   console.log('')
-  if (disagreements.length === 0) {
+  if (disagreements.length === 0 && evaluation.ok) {
     console.log('Identity preflight: all declared identities and versions agree.')
     process.exit(0)
   }
-  console.log(`Identity preflight: ${disagreements.length} disagreement(s) (known open decisions D29/D30; no value changed):`)
-  for (const row of disagreements) {
-    console.log(`  - ${row.source} holds "${row.value}"; expected "${row.expected}". ${row.fix}`)
+  if (evaluation.known.length > 0) {
+    console.log(
+      `Identity preflight WARN ${today}: ${evaluation.known.length} known disagreement(s) allowlisted to open decisions (D32-A; no value changed):`,
+    )
+    for (const row of evaluation.known) {
+      console.log(`  - WARN [${row.decision}] ${row.source} holds "${row.value}"; expected "${row.expected}". ${row.fix}`)
+    }
   }
-  process.exit(1)
+  if (!evaluation.ok) {
+    console.log(`Identity preflight FAIL ${today}: ${evaluation.failures.length} non-allowlisted problem(s):`)
+    for (const line of evaluation.failures) console.log(`  - ${line}`)
+    process.exit(1)
+  }
+  console.log(
+    `Identity preflight: PASS ${today} with ${evaluation.known.length} known disagreement(s) pinned to D29 in scripts/sweep-identity-allowlist.mts.`,
+  )
+  process.exit(0)
 }
 
 main().catch((error) => {

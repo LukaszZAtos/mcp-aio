@@ -205,16 +205,18 @@ jobs:
     name: Identity and sweep preflight
     # R307: reads every identity/version declaration, prints one agreement
     # table, then simulates a credential-less hosted sweep against the local
-    # build. Non-blocking while the known open decisions stay unresolved:
-    # D29 identity/version split (card io.github.LukaszZAtos/agent-env 0.1.72
-    # vs agent-env-mcp-server package/server.json 0.2.0), D30 sweep auth and
-    # remote query string (?profile=gateway is ineligible and /mcp answers 401
-    # without credentials), and D4/D10 publish (npm 404, no registry entry).
-    # The job prints the exact disagreement list; make it blocking once D29
-    # and D30 are decided and the preflight exits 0.
+    # build. R318 / T91 (D32-A): blocking again. The job exits 0 only when the
+    # disagreement set equals the exact six-entry D29 allowlist in
+    # console/scripts/sweep-identity-allowlist.mts (dated WARN lines); a new
+    # field, a changed value or a fixed gap still in the allowlist exits 1.
+    # D29 identity/version alignment stays open (card
+    # io.github.LukaszZAtos/agent-env 0.1.72 vs agent-env-mcp-server
+    # package/server.json 0.2.0); D30 sweep auth and remote query string
+    # (?profile=gateway is ineligible and /mcp answers 401 without credentials)
+    # and D4/D10 publish (npm 404, no registry entry) stay reported but are
+    # not disagreement rows. Empty the allowlist after D29 settles.
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     defaults:
       run:
         working-directory: console
@@ -231,7 +233,7 @@ jobs:
         run: npm ci
       - name: Build the console server
         run: npm run build:server
-      - name: Identity and hosted-sweep preflight (dry run, known mismatches listed)
+      - name: Identity and hosted-sweep preflight (dry run, known D29 gaps allowlisted)
         run: npx tsx scripts/sweep-identity-preflight.mts
 
   hosting:

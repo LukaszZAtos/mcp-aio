@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 326 |
-| Source lines scanned | 177676 |
+| Source files scanned | 327 |
+| Source lines scanned | 177831 |
 | `server.registerTool(` registrations | 266 |
 | `fetch(` call sites | 106 |
 | `shell: false` occurrences | 13 |
@@ -64,7 +64,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/sweep-identity-preflight.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/trace-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/ui-density.mts:21` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -113,7 +113,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/real-model-eval.mts:137,186` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/sweep-identity-preflight.mts:235` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/sweep-identity-preflight.mts:242` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/task-cost-eval.mts:105,205` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/trace-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/ui-density.mts:254` | Plain HTTP URL literal in source; check localhost-only use. |
