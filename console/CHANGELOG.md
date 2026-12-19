@@ -58,6 +58,30 @@ and rejection of WIF-shaped and unknown assertions with no silent fallback.
 The tests found no production bug, so no server code changed; DPoP stays
 opt-in, default auth and DCR are unchanged. Proof:
 `console/docs/proof/r267-t61-auth-extensions.md`.
+### Request-header trust: no foreign or internal URLs from headers (R269 / T64)
+
+Hardened header trust after the Sylius Host-header SSRF lesson. In
+`console/server.ts`, `requestBaseUrl` accepted any `X-Forwarded-Proto` string
+and trusted any `X-Forwarded-Host` (or `Host`) when `APP_URL` was unset, so a
+request header could put a foreign host or a `javascript:` scheme into OAuth
+metadata, the `/authorize` page, `WWW-Authenticate` `resource_metadata`,
+server card, AI Catalog, setup recipe and feedback discovery. It now accepts
+only `http`/`https` and uses `X-Forwarded-Host` or `Host` only when the host
+name is on the existing `/mcp` Host allowlist (loopback, configured public
+origins, deploy URL, `AGENT_ENV_MCP_ALLOWED_ORIGINS`,
+`AGENT_ENV_HTTP_ALLOWED_HOSTS`); otherwise it falls back to the configured
+deploy URL. `/api/overview`, `/api/mcp/profiles` and `/api/access` now use the
+same validated base instead of raw `req.headers.host`. `Forwarded` and
+`X-Devin-*` stay unread; headers are never reflected or logged. No auth
+default, allowlist, route or tool changed. Extended the existing
+`console/tests/transport-conformance.test.ts` suite with section 13: a
+67-row header trust matrix (27 positive, 40 negative) for `Host`,
+`X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `X-Devin-*`, `Origin`
+and `User-Agent` across OAuth metadata/authorize/consent, webhooks and `/mcp`
+(suite count stays 88). `console/docs/untrusted-content.md` records the
+guarantees and open limits (API routes still do not reject a foreign `Host`,
+R251). Version stays 0.1.72 with 382 tools in 52 groups, 88 suites, 7 profiles,
+20 hosts and 6 languages. Proof: `console/docs/proof/r269-t64-header-trust.md`.
 
 ### Cost-per-correct-answer fields in the real-model eval harness (R259 / T56)
 

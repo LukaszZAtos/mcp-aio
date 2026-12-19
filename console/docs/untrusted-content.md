@@ -200,3 +200,56 @@ of `blob:` and other unknown URIs. The same suite checks semantic invariants
 double wrapping) and verifies or rejects HMAC provenance, including the switch
 off path. Rules match general attack shapes, never a specific query id or query
 text.
+
+## Request headers are data, not trusted input (R269 / T64)
+
+Section 13 of `console/tests/transport-conformance.test.ts` is a header trust
+matrix: 67 passing rows (27 positive, 40 negative) for `Host`,
+`X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `X-Devin-Session-Id` /
+`X-Devin-Bot-Id` / `X-Devin-Automation-Id`, `Origin` and `User-Agent`. Every
+header group has at least one positive and one negative row. The matrix covers
+OAuth metadata and the `/authorize` / `/oauth/consent` pages, incoming
+webhooks (`/api/hooks/:slug`) plus `/api/events/subscriptions`, and `/mcp`
+(modern tools/list, legacy initialize and 401 challenges).
+
+What the server guarantees (R269):
+
+- Public URLs are built from `APP_URL` when set. Otherwise
+  `X-Forwarded-Proto` is accepted only as `http` or `https`, and
+  `X-Forwarded-Host` or `Host` is used only when the host name is on the same
+  allowlist as `/mcp` Host validation (loopback, `AGENT_ENV_PUBLIC_URL`,
+  `APP_URL`, the deploy URL, `AGENT_ENV_MCP_ALLOWED_ORIGINS`,
+  `AGENT_ENV_HTTP_ALLOWED_HOSTS`). A foreign or internal header value falls
+  back to the configured deploy URL. This applies to OAuth metadata,
+  `WWW-Authenticate` `resource_metadata`, server card, AI Catalog, setup and
+  feedback discovery, and to `mcpHttpUrl` / `mcpHttpBaseUrl` / `httpUrl` in
+  `/api/overview`, `/api/mcp/profiles` and `/api/access`.
+- `X-Forwarded-Host`, `X-Forwarded-Proto` and `Forwarded` never widen the
+  `/mcp` Host or Origin allowlists. `Forwarded` (RFC 7239) is not read at all.
+  `X-Devin-*` identity headers are not read, not stored and not part of tool
+  results, instructions or webhook answers.
+- `User-Agent` and the other headers are never reflected in responses or
+  logs. The matrix injects a prompt-injection marker, a `<script>` payload and
+  foreign/internal host names; none appear in metadata, authorize HTML,
+  tools/list, legacy initialize, 401/403 bodies, webhook answers, automations
+  state, warning/error logs or `WWW-Authenticate`.
+- No credential is replaced by a header: a foreign `Origin` or webhook token
+  header does not approve consent, does not bypass `/mcp` auth or Host checks,
+  and does not replace the webhook token, bearer token or one-time events
+ticket. No auth default or route was removed.
+
+Open limits (unchanged):
+
+- API routes other than `/mcp` still do not reject a foreign `Host` (R251): a
+  caller with a valid token can reach `/api/*` with any `Host`. R269 removes
+  header-derived URLs from those answers, but does not add a Host gate to the
+  API. A reverse proxy must overwrite client-supplied `X-Forwarded-*` headers;
+  the forwarded host/proto are trusted for an allowlisted host so TLS
+  termination keeps working.
+- `Host` validation stays `/mcp`-only; static files, the SPA and public OAuth
+  routes accept a foreign `Host`, but the URL builders no longer echo it.
+- A header value can still be a large or unusual user agent to a reverse proxy
+  or access log outside this server; R269 covers the console's own responses,
+  state and logs, not third-party proxy logs.
+
+Proof: `console/docs/proof/r269-t64-header-trust.md`.

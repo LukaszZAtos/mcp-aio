@@ -997,16 +997,40 @@ export async function createMcpAioApp(
     res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8').setHeader('Cache-Control', 'no-store').send(serialized)
   }
 
+  // R269: public URLs never come from unvalidated request headers. APP_URL
+  // wins; otherwise X-Forwarded-Proto must be http/https, and
+  // X-Forwarded-Host or Host is used only when its host name is on the same
+  // allowlist as /mcp Host validation (loopback, configured public origins,
+  // AGENT_ENV_HTTP_ALLOWED_HOSTS). A foreign or internal header falls back to
+  // the configured deploy URL, so a header cannot point metadata, authorize
+  // pages, WWW-Authenticate or discovery links at an attacker host.
   const requestBaseUrl = (req: Request): string => {
     const configured = process.env.APP_URL?.trim()
     if (configured) return configured.replace(/\/+$/, '')
     const forwardedProto = req.headers['x-forwarded-proto']
+    const forwardedProtoValue =
+      typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim().toLowerCase() : undefined
     const proto =
-      (typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim() : undefined) || req.protocol || 'http'
+      forwardedProtoValue === 'https' || forwardedProtoValue === 'http' ? forwardedProtoValue : req.protocol || 'http'
+    const allowedHosts = allowedMcpHostsFor()
+    const pickAllowedHost = (raw: string | undefined): string | null => {
+      if (!raw) return null
+      const value = raw.trim().toLowerCase()
+      const name = hostNameFromHeader(value)
+      if (!name || !allowedHosts.has(name)) return null
+      try {
+        const probe = new URL(`${proto}://${value}`)
+        if (probe.username || probe.password || probe.pathname !== '/' || probe.search || probe.hash) return null
+        return value
+      } catch {
+        return null
+      }
+    }
     const forwardedHost = req.headers['x-forwarded-host']
-    const host =
-      (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || 'localhost:3000'
-    return `${proto}://${host}`
+    const host = pickAllowedHost(Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) ?? pickAllowedHost(req.headers.host)
+    if (host) return `${proto}://${host}`
+    const configuredOrigin = stores.config.deployUrl?.trim().replace(/\/+$/, '')
+    return configuredOrigin || `${req.protocol || 'http'}://localhost:3000`
   }
   const oauthSessionFromCookie = async (req: Request): Promise<OAuthSession | null> => {
     const raw = req.headers.cookie
@@ -2796,7 +2820,7 @@ export async function createMcpAioApp(
   app.get('/api/mcp/profiles', requireScope('traces:read'), requireAdminScope, async (req, res) => {
     try {
       const stdioEntryPath = stdioEntry()
-      const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+      const publicBaseUrl = requestBaseUrl(req)
       const mcpHttpBaseUrl = `${publicBaseUrl.replace(/\/+$/, '')}/mcp`
 
       const extraBridgeToolCount = stores.bridge
@@ -2950,7 +2974,7 @@ export async function createMcpAioApp(
         : null
 
       const stdioEntryPath = stdioEntry()
-      const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+      const publicBaseUrl = requestBaseUrl(req)
 
       const overviewBody = {
         caller,
@@ -6869,7 +6893,7 @@ export async function createMcpAioApp(
       stores.secrets.list(),
       stores.apps.list(),
     ])
-    const publicBaseUrl = process.env.APP_URL?.trim() || `${req.protocol}://${req.headers.host ?? 'localhost:3000'}`
+    const publicBaseUrl = requestBaseUrl(req)
     sendRedactedJson(res, 200, {
       tokens,
       secrets,
