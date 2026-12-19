@@ -23,6 +23,29 @@ eval.json, `tool-discovery.md` and tasks.json instead of a typed copy);
 estimates drift from eval.json or the snapshot. No version bump, no tool or
 threshold change. Proof: `console/docs/proof/r295-tool-discovery-refresh.md`.
 
+### Server cold-start headroom (R297)
+
+Cut the cold start of the real console server without changing the tool set
+or any tool name, description or schema. Profiling `dist-server/server.mjs`
+(HTTP `initialize` on the default full profile) showed two avoidable costs on
+the startup path: `scryptSync` in `SnapshotStore.ensureSigningKeyPair` blocked
+the main thread for about 59 ms during store init, and the first
+`sanitizeUntrustedText` call from static resource metadata registration spent
+about 52 ms compiling the multilingual injection regexes. `scrypt` now runs
+on the libuv thread pool with the same parameters and output. The sanitizer
+builds a lazy trigger prefilter (literal words or the longest word of a
+split-word phrase) and skips patterns that cannot match; static repository
+resource metadata skips eager sanitize (all 339 literals in resources,
+MCP Apps resources and prompts are unchanged by sanitize). Dynamic template
+listings and all other callers still sanitize. `--startup-gate` local median
+was 441.85 ms before (samples 430.44-453.19) and 424.25 ms after (samples
+422.8-570.53, one outlier; 4 samples 422.8-441.23); direct cold start median
+337.43 ms after (5 runs, 326.40-359.79). Limit stays 675 ms, no threshold,
+benchmark config, sample policy, conformance baseline, git tool, console route
+or `context-cost-check.mts` changed. `--live` prefix check passed with the
+unchanged R290 hashes (382 tools / 52 groups / 7 profiles / 88 suites). Proof:
+`console/docs/proof/r297-cold-start-headroom.md`.
+
 ### Live schema-prefix stability check (R290 / T79)
 
 Extended the internal script `console/scripts/context-cost-check.mts` (not an

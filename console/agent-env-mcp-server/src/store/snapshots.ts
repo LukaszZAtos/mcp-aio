@@ -6,12 +6,17 @@ import {
   createPublicKey,
   generateKeyPairSync,
   randomBytes,
-  scryptSync,
+  scrypt,
   sign as cryptoSign,
   verify as cryptoVerify,
 } from 'node:crypto'
 import { chmod, readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
+
+// R297: scrypt runs on the libuv thread pool so key setup during store init
+// does not block the main thread (and the HTTP listener) for ~60 ms.
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
@@ -314,7 +319,7 @@ export class SnapshotStore {
       if (raw) {
         try {
           const parsed = JSON.parse(raw) as EncryptedSigningKeyFile
-          const aesKey = scryptSync(kekSeed, Buffer.from(parsed.saltHex, 'hex'), 32)
+          const aesKey = await scryptAsync(kekSeed, Buffer.from(parsed.saltHex, 'hex'), 32)
           const decipher = createDecipheriv('aes-256-gcm', aesKey, Buffer.from(parsed.ivHex, 'hex'))
           decipher.setAuthTag(Buffer.from(parsed.tagHex, 'hex'))
           const dec = Buffer.concat([
@@ -342,7 +347,7 @@ export class SnapshotStore {
 
       const salt = randomBytes(16)
       const iv = randomBytes(12)
-      const aesKey = scryptSync(kekSeed, salt, 32)
+      const aesKey = await scryptAsync(kekSeed, salt, 32)
       const cipher = createCipheriv('aes-256-gcm', aesKey, iv)
       const enc = Buffer.concat([cipher.update(privateKeyPem, 'utf8'), cipher.final()])
       const tag = cipher.getAuthTag()

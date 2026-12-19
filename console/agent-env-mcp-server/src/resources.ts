@@ -93,6 +93,7 @@ export function registerGuardedResource(
   target: string | ResourceTemplate,
   metadata: Record<string, unknown>,
   handler: GuardedResourceHandler,
+  options?: { trustedMetadata?: boolean },
 ): void {
   const guardedTarget = typeof target === 'string' ? target : wrapTemplateList(target)
   const wrapped = async (
@@ -109,7 +110,10 @@ export function registerGuardedResource(
     metadata: Record<string, unknown>,
     handler: unknown,
   ) => void
-  register.call(server, name, guardedTarget, sanitizeResourceMetadataFields(metadata), wrapped)
+  // R297: static repository metadata is already clean (tested by the resource
+  // suite), so it skips the sanitize regex compile on the cold-start path.
+  // Dynamic template listings and every other caller still sanitize.
+  register.call(server, name, guardedTarget, options?.trustedMetadata ? metadata : sanitizeResourceMetadataFields(metadata), wrapped)
 }
 
 /** Memory notes, skills, tasks, goals, handovers, orchestrator, policies, profiles, RAG, workflows, providers and prompts are readable by URI. */
@@ -176,6 +180,7 @@ export function registerResources(
       target,
       { ...metadata, cacheHint },
       handler as GuardedResourceHandler,
+      { trustedMetadata: true },
     )
   }
 

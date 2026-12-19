@@ -104,13 +104,19 @@ const LOOSE_INJECTION_PHRASES: string[][] = [
 ]
 // i18n-data-end
 
-const LOOSE_INJECTION_PATTERNS: InjectionPattern[] = LOOSE_INJECTION_PHRASES.map((words) => ({
+interface LooseInjectionPattern extends InjectionPattern {
+  /** The longest word of the phrase: its letters in order are required for a match. */
+  looseTrigger: string
+}
+
+const LOOSE_INJECTION_PATTERNS: LooseInjectionPattern[] = LOOSE_INJECTION_PHRASES.map((words) => ({
   re: new RegExp(
     `(?<![\\p{L}\\p{N}])${words.map(looseWord).join('[\\s\\-_,.;:/]{1,8}')}(?![\\p{L}\\p{N}])`,
     'giu',
   ),
   replacement: '[blocked prompt-injection phrase]',
   signal: 'prompt-injection-phrase',
+  looseTrigger: [...words].sort((a, b) => b.length - a.length)[0]!.toLowerCase(),
 }))
 
 const INJECTION_PATTERNS: InjectionPattern[] = [
@@ -234,6 +240,73 @@ const INJECTION_PATTERNS: InjectionPattern[] = [
 ]
 
 const ENCODED_TOKEN_RE = /(?:data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,)?[A-Za-z0-9+/]{16,}={0,2}/gi
+
+/**
+ * R297: compiling the multilingual regexes is the expensive part of the first
+ * sanitize call, not matching. Every pattern that has a literal word of four or
+ * more letters can only match text that contains one of those words, so a
+ * cheap lowercase substring check skips the regex compile (and the match) when
+ * none is present. Patterns without such a word always run.
+ */
+function literalTriggerWords(source: string): string[] {
+  const words = new Set<string>()
+  let current = ''
+  let inClass = false
+  const flush = (): void => {
+    if (current.length >= 4) words.add(current.toLowerCase())
+    current = ''
+  }
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index]!
+    if (char === '\\') {
+      flush()
+      const next = source[index + 1]
+      if (next === 'p' || next === 'P') {
+        const open = source.indexOf('{', index + 2)
+        if (open === index + 2) {
+          const close = source.indexOf('}', open)
+          if (close > 0) index = close
+          else index += 1
+        } else index += 1
+      } else index += 1
+      continue
+    }
+    if (inClass) {
+      if (char === ']') inClass = false
+      continue
+    }
+    if (char === '[') {
+      flush()
+      inClass = true
+      continue
+    }
+    if (/\p{L}/u.test(char)) current += char
+    else flush()
+  }
+  flush()
+  return [...words]
+}
+
+function looseWordPresent(lower: string, word: string): boolean {
+  let next = 0
+  for (let index = 0; index < lower.length && next < word.length; index += 1) {
+    if (lower[index] === word[next]) next += 1
+  }
+  return next === word.length
+}
+
+type InjectionPatternWithTriggers = InjectionPattern & { triggers: string[]; looseTrigger?: string }
+let injectionPatternsWithTriggers: InjectionPatternWithTriggers[] | null = null
+
+function patternsWithTriggers(): InjectionPatternWithTriggers[] {
+  if (injectionPatternsWithTriggers) return injectionPatternsWithTriggers
+  injectionPatternsWithTriggers = INJECTION_PATTERNS.map((pattern) => ({
+    ...pattern,
+    triggers: literalTriggerWords(pattern.re.source),
+    looseTrigger: (pattern as Partial<LooseInjectionPattern>).looseTrigger,
+  }))
+  return injectionPatternsWithTriggers
+}
 const ENCODED_REPLACEMENT = '[blocked-encoded-content]'
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -280,8 +353,16 @@ function neutralizeEncodedInjection(text: string): string {
 export function sanitizeUntrustedText(text: string): string {
   let out = text.replace(HIDDEN_CHARS, '')
   out = neutralizeEncodedInjection(out)
-  for (const { re, replacement } of INJECTION_PATTERNS) {
-    out = out.replace(re, replacement)
+  let lower = out.toLowerCase()
+  for (const { re, replacement, triggers, looseTrigger } of patternsWithTriggers()) {
+    if (looseTrigger !== undefined) {
+      if (!looseWordPresent(lower, looseTrigger)) continue
+    } else if (triggers.length > 0 && !triggers.some((word) => lower.includes(word))) continue
+    const replaced = out.replace(re, replacement)
+    if (replaced !== out) {
+      out = replaced
+      lower = out.toLowerCase()
+    }
   }
   return out
 }
