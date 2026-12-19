@@ -32,6 +32,12 @@ import {
   DISCOVERY_CACHE_CONTROL,
   SERVER_CARD_MEDIA_TYPE,
 } from '../src/server/server-card.js'
+import {
+  SEO_LANGS,
+  STRUCTURED_DATA_IDS,
+  jsonLdText,
+} from '../../src/i18n/seo.ts'
+import { STRUCTURED_DATA } from '../../src/i18n/structured-data.generated.ts'
 
 const MODERN = '2026-07-28'
 const SERVER_CARD_NAME = 'io.github.LukaszZAtos/agent-env'
@@ -119,18 +125,29 @@ interface SchemaNode {
   additionalProperties?: boolean | SchemaNode
   items?: SchemaNode
   anyOf?: SchemaNode[]
+  allOf?: SchemaNode[]
+  const?: unknown
   enum?: unknown[]
+  format?: string
   pattern?: string
   minLength?: number
   maxLength?: number
 }
 
-/** Small draft-2020-12 subset validator for the keywords the official card schema uses. */
+/** Small draft-2020-12 subset validator for the keywords the official card and registry schemas use. */
 function validateSchema(root: SchemaNode, value: unknown, path = '$'): string[] {
   const resolve = (node: SchemaNode): SchemaNode => {
     if (!node.$ref) return node
-    const match = /^#\/\$defs\/(.+)$/.exec(node.$ref)
-    const target = match ? (root as unknown as { $defs?: Record<string, SchemaNode> }).$defs?.[match[1]!] : undefined
+    const match = /^#\/(\$defs|definitions)\/(.+)$/.exec(node.$ref)
+    const definitions = root as unknown as {
+      $defs?: Record<string, SchemaNode>
+      definitions?: Record<string, SchemaNode>
+    }
+    const target = match
+      ? match[1] === '$defs'
+        ? definitions.$defs?.[match[2]!]
+        : definitions.definitions?.[match[2]!]
+      : undefined
     assert.ok(target, `schema ref must resolve: ${node.$ref}`)
     return resolve(target)
   }
@@ -153,10 +170,21 @@ function validateSchema(root: SchemaNode, value: unknown, path = '$'): string[] 
       if (!matches) return [`${where}: expected type ${types.join('|')}, got ${Array.isArray(current) ? 'array' : current === null ? 'null' : typeof current}`]
     }
     const errors: string[] = []
+    if (node.allOf) {
+      for (const candidate of node.allOf) errors.push(...check(candidate, current, where))
+    }
+    if ('const' in node && current !== node.const) errors.push(`${where}: does not equal const`)
     if (typeof current === 'string') {
       if (node.minLength !== undefined && current.length < node.minLength) errors.push(`${where}: shorter than ${node.minLength}`)
       if (node.maxLength !== undefined && current.length > node.maxLength) errors.push(`${where}: longer than ${node.maxLength}`)
       if (node.pattern && !new RegExp(node.pattern).test(current)) errors.push(`${where}: does not match ${node.pattern}`)
+      if (node.format === 'uri') {
+        try {
+          new URL(current)
+        } catch {
+          errors.push(`${where}: not a URI`)
+        }
+      }
     }
     if (Array.isArray(current) && node.items) {
       current.forEach((item, index) => errors.push(...check(node.items!, item, `${where}[${index}]`)))
@@ -786,8 +814,190 @@ async function main(): Promise<void> {
       signedApp.stopBackground?.()
     }
 
+    // (9) R293 / T78: discovery readiness against registry v1.8.38 hosted
+    // discovery preview and the schemas current on 2026-12-19:
+    // - Server Card schema v1: https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json
+    //   (fixture `tests/fixtures/server-card.schema.json` is byte-identical to
+    //   https://raw.githubusercontent.com/modelcontextprotocol/ext-server-card/main/schema.json)
+    // - AI Catalog v0.9 (RC for v1.0): https://github.com/Agent-Card/ai-catalog/blob/v0.9.0/specification/ai-catalog.md
+    // - Registry server.json schema 2025-12-11: https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+    //   (the unreleased 2026-12-19 draft only widens the remote URL pattern for
+    //   `{template}` prefixes; the published schema is still 2025-12-11)
+    const readinessCardErrors = validateSchema({ ...schema, $ref: '#/$defs/ServerCard' } as SchemaNode, card)
+    assert.deepEqual(readinessCardErrors, [], `R293 Server Card schema: ${readinessCardErrors.join('; ')}`)
+    assert.match(card.name, /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/, 'card name is reverse-DNS with one slash')
+    assert.ok(card.description.length >= 1 && card.description.length <= 100, 'card description is 1..100 chars')
+    assert.ok(card.title.length >= 1 && card.title.length <= 100, 'card title is 1..100 chars')
+    for (const remote of card.remotes as Array<Record<string, any>>) {
+      assert.ok(['sse', 'streamable-http'].includes(remote.type), 'remote type is schema enum')
+      assert.match(remote.url, /^https?:\/\/[^\s]+$/, 'remote url matches the Server Card schema pattern')
+      for (const key of Object.keys((remote.extensionsInfo ?? {}) as Record<string, unknown>)) {
+        assert.match(key, /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/, 'extensionsInfo keys use a prefixed _meta name')
+      }
+    }
+
+    // AI Catalog v0.9 field rules (confirmed against the v0.9.0 specification).
+    assert.match(String(catalog.specVersion), /^\d+\.\d+$/, 'AI Catalog specVersion is Major.Minor')
+    assert.ok(Array.isArray(catalog.entries) && catalog.entries.length > 0, 'AI Catalog entries is a non-empty array')
+    for (const item of catalog.entries as Array<Record<string, any>>) {
+      assert.equal(typeof item.identifier, 'string')
+      assert.ok(String(item.identifier).length > 0, 'catalog entry needs an identifier')
+      assert.equal(typeof item.type, 'string')
+      assert.equal('url' in item !== 'data' in item, true, 'catalog entry must carry exactly one of url or data')
+      if ('url' in item) assert.match(String(item.url), /^https?:\/\//, 'catalog entry url must be an absolute URL')
+      if ('publisher' in item) {
+        assert.equal(typeof item.publisher?.identifier, 'string')
+        assert.equal(typeof item.publisher?.displayName, 'string')
+      }
+      if ('version' in item) assert.equal(typeof item.version, 'string')
+      if ('displayName' in item) assert.equal(typeof item.displayName, 'string')
+      if ('description' in item) assert.equal(typeof item.description, 'string')
+      if ('digest' in item) assert.match(String(item.digest), /^sha256:[0-9a-f]{64}$/, 'catalog digest is sha256:<64 lowercase hex>')
+    }
+    assert.equal(entry.url, `${base}/server-card`)
+    assert.equal(entry.digest, `sha256:${createHash('sha256').update(cardText, 'utf8').digest('hex')}`)
+    const catalogCardRes = await fetch(entry.url, { headers: { Accept: entry.type } })
+    assert.equal(catalogCardRes.status, 200)
+    assert.equal(await catalogCardRes.text(), cardText, 'catalog url serves the exact bytes its digest covers')
+
+    // Legacy registry well-known documents retained by R82/R144; the current
+    // v1.8.38 registry does not require them, but their existing shape must
+    // stay stable and match the product version.
+    const legacyDocs: Array<{ path: string; expected: Record<string, unknown> }> = [
+      {
+        path: '/.well-known/mcp-server',
+        expected: { name: 'agent-env', version: pkg.version, transport: 'streamable-http', endpoint: '/mcp', auth: 'bearer' },
+      },
+      {
+        path: '/.well-known/mcp-registry-auth',
+        expected: { serverName: 'io.github/LukaszZAtos/agent-env-mcp-server', version: pkg.version },
+      },
+    ]
+    for (const doc of legacyDocs) {
+      const res = await fetch(`${base}${doc.path}`)
+      assert.equal(res.status, 200, `${doc.path} must answer 200`)
+      assert.match(res.headers.get('content-type') ?? '', /^application\/json; charset=utf-8$/)
+      assert.deepEqual(await res.json(), doc.expected, `${doc.path} legacy document shape`)
+    }
+    const noMcpJson = await fetch(`${base}/.well-known/mcp.json`, { headers: { Accept: 'application/json' } })
+    assert.equal(noMcpJson.status, 404, 'no current discovery schema defines /.well-known/mcp.json')
+    assert.deepEqual(await noMcpJson.json(), { error: 'not_found' })
+
+    // OAuth metadata RFC 9728 (protected resource) and RFC 8414 (authorization server).
+    const prmRes = await fetch(`${base}/.well-known/oauth-protected-resource`)
+    assert.equal(prmRes.status, 200)
+    assert.match(prmRes.headers.get('content-type') ?? '', /^application\/json; charset=utf-8$/)
+    const prm = (await prmRes.json()) as Record<string, any>
+    assert.equal(prm.resource, `${base}/mcp`, 'RFC 9728 resource identifies the protected /mcp endpoint')
+    assert.deepEqual(prm.authorization_servers, [base], 'RFC 9728 authorization_servers lists the issuer')
+    assert.deepEqual(prm.bearer_methods_supported, ['header'])
+    assert.deepEqual(prm.scopes_supported, ['mcp:call', 'mcp:write', 'admin'])
+    assert.equal(prm.oauth_supported, true)
+    const asRes = await fetch(`${base}/.well-known/oauth-authorization-server`)
+    assert.equal(asRes.status, 200)
+    assert.match(asRes.headers.get('content-type') ?? '', /^application\/json; charset=utf-8$/)
+    const as = (await asRes.json()) as Record<string, any>
+    assert.equal(as.issuer, base, 'RFC 8414 issuer equals the base URL')
+    assert.equal(as.issuer, prm.authorization_servers[0], 'PRM authorization server matches AS issuer')
+    assert.equal(as.authorization_endpoint, `${base}/authorize`)
+    assert.equal(as.token_endpoint, `${base}/token`)
+    assert.equal(as.revocation_endpoint, `${base}/oauth/revoke`)
+    assert.equal(as.registration_endpoint, `${base}/oauth/register`)
+    assert.equal(as.client_id_metadata_document_supported, true)
+    assert.deepEqual(as.response_types_supported, ['code'])
+    assert.ok(Array.isArray(as.grant_types_supported) && as.grant_types_supported.includes('authorization_code'))
+    assert.deepEqual(as.code_challenge_methods_supported, ['S256'])
+    assert.ok(Array.isArray(as.token_endpoint_auth_methods_supported) && as.token_endpoint_auth_methods_supported.includes('none'))
+    assert.deepEqual(as.scopes_supported, prm.scopes_supported, 'AS and PRM advertise the same scopes')
+    assert.equal(as.authorization_response_iss_parameter_supported, true)
+
+    // mcp-setup.json is a custom v1 recipe: check its cross-links and types.
+    assert.equal(setup.version, 1)
+    assert.equal(setup.server.endpoint, `${base}/mcp?profile=gateway`)
+    assert.equal(setup.headers['MCP-Protocol-Version'], MODERN)
+    assert.match(String(setup.headers.Accept), /application\/json/)
+    assert.equal(setup.auth.resource_metadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(setup.auth.protectedResourceMetadata, `${base}/.well-known/oauth-protected-resource`)
+    assert.equal(setup.auth.authorizationServerMetadata, `${base}/.well-known/oauth-authorization-server`)
+    assert.equal(setup.auth.scope, 'mcp:call')
+    assert.equal(setup.auth.adminByDefault, false)
+    assert.equal(setup.resources.setup, 'agentenv://setup')
+
+    // Registry server.json against the current published 2025-12-11 schema fixture.
+    const serverJsonSchema = JSON.parse(
+      await readFile(join(process.cwd(), 'tests', 'fixtures', 'server-json.schema.json'), 'utf8'),
+    ) as SchemaNode
+    const serverJson = JSON.parse(
+      await readFile(join(process.cwd(), '..', 'agent-env-mcp-server', 'server.json'), 'utf8'),
+    ) as Record<string, any>
+    assert.equal(serverJson.$schema, 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json')
+    const serverJsonErrors = validateSchema(serverJsonSchema, serverJson)
+    assert.deepEqual(serverJsonErrors, [], `server.json must match the 2025-12-11 registry schema: ${serverJsonErrors.join('; ')}`)
+    assert.match(serverJson.name, /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/, 'server.json name is reverse-DNS with one slash')
+    assert.match(serverJson.version, /^\d+\.\d+\.\d+/, 'server.json version is semantic')
+    assert.ok(serverJson.description.length >= 1 && serverJson.description.length <= 100)
+    assert.equal(serverJson.packages[0].registryType, 'npm')
+    assert.equal(serverJson.packages[0].identifier, 'agent-env-mcp-server')
+    assert.equal(serverJson.packages[0].transport.type, 'stdio')
+    assert.equal(serverJson.remotes[0].type, 'streamable-http')
+    assert.match(serverJson.remotes[0].url, /^https:\/\/[^\s]+$/, 'remote url matches the published schema pattern')
+
+    // Site JSON-LD (root src/i18n snapshot): four schema.org documents per language.
+    for (const lang of SEO_LANGS) {
+      const entries = STRUCTURED_DATA[lang]
+      assert.ok(entries, `site JSON-LD exists for ${lang}`)
+      assert.deepEqual(entries.map((item) => item.id), [...STRUCTURED_DATA_IDS], `${lang}: four JSON-LD script ids`)
+      const docs = entries.map((item) => {
+        const text = jsonLdText(item.data)
+        assert.ok(!text.includes('<'), `${lang}/${item.id}: JSON-LD script has no raw <`)
+        return JSON.parse(text) as Record<string, any>
+      })
+      const app = docs[0]!
+      assert.equal(app['@context'], 'https://schema.org')
+      assert.equal(app['@type'], 'SoftwareApplication')
+      assert.equal(app.softwareVersion, pkg.version, `${lang}: SoftwareApplication softwareVersion matches package.json`)
+      assert.equal(typeof app.name, 'string')
+      assert.equal(typeof app.description, 'string')
+      assert.equal(app.applicationCategory, 'DeveloperApplication')
+      assert.match(String(app.operatingSystem), /cloud/i)
+      assert.equal(app.license, 'MIT')
+      assert.equal(typeof app.url, 'string')
+      assert.ok(Array.isArray(app.sameAs) && app.sameAs.includes('https://github.com/LukaszZAtos/mcp-aio'))
+      assert.equal(app.inLanguage, lang)
+      assert.equal('offers' in app, false, `${lang}: no invented offers without a paid plan`)
+      const faq = docs[1]!
+      assert.equal(faq['@context'], 'https://schema.org')
+      assert.equal(faq['@type'], 'FAQPage')
+      assert.equal(faq.inLanguage, lang)
+      assert.ok(Array.isArray(faq.mainEntity) && faq.mainEntity.length >= 3, `${lang}: FAQPage has >= 3 questions`)
+      for (const q of faq.mainEntity as Array<Record<string, any>>) {
+        assert.equal(q['@type'], 'Question')
+        assert.equal(typeof q.name, 'string')
+        assert.equal(q.acceptedAnswer?.['@type'], 'Answer')
+        assert.equal(typeof q.acceptedAnswer?.text, 'string')
+      }
+      const breadcrumb = docs[2]!
+      assert.equal(breadcrumb['@context'], 'https://schema.org')
+      assert.equal(breadcrumb['@type'], 'BreadcrumbList')
+      assert.equal(breadcrumb.inLanguage, lang)
+      assert.deepEqual(breadcrumb.itemListElement?.map((item: any) => item.position), [1, 2])
+      for (const item of breadcrumb.itemListElement as Array<Record<string, any>>) {
+        assert.equal(item['@type'], 'ListItem')
+        assert.equal(typeof item.name, 'string')
+        assert.match(String(item.item), /^https:\/\//)
+      }
+      const website = docs[3]!
+      assert.equal(website['@context'], 'https://schema.org')
+      assert.equal(website['@type'], 'WebSite')
+      assert.equal(website.name, app.name)
+      assert.equal(typeof website.description, 'string')
+      assert.match(String(website.url), /^https:\/\//)
+      assert.equal(website.inLanguage, lang)
+    }
+
     console.log('PASS R82 Server Card and AI Catalog: identity, schema, Accept/cache/ETag and no secret/tool leaks')
     console.log('PASS R138 signed manifest: Ed25519 valid/invalid signature, digest change, default off and no private key leaks')
+    console.log('PASS R293 discovery readiness: Server Card schema v1, AI Catalog v0.9, server.json 2025-12-11, well-known/OAuth metadata and site JSON-LD (6 languages)')
   } finally {
     server.close()
     stopBackground?.()

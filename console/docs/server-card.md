@@ -318,3 +318,26 @@ v0.9 (`version`, `publisher`, `digest` z bajtów karty, brak `trustManifests`
 przy wyłączonym R138, podpisany manifest przy włączonym) oraz podpisany
 manifest R138 (ważny/błędny podpis, zmiana digestu, brak podpisu przy
 wyłączonej fladze, brak prywatnego klucza w logach).
+
+## Gotowość odkrywania (R293 / T78, sprawdzone 2026-12-19)
+
+Ponownie sprawdzono dokumenty odkrywania wobec schematów aktualnych
+2026-12-19 (dry run, bez publikacji i bez zmiany wersji): Server Card wg
+schematu v1 (`https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json`),
+AI Catalog v0.9, wpis `server.json` wg opublikowanego schematu 2025-12-11,
+metadane OAuth RFC 9728 / RFC 8414, legacy `/.well-known/mcp-server` i
+`/.well-known/mcp-registry-auth`, `/.well-known/mcp-setup.json` oraz JSON-LD
+strony dla sześciu języków. Odpowiedzi na żywo z `https://mcp.zielu.uk`:
+`/server-card` 200 `application/mcp-server-card+json; charset=utf-8`,
+`/.well-known/ai-catalog.json` 200 `application/ai-catalog+json; charset=utf-8`,
+`/.well-known/mcp-setup.json`, `/.well-known/oauth-protected-resource` i
+`/.well-known/oauth-authorization-server` 200 `application/json; charset=utf-8`,
+legacy `/.well-known/mcp-server` i `/.well-known/mcp-registry-auth` 200
+`application/json; charset=utf-8`. `/.well-known/mcp.json` nie jest zdefiniowane
+przez obecne schematy i zwraca 404; katalogiem domenowym jest
+`/.well-known/ai-catalog.json`. Żadne pole odpowiedzi nie wymagało zmiany.
+Test R293 w `console/tests/server-card.test.ts` waliduje wszystkie te dokumenty
+offline (schemat karty, reguły AI Catalog v0.9, schemat `server.json`
+2025-12-11 z fixture, OAuth, legacy, setup i JSON-LD sześciu języków).
+Szczegóły, braki publikacyjne i kroki dry run: [discovery-readiness.md](discovery-readiness.md).
+Dowód: `console/docs/proof/r293-t78-discovery.md`.

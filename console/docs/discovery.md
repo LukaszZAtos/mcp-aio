@@ -197,3 +197,21 @@ parameter is in `server.json`; `verify:registry` checks this offline. For a
 local registry or host, see
 [releasing.md](../../agent-env-mcp-server/docs/releasing.md#remote-endpoint-and-the-registry-ai-catalog-r142).
 - Version stays 0.1.72; no tool, ranking or gate thresholds changed.
+
+## Discovery readiness check (R293 / T78, 2026-12-19)
+
+Re-checked against MCP registry v1.8.38 hosted discovery preview and the
+current schemas (dry run only; no publish or version change). Live responses
+from `https://mcp.zielu.uk`: `/server-card` 200 `application/mcp-server-card+json;
+charset=utf-8`, `/.well-known/ai-catalog.json` 200 `application/ai-catalog+json;
+charset=utf-8`, `/.well-known/mcp-setup.json` 200 `application/json;
+charset=utf-8`, `/.well-known/oauth-protected-resource` and
+`/.well-known/oauth-authorization-server` 200 `application/json; charset=utf-8`,
+legacy `/.well-known/mcp-server` and `/.well-known/mcp-registry-auth` 200
+`application/json; charset=utf-8`. `/.well-known/mcp.json` is not defined by
+current MCP discovery schemas and answers 404. The Server Card v1 schema,
+AI Catalog v0.9 rules, registry `server.json` 2025-12-11 schema and site
+JSON-LD all pass; no served field needed a change. What each host expects,
+the publishing gaps and the dry-run steps are in
+[discovery-readiness.md](discovery-readiness.md). Proof:
+`console/docs/proof/r293-t78-discovery.md`.

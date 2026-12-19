@@ -61,6 +61,37 @@ with before/after groups and how to read a cancelled run. Version stays 0.1.72;
 no product code, test, baseline or version change. Proof:
 `console/docs/proof/r294-ci-concurrency.md`.
 
+### Discovery readiness against registry v1.8.38 hosted discovery preview (R293 / T78)
+
+Checked every discovery document against the schemas current on 2026-12-19
+(dry run only; no publish, secret, tag or version change): Server Card schema
+v1, AI Catalog v0.9, registry `server.json` schema 2025-12-11 (plus the
+unreleased draft URL pattern), OAuth protected-resource/authorization-server
+metadata, legacy well-known documents, the custom setup recipe and the site
+JSON-LD for six languages. No served field was wrong or missing; the Server
+Card fixture is byte-identical to upstream and `server.json` validates against
+the published schema. `/.well-known/mcp.json` is not defined by current MCP
+discovery schemas and stays 404; domain discovery uses
+`/.well-known/ai-catalog.json`. Added an offline R293 block to the existing
+`console/tests/server-card.test.ts` (88 test suites stay 88) and the offline
+registry schema fixture `console/tests/fixtures/server-json.schema.json`;
+added `console/docs/discovery-readiness.md` with hosts' expectations, what we
+serve, the preview sweep limits (query string plus OAuth challenge leave the
+remote unverified by the hosted sweep) and the dry-run publish steps, and
+updated `console/docs/server-card.md` and `console/docs/discovery.md` with the
+checked date, URLs and content types. Version stays 0.1.72 (382 tools in 52
+groups, 88 test suites, 7 client profiles). Proof:
+`console/docs/proof/r293-t78-discovery.md`.
+
+### Continuous Improvement site-copy sentence (R293 / T80)
+
+Fixed the stale paragraph in `console/docs/continuous-improvement.md` that
+said the public page still describes the R225 hook as in progress. It now
+matches the site copy (R244, six languages: "R225 context optimizer: on main",
+R243 real-flow 731 -> 350, separate R226 sample chart 1,000 -> 760 and R225
+frozen set 2,084 -> 415) and notes that R282 / T74 provides the executable cost
+check and carried-history view as the context-cost evidence. Docs only.
+
 ### Timing-gate spread diagnostics (R289 / T77)
 
 Each timing gate now writes one small machine-readable JSON report under

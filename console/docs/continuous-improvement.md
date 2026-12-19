@@ -8,8 +8,13 @@ Public site (R238): https://mcp-aio.freebuff.site/#improvement shows this cycle
 and the R223 operator alerts with forecast in six languages, with demo and
 sample data labelled as such. The R225 context optimizer is on `main` since
 commit `a252fc9c`, and R243 connects it end-to-end to this cycle. The public
-page copy from R238 still describes the R225 hook as in progress; updating that
-copy needs a separate site change (R243 does not touch `src/`).
+page copy from R238 originally described the R225 hook as in progress; R244
+updated it in six languages, and it now says "R225 context optimizer: on main",
+gives the R243 real-flow numbers (731 -> 350) and labels the R226 sample chart
+(1,000 -> 760) as separate from the R225 frozen set (2,084 -> 415). R282 / T74
+provides the executable cost check (`context-cost-check.mts --check`, 59
+recomputed values) and the carried-history view in
+`console/docs/context-cost-model.md` as the context-cost evidence.
 
 ## What it adds and what it reuses
 
