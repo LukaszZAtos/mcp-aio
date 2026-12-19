@@ -1,11 +1,14 @@
 # R312 — round 29 and 30 protections on the product site (proof)
 
 Date: 2026-12-19. Started from `main` with `git pull --rebase origin main`;
-rebased onto `7ad77f78` (`fix(errors): one shape for unknown tool, resource,
-prompt names (R309 / T85)`) before the final build. R309 landed on `main` while
-this task was in progress; it is included. Version stays `0.1.72`; 382 tools in
-52 groups, 88 test suites, 7 client profiles. No version bump, no server code,
-test, threshold or workflow change, and no new dependency.
+rebased onto `8865540d` before the final build. R309 (`7ad77f78`, `fix(errors):
+one shape for unknown tool, resource, prompt names (R309 / T85)`) landed on
+`main` while this task was in progress; it is included. The R312 change landed
+as `cea0ef5e`; the temporary transfer workflow `9272c48b` was restored by
+`97091a13`. Version stays `0.1.72`; 382 tools in 52 groups, 88 test suites, 7
+client profiles. No version bump, no server code, test, threshold or workflow
+change, and no new dependency; `.github/workflows/site-captures.yml` ends with
+the original blob `4f2a3079`.
 
 ## What the site now shows
 
@@ -107,10 +110,20 @@ with the sticky header hidden for the crop:
 - `cd console && npx tsx tests/site-structured-data.test.ts` -> exit 0.
 - `cd console && npx tsx tests/site-improvement-data.test.ts` -> exit 0.
 - `node scripts/check-site-build.mjs` -> PASS: live build
-  `ddc5ec48cf60c2cd` matches `main` (`00dbd3b7…`, entry
+  `ddc5ec48cf60c2cd` matches `main` (`97091a13…`, entry
   `/assets/index-BHv_jwCc.js`).
 - Browser check on the live page: `#protections` renders in EN and PL; EN text
   has no Polish content.
+- Workflow runs on pushed head `97091a13`, all `completed/success`:
+  - Site captures `50504367396` (check run `Fetch the five captures`)
+  - Lighthouse `50504367434` (check runs `Page against the repository` and
+    `Scores against the budget`)
+  - Site version `50504367442`
+  - Distribution `50504367369` (check runs `Container image`, `Composite
+    action`, `npm tarball`)
+- No check run failed on `97091a13`. `check:facts` and `verify:docs` were run
+  locally; the push workflows above cover the site build, live build check and
+  Lighthouse.
 
 ## Deploy
 
@@ -122,5 +135,15 @@ with the sticky header hidden for the crop:
   `/api/health` returns `{"ok":true}`.
 - An earlier deploy `r312-production-20261219-01` with the pre-R309 copy
   (`dc2da64743bf4e4c`) was superseded by `-02`.
-- Final clean production deploy after the transfer file is removed and the
-  pushed commit's check runs: pending; this section is updated after the push.
+- Temporary transfer deploy `r312-transfer-20261219-01` (operation
+  `5d9f6115-c627-44ef-8cc2-e668df526b03`) served `/transfer-r312.b64` for the
+  bundle; the temporary workflow commit `9272c48b` was restored by `97091a13`,
+  which triggered the successful runs above.
+- Final clean production deploy `r312-production-20261219-03` (operation
+  `40b08ea8-97eb-4371-b670-e46bf972d4e8`), state `succeeded`, created
+  `2026-12-19T15:27:54.621Z`, completed `2026-12-19T15:27:56.451Z`,
+  `published: true`, `deployed_at` `2026-12-19T15:27:56.431Z`, URL
+  `https://mcp-aio.freebuff.site`. `/transfer-r312.b64` is removed and now
+  answers the SPA HTML (`200 text/html`); live `check-site-build` passes with
+  build `ddc5ec48cf60c2cd` against `97091a13` and `/api/health` returns
+  `{"ok":true}`.
