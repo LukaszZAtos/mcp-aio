@@ -2186,10 +2186,14 @@ function parseQuery(query: string): {
 } {
   // A file name or search needle is an argument, not a competing domain
   // (e.g. "edit billing.py" does not request the billing tools).
-  const command = query.trim().replace(/^(?:please|proszę)\s+/iu, '')
-  const editPath = /^(?:edit|modify|patch|edytuj|zmień)\s+(?:(?:the\s+)?file\s+|plik\s+)?[`"']?[\w./-]+\.[a-z0-9]{1,10}(?=[`"'\s]|$)/iu
-  const grepText = /^(?:(?:find|search for) files (?:mentioning|containing)|(?:znajdź|wyszukaj) pliki zawierające)\s+\S/iu
-  const rawNormalized = editPath.test(command) ? 'edit workspace file'
+  const command = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(?:please|prosze)\s+/iu, '')
+  // Extract a single argument before checking its shape. Quoted paths can
+  // contain spaces, and a decimal or a release number alone is not a path.
+  const edit = /^(?:edit|modify|patch|edytuj|zmien)\s+(?:(?:the\s+)?file\s+|plik\s+)?(?:([`"'])(.+?)\1|([^\s`"']+))/iu.exec(command)
+  const path = edit?.[2] ?? edit?.[3]?.replace(/[.,;:!?]+$/, '') ?? ''
+  const editPath = /^(?:[a-z]:[\\/])?[\p{L}\p{N}_. /\\-]*\.[a-z0-9]{1,10}$/iu.test(path) && !/^v?\d+(?:\.\d+)+$/i.test(path)
+  const grepText = /^(?:(?:find|search for)\s+files\s+(?:mentioning|containing)|(?:znajdz|wyszukaj)\s+pliki\s+zawierajace)\s+\S/iu
+  const rawNormalized = editPath ? 'edit workspace file'
     : grepText.test(command) ? 'grep text in workspace files'
     : normalizeText(query)
   const normalized = applyPhraseAliases(rawNormalized)

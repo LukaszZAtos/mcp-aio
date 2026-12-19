@@ -265,12 +265,21 @@ async function main(): Promise<void> {
     for (const [query, expected] of [
       ['modify billing.py to correct a typo', 'fs_edit'],
       ['edytuj plik src/metrics.ts', 'fs_edit'],
+      ['edit "billing customer.py"', 'fs_edit'],
+      ['modify "C:\\src\\billing.py"', 'fs_edit'],
+      ['edit notes.md.', 'fs_edit'],
+      ['edit .env', 'fs_edit'],
+      ['edit src/żółw.ts', 'fs_edit'],
+      ['proszę zmień plik "źródła/koszty projektu.py"', 'fs_edit'],
+      ['modify 1.5 hours of scheduled tasks', 'task_update'],
+      ['edit v1.2 deployment automation', 'workflow_save'],
       ['find files containing deployment settings', 'fs_grep'],
       ['znajdź pliki zawierające nazwę modelu', 'fs_grep'],
+      ['prosze znajdz pliki zawierajace model', 'fs_grep'],
     ]) {
       const lookup = await call('tool_search', { query, limit: 3 })
       const hits = (lookup.json as unknown as SearchPayload).matches ?? []
-      assert.ok(hits.some(hit => hit.name === expected), JSON.stringify({ query, hits }))
+      assert.equal(hits[0]?.name, expected, JSON.stringify({ query, hits }))
     }
 
     const search = await call('tool_search', {
