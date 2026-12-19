@@ -219,18 +219,84 @@ interface FakeUpstream {
     failMode: boolean
     createCount: number
     okHits: number
+    largeHits: number
+    streamHits: number
+    streamWritten: number
+    streamClosed: boolean
   }
   close: () => Promise<void>
 }
 
+const FIVE_MIB = 5 * 1024 * 1024
+
 async function startFakeUpstream(): Promise<FakeUpstream> {
-  const state = { flaky: 0, flakyWrite: 0, failMode: true, createCount: 0, okHits: 0 }
+  const state = {
+    flaky: 0,
+    flakyWrite: 0,
+    failMode: true,
+    createCount: 0,
+    okHits: 0,
+    largeHits: 0,
+    streamHits: 0,
+    streamWritten: 0,
+    streamClosed: false,
+  }
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     if (url.pathname === '/ok') {
       state.okHits += 1
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end('<html><head><title>OK</title></head><body>hello resilience</body></html>')
+      return
+    }
+    if (url.pathname === '/at-cap') {
+      const body = Buffer.alloc(FIVE_MIB, 0x61)
+      res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(body.length) })
+      res.end(body)
+      return
+    }
+    if (url.pathname === '/large') {
+      state.largeHits += 1
+      const body = Buffer.alloc(FIVE_MIB + 64 * 1024, 0x62)
+      res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(body.length) })
+      res.end(body)
+      return
+    }
+    if (url.pathname === '/stream-large') {
+      state.streamHits += 1
+      state.streamWritten = 0
+      state.streamClosed = false
+      const total = 16 * 1024 * 1024
+      const chunk = Buffer.alloc(64 * 1024, 0x63)
+      let sent = 0
+      let stopped = false
+      let timer: NodeJS.Timeout | undefined
+      const stop = (): void => {
+        if (stopped) return
+        stopped = true
+        state.streamClosed = true
+        if (timer) clearTimeout(timer)
+      }
+      res.on('close', stop)
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      const push = (): void => {
+        if (stopped || res.destroyed) return
+        const left = total - sent
+        if (left <= 0) {
+          res.end()
+          return
+        }
+        const part = chunk.length <= left ? chunk : chunk.subarray(0, left)
+        sent += part.length
+        state.streamWritten = sent
+        res.write(part)
+        if (sent >= total) {
+          res.end()
+          return
+        }
+        timer = setTimeout(push, 5)
+      }
+      timer = setTimeout(push, 5)
       return
     }
     if (url.pathname === '/redirect') {
@@ -403,6 +469,67 @@ async function testDnsPinning(upstream: FakeUpstream): Promise<void> {
   assert.equal(redirected.finalUrl, `http://rebind.test:${port}/ok`)
   assert.equal(redirectCalls, 2, 'each redirect hop resolves once and pins the validated IP')
   console.log('PASS DNS pinning: validated IP is pinned to the connection and a second lookup never happens')
+}
+
+async function testResponseCap(upstream: FakeUpstream): Promise<void> {
+  const atCap = await fetchGuarded(`${upstream.base}/at-cap`, { timeoutMs: 5_000 }, { allowLocal: true })
+  assert.equal(atCap.response.status, 200)
+  assert.equal(atCap.body.length, FIVE_MIB, 'a response exactly at the 5 MiB cap must still be read')
+
+  await assert.rejects(
+    () => fetchGuarded(`${upstream.base}/large`, { timeoutMs: 5_000 }, { allowLocal: true }),
+    (error: unknown) => {
+      assert.equal((error as { code?: string })?.code, 'RESPONSE_TOO_LARGE', `expected RESPONSE_TOO_LARGE, got ${String(error)}`)
+      assert.match(String((error as Error).message), /5 MiB|5,242,880|cap|limit/i)
+      return true
+    },
+    'a response over 5 MiB must be refused while reading, not returned in full',
+  )
+
+  upstream.state.streamWritten = 0
+  upstream.state.streamClosed = false
+  await assert.rejects(
+    () => fetchGuarded(`${upstream.base}/stream-large`, { timeoutMs: 8_000 }, { allowLocal: true }),
+    (error: unknown) => {
+      assert.equal((error as { code?: string })?.code, 'RESPONSE_TOO_LARGE')
+      return true
+    },
+    'an endless chunked stream must stop at the cap',
+  )
+  const waitStart = Date.now()
+  while (!upstream.state.streamClosed && Date.now() - waitStart < 1_500) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.equal(upstream.state.streamClosed, true, 'the upstream must see the connection close after the cap')
+  assert.ok(
+    upstream.state.streamWritten <= 6 * 1024 * 1024,
+    `streaming must stop near the 5 MiB cap, not send all 16 MiB (server sent ${upstream.state.streamWritten} bytes)`,
+  )
+
+  const home = join('/tmp', `resilience-cap-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const app = await startApp(testConfig(home, workspace, { ssrfAllowLocal: true }))
+  try {
+    const token = await claimAdmin(app.base, 'resilience-cap-password')
+    const call = rpcClient(app.base, token)
+    for (const [tool, args] of [
+      ['web_fetch', { url: `${upstream.base}/large` }],
+      ['http_request', { method: 'GET', url: `${upstream.base}/large` }],
+    ] as const) {
+      const result = await call(tool, args)
+      assert.equal(result.isError, true, `${tool} must return an error for a response over 5 MiB: ${result.text}`)
+      assert.equal(result.json.code, 'RESPONSE_TOO_LARGE', `${tool} error code`)
+      assert.match(String(result.json.hint ?? ''), /5 MiB|5,242,880|smaller|limit|cap/i, `${tool} hint must name the cap`)
+    }
+    const ok = await call('web_fetch', { url: `${upstream.base}/ok` })
+    assert.equal(ok.isError, false, `a normal pinned fetch must stay green: ${ok.text}`)
+    assert.equal(ok.json.status, 200)
+  } finally {
+    await app.close()
+    await rm(home, { recursive: true, force: true })
+  }
+  console.log(`PASS response cap: ${FIVE_MIB} bytes accepted; oversized ${FIVE_MIB + 64 * 1024} bytes refused; 16 MiB stream stopped at ${upstream.state.streamWritten} bytes; RESPONSE_TOO_LARGE + hint`)
 }
 
 function runChild(script: string, args: string[]): Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }> {
@@ -680,6 +807,7 @@ async function main(): Promise<void> {
   try {
     await testSsrfIntegration(upstream)
     await testDnsPinning(upstream)
+    await testResponseCap(upstream)
     await testRestartAfterKill()
 
     const home = join('/tmp', `resilience-main-${Date.now()}`)

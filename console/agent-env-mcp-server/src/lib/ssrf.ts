@@ -24,6 +24,17 @@ export class SsrfBlockedError extends Error {
   }
 }
 
+/** D35-A: raw encoded response bytes read from a guarded fetch (5 MiB). */
+export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+
+export class ResponseTooLargeError extends Error {
+  readonly code = 'RESPONSE_TOO_LARGE'
+  constructor() {
+    super(`RESPONSE_TOO_LARGE: response body exceeds the 5 MiB (${MAX_RESPONSE_BYTES} bytes) limit.`)
+    this.name = 'ResponseTooLargeError'
+  }
+}
+
 function ipv4ToNumber(ip: string): number | null {
   const parts = ip.split('.')
   if (parts.length !== 4) return null
@@ -212,9 +223,30 @@ function requestPinned(url: URL, pinnedAddress: string, init: { method: string; 
       },
       (res) => {
         const chunks: Buffer[] = []
-        res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)))
-        res.on('error', reject)
+        let total = 0
+        let settled = false
+        const fail = (error: Error): void => {
+          if (settled) return
+          settled = true
+          reject(error)
+        }
+        res.on('data', (chunk) => {
+          if (settled) return
+          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+          total += buffer.length
+          if (total > MAX_RESPONSE_BYTES) {
+            settled = true
+            res.destroy()
+            req.destroy()
+            reject(new ResponseTooLargeError())
+            return
+          }
+          chunks.push(buffer)
+        })
+        res.on('error', (error) => fail(error))
         res.on('end', () => {
+          if (settled) return
+          settled = true
           const responseHeaders: Record<string, string> = {}
           for (const [key, value] of Object.entries(res.headers)) {
             if (Array.isArray(value)) responseHeaders[key.toLowerCase()] = value.join(', ')

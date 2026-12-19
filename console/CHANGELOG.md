@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Fetch response body cap at 5 MiB while streaming (R335 / T95)
+
+Added a 5 MiB (5,242,880-byte) encoded response-body cap to the pinned fetch path in `console/agent-env-mcp-server/src/lib/ssrf.ts` (`MAX_RESPONSE_BYTES`, `ResponseTooLargeError`). `requestPinned` now counts raw streamed bytes before storing each chunk, drops the chunk that crosses the cap, destroys the response and request, and rejects with `RESPONSE_TOO_LARGE` while the body is still arriving. `web_fetch` and `http_request` return that code with a hint naming the cap and a smaller/range request; `http_request` keeps secret redaction. No decompression, new dependency, tool-schema change, tool count change or threshold move; the existing 64 KiB cap and other limits stay unchanged. Proof: `console/docs/proof/r335-fetch-response-cap.md`. A local 5,308,416-byte response was fully accepted before the fix and is refused after it; a 16 MiB chunked stream stops at 5,308,416 bytes sent before the upstream sees the close, and a response exactly at 5,242,880 bytes still succeeds. Focused resilience test failed before the fix and passes after it; `npm test`, `npm run lint`, `verify:docs` and `check:facts` pass. D35 was approved as option A.
+
 ### Hostile repository gpg.program execution blocked (R329)
 
 Audited the December 2026 MCP reference-server advisory classes against our

@@ -15,10 +15,10 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 330 |
-| Source lines scanned | 178663 |
+| Source files scanned | 332 |
+| Source lines scanned | 178856 |
 | `server.registerTool(` registrations | 266 |
-| `fetch(` call sites | 107 |
+| `fetch(` call sites | 108 |
 | `shell: false` occurrences | 13 |
 | Files importing `node:child_process` | 40 |
 
@@ -88,9 +88,9 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:142,143,144,145` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-control-audit.mts:17` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-bench.mts:151` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-bench.mts:168` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-control.mts:177` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/agent-ux-eval.mts:310,318` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/agent-ux-eval.mts:257,265` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-r221-blind.mts:137,218` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-results.mts:143,222,230` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/agent-ux-snapshot.mts:138` | Plain HTTP URL literal in source; check localhost-only use. |

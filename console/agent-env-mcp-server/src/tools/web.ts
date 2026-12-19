@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { extractLinks, extractTitle, htmlToText, normalizeUrl } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
-import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
+import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 
 export function registerWebTools(server: McpServer, config: Config): void {
   server.registerTool(
@@ -55,6 +55,13 @@ export function registerWebTools(server: McpServer, config: Config): void {
             'SSRF_BLOCKED',
             error.message,
             'Use a public http(s) URL. Private, loopback and link-local targets are blocked; set AGENT_ENV_SSRF_ALLOW_LOCAL=1 only for local tests.',
+          )
+        }
+        if (error instanceof ResponseTooLargeError) {
+          return failCode(
+            'RESPONSE_TOO_LARGE',
+            error.message,
+            'The response body is capped at 5 MiB (5,242,880 bytes) while streaming. Fetch a smaller resource, or use range/pagination when the server supports it.',
           )
         }
         return fail(describeError(error))

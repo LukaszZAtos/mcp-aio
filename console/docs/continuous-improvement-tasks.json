@@ -113,9 +113,9 @@
     {
       "round": 32,
       "planned": 5,
-      "landed": 0,
+      "landed": 1,
       "tasks": [
-        { "taskIds": ["T95"], "r": "R335", "class": "defect-fix", "planned": true, "status": "open", "summary": "Fetch response body cap at 5 MiB while streaming (D35-A, GHSA-hv7x-73r7-c6pf pattern)" },
+        { "taskIds": ["T95"], "r": "R335", "class": "defect-fix", "planned": true, "status": "landed", "summary": "Fetch response body cap at 5 MiB while streaming (D35-A, GHSA-hv7x-73r7-c6pf pattern)" },
         { "taskIds": ["T96"], "r": "R336", "class": "guard/test", "planned": true, "status": "open", "summary": "Git hostile-repository negative paths from v2.7.0-v2.9.0 advisories" },
         { "taskIds": ["T97"], "r": "R337", "class": "guard/test", "planned": true, "status": "open", "summary": "Registry v1.8.38 hosted-probe offline contract tests" },
         { "taskIds": ["T98"], "r": "R338", "class": "metadata/adopt", "planned": true, "status": "open", "summary": "TS SDK 2.6.0 Skills extension migration (D34=B: stays a plan)" },

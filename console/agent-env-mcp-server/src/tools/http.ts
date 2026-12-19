@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import { describeError, fail, failCode, okJson, withResultLimit } from '../lib/result.js'
-import { fetchGuarded, SsrfBlockedError } from '../lib/ssrf.js'
+import { fetchGuarded, ResponseTooLargeError, SsrfBlockedError } from '../lib/ssrf.js'
 import type { SecretStore } from '../store/secrets.js'
 
 export function registerHttpTools(server: McpServer, secrets: SecretStore, config: Config): void {
@@ -87,6 +87,14 @@ export function registerHttpTools(server: McpServer, secrets: SecretStore, confi
             'SSRF_BLOCKED',
             error.message,
             'Use a public http(s) URL. Private, loopback and link-local targets are blocked; set AGENT_ENV_SSRF_ALLOW_LOCAL=1 only for local tests.',
+            usedSecrets,
+          )
+        }
+        if (error instanceof ResponseTooLargeError) {
+          return failCode(
+            'RESPONSE_TOO_LARGE',
+            error.message,
+            'The response body is capped at 5 MiB (5,242,880 bytes) while streaming. Fetch a smaller resource, or use range/pagination when the server supports it.',
             usedSecrets,
           )
         }
