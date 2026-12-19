@@ -897,7 +897,7 @@ export function McpCatalogBridgeView({
                   className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <select
                   aria-label={__t('filtr-grupy-narzedzi-rg19cm')}
                   value={groupFilter}
@@ -935,8 +935,8 @@ export function McpCatalogBridgeView({
                   <option value="tokens">{__t('sortuj-tokeny-schematu-3bjl8s')}</option>
                 </select>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <label className="inline-flex min-h-6 w-full min-w-0 items-center gap-2 py-0.5 text-xs text-ink cursor-pointer sm:w-auto">
                   <input aria-label={__t('sortowanie-narzedzi-v8d4jf')}
                     type="checkbox"
                     checked={onlyUsedTools}
@@ -944,7 +944,7 @@ export function McpCatalogBridgeView({
                   />
                   <span>{__t('tylko-narzedzia-z-historia-w-w0df96')}</span>
                 </label>
-                <span className="text-xs font-mono tabular-nums text-muted-ink">
+                <span className="shrink-0 text-xs font-mono tabular-nums text-muted-ink">
                   {__t('widoczne-3cmbhu')}{' '}{filteredTools.length} / {tools.length}
                 </span>
               </div>
@@ -1000,20 +1000,20 @@ export function McpCatalogBridgeView({
                           : 'hover:bg-raised'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <span className="flex min-w-0 flex-1 basis-52 items-center gap-2">
                           <ToolGroupIcon icons={tool.icons} group={tool.group ?? grp} />
-                          <span className="min-w-0">
+                          <span className="min-w-0 flex-1">
                             {/* Roadmap P8: the title is the label a person reads;
                                 the technical name stays under it in mono. */}
                             <span
                               data-i18n-skip="tool-title"
-                              className="block text-xs font-semibold truncate"
+                              className="line-clamp-2 text-xs font-semibold"
                               title={tool.title || tool.name}
                             >
                               {tool.title || tool.name}
                             </span>
-                            <span className="block text-[11px] font-mono text-muted-ink truncate" title={tool.name}>{tool.name}</span>
+                            <span className="block truncate text-[11px] font-mono text-muted-ink" title={tool.name}>{tool.name}</span>
                           </span>
                         </span>
                         {hasStructuredOutput(tool) ? (
@@ -1060,16 +1060,16 @@ export function McpCatalogBridgeView({
               <>
                 <div className="pb-3 border-b border-line flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <ToolGroupIcon icons={selectedTool.icons} group={selectedTool.group ?? toolGroupMap.get(selectedTool.name)} size={30} />
-                      <h3 data-i18n-skip="tool-title" className="text-sm font-semibold">
+                      <h3 data-i18n-skip="tool-title" className="min-w-0 break-words text-sm font-semibold">
                         {selectedTool.title || selectedTool.name}
                       </h3>
-                      <span className="text-xs font-mono text-muted-ink">{selectedTool.name}</span>
+                      <span className="min-w-0 break-words text-xs font-mono text-muted-ink">{selectedTool.name}</span>
                       <button
                         type="button"
                         onClick={() => void handleCopyText('tool_name', selectedTool.name)}
-                        className="text-xs text-muted-ink hover:text-ink inline-flex items-center gap-1 cursor-pointer"
+                        className="shrink-0 text-xs text-muted-ink hover:text-ink inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === 'tool_name' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedId === 'tool_name' ? __t('skopiowano-qkqmur') : __t('kopiuj-nazwe-nc1a5e')}</span>
@@ -1095,7 +1095,7 @@ export function McpCatalogBridgeView({
                         type="button"
                         disabled={healBusy}
                         onClick={() => void handleHealSelectedTool()}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-ink hover:bg-accent-soft whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex max-w-full items-center gap-1 px-2.5 py-1 text-xs rounded-md border border-accent/50 text-ink hover:bg-accent-soft whitespace-normal text-left sm:whitespace-nowrap cursor-pointer"
                       >
                         <Wrench className="w-3 h-3" />
                         <span>{healBusy ? __t('r130.enriching') : __t('wzbogac-docstring-when-params-recovery-shfvdn')}</span>
@@ -1151,7 +1151,7 @@ export function McpCatalogBridgeView({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="tool-args-json" className="text-xs font-medium text-ink">
                       {__t('argumenty-wywolania-json-7nwtex')}</label>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <button
                         type="button"
                         onClick={() => setArgsJson(buildTemplateFromSchema(selectedTool.inputSchema, false))}
@@ -1159,13 +1159,14 @@ export function McpCatalogBridgeView({
                       >
                         <Sparkles className="w-3 h-3" />
                         {__t('wypelnij-wszystkie-pola-ze-schematu-rrjeor')}{' '}</button>
-                      <label className="inline-flex items-center gap-1.5 text-xs text-muted-ink cursor-pointer">
+                      <label className="inline-flex max-w-full min-h-6 min-w-0 items-start gap-1.5 py-0.5 text-xs text-muted-ink cursor-pointer">
                         <input aria-label={__t('argumenty-wywolania-json-7nwtex')}
                           type="checkbox"
                           checked={bypassGate}
                           onChange={(e) => setBypassGate(e.target.checked)}
+                          className="mt-0.5 shrink-0"
                         />
-                        <span>{__t('tryb-administratora-pomin-bramke-zgod-hamcue')}</span>
+                        <span className="min-w-0">{__t('tryb-administratora-pomin-bramke-zgod-hamcue')}</span>
                       </label>
                     </div>
                   </div>

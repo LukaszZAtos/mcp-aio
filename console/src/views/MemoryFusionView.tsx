@@ -522,9 +522,9 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       <div className="bg-surface border border-line rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-3xl">
-            <div className="flex items-center gap-2">
-              <GitMerge className="w-4 h-4 text-ok shrink-0" />
-              <h2 className="text-sm font-semibold">
+            <div className="flex items-start gap-2">
+              <GitMerge className="mt-0.5 w-4 h-4 shrink-0 text-ok" />
+              <h2 className="min-w-0 text-sm font-semibold">
                 {__t('memory-fusion-miedzy-agentowy-graf-txm4t0')}</h2>
             </div>
             <p className="text-xs text-ink leading-relaxed">
@@ -683,11 +683,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             <div className="p-10 text-center text-xs text-muted-ink">
               {__t('brak-wezlow-pamieci-pasujacych-do-28897q')}</div>
           ) : (
-            <div className="relative bg-raised">
+            <div className="relative overflow-x-auto bg-raised" tabIndex={0}>
               <svg
                 ref={svgRef}
                 viewBox="0 0 920 580"
-                className="w-full h-[540px] select-none text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                className="h-[540px] w-full min-w-[760px] select-none text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 role="group"
                 tabIndex={0}
                 aria-label={__t('interaktywny-graf-d3-wspoldzielonej-pamieci-llscmp')}
@@ -719,7 +719,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                   <p className="text-xs font-mono uppercase tracking-wider text-muted-ink">
                     {selectedNode.kind === 'skill' ? __t('skill-powiazany-4jpz7y') : __t('wezel-pamieci-ipkwfu')} · {selectedNode.namespace}/*
                   </p>
-                  <h3 className="text-xs font-mono font-semibold text-ink break-all">
+                  <h3 className="break-words text-xs font-mono font-semibold text-ink">
                     {selectedNode.key}
                   </h3>
                   <p className="text-xs text-muted-ink font-mono tabular-nums">
@@ -799,45 +799,47 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
             )}
           </section>
 
-          {/* Namespace Directory */}
-          {data && (
-            <section className="bg-surface border border-line rounded-lg p-4 space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                {__t('przestrzenie-agentow-ufld5v')}{data.namespaces.length})
-              </h3>
-              <div className="space-y-2">
-                {data.namespaces.map((ns) => (
-                  <button
-                    key={ns.id}
-                    type="button"
-                    onClick={() => setNamespaceFilter((prev) => (prev === ns.id ? 'all' : ns.id))}
-                    className={`w-full text-left p-2.5 rounded border text-xs transition-colors cursor-pointer ${
-                      namespaceFilter === ns.id
-                        ? 'border-accent bg-accent-soft/60'
-                        : 'border-line hover:bg-raised'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 font-mono font-semibold text-ph">
-                        <span
-                          aria-hidden="true"
-                          className="inline-block h-2 w-2 rounded-full shrink-0"
-                          style={{ backgroundColor: ns.color }}
-                        />
-                        {ns.id}/*
-                      </span>
-                      <span className="font-mono text-xs tabular-nums text-muted-ink">
-                        {ns.memoriesCount} mem · +{ns.crossPollinatedInCount}/-{ns.crossPollinatedOutCount}
-                      </span>
-                    </div>
-                    <p className="text-xs text-ink mt-0.5">{ns.agentRole}</p>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       </div>
+
+
+        {/* Namespace Directory */}
+        {data && (
+          <section className="bg-surface border border-line rounded-lg p-4 space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink">
+              {__t('przestrzenie-agentow-ufld5v')}{data.namespaces.length})
+            </h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {data.namespaces.map((ns) => (
+                <button
+                  key={ns.id}
+                  type="button"
+                  onClick={() => setNamespaceFilter((prev) => (prev === ns.id ? 'all' : ns.id))}
+                  className={`w-full text-left p-2.5 rounded border text-xs transition-colors cursor-pointer ${
+                    namespaceFilter === ns.id
+                      ? 'border-accent bg-accent-soft/60'
+                      : 'border-line hover:bg-raised'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-mono font-semibold text-ph">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: ns.color }}
+                      />
+                      {ns.id}/*
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-muted-ink">
+                      {ns.memoriesCount} mem · +{ns.crossPollinatedInCount}/-{ns.crossPollinatedOutCount}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink mt-0.5">{ns.agentRole}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
       {/* Cross-Pollination Audit History */}
       {data && (
@@ -852,7 +854,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               {__t('brak-zarejestrowanych-transferow-miedzy-przestrz-xiv2er')}</div>
           ) : (
             <div tabIndex={0} className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[64rem] text-left border-collapse text-xs">
                 <thead className="bg-raised border-b border-line text-muted-ink">
                   <tr>
                     <th className="py-2.5 px-4 font-medium">{__t('czas-xlq0t4')}</th>
@@ -874,7 +876,7 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
                         <ArrowRight className="w-3 h-3 inline mx-1.5 text-ok" />
                         <span className="font-semibold text-ok">{ev.targetNamespace}</span>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-xs break-all">
+                      <td className="py-2.5 px-3 font-mono text-xs break-words">
                         <button
                           type="button"
                           onClick={() => setSelectedNodeId(`memory:${ev.targetKey}`)}

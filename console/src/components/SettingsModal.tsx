@@ -140,7 +140,7 @@ export function SettingsModal({ open, theme, lang, onSelect, onSelectLang, onClo
             autoFocus
             onClick={onClose}
             aria-label={t('settings.close')}
-            className="cursor-pointer border-2 border-ph-faint p-1.5 text-ph-dim hover:border-ph hover:text-ph"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border-2 border-ph-faint p-1.5 text-ph-dim hover:border-ph hover:text-ph"
           >
             <X className="h-4 w-4" />
           </button>

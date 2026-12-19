@@ -644,7 +644,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('goals')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'goals'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-line text-ink'
@@ -655,7 +655,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('tasks')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'tasks'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-line text-ink'
@@ -666,7 +666,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('snapshots')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'snapshots'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-line text-ink'
@@ -677,7 +677,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('files')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'files'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-line text-ink'
@@ -688,7 +688,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('sources')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'sources'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-line text-ink'
@@ -699,7 +699,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
           <button
             type="button"
             onClick={() => setTab('sweeper')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium max-w-full rounded-md whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               tab === 'sweeper'
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface border border-accent/40 text-accent'

@@ -1218,7 +1218,7 @@ export function AgentPanelView({ refreshSignal, isAdmin, onNavigate }: AgentPane
                   <div className="flex flex-wrap gap-x-4 gap-y-2">
                     {scopes.length > 0 ? (
                       scopes.map((scope) => (
-                        <label key={scope} className="inline-flex items-center gap-2 text-sm text-ink">
+                        <label key={scope} className="inline-flex min-h-6 items-center gap-2 py-0.5 text-sm text-ink">
                           <input
                             type="checkbox"
                             checked={tokenScopes.includes(scope)}

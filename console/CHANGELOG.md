@@ -113,6 +113,28 @@ groups), thresholds, conformance baseline and past proofs are unchanged. The
 stray unused `i18n-strict-gate-wip.patch` was removed in the separate commit
 `chore(repo): remove stray unused i18n gate patch (R331)`. No version bump. Proof:
 `console/docs/proof/r331-gateway-self-use.md`.
+### Console look pass at 375 / 768 / 1024 / 1440 (R327)
+
+Full visual pass of the operator console in the default Phosphor theme at
+375, 768, 1024 and 1440 px across the overview, tools, skills, memory, goals,
+runs, costs, consent, settings and agent-panel views, plus a 49-route overflow
+audit and all six console languages at 375 px. Fixed global narrow-screen CSS
+rules (`overflow-wrap: anywhere` on `body` squeezed table/flex columns and broke
+words mid-word; a mobile rule forced every button and `.whitespace-nowrap` to
+wrap; wide tables were forced to `min-width: 0` inside their scroll wrapper;
+`input` width rules stretched checkboxes and radios). Tables now keep a minimum
+width and scroll inside `.overflow-x-auto`; checkboxes keep their own box;
+prose uses `overflow-wrap: break-word` while monospace tokens may break
+anywhere. Fixed the view layouts: Overview exec summary/KPI rows and tools
+header, Tools filter/admin/inspector rows, Runs suggestion cards, route tabs
+and export button, Costs and Memory history tables (`break-words` instead of
+`break-all`), Memory D3 graph (scrollable instead of shrinking to an unreadable
+dot; namespace directory moved below the main grid as cards), Agent panel scope
+labels, Settings and mobile-menu close buttons (32 px / 36 px), notification
+toasts, and Workspace tab labels in long translations. No new UI strings, no
+locale change, no palette/theme rename, no server, threshold, conformance,
+workflow or site change, no version bump. Proof:
+`console/docs/proof/r327-console-look-pass.md`.
 
 ### Registry sweep rules and offline tests for v1.8.40 (R324 / T93)
 

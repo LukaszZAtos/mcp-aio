@@ -928,7 +928,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                 <tbody>
                   {sortedTools.map((row, index) => (
                     <tr key={`${row.tool ?? 'unknown'}-${index}`} className="border-b border-line align-top">
-                      <td className="break-all px-2 py-1.5 font-mono text-ink">
+                      <td className="break-words px-2 py-1.5 font-mono text-ink">
                         {row.tool ?? __t('costs.noData')}
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
@@ -977,7 +977,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                 <tbody>
                   {report.topProfiles.map((row, index) => (
                     <tr key={`${row.profile ?? 'unknown'}-${index}`} className="border-b border-line align-top">
-                      <td className="break-all px-2 py-1.5 font-mono text-ink">
+                      <td className="break-words px-2 py-1.5 font-mono text-ink">
                         {row.profile ?? __t('costs.noData')}
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono tabular-nums text-ink">
@@ -1031,7 +1031,7 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
                   <tbody>
                     {report.byToken.map((row) => (
                       <tr key={row.key} className="border-b border-line align-top">
-                        <td className="break-all px-2 py-1.5 text-ink" title={row.tokenId ?? 'unattributed'}>
+                        <td className="break-words px-2 py-1.5 text-ink" title={row.tokenId ?? 'unattributed'}>
                           {row.unattributed
                             ? __t('costs.tokens.unattributed')
                             : row.label ?? shortTokenId(row.tokenId ?? row.key)}

@@ -191,9 +191,9 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     >
       {/* Top control bar for Resource Notification Service */}
       <div className="flex items-center justify-between rounded-lg border border-line-strong bg-raised/95 px-3.5 py-2 shadow-xl backdrop-blur">
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           <Bell
-            className={`h-3.5 w-3.5 ${
+            className={`h-3.5 w-3.5 shrink-0 ${
               activeToasts.some((t) => t.severity === 'critical')
                 ? 'text-danger'
                 : activeToasts.length > 0
@@ -201,7 +201,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
                   : 'text-ok'
             }`}
           />
-          <span className="font-semibold text-ink">
+          <span className="shrink-0 whitespace-nowrap font-semibold text-ink">
             Resource Notification Service
           </span>
           <span className="font-mono text-xs text-muted-ink tabular-nums">
@@ -213,7 +213,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <button
             type="button"
             onClick={() => setShowConfigPopover((prev) => !prev)}
-            className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
+            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-ink transition-colors hover:bg-raised hover:text-ink"
             title={t('toasts.configTitle')}
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -221,7 +221,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
           <button
             type="button"
             onClick={() => setMinimized((prev) => !prev)}
-            className="rounded p-1 text-muted-ink transition-colors hover:bg-raised hover:text-ink"
+            className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-ink transition-colors hover:bg-raised hover:text-ink"
             title={minimized ? t('toasts.expand') : t('toasts.collapse')}
           >
             {minimized ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

@@ -333,11 +333,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
         >
           {/* One compact strip: the title, the readiness and the two actions on
               one line; the four team numbers on the next. */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-baseline gap-x-2">
-              <h2 className="truncate text-body font-semibold text-ink" title={__t('podsumowanie-wykonawcze-agentow-top-3-pdcba5')}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h2 className="min-w-0 text-pretty text-body font-semibold text-ink">
                 {__t('podsumowanie-wykonawcze-agentow-top-3-pdcba5')}</h2>
-              <span className="text-micro text-muted-ink">
+              <span className="shrink-0 whitespace-nowrap text-micro text-muted-ink">
                 {__t('gotowosc-zespolu-ajn9b6')}{' '}{execSummary.teamSummary.teamReadinessScorePct}%
               </span>
             </div>
@@ -345,27 +345,27 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
           </div>
 
           {/* Executive Summary KPI Bar */}
-          <div className="grid grid-cols-2 gap-x-3 rounded-md border border-line bg-raised px-2 text-micro leading-[14px]">
-            <div className="flex min-w-0 items-baseline gap-1">
-              <span title={__t('srednia-redukcja-tokenow-3lkady')} className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</span>
+          <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 rounded-md border border-line bg-raised px-2 py-0.5 text-micro leading-[14px] sm:grid-cols-2">
+            <div className="flex min-w-0 items-baseline justify-between gap-2">
+              <span title={__t('srednia-redukcja-tokenow-3lkady')} className="min-w-0 text-micro text-muted-ink">{__t('srednia-redukcja-tokenow-3lkady')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgTokenReductionPct}%
               </span>
             </div>
-            <div className="flex min-w-0 items-baseline gap-1">
-              <span title={__t('srednia-redukcja-latencji-ozt6n5')} className="truncate text-micro text-muted-ink">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
+            <div className="flex min-w-0 items-baseline justify-between gap-2">
+              <span title={__t('srednia-redukcja-latencji-ozt6n5')} className="min-w-0 text-micro text-muted-ink">{__t('srednia-redukcja-latencji-ozt6n5')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ok">
                 -{execSummary.teamSummary.avgLatencyReductionPct}%
               </span>
             </div>
-            <div className="flex min-w-0 items-baseline gap-1">
-              <span title={__t('wzrost-skutecznosci-success-lift-44qg9s')} className="truncate text-micro text-muted-ink">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
+            <div className="flex min-w-0 items-baseline justify-between gap-2">
+              <span title={__t('wzrost-skutecznosci-success-lift-44qg9s')} className="min-w-0 text-micro text-muted-ink">{__t('wzrost-skutecznosci-success-lift-44qg9s')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-accent">
                 +{execSummary.teamSummary.avgSuccessRateLiftPct}%
               </span>
             </div>
-            <div className="flex min-w-0 items-baseline gap-1">
-              <span title={__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')} className="truncate text-micro text-muted-ink">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
+            <div className="flex min-w-0 items-baseline justify-between gap-2">
+              <span title={__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')} className="min-w-0 text-micro text-muted-ink">{__t('oszczednosc-zespolu-100-uruchomien-wc1dpz')}</span>
               <span className="shrink-0 text-micro font-bold font-mono tabular-nums text-ink">
                 {execSummary.teamSummary.estimatedTeamTokensSavedPer100Runs.toLocaleString('pl-PL')} tok
               </span>
@@ -558,10 +558,10 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               every group the server exposes, and as many rows as the screen
               holds, so an operator sees the whole registry at a glance. */}
           <section data-card="panel" className="overflow-hidden rounded-lg border border-line bg-surface">
-            <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-0.5">
-              <div className="flex min-w-0 items-baseline gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-3 py-1">
+              <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <h2 className="shrink-0 whitespace-nowrap text-h2 font-semibold">{t('tools.groups.title')}</h2>
-                <p className="truncate text-micro text-muted-ink" title={`${groups.length} ${__t('grup-fzzp0h')} · ${data.totalTools} ${__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}`}>
+                <p className="min-w-0 basis-full text-micro text-muted-ink sm:flex-1 sm:basis-auto sm:truncate" title={`${groups.length} ${__t('grup-fzzp0h')} · ${data.totalTools} ${__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}`}>
                   {groups.length} {__t('grup-fzzp0h')}{' '}· {data.totalTools} {__t('narzedzia-mcp-wersjonowanie-skilli-graf-qzdvwh')}</p>
               </div>
               <button
@@ -573,7 +573,7 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
               </button>
             </div>
             <div tabIndex={0} className="overflow-x-auto">
-              <table className="w-full table-fixed border-collapse text-left">
+              <table className="w-full min-w-[34rem] table-fixed border-collapse text-left">
                 <caption className="sr-only">{t('tools.groups.caption')}</caption>
                 <thead>
                   <tr className="border-b border-line bg-raised text-muted-ink">
@@ -624,11 +624,11 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     key={run.id}
                     type="button"
                     onClick={() => onNavigate('dojo', run.id)}
-                    className="flex h-8 w-full items-center justify-between gap-4 px-3 text-left hover:bg-raised transition-colors cursor-pointer"
+                    className="flex min-h-8 w-full items-center justify-between gap-4 px-3 py-1.5 text-left hover:bg-raised transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{run.title}</p>
-                      <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums truncate">
+                      <p className="text-sm font-medium break-words">{run.title}</p>
+                      <p className="text-xs text-muted-ink mt-0.5 font-mono tabular-nums break-words">
                         {run.id} {__t('stan-6i4084')}{' '}{run.status} {__t('kroki-9f6xje')}{' '}{run.stepsUsed}/{run.maxSteps} {__t('tokeny-lhhcy8')}{' '}{run.tokensUsed}
                       </p>
                     </div>
@@ -643,8 +643,8 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
 
           {/* Recent Reflections & Shared Tasks */}
           <section data-card="panel" className="bg-surface border border-line rounded-lg">
-            <div className="px-3 py-2 border-b border-line flex items-center justify-between gap-3">
-              <div>
+            <div className="px-3 py-2 border-b border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div className="min-w-0 flex-1 basis-60">
                 <h2 className="text-sm font-semibold">{__t('ostatnie-wnioski-z-refleksji-lessons-lc1epw')}</h2>
                 <p className="text-xs text-muted-ink">
                   {__t('rozdzielona-waga-pewnosc-i-status-f2it6w')}</p>
@@ -667,10 +667,10 @@ export function OverviewView({ data, loading, error, onRefresh, onNavigate }: Ov
                     key={rep.id}
                     type="button"
                     onClick={() => onNavigate('reflections', rep.id)}
-                    className="flex h-8 w-full items-center px-3 text-left hover:bg-raised transition-colors cursor-pointer"
+                    className="flex min-h-8 w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left hover:bg-raised transition-colors cursor-pointer"
                   >
-                    <p className="text-sm font-medium">{rep.title}</p>
-                    <p className="text-xs text-muted-ink mt-1">
+                    <p className="text-sm font-medium break-words">{rep.title}</p>
+                    <p className="text-xs text-muted-ink">
                       <span>{__t('waga-qs5nkt')}{' '}{rep.severity}</span>
                       <span aria-hidden="true"> · </span>
                       <span>{__t('pewnosc-qht3s8')}{' '}{rep.confidence}</span>

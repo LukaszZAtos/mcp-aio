@@ -699,11 +699,13 @@
      scrolling sideways; their desktop shape is untouched. */
   @media (max-width: 1023px) {
     body {
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
-    button,
-    .whitespace-nowrap {
-      white-space: normal !important;
+    /* Unbroken ids and code tokens may break anywhere on a narrow screen;
+       ordinary labels only break a word when it cannot fit on its own line
+       (`break-word` above), so table and flex columns keep their width. */
+    body :where(code, kbd, samp, .font-mono) {
+      overflow-wrap: anywhere;
     }
     /* The route title is one line at every width: it truncates with an
        ellipsis (and keeps the full name in `title`), never wraps inside the
@@ -713,34 +715,25 @@
     }
     pre {
       white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
-    /* A long option text must not make the page wider than the phone. */
+    /* A long option text must not make the page wider than the phone.
+       Checkboxes and radios keep their own small box. */
     select,
-    input,
+    input:not([type='checkbox']):not([type='radio']),
     textarea {
       max-width: 100%;
       width: 100%;
     }
-    .overflow-x-auto > table {
-      min-width: 0 !important;
-      width: 100%;
-      table-layout: fixed;
+    /* A wide table keeps its own minimum width and scrolls inside its
+       `.overflow-x-auto` wrapper instead of squeezing words apart. */
+    .overflow-x-auto .whitespace-nowrap,
+    .overflow-x-auto table button,
+    .overflow-x-auto table th {
+      white-space: nowrap !important;
     }
     .overflow-x-auto table {
       font-size: var(--text-data);
-    }
-    .overflow-x-auto table button {
-      padding-left: 3px !important;
-      padding-right: 3px !important;
-    }
-    .overflow-x-auto table th,
-    .overflow-x-auto table td {
-      min-width: 0 !important;
-      padding-left: 2px !important;
-      padding-right: 2px !important;
-      white-space: normal;
-      overflow-wrap: anywhere;
     }
   }
   body {
@@ -1468,13 +1461,11 @@ textarea,
 
 
 
-/* English labels are longer than the Polish ones they replaced. `anywhere` also
-   lowers the min-content width, so a flex row can shrink and a long label wraps
-   instead of pushing the page sideways at 375px. `break-word` alone still let a
-   flex child keep its full word width, which is where the sideways scroll came
-   from. */
+/* English labels are longer than the Polish ones they replaced. `break-word`
+   wraps a long label inside a flex row without splitting ordinary words in the
+   middle. */
 body {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* A button never needs to be wider than the box it sits in. Its label wraps

@@ -823,7 +823,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="cursor-pointer p-1 text-ph-dim hover:text-ph lg:hidden"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center text-ph-dim hover:text-ph lg:hidden"
             aria-label={t('app.menuClose')}
           >
             <X className="w-4 h-4" />

@@ -1142,7 +1142,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('runner')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'runner'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1152,7 +1152,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('personas')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'personas'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1164,7 +1164,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('multimodal-drift')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'multimodal-drift'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1180,7 +1180,7 @@ export function DojoRunsView({
                 void handleLoadComparison(compareRunAId, compareRunBId)
               }
             }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'comparison'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1191,7 +1191,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('guardian')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'guardian'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1202,7 +1202,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('templates')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'templates'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1217,7 +1217,7 @@ export function DojoRunsView({
               setProfilerRunId(null)
               setMode('profiler')
             }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'profiler'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1228,7 +1228,7 @@ export function DojoRunsView({
           <button
             type="button"
             onClick={() => setMode('toolbench')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 text-xs font-medium max-w-full rounded-md transition-colors whitespace-normal text-left cursor-pointer sm:whitespace-nowrap ${
               mode === 'toolbench'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink hover:text-ink'
@@ -1243,7 +1243,7 @@ export function DojoRunsView({
             <button
               type="button"
               onClick={() => setShowExportSessionReportModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-accent/15 border border-accent/60 text-ink hover:bg-accent/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex max-w-full items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-accent/15 border border-accent/60 text-ink hover:bg-accent/25 transition-colors whitespace-normal text-left shrink-0 cursor-pointer sm:whitespace-nowrap"
               title={__t('kompiluj-logi-wykonania-dojo-graf-70twxu')}
             >
               <Download className="w-3.5 h-3.5" />
@@ -3831,7 +3831,7 @@ export function DojoRunsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer select-none">
+                    <label className="inline-flex max-w-full min-h-6 min-w-0 items-center gap-2 py-0.5 text-xs font-medium text-ink cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={autoScaleEnabled}
@@ -4455,16 +4455,16 @@ export function DojoRunsView({
                       className="p-3 rounded-md bg-raised border border-line flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <code className="text-xs font-mono font-semibold text-accent">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                          <div className="min-w-0">
+                            <code className="break-words text-xs font-mono font-semibold text-accent">
                               {toolSug.toolName}
                             </code>
                             <span className="block text-micro font-mono text-muted-ink">
                               {__t('grupa-pydrny')}{' '}{toolSug.toolGroup} · skill: {toolSug.sourceSkillSlug}@{toolSug.sourceSkillSemver}
                             </span>
                           </div>
-                          <div className="text-right font-mono tabular-nums shrink-0">
+                          <div className="flex items-center justify-between gap-2 font-mono tabular-nums sm:block sm:shrink-0 sm:text-right">
                             <span className="text-xs font-semibold text-ok block">
                               +{toolSug.estimatedSuccessRateLiftPct}{__t('sukcesu-35jkct')}{' '}</span>
                             <span className="text-micro text-muted-ink">
