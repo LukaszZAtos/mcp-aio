@@ -197,8 +197,8 @@ export type ProfileId = (typeof PROFILE_IDS)[number]
 /** Measured prefix tokens may differ from the README profile table by at most this many tokens. */
 export const TOKEN_TOLERANCE = 1
 /** The snapshot-style ceil(chars/4) estimate may differ from tool-discovery.md by at most 10%.
- * tool-discovery.md was generated from an older tools snapshot, while the live prefix
- * matches the current tools-snapshot.json; the diff is reported but a larger drift fails. */
+ * R295 refreshed tool-discovery.md from the current snapshot; the tolerance stays so an
+ * estimator or snapshot drift is reported as a diff while a real regression fails. */
 export const ESTIMATE_RELATIVE_TOLERANCE = 0.1
 
 export interface ProfileMeasurement {

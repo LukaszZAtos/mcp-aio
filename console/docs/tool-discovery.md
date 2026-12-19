@@ -36,7 +36,7 @@ Margins are `actual - threshold`. A passing set with any margin below 0.03 is ma
 
 Query: `Check whether anyone has approved my latest changes yet.`
 
-`tool_search` response: 1868 characters, about 467 tokens.
+`tool_search` response: 1752 characters, about 438 tokens.
 
 ```json
 {
@@ -74,14 +74,14 @@ Query: `Check whether anyone has approved my latest changes yet.`
       "whenToUse": "Use when: Check Cloudflare Pages credentials and projects."
     },
     {
+      "name": "mcp_apps_status",
+      "description": "Show MCP-AIO server status and OOB approvals in an interactive view.",
+      "whenToUse": "Use when: Show MCP-AIO server status and OOB approvals in an interactive view."
+    },
+    {
       "name": "deploy_status",
       "description": "Read the deploy history and the live version.",
       "whenToUse": "Use when: Read the deploy history and the live version."
-    },
-    {
-      "name": "agent_state_sync_status",
-      "description": "Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector.",
-      "whenToUse": "Use when: Inspect cross-tab BroadcastChannel & multi-instance Agent State Sync status, monotonic revision, and SHA-256 state vector."
     }
   ],
   "missing": null,
@@ -140,15 +140,15 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | Measure | Gateway | Full |
 | --- | ---: | ---: |
 | Tools in tools/list | 5 | 382 |
-| tools/list schema tokens | 1,744 | 133,135 |
+| tools/list schema tokens | 1,861 | 137,109 |
 | Average tool_search response tokens | 404 | 404 |
 | Max tool_search response tokens | 555 | 555 |
 | Average tool_describe response tokens | 329 | 329 |
 | Max tool_describe response tokens | 883 | 883 |
-| Average tokens per scenario | 2,494 | 133,147 |
-| Max tokens per scenario | 3,185 | 133,161 |
-| Total tokens for 48 scenarios | 119,721 | 6,391,057 |
-| Full / gateway cost ratio | 53.38x | 1x |
+| Average tokens per scenario | 2,611 | 137,121 |
+| Max tokens per scenario | 3,302 | 137,135 |
+| Total tokens for 48 scenarios | 125,341 | 6,581,809 |
+| Full / gateway cost ratio | 52.51x | 1x |
 
 ## Accuracy (48 hard queries)
 
@@ -160,7 +160,7 @@ Query: `Check whether anyone has approved my latest changes yet.`
 | No-tool accuracy | 6/6 (1.000) | 6/6 (1.000) | >= 0.85 |
 | Correct tool invocation rate | 38/42 (0.905) | 38/42 (0.905) | - |
 
-Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 53.38x fewer tokens per scenario.
+Thresholds are the existing hard-set thresholds and were not lowered. Both profiles use the same ranked choice, so accuracy is identical; the gateway profile reaches it with about 52.51x fewer tokens per scenario.
 
 ## Formula
 
@@ -176,41 +176,21 @@ Calls, duplicate calls, status, duration and every token number come from the se
 
 | Task | Profile | Input tokens | Output tokens | Total tokens | Calls | Redundant | Time | Result |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Znajdź plik i popraw błąd | gateway | 54,165 | 12,502 | 66,667 | 22 | 0 | 467 ms | ok |
-| Znajdź plik i popraw błąd | coding | 165,514 | 2,356 | 167,870 | 8 | 0 | 217 ms | ok |
-| Znajdź plik i popraw błąd | full | 1,488,986 | 2,343 | 1,491,329 | 8 | 0 | 191 ms | ok |
-| Sprawdź stan instalacji i napraw | gateway | 54,106 | 19,587 | 73,693 | 22 | 0 | 542 ms | ok |
-| Sprawdź stan instalacji i napraw | coding | 165,460 | 11,163 | 176,623 | 8 | 0 | 359 ms | ok |
-| Sprawdź stan instalacji i napraw | full | 1,488,935 | 11,205 | 1,500,140 | 8 | 0 | 332 ms | ok |
-| Uratuj pamięć i sprawdź jakość | gateway | 44,381 | 8,794 | 53,175 | 18 | 0 | 108 ms | ok |
-| Uratuj pamięć i sprawdź jakość | coding | 165,559 | 2,525 | 168,084 | 8 | 0 | 19 ms | ok |
-| Uratuj pamięć i sprawdź jakość | full | 1,489,033 | 2,997 | 1,492,030 | 8 | 0 | 25 ms | ok |
-| Przygotuj raport z dwóch źródeł | gateway | 49,323 | 9,929 | 59,252 | 20 | 0 | 113 ms | ok |
-| Przygotuj raport z dwóch źródeł | coding | 165,589 | 1,864 | 167,453 | 8 | 0 | 16 ms | ok |
-| Przygotuj raport z dwóch źródeł | full | 1,489,061 | 1,854 | 1,490,915 | 8 | 0 | 15 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | gateway | 41,960 | 6,422 | 48,382 | 17 | 0 | 88 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | coding | 186,257 | 1,494 | 187,751 | 9 | 0 | 20 ms | ok |
-| Przejdź przez zgodę na akcję nieodwracalną | full | 1,675,163 | 1,481 | 1,676,644 | 9 | 0 | 20 ms | ok |
+| Znajdź plik i popraw błąd | gateway | 56,145 | 12,506 | 68,651 | 22 | 0 | 396 ms | ok |
+| Znajdź plik i popraw błąd | coding | 164,994 | 2,356 | 167,350 | 8 | 0 | 146 ms | ok |
+| Znajdź plik i popraw błąd | full | 1,525,058 | 2,344 | 1,527,402 | 8 | 0 | 147 ms | ok |
+| Sprawdź stan instalacji i napraw | gateway | 56,086 | 19,688 | 75,774 | 22 | 0 | 398 ms | ok |
+| Sprawdź stan instalacji i napraw | coding | 164,940 | 11,263 | 176,203 | 8 | 0 | 251 ms | ok |
+| Sprawdź stan instalacji i napraw | full | 1,525,007 | 11,305 | 1,536,312 | 8 | 0 | 234 ms | ok |
+| Uratuj pamięć i sprawdź jakość | gateway | 46,001 | 8,790 | 54,791 | 18 | 0 | 112 ms | ok |
+| Uratuj pamięć i sprawdź jakość | coding | 165,039 | 2,524 | 167,563 | 8 | 0 | 19 ms | ok |
+| Uratuj pamięć i sprawdź jakość | full | 1,525,105 | 3,000 | 1,528,105 | 8 | 0 | 33 ms | ok |
+| Przygotuj raport z dwóch źródeł | gateway | 51,123 | 9,929 | 61,052 | 20 | 0 | 116 ms | ok |
+| Przygotuj raport z dwóch źródeł | coding | 165,069 | 1,862 | 166,931 | 8 | 0 | 13 ms | ok |
+| Przygotuj raport z dwóch źródeł | full | 1,525,133 | 1,851 | 1,526,984 | 8 | 0 | 17 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | gateway | 43,490 | 6,394 | 49,884 | 17 | 0 | 99 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | coding | 185,672 | 1,470 | 187,142 | 9 | 0 | 17 ms | ok |
+| Przejdź przez zgodę na akcję nieodwracalną | full | 1,715,744 | 1,461 | 1,717,205 | 9 | 0 | 18 ms | ok |
 
 Recommendation: start with `gateway`; widen to `coding` for file, test and sandbox work, and to `full` only when a task needs tools outside `coding` or repeated discovery costs more than the schema it saves.
-
-## Search cost measurement and next step (R152)
-
-`tool_search` results stay in the same order and `tools/list` stays the same.
-The server measures the cost of discovery per session/window in
-`usage-learning.json` (`searchWindows`): anonymous hashed session key,
-`tool_search`/`tool_describe`/`tool_dispatch` counts, successful dispatches,
-search result tokens and estimated schema tokens saved by the gateway profile
-over the fixed `coding` profile. No raw query text is stored in these counters.
-
-After a successful `tool_search`, when the session has at least 3 searches
-without a successful `tool_dispatch` or `searchTokens > schemaSavedTokens`
-(configurable with `AGENT_ENV_USAGE_SEARCH_HINT_MIN_CALLS` and
-`AGENT_ENV_USAGE_SEARCH_HINT_TOKEN_RATIO`), the result carries a short
-`_meta.next_step` that suggests `?profile=coding` / `?profile=minimal` or
-`tool_describe` instead of another search. The threshold uses numbers only: no
-rule based on tool id, query text or tool name. `AGENT_ENV_USAGE_SEARCH_HINT=0`
-disables the hint; `AGENT_ENV_USAGE_LEARNING=0` disables the measurement and the
-hint. `usage_learning_report` and `token_savings_report` expose `searchOverhead`
-with counts, ratios and percentages; it is a measurement, not ranking input.
 

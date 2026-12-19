@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Tool-discovery cost table and agent-UX baseline refresh (R295)
+
+Regenerated `console/docs/tool-discovery.md`, `console/docs/proof-agent-ux/eval.md`
+and `console/docs/proof-agent-ux/eval.json` with `npm run eval:agent-ux` (no
+hand edits). The cost table moved from 1,744 / 133,135 schema tokens to
+1,861 / 137,109 (+6.7% / +3.0%, matching the R290 live estimate), average
+tokens per scenario 2,494 / 133,147 to 2,611 / 137,121, max 3,185 / 133,161 to
+3,302 / 137,135, total for 48 scenarios 119,721 / 6,391,057 to 125,341 /
+6,581,809, and the full/gateway ratio 53.38x to 52.51x. The regenerated page
+also refreshed the example `tool_search` hits and the R15 end-to-end task table
+from the current `tasks.json`. Updated the pinned `site-calculator-data` test
+values to the new numbers. The site calculator now reads its evidence from the
+generated `src/calculator-evidence.generated.ts` (built by `check-facts` from
+eval.json, `tool-discovery.md` and tasks.json instead of a typed copy);
+`check-facts` also fails when `tool-discovery.md` or the discovery schema
+estimates drift from eval.json or the snapshot. No version bump, no tool or
+threshold change. Proof: `console/docs/proof/r295-tool-discovery-refresh.md`.
+
 ### Live schema-prefix stability check (R290 / T79)
 
 Extended the internal script `console/scripts/context-cost-check.mts` (not an

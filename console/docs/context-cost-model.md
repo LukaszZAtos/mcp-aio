@@ -220,21 +220,23 @@ the trace tokenizer (`gpt-tokenizer` r50k_base 4.1.2) on
 
 | Profile | Entries | Prefix bytes | Measured schema tokens | README table | Diff | Snapshot-style ceil(chars/4) estimate | tool-discovery.md estimate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| gateway | 5 | 9,030 | 2,533 | 2,533 | 0 | 1,861 | 1,744 |
+| gateway | 5 | 9,030 | 2,533 | 2,533 | 0 | 1,861 | 1,861 |
 | minimal | 21 | 40,458 | 11,485 | 11,485 | 0 | 8,425 | — |
 | coding | 40 | 72,201 | 20,601 | 20,601 | 0 | 14,855 | — |
 | orchestrator | 57 | 115,479 | 32,544 | 32,544 | 0 | 24,311 | — |
 | research | 180 | 315,053 | 89,267 | 89,267 | 0 | 64,553 | — |
 | ops | 227 | 399,562 | 113,448 | 113,448 | 0 | 81,873 | — |
-| full | 382 | 669,625 | 190,610 | 190,610 | 0 | 137,109 | 133,135 |
+| full | 382 | 669,625 | 190,610 | 190,610 | 0 | 137,109 | 137,109 |
 
 All 7 profiles returned identical bytes on repeat calls and after restart. The
 measured tokens match the README profile table exactly on every profile. The
 snapshot-style estimate (`ceil(chars / 4)` over the normalized, name-sorted
-list) is 1,861 for gateway and 137,109 for full, against 1,744 and 133,135 in
-the generated `console/docs/tool-discovery.md` cost table: +6.7% and +3.0%.
-That generated table comes from an earlier tools snapshot, so the script
-reports the diff and uses a wider tolerance for it.
+list) is 1,861 for gateway and 137,109 for full. The R290 run found 1,744 and
+133,135 in the generated `console/docs/tool-discovery.md` cost table (+6.7%
+and +3.0%); R295 regenerated that file from the current snapshot, so it now
+shows the same 1,861 and 137,109 (diff 0). The script keeps the ±10% tolerance
+for this estimator so a future snapshot drift is reported and a real
+regression fails.
 
 Tolerances stated by the script and enforced by its exit code:
 
