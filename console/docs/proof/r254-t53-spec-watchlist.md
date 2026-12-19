@@ -63,4 +63,19 @@ documentation-only task. CI check on the pushed commit is recorded below.
 
 ## CI
 
-Pending push.
+Checked on the pushed R254 commit `cc8dec9b` at 2026-12-19T03:25Z: 23
+check runs reported. 17 succeeded (including Node 20/22/24, Documentation
+claims, Real Docker, Real Chromium, Operator console, Console widths, MCP
+Registry entry, Packed tarball and Agent UX). One failed: **Dependency and
+surface scan**, because `security:scan` regenerated
+`console/docs/proof-security/dependency-scan.md` with a higher source line
+count after earlier R252/R253 source additions, and the committed generated
+report was stale. Five runs were **cancelled** (Scores against the budget,
+Page against the repository, npm tarball, Container image, Composite action)
+by higher-priority concurrent pushes to `main`; these are workflow concurrency
+cancellations, not test failures.
+
+A follow-up docs commit refreshes `console/docs/proof-security/dependency-scan.md`
+(high=0, medium=82, files=316, surface pins match) and records the R254
+watchlist in `console/CHANGELOG.md`; no product source, tool, threshold or
+version changed.

@@ -5,6 +5,22 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### MCP 2027-03-30 readiness watchlist and stale scan proof refresh (R254 / T53)
+
+Added `console/docs/spec-2027-03-30.md` with the dated readiness map for the
+2027-03-30 MCP revision (soft freeze 2027-01-15, next review 2027-01-08),
+covering open and merged drafts: SEP-3570 Tasks in core, SEP-3405
+conformance-driven SDK tiers, SEP-3498 data model/transport split, SEP-2778
+type limits, SEP-3149 CIMD auth methods, progressive-disclosure
+`groups/list`/`groups/get`, Events title, CIMD draft-03, `_meta` restoration
+and SEP-2792 language preference. Linked from
+`console/docs/transport-conformance.md` and `console/docs/discovery.md`; proof
+in `console/docs/proof/r254-t53-spec-watchlist.md`. Also refreshed the stale
+generated `console/docs/proof-security/dependency-scan.md` after earlier
+R252/R253 source additions so the CI security scan diff gate matches again
+(high=0, medium=82, files=316, surface pins match). No product code, tool,
+version, threshold, ranking, gate or frozen set changed.
+
 ### MCP Apps relay, CSP and cross-origin regression (R252 / T51)
 
 Hardened the MCP Apps views and extended `console/tests/mcp-apps.test.ts` for GHSA-5j2v-2w22-xrm3 (the CopilotKit MCP Apps renderer relayed JSON-RPC from any document in the widget iframe). Fixed a real gap found by the regression tests: the shared view script accepted `message` events from any window and origin and checked only part of the payload shape. The listener now accepts only `event.source === window.parent`, pins the host origin on the first parent message, requires JSON-RPC 2.0 (`id` + `result`/`error` for responses; only `ui/notifications/tool-result` with object params or `ui/notifications/host-context-changed` for notifications), ignores inbound messages in standalone previews, and sends only to `window.parent` — `targetOrigin: "*"` only for the first `ui/initialize` handshake, then the pinned host origin for every message including `tools/call`. The CSP meta tag now lists explicit `none` for images, connections, frames, objects, base URI, forms, fonts and media next to `default-src 'none'` and inline style/script; `_meta.ui.csp` stays omitted (no declared remote origins). Views stay read-only (D17); no write action is added. New tests cover all eight views with negative and positive assertions for third-party frame/document relay, origin pinning, wrong message shape, CSP declared origins and the `AGENT_ENV_MCP_APPS=off` switch (all tools, including the R232 attachments, lose `_meta.ui`, tools still answer text plus `structuredContent`, and the UI returns when the variable is removed). `console/docs/mcp-apps.md` has a security note. Version stays 0.1.72 with 382 tools in 52 groups, 88 suites, 7 profiles, 20 hosts and 6 languages; no tool, threshold, ranking, limit, gate, publish, tag or force-push change. Proof: `console/docs/proof/r252-t51-mcp-apps-relay.md`.
