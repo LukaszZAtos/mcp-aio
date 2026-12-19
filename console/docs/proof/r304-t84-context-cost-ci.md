@@ -123,4 +123,27 @@ workflows.
 
 ## CI
 
-Filled after the push to `main`.
+Pushed to `main` as `1199a0ae` (`ci(cost): gate context-cost claims offline
+and report live drift (R304)`). Check-runs on that commit:
+
+- `Context cost claims`: `completed success`, 28 s,
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50494192692/job/155803247665
+- `Context cost live measurement`: `completed success`, 22 s,
+  https://github.com/LukaszZAtos/mcp-aio/actions/runs/50494192692/job/155803247648
+- Unrelated jobs were still running at that snapshot; `Documentation claims`,
+  `Dependency and surface scan`, `Agent UX evaluation`, `Server speed and
+  memory`, `Server startup and memory gate` and other existing jobs were
+  already green.
+
+## Summary
+
+The blocking job protects the 7 profile prefix hashes, tool counts, byte
+counts and token totals in `console/scripts/context-cost-prefix-hashes.json`,
+the README profile table, the gateway/full snapshot estimates in
+`console/docs/tool-discovery.md`, the documented schema-token constants, every
+USD figure in `console/docs/context-cost-model.md` (114 figures against 59
+recomputed values), and the site's `src/cost-data.ts` and
+`src/calculator-evidence.generated.ts` against their generated evidence. The
+recorded run takes about 7 s locally (28 s including install in CI).
+The live job is non-blocking and warns instead of failing when the server is
+unreachable.
