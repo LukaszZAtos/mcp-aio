@@ -16,13 +16,15 @@ import { mkdirSync, rmSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const CONFORMANCE_VERSION = '0.2.0'
 const consoleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const serverPort = 4321
 const proxyPort = 4322
 const token = randomBytes(24).toString('hex')
+const fixtureMrtrKey = randomBytes(32).toString('hex')
+const fixtureAdapterUrl = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'mcp-conformance-fixtures.mjs')).href
 
 function parseArgs(): { outputDir: string } {
   const args = process.argv.slice(2)
@@ -134,6 +136,9 @@ async function main(): Promise<void> {
       AGENT_ENV_UI_TOKEN: token,
       PORT: String(serverPort),
       NODE_ENV: 'production',
+      AGENT_ENV_CONFORMANCE_FIXTURES: '1',
+      AGENT_ENV_MRTR_STATE_KEY: fixtureMrtrKey,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${fixtureAdapterUrl}`.trim(),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

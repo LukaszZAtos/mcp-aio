@@ -1,19 +1,15 @@
-# Official MCP conformance audit (R253 / T52; refreshed R263)
+# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264)
 
-**Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`)
-**Base commit:** `259acedb` (`main` after R260; tracked tree clean, audit helper unchanged from R253)
-**Previous run:** `c7a7c7f4` (2026-12-19, R253) — same suite version and same scenario results
+**Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`; R264 fixture adapter run on `aaec374f` plus the R264 helper/adapter)
+**Base commit:** `aaec374f` (`main` after R263 and R261-R270 remote updates)
+**Previous run:** R253/R263 — 25 pass / 59 fail / 52 skip (136 total)
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`)
 **Requirements sets:** frozen `2026-07-28` and `2025-11-25` from the package
 **Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, production build mode, default profile)
 
 This is a one-time audit, not a CI gate. Decision D15 (whether to add an
 informational or blocking conformance job) is still open; this round changes no
-workflow, threshold, gate, ranking, frozen set or tool. R263 reran the same
-pinned suite and command on commit `259acedb` after R251, R252 and R260. No
-scenario result changed: the pass/fail/skip counts, failed checks and fixture
-reasons below are identical to the R253 run, and no new pass or fail was caused
-by those rounds.
+workflow, threshold, gate, ranking, frozen set, tool, profile, version or fact.
 
 ## How the run was made
 
@@ -25,11 +21,33 @@ local console with a temporary home and `AGENT_ENV_UI_TOKEN`, listens on
 forwards every method, path, header (including `Host` and `Origin`) and body
 unchanged. There is no auth bypass in product code and no change to `/mcp`.
 
-From `console/` (R263 refresh command; R253 used `--output-dir /tmp/mcp-conformance-audit` with the same helper and arguments):
+R264 adds a local fixture adapter. The helper passes three variables only to
+the spawned console child process:
+
+- `AGENT_ENV_CONFORMANCE_FIXTURES=1` enables the adapter;
+- `NODE_OPTIONS=--import=file://<console>/scripts/mcp-conformance-fixtures.mjs`
+  preloads `console/scripts/mcp-conformance-fixtures.mjs`;
+- `AGENT_ENV_MRTR_STATE_KEY=<random per-run hex>` gives the fixture MRTR tools
+  the same HMAC key that the runtime uses to verify `requestState`, so the real
+  runtime codec checks the fixture state.
+
+Normal console startup does not load the adapter. The adapter registers the
+official suite's fixture tools, resources, templates and prompts on `McpServer`
+instances, and adjusts the advertised completions capability for those
+fixtures. The tested endpoint is still the real `/mcp` runtime with its real
+SDK transports, validation, protocol versions, auth and MRTR state codec. No
+audit result is manufactured: fixture handlers only provide the input data and
+the exact fixture responses that the official scenario documentation asks the
+server under test to implement (text/image/audio/embedded/mixed content,
+logging, progress, errors, sampling/elicitation, MRTR input requests and signed
+state, JSON Schema 2020-12 tool, resources, prompts and completion). The adapter
+is not part of the 382-tool product catalogue.
+
+From `console/`:
 
 ```sh
 ./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
-  --output-dir /tmp/mcp-conformance-audit-r263
+  --output-dir /tmp/mcp-conformance-audit-r264
 ```
 
 The helper runs the equivalents of:
@@ -37,16 +55,16 @@ The helper runs the equivalents of:
 ```sh
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:4322/mcp --requirements 2026-07-28 \
-  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r263/server-2026-07-28
+  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r264/server-2026-07-28
 npx --yes @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:4322/mcp --requirements 2025-11-25 \
-  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r263/server-2025-11-25
+  --timeout 20000 --output-dir /tmp/mcp-conformance-audit-r264/server-2025-11-25
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4321 --scenario authorization-server-metadata-endpoint \
-  --spec-version 2026-07-28 --output-dir /tmp/mcp-conformance-audit-r263/auth-metadata-2026-07-28
+  --spec-version 2026-07-28 --output-dir /tmp/mcp-conformance-audit-r264/auth-metadata-2026-07-28
 npx --yes @modelcontextprotocol/conformance@0.2.0 authorization \
   --url http://127.0.0.1:4321 --scenario authorization-server-metadata-endpoint \
-  --spec-version 2025-11-25 --output-dir /tmp/mcp-conformance-audit-r263/auth-metadata-2025-11-25
+  --spec-version 2025-11-25 --output-dir /tmp/mcp-conformance-audit-r264/auth-metadata-2025-11-25
 ```
 
 `--requirements` also runs the revision's `not_scored` server scenarios
@@ -55,58 +73,80 @@ reports them separately. The scenario tables below count a scenario as **pass**
 only when every check in that scenario passed; **fail** means at least one
 check failed. Skip means the scenario was not run.
 
-## Summary
+## Summary — before (R253/R263) and after (R264)
 
-| Scope | Pass | Fail | Skip | Total |
-| --- | ---: | ---: | ---: | ---: |
-| Server `2026-07-28`, required | 11 | 26 | 0 | 37 |
-| Server `2026-07-28`, not scored | 3 | 10 | 0 | 13 |
-| Server `2025-11-25`, required | 8 | 22 | 0 | 30 |
-| Server `2025-11-25`, not scored | 2 | 1 | 0 | 3 |
-| Authorization server scenarios | 1 | 0 | 2 | 3 |
-| MCP client scenarios (required) | 0 | 0 | 50 | 50 |
-| **Total** | **25** | **59** | **52** | **136** |
+| Scope | Before: pass / fail / skip | After: pass / fail / skip | Total |
+| --- | ---: | ---: | ---: |
+| Server `2026-07-28`, required | 11 / 26 / 0 | **37 / 0 / 0** | 37 |
+| Server `2026-07-28`, not scored | 3 / 10 / 0 | **4 / 9 / 0** | 13 |
+| Server `2025-11-25`, required | 8 / 22 / 0 | **30 / 0 / 0** | 30 |
+| Server `2025-11-25`, not scored | 2 / 1 / 0 | **3 / 0 / 0** | 3 |
+| Authorization server scenarios | 1 / 0 / 2 | 1 / 0 / 2 | 3 |
+| MCP client scenarios (required) | 0 / 0 / 50 | 0 / 0 / 50 | 50 |
+| **Total** | **25 / 59 / 52** | **75 / 9 / 52** | **136** |
 
 Check-level totals printed by the suite:
 
-- `2026-07-28`: **119 passed, 57 failed** checks across 50 server scenarios.
-- `2025-11-25`: **45 passed, 23 failed** checks across 33 server scenarios.
-- Authorization metadata: **2/2 passed** on each revision (the same scenario
-  counted once in the scenario totals above).
+| Revision / scope | Before | After (2026-12-19, R264) |
+| --- | ---: | ---: |
+| Server `2026-07-28` | 119 passed, 57 failed | **165 passed, 27 failed** (192 checks) |
+| Server `2025-11-25` | 45 passed, 23 failed | **82 passed, 0 failed** (82 checks) |
+| Authorization metadata | 2/2 on each revision | **2/2 on each revision** |
 
-R263 comparison: all summary and check-level totals are unchanged from R253
-(25 pass, 59 fail, 52 skip, 136 total; 119/57 checks for `2026-07-28`, 45/23
-checks for `2025-11-25`, 2/2 auth metadata checks on each revision). There is
-no new pass and no new fail from R251, R252 or R260. Failures remain the
-missing official fixture harness described below, not hidden or reclassified.
+The fixture adapter clears **50 of the 59 baseline failures**: all 48 required
+server failures across the two revisions plus the 2 pending `json-schema-2020-12`
+failures. The only remaining 9 failing scenarios are the optional
+`io.modelcontextprotocol/tasks` (SEP-2663) extension scenarios, all marked
+not scored for `2026-07-28`. There is no open failure in any required scenario
+of either revision; no server behavior was changed.
 
 ## What passed
 
-Required server scenarios:
+Required server scenarios — **all pass**:
 
-- **2026-07-28 (11):** `tools-list`, `server-sse-multiple-streams`,
-  `resources-list`, `sep-2164-resource-not-found`, `prompts-list`,
-  `dns-rebinding-protection`, `caching`,
+- **2026-07-28 (37/37):** `server-stateless`, `completion-complete`,
+  `tools-list`, `tools-call-simple-text`, `tools-call-image`,
+  `tools-call-audio`, `tools-call-embedded-resource`,
+  `tools-call-mixed-content`, `tools-call-error`, `tools-call-with-progress`,
+  `server-sse-multiple-streams`, `resources-list`, `resources-read-text`,
+  `resources-read-binary`, `resources-templates-read`,
+  `sep-2164-resource-not-found`, `prompts-list`, `prompts-get-simple`,
+  `prompts-get-with-args`, `prompts-get-embedded-resource`,
+  `prompts-get-with-image`, `dns-rebinding-protection`, `caching`,
+  `input-required-result-basic-elicitation`,
+  `input-required-result-basic-sampling`,
+  `input-required-result-basic-list-roots`,
+  `input-required-result-request-state`,
+  `input-required-result-multiple-input-requests`,
+  `input-required-result-multi-round`,
   `input-required-result-missing-input-response`,
+  `input-required-result-non-tool-request`,
+  `input-required-result-result-type`,
   `input-required-result-unsupported-methods`,
+  `input-required-result-tampered-state`,
+  `input-required-result-capability-check`,
   `input-required-result-ignore-extra-params`,
   `input-required-result-validate-input`.
-- **2025-11-25 (8):** `server-initialize`, `logging-set-level`, `ping`,
-  `tools-list`, `server-sse-multiple-streams`, `resources-list`, `prompts-list`,
+- **2025-11-25 (30/30):** `server-initialize`, `logging-set-level`, `ping`,
+  `tools-list`, `completion-complete`, `tools-call-simple-text`,
+  `tools-call-image`, `tools-call-audio`, `tools-call-embedded-resource`,
+  `tools-call-mixed-content`, `tools-call-error`, `tools-call-with-progress`,
+  `tools-call-with-logging`, `tools-call-sampling`,
+  `tools-call-elicitation`, `elicitation-sep1034-defaults`,
+  `elicitation-sep1330-enums`, `server-sse-multiple-streams`, `resources-list`,
+  `resources-read-text`, `resources-read-binary`, `resources-templates-read`,
+  `resources-subscribe`, `resources-unsubscribe`, `prompts-list`,
+  `prompts-get-simple`, `prompts-get-with-args`,
+  `prompts-get-embedded-resource`, `prompts-get-with-image`,
   `dns-rebinding-protection`.
-
-The passed checks include stateless 2026-07-28 request handling, deterministic
-`tools/list`, tool-name format, resource-not-found behavior, caching metadata,
-origin/host validation, legacy initialize/session lifecycle and legacy
-`ping`/logging.
 
 Not-scored server scenarios that passed:
 
 - **2026-07-28:** `tasks-status-notifications` (extension),
-  `http-header-validation` (pending), `http-custom-header-server-validation`
-  (pending).
+  `json-schema-2020-12` (pending), `http-header-validation` (pending),
+  `http-custom-header-server-validation` (pending).
 - **2025-11-25:** `server-session-lifecycle` (added after release),
-  `server-sse-polling` (pending).
+  `json-schema-2020-12` (pending), `server-sse-polling` (pending).
 
 Authorization server:
 
@@ -114,102 +154,56 @@ Authorization server:
   `2025-11-25` (2/2 checks each): valid metadata and
   `client_id_metadata_document_supported=true`.
 
-## Failures and follow-up work
+## Remaining failures (all optional tasks extension, not scored)
 
-All required failures below happen **before** the scenario can test a protocol
-requirement: the official suite calls fixed fixture names (`test_simple_text`,
-`test://static-text`, `test_simple_prompt`, `slow_compute` and similar) that are
-not part of the production MCP-AIO catalogue. The run does not show a protocol
-regression; it shows that the suite's fixture surface does not exist on `/mcp`.
-The follow-up is a **local fixture adapter** for the conformance run (enabled
-only by the audit helper or an explicit test flag), not adding fixture tools to
-the 382-tool product catalogue.
+All remaining failures are in nine `not_scored` scenarios for the optional
+`io.modelcontextprotocol/tasks` extension on `2026-07-28` (`reason: extension`;
+the requirements file notes they are pending against the official reference
+fixture). The product runtime advertises the tasks extension and enables it
+only for the product's own long-running tools (`TASK_TOOLS`), not for the
+suite's fixture tool names. The R264 adapter deliberately leaves those task
+flows failing rather than simulating task state outside the real product task
+extension. This is a fixture/extension coverage gap, not a required protocol
+failure.
 
-### Server `2026-07-28`, required (11 pass, 26 fail)
+| Scenario | Checks | Failed check / cause |
+| --- | ---: | --- |
+| `tasks-lifecycle` | 1 pass, 8 fail | Missing task-enabled fixture tools `greet`, `slow_compute`, `failing_job`, `protocol_error_job`; `tasks-get-status-working` and `tasks-get-status-completed` are not testable because no task was created. |
+| `tasks-capability-negotiation` | 3 pass, 2 fail | `separate server rejects undeclared client` and `per-request meta opt-in` call missing fixture tool `slow_compute`. |
+| `tasks-wire-fields` | 1 pass, 3 fail | `slow_compute` missing for wire-field renames and related-task metadata; early-TTL check not testable without a created task. |
+| `tasks-request-state-removal` | 1 pass, 1 fail | Setup calls missing fixture tool `slow_compute`. |
+| `tasks-mrtr-input` | 1 pass, 3 fail | Missing task/MRTR fixture tools `confirm_delete` and `multi_input`. |
+| `tasks-request-headers` | 2 pass, 3 fail | Missing fixture tools `greet` and `slow_compute`; mismatched `Mcp-Name` probe has no routing task from the preceding step. |
+| `tasks-dispatch-and-envelope` | 4 pass, 5 fail | Missing fixture tools `failing_job`, `greet`, `slow_compute`. |
+| `tasks-required-task-error` | 1 pass, 1 fail | `failing_job` is unknown, so `tools/call` returns `-32602` instead of `-32021` (`MissingRequiredClientCapability`). |
+| `tasks-mrtr-composition` | 1 pass, 1 fail | Missing fixture tool `test_tool_with_task`. |
 
-| Scenario | Failed check / cause |
-| --- | --- |
-| `server-stateless` | 24/28 checks pass. Four checks are "Not testable" because diagnostic tools `test_missing_capability`, `test_streaming_elicitation` and `test_logging_tool` are not listed. Follow-up: add them to the fixture adapter and rerun. |
-| `completion-complete` | Prompt `test_prompt_with_arguments` not found. Fixture prompt missing. |
-| `tools-call-simple-text` | Tool `test_simple_text` not found. Fixture tool missing. |
-| `tools-call-image` | Tool `test_image_content` not found. Fixture tool missing. |
-| `tools-call-audio` | Tool `test_audio_content` not found. Fixture tool missing. |
-| `tools-call-embedded-resource` | Tool `test_embedded_resource` not found. Fixture tool missing. |
-| `tools-call-mixed-content` | Tool `test_multiple_content_types` not found. Fixture tool missing. |
-| `tools-call-error` | Tool `test_error_handling` not found. Fixture tool missing. |
-| `tools-call-with-progress` | Tool `test_tool_with_progress` not found. Fixture tool missing. |
-| `resources-read-text` | Resource `test://static-text` not found. Fixture resource missing. |
-| `resources-read-binary` | Resource `test://static-binary` not found. Fixture resource missing. |
-| `resources-templates-read` | Resource `test://template/123/data` not found. Fixture template missing. |
-| `prompts-get-simple` | Prompt `test_simple_prompt` not found. Fixture prompt missing. |
-| `prompts-get-with-args` | Prompt `test_prompt_with_arguments` not found. Fixture prompt missing. |
-| `prompts-get-embedded-resource` | Prompt `test_prompt_with_embedded_resource` not found. Fixture prompt missing. |
-| `prompts-get-with-image` | Prompt `test_prompt_with_image` not found. Fixture prompt missing. |
-| `input-required-result-basic-elicitation` | Tool `test_input_required_result_elicitation` not found. Fixture MRTR tool missing. |
-| `input-required-result-basic-sampling` | Tool `test_input_required_result_sampling` not found. Fixture MRTR tool missing. |
-| `input-required-result-basic-list-roots` | Tool `test_input_required_result_list_roots` not found. Fixture MRTR tool missing. |
-| `input-required-result-request-state` | Tool `test_input_required_result_request_state` not found. Fixture MRTR tool missing. |
-| `input-required-result-multiple-input-requests` | Tool `test_input_required_result_multiple_inputs` not found. Fixture MRTR tool missing. |
-| `input-required-result-multi-round` | Did not get the expected initial `InputRequiredResult`; prerequisite fixture MRTR tool is missing. |
-| `input-required-result-non-tool-request` | Prompt `test_input_required_result_prompt` not found. Fixture MRTR prompt missing. |
-| `input-required-result-result-type` | Tool `test_input_required_result_elicitation` not found. Fixture MRTR tool missing. |
-| `input-required-result-tampered-state` | Prerequisite failed: could not get the initial `InputRequiredResult` with `requestState`; fixture MRTR tool missing. |
-| `input-required-result-capability-check` | Tool `test_input_required_result_capabilities` not found. Fixture MRTR tool missing. |
+`tasks-status-notifications` has no scored checks and passes (0 pass / 0 fail).
 
-### Server `2026-07-28`, not scored (3 pass, 10 fail)
+## Fixtures supplied by the R264 adapter
 
-These do not affect the 2026-07-28 pass rate.
-
-| Scenario | Result | Reason / follow-up |
-| --- | --- | --- |
-| `tasks-lifecycle` | Fail (extension) | Optional `io.modelcontextprotocol/tasks` (SEP-2663) fixture tools `greet`, `slow_compute`, `failing_job`, `protocol_error_job`, `test_tool_with_task` are missing; two checks are not testable without a created task. Follow-up: tasks extension fixture only if tasks are promoted. |
-| `tasks-capability-negotiation` | Fail (extension) | Fixture tool `slow_compute` missing. Optional extension. |
-| `tasks-wire-fields` | Fail (extension) | Fixture tool `slow_compute` missing; dependent checks not testable. Optional extension. |
-| `tasks-request-state-removal` | Fail (extension) | Fixture tool `slow_compute` missing. Optional extension. |
-| `tasks-mrtr-input` | Fail (extension) | Fixture tools `confirm_delete`, `multi_input` missing. Optional extension. |
-| `tasks-request-headers` | Fail (extension) | Fixture tools `greet` and `slow_compute` missing; dependent negative probe unavailable. Optional extension. |
-| `tasks-dispatch-and-envelope` | Fail (extension) | Fixture tools `failing_job`, `greet`, `slow_compute` missing. Optional extension. |
-| `tasks-status-notifications` | Pass (extension) | No failure. Optional extension. |
-| `tasks-required-task-error` | Fail (extension) | `failing_job` missing, so `tools/call` returned `-32602` instead of `-32021`. Optional extension; recheck with fixture tool. |
-| `tasks-mrtr-composition` | Fail (extension) | Fixture tool `test_tool_with_task` missing. Optional extension. |
-| `json-schema-2020-12` | Fail (pending) | Pending scenario calls `json_schema_2020_12_tool`, which is missing. Not scored; follow-up: fixture tool, then rerun. |
-| `http-header-validation` | Pass (pending) | No failure. |
-| `http-custom-header-server-validation` | Pass (pending) | No failure. |
-
-### Server `2025-11-25`, required (8 pass, 22 fail)
-
-| Scenario | Failed check / cause |
-| --- | --- |
-| `completion-complete` | Prompt `test_prompt_with_arguments` not found. Fixture prompt missing. |
-| `tools-call-simple-text` | Tool `test_simple_text` not found. Fixture tool missing. |
-| `tools-call-image` | Tool `test_image_content` not found. Fixture tool missing. |
-| `tools-call-audio` | Tool `test_audio_content` not found. Fixture tool missing. |
-| `tools-call-embedded-resource` | Tool `test_embedded_resource` not found. Fixture tool missing. |
-| `tools-call-mixed-content` | Tool `test_multiple_content_types` not found. Fixture tool missing. |
-| `tools-call-with-logging` | Tool `test_tool_with_logging` not found. Fixture tool missing. |
-| `tools-call-error` | Tool `test_error_handling` not found. Fixture tool missing. |
-| `tools-call-with-progress` | Tool `test_tool_with_progress` not found. Fixture tool missing. |
-| `tools-call-sampling` | Tool `test_sampling` not found. Fixture tool missing. |
-| `tools-call-elicitation` | Tool `test_elicitation` not found. Fixture tool missing. |
-| `elicitation-sep1034-defaults` | Tool `test_elicitation_sep1034_defaults` not found. Fixture tool missing. |
-| `elicitation-sep1330-enums` | Tool `test_elicitation_sep1330_enums` not found. Fixture tool missing. |
-| `resources-read-text` | Resource `test://static-text` not found. Fixture resource missing. |
-| `resources-read-binary` | Resource `test://static-binary` not found. Fixture resource missing. |
-| `resources-templates-read` | Resource `test://template/123/data` not found. Fixture template missing. |
-| `resources-subscribe` | Resource `test://watched-resource` is not subscribable (unknown fixture URI; the server rejects unknown/stable subscriptions). Fixture resource missing. |
-| `resources-unsubscribe` | Same missing `test://watched-resource` fixture. |
-| `prompts-get-simple` | Prompt `test_simple_prompt` not found. Fixture prompt missing. |
-| `prompts-get-with-args` | Prompt `test_prompt_with_arguments` not found. Fixture prompt missing. |
-| `prompts-get-embedded-resource` | Prompt `test_prompt_with_embedded_resource` not found. Fixture prompt missing. |
-| `prompts-get-with-image` | Prompt `test_prompt_with_image` not found. Fixture prompt missing. |
-
-### Server `2025-11-25`, not scored (2 pass, 1 fail)
-
-| Scenario | Result | Reason / follow-up |
-| --- | --- | --- |
-| `server-session-lifecycle` | Pass (added after release) | No failure. |
-| `json-schema-2020-12` | Fail (pending) | Pending scenario calls `json_schema_2020_12_tool`, which is missing. Not scored; same fixture follow-up as above. |
-| `server-sse-polling` | Pass (pending) | No failure. |
+- **Tools:** simple text, image, audio, embedded resource, mixed content,
+  error, logging, progress, sampling, elicitation, SEP-1034 defaults, SEP-1330
+  enums, JSON Schema 2020-12, MRTR input-required tools (elicitation, sampling,
+  roots, request state, multiple inputs, multi-round, missing input, non-tool
+  prompt, result type, unsupported methods, tampered state, capability check,
+  ignore extra params, validate input, multi-round prompt) and server-stateless
+  diagnostic tools (`test_missing_capability`, `test_streaming_elicitation`,
+  `test_logging_tool`).
+- **Resources:** `test://static-text`, `test://static-binary`,
+  `test://watched-resource`, template `test://template/{id}/data`; subscribe and
+  unsubscribe overrides for the watched resource.
+- **Prompts:** simple, with arguments, embedded resource, image, and MRTR
+  prompt; completion capability and `completion/complete` support for the
+  fixture prompt arguments.
+- **Protocol behavior:** real SDK handlers and transports handle initialize,
+  sessions, stateless `_meta` envelope, headers, SSE, progress/logging
+  notifications, MRTR `resultType`/`inputRequests`/`inputResponses` and HMAC
+  `requestState` verification. For the legacy `elicitation-sep1330-enums`
+  fixture only, the handler waits 100 ms before sending the server-to-client
+  elicitation request so the legacy standalone GET SSE stream is open when the
+  official suite reuses one process after `server-sse-multiple-streams`; this
+  is a fixture timing adjustment, not a product protocol change.
 
 ## Skips and reasons
 
@@ -223,25 +217,27 @@ These do not affect the 2026-07-28 pass rate.
 
 ## What the failures mean
 
-1. **The core server wire behavior is healthy.** Every scenario that can run
-   without the suite's fixed fixture names passed, including stateless
-   `2026-07-28`, deterministic tool listing, legacy initialize/session rules,
-   headers/origin checks and authorization-server metadata.
-2. **The remaining required failures are a missing fixture harness, not a
-   product bug shown by this run.** The suite assumes a reference test server
-   with fixed tools/resources/prompts; MCP-AIO exposes real product tools
-   instead. Those checks did not exercise the claimed protocol feature until a
-   fixture adapter exists.
-3. **Optional/pending scenarios are visible, not hidden.** Tasks extension
-   failures are expected without SEP-2663 support and are not required for
-   2026-07-28. The pending `json-schema-2020-12` failure is the same missing
-   fixture tool.
+1. **Required protocol conformance is now fully green.** With the local fixture
+   adapter, all 37 required `2026-07-28` scenarios and all 30 required
+   `2025-11-25` server scenarios pass, plus authorization metadata 2/2 on both
+   revisions. The prior failures were missing official fixture names, not
+   hidden protocol regressions.
+2. **The only remaining failures are optional tasks extension scenarios.** They
+   are marked not scored (`extension`) by the frozen requirements sets and are
+   documented above per scenario. They need task-enabled fixture tools in the
+   product task extension if SEP-2663 is promoted; no required behavior is
+   missing in this audit.
+3. **No real protocol gap was left open.** The adapter resolves the fixture
+   surface on the unchanged real `/mcp` runtime. No product server behavior
+   was changed; one legacy fixture timing wait was added in the adapter for the
+   `elicitation-sep1330-enums` push request.
 4. **No blocking CI gate was added.** D15 is still a decision. The research
    plan suggests an informational job after T52 and blocking after two clean
-   weeks; a fixture adapter should come first so a gate reports protocol
-   conformance rather than missing fixture names.
+   weeks; the fixture adapter now makes a future gate report protocol
+   conformance instead of missing fixture names.
 
-Proof: `console/docs/proof/r253-t52-mcp-conformance.md` (initial run) and
-`console/docs/proof/r263-conformance-refresh.md` (R263 refresh). Raw artifacts
-from the refresh were written under `/tmp/mcp-conformance-audit-r263`; they
-are temporary and not committed.
+Proof: `console/docs/proof/r253-t52-mcp-conformance.md` (initial run),
+`console/docs/proof/r263-conformance-refresh.md` (R263 refresh) and
+`console/docs/proof/r264-conformance-fixtures.md` (R264 fixture adapter). Raw
+artifacts from the R264 run were written under `/tmp/mcp-conformance-audit-r264`;
+they are temporary and not committed.

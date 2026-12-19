@@ -83,6 +83,31 @@ guarantees and open limits (API routes still do not reject a foreign `Host`,
 R251). Version stays 0.1.72 with 382 tools in 52 groups, 88 suites, 7 profiles,
 20 hosts and 6 languages. Proof: `console/docs/proof/r269-t64-header-trust.md`.
 
+### Local fixture adapter for official MCP conformance audit (R264 / T52)
+
+Added `console/scripts/mcp-conformance-fixtures.mjs`, a preload fixture adapter
+enabled only by `scripts/mcp-conformance-audit.mts` for the spawned console
+child (`AGENT_ENV_CONFORMANCE_FIXTURES=1`, `NODE_OPTIONS=--import=...`, random
+per-run `AGENT_ENV_MRTR_STATE_KEY`). It supplies the official suite's fixture
+tools, resources, templates, prompts and completion capability while the tested
+endpoint stays the real `/mcp` runtime with real SDK transports and MRTR state
+verification; no result is manufactured and no product tool, profile, gate,
+threshold, version or fact changed (382 tools, 52 groups, 88 suites, 7 profiles,
+20 hosts; version 0.1.72). Reran the pinned
+`@modelcontextprotocol/conformance@0.2.0` audit on 2026-12-19: check totals went
+from 119 passed/57 failed to **165 passed/27 failed** for `2026-07-28` and from
+45 passed/23 failed to **82 passed/0 failed** for `2025-11-25`; authorization
+metadata stays 2/2 on each revision. Scenario totals went from 25 pass / 59
+fail / 52 skip to **75 pass / 9 fail / 52 skip** (136 total): all 37 required
+`2026-07-28` and all 30 required `2025-11-25` server scenarios pass, plus both
+pending JSON Schema 2020-12 checks; the 9 remaining failures are optional
+not-scored tasks extension (SEP-2663) scenarios needing task-enabled fixture
+tools and are documented per scenario. Updated `console/docs/mcp-conformance.md`
+with before/after numbers and per-scenario reasons; added proof
+`console/docs/proof/r264-conformance-fixtures.md`. One fixture timing wait (100
+ms) handles legacy SEP-1330 push elicitation after the suite's
+`server-sse-multiple-streams` in a reused process; server behavior is unchanged.
+
 ### Cost-per-correct-answer fields in the real-model eval harness (R259 / T56)
 
 Extended the real-model eval result schema and reports with `inputTokens`,
