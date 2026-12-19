@@ -58,7 +58,7 @@ npx tsx scripts/coldstart-profile.mts --runs=20 --report=/tmp/r306.json
 
 Times are ms: **median / p95**.
 
-| Phase | gateway (5 tools) | full (382 tools) |
+| Phase | gateway (5 entries) | full (382 tools) |
 | --- | ---: | ---: |
 | **module load** (spawn → modules-loaded) | **588.30 / 783.80** | **618.90 / 740.80** |
 | ↳ config and env parsing (isolated probe, inside load) | 33.42 / 40.32 | 33.42 / 40.32 |
@@ -82,7 +82,7 @@ parsing is a subset of module load, not an extra row to add.
 The tool registry cost is visible per profile. Legacy `initialize` returns
 metadata only; the first `tools/list` builds/returns the catalogue.
 
-| First `tools/list` | gateway (5 tools, 9,106 bytes) | full (382 tools, 669,702 bytes) |
+| First `tools/list` | gateway (5 entries, 9,106 bytes) | full (382 tools, 669,702 bytes) |
 | --- | ---: | ---: |
 | wall client round trip | 95.36 / 136.00 | 309.38 / 400.36 |
 | tool registry build (CPU attributed) | 11.24 / 15.14 | 12.82 / 17.83 |
