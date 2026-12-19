@@ -1235,7 +1235,7 @@ async function main(): Promise<void> {
       ...markdownScaleReport(scenarioScale).split('\n'),
       ...markdownScaleReport(benchmarkScale).split('\n'),
       ...markdownHardReport(hardReport, `Hard human query set (${hardReport.queries} queries)`),
-      ...markdownToolDiscoveryReport(discoveryReport, taskCostReport).replace('(proof-agent-ux/tasks.md)', '(tasks.md)').split('\n').slice(1),
+      ...markdownToolDiscoveryReport(discoveryReport, taskCostReport, controlReports, thresholds).replace('(proof-agent-ux/tasks.md)', '(tasks.md)').split('\n').slice(1),
       ...controlReports.flatMap((item) => [
         ...markdownControlReport(
           item.report,
@@ -1279,14 +1279,14 @@ async function main(): Promise<void> {
       '',
       '## Console "Ocena" section (UI)',
       '',
-      'Delivered in the console as the "Ocena" route (`?view=agent-ux-eval`). The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so new numbers appear after the harness runs without rebuilding the bundle. It shows the quality thresholds beside the actual result, the safety counters, elicitation 6/6, scenario cost charts and the table of 20 scenarios with error class and result, in all six languages.',
+      'Delivered in the console as the "Ocena" route (`?view=agent-ux-eval`). The page reads `docs/proof-agent-ux/eval.json` through `GET /api/agent-ux/eval` on every request, so new numbers appear after the harness runs without rebuilding the bundle. It shows the quality thresholds beside the actual result, the safety counters, the elicitation results, scenario cost charts and the table of ' + scenarioCount + ' scenarios with error class and result, in all six languages.',
       '',
     ].join('\n')
 
     await mkdir(proofDir, { recursive: true })
     await writeFile(join(proofDir, 'eval.json'), `${JSON.stringify(report, null, 2)}\n`)
     await writeFile(join(proofDir, 'eval.md'), md)
-    await writeFile(join(consoleRoot, 'docs', 'tool-discovery.md'), `${markdownToolDiscoveryReport(discoveryReport, taskCostReport)}\n`)
+    await writeFile(join(consoleRoot, 'docs', 'tool-discovery.md'), `${markdownToolDiscoveryReport(discoveryReport, taskCostReport, controlReports, thresholds)}\n`)
 
     console.log(
       `EVAL summary: scenarios=${scenarioCount} top1=${top1.toFixed(3)} top3=${top3.toFixed(3)} mrr=${mrr.toFixed(3)} args=${argumentAccuracy.toFixed(3)} ` +

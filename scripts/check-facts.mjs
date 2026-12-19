@@ -412,6 +412,28 @@ for (const row of expectedDiscoveryRows) {
   if (!toolDiscoveryDoc.includes(row)) discoveryProblems.push(`tool-discovery.md is missing "${row}"`)
 }
 const discoveryOk = discoveryProblems.length === 0
+/*
+  Guard: the generated control9 paragraph in tool-discovery.md and eval.md must
+  carry the measured control9 numbers from eval.json, so prose cannot drift from
+  the fresh measurement.
+*/
+const controlDocProblems = []
+const evalControls = Array.isArray(evalJson?.controls) ? evalJson.controls : []
+const evalControl9 = evalControls.find((item) => item.id === 'control9')
+const control9Metrics = evalControl9?.report?.metrics
+if (!control9Metrics || !Number.isFinite(control9Metrics.total)) {
+  controlDocProblems.push('eval.json control9 metrics are missing')
+} else {
+  const misses = Array.isArray(control9Metrics.misses) ? control9Metrics.misses.length : 0
+  const hits = control9Metrics.total - misses
+  const control9Line = `top-1 ${control9Metrics.top1.toFixed(3)} (${hits}/${control9Metrics.total}), top-3 ${control9Metrics.top3.toFixed(3)}, MRR ${control9Metrics.mrr.toFixed(3)}, no-tool ${control9Metrics.noToolCorrect}/${control9Metrics.noToolTotal}, ${misses} ${misses === 1 ? 'miss' : 'misses'}`
+  const evalMdDoc = await read(EVAL_DOC)
+  if (!toolDiscoveryDoc.includes(control9Line))
+    controlDocProblems.push(`tool-discovery.md control9 line does not match eval.json: expected "${control9Line}"`)
+  if (!evalMdDoc.includes(control9Line))
+    controlDocProblems.push(`eval.md control9 line does not match eval.json: expected "${control9Line}"`)
+}
+const controlDocsOk = controlDocProblems.length === 0
 const calculatorGateway = profileCosts.find((row) => row.id === 'gateway')
 const calculatorFull = profileCosts.find((row) => row.id === 'full')
 const generatedCalculatorEvidence = `/*
@@ -1711,6 +1733,10 @@ if (!discoveryOk) failed = true
 console.log(
   `${discoveryOk ? 'ok  ' : 'FAIL'} discovery doc ${discoveryOk ? `matches eval.json (${formatUs(evalDiscovery.gateway?.schemaTokens)} / ${formatUs(evalDiscovery.full?.schemaTokens)})` : discoveryProblems.join('; ')}`,
 )
+if (!controlDocsOk) failed = true
+console.log(
+  `${controlDocsOk ? 'ok  ' : 'FAIL'} control9 doc ${controlDocsOk ? `matches eval.json (${control9Metrics?.top1.toFixed(3)}; ${control9Metrics?.total - (Array.isArray(control9Metrics?.misses) ? control9Metrics.misses.length : 0)}/${control9Metrics?.total})` : controlDocProblems.join('; ')}`,
+)
 if (!costProfilesOk) failed = true
 console.log(
   `${costProfilesOk ? 'ok  ' : 'FAIL'} cost profiles ${costProfilesOk ? `${profileCosts.length} match the snapshot` : 'do not match the snapshot or registry'}`,
@@ -1746,6 +1772,7 @@ if (failed && WARN_ONLY) {
   if (!productOk) console.log(`footer says product ${productVersion}, repository is at ${consoleVersion}`)
   if (!chartFresh || !profileFresh || !catalogFresh || !costFresh || !accuracyFresh || !learningFresh || !learningOk || !nextStepOk || !failureOk || !calculatorEvidenceFresh) console.log('generated data is stale: run bun run check:facts --write')
   if (!discoveryOk) console.log(`discovery doc does not match eval.json: ${discoveryProblems.join('; ')}`)
+  if (!controlDocsOk) console.log(`control9 paragraph does not match eval.json: ${controlDocProblems.join('; ')}`)
   if (!manifestProfilesOk) console.log(`profile token costs in src/facts.ts do not match the snapshot: ${manifestMismatches.join('; ')}`)
   if (!taskDataOk) console.log('task cost data does not match the snapshot or tasks.json')
   if (!accuracyOk) console.log(`first-run accuracy data does not match the reports or frozen query files: ${accuracyProblems.join('; ')}`)
@@ -1759,7 +1786,7 @@ if (failed && WARN_ONLY) {
 
 if (failed) {
   console.error(
-    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && nextStepOk && failureOk && schemaTokensFresh && calculatorEvidenceFresh && discoveryOk && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
+    chartFresh && profileFresh && catalogFresh && costFresh && accuracyFresh && accuracyOk && learningFresh && learningOk && nextStepOk && failureOk && schemaTokensFresh && calculatorEvidenceFresh && discoveryOk && controlDocsOk && costProfilesOk && taskDataOk && catalogSnapshotOk && !manifestProfilesOk
       ? '\nThe page and the repository disagree. Update src/facts.ts, then the copy that quotes it.'
       : '\nA generated data file is out of date or the snapshot does not match the registry. Run: bun run check:facts --write',
   )

@@ -24,6 +24,22 @@ page change, `runtime.ts`, git tool, console guard, `context-cost-check.mts`,
 other concurrency group, conformance baseline or fixture adapter changed. Proof:
 `console/docs/proof/r296-fetch-captures.md`.
 
+### Generated docs follow the measured snapshot (R298)
+
+`markdownToolDiscoveryReport` now reads control query totals, after-fix scores
+(`control4`-`control12`), the `control11`/`control12` compact lines, hard-set
+thresholds and the task count from the measured result objects passed by
+`agent-ux-eval.mts`. Regenerated `tool-discovery.md` and `eval.md` now both say
+`control9` after-fix top-1 0.983 (59/60), top-3 1.000, MRR 0.992, no-tool 6/6,
+1 miss, matching `eval.json`. The eval.md Ocena paragraph reads the scenario
+count and no longer types `6/6`. Static historical text (round names, first-run
+and probe scores, the historical 376-tool count, task step ranges, product
+limits) carries a last-reviewed 2026-12-19 note. `scripts/check-facts.mjs` now
+fails when the control9 after-fix line in either doc differs from `eval.json`.
+No version, threshold, query set, frozen file, tool, suite or evaluation change;
+`eval.json` changed only by regeneration from the same frozen sets. Proof:
+`console/docs/proof/r298-generated-docs-truth.md`.
+
 ### Tool-discovery cost table and agent-UX baseline refresh (R295)
 
 Regenerated `console/docs/tool-discovery.md`, `console/docs/proof-agent-ux/eval.md`
