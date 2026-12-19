@@ -89,3 +89,16 @@ Uruchom `npm run eval:usage-ranking` w katalogu console. Test porównuje strateg
 Wszystkie warianty osiągnęły 182/182 w pierwszej trójce i 0/24 błędnych sugestii. Wynik potwierdza zachowanie trafności na tym zestawie. Wzrost skuteczności wymaga niezależnego pomiaru na trudniejszych przykładach.
 
 Strumień konsoli /api/events pobiera nowy bilet po rozłączeniu lub 65 sekundach bez ramek. Opóźnienie ponowienia rośnie od sekundy do 30 sekund. Odpowiedź 401 lub 403 przy pobieraniu biletu zatrzymuje próby. Zamknięcie widoku anuluje oczekiwanie. Po wznowieniu konsola odświeża stan. Ten mechanizm nie odtwarza każdej utraconej ramki i nie zmienia transportu klientów /mcp.
+
+## Iteracja 4 — wynik zadania i koszt weryfikacji
+
+Uruchom w katalogu console polecenie `npm run eval:outcomes`. Skrypt tworzy tymczasową przestrzeń roboczą i uruchamia lokalny serwer MCP. Wysyła polskie i angielskie polecenia przez HTTP w profilu gateway. Uruchamia pierwszą sugestię wyłącznie wtedy, gdy jest zgodna z narzędziem dozwolonym dla danego zadania. Nie podmienia błędnej sugestii na narzędzie z klucza odpowiedzi.
+
+- W sześciu próbach zapisu, edycji i odczytu test porównał zawartość pliku z oczekiwanym wynikiem. Odczyt wymaga też poprawnej treści odpowiedzi i zachowania pliku bez zmian.
+- Przeszło 6/6 prób. Wykonano 12 wywołań MCP. Zserializowane odpowiedzi JSON-RPC zajęły 15 420 bajtów w przebiegu po integracji R331. Pole responseBytes nie obejmuje nagłówków HTTP i nie jest pomiarem kosztu modelu.
+- Raport rozróżnia błędy wyszukiwania, wyboru, wykonania i weryfikacji. Próby z fałszywym potwierdzeniem zapisu, błędną treścią wyniku i nieoczekiwanym narzędziem mają zakończyć się niepowodzeniem.
+- Argumenty narzędzi pochodzą ze scenariuszy. Test nie mierzy zdolności modelu do samodzielnego planowania ani generowania argumentów.
+
+W osobnej ewaluacji `npm run eval:agent-ux` koszty agenta i weryfikatora są rozdzielone. W przebiegu przed integracją R331 spośród 46 wywołań w 20 scenariuszach cztery służyły weryfikacji. Odpowiadały za 320 z 10 043 szacowanych tokenów tekstu odpowiedzi. Szacunek używa długości tekstu podzielonej przez cztery i zaokrąglonej w górę dla każdego wywołania. Pierwsza próba zgłosiła błąd transportu SDK, powtórzenie bez zmiany kodu zaliczyło wszystkie progi.
+
+Uczenie rejestruje koszt i liczbę błędów, ale nie nagradza nieudanego wywołania ani nie karze wszystkich sugestii za błąd wykonania. Prośba o uzupełnienie argumentów pozostawia wyszukiwanie otwarte do wznowienia. Do personalizacji liczą się udane wywołania. Historycznych wag nie przeliczono, ponieważ starsze agregaty nie pozwalają odtworzyć pełnej historii błędów. Następną miarą jest skuteczność wieloetapowych zadań z niezależnym sprawdzeniem stanu po wznowieniu.

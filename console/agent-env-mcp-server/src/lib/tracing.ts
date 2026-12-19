@@ -386,7 +386,8 @@ export function wrapToolHandlerWithTracing(
 
         // R54: count every real call locally; nested dispatch calls resolve the
         // pending tool_search outcome with the inner tool name.
-        usage?.recordToolCall({ tool: name, isError, resultTokens, sessionId: currentSessionId })
+        const inputRequired = finalResult?.resultType === 'input_required'
+        usage?.recordToolCall({ tool: name, isError, inputRequired, resultTokens, sessionId: currentSessionId })
 
         const event = traces.record({
           sessionId: currentSessionId,
@@ -480,7 +481,7 @@ export function wrapToolHandlerWithTracing(
         )
         // R63: count the transition and add a small next-step hint to the JSON
         // body after measurement, so trace tokens keep the tool's own size.
-        const nextHint = usage?.nextStep({ tool: name, isError, showHint: canAttachNextLikely(finalResult) })
+        const nextHint = inputRequired ? null : usage?.nextStep({ tool: name, isError, showHint: canAttachNextLikely(finalResult) })
         if (nextHint && finalResult) {
           finalResult = attachNextLikelyHint(finalResult, nextHint) as Record<string, unknown>
         }

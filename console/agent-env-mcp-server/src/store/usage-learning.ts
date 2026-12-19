@@ -116,6 +116,7 @@ export interface NextHint {
 export interface ToolUsageEntry {
   tool: string
   calls: number
+  inputRequests?: number
   errors: number
   resultTokens: number
   lastUsed: string | null
@@ -270,6 +271,7 @@ export interface UsageRankingProvider {
 export interface UsageReportTool {
   tool: string
   calls: number
+  inputRequests?: number
   errors: number
   resultTokens: number
   avgResultTokens: number
@@ -402,7 +404,7 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
 }
 
 function successfulCalls(stats: ToolUsageEntry | undefined): number {
-  return stats ? Math.max(0, stats.calls - stats.errors) : 0
+  return stats ? Math.max(0, stats.calls - stats.errors - (stats.inputRequests ?? 0)) : 0
 }
 
 function newToolStats(tool: string): ToolUsageEntry {
@@ -607,6 +609,8 @@ export class UsageLearningStore {
               tool: name,
               calls: Number(value.calls) || 0,
               errors: Number(value.errors) || 0,
+              ...(Number.isSafeInteger(value.inputRequests) && Number(value.inputRequests) > 0
+                ? { inputRequests: Number(value.inputRequests) } : {}),
               resultTokens: Number(value.resultTokens) || 0,
               lastUsed: typeof value.lastUsed === 'string' ? value.lastUsed : null,
               usageWeight: Number(value.usageWeight) || 0,
@@ -849,6 +853,7 @@ export class UsageLearningStore {
   recordToolCall(input: {
     tool: string
     isError?: boolean
+    inputRequired?: boolean
     resultTokens?: number
     sessionId?: string | null
     now?: number
@@ -863,6 +868,7 @@ export class UsageLearningStore {
   private recordToolCallCore(input: {
     tool: string
     isError?: boolean
+    inputRequired?: boolean
     resultTokens?: number
     sessionId?: string | null
     now?: number
@@ -875,22 +881,26 @@ export class UsageLearningStore {
     this.state.tools[tool] = stats
     stats.calls += 1
     if (input.isError) stats.errors += 1
+    else if (input.inputRequired) stats.inputRequests = (stats.inputRequests ?? 0) + 1
     stats.resultTokens += Math.max(0, Math.round(Number(input.resultTokens) || 0))
     stats.lastUsed = this.iso(now)
-    if (!input.isError) {
+    if (!input.isError && !input.inputRequired) {
       stats.usageWeight = Math.min(1000, this.decay(stats.usageWeight, stats.weightUpdatedAt, now) + 1)
       stats.weightUpdatedAt = this.iso(now)
     }
     this.state.callsTotal += 1
     this.updateSearchWindow(tool, input, now)
-    if (!USAGE_META_TOOLS.has(tool)) this.resolvePendingWithTool(input.isError ? null : tool, now)
+    // A request for missing input leaves the selection pending for the resumed call.
+    if (!USAGE_META_TOOLS.has(tool) && (!input.inputRequired || input.isError)) {
+      this.resolvePendingWithTool(input.isError ? null : tool, now)
+    }
     this.enforceLimits()
     this.touch()
   }
 
   private updateSearchWindow(
     tool: string,
-    input: { isError?: boolean; resultTokens?: number; sessionId?: string | null },
+    input: { isError?: boolean; inputRequired?: boolean; resultTokens?: number; sessionId?: string | null },
     now: number,
   ): void {
     if (tool !== 'tool_search' && tool !== 'tool_describe' && tool !== 'tool_dispatch') return
@@ -913,7 +923,7 @@ export class UsageLearningStore {
       entry.describeCalls += 1
     } else {
       entry.dispatchCalls += 1
-      if (!input.isError) entry.dispatchSuccesses += 1
+      if (!input.isError && !input.inputRequired) entry.dispatchSuccesses += 1
     }
     entry.lastSeen = this.iso(now)
     this.state.searchWindows[key] = entry
@@ -1391,6 +1401,7 @@ export class UsageLearningStore {
       tool: stats.tool,
       calls: stats.calls,
       errors: stats.errors,
+      ...(stats.inputRequests ? { inputRequests: stats.inputRequests } : {}),
       resultTokens: stats.resultTokens,
       avgResultTokens: stats.calls > 0 ? Math.round(stats.resultTokens / stats.calls) : 0,
       lastUsed: stats.lastUsed,
