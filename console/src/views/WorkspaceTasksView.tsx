@@ -24,7 +24,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { EphemeralMemorySweeperPanel } from '../components/EphemeralMemorySweeperPanel'
-import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
+import { ApiRequestError, apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   AutoSnapshotMilestone,
   GoalCriterionKind,
@@ -264,15 +264,16 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     }
   }
 
-  async function handleTaskStatus(id: string, status: TaskStatus) {
+  async function handleTaskStatus({ id, updatedAt }: TaskRecord, status: TaskStatus) {
     setError(null)
     try {
       await apiRequest(`/api/tasks/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        body: { status },
+        body: { status, expectedUpdatedAt: updatedAt },
       })
       await loadAll()
     } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 409) await loadAll()
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zaktualizowac-statusu-lbu7q5'))
     }
   }
@@ -1266,7 +1267,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                         <select
                           aria-label={__t('status-zadania-0-m3rzhj', { 0: t.title })}
                           value={t.status}
-                          onChange={(e) => void handleTaskStatus(t.id, e.target.value as TaskStatus)}
+                          onChange={(e) => void handleTaskStatus(t, e.target.value as TaskStatus)}
                           className="px-2 py-1 text-xs rounded border border-line bg-raised"
                         >
                           <option value="todo">{__t('do-zrobienia-esru3d')}</option>

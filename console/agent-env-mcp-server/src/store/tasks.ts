@@ -15,7 +15,7 @@ export interface TaskRecord {
   status: TaskStatus
   note: string
   agent: string
-  /** Session that last created or changed this task, when known. */
+  /** Creating session, or the first known session for a legacy task. */
   sessionId?: string
   createdAt: string
   updatedAt: string
@@ -38,6 +38,12 @@ interface TasksFileShape {
 
 function isTasksFile(value: unknown): boolean {
   return Array.isArray((value as Partial<TasksFileShape>).tasks)
+}
+
+export class TaskConflictError extends Error {
+  constructor() {
+    super('TASK_CONFLICT: This task changed. Read the current task before retrying.')
+  }
 }
 
 export class TaskStore {
@@ -107,16 +113,20 @@ export class TaskStore {
 
   async update(
     id: string,
-    patch: { title?: string; status?: TaskStatus; note?: string; agent?: string; sessionId?: string },
+    patch: { expectedUpdatedAt?: string; title?: string; status?: TaskStatus; note?: string; agent?: string; sessionId?: string },
   ): Promise<{ task: TaskRecord; before: TaskRecord } | null> {
     return withLock(this.lockDir, 'tasks', async () => {
       const tasks = await this.load()
       const target = tasks.find((t) => t.id === id)
       if (!target) return null
+      if (patch.expectedUpdatedAt !== undefined && patch.expectedUpdatedAt !== target.updatedAt) {
+        throw new TaskConflictError()
+      }
       const before: TaskRecord = { ...target }
       let changed = false
       if (patch.title !== undefined) {
         const title = patch.title.trim()
+        if (!title) throw new Error('Task title is required.')
         if (title !== target.title) {
           target.title = title
           changed = true
@@ -137,9 +147,11 @@ export class TaskStore {
         target.agent = patch.agent
         changed = true
       }
-      if (patch.sessionId && !target.sessionId) target.sessionId = patch.sessionId
       if (!changed) return { task: { ...target }, before }
-      target.updatedAt = new Date().toISOString()
+      if (patch.sessionId && !target.sessionId) target.sessionId = patch.sessionId
+      // Keep revisions distinct even within one millisecond or after clock rollback.
+      const prior = Date.parse(target.updatedAt)
+      target.updatedAt = new Date(Math.max(Date.now(), Number.isFinite(prior) ? prior + 1 : 0)).toISOString()
       await this.persist(tasks)
       return { task: { ...target }, before }
     })

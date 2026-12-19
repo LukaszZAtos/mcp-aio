@@ -24,7 +24,7 @@ export function registerTaskTools(
       title: 'Add a task to the shared plan',
       description: 'Create a task item tracked across agent sessions.',
       inputSchema: z.object({
-        title: z.string().min(1).max(300),
+        title: z.string().trim().min(1).max(300),
         note: z.string().max(2000).optional(),
         status: z.enum(TASK_STATUSES).optional().default('todo'),
       }),
@@ -68,7 +68,8 @@ export function registerTaskTools(
       description: 'Update title, status (todo/doing/done/dropped), or note of an existing task.',
       inputSchema: z.object({
         id: z.string().min(1).max(80),
-        title: z.string().min(1).max(300).optional(),
+        expectedUpdatedAt: z.string().datetime().optional().describe('Pass updatedAt from task_list to reject stale edits. On TASK_CONFLICT, reread the task.'),
+        title: z.string().trim().min(1).max(300).optional(),
         status: z.enum(TASK_STATUSES).optional(),
         note: z.string().max(2000).optional(),
       }),
@@ -78,6 +79,7 @@ export function registerTaskTools(
     async (args) => {
       try {
         const updated = await tasks.update(args.id, {
+          expectedUpdatedAt: args.expectedUpdatedAt,
           title: args.title,
           status: args.status,
           note: args.note,
@@ -135,7 +137,7 @@ export function registerTaskTools(
         const rows =
           detail === 'full'
             ? page.items
-            : page.items.map((task) => ({ id: task.id, title: task.title, status: task.status }))
+            : page.items.map((task) => ({ id: task.id, title: task.title, status: task.status, updatedAt: task.updatedAt }))
         return okJson({
           counts,
           count: page.returned,

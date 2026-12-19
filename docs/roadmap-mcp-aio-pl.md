@@ -136,3 +136,11 @@ Na osobnym katalogu i 24 nowych przykładach przygotowanych po zmianach wynik po
 Caddy ponawia także GET i HEAD dla `/assets/*`. Podczas restartu kontrola zdrowia zakończyła się HTTP 200 po 11,1 s. W trakcie zmiany wersji z cfae6ae4 zachowano na hoście osobną kopię publicznych JS i CSS dla otwartych kart. Aplikacja przy włączonym autoupdate obsługuje nazwane skrótem pliki JS i CSS z poprzedniej wersji, jeżeli nadal jest na dysku. Pliki bieżące mają pierwszeństwo. Brak pliku w obu wersjach powoduje HTTP 404 bez buforowania. Nie należy zwracać dokumentu HTML do importu modułu.
 
 Test `node --import tsx tests/previous-assets.test.ts` w katalogu `console/` sprawdza pierwszeństwo plików, stary moduł, HEAD dla CSS i brakujące zasoby. W przeglądarce przy błędzie ładowania sekcji pozostaje nawigacja oraz przycisk przeładowania. Użytkownik sam decyduje o przeładowaniu, gdyż sesja konsoli jest przechowywana w pamięci.
+
+## Iteracja 8 — współbieżne przejęcie zadania
+
+W serwerze wbudowanym w konsolę odczytaj `updatedAt` z `task_list` i przekaż tę samą wartość jako `expectedUpdatedAt` w `task_update`. Sprawdzenie i zapis odbywają się pod jedną blokadą. Jeśli inna sesja już zmieniła zadanie, narzędzie zwraca `TASK_CONFLICT`, a PATCH w API konsoli zwraca HTTP 409. Przed kolejną decyzją przeczytaj aktualny stan, w tym notatkę i dowód wykonania. Konsola przekazuje wersję automatycznie. Starszy klient pomijający pole nadal może nadpisać zmiany. Kontrola wersji nie zastępuje uprawnień ani dzierżawy.
+
+W `console/` uruchom `npm run eval:handoff`. Dwa osobne procesy MCP przez stdio równolegle zgłaszają się po jeden rekord. Test przerywa zwycięski proces po zapisie wyniku w katalogu tymczasowym i czeka na zamknięcie transportu. Drugi agent przejmuje zadanie. Osobny klient recenzenta weryfikuje plik, zatwierdza wynik i ponawia ten sam zapis. Test wymaga jednego zwycięzcy i jednej decyzji. Notatka w scenariuszu zawiera właściciela, poprzednika, termin, dowód oraz decyzję. Przejęcie inicjuje klient testowy po potwierdzonej awarii. Termin jest metadanymi scenariusza.
+
+`node --import tsx tests/task-conflict.test.ts` sprawdza konflikt przez lokalne API, walidację, brak nadpisania i zgodność z klientem bez kontroli wersji.

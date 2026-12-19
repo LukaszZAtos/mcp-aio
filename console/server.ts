@@ -167,7 +167,7 @@ import {
 } from './agent-env-mcp-server/src/store/goals.js'
 import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-mcp-server/src/store/graph.js'
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
-import { TASK_STATUSES, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
+import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
 import { tokenBudgetFromConfig } from './agent-env-mcp-server/src/lib/token-budget.js'
@@ -6796,7 +6796,7 @@ export async function createMcpAioApp(
 
   app.post('/api/tasks', requireScope('admin'), async (req, res) => {
     const schema = z.object({
-      title: z.string().min(1).max(240),
+      title: z.string().trim().min(1).max(240),
       note: z.string().max(2000).optional(),
       status: z.enum(TASK_STATUSES).default('todo'),
     })
@@ -6818,7 +6818,8 @@ export async function createMcpAioApp(
   app.patch('/api/tasks/:id', requireScope('admin'), async (req, res) => {
     const schema = z.object({
       status: z.enum(TASK_STATUSES).optional(),
-      title: z.string().min(1).max(240).optional(),
+      expectedUpdatedAt: z.string().datetime().optional(),
+      title: z.string().trim().min(1).max(240).optional(),
       note: z.string().max(2000).optional(),
     })
     const parsed = schema.safeParse(req.body)
@@ -6827,10 +6828,14 @@ export async function createMcpAioApp(
       return
     }
     const caller = (req as Request & { caller: AuthenticatedCaller }).caller
-    const updated = await stores.tasks.update(req.params.id!, {
-      ...parsed.data,
-      agent: caller.label,
-    })
+    let updated
+    try {
+      updated = await stores.tasks.update(req.params.id!, { ...parsed.data, agent: caller.label })
+    } catch (error) {
+      if (!(error instanceof TaskConflictError)) throw error
+      sendRedactedJson(res, 409, { code: 'TASK_CONFLICT', error: error.message })
+      return
+    }
     if (!updated) {
       sendRedactedJson(res, 404, { error: 'Nie znaleziono zadania.' })
       return
