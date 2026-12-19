@@ -213,9 +213,14 @@ npx tsx scripts/bench-server.mts --startup-gate --no-write --report=/tmp/r306-ga
   **342.05 ms** on R297 (`c2f09ea0`) and **477.86 ms** on `62373b89` (round 30
   report). Against the unchanged 675 ms limit that is **332.95 ms** and
   **197.14 ms** of headroom, so **yes, the limit still has at least 150 ms of
-  CI headroom**. This task changes no startup code, so those CI values are
-  expected to stay unchanged; check-runs for the pushed commit are recorded at
-  the end of this file.
+  CI headroom**.
+- **CI on the R306 commit `402aee66`:** `Server startup and memory gate`
+  **success**, job 155831513084: cold samples
+  `477.09, 460.20, 476.47, 459.60, 458.82` ms; **median 460.20 ms**, spread
+  18.27, stdev 9.46, Node v22.24.0, limit 675 -> **214.80 ms headroom** (also at
+  least 150 ms). RSS after start 126.10 MB (limit 218), RSS after 100 calls
+  180.30 MB (limit 270), p95 at 50 clients 150.7 ms. This task changes no
+  startup code.
 
 Local gate cold time is omitted from the phase tables because it uses the
 benchmark's own polling and machine variance; the phase tables use the
@@ -260,5 +265,14 @@ Files changed:
 - `console/CHANGELOG.md` (entry under `## 0.1.72`, no version bump)
 - `console/docs/proof-security/dependency-scan.md` (generated scan report)
 
-CI check-runs for the pushed commit: recorded after push in the follow-up
-commit.
+CI check-runs on the R306 code+proof commit `402aee66` (read at
+2026-12-19 15:17 UTC, 26 check-runs): **22 success**, 2 still running
+(`Console widths`, `Operator console`), and 2 failures unrelated to R306:
+`Identity and sweep preflight` (the pre-existing R307 identity/version
+mismatch: standalone 0.2.0 / `agent-env-mcp-server` vs card 0.1.72 /
+`agent-env`, open decision D29) and `Page against the repository` (live site
+build `dc2da647...` did not yet match main build `1b72d5d2...`; deploy lag
+while other chats pushed). All R306-relevant jobs passed: `Documentation
+claims`, `Dependency and surface scan`, `Server startup and memory gate`,
+`Context cost claims` and `Context cost live measurement`. This proof update
+is a docs-only follow-up commit.
