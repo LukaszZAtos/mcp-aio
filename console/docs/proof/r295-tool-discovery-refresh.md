@@ -136,4 +136,13 @@ drift from R290.
 
 ## CI after push
 
-Filled after the push to `main`.
+Pushed to `main` as `af450928a5920aaf7585548248fb429c9dd2c7a3` (rebased on
+`c33ad46d`; no conflicts). Check-runs for that commit about five minutes later:
+24 runs, 21 `completed/success`, 3 still `in_progress` (`Operator console`,
+`Console widths`, `Scores against the budget`), 0 failures.
+Completed and green: Container image, Composite action, Root site, Console
+container image, Server speed and memory, Dependency and surface scan, Agent
+UX evaluation, Official client interoperability, Real Chromium, Server memory
+load, MCP Registry entry, Real Docker, Node 20, Node 22, Node 24, Packed
+tarball, npm tarball, Documentation claims, Page against the repository,
+Every image in the build, Server startup and memory gate.
