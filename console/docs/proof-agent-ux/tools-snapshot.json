@@ -375,7 +375,7 @@
     },
     "minimal": {
       "count": 21,
-      "hash": "57d32b57fb9b40dfb66b32bd5b443d8904638298f90cbd2797f6e42896424b05",
+      "hash": "9d57b7dbe1814279c99ccf0260b400349ad351d9c63785330ba97bb83c22e7bf",
       "tools": [
         {
           "name": "capability_lookup",
@@ -494,11 +494,8 @@
                       "type": "string"
                     },
                     "statusLabel": {
-                      "enum": [
-                        "pełne",
-                        "częściowe",
-                        "brak"
-                      ],
+                      "description": "label",
+                      "minLength": 1,
                       "type": "string"
                     },
                     "tools": {
@@ -6408,7 +6405,7 @@
     },
     "orchestrator": {
       "count": 57,
-      "hash": "14da5a53bbe59f904e4a0bfdd035796969354512e815eab439251bd6f7997127",
+      "hash": "038cea8c916efbe1a185551029a65ac995e245c308953c45abe19a908c3f0f9e",
       "tools": [
         {
           "name": "archive_read",
@@ -7027,11 +7024,8 @@
                       "type": "string"
                     },
                     "statusLabel": {
-                      "enum": [
-                        "pełne",
-                        "częściowe",
-                        "brak"
-                      ],
+                      "description": "label",
+                      "minLength": 1,
                       "type": "string"
                     },
                     "tools": {
@@ -12822,7 +12816,7 @@
     },
     "research": {
       "count": 180,
-      "hash": "6afdd6fa1c4c30b300c07027f880e5e36b0a56387d8ff7fe235805f7882917a8",
+      "hash": "490bfb5523a7957b4ec6d47efa5bcb0ed62466c079d8f26da03a9f8017064fd7",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -16962,11 +16956,8 @@
                       "type": "string"
                     },
                     "statusLabel": {
-                      "enum": [
-                        "pełne",
-                        "częściowe",
-                        "brak"
-                      ],
+                      "description": "label",
+                      "minLength": 1,
                       "type": "string"
                     },
                     "tools": {
@@ -26463,7 +26454,7 @@
     },
     "ops": {
       "count": 227,
-      "hash": "1e559911bf45d7bcc587a52e2203c1c597855067b9787b29992de33aed4a0f02",
+      "hash": "8eb506a32f8354501dda72710e42f9a63d8ae2b0fc81e9900964edc5eda5487c",
       "tools": [
         {
           "name": "agent_behavior_audit_module",
@@ -31445,11 +31436,8 @@
                       "type": "string"
                     },
                     "statusLabel": {
-                      "enum": [
-                        "pełne",
-                        "częściowe",
-                        "brak"
-                      ],
+                      "description": "label",
+                      "minLength": 1,
                       "type": "string"
                     },
                     "tools": {
@@ -43680,7 +43668,7 @@
     },
     "full": {
       "count": 382,
-      "hash": "810e734967c6af0d8c1571f712879ccc0c5c8121767de1cc3c665a177d1b8f1d",
+      "hash": "ecdbaed0b8e80f30c4d5cd2b2a11ad1b1c2d63089d2d9bebcc36bfeb67a5103c",
       "tools": [
         {
           "name": "agent_activity",
@@ -50692,11 +50680,8 @@
                       "type": "string"
                     },
                     "statusLabel": {
-                      "enum": [
-                        "pełne",
-                        "częściowe",
-                        "brak"
-                      ],
+                      "description": "label",
+                      "minLength": 1,
                       "type": "string"
                     },
                     "tools": {

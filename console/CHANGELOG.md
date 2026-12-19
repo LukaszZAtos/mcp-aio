@@ -23,6 +23,28 @@ is a warning, never a failure. No server behaviour, host list, threshold,
 conformance baseline, site or console UI change. Proof:
 `console/docs/proof/r313-config-all-hosts.md`.
 
+### No Polish labels left when English is selected (R314)
+
+Fixed the 5 places where Polish labels reached English-facing output or shipped
+catalog data. `capability_lookup` now returns `statusLabel` in the request
+language (`?lang=` then `Accept-Language`, English default) using the existing
+six-language status map in `product-i18n.ts`; Polish keeps
+`pełne/częściowe/brak`, English uses `full/partial/none`, and the same labels
+follow for German, Spanish, French and Ukrainian. Removed the Polish enum from
+`discovery.ts` `outputSchema`, regenerated `capability-map.md`, refreshed
+`tools-snapshot.json` and updated `console/README.md`. Added a leak-scan
+regression in `console/tests/capabilities.test.ts` that scans English and other
+non-Polish `capability_lookup` output, generated map, shipped tools snapshot
+and status labels for Polish-only diacritics and common Polish function words.
+The product catalogue (67 entries), playbooks, tool titles/descriptions and
+console error mapping had no remaining Polish leaks. No version bump, counts
+unchanged (382 tools / 52 groups / 7 profiles / 88 suites), no tool name or
+input schema change, no workflow or site change. `outputSchema` for
+`statusLabel` changed from the Polish enum to a non-empty string, so the
+`tools/list` snapshot hashes changed; `context-cost-prefix-hashes.json` and
+documented token totals were left unchanged per the task constraint and need a
+release-cut decision. Proof: `console/docs/proof/r314-no-polish-leftovers.md`.
+
 ### Site: host and visitor protections section (R312)
 
 Added the `#protections` section after Security on the root site, in all six

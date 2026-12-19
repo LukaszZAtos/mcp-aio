@@ -5,7 +5,9 @@
 // (Blackboard slots, memory notes, logs, handoff text created by an agent) are
 // not in these tables and stay untouched.
 
-export type ProductLang = 'pl' | 'en' | 'de' | 'es' | 'fr' | 'uk'
+export const PRODUCT_LANGS = ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const
+
+export type ProductLang = (typeof PRODUCT_LANGS)[number]
 
 export type LocalizedText = Record<ProductLang, string>
 
@@ -652,10 +654,21 @@ export const PRODUCT_UNIVERSAL_SKILL_IDS: Record<string, string> = {
   ureg_typescript_strict_refactor: 'typescript-strict-refactor',
 }
 
+const STATUS_TEXT_FULL = L('pełne', 'full', 'vollständig', 'completo', 'complet', 'повне')
+const STATUS_TEXT_PARTIAL = L('częściowe', 'partial', 'teilweise', 'parcial', 'partiel', 'часткове')
+const STATUS_TEXT_NONE = L('brak', 'none', 'keine', 'ninguno', 'aucun', 'немає')
+
 export const PRODUCT_STATUS_LABELS: Record<string, LocalizedText> = {
-  pełne: L('pełne', 'full', 'vollständig', 'completo', 'complet', 'повне'),
-  częściowe: L('częściowe', 'partial', 'teilweise', 'parcial', 'partiel', 'часткове'),
-  brak: L('brak', 'none', 'keine', 'ninguno', 'aucun', 'немає'),
+  pełne: STATUS_TEXT_FULL,
+  częściowe: STATUS_TEXT_PARTIAL,
+  brak: STATUS_TEXT_NONE,
+}
+
+/** Localized labels for the capability status codes (`full`, `partial`, `none`). */
+export const CAPABILITY_STATUS_LABELS: Record<'full' | 'partial' | 'none', LocalizedText> = {
+  full: STATUS_TEXT_FULL,
+  partial: STATUS_TEXT_PARTIAL,
+  none: STATUS_TEXT_NONE,
 }
 
 export function pickProductText(text: LocalizedText, lang: ProductLang): string {

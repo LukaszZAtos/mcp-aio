@@ -47,6 +47,8 @@ import {
   serverInfoMeta,
 } from './lib/server-identity.js'
 import { readOnlyResultSchema } from './lib/output-schemas.js'
+import { runWithRequestLang } from './lib/request-lang.js'
+import type { ProductLang } from './lib/product-i18n.js'
 import { tokenBudgetFromConfig, type TokenBudgetSettings } from './lib/token-budget.js'
 import { MANUAL_SUMMARY } from './manual.js'
 import {
@@ -338,6 +340,8 @@ export interface McpRequestState {
   tokenId?: string | null
   /** R155: Agent Control Center agent bound to the caller token, if any. */
   agentId?: string | null
+  /** Request language for localized tool output (`capability_lookup`); English when absent. */
+  lang?: ProductLang
   onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
   /** R159: modern publishes to the shared bus; legacy notifies subscribed URIs per session. */
   resourceSubscriptionMode?: 'legacy' | 'modern'
@@ -375,7 +379,7 @@ const DYNAMIC_OPTION_KEYS = new Set([
 
 /** Makes the per-request auth/session values visible to cached tool handlers. */
 export function runWithMcpRequestState<T>(state: McpRequestState, fn: () => T): T {
-  return mcpRequestStateStorage.run(state, fn)
+  return mcpRequestStateStorage.run(state, () => runWithRequestLang(state.lang, fn))
 }
 
 interface CachedRegistration {

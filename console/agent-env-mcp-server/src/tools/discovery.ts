@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { lookupCapabilities } from '../lib/capabilities.js'
+import { currentRequestLang } from '../lib/request-lang.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
 const capabilityToolSchema = z.object({
@@ -13,7 +14,7 @@ const capabilityMatchSchema = z.object({
   id: z.string(),
   category: z.string(),
   status: z.enum(['full', 'partial', 'none']),
-  statusLabel: z.enum(['pe\u0142ne', 'cz\u0119\u015bciowe', 'brak']),
+  statusLabel: z.string().min(1).describe('label'),
   score: z.number(),
   tools: z.array(capabilityToolSchema),
   profiles: z.array(z.string()),
@@ -53,7 +54,7 @@ export function registerDiscoveryTools(server: McpServer): void {
     },
     async (args) => {
       try {
-        return okJson(lookupCapabilities(args.query, args.limit))
+        return okJson(lookupCapabilities(args.query, args.limit, currentRequestLang()))
       } catch (error) {
         return fail(describeError(error))
       }

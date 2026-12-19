@@ -4,9 +4,11 @@
  * capability_lookup tool reads the same data.
  */
 import { MCP_CLIENT_PROFILES, TOOL_GROUPS } from '../tools/env.js'
+import { CAPABILITY_STATUS_LABELS, pickProductText, type ProductLang } from './product-i18n.js'
 
 export type CapabilityStatus = 'full' | 'partial' | 'none'
-export type CapabilityStatusLabel = 'pe\u0142ne' | 'cz\u0119\u015bciowe' | 'brak'
+export type CapabilityLang = ProductLang
+export type CapabilityStatusLabel = string
 
 export interface CapabilityAlternative {
   categoryId: string
@@ -620,12 +622,6 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   },
 ]
 
-const STATUS_LABELS: Record<CapabilityStatus, CapabilityStatusLabel> = {
-  full: 'pe\u0142ne',
-  partial: 'cz\u0119\u015bciowe',
-  none: 'brak',
-}
-
 let exposedByProfileCache: Map<string, Set<string>> | null = null
 
 function exposedByProfile(): Map<string, Set<string>> {
@@ -725,7 +721,7 @@ function scoreCategory(category: CapabilityCategory, query: string, queryTokens:
   return score
 }
 
-export function lookupCapabilities(query: string, limit = 3): CapabilityLookupResult {
+export function lookupCapabilities(query: string, limit = 3, lang: CapabilityLang = 'en'): CapabilityLookupResult {
   const trimmed = query.trim()
   if (!trimmed) throw new Error('query is required. Pass a natural-language question or a category name.')
   const tokens = tokensOf(trimmed)
@@ -756,7 +752,7 @@ export function lookupCapabilities(query: string, limit = 3): CapabilityLookupRe
       id: category.id,
       category: category.category,
       status: category.status,
-      statusLabel: STATUS_LABELS[category.status],
+      statusLabel: pickProductText(CAPABILITY_STATUS_LABELS[category.status], lang),
       score: Math.round(score * 10) / 10,
       tools,
       profiles: profilesForTools(category.tools),
@@ -832,7 +828,7 @@ export function renderCapabilityMapMarkdown(): string {
     '',
     `Comparison of common agent task categories against all ${toolCount} tools in ${groupCount} groups. Sources for the categories: the official MCP registry categories and the most used community servers (filesystem, fetch, git, memory, sequential thinking, time, MarkItDown, Context7, Playwright/Chrome DevTools, GitHub, Serena, n8n, MCP Toolbox for databases).`,
     '',
-    'Status labels: `full` means a keyless tool performs the task; `partial` means a tool covers part of it, or needs a credential or external service; `none` means no tool covers it. The `capability_lookup` tool returns the same categories with Polish status labels: pe\u0142ne, cz\u0119\u015bciowe, brak.',
+    'Status labels: `full` means a keyless tool performs the task; `partial` means a tool covers part of it, or needs a credential or external service; `none` means no tool covers it. The `capability_lookup` tool returns the same categories with a localized `statusLabel` in the request language (English default: full, partial, none; the matching label in Polish, German, Spanish, French or Ukrainian).',
     '',
     'Tool discovery on the `gateway` profile: `tool_search` accepts a natural-language query and returns up to 8 compact hits (name, a one-sentence description, whenToUse), and `tool_describe` returns the full input schema and an example call for up to 5 tool names, so an agent can find and call any tool without loading the full catalogue. Ranking uses these same capability categories and keywords. See [tool-discovery.md](tool-discovery.md) for an example, the cost table and the 48-query evaluation.',
     '',

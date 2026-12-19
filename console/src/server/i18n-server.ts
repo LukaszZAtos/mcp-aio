@@ -50,6 +50,20 @@ export function resolveServerLang(query?: unknown, header?: string | null): Serv
   return 'pl'
 }
 
+/** Same as `resolveServerLang`, but an MCP request without a language gets English. */
+export function resolveMcpLang(query?: unknown, header?: string | null): ServerLang {
+  const asked = typeof query === 'string' ? query.trim().toLowerCase() : ''
+  if (asked === 'en' || asked === 'pl' || asked === 'de' || asked === 'es' || asked === 'uk' || asked === 'fr') return asked
+  const accepted = (header ?? '').trim().toLowerCase()
+  if (accepted.startsWith('en')) return 'en'
+  if (accepted.startsWith('pl')) return 'pl'
+  if (accepted.startsWith('de')) return 'de'
+  if (accepted.startsWith('es')) return 'es'
+  if (accepted.startsWith('uk')) return 'uk'
+  if (accepted.startsWith('fr')) return 'fr'
+  return 'en'
+}
+
 /**
  * The words for `key` in `lang`. A key with no entry is an error: the server
  * never falls back to Polish or English for another language.

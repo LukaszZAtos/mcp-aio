@@ -96,7 +96,7 @@ import { LIST_CACHE_HINTS, LIST_PAGE_SIZE } from './agent-env-mcp-server/src/lib
 import { collectProductReport } from './agent-env-mcp-server/src/product/metrics.js'
 import { evaluateSloAlertChanges } from './agent-env-mcp-server/src/product/slo-alerts.js'
 import { localizeSeed } from './agent-env-mcp-server/src/lib/seed-lang.js'
-import { resolveServerLang } from './src/server/i18n-server.js'
+import { resolveMcpLang, resolveServerLang } from './src/server/i18n-server.js'
 import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-probe.js'
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
@@ -2221,9 +2221,11 @@ export async function createMcpAioApp(
         current.approvalTriggered = true
         hub.publish('approval_updated', { approvalId, tool, status: 'pending', reason })
       }
+      const requestLang = resolveMcpLang(req.query.lang, req.header('accept-language'))
       const requestScopedBase = (cancelSignal?: AbortSignal) => ({
         sessionId,
         agent: agentLabel,
+        lang: requestLang,
         runId: null as string | null,
         maxInlineOutputChars,
         largeResultsMode,

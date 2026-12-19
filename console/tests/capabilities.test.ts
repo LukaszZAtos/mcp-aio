@@ -19,9 +19,44 @@ import {
   profilesForTool,
   renderCapabilityMapMarkdown,
 } from '../agent-env-mcp-server/src/lib/capabilities.js'
+import {
+  CAPABILITY_STATUS_LABELS,
+  PRODUCT_LANGS,
+  type ProductLang,
+} from '../agent-env-mcp-server/src/lib/product-i18n.js'
+import { currentRequestLang, runWithRequestLang } from '../agent-env-mcp-server/src/lib/request-lang.js'
+import { resolveMcpLang } from '../src/server/i18n-server.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const consoleRoot = resolve(here, '..')
+
+// R314: English-facing output and shipped catalog data must not carry Polish
+// diacritics or common Polish words. `ó` is left out because Spanish and French
+// use it as a normal letter.
+const POLISH_ONLY_LETTERS = /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/
+const POLISH_FUNCTION_WORDS = [
+  'oraz', 'nie', 'sie', 'przez', 'dla', 'ktory', 'ktora', 'ktore', 'tego', 'tym', 'przy',
+  'jako', 'musi', 'tylko', 'bedzie', 'zostal', 'moze', 'aby', 'jesli', 'gdy', 'lub', 'albo', 'takze',
+  'juz', 'beda', 'byc', 'sa', 'zostaly', 'wszystkie', 'kazdy', 'danych', 'narzedzie', 'narzedzia',
+  'pamiec', 'pamieci', 'sesji', 'kroki', 'zadania', 'zadanie', 'raport', 'blad', 'bledy', 'nalezy',
+  'wywolaj', 'zapisz', 'sprawdz', 'uzyj', 'wynik', 'wyniku', 'liczba', 'wersja', 'zmian', 'zmiany',
+  'projektu', 'agenta', 'agentow', 'wymagana', 'wymagany', 'znaleziono', 'podaj', 'wskaz', 'zamknij',
+  'pobierz', 'zweryfikuj', 'zapisuje', 'wykonaj', 'identyfikator', 'schemat', 'tresc', 'pole', 'wpisz',
+  'ustaw', 'zwraca', 'zwroc', 'lista', 'opcje', 'tryb', 'wartosc', 'wartosci', 'blokada', 'zgoda',
+  'pelne', 'czesciowe', 'brak',
+]
+
+function collectStrings(value: unknown, out: string[] = [], skipKey = 'query'): string[] {
+  if (typeof value === 'string') out.push(value)
+  else if (Array.isArray(value)) for (const item of value) collectStrings(item, out, skipKey)
+  else if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (key === skipKey) continue
+      collectStrings(item, out, skipKey)
+    }
+  }
+  return out
+}
 
 function testConfig(home: string, workspaceDir: string, sandboxDir: string): Config {
   return {
@@ -233,7 +268,12 @@ async function main(): Promise<void> {
   const pdfLookup = lookupCapabilities('Czy potrafisz odczytać PDF i zamienić go na Markdown?')
   assert.equal(pdfLookup.matches[0]?.id, 'document-conversion')
   assert.equal(pdfLookup.matches[0]?.status, 'partial')
-  assert.equal(pdfLookup.matches[0]?.statusLabel, 'częściowe')
+  assert.equal(pdfLookup.matches[0]?.statusLabel, 'partial', 'English is the default status label language')
+  assert.equal(
+    lookupCapabilities('Czy potrafisz odczytać PDF i zamienić go na Markdown?', 1, 'pl').matches[0]?.statusLabel,
+    'częściowe',
+    'Polish request language returns the Polish label',
+  )
   assert.ok(pdfLookup.matches[0]?.tools.some((tool) => tool.name === 'doc_to_markdown'))
   assert.match(pdfLookup.matches[0]?.missing ?? '', /OCR/)
   assert.ok((pdfLookup.matches[0]?.nearestAlternative?.tools ?? []).includes('fs_read'))
@@ -241,13 +281,19 @@ async function main(): Promise<void> {
   const symbolLookup = lookupCapabilities('Gdzie znajdę definicje i użycia funkcji w TypeScript?')
   assert.equal(symbolLookup.matches[0]?.id, 'code-intelligence')
   assert.equal(symbolLookup.matches[0]?.status, 'full')
+  assert.equal(symbolLookup.matches[0]?.statusLabel, 'full')
+  assert.equal(lookupCapabilities('symbol search', 1, 'pl').matches[0]?.statusLabel, 'pełne')
   assert.ok(symbolLookup.matches[0]?.tools.some((tool) => tool.name === 'symbol_search'))
   assert.equal(symbolLookup.matches[0]?.tools.find((tool) => tool.name === 'symbol_search')?.profiles.includes('coding'), false)
 
   const mailLookup = lookupCapabilities('Czy umiesz wysłać maila i dodać wydarzenie w kalendarzu?')
   assert.equal(mailLookup.matches[0]?.id, 'external-connectors')
   assert.equal(mailLookup.matches[0]?.status, 'none')
-  assert.equal(mailLookup.matches[0]?.statusLabel, 'brak')
+  assert.equal(mailLookup.matches[0]?.statusLabel, 'none')
+  assert.equal(
+    lookupCapabilities('Czy umiesz wysłać maila i dodać wydarzenie w kalendarzu?', 1, 'pl').matches[0]?.statusLabel,
+    'brak',
+  )
   assert.equal(mailLookup.matches[0]?.tools.length, 0)
   assert.ok(mailLookup.matches[0]?.missing)
   assert.ok((mailLookup.matches[0]?.nearestAlternative?.tools ?? []).includes('http_request'))
@@ -258,6 +304,48 @@ async function main(): Promise<void> {
 
   const capabilitySelfLookup = lookupCapabilities('capability_lookup')
   assert.ok(capabilitySelfLookup.matches.some((match) => match.tools.some((tool) => tool.name === 'capability_lookup')))
+
+  // 4b. R314 leak scan: English-facing tool output and shipped catalog data
+  // carry no Polish diacritics and no common Polish function words.
+  {
+    const guardFile = JSON.parse(
+      await readFile(join(consoleRoot, 'scripts', 'i18n-pl-guard-words.json'), 'utf8'),
+    ) as { words: string[] }
+    const guardWords = [...new Set([...guardFile.words, ...POLISH_FUNCTION_WORDS])].sort((a, b) => b.length - a.length)
+    const guardPattern = new RegExp(`\\b(${guardWords.join('|')})\\b`, 'i')
+    const assertNoPolish = (text: string, label: string): void => {
+      assert.deepEqual(
+        [...new Set(text.match(POLISH_ONLY_LETTERS) ?? [])],
+        [],
+        `${label} carries no Polish-only letters`,
+      )
+      const normalized = text.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      const words = [...new Set(normalized.match(guardPattern) ?? [])]
+      assert.deepEqual(words, [], `${label} carries no Polish words: ${words.slice(0, 5).join(', ')}`)
+    }
+    const lookupQueries = [
+      'PDF to Markdown',
+      'symbol search',
+      'send email and calendar',
+      'capability_lookup',
+      'zzzz unknown unmatched phrase',
+    ]
+    for (const lang of ['en', ...PRODUCT_LANGS.filter((item) => item !== 'pl')] as ProductLang[]) {
+      for (const query of lookupQueries) {
+        const output = lookupCapabilities(query, 5, lang)
+        const text = collectStrings(output).join('\n')
+        assertNoPolish(text, `capability_lookup ${lang} output for ${query}`)
+      }
+    }
+    for (const lang of PRODUCT_LANGS.filter((item) => item !== 'pl')) {
+      for (const status of ['full', 'partial', 'none'] as const) {
+        assertNoPolish(CAPABILITY_STATUS_LABELS[status][lang], `capability status label ${status} in ${lang}`)
+      }
+    }
+    assertNoPolish(renderCapabilityMapMarkdown(), 'generated capability map')
+    const snapshotText = await readFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'tools-snapshot.json'), 'utf8')
+    assertNoPolish(snapshotText, 'shipped tools snapshot')
+  }
 
   const root = join('/tmp', `capabilities-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   const home = join(root, 'home')
@@ -283,6 +371,14 @@ async function main(): Promise<void> {
     // 5. capability_lookup through the real MCP tool.
     const lookup = await callOk(full, 'capability_lookup', { query: 'notatnik do planowania z zadaniem i hipotezą' })
     assert.equal(lookup.json.matches[0]?.id, 'planning-notebook')
+    assert.equal(lookup.json.matches[0]?.statusLabel, 'full', 'MCP tool defaults to English')
+    // The request language reaches the tool through the request-scoped storage
+    // and the MCP request header resolver (HTTP transport tested in the R314 proof).
+    assert.equal(currentRequestLang(), 'en', 'stdio and direct calls default to English')
+    assert.equal(runWithRequestLang('pl', () => currentRequestLang()), 'pl', 'request language is request-scoped')
+    assert.equal(resolveMcpLang(undefined, 'pl-PL,pl;q=0.9'), 'pl', 'Accept-Language selects Polish')
+    assert.equal(resolveMcpLang(undefined, 'en-GB'), 'en', 'Accept-Language selects English')
+    assert.equal(resolveMcpLang(undefined, undefined), 'en', 'MCP request language defaults to English')
     assert.ok(lookup.json.matches[0]?.tools.some((tool: { name: string }) => tool.name === 'planning_notebook'))
     assert.ok(lookup.json.matches[0]?.profiles.includes('full'))
     assert.ok(lookup.json.matches[0]?.limitation.length > 0)
