@@ -1,0 +1,41 @@
+name: R341 temporary patch transfer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply R341 patch and push
+        run: |
+          set -euo pipefail
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          parts=(
+            a401f4c7dcbb12496fba90f2dc252217ab8f6a89
+            e5bc44507d9e9de97737fc22b6dc0ea09c5105fb
+            6c33b6a6fd7b8e245410ddc12ecd9ed377e6f706
+            a0cb6c81981821377d74a98752f54b44a12b12ed
+            e25b24f7b5e2ef46f2a1f1726f26c13a0ed0429e
+            03f88d71c36e4617df09879fd23ea526532d53e5
+            b73d11d276d724e6e270660b233bdcc9b5c6fe03
+            8cba94467cdfdb54d323032c149e966992e06b5f
+            53beb2f477ae8eac296e2c71c3da148696cf55bb
+            75a8996c66288dedc25f35f395209b49233b25f0
+          )
+          : > /tmp/r341.patch.b64
+          for sha in "${parts[@]}"; do
+            curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/git/blobs/$sha" -o /tmp/blob.json
+            node -e 'const b=JSON.parse(require("fs").readFileSync("/tmp/blob.json","utf8")); if (b.encoding !== "base64") process.exit(1); process.stdout.write(Buffer.from(b.content.replace(/\n/g, ""), "base64"));' >> /tmp/r341.patch.b64
+          done
+          base64 -d /tmp/r341.patch.b64 | gzip -d > /tmp/r341.patch
+          actual="$(sha256sum /tmp/r341.patch | cut -d' ' -f1)"
+          if [ "$actual" != "4e7b8cb91505538265255ed93caeeeb9afb0f63d197ace548e5ba3073eb2e69b" ]; then echo "patch sha mismatch: $actual"; exit 1; fi
+          git am /tmp/r341.patch
+          git push origin HEAD:main
