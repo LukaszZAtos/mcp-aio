@@ -16,7 +16,7 @@ jobs:
           fetch-depth: 0
       - name: Download bundle
         run: |
-          curl -fsSL -o /tmp/r289.bundle "https://tmpfiles.org/dl/1797676083.b5ce5cc66201ea97/w8AxBSkS0oMZ/r289.bundle.txt"
+          curl -fsSL -o /tmp/r289.bundle "https://tmpfiles.org/dl/1797676744.dfe9b6141bec8737/wcAKBpksrAt6/r289.bundle.txt"
           ls -l /tmp/r289.bundle
       - name: Apply R289 commit and push
         env:
