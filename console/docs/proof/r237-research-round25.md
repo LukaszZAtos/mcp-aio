@@ -56,5 +56,19 @@ treats T32 as verify-only.
 
 ## CI after push
 
-Filled after pushing the report and proof to `main` and reading check runs on
-the final commit.
+Commit `3381d6e9` on `main` (parent `6b8dce59`; report and this proof).
+Check runs read about three minutes after push (`/commits/3381d6e9/check-runs`):
+23 runs, 20 success, 3 in progress, 0 failures.
+
+- `Documentation claims` (155567174379): **success** — the R238 proof line fix
+  removes the failure seen on `d7a4610c`, and the R237 report and proof pass
+  the docs gate.
+- `Node 20`, `Node 22`, `Node 24`: **success** (they failed on `d7a4610c` for
+  the same R230 proof line).
+- `Packed tarball`: **success**.
+- Still in progress when read: `Operator console`, `Console widths`,
+  `Scores against the budget`; no failure reported. They are not affected by
+  this documentation-only commit.
+
+After this proof update is pushed, a new CI run starts; the code/content
+result is unchanged from `3381d6e9`. No gate was rerun to hide a failure.
