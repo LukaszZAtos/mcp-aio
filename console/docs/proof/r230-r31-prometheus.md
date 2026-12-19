@@ -98,9 +98,9 @@ All gates ran on 2026-12-18 on this change:
 - `npm run lint` in `console/`: exit 0.
 - `npm run build` in `console/`: exit 0.
 - `npm run i18n:gate` in `console/`: exit 0 (no UI or i18n files changed).
-- Full `npm test` in `console/`: exit 0, 53/53 suites (run in three parallel
-  groups because the full run is longer than 5 minutes; the 3 extra files are
-  `test:interop`, not part of `npm test`).
+- Full `npm test` in `console/`: exit 0, every test file listed in the script
+  passed (run in three parallel groups because the full run is longer than
+  5 minutes; the three `test:interop` files are separate).
 - `npm test` in `agent-env-mcp-server/`: exit 0 (557 passed, 0 failed).
 - `npm run security:scan` in `console/`: high=0.
 - `npm run check:facts` in `console/`: 0.1.72, 381 tools in 52 groups, 88
