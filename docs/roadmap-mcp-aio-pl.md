@@ -120,3 +120,13 @@ Osobny pomiar `npm run eval:transfer` korzysta z sześciu nowych anglojęzycznyc
 Przy awarii pojedynczych źródeł `env_overview` podaje `partial`, listę `unavailable` i nieznane liczności jako `null`. Pola list pozostają tablicami. W `browser_open` pomocniczy odczyt HTTP i renderowanie działają równolegle. Odczyt HTTP sprawdza adres przed każdym przekierowaniem i ma wspólny limit czasu.
 
 Podczas restartu odczyt zdrowia zwrócił HTTP 502 po 8,68 s. Po zwiększeniu czasu ponowień do 20 s test na osobnej instancji Caddy z opóźnionym startem backendu zakończył GET kodem 200 po 11,53 s. POST przy niedostępnym backendzie natychmiast zwrócił 502. Klient musi mieć odpowiednio długi limit czasu.
+
+## Iteracja 7 — rozróżnianie procedur i nazw skilli
+
+Wspólny mechanizm konsoli i MCP uwzględnia najdłuższą nazwę w miejscu jej wystąpienia. Przy zainstalowanych `api`, `api-client` i `api-client-v2` żądanie `api-client-v3` pozostaje bez wyniku. Osobne wskazanie dwóch procedur nadal wymaga wyboru.
+
+Dla sześciu rodzajów procedur rozpoznawanych w metadanych rekomendacja uwzględnia obiekt i czynność. Wyszukiwarka może pokazać procedurę kompresji zdjęć podczas szukania obrotu zdjęcia, ale sam wspólny obiekt nie wystarcza do automatycznego wyboru. Jawna nazwa ma pierwszeństwo. To lokalne reguły językowe, których zakres ogranicza słownik.
+
+W `console/` uruchom `npm run eval:skills` oraz `npm run eval:transfer`. W pierwszym zestawie 72 pytań pozostało 46 poprawnych wyborów na 48 jednoznacznych próśb i jedna błędna decyzja na 12 niejednoznacznych. W drugim teście pierwotna próba i dodatkowe przykłady służyły do strojenia. Łącznie 24 poprawne wybory na 24 obsługiwane prośby oraz 16 wstrzymań na 16 nieobsługiwanych.
+
+Na osobnym katalogu i 24 nowych przykładach przygotowanych po zmianach wynik poprawił się z 6 do 9 poprawnych decyzji na 12 obsługiwanych próśb. Błędne wybory dla 12 pozostałych spadły z 1 do 0. Ten zestaw od teraz służy do regresji. Dalsza ocena wymaga nowych danych, szczególnie przykładów z wieloma podobnymi procedurami w jednym katalogu. Wszystkie trzy pomiary dotyczą wyboru, nie wykonania przez model.

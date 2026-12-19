@@ -258,7 +258,42 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
   ],
 }
 
+// Require both the object and the operation. For example, a request to
+// rotate an image should not trigger a file compression procedure.
+const PROCEDURES: Record<string, [string[], string[]]> = {
+  certificate_renewal: [
+    ['certificat', 'certyfikat', 'tls', 'ssl'],
+    ['renew', 'odnow', 'wygas', 'expir', 'przedluz'],
+  ],
+  image_compression: [
+    ['image', 'photo', 'obraz', 'zdjec', 'jpeg', 'jpg', 'png', 'webp'],
+    ['compress', 'kompres', 'skompres', 'zmniejsz', 'reduce', 'shrink'],
+  ],
+  spreadsheet_export: [
+    ['spreadsheet', 'worksheet', 'excel', 'arkusz', 'xlsx'],
+    ['eksport', 'export', 'csv', 'comma', 'konwert', 'convert'],
+  ],
+  audio_transcription: [
+    ['audio', 'recording', 'meeting', 'nagran', 'spotkan'],
+    ['transcri', 'transkry', 'przepisz', 'spisz'],
+  ],
+  mail_filtering: [
+    ['mail', 'email', 'inbox', 'poczt', 'wiadomos'],
+    ['sort', 'filtr', 'filter', 'folder', 'nadawc', 'sender', 'regul'],
+  ],
+  version_summary: [
+    ['wersj', 'version', 'wydan', 'release', 'changelog'],
+    ['zmian', 'changes', 'changelog', 'notes', 'opis'],
+  ],
+}
+
 const CONCEPT_LABEL_PL: Record<string, string> = {
+  certificate_renewal: 'certificate renewal',
+  image_compression: 'image compression',
+  spreadsheet_export: 'spreadsheet export',
+  audio_transcription: 'audio transcription',
+  mail_filtering: 'mail filtering',
+  version_summary: 'release summary',
   database_query: 'SQL queries and indexes',
   backup_restore: 'backup and restore',
   test_coverage: 'test coverage',
@@ -339,6 +374,11 @@ export function extractConcepts(text: string): string[] {
         found.add(concept)
         break
       }
+    }
+  }
+  for (const [concept, groups] of Object.entries(PROCEDURES)) {
+    if (groups.every(group => tokens.some(token => group.some(stem => matchesStem(token, stem))))) {
+      found.add(concept)
     }
   }
   return [...found]
@@ -503,22 +543,45 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     .replace(/\bv (\d+)\b/g, 'v$1')
   const phrase = identifier(trimmed)
   if (!phrase) return []
-  const versions = [...phrase.matchAll(/ v(\d+)(?= |$)/g)]
+  // Keep the longest identifier at each occurrence. A nested slug
+  // ("api" inside "api-client") is not a second explicit request.
   const padded = ' ' + phrase + ' '
-  const withoutVersionPrefixes = padded.replace(/ v(\d+)(?= )/g, '-v$1')
-  let namedVersion = false
-
-  for (const skill of skills) {
-    const slug = identifier(skill.slug)
-    const version = /^(.+) v(\d+)$/.exec(slug)
-    const base = version?.[1] ?? slug
-    const requested = versions.filter(m => (' ' + phrase.slice(0, m.index)).endsWith(' ' + base))
-    if (requested.length) {
-      namedVersion = true
-      if (version && !requested.some(m => m[1] === version[2])) continue
-      // "api v2" names one skill. "api and api v2" still names two.
-      if (!version && !withoutVersionPrefixes.includes(' ' + slug + ' ')) continue
+  const slugs = skills.map(skill => identifier(skill.slug))
+  const spans: { start: number; end: number; slug: string; versioned: boolean }[] = []
+  function record(slug: string, versioned: boolean) {
+    if (!slug) return
+    const needle = ' ' + slug + ' '
+    for (let i = padded.indexOf(needle); i >= 0; i = padded.indexOf(needle, i + 1)) {
+      spans.push({ start: i, end: i + slug.length, slug, versioned })
     }
+  }
+  for (const slug of new Set(slugs)) {
+    if (slug === phrase || (slug.length >= 2 && !ignored.has(slug))) record(slug, false)
+  }
+  // Missing versions reserve their whole span as well, including the base.
+  for (const base of new Set(slugs.map(slug => slug.replace(/ v\d+$/, '')))) {
+    if (!base) continue
+    const prefix = ' ' + base + ' v'
+    for (let i = padded.indexOf(prefix); i >= 0; i = padded.indexOf(prefix, i + 1)) {
+      const digits = padded.slice(i + prefix.length).match(/^\d+(?= )/)?.[0]
+      if (!digits) continue
+      const slug = base + ' v' + digits
+      spans.push({ start: i, end: i + slug.length, slug, versioned: true })
+    }
+  }
+  spans.sort((a, b) => a.start - b.start || b.end - a.end || Number(b.versioned) - Number(a.versioned))
+  let end = -1
+  const mentioned = new Set<string>()
+  const installed = new Set(slugs)
+  for (const span of spans) {
+    if (span.end <= end) continue
+    if (span.versioned && !installed.has(span.slug)) return []
+    mentioned.add(span.slug)
+    end = span.end
+  }
+
+  for (const [index, skill] of skills.entries()) {
+    const slug = slugs[index]
     const docText = buildSkillDocumentText(skill)
     const title = skill.slug + ' ' + skill.name
     const metadata = title + ' ' + skill.description
@@ -528,13 +591,13 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     const wordHits = terms.filter(t => words.has(t)).length
     const nameConcepts = extractConcepts(title).filter(c => concepts.includes(c))
     const metaConcepts = extractConcepts(metadata).filter(c => concepts.includes(c))
-    const explicit = slug.length > 0 && (phrase === slug ||
-      (slug.length >= 2 && !ignored.has(slug) && padded.includes(' ' + slug + ' ')))
+    const procedure = metaConcepts.some(c => Object.hasOwn(PROCEDURES, c))
+    const explicit = mentioned.has(slug)
     // A random projection collision alone is never evidence of relevance.
     if (!explicit && !nameHits && !nameConcepts.length && !metaConcepts.length && !wordHits) continue
     const cosine = Math.max(0, cosineSimilarity(qVec, buildLocalSemanticVector(docText)))
     const similarity = explicit ? 1 : Math.min(0.99,
-      cosine * 0.35 + Math.min(0.48, nameHits * 0.24) + Math.min(0.24, wordHits * 0.08) +
+      (procedure ? 0.24 : 0) + cosine * 0.35 + Math.min(0.48, nameHits * 0.24) + Math.min(0.24, wordHits * 0.08) +
       Math.min(0.42, nameConcepts.length * 0.21) + Math.min(0.2, metaConcepts.length * 0.1))
 
     if (similarity < Math.max(minSimilarity, 0.18)) continue
@@ -549,8 +612,6 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
     })
   }
 
-  // Avoid routing a missing version to a semantically related skill.
-  if (namedVersion && !scored.some(match => match.similarity === 1)) return []
   return scored.sort((a, b) => b.similarity - a.similarity).slice(0, Math.max(1, Math.min(limit, 30)))
   // i18n-data-end
 }
@@ -562,6 +623,14 @@ export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: 
   // Only an explicit identifier scores 1. Two named skills still require a choice.
   if (first?.similarity === 1 && second?.similarity !== 1) return first
   if (!first || first.similarity < 0.32 || (second && first.similarity - second.similarity < 0.08)) return null
+  // Keep related procedures visible in search, but don't automatically
+  // compress an image when the user asked to rotate it.
+  const procedures = extractConcepts(first.skill.name + ' ' + first.skill.description)
+    .filter(c => Object.hasOwn(PROCEDURES, c))
+  if (procedures.length) {
+    const requested = new Set(extractConcepts(query))
+    if (!procedures.some(c => requested.has(c))) return null
+  }
   // A shared domain is not a choice between procedures. Repetition of the
   // same word in a title can otherwise outweigh the ambiguity margin.
   if (second && first.matchedConcepts.length &&

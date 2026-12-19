@@ -152,3 +152,12 @@ assert(!extractConcepts('report').includes('git_repo'))
 assert(extractConcepts('repos').includes('git_repo'))
 assert(!extractConcepts('restore restart').includes('web_http'))
 assert(extractConcepts('RESTful').includes('web_http'))
+
+const nested = ['api', 'client', 'api-client', 'api-client-v2'].map(make)
+for (const catalog of [nested, [...nested].reverse()]) {
+  assert.equal(recommendSkill(catalog, 'Use api-client')?.skill.slug, 'api-client')
+  assert.equal(recommendSkill(catalog, 'Użyj api-client-v2')?.skill.slug, 'api-client-v2')
+  assert.deepEqual(searchSkillsLocalVector(catalog, 'Use api-client-v3'), [])
+  assert.equal(recommendSkill(catalog, 'Compare api-client and api'), null)
+  assert.equal(recommendSkill(catalog, 'Compare client with api-client-v2'), null)
+}
