@@ -2,7 +2,10 @@ import { Activity, Check, Coins, Lock, RefreshCw, ShieldAlert, ShieldCheck, X } 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
+  approvalsTasksHtml as renderApprovalsTasksHtml,
+  memoryExplorerHtml as renderMemoryExplorerHtml,
   oobApprovalsHtml as renderOobApprovalsHtml,
+  testInspectorHtml as renderTestInspectorHtml,
   tokenBudgetHtml as renderTokenBudgetHtml,
 } from '../../agent-env-mcp-server/src/mcp-apps/views'
 import { apiRequest, formatTimestamp } from '../lib/api'
@@ -36,6 +39,14 @@ const RESOURCES = [
   { tool: 'mcp_apps_budget', uri: 'ui://mcp-aio/budget' },
   { tool: 'mcp_apps_budget', uri: 'ui://mcp-aio/token-budget' },
   { tool: 'mcp_apps_status', uri: 'ui://mcp-aio/oob-approvals' },
+  { tool: 'task_list', uri: 'ui://mcp-aio/approvals-tasks' },
+  { tool: 'knowledge_context', uri: 'ui://mcp-aio/memory-explorer' },
+  { tool: 'memory_list', uri: 'ui://mcp-aio/memory-explorer' },
+  { tool: 'skill_list', uri: 'ui://mcp-aio/memory-explorer' },
+  { tool: 'knowledge_vault_list', uri: 'ui://mcp-aio/memory-explorer' },
+  { tool: 'rag_collections', uri: 'ui://mcp-aio/memory-explorer' },
+  { tool: 'test_failures', uri: 'ui://mcp-aio/test-inspector' },
+  { tool: 'sandbox_list', uri: 'ui://mcp-aio/test-inspector' },
 ] as const
 
 function withPreviewFlag(html: string): string {
@@ -48,10 +59,57 @@ function previewHtml(html: string): string {
 
 const TOKEN_PREVIEW_HTML = previewHtml(renderTokenBudgetHtml())
 const OOB_PREVIEW_HTML = previewHtml(renderOobApprovalsHtml())
+const APPROVALS_TASKS_PREVIEW_HTML = previewHtml(renderApprovalsTasksHtml())
+const MEMORY_EXPLORER_PREVIEW_HTML = previewHtml(renderMemoryExplorerHtml())
+const TEST_INSPECTOR_PREVIEW_HTML = previewHtml(renderTestInspectorHtml())
+
+interface TasksApiResponse {
+  items?: Array<Record<string, unknown>>
+  counts?: Record<string, unknown>
+}
+
+interface MemoryApiResponse {
+  items?: Array<Record<string, unknown>>
+}
+
+interface SkillsApiResponse {
+  skills?: Array<Record<string, unknown>>
+}
+
+interface VaultApiResponse {
+  entries?: Array<Record<string, unknown>>
+}
+
+interface RagApiResponse {
+  collections?: Array<Record<string, unknown>>
+}
+
+interface SandboxesApiResponse {
+  sandboxes?: Array<Record<string, unknown>>
+  executions?: Array<Record<string, unknown>>
+}
+
+const SAMPLE_TEST_RUN = {
+  runId: 'sample-test-run',
+  at: '2026-12-18T10:00:00.000Z',
+  ok: false,
+  failureCount: 2,
+  runner: 'node:test',
+  exitCode: 1,
+  durationMs: 1840,
+  summary: { total: 42, passed: 40, failed: 2, skipped: 0 },
+  failures: [
+    { test: 'view-safe-fields', suite: 'mcp-apps', file: 'console/tests/mcp-apps.test.ts', line: 41, status: 'failed' },
+    { test: 'view-readonly-mode', suite: 'mcp-apps', file: 'console/tests/mcp-apps.test.ts', line: 96, status: 'failed' },
+  ],
+}
 
 export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAppsPreviewViewProps) {
   const [budgets, setBudgets] = useState<AgentBudgets | null>(null)
   const [approvals, setApprovals] = useState<AgentApprovals | null>(null)
+  const [tasksPreview, setTasksPreview] = useState<Record<string, unknown> | null>(null)
+  const [memoryPreview, setMemoryPreview] = useState<Record<string, unknown> | null>(null)
+  const [inspectorPreview, setInspectorPreview] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -61,6 +119,9 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
 
   const tokenFrameRef = useRef<HTMLIFrameElement | null>(null)
   const oobFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const approvalsTasksFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const memoryFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const inspectorFrameRef = useRef<HTMLIFrameElement | null>(null)
   const loadedRef = useRef(false)
 
   const loadData = useCallback(async () => {
@@ -68,12 +129,96 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
     if (!loadedRef.current) setLoading(true)
     setLoadError(null)
     try {
-      const [budgetsRaw, oobRaw] = await Promise.all([
+      const [budgetsRaw, oobRaw, tasksRaw, memoryRaw, skillsRaw, vaultRaw, ragRaw, sandboxesRaw] = await Promise.all([
         apiRequest<unknown>('/api/token-budgets'),
         apiRequest<unknown>('/api/consents/oob?all=1'),
+        apiRequest<unknown>('/api/tasks'),
+        apiRequest<unknown>('/api/memory'),
+        apiRequest<unknown>('/api/skills'),
+        apiRequest<unknown>('/api/knowledge-vault'),
+        apiRequest<unknown>('/api/rag'),
+        apiRequest<unknown>('/api/sandboxes'),
       ])
-      setBudgets(parseAgentBudgets(budgetsRaw))
-      setApprovals(parseApprovals(oobRaw))
+      const parsedBudgets = parseAgentBudgets(budgetsRaw)
+      const parsedApprovals = parseApprovals(oobRaw)
+      setBudgets(parsedBudgets)
+      setApprovals(parsedApprovals)
+      const now = new Date().toISOString()
+      const tasksApi = (tasksRaw ?? {}) as TasksApiResponse
+      const pendingApprovals = parsedApprovals.items.filter((item) => item.status === 'pending')
+      setTasksPreview({
+        generatedAt: now,
+        counts: tasksApi.counts ?? {},
+        tasks: (tasksApi.items ?? []).map((task) => ({
+          id: task.id,
+          title: task.title,
+          status: task.status,
+        })),
+        approvals: {
+          enabled: parsedApprovals.enabled,
+          restricted: false,
+          statusCounts: null,
+          items: pendingApprovals.map((item) => ({
+            id: item.id,
+            tool: item.tool,
+            action: item.action,
+            status: item.status,
+            tokenId: item.tokenId,
+            createdAt: item.createdAt,
+            expiresAt: item.expiresAt,
+          })),
+        },
+      })
+      const memoryApi = (memoryRaw ?? {}) as MemoryApiResponse
+      const skillsApi = (skillsRaw ?? {}) as SkillsApiResponse
+      const vaultApi = (vaultRaw ?? {}) as VaultApiResponse
+      const ragApi = (ragRaw ?? {}) as RagApiResponse
+      setMemoryPreview({
+        generatedAt: now,
+        items: (memoryApi.items ?? []).map((item) => ({
+          key: item.key,
+          tags: item.tags,
+          updatedAt: item.updatedAt,
+        })),
+        skills: (skillsApi.skills ?? []).map((skill) => ({
+          name: skill.name,
+          slug: skill.slug,
+          latestVersion: skill.latestVersion,
+          description: skill.description,
+        })),
+        entries: (vaultApi.entries ?? []).map((entry) => ({
+          slug: entry.slug,
+          title: entry.title,
+          category: entry.category,
+          tags: entry.tags,
+          latestVersion: entry.latestVersion,
+          updatedAt: entry.updatedAt,
+        })),
+        collections: (ragApi.collections ?? []).map((collection) => ({
+          name: collection.name,
+          documentsCount: collection.documentsCount,
+          chunksCount: collection.chunksCount,
+        })),
+      })
+      const sandboxesApi = (sandboxesRaw ?? {}) as SandboxesApiResponse
+      setInspectorPreview({
+        generatedAt: now,
+        ...SAMPLE_TEST_RUN,
+        sandboxes: (sandboxesApi.sandboxes ?? []).map((sandbox) => ({
+          id: sandbox.id,
+          name: sandbox.name,
+          profile: sandbox.profile,
+          createdAt: sandbox.createdAt,
+        })),
+        executions: (sandboxesApi.executions ?? []).map((execution) => ({
+          id: execution.id,
+          sandboxId: execution.sandboxId,
+          status: execution.status,
+          exitCode: execution.exitCode,
+          durationMs: execution.durationMs,
+          createdAt: execution.createdAt,
+        })),
+      })
       loadedRef.current = true
       setPreviewVersion((value) => value + 1)
     } catch (error) {
@@ -143,6 +288,12 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
   tokenPayloadRef.current = tokenPayload
   const oobPayloadRef = useRef(oobPayload)
   oobPayloadRef.current = oobPayload
+  const tasksPayloadRef = useRef(tasksPreview)
+  tasksPayloadRef.current = tasksPreview
+  const memoryPayloadRef = useRef(memoryPreview)
+  memoryPayloadRef.current = memoryPreview
+  const inspectorPayloadRef = useRef(inspectorPreview)
+  inspectorPayloadRef.current = inspectorPreview
 
   async function handleRefresh() {
     setActionError(null)
@@ -391,6 +542,84 @@ export function McpAppsPreviewView({ refreshSignal, isAdmin, onNavigate }: McpAp
                 </table>
               </div>
             )}
+          </section>
+
+          <section className={sectionClass} aria-labelledby="mcp-apps-approvals-tasks-heading">
+            <h3 id="mcp-apps-approvals-tasks-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <ShieldAlert className="h-4 w-4 text-accent" aria-hidden="true" />
+              {__t('mcpApps.approvalsTasksTitle')}
+            </h3>
+            <p className="mt-1 max-w-4xl text-xs text-muted-ink">{__t('mcpApps.approvalsTasksHint')}</p>
+            <div className="min-w-0 overflow-hidden rounded-md border border-line bg-void">
+              <iframe
+                key={`approvals-tasks-${previewVersion}`}
+                ref={approvalsTasksFrameRef}
+                title={__t('mcpApps.approvalsTasksFrameTitle')}
+                srcDoc={APPROVALS_TASKS_PREVIEW_HTML}
+                sandbox="allow-scripts"
+                className="block h-[560px] w-full border-0"
+                onLoad={() => {
+                  const payload = tasksPayloadRef.current
+                  if (!payload) return
+                  approvalsTasksFrameRef.current?.contentWindow?.postMessage(
+                    { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: payload } },
+                    '*',
+                  )
+                }}
+              />
+            </div>
+          </section>
+
+          <section className={sectionClass} aria-labelledby="mcp-apps-memory-heading">
+            <h3 id="mcp-apps-memory-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
+              {__t('mcpApps.memoryExplorerTitle')}
+            </h3>
+            <p className="mt-1 max-w-4xl text-xs text-muted-ink">{__t('mcpApps.memoryExplorerHint')}</p>
+            <div className="min-w-0 overflow-hidden rounded-md border border-line bg-void">
+              <iframe
+                key={`memory-${previewVersion}`}
+                ref={memoryFrameRef}
+                title={__t('mcpApps.memoryExplorerFrameTitle')}
+                srcDoc={MEMORY_EXPLORER_PREVIEW_HTML}
+                sandbox="allow-scripts"
+                className="block h-[720px] w-full border-0"
+                onLoad={() => {
+                  const payload = memoryPayloadRef.current
+                  if (!payload) return
+                  memoryFrameRef.current?.contentWindow?.postMessage(
+                    { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: payload } },
+                    '*',
+                  )
+                }}
+              />
+            </div>
+          </section>
+
+          <section className={sectionClass} aria-labelledby="mcp-apps-inspector-heading">
+            <h3 id="mcp-apps-inspector-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
+              {__t('mcpApps.testInspectorTitle')}
+            </h3>
+            <p className="mt-1 max-w-4xl text-xs text-muted-ink">{__t('mcpApps.testInspectorHint')}</p>
+            <div className="min-w-0 overflow-hidden rounded-md border border-line bg-void">
+              <iframe
+                key={`inspector-${previewVersion}`}
+                ref={inspectorFrameRef}
+                title={__t('mcpApps.testInspectorFrameTitle')}
+                srcDoc={TEST_INSPECTOR_PREVIEW_HTML}
+                sandbox="allow-scripts"
+                className="block h-[720px] w-full border-0"
+                onLoad={() => {
+                  const payload = inspectorPayloadRef.current
+                  if (!payload) return
+                  inspectorFrameRef.current?.contentWindow?.postMessage(
+                    { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: payload } },
+                    '*',
+                  )
+                }}
+              />
+            </div>
           </section>
 
           <section className={sectionClass} aria-labelledby="mcp-apps-resources-heading">

@@ -782,3 +782,360 @@ window.__mcpAppsRender = function (data) {
     render,
   })
 }
+
+export function approvalsTasksHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Tasks</div><div class="value" id="task-total">-</div><div class="hint">shared tasks</div></div>
+    <div class="card"><div class="label">Open</div><div class="value" id="task-open">-</div><div class="hint">todo and doing</div></div>
+    <div class="card"><div class="label">Doing</div><div class="value" id="task-doing">-</div><div class="hint">in progress</div></div>
+    <div class="card"><div class="label">Done</div><div class="value" id="task-done">-</div><div class="hint">completed</div></div>
+    <div class="card"><div class="label">Pending approvals</div><div class="value" id="oob-pending">-</div><div class="hint" id="oob-state">OOB approvals</div></div>
+  </div>
+  <section class="panel">
+    <h2>Shared tasks</h2>
+    <p class="muted">Safe fields only: id, title and status. Task notes and raw content are never shown.</p>
+    <div id="task-list" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Pending OOB approvals</h2>
+    <p class="muted">Read-only board. Approve or reject in the OOB approvals view or the console agent panel.</p>
+    <div id="approvals" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+function approvalsBoardHtml(api, approvals) {
+  if (!approvals) return '<span class="empty">Waiting for the tool result…</span>';
+  if (approvals.restricted) {
+    return '<p class="notice" role="status">Admin access is required to view out-of-band approvals. Use a token with the admin scope.</p>';
+  }
+  if (approvals.enabled === false) {
+    return '<p class="notice" role="status">Out-of-band approvals are disabled in the server configuration.</p>';
+  }
+  var items = Array.isArray(approvals.items) ? approvals.items : [];
+  if (items.length === 0) return '<p class="empty">No pending out-of-band approvals.</p>';
+  var html = '<div class="scroll" tabindex="0" role="region" aria-label="Pending out-of-band approvals"><table><thead><tr><th>Action</th><th>Tool</th><th>Token</th><th>Created</th><th>Expires</th></tr></thead><tbody>';
+  items.forEach(function (item) {
+    html += '<tr>' +
+      '<td>' + api.esc(item.action || item.tool || '-') + '<div class="muted">' + api.esc(item.id || '-') + '</div></td>' +
+      '<td>' + api.esc(item.tool || '-') + '</td>' +
+      '<td>' + api.esc(item.tokenId || '—') + '</td>' +
+      '<td>' + api.fmtTime(item.createdAt) + '</td>' +
+      '<td>' + api.fmtTime(item.expiresAt) + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table></div>';
+  return html;
+}
+function renderBoardApprovals(api, approvals) {
+  var target = document.getElementById('approvals');
+  if (target) {
+    target.className = '';
+    target.innerHTML = approvalsBoardHtml(api, approvals);
+  }
+}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  var counts = data.counts || {};
+  var tasks = Array.isArray(data.tasks) ? data.tasks : (Array.isArray(data.items) ? data.items : []);
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt || new Date().toISOString());
+  var total = typeof counts.total === 'number' ? counts.total : tasks.length;
+  document.getElementById('task-total').textContent = String(total);
+  document.getElementById('task-open').textContent = typeof counts.open === 'number' ? String(counts.open) : String(tasks.filter(function (t) { return t.status === 'todo' || t.status === 'doing'; }).length);
+  document.getElementById('task-doing').textContent = typeof counts.doing === 'number' ? String(counts.doing) : String(tasks.filter(function (t) { return t.status === 'doing'; }).length);
+  document.getElementById('task-done').textContent = typeof counts.done === 'number' ? String(counts.done) : String(tasks.filter(function (t) { return t.status === 'done'; }).length);
+  var taskEl = document.getElementById('task-list');
+  if (tasks.length === 0) {
+    taskEl.className = 'empty';
+    taskEl.textContent = 'No shared tasks.';
+  } else {
+    var rows = tasks.slice(0, 100).map(function (task) {
+      var status = String(task.status || '-' ); 
+      var pill = status === 'done' ? 'ok' : (status === 'doing' ? 'warn' : (status === 'dropped' ? 'expired' : 'pending'));
+      return '<tr><td>' + esc(task.id || '-') + '</td><td>' + esc(task.title || '-') + '</td><td><span class="pill ' + pill + '">' + esc(status) + '</span></td></tr>';
+    }).join('');
+    taskEl.className = '';
+    taskEl.innerHTML = '<div class="scroll" tabindex="0" role="region" aria-label="Shared tasks"><table><thead><tr><th>Id</th><th>Title</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  var approvals = data.approvals || null;
+  var pendingEl = document.getElementById('oob-pending');
+  var stateEl = document.getElementById('oob-state');
+  if (!approvals) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'loading';
+    renderBoardApprovals(api, null);
+    if (!window.__boardApprovalsFetch) {
+      window.__boardApprovalsFetch = true;
+      api.callTool('mcp_apps_status', {}).then(function (result) {
+        if (result && result.isError) throw new Error('unavailable');
+        var payload = api.extractPayload(result || {});
+        window.__mcpAppsRender(Object.assign({}, data, { approvals: payload.approvals || null }));
+      }).catch(function () {
+        renderBoardApprovals(api, { restricted: true });
+        pendingEl.textContent = '-';
+        stateEl.textContent = 'unavailable';
+      });
+    }
+  } else if (approvals.restricted) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'admin required';
+    renderBoardApprovals(api, approvals);
+  } else if (approvals.enabled === false) {
+    pendingEl.textContent = '-';
+    stateEl.textContent = 'disabled';
+    renderBoardApprovals(api, approvals);
+  } else {
+    var pending = Array.isArray(approvals.items) ? approvals.items.length : 0;
+    pendingEl.textContent = String(pending);
+    stateEl.textContent = pending === 1 ? 'pending request' : 'pending requests';
+    renderBoardApprovals(api, approvals);
+  }
+};
+`
+  return shell({
+    title: 'MCP-AIO · Approvals and tasks',
+    subtitle: 'pending OOB approvals, shared tasks and their state',
+    body,
+    render,
+  })
+}
+
+export function memoryExplorerHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Memories</div><div class="value" id="mem-total">-</div><div class="hint">keys and tags</div></div>
+    <div class="card"><div class="label">Skills</div><div class="value" id="skill-total">-</div><div class="hint">saved skills</div></div>
+    <div class="card"><div class="label">Reflections</div><div class="value" id="reflection-total">-</div><div class="hint">verified notes</div></div>
+    <div class="card"><div class="label">Entities</div><div class="value" id="entity-total">-</div><div class="hint">graph edges and entries</div></div>
+  </div>
+  <section class="panel">
+    <h2>Memories</h2>
+    <p class="muted">Keys, tags, score and timestamps only. Memory values and excerpts are never shown.</p>
+    <div id="memories" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Skills</h2>
+    <div id="skills" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Reflections</h2>
+    <div id="reflections" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Knowledge vault entries</h2>
+    <div id="entries" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>RAG collections</h2>
+    <div id="collections" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Graph entities</h2>
+    <p class="muted">Edge endpoints and relation only. Edge notes are never shown.</p>
+    <div id="edges" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+function tagList(tags) {
+  return Array.isArray(tags) && tags.length > 0 ? tags.join(', ') : '-';
+}
+function emptyOrTable(api, rows, headers, targetId, emptyText, width) {
+  var target = document.getElementById(targetId);
+  if (!target) return;
+  if (!rows || rows.length === 0) {
+    target.className = 'empty';
+    target.textContent = emptyText;
+    return;
+  }
+  var head = headers.map(function (h) { return '<th>' + api.esc(h) + '</th>'; }).join('');
+  target.className = '';
+  target.innerHTML = '<div class="scroll" tabindex="0" role="region" aria-label="' + api.esc(emptyText) + '"><table style="min-width:' + (width || 32) + 'rem"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var esc = api.esc;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt || new Date().toISOString());
+  var memories = Array.isArray(data.memories) ? data.memories : (Array.isArray(data.items) ? data.items : (Array.isArray(data.hits) ? data.hits : []));
+  var skills = Array.isArray(data.skills) ? data.skills : [];
+  var reflections = Array.isArray(data.reflections) ? data.reflections : [];
+  var entries = Array.isArray(data.entries) ? data.entries : [];
+  var collections = Array.isArray(data.collections) ? data.collections : [];
+  var edges = Array.isArray(data.graphEdges) ? data.graphEdges : (Array.isArray(data.edges) ? data.edges : []);
+  document.getElementById('mem-total').textContent = String(memories.length);
+  document.getElementById('skill-total').textContent = String(skills.length);
+  document.getElementById('reflection-total').textContent = String(reflections.length);
+  document.getElementById('entity-total').textContent = String(edges.length + entries.length);
+  var memoryRows = memories.map(function (m) {
+    return '<tr><td>' + esc(m.key || m.id || '-') + '</td><td>' + esc(tagList(m.tags)) + '</td>' +
+      '<td class="num">' + (typeof m.score === 'number' ? String(m.score) : '-') + '</td>' +
+      '<td>' + api.fmtTime(m.updatedAt) + '</td></tr>';
+  });
+  emptyOrTable(api, memoryRows, ['Key', 'Tags', 'Score', 'Updated'], 'memories', 'No memories found.', 34);
+  var skillRows = skills.map(function (s) {
+    return '<tr><td>' + esc(s.name || s.slug || '-') + '<div class="muted">' + esc(s.slug || '-') + '</div></td>' +
+      '<td>' + esc(s.latestVersion || s.version || '-') + '</td><td>' + esc(s.description || '-') + '</td></tr>';
+  });
+  emptyOrTable(api, skillRows, ['Skill', 'Version', 'Description'], 'skills', 'No skills matched.', 36);
+  var reflectionRows = reflections.map(function (r) {
+    return '<tr><td>' + esc(r.title || r.id || '-') + '</td><td>' + esc(r.severity || '-') + '</td>' +
+      '<td>' + esc(r.verificationStatus || '-') + '</td>' +
+      '<td class="num">' + (typeof r.evidenceCount === 'number' ? String(r.evidenceCount) : '-') + '</td></tr>';
+  });
+  emptyOrTable(api, reflectionRows, ['Reflection', 'Severity', 'Verification', 'Evidence'], 'reflections', 'No reflections matched.', 38);
+  var entryRows = entries.map(function (e) {
+    return '<tr><td>' + esc(e.slug || e.id || '-') + '</td><td>' + esc(e.title || '-') + '</td>' +
+      '<td>' + esc(e.category || '-') + '</td><td>' + esc(tagList(e.tags)) + '</td>' +
+      '<td>' + esc(e.latestVersion || e.version || '-') + '</td><td>' + api.fmtTime(e.updatedAt) + '</td></tr>';
+  });
+  emptyOrTable(api, entryRows, ['Slug', 'Title', 'Category', 'Tags', 'Version', 'Updated'], 'entries', 'No knowledge vault entries.', 42);
+  var collectionRows = collections.map(function (c) {
+    var docs = typeof c.documentsCount === 'number' ? c.documentsCount : (typeof c.documentCount === 'number' ? c.documentCount : (typeof c.documents === 'number' ? c.documents : (Array.isArray(c.documents) ? c.documents.length : '-')));
+    var chunks = typeof c.chunksCount === 'number' ? c.chunksCount : (typeof c.chunkCount === 'number' ? c.chunkCount : (typeof c.chunks === 'number' ? c.chunks : '-'));
+    return '<tr><td>' + esc(c.name || c.id || c.collection || '-') + '</td><td class="num">' + esc(docs) + '</td><td class="num">' + esc(chunks) + '</td></tr>';
+  });
+  emptyOrTable(api, collectionRows, ['Collection', 'Documents', 'Chunks'], 'collections', 'No RAG collections.', 30);
+  var edgeRows = edges.map(function (e) {
+    return '<tr><td>' + esc((e.fromKind ? e.fromKind + ':' : '') + (e.fromId || '-')) + '</td>' +
+      '<td>' + esc(e.relation || '-') + '</td>' +
+      '<td>' + esc((e.toKind ? e.toKind + ':' : '') + (e.toId || '-')) + '</td>' +
+      '<td class="num">' + (typeof e.weight === 'number' ? String(e.weight) : '-') + '</td></tr>';
+  });
+  emptyOrTable(api, edgeRows, ['From', 'Relation', 'To', 'Weight'], 'edges', 'No graph entities matched.', 36);
+};
+`
+  return shell({
+    title: 'MCP-AIO · Memory and knowledge explorer',
+    subtitle: 'saved memories, skills, reflections, knowledge entries and graph entities',
+    body,
+    render,
+  })
+}
+
+export function testInspectorHtml(): string {
+  const body = `
+  <div class="cards">
+    <div class="card"><div class="label">Run status</div><div class="value" id="run-status">-</div><div class="hint" id="run-id">no test run yet</div></div>
+    <div class="card"><div class="label">Failures</div><div class="value" id="failure-count">-</div><div class="hint" id="failure-hint">last test run</div></div>
+    <div class="card"><div class="label">Passed</div><div class="value" id="passed-count">-</div><div class="hint">tests passed</div></div>
+    <div class="card"><div class="label">Duration</div><div class="value" id="duration">-</div><div class="hint">runner duration</div></div>
+    <div class="card"><div class="label">Executions</div><div class="value" id="exec-count">-</div><div class="hint">sandbox audit records</div></div>
+  </div>
+  <section class="panel">
+    <h2>Last test run</h2>
+    <p class="muted">Read-only. Failure names and locations only. Failure messages and output tails are never shown.</p>
+    <div id="run-meta" class="empty">Waiting for the tool result…</div>
+    <div id="failures" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Sandbox cells</h2>
+    <div id="sandboxes" class="empty">Waiting for the tool result…</div>
+  </section>
+  <section class="panel">
+    <h2>Sandbox executions</h2>
+    <p class="muted">Read-only. Status, exit code and duration only. Arguments, stdout, stderr and return values are never shown.</p>
+    <div id="executions" class="empty">Waiting for the tool result…</div>
+  </section>`
+  const render = `
+function emptyOrInspectorTable(api, rows, headers, targetId, emptyText, width) {
+  var target = document.getElementById(targetId);
+  if (!target) return;
+  if (!rows || rows.length === 0) {
+    target.className = 'empty';
+    target.textContent = emptyText;
+    return;
+  }
+  var head = headers.map(function (h) { return '<th>' + api.esc(h) + '</th>'; }).join('');
+  target.className = '';
+  target.innerHTML = '<div class="scroll" tabindex="0" role="region" aria-label="' + api.esc(emptyText) + '"><table style="min-width:' + (width || 32) + 'rem"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+}
+function renderInspector(api, state) {
+  var esc = api.esc;
+  var test = state.test || null;
+  var sandbox = state.sandbox || null;
+  var failures = test && Array.isArray(test.failures) ? test.failures : (test && Array.isArray(test.items) ? test.items : []);
+  var summary = test && test.summary && typeof test.summary === 'object' ? test.summary : {};
+  var runOk = test ? (test.ok === true || (test.failureCount === 0 && test.ok !== false)) : false;
+  document.getElementById('run-status').textContent = test ? (runOk ? 'passed' : 'failed') : '-';
+  document.getElementById('run-id').textContent = test && test.runId ? String(test.runId) : 'no test run yet';
+  document.getElementById('failure-count').textContent = test ? String(typeof test.failureCount === 'number' ? test.failureCount : failures.length) : '-';
+  document.getElementById('passed-count').textContent = test && typeof summary.passed === 'number' ? String(summary.passed) : '-';
+  document.getElementById('duration').textContent = test && typeof test.durationMs === 'number' ? api.fmtMs(test.durationMs) : '-';
+  var meta = document.getElementById('run-meta');
+  if (!test) {
+    meta.className = 'empty';
+    meta.textContent = 'No test run has been recorded yet.';
+  } else if (test.restricted === true) {
+    meta.className = 'empty';
+    meta.textContent = 'Test run data is not available for this caller.';
+  } else {
+    meta.className = '';
+    meta.innerHTML = '<div class="row"><span class="k">Run</span><span class="v">' + esc(test.runId || '-') + '</span>' +
+      '<span class="k">Runner</span><span class="v">' + esc(test.runner || '-') + '</span>' +
+      '<span class="k">Exit code</span><span class="v">' + (typeof test.exitCode === 'number' ? esc(test.exitCode) : '-') + '</span>' +
+      '<span class="pill ' + (runOk ? 'ok' : 'fail') + '">' + (runOk ? 'passed' : 'failed') + '</span></div>' +
+      '<div class="row"><span class="k">Total</span><span class="v">' + (typeof summary.total === 'number' ? esc(summary.total) : '-') + '</span>' +
+      '<span class="k">Passed</span><span class="v">' + (typeof summary.passed === 'number' ? esc(summary.passed) : '-') + '</span>' +
+      '<span class="k">Failed</span><span class="v">' + (typeof summary.failed === 'number' ? esc(summary.failed) : esc(failures.length)) + '</span>' +
+      '<span class="k">Skipped</span><span class="v">' + (typeof summary.skipped === 'number' ? esc(summary.skipped) : '-') + '</span>' +
+      '<span class="k">At</span><span class="v">' + api.fmtTime(test.at || test.createdAt) + '</span></div>';
+  }
+  var failureRows = failures.map(function (f) {
+    var loc = [f.file, typeof f.line === 'number' ? ':' + f.line : ''].filter(Boolean).join('');
+    return '<tr><td>' + esc(f.test || f.name || '-') + '</td><td>' + esc(f.suite || '-') + '</td><td>' + esc(loc || '-') + '</td><td><span class="pill fail">' + esc(f.status || 'failed') + '</span></td></tr>';
+  });
+  emptyOrInspectorTable(api, failureRows, ['Test', 'Suite', 'Location', 'Status'], 'failures', test ? 'No failures recorded in the last run.' : 'No test run has been recorded yet.', 40);
+  var sandboxes = sandbox && Array.isArray(sandbox.sandboxes) ? sandbox.sandboxes : [];
+  var executions = sandbox && Array.isArray(sandbox.executions) ? sandbox.executions : [];
+  document.getElementById('exec-count').textContent = sandbox ? String(executions.length) : '-';
+  var sandboxRows = sandboxes.map(function (s) {
+    return '<tr><td>' + esc(s.id || s.name || '-') + '</td><td>' + esc(s.name || s.id || '-') + '</td><td>' + esc(s.profile || s.securityProfile || '-') + '</td><td>' + esc(s.mode || '-') + '</td><td>' + api.fmtTime(s.createdAt || s.updatedAt) + '</td></tr>';
+  });
+  emptyOrInspectorTable(api, sandboxRows, ['Id', 'Name', 'Profile', 'Mode', 'Created'], 'sandboxes', 'No sandbox cells.', 40);
+  var executionRows = executions.map(function (e) {
+    var status = String(e.status || (e.ok === false ? 'failed' : 'ok'));
+    var pill = status === 'failed' || status === 'error' || status === 'blocked' || status === 'timeout' ? 'fail' : 'ok';
+    return '<tr><td>' + esc(e.id || '-') + '</td><td>' + esc(e.sandboxId || e.sandbox || '-') + '</td><td><span class="pill ' + pill + '">' + esc(status) + '</span></td>' +
+      '<td class="num">' + (typeof e.exitCode === 'number' ? esc(e.exitCode) : '-') + '</td>' +
+      '<td class="num">' + (typeof e.durationMs === 'number' ? api.fmtMs(e.durationMs) : '-') + '</td>' +
+      '<td>' + api.fmtTime(e.createdAt || e.startedAt || e.at) + '</td></tr>';
+  });
+  emptyOrInspectorTable(api, executionRows, ['Id', 'Sandbox', 'Status', 'Exit', 'Duration', 'At'], 'executions', 'No sandbox executions recorded.', 42);
+}
+window.__mcpAppsRender = function (data) {
+  var api = window.__mcpApps;
+  var state = window.__inspectorState || {};
+  var hasTest = typeof data.failureCount === 'number' || Array.isArray(data.failures) || Object.prototype.hasOwnProperty.call(data, 'runId');
+  var hasSandbox = Array.isArray(data.sandboxes) || Array.isArray(data.executions);
+  if (hasTest) state.test = data;
+  if (hasSandbox) state.sandbox = data;
+  window.__inspectorState = state;
+  document.getElementById('generated').textContent = 'Updated ' + api.fmtTime(data.generatedAt || new Date().toISOString());
+  renderInspector(api, state);
+  if (!state.test && !window.__inspectorFetchTest) {
+    window.__inspectorFetchTest = true;
+    api.callTool('test_failures', {}).then(function (result) {
+      state.test = result && !result.isError ? api.extractPayload(result) : { restricted: true };
+      renderInspector(api, state);
+    }).catch(function () {
+      state.test = { restricted: true };
+      renderInspector(api, state);
+    });
+  }
+  if (!state.sandbox && !window.__inspectorFetchSandbox) {
+    window.__inspectorFetchSandbox = true;
+    api.callTool('sandbox_list', { limit: 20 }).then(function (result) {
+      state.sandbox = result && !result.isError ? api.extractPayload(result) : { sandboxes: [], executions: [] };
+      renderInspector(api, state);
+    }).catch(function () {
+      state.sandbox = { sandboxes: [], executions: [] };
+      renderInspector(api, state);
+    });
+  }
+};
+`
+  return shell({
+    title: 'MCP-AIO · Test and sandbox inspector',
+    subtitle: 'read-only last test run, sandbox cells and execution report',
+    body,
+    render,
+  })
+}

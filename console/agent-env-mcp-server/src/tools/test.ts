@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { resolveInside } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import { MESSAGES } from '../lib/messages.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 import type { OutcomeStatus } from '../store/outcomes.js'
@@ -195,6 +196,7 @@ export function registerTestTools(server: McpServer, config: Config, outcomes: O
         limit: limitField,
         offset: offsetField,
       }),
+      _meta: mcpAppsAttachedMeta('test_failures'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
@@ -139,6 +140,7 @@ export function registerMemoryTools(
         offset: offsetField,
       }),
       outputSchema: outputSchemaFor('memory_list'),
+      _meta: mcpAppsAttachedMeta('memory_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

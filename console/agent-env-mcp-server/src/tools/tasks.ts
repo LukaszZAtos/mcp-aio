@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -118,6 +119,7 @@ export function registerTaskTools(
         detail: detailField,
       }),
       outputSchema: outputSchemaFor('task_list'),
+      _meta: mcpAppsAttachedMeta('task_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (args) => {

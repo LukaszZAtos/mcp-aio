@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { AgentContext } from '../lib/context.js'
 import { analyzeAgentExecutionPatterns, estimateTaskCost } from '../lib/profiler.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import { recommendSkill, searchSkillsLocalVector } from '../lib/skill-vectors.js'
 import type { EvalStore } from '../store/evals.js'
 import type { GraphEntityKind, GraphRelation, GraphStore } from '../store/graph.js'
@@ -469,6 +470,7 @@ export function registerEvolutionTools(
         query: z.string().min(1).max(300),
         limit: z.number().int().min(1).max(20).default(6),
       }),
+      _meta: mcpAppsAttachedMeta('knowledge_context'),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

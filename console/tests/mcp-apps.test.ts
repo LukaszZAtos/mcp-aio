@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import {
+  MCP_APPS_ATTACHED_TOOL_RESOURCE,
   MCP_APPS_EXTENSION_ID,
   MCP_APPS_MIME_TYPE,
   MCP_APPS_RESOURCES,
@@ -59,7 +60,16 @@ const EXPECTED_TOOL_URIS: Record<string, string> = {
 const FOCUSED_RESOURCE_CHECKS = [
   [MCP_APPS_RESOURCES.tokenBudget, 'Per-token period budgets'],
   [MCP_APPS_RESOURCES.oobApprovals, 'Approve'],
+  [MCP_APPS_RESOURCES.approvalsTasks, 'Shared tasks'],
+  [MCP_APPS_RESOURCES.memoryExplorer, 'Memory and knowledge explorer'],
+  [MCP_APPS_RESOURCES.testInspector, 'Test and sandbox inspector'],
 ] as const
+
+const R232_SAFE_FIELD_ASSERTIONS: Record<string, string[]> = {
+  [MCP_APPS_RESOURCES.approvalsTasks]: ['"args"', 'secret_marker', '.note'],
+  [MCP_APPS_RESOURCES.memoryExplorer]: ['.excerpt', 'm.content', 'item.content', 'm.value', 'item.value'],
+  [MCP_APPS_RESOURCES.testInspector]: ['.outputTail', '.stdout', '.stderr', '.args', '.returnValue', 'f.message', 'e.message', 'f.output', 'e.output'],
+}
 
 function homeConfig(home: string, workspaceDir: string = consoleRoot): Config {
   return {
@@ -424,6 +434,39 @@ async function main(): Promise<void> {
       assert.ok(listed, `${uri} focused view must be in resources/list`)
       assert.equal(listed.mimeType, MCP_APPS_MIME_TYPE)
     }
+    for (const [toolName, uri] of Object.entries(MCP_APPS_ATTACHED_TOOL_RESOURCE)) {
+      const plain = plainTools.find((entry) => entry.name === toolName)
+      assert.ok(plain, `${toolName} must exist without MCP Apps`)
+      assert.equal(plain._meta?.ui?.resourceUri, undefined, `${toolName} must not advertise _meta.ui without MCP Apps`)
+      const attached = appsTools.find((entry) => entry.name === toolName)
+      assert.ok(attached, `${toolName} must exist with MCP Apps`)
+      assert.equal(attached._meta?.ui?.resourceUri, uri, `${toolName} must advertise ${uri}`)
+      assert.ok(attached._meta?.ui?.visibility?.includes('app'))
+    }
+
+    // 3c. R232 fallback: attached read-only tools keep text + structuredContent.
+    for (const capabilities of [{}, UI_CAPABILITIES]) {
+      for (const [name, args] of [
+        ['task_list', {}],
+        ['memory_list', {}],
+        ['skill_list', {}],
+        ['knowledge_context', { query: 'fixture' }],
+        ['knowledge_vault_list', {}],
+        ['rag_collections', {}],
+        ['test_failures', {}],
+        ['sandbox_list', {}],
+      ] as const) {
+        const res = await callTool(name, args, capabilities)
+        assert.equal(res.status, 200, `${name} must answer 200`)
+        assert.ok(res.result.structuredContent, `${name} must return structuredContent as a fallback`)
+        const text = res.result.content?.[0]?.text
+        assert.ok(typeof text === 'string' && text.length > 0, `${name} must return text as a fallback`)
+        if (res.result.isError !== true) {
+          assert.deepEqual(JSON.parse(text), res.result.structuredContent, `${name} text and structuredContent must agree`)
+        }
+      }
+    }
+
     for (const [uri, extraCheck] of [
       [MCP_APPS_RESOURCES.serverStatus, 'Pending OOB approvals'],
       [MCP_APPS_RESOURCES.diff, 'Unified diff'],
@@ -448,6 +491,9 @@ async function main(): Promise<void> {
       assert.ok(html.includes('ui/notifications/tool-result'), `${uri} must render the tool result notification`)
       assert.ok(html.includes(extraCheck), `${uri} must contain its view content`)
       assert.ok(!/https?:\/\//i.test(html), `${uri} must not load external resources`)
+      for (const forbidden of R232_SAFE_FIELD_ASSERTIONS[uri] ?? []) {
+        assert.equal(html.includes(forbidden), false, `${uri} must not render forbidden field ${forbidden}`)
+      }
     }
 
     // 5. Missing read parameter uses the R3 elicitation path, not a new one.

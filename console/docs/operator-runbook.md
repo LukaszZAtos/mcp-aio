@@ -4224,6 +4224,41 @@ Texts use keys under `nav.agent-panel`, `navShort.agent-panel` and
   `console/docs/proof/r220-mcp-apps.md` and screenshots in
   `console/docs/proof/r220/`.
 
+### 57.1 Third wave: approvals and tasks, memory explorer, test and sandbox inspector (R232, T30)
+
+- R232 adds three focused views and attaches them to existing read-only tools:
+  `ui://mcp-aio/approvals-tasks` on `task_list` (pending OOB approvals are read
+  through the existing `mcp_apps_status` tool), `ui://mcp-aio/memory-explorer`
+  on `knowledge_context`, `memory_list`, `skill_list`, `knowledge_vault_list`
+  and `rag_collections`, and `ui://mcp-aio/test-inspector` on `test_failures`
+  and `sandbox_list` (the missing test or sandbox part is loaded through the
+  other existing read-only tool). There are eight `ui://` resources in total.
+- No new MCP tool is registered (tool count unchanged from main); tool descriptions,
+  input schemas, output schemas and the existing `_meta.ui` mapping are
+  unchanged. `_meta.ui` is still stripped for hosts without MCP Apps and when
+  `AGENT_ENV_MCP_APPS=off`, and every attached tool keeps its text and
+  `structuredContent` fallback.
+- Safe fields only: the board shows task `id`, `title`, `status`, counts and
+  safe pending approval fields; the explorer shows memory keys/tags/score/time,
+  skills, reflections, vault entries, RAG collection counts and graph edge
+  endpoints; the inspector shows run id, counts, failure names/locations,
+  sandbox cell fields and execution status/exit code/duration. Approval
+  arguments, digests, secrets, task notes, memory values/excerpts, raw content,
+  failure messages, output tails, sandbox arguments, stdout, stderr and return
+  values are never rendered. Views keep the CSP meta tag, no CDN,
+  `prefers-reduced-motion` and `tabindex="0"` scroll regions.
+- The console preview at `?view=mcp-apps` adds three cards from
+  `GET /api/tasks`, `GET /api/memory`, `GET /api/skills`,
+  `GET /api/knowledge-vault`, `GET /api/rag` and `GET /api/sandboxes` with
+  reduced safe payloads, and lists all eight resources with their tools. Texts
+  use the existing `mcpApps.*` keys in all six languages; the 8 themes are
+  unchanged.
+- Product site: the MCP Apps section in all six languages and `structured-data`
+  now describe eight views and three new sample cards; no manual screenshot
+  links were added. Docs: `console/docs/mcp-apps.md`, this section and the
+  `console/CHANGELOG.md` entry under 0.1.72. Proof:
+  `console/docs/proof/r232-t30-mcp-apps3.md`.
+
 
 
 ## 58. Operator alerts, token/cost telemetry and budget forecast (R223, G4)

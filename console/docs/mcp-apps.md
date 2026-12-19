@@ -23,7 +23,12 @@ Sources checked on 15 December 2026:
 All three tools are read-only by default, declare an `outputSchema`, and live in
 the `mcp_apps` group (profile `full`, which is the default when no profile is
 named). R220 adds two focused resources, so there are **five `ui://` views**
-over the same three existing tools — no new MCP tool is registered.
+over the same three existing tools — no new MCP tool is registered. R232 adds a
+third wave of **three focused views** attached to existing read-only tools
+(`task_list`, `knowledge_context`, `memory_list`, `skill_list`,
+`knowledge_vault_list`, `rag_collections`, `test_failures`, `sandbox_list`), for
+**eight `ui://` views** in total. No new MCP tool is registered, so the tool
+count does not change in this round.
 
 | Tool | View resource (`ui://`) | What it returns |
 | :--- | :--- | :--- |
@@ -32,6 +37,9 @@ over the same three existing tools — no new MCP tool is registered.
 | `mcp_apps_budget` | `ui://mcp-aio/budget` | Budget envelopes (USD and token limits, spend, remaining, used percent, call count, state `ok`/`degrade`/`stop`), totals, recent journal events and (admin only) per-token period budgets with a linear forecast; `scope` and `ref` filter the list |
 | `mcp_apps_budget` | `ui://mcp-aio/token-budget` | Focused per-token cost and budget view: day, week and month periods, `limitTokens`, `limitUsd`, `warningPct`, usage, remaining amounts, state and forecast |
 | `mcp_apps_status` | `ui://mcp-aio/oob-approvals` | Focused pending OOB approvals view with Approve and Reject actions; safe fields only (`id`, `tool`, `action`, `status`, `tokenId`, `createdAt`, `expiresAt`) and status counts |
+| `task_list` (reads pending approvals through `mcp_apps_status`) | `ui://mcp-aio/approvals-tasks` | Read-only approvals and tasks board: shared tasks (`id`, `title`, `status`, counts) and pending OOB approvals with safe fields only; no arguments, digests, secrets or task notes |
+| `knowledge_context`, `memory_list`, `skill_list`, `knowledge_vault_list`, `rag_collections` | `ui://mcp-aio/memory-explorer` | Read-only memory and knowledge explorer: memory keys, tags, score and timestamps, skills (name, slug, version, description), reflections (title, severity, verification, evidence count), knowledge vault entries, RAG collection counts and graph edges (endpoints, relation, weight); no memory values, excerpts, raw content or edge notes |
+| `test_failures`, `sandbox_list` | `ui://mcp-aio/test-inspector` | Read-only test and sandbox inspector: last test run id, runner, exit code, counts, failure names/suites/locations and duration; sandbox cells (id, name, profile, mode) and executions (id, sandbox, status, exit code, duration, time). Failure messages, output tails, arguments, stdout, stderr and return values are never rendered |
 
 The existing tool-to-resource mapping in `_meta.ui.resourceUri` is unchanged
 (`mcp_apps_status` → `server-status`, `mcp_apps_diff` → `diff`,
@@ -39,6 +47,16 @@ The existing tool-to-resource mapping in `_meta.ui.resourceUri` is unchanged
 `server-status` and `budget` views include the new R220 sections (pending OOB
 approvals, per-token budgets with forecasts); `token-budget` and `oob-approvals`
 are focused views of the same data on the same tools.
+
+R232 attaches `_meta.ui.resourceUri` to existing read-only tools without
+changing their descriptions, input schemas or output schemas, so the surface
+digest pin stays the same. `installMcpAppsToolMeta` strips `_meta.ui` for any
+host that does not declare MCP Apps, and `AGENT_ENV_MCP_APPS=off` strips it for
+every host. The `approvals-tasks` view loads pending approvals through the
+existing read-only `mcp_apps_status` tool when the host opens it from
+`task_list`; the `test-inspector` view loads the missing test run or sandbox
+list through the existing read-only `test_failures` / `sandbox_list` tool. Both
+render only the safe fields of the structured results.
 
 Each view HTML is one self-contained document per resource. It loads no CDN, no
 external font, image or script, and its palette is the console palette (phosphor
@@ -59,6 +77,12 @@ Token budget data and OOB approval data are admin-only:
 - The OOB payload never contains arguments, digests, request payloads, secrets
   or raw tokens. It lists pending approvals only; a decision changes the status
   and removes the row from pending.
+- R232 views keep the same rule: the board never renders task notes or approval
+  arguments, and the explorer never renders memory values, excerpts, raw
+  content or edge notes. Memory search hits include an `excerpt` on the server
+  side, and sandbox executions include `args`, `stdout`, `stderr` and
+  `returnValue`, but the views do not read or display those fields. The test
+  inspector omits failure `message` and `outputTail` too.
 - `mcp_apps_status` accepts two optional inputs for decisions:
   `approvalId` and `decision` (`approved` or `rejected`). A decision requires an
   admin caller, a non-read-only server and OOB approvals enabled; it is applied
@@ -116,7 +140,8 @@ No second elicitation mechanism exists.
    ```
 
    The server answers `tools/list` with `_meta.ui.resourceUri` (and
-   `visibility: ["model", "app"]`) on the three tools only for such a host. The
+   `visibility: ["model", "app"]`) on the three MCP Apps tools and the eight
+   attached read-only tools only for such a host. The
    `/mcp` endpoint reads the capability from `params._meta` for a modern request
    and from `params.capabilities` for a 2025 `initialize`; stdio reads the
    client capabilities the SDK stored at initialization. A server instance that
@@ -125,9 +150,9 @@ No second elicitation mechanism exists.
 
 2. **Prefetch / discovery.** The host may read the `ui://` resources from
    `resources/list` (they carry `mimeType: "text/html;profile=mcp-app"`) or use
-   the URI from the tool definition directly. All five resources are listed.
+   the URI from the tool definition directly. All eight resources are listed.
 
-3. **Resource fetch.** `resources/read` for one of the five URIs returns one
+3. **Resource fetch.** `resources/read` for one of the eight URIs returns one
    content item with `mimeType: "text/html;profile=mcp-app"`, the HTML in `text`
    and `_meta.ui.prefersBorder: true`. The resource advertises no external
    origins (`_meta.ui.csp` is omitted), so the host applies its restrictive
@@ -151,15 +176,21 @@ No second elicitation mechanism exists.
 
 The console has an admin-only view at `?view=mcp-apps` (navigation key
 `nav.mcp-apps`, component `console/src/views/McpAppsPreviewView.tsx`). It shows
-the same two focused views in read-only iframes using the exact view generators
-from `console/agent-env-mcp-server/src/mcp-apps/views.ts`, the per-token budget
+the two R220 focused views and the three R232 focused views in iframes using
+the exact view generators from
+`console/agent-env-mcp-server/src/mcp-apps/views.ts`, the per-token budget
 table with forecast from `GET /api/token-budgets`, the pending OOB approvals
 table from `GET /api/consents/oob?all=1` with Approve and Reject actions
-(`POST /api/consents/oob/:id/decide`), and the five registered `ui://`
-resources. Both iframe previews are flagged read-only (`window.__mcpAppsPreview`)
-so only the native console actions decide approvals. Texts live in the existing
-i18n catalog (`nav.mcp-apps`, `mcpApps.*`) in all six languages; the 8 themes
-are unchanged.
+(`POST /api/consents/oob/:id/decide`), and all eight registered `ui://`
+resources with their attached tools.
+
+The R232 cards post reduced safe payloads built from `GET /api/tasks`,
+`GET /api/memory`, `GET /api/skills`, `GET /api/knowledge-vault`, `GET /api/rag`
+and `GET /api/sandboxes`; the inspector card combines live sandbox data with a
+small sample test run marked as sample in the view. Preview iframes are flagged
+read-only (`window.__mcpAppsPreview`) where approval actions exist. Texts live
+in the existing i18n catalog (`nav.mcp-apps`, `mcpApps.*`) in all six
+languages; the 8 themes are unchanged.
 
 ## How to disable it
 
@@ -182,15 +213,20 @@ There are two independent switches:
 `console/tests/mcp-apps.test.ts` boots the console against a temporary home and
 checks through `/mcp`:
 
-- no MCP Apps capability: the three tools have no `_meta.ui`, and each returns
-  text plus `structuredContent` (status, diff, budget);
+- no MCP Apps capability: the three MCP Apps tools and all eight attached
+  read-only tools have no `_meta.ui`, and each returns text plus
+  `structuredContent` (status, diff, budget, tasks, memory, skills, knowledge
+  context, knowledge vault, RAG collections, test failures, sandbox list);
 - declared capability: each tool carries its `_meta.ui.resourceUri` and
-  visibility;
-- `resources/list` and `resources/read` for all five `ui://` resources: right
+  visibility (including the R232 attachments for `task_list`,
+  `knowledge_context`, `memory_list`, `skill_list`, `knowledge_vault_list`,
+  `rag_collections`, `test_failures` and `sandbox_list`);
+- `resources/list` and `resources/read` for all eight `ui://` resources: right
   `mimeType`, HTML5 document, self-contained (no `http://` / `https://`), CSP
   meta tag, `prefers-reduced-motion`, `ui/initialize`,
   `ui/notifications/initialized` and `ui/notifications/tool-result`,
-  `_meta.ui.prefersBorder`;
+  `_meta.ui.prefersBorder`, plus view-specific content markers and forbidden
+  raw-field checks for the R232 views;
 - admin token: `mcp_apps_budget` returns `tokenBudgets` with `forecast`, and
   `/api/token-budgets` includes the same forecast fields; `mcp_apps_status`
   returns safe pending OOB approvals;

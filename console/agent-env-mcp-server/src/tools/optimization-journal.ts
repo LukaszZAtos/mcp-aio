@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import { describeError, fail, okJson, failForProjectError } from '../lib/result.js'
 import { MESSAGES, MESSAGE_CODES } from '../lib/messages.js'
 import type { ArtifactSpillStore } from '../store/artifacts.js'
@@ -1339,6 +1340,7 @@ export function registerOptimizationJournalTools(
         projectId: z.string().max(80).optional(),
         agent: z.string().max(80).optional(),
       }),
+      _meta: mcpAppsAttachedMeta('knowledge_vault_list'),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

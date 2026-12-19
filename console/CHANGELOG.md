@@ -95,6 +95,31 @@ round 24 research. Added tests to `console/tests/tool-search-quality.test.ts`
 for checksum validation, the fake run, scoring failures, result validation
 and env-only model settings. Version stays 0.1.72, 378 tools in 52 groups,
 88 suites, 7 profiles; no ranking changes, no new tools, no publish or tag.
+### MCP Apps third wave: approvals and tasks board, memory explorer, test and sandbox inspector (R232 / T30)
+
+Added three focused `ui://` views and attached them to existing read-only tools:
+`ui://mcp-aio/approvals-tasks` on `task_list` (with `mcp_apps_status` for
+pending OOB approvals), `ui://mcp-aio/memory-explorer` on `knowledge_context`,
+`memory_list`, `skill_list`, `knowledge_vault_list` and `rag_collections`, and
+`ui://mcp-aio/test-inspector` on `test_failures` and `sandbox_list`. There are
+eight `ui://` resources in total. No new MCP tool is registered and the tool count is
+unchanged from main (381 tools in 52 groups after parallel R226, 88 suites,
+7 profiles, version stays 0.1.72); tool descriptions,
+schemas and the existing `_meta.ui` mapping are unchanged, and the surface pin
+matches. Safe fields only: no approval arguments, secrets, task notes, memory
+values/excerpts, raw content, failure messages, output tails, sandbox
+arguments, stdout, stderr or return values. Views keep the CSP meta tag, no
+CDN, `prefers-reduced-motion`, and both the host-side fallback and
+`AGENT_ENV_MCP_APPS=off` still strip every `_meta.ui`. The console preview at
+`?view=mcp-apps` adds cards for the new views from admin routes `/api/tasks`,
+`/api/memory`, `/api/skills`, `/api/knowledge-vault`, `/api/rag` and
+`/api/sandboxes` and lists all eight resources, with catalog keys
+`mcpApps.*` in all six languages (8 themes unchanged). The product site MCP
+Apps section and `structured-data` describe eight views in six languages, with
+three new sample cards and no manual screenshot links. Docs:
+`console/docs/mcp-apps.md`, `console/docs/operator-runbook.md` section 57.1,
+proof `console/docs/proof/r232-t30-mcp-apps3.md`, tests in
+`console/tests/mcp-apps.test.ts`.
 
 ### Release trust: surface digest pin in the release manifest (R228 / T14)
 

@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import type { RagStore } from '../store/rag.js'
 
 export function registerRagTools(server: McpServer, rag: RagStore): void {
@@ -11,6 +12,7 @@ export function registerRagTools(server: McpServer, rag: RagStore): void {
       title: 'List local RAG knowledge collections and indexed documents',
       description: 'Inspect all indexed RAG collections, document counts, and chunk counts in the local hybrid knowledge base.',
       inputSchema: z.object({}),
+      _meta: mcpAppsAttachedMeta('rag_collections'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () => {

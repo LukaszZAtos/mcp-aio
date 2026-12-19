@@ -1,6 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
-import { budgetHtml, diffHtml, oobApprovalsHtml, serverStatusHtml, tokenBudgetHtml } from './views.js'
+import {
+  approvalsTasksHtml,
+  budgetHtml,
+  diffHtml,
+  memoryExplorerHtml,
+  oobApprovalsHtml,
+  serverStatusHtml,
+  testInspectorHtml,
+  tokenBudgetHtml,
+} from './views.js'
 import { MCP_APPS_MIME_TYPE, MCP_APPS_RESOURCES } from './spec.js'
 
 interface UiResourceDefinition {
@@ -52,10 +61,34 @@ const UI_RESOURCES: UiResourceDefinition[] = [
       'Focused MCP Apps view of pending out-of-band approvals with safe fields and Approve/Reject actions. Admin scope is required; arguments, digests, secrets and raw tokens are never included.',
     html: oobApprovalsHtml,
   },
+  {
+    name: 'mcp-apps-approvals-tasks',
+    uri: MCP_APPS_RESOURCES.approvalsTasks,
+    title: 'MCP-AIO approvals and tasks board',
+    description:
+      'Focused MCP Apps board of shared tasks (id, title, status, counts) and pending out-of-band approvals from the existing read-only task_list and mcp_apps_status tools. Safe fields only; approval arguments, digests, secrets and task notes are never rendered.',
+    html: approvalsTasksHtml,
+  },
+  {
+    name: 'mcp-apps-memory-explorer',
+    uri: MCP_APPS_RESOURCES.memoryExplorer,
+    title: 'MCP-AIO memory and knowledge explorer',
+    description:
+      'Focused MCP Apps explorer of memory keys and tags, skills, reflections, knowledge vault entries, RAG collections and graph entities returned by existing read-only memory and knowledge tools. Memory values, excerpts and raw content are never rendered.',
+    html: memoryExplorerHtml,
+  },
+  {
+    name: 'mcp-apps-test-inspector',
+    uri: MCP_APPS_RESOURCES.testInspector,
+    title: 'MCP-AIO test and sandbox inspector',
+    description:
+      'Focused read-only MCP Apps inspector of the last tool test run (run id, counts, failure names and locations) and sandbox cells and executions (status, exit code, duration) from test_failures and sandbox_list. Failure messages, output tails, stdout, stderr, arguments and return values are never rendered.',
+    html: testInspectorHtml,
+  },
 ]
 
 /**
- * Registers the five `ui://` resources with `mimeType: text/html;profile=mcp-app`.
+ * Registers the eight `ui://` resources with `mimeType: text/html;profile=mcp-app`.
  *
  * The documents load nothing from the network, so `_meta.ui.csp` declares no
  * external origins and the host applies its restrictive default policy. The

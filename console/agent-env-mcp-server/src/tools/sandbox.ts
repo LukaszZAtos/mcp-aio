@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
@@ -456,6 +457,7 @@ export function registerSandboxTools(
         sandboxId: z.string().max(80).optional(),
         limit: z.number().int().min(1).max(100).optional().default(20),
       }),
+      _meta: mcpAppsAttachedMeta('sandbox_list'),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

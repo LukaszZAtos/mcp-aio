@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { outputSchemaFor } from '../lib/output-schemas.js'
+import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
@@ -61,6 +62,7 @@ export function registerSkillTools(
       description: 'List all saved skills with version counts and descriptions.',
       inputSchema: z.object({}),
       outputSchema: outputSchemaFor('skill_list'),
+      _meta: mcpAppsAttachedMeta('skill_list'),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () => {

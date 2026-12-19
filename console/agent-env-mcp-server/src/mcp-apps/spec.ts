@@ -28,15 +28,46 @@ export const MCP_APPS_RESOURCES = {
   budget: 'ui://mcp-aio/budget',
   tokenBudget: 'ui://mcp-aio/token-budget',
   oobApprovals: 'ui://mcp-aio/oob-approvals',
+  approvalsTasks: 'ui://mcp-aio/approvals-tasks',
+  memoryExplorer: 'ui://mcp-aio/memory-explorer',
+  testInspector: 'ui://mcp-aio/test-inspector',
 } as const
 
-/** R220: focused views registered next to the combined tool views. */
-export const MCP_APPS_FOCUSED_RESOURCES = [MCP_APPS_RESOURCES.tokenBudget, MCP_APPS_RESOURCES.oobApprovals] as const
+/** R220/R232: focused views registered next to the combined tool views. */
+export const MCP_APPS_FOCUSED_RESOURCES = [
+  MCP_APPS_RESOURCES.tokenBudget,
+  MCP_APPS_RESOURCES.oobApprovals,
+  MCP_APPS_RESOURCES.approvalsTasks,
+  MCP_APPS_RESOURCES.memoryExplorer,
+  MCP_APPS_RESOURCES.testInspector,
+] as const
 
 export const MCP_APPS_TOOL_RESOURCE: Record<string, string> = {
   mcp_apps_status: MCP_APPS_RESOURCES.serverStatus,
   mcp_apps_diff: MCP_APPS_RESOURCES.diff,
   mcp_apps_budget: MCP_APPS_RESOURCES.budget,
+}
+
+/**
+ * R232: existing read-only tools that advertise the third wave of views.
+ * `_meta.ui` is still stripped by `installMcpAppsToolMeta` for hosts without
+ * the MCP Apps extension and for `AGENT_ENV_MCP_APPS=off`.
+ */
+export const MCP_APPS_ATTACHED_TOOL_RESOURCE: Record<string, string> = {
+  task_list: MCP_APPS_RESOURCES.approvalsTasks,
+  knowledge_context: MCP_APPS_RESOURCES.memoryExplorer,
+  memory_list: MCP_APPS_RESOURCES.memoryExplorer,
+  skill_list: MCP_APPS_RESOURCES.memoryExplorer,
+  knowledge_vault_list: MCP_APPS_RESOURCES.memoryExplorer,
+  rag_collections: MCP_APPS_RESOURCES.memoryExplorer,
+  test_failures: MCP_APPS_RESOURCES.testInspector,
+  sandbox_list: MCP_APPS_RESOURCES.testInspector,
+}
+
+export function mcpAppsAttachedMeta(tool: string): Record<string, unknown> | undefined {
+  const resourceUri = MCP_APPS_ATTACHED_TOOL_RESOURCE[tool]
+  if (!resourceUri) return undefined
+  return { ui: { resourceUri, visibility: ['model', 'app'] } }
 }
 
 /** Server-side kill switch: `AGENT_ENV_MCP_APPS=off` keeps the tools text-only. */
