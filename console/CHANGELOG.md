@@ -14,6 +14,25 @@ states the extension sweep totals (6 pass / 10 fail / 3 skip on 19 scenarios;
 checks 81 passed / 28 failed / 10 skipped). The R264 audit numbers (75 pass /
 9 fail / 52 skip) are unchanged; no code, fixtures, baseline or tests changed.
 
+### Expected-failures baseline for the conformance audit (R274 / T66)
+
+Added the pinned per-check baseline
+`console/scripts/mcp-conformance-expected-failures.yaml` for
+`@modelcontextprotocol/conformance@0.2.0` (gitHead
+`42652fa94e5797dab97380c765564ecb2d4ccbbe`): 27 failing checks in the 9
+optional not-scored tasks extension scenarios, keyed `<scenario>:<check-id>`
+with no whole-scenario entries. `console/scripts/mcp-conformance-audit.mts`
+now accepts `--expected-failures <path>`; after both server requirements runs it
+reads the saved `checks.json` files (including not-scored scenarios), reports a
+new `FAILURE` not in the baseline as `NEW` / unexpected (exit 1) and a listed
+entry with no `FAILURE` (now passing, skipped, absent or renamed) as `STALE` /
+stale (exit 1), and exits 0 when all failures are expected. Documented in
+`console/docs/mcp-conformance.md`; proof in
+`console/docs/proof/r274-t66-expected-failures.md`. No CI gate was added (D15
+stays open), no fixture semantics, tool catalogue, threshold, profile, ranking,
+version or fact changed (0.1.72; 382/52/88/7/20; npm 0.2.0 = 88/22). The
+security scan report was regenerated only if its content changed.
+
 ### MCP conformance extension and draft scenario sweep (R271 / T62)
 
 Added the standalone dated page `console/docs/mcp-conformance-extensions.md`:

@@ -1,7 +1,7 @@
-# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264)
+# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264, baseline R274)
 
-**Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`; R264 fixture adapter run on `aaec374f` plus the R264 helper/adapter)
-**Base commit:** `aaec374f` (`main` after R263 and R261-R270 remote updates)
+**Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`; R264 fixture adapter run on `aaec374f`; R274 baseline on `c841a1b9`)
+**Base commit:** `c841a1b9` (`main` after R271/T62, R275 and R272/T67; the R264 audit run on `aaec374f` gave the same results)
 **Previous run:** R253/R263 — 25 pass / 59 fail / 52 skip (136 total)
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`)
 **Requirements sets:** frozen `2026-07-28` and `2025-11-25` from the package
@@ -211,6 +211,49 @@ failure.
   elicitation request so the legacy standalone GET SSE stream is open when the
   official suite reuses one process after `server-sse-multiple-streams`; this
   is a fixture timing adjustment, not a product protocol change.
+
+## Expected-failures baseline (R274 / T66)
+
+The pinned baseline is `console/scripts/mcp-conformance-expected-failures.yaml`.
+It is tied to `@modelcontextprotocol/conformance@0.2.0` (gitHead
+`42652fa94e5797dab97380c765564ecb2d4ccbbe`) and lists the **27 failing checks**
+in the 9 optional, not-scored tasks scenarios. Every entry is keyed per check
+as `<scenario>:<check-id>`; no whole-scenario entry is allowed.
+
+From `console/`:
+
+```sh
+./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
+  --output-dir /tmp/mcp-conformance-audit-r274 \
+  --expected-failures scripts/mcp-conformance-expected-failures.yaml
+```
+
+Without `--expected-failures` the helper behaves as before: it runs the audit
+and treats a non-zero server run as informational while known fixture/tasks
+failures remain. With the flag it reads the saved `checks.json` files from both
+requirements runs, including the not-scored tasks scenarios (the suite's own
+requirements baseline ignores `not_scored` scenarios), and compares every check
+whose status is `FAILURE` against the baseline:
+
+- **New failure (regression):** a `FAILURE` check `<scenario>:<check-id>` that
+  is not in the baseline is reported under
+  `[audit] unexpected failures (regressions, not in baseline):` as
+  `NEW <scenario>:<check-id>`. The helper exits 1.
+- **Stale entry:** a baseline entry for which no run reports `FAILURE` is
+  reported under
+  `[audit] stale baseline entries (now passing, skipped, or absent):` as
+  `STALE <scenario>:<check-id>`. This covers a check that now passes, is
+  skipped, or disappears/renames. The helper exits 1.
+- **Expected:** a listed check still fails and matches the baseline. When every
+  failure is listed and there are no stale entries, the helper prints
+  `[audit] baseline OK: all failures are expected and no stale entries` and
+exits 0.
+
+`WARNING` checks (SHOULD recommendations) are not treated as `FAILURE` by this
+helper, so they do not enter the baseline or trigger a regression; only
+`FAILURE` counts, matching the audit pass/fail totals above. A missing,
+malformed or duplicate-entry baseline file exits 1 before the suite run.
+No CI gate was added; D15 remains open.
 
 ## Skips and reasons
 

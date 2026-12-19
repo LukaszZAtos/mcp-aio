@@ -1,0 +1,37 @@
+# Pinned expected-failures baseline for @modelcontextprotocol/conformance@0.2.0
+# Package gitHead: 42652fa94e5797dab97380c765564ecb2d4ccbbe
+# Audit date: 2026-12-19 (R274 / T66; console 0.1.72, R264 fixture adapter)
+#
+# Known failures: 27 failing checks in the 9 optional, not-scored
+# io.modelcontextprotocol/tasks (SEP-2663) scenarios. Each entry is keyed per
+# check as <scenario>:<check-id>, not by a whole scenario name.
+# Update this file only when an intentional change adds or removes a known
+# failure, together with the proof for that round.
+server:
+  - tasks-capability-negotiation:sep-2663-server-rejects-undeclared-client
+  - tasks-capability-negotiation:tasks-per-request-meta-opt-in
+  - tasks-dispatch-and-envelope:tasks-server-directed-creation-no-hint
+  - tasks-dispatch-and-envelope:sep-2663-legacy-task-param-ignored
+  - tasks-dispatch-and-envelope:tasks-immediate-result-shortcut
+  - tasks-dispatch-and-envelope:tasks-result-type-complete-on-non-task-responses
+  - tasks-dispatch-and-envelope:sep-2663-durable-create-strong-consistency
+  - tasks-lifecycle:tasks-sync-tool-call
+  - tasks-lifecycle:sep-2663-result-type-task-on-create
+  - tasks-lifecycle:sep-2663-tasks-get-status-working
+  - tasks-lifecycle:sep-2663-tasks-get-status-completed
+  - tasks-lifecycle:sep-2663-tool-error-uses-completed-status
+  - tasks-lifecycle:sep-2663-tasks-get-status-failed
+  - tasks-lifecycle:sep-2663-cancel-ack-empty-result
+  - tasks-lifecycle:tasks-cancel-terminal-idempotent-ack
+  - tasks-mrtr-composition:sep-2663-mrtr-synchronous-before-task-creation
+  - tasks-mrtr-input:sep-2663-tasks-get-status-input-required
+  - tasks-mrtr-input:tasks-mrtr-tasks-update-resumes
+  - tasks-mrtr-input:tasks-mrtr-partial-fulfillment
+  - tasks-request-headers:tasks-headers-tolerate-mcp-method-on-tools-call
+  - tasks-request-headers:sep-2663-routing-headers-accepted-on-tasks-get
+  - tasks-request-headers:sep-2663-server-rejects-mismatched-mcp-name-on-tasks-get
+  - tasks-request-state-removal:tasks-request-state-removal-setup
+  - tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required
+  - tasks-wire-fields:tasks-wire-field-renames
+  - tasks-wire-fields:tasks-no-early-ttl-expiry
+  - tasks-wire-fields:tasks-no-related-task-meta-on-inlined-result
