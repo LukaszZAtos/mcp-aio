@@ -126,6 +126,24 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
   return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
 }
 
+async function freshSurfaceClient(base: string): Promise<string> {
+  const claim = await fetch(`${base}/api/auth/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ passcode: 'tool-surface-test-password' }),
+  })
+  assert.equal(claim.status, 201, 'second server auth claim must succeed')
+  const { sessionToken } = (await claim.json()) as { sessionToken: string }
+  const minted = await fetch(`${base}/api/tokens`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+    body: JSON.stringify({ label: 'tool-surface-test-2', role: 'admin', scopes: ['mcp:call', 'memory:read', 'memory:write'] }),
+  })
+  const mintedBody = (await minted.json()) as { token?: string; error?: string }
+  assert.ok(mintedBody.token, `second server token mint failed: ${mintedBody.error ?? minted.status}`)
+  return mintedBody.token!
+}
+
 async function main(): Promise<void> {
   const home = join('/tmp', `tool-surface-test-${Date.now()}`)
   await mkdir(home, { recursive: true })
@@ -185,6 +203,42 @@ async function main(): Promise<void> {
       })
       const text = await response.text()
       return { status: response.status, payload: payloadOf(response.headers.get('content-type') ?? '', text) }
+    }
+
+    const rawRpc = async (
+      origin: string,
+      authToken: string,
+      query: string,
+      method: string,
+      params: Record<string, unknown> = {},
+      toolName?: string,
+    ): Promise<{ status: number; text: string; payload: Record<string, unknown> }> => {
+      const response = await fetch(`${origin}/mcp?${query}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${authToken}`,
+          'MCP-Protocol-Version': MODERN,
+          'Mcp-Method': method,
+          ...(toolName ? { 'Mcp-Name': toolName } : {}),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': MODERN,
+              'io.modelcontextprotocol/clientInfo': { name: 'tool-surface-test', version: '1.0.0' },
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      })
+      const text = await response.text()
+      return { status: response.status, text, payload: payloadOf(response.headers.get('content-type') ?? '', text) }
     }
 
     // 1. Read the whole full-profile tool list.
@@ -327,8 +381,139 @@ async function main(): Promise<void> {
     const flatRecord = flatResult.structuredContent?.record as { kind?: string } | undefined
     assert.equal(flatRecord?.kind, 'r2-surface-flat', 'legacy flat fields must still work')
 
+    // 9. R258 / T55: prompt-cache and tool-tax evidence. The exact bytes and
+    // order of tools/list (full and gateway) and the tie order of tool_search
+    // must be identical across repeated requests on one process and across two
+    // fresh server starts. No ranking, description, profile or default changes.
+    const fullFirst = await rawRpc(base, token, 'profile=full', 'tools/list')
+    const fullSecond = await rawRpc(base, token, 'profile=full', 'tools/list')
+    assert.equal(fullFirst.status, 200, 'full tools/list must answer 200')
+    assert.equal(fullFirst.text, fullSecond.text, 'repeated full tools/list must return identical bytes')
+    const fullNamesA = ((fullFirst.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools?.map((tool) => tool.name) ?? []
+    const fullNamesB = ((fullSecond.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools?.map((tool) => tool.name) ?? []
+    assert.deepEqual(fullNamesA, fullNamesB, 'repeated full tools/list must keep the same tool order')
+    assert.deepEqual(fullNamesA, [...fullNamesA].sort(), 'full tools/list must be sorted by code unit')
+    assert.deepEqual(fullNamesA, tools.map((tool) => tool.name), 'full tools/list bytes must match the paged listing order')
+
+    const gatewayFirst = await rawRpc(base, token, 'profile=gateway', 'tools/list')
+    const gatewaySecond = await rawRpc(base, token, 'profile=gateway', 'tools/list')
+    assert.equal(gatewayFirst.status, 200, 'gateway tools/list must answer 200')
+    assert.equal(gatewayFirst.text, gatewaySecond.text, 'repeated gateway tools/list must return identical bytes')
+    const gatewayNamesA = ((gatewayFirst.payload.result ?? {}) as { tools?: Array<{ name: string }> }).tools?.map((tool) => tool.name) ?? []
+    assert.deepEqual(gatewayNamesA.slice().sort(), ['code_mode_exec', 'submit_feedback', 'tool_describe', 'tool_dispatch', 'tool_search'])
+    assert.deepEqual(gatewayNamesA, [...gatewayNamesA].sort(), 'gateway tools/list must be sorted by code unit')
+
+    // These queries have equal scores inside the top 8 (for example memory_get,
+    // memory_list, memory_delete and memory_search at 47.935, or
+    // ephemeral_memory_sweeper_scan and sweep at 55.981), so they exercise the
+    // tie-break by name length and code-unit order.
+    const tieQueries = [
+      'zapisz notatkę do pamięci o konwencji commitów',
+      'uruchom testy w sandboxie',
+    ]
+    const firstSearchByQuery = new Map<string, string>()
+    for (const query of tieQueries) {
+      const search = () =>
+        rawRpc(
+          base,
+          token,
+          'profile=gateway',
+          'tools/call',
+          { name: 'tool_search', arguments: { query, limit: 8 } },
+          'tool_search',
+        )
+      const first = await search()
+      const second = await search()
+      assert.equal(first.status, 200, `tool_search must answer 200 for ${query}`)
+      // The outer envelope carries a per-call fetchedAt timestamp and signature;
+      // the prompt-cache contract is the exact bytes and order of the hits.
+      const matchesOf = (payload: Record<string, unknown>): string => {
+        const result = (payload.result ?? {}) as {
+          isError?: boolean
+          content?: Array<{ text?: string }>
+          structuredContent?: { matches?: unknown }
+        }
+        assert.equal(Boolean(result.isError), false, `tool_search failed for ${query}: ${JSON.stringify(payload).slice(0, 300)}`)
+        const body = result.structuredContent ?? (JSON.parse(result.content?.[0]?.text ?? '{}') as { matches?: unknown })
+        const matches = (body.matches ?? []) as Array<{ name: string }>
+        assert.ok(matches.length >= 4, `tool_search tie query must return hits for ${query}`)
+        return JSON.stringify(matches)
+      }
+      const firstMatches = matchesOf(first.payload)
+      const secondMatches = matchesOf(second.payload)
+      assert.equal(firstMatches, secondMatches, `repeated tool_search matches must keep exact bytes and tie order for ${query}`)
+      firstSearchByQuery.set(query, firstMatches)
+    }
+
+    const fullAfterSearch = await rawRpc(base, token, 'profile=full', 'tools/list')
+    const gatewayAfterSearch = await rawRpc(base, token, 'profile=gateway', 'tools/list')
+    assert.equal(fullAfterSearch.text, fullFirst.text, 'tool_search calls must not change full tools/list bytes')
+    assert.equal(gatewayAfterSearch.text, gatewayFirst.text, 'tool_search calls must not change gateway tools/list bytes')
+
+    // A second fresh server start in a separate temporary home.
+    const freshHome = join('/tmp', `tool-surface-stability-${Date.now()}-b`)
+    await mkdir(freshHome, { recursive: true })
+    const secondApp = await createMcpAioApp(testConfig(freshHome), { disableScheduler: true })
+    const secondServer = secondApp.app.listen(0, '127.0.0.1')
+    await new Promise<void>((done) => secondServer.once('listening', () => done()))
+    const secondAddress = secondServer.address()
+    if (!secondAddress || typeof secondAddress !== 'object') throw new Error('the second app did not bind a port')
+    const secondBase = `http://127.0.0.1:${secondAddress.port}`
+    try {
+      const secondToken = await freshSurfaceClient(secondBase)
+      const fullFresh = await rawRpc(secondBase, secondToken, 'profile=full', 'tools/list')
+      const fullFreshAgain = await rawRpc(secondBase, secondToken, 'profile=full', 'tools/list')
+      assert.equal(fullFresh.status, 200, 'fresh server full tools/list must answer 200')
+      assert.equal(fullFreshAgain.text, fullFresh.text, 'fresh server repeated full tools/list must be identical')
+      assert.equal(fullFresh.text, fullFirst.text, 'full tools/list bytes and order must match across two fresh server starts')
+
+      const gatewayFresh = await rawRpc(secondBase, secondToken, 'profile=gateway', 'tools/list')
+      const gatewayFreshAgain = await rawRpc(secondBase, secondToken, 'profile=gateway', 'tools/list')
+      assert.equal(gatewayFresh.status, 200, 'fresh server gateway tools/list must answer 200')
+      assert.equal(gatewayFreshAgain.text, gatewayFresh.text, 'fresh server repeated gateway tools/list must be identical')
+      assert.equal(gatewayFresh.text, gatewayFirst.text, 'gateway list bytes and order must match across two fresh server starts')
+
+      for (const query of tieQueries) {
+        const searchFresh = () =>
+          rawRpc(
+            secondBase,
+            secondToken,
+            'profile=gateway',
+            'tools/call',
+            { name: 'tool_search', arguments: { query, limit: 8 } },
+            'tool_search',
+          )
+        const fresh = await searchFresh()
+        const freshAgain = await searchFresh()
+        assert.equal(fresh.status, 200, `fresh server tool_search must answer 200 for ${query}`)
+        const freshMatchesOf = (payload: Record<string, unknown>): string => {
+          const result = (payload.result ?? {}) as {
+            isError?: boolean
+            structuredContent?: { matches?: unknown }
+            content?: Array<{ text?: string }>
+          }
+          assert.equal(Boolean(result.isError), false, `fresh server tool_search failed for ${query}`)
+          const body = result.structuredContent ?? (JSON.parse(result.content?.[0]?.text ?? '{}') as { matches?: unknown })
+          return JSON.stringify(body.matches ?? [])
+        }
+        const freshMatches = freshMatchesOf(fresh.payload)
+        const freshAgainMatches = freshMatchesOf(freshAgain.payload)
+        assert.equal(freshMatches, freshAgainMatches, `fresh server repeated tool_search matches must keep exact bytes for ${query}`)
+        assert.equal(
+          freshMatches,
+          firstSearchByQuery.get(query),
+          `tool_search matches bytes and tie order must match across two fresh server starts for ${query}`,
+        )
+      }
+    } finally {
+      await secondApp.stopBackground()
+      secondServer.closeAllConnections?.()
+      await new Promise<void>((done) => secondServer.close(() => done()))
+      await rm(freshHome, { recursive: true, force: true })
+    }
+
     console.log(
-      `PASS tool surface: tools=${tools.length} descriptions=${MIN_DESCRIPTION_CHARS}-${MAX_DESCRIPTION_CHARS} chars maxParams=${MAX_TOP_LEVEL_PARAMS} outputSchemas=${withOutputSchema.length} duplicatePairs=${DUPLICATE_PAIR_DECISIONS.length}`,
+      `PASS tool surface: tools=${tools.length} descriptions=${MIN_DESCRIPTION_CHARS}-${MAX_DESCRIPTION_CHARS} chars maxParams=${MAX_TOP_LEVEL_PARAMS} outputSchemas=${withOutputSchema.length} duplicatePairs=${DUPLICATE_PAIR_DECISIONS.length} promptCache=stable`,
     )
   } finally {
     await stopBackground()
