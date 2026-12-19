@@ -4,13 +4,14 @@
 **Base commit:** `45259575` (`main` after R270; tracked tree clean)
 **Suite:** `@modelcontextprotocol/conformance@0.2.0` (published 2026-12-17, package gitHead `42652fa94e5797dab97380c765564ecb2d4ccbbe`, same package as the R263 audit)
 **Target:** locally started console `/mcp` (version 0.1.72, temporary `AGENT_ENV_HOME`, default profile, Bearer token through a loopback proxy)
-**Scope:** extension and draft/pending scenarios only. Required `2026-07-28` and `2025-11-25` results are in `console/docs/mcp-conformance.md` (R253 / R263) and are not repeated or changed here.
+**Scope:** extension and draft/pending scenarios only. Required `2026-07-28` and `2025-11-25` results are in [`mcp-conformance.md`](mcp-conformance.md) (R253 / R263, refreshed by R264: 75 pass / 9 fail / 52 skip) and are not repeated or changed here.
 
 This is a one-time sweep, not a CI gate. Decision D15 (whether a conformance
 job runs in CI, and whether it blocks) stays open. No workflow, threshold,
 gate, ranking, frozen set, tool, profile or version changed. No fixture tool
 was added to the 382-tool catalogue. The audit helper and
-`console/docs/mcp-conformance.md` were not edited; this page is standalone.
+`console/docs/mcp-conformance.md` were not edited by R271; this page is now
+linked from [`mcp-conformance.md`](mcp-conformance.md).
 
 ## How the run was made
 
@@ -134,7 +135,7 @@ None is shown by this run to be a product bug in the Tasks extension: the
 checks that could run without fixtures (wire schema, capability negotiation
 subset, header mismatch rejection, envelope subset) passed. The scenarios
 still do not exercise the real task lifecycle on `/mcp` until the local
-fixture adapter from R264 lands.
+fixture adapter from R264 is rerun.
 
 ## Pending / draft server scenarios
 
@@ -156,8 +157,8 @@ fixture adapter from R264 lands.
 ## Follow-ups (no code change in R271)
 
 1. **Tasks fixture coverage (R264 / T66):** rerun the 13 extension scenarios
-   against the local fixture adapter when R264 lands, so the 9 Tasks failures
-   become a protocol verdict instead of "fixture tool not found".
+   against the local fixture adapter now that R264 has landed, so the 9 Tasks
+   failures become a protocol verdict instead of "fixture tool not found".
 2. **`tasks-required-task-error` semantics:** the scenario expects `-32021`
    when a tool requires the Tasks extension and the client did not declare it.
    MCP-AIO's Tasks extension is opt-in per request; tools always answer

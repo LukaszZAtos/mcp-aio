@@ -5,6 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Conformance audit cross-links (R275)
+
+Linked `console/docs/mcp-conformance.md` and
+`console/docs/mcp-conformance-extensions.md` to each other after the R264
+fixture audit and the R271 / T62 extension sweep both landed. The pointer
+states the extension sweep totals (6 pass / 10 fail / 3 skip on 19 scenarios;
+checks 81 passed / 28 failed / 10 skipped). The R264 audit numbers (75 pass /
+9 fail / 52 skip) are unchanged; no code, fixtures, baseline or tests changed.
+
 ### MCP conformance extension and draft scenario sweep (R271 / T62)
 
 Added the standalone dated page `console/docs/mcp-conformance-extensions.md`:

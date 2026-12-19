@@ -11,6 +11,13 @@ This is a one-time audit, not a CI gate. Decision D15 (whether to add an
 informational or blocking conformance job) is still open; this round changes no
 workflow, threshold, gate, ranking, frozen set, tool, profile, version or fact.
 
+Extension, pending and draft scenarios are recorded separately in
+[`mcp-conformance-extensions.md`](mcp-conformance-extensions.md) (R271 / T62):
+6 pass / 10 fail / 3 skip across 19 extension and draft scenarios, with 81
+passed / 28 failed / 10 skipped checks (`@modelcontextprotocol/conformance@0.2.0`).
+Those results do not change the audit numbers on this page (R264: 75 pass /
+9 fail / 52 skip).
+
 ## How the run was made
 
 The official `server` command has no `--header` option, while `/mcp` requires a
