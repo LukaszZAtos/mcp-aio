@@ -115,5 +115,12 @@ pinned test values together.
 
 ## CI after push
 
-Filled after the push to `main` (commit hash and check-run summary recorded
-below).
+Pushed to `main` as `a8287159f351429323c27dc16ab0330f6a28fcc3` after a rebase
+onto `a5b16d69` (CHANGELOG conflict with R289 / R291 / R285 / R288 / R287
+resolved by keeping all entries and putting R290 / T79 first). Check-runs
+snapshot 25 s after the push: 23 runs, 5 `success`, 18 `in_progress`, 0
+failures at check time (`Documentation claims`, `MCP Registry entry`, `npm
+tarball`, `Page against the repository` and `Server memory load` were already
+green; the remaining jobs, including the timing gates, were still running).
+This proof-only follow-up records that snapshot and changes no code or
+test.
