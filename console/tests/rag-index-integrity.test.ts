@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { RagStore, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
 
@@ -76,8 +78,49 @@ try {
   const gone = await store.search({ query: 'old release gate', collection: 'refresh', limit: 5 })
   assert.equal(gone.hits.some((hit) => /old release gate/.test(hit.excerpt)), false, 'stale text must not stay after a refresh')
 
+  // R339 / T105: the fixed regression gate uses artificial reports, so the
+  // exit codes never depend on wall-clock timing or on the current corpus.
+  const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+  const frozenHash = (
+    await readFile(join(consoleRoot, 'docs', 'eval', 'memory-recall', 'memory-recall-questions.json.sha256'), 'utf8')
+  ).trim().split(/\s+/)[0]!
+  const tsxCli = join(consoleRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+  let gateReportSeq = 0
+  const runGate = async (rag: Record<string, number>) => {
+    gateReportSeq += 1
+    const reportPath = join(dir, `gate-report-${gateReportSeq}.json`)
+    await writeFile(
+      reportPath,
+      JSON.stringify({ frozenSet: { sha256: frozenHash }, rag }),
+      'utf8',
+    )
+    return spawnSync(
+      process.execPath,
+      [tsxCli, join(consoleRoot, 'scripts', 'memory-recall-eval.mts'), '--gate', '--report', reportPath],
+      { cwd: consoleRoot, encoding: 'utf8' },
+    )
+  }
+  const exact = await runGate({ recallAt1: 0.65, recallAt5: 0.85, medianMs: 250, p95Ms: 400 })
+  assert.equal(exact.status, 0, `exact thresholds must exit 0: ${exact.stdout}${exact.stderr}`)
+  assert.match(exact.stdout, /GATE PASS: 4\/4 thresholds met/)
+  const safe = { recallAt1: 0.9, recallAt5: 0.9, medianMs: 100, p95Ms: 150 }
+  const brokenCases: Array<[string, Record<string, number>, string]> = [
+    ['recall@1 below minimum', { ...safe, recallAt1: 0.64 }, 'rag recall@1'],
+    ['recall@5 below minimum', { ...safe, recallAt5: 0.84 }, 'rag recall@5'],
+    ['median latency above maximum', { ...safe, medianMs: 251 }, 'rag median latency'],
+    ['p95 latency above maximum', { ...safe, p95Ms: 401 }, 'rag p95 latency'],
+  ]
+  for (const [name, rag, metric] of brokenCases) {
+    const result = await runGate(rag)
+    const output = `${result.stdout}${result.stderr}`
+    assert.equal(result.status, 1, `${name} must exit 1: ${output}`)
+    assert.match(result.stdout, /GATE FAIL:/, `${name} must print a gate failure: ${output}`)
+    assert.ok(output.includes(metric), `${name} must name ${metric}: ${output}`)
+  }
+
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')
+  console.log('PASS R339 memory recall gate: exact thresholds exit 0, each broken threshold prints its metric and exits 1')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

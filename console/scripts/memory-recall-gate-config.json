@@ -1,0 +1,10 @@
+{
+  "schema": "memory-recall-gate-config/v1",
+  "description": "Fixed regression gate for the frozen memory recall eval (R339 / T105). Only the RAG metrics are gated; tool_search is reported for context.",
+  "thresholds": {
+    "ragRecallAt1Min": 0.65,
+    "ragRecallAt5Min": 0.85,
+    "ragMedianMsMax": 250,
+    "ragP95MsMax": 400
+  }
+}

@@ -124,7 +124,8 @@
         { "taskIds": ["T101"], "r": "R332", "class": "evidence/docs", "planned": false, "status": "open", "summary": "Knowledge store recall@1/@5 and latency on 40 frozen questions - in-flight parallel work" },
         { "taskIds": ["T102"], "r": "R333", "class": "process/CI", "planned": false, "status": "open", "summary": "Multiarch amd64/arm64 container image with a size budget - in-flight parallel work" },
         { "taskIds": ["T103"], "r": "R337", "class": "process/CI", "planned": false, "status": "open", "summary": "Site deploy follows main - in-flight parallel work" },
-        { "taskIds": ["T104"], "r": "R338", "class": "defect-fix", "planned": false, "status": "open", "summary": "Second round of gateway self-use findings - in-flight parallel work" }
+        { "taskIds": ["T104"], "r": "R338", "class": "defect-fix", "planned": false, "status": "open", "summary": "Second round of gateway self-use findings - in-flight parallel work" },
+        { "taskIds": ["T105"], "r": "R339", "class": "process/CI", "planned": false, "status": "landed", "summary": "Fixed memory recall regression gate (RAG recall@1/@5 and latency thresholds) in CI - parallel work" }
       ],
       "fixes": [],
       "notes": "R-number reconciliation: R331-R333 (T100-T102) and R337-R338 (T103-T104) stay with in-flight parallel work; the round 32 report moved unstarted T97-T99 to R340-R342 with task IDs unchanged. T95/R335 and T97/R340 are landed; T96/R336 stays in flight. T97/R340 adds 14 offline hosted-probe contract rows (11 verified, 3 unverified) and the smallest handler fix for a sessionful request missing MCP-Protocol-Version. Planned count is the report's five tasks."

@@ -1,16 +1,20 @@
 #!/usr/bin/env tsx
 /**
  * R332 / T101: measure the knowledge store on the frozen 40-question set.
+ * R339 / T105: fixed regression gate around the same frozen set.
  *
  * Measures recall@1, recall@5, median latency and p95 latency for:
  * - the RAG index over the workspace docs, proofs, source files and memory notes
  * - tool_search over the full 382-tool catalogue (tool-finding questions)
  *
  * The script verifies the frozen question-set SHA-256 before it runs any query.
- * It never changes the question file.
+ * It never changes the question file. Thresholds live in
+ * scripts/memory-recall-gate-config.json next to this script.
  *
  * Run from console/:
  *   npx tsx scripts/memory-recall-eval.mts --label before --write docs/eval/memory-recall/run-before.json
+ *   npx tsx scripts/memory-recall-eval.mts --gate
+ *   npx tsx scripts/memory-recall-eval.mts --gate --report=<path/to/report.json>
  */
 import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -22,6 +26,11 @@ import { config } from '../agent-env-mcp-server/src/config.js'
 import { RagStore } from '../agent-env-mcp-server/src/store/rag.js'
 import { searchToolCatalog } from '../agent-env-mcp-server/src/tools/tool-search.js'
 import { loadSnapshotCatalog } from './lib/agent-ux-scale.mts'
+import {
+  evaluateMemoryRecallGate,
+  loadMemoryRecallGateConfig,
+  renderMemoryRecallGateResult,
+} from './lib/memory-recall-gate.mts'
 
 interface FrozenQuestion {
   id: string
@@ -51,6 +60,7 @@ const repoRoot = resolve(consoleRoot, '..')
 const evalDir = join(consoleRoot, 'docs', 'eval', 'memory-recall')
 const questionsPath = join(evalDir, 'memory-recall-questions.json')
 const sidecarPath = `${questionsPath}.sha256`
+const gateConfigPath = join(dirname(fileURLToPath(import.meta.url)), 'memory-recall-gate-config.json')
 const snapshotPath = join(consoleRoot, 'docs', 'proof-agent-ux', 'tools-snapshot.json')
 
 const ALLOWED_TEXT_EXTENSIONS = new Set([
@@ -262,6 +272,19 @@ async function measureToolSearch(
   }
 }
 
+async function printGateResult(report: unknown, frozenSidecar: string): Promise<void> {
+  const reportSha = (report as { frozenSet?: { sha256?: unknown } } | null)?.frozenSet?.sha256
+  if (reportSha !== frozenSidecar) {
+    throw new Error(
+      `gate report frozen set hash mismatch: report=${typeof reportSha === 'string' ? reportSha : '(missing)'} frozen=${frozenSidecar}`,
+    )
+  }
+  const config = await loadMemoryRecallGateConfig(gateConfigPath)
+  const result = evaluateMemoryRecallGate(report, config.thresholds)
+  for (const line of renderMemoryRecallGateResult(result)) console.log(line)
+  if (!result.passed) process.exitCode = 1
+}
+
 function markdownSummary(label: string, report: Record<string, unknown>): string {
   const rag = report.rag as { recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }
   const tool = report.toolSearch as { recallAt1: number; recallAt5: number; medianMs: number; p95Ms: number }
@@ -275,7 +298,15 @@ function markdownSummary(label: string, report: Record<string, unknown>): string
 async function main(): Promise<void> {
   const label = argValue('label') ?? 'run'
   const writePath = argValue('write')
+  const gate = hasFlag('gate')
+  const reportPath = argValue('report')
   const frozen = await verifyFrozenSet()
+  if (reportPath) {
+    if (!gate) throw new Error('--report is only supported with --gate')
+    const report = JSON.parse(await readFile(resolve(consoleRoot, reportPath), 'utf8')) as unknown
+    await printGateResult(report, frozen.sidecar)
+    return
+  }
   const startedAt = new Date().toISOString()
   const { store, stats } = await buildRagIndex()
   try {
@@ -318,6 +349,7 @@ async function main(): Promise<void> {
     console.log(markdownSummary(label, report))
     console.log(`frozen_set_sha256=${frozen.sidecar}`)
     console.log(`corpus_files=${stats.files} corpus_chunks=${stats.chunks}`)
+    if (gate) await printGateResult(report, frozen.sidecar)
     if (!hasFlag('no-json')) console.log(JSON.stringify(report))
   } finally {
     // Store path is under a temporary directory; remove its parent directory.

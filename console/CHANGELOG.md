@@ -30,6 +30,24 @@ Proof: `console/docs/proof/r341-skills-sdk26.md`.
 
 Added a table-driven offline contract for the registry v1.8.37-v1.8.40 hosted-probe handshake to the existing sweep suite in `console/tests/server-card.test.ts` (suite count stays 88). The 14 rows cover the initialize request shape and headers, request and response content types (JSON or SSE, wrong type refused), the 1 MiB per-RPC body cap and 32 KiB response-header cap, the initialize result and session header checks, `MCP-Protocol-Version` and session reuse, HTTP 202 with an empty body for `notifications/initialized`, a non-empty `tools/list` with object input schemas, no tool execution, the 6 s probe timeout without retries, and negative paths for an oversized answer, a slow answer, a wrong content type and a missing handshake header. One row found a real handler gap: a sessionful legacy request without `MCP-Protocol-Version` used to fall back to 2025-03-26 and answer 200; `console/server.ts` now answers 400 (`-32000`) for that sessionful request while the stateless legacy default stays unchanged. No live registry call, new tool, tool count change (382 / 52), dependency, threshold, workflow or version bump. Proof: `console/docs/proof/r340-registry-hosted-probe.md` (11 contract points verified offline, 3 unverified with reasons named).
 
+### Fixed memory recall regression gate (R339 / T105)
+
+Added a fixed regression gate around the R332 frozen 40-question measurement
+set (same set, hash `c625de1d…5758c`, unchanged). Thresholds live in one file,
+`console/scripts/memory-recall-gate-config.json`: RAG recall@1 >= 0.65,
+recall@5 >= 0.85, median latency <= 250 ms, p95 <= 400 ms.
+`console/scripts/memory-recall-eval.mts` now has `--gate` (exit 1 and names
+every broken metric; default no-flag measurement stays exit 0) and
+`--gate --report=<file>` to evaluate a saved or artificial report without
+running queries. Added gate exit-code tests in
+`console/tests/rag-index-integrity.test.ts` (88 suites stay 88), using
+artificial reports and no wall-clock timing: each broken threshold exits 1 and
+a result exactly at all thresholds exits 0. Added the `Memory recall gate`
+step to the existing CI `Operator console` job (no new workflow) and documented
+measurement, gate and failure steps in `console/docs/memory-recall.md`. No
+version bump, publish, tag, threshold relaxation, dependency or workflow
+change. Proof: `console/docs/proof/r339-memory-recall-gate.md`.
+
 ### Site deploy job and Page against the repository wait (R337)
 
 `Site version` now has a `Deploy production site` job on a push to `main`: it

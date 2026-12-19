@@ -15,6 +15,7 @@ scripts and tests, with the real commands and limits.
 | [timing-gates.md](timing-gates.md) | Startup, memory and p95 gates, sample policy and threshold rule |
 | [mcp-conformance.md](mcp-conformance.md) | Official MCP conformance audit and expected-failure baseline |
 | [tool-search-quality.md](tool-search-quality.md) | `tool_search` quality, frozen control sets and the per-stage frozen-set rule |
+| [memory-recall.md](memory-recall.md) | Frozen 40-question memory recall measurement, fixed threshold gate and failure steps |
 | [agent-ux.md](agent-ux.md) | Agent UX baseline and blind control sets |
 | [tool-discovery.md](tool-discovery.md) | Gateway discovery cost and measured schema tokens |
 | [context-cost-model.md](context-cost-model.md) | Context cost figures, cache formula and prefix hash check |
