@@ -1,0 +1,223 @@
+# Timing gates: what they measure, sample policy and spread (R289 / T77)
+
+This page describes the two timing gates of the console, the samples behind each
+measured number, the observed spread on an unchanged tree, and how to read a red
+run. It follows decision D26-A: **all thresholds stay fixed**; spread evidence is
+collected and printed, and a threshold or baseline moves only from fresh
+multi-run evidence and a separate recorded decision. No threshold, baseline,
+gate-integrity rule or retry policy changed in R289. The only sample change is
+`trialsPerLevel` 3 -> 5 in `console/scripts/bench-server-config.json` (see
+[Sample policy](#sample-policy)).
+
+## What is measured
+
+| Gate | Workflow job | Command | Thresholds |
+| --- | --- | --- | --- |
+| `Server startup and memory gate` | `.github/workflows/startup-memory-gate.yml` | `npx tsx scripts/bench-server.mts --startup-gate --no-write` (Node 22 in CI) | `console/scripts/startup-gate-config.json`: `coldStartMs` 675 ms, `rssAfterStartMb` 218 MB, `rssAfter100CallsMb` 270 MB, `warnWithinPct` 10 |
+| `Server speed and memory` | `.github/workflows/ci.yml` | `npm run bench:server` = `npm run build:server && tsx scripts/bench-server.mts` (Node 22 in CI) | `console/scripts/bench-server-config.json`: `coldStartMs` 3000 ms, `rssAfterStartMb` 450 MB, `rssAfter100CallsMb` 700 MB (also used for `rssAfterFirstToolCallMb`), `callP95Ms` 1000 ms, `maxP95RegressionPct` 5 |
+
+`callP95RegressionPct` compares the median p95 at 50 clients with
+`console/docs/proof-agent-ux/startup-baseline.json` (baseline p95 at 50 clients
+247.21 ms, so the 5% limit allows a median p95 up to 259.57 ms).
+
+Both gates use the same script and the production bundle:
+`node --enable-source-maps --max-old-space-size=192 --max-semi-space-size=4 dist-server/server.mjs`.
+
+- **Cold start (`coldStartMs`)**: spawn of a fresh server child process until the
+  first successful `initialize` response on `/mcp` (legacy protocol `2025-11-25`).
+- **RSS after start (`rssAfterStartMb`)**: child process RSS from
+  `/proc/<pid>/status` (fallback `ps`) after `initialize`.
+- **RSS after 100 calls (`rssAfter100CallsMb`)**: RSS after 20 warm-up calls and
+  the first 100 `memory_list({})` calls of the 1-client trial. One snapshot.
+- **RSS after first `tools/call` (`rssAfterFirstToolCallMb`)**: RSS after the
+  first `memory_list({})` call on the full profile (lazy schema/handler build).
+  Diagnostic in the startup gate; checked against the 700 MB limit in the
+  benchmark gate.
+- **RSS after forced GC (`rssAfterStartGcMb`)**: startup gate only, diagnostic
+  with no threshold; GC runs through `--require
+  console/scripts/startup-gate-gc-preload.cjs` on `SIGUSR2`.
+- **Call latency (`callP95Ms`)**: client round trip for `memory_list({})` through
+  `/mcp` on the full profile at 1, 10 and 50 concurrent clients. Each trial is a
+  fixed batch; p95 is nearest rank within a trial. The reported p95 is the median
+  across trials. The threshold and the regression limit apply only to the median
+  p95 at 50 clients, never to one trial.
+- **Regression (`callP95RegressionPct`)**: percent change of that median p95 at
+  50 clients from the baseline in `startup-baseline.json`.
+
+## Sample policy
+
+| Gate | Metric | Samples | Aggregate |
+| --- | --- | --- | --- |
+| Startup gate | `coldStartMs`, `rssAfterStartMb`, `rssAfterStartGcMb`, `rssAfterFirstToolCallMb` | 5 fresh processes (default since R215; `--runs` overrides) | median of 5 |
+| Startup gate | `rssAfter100CallsMb` | 1 snapshot | single value |
+| Both gates | call latency | 20 warm-up calls per concurrency level (excluded), then **5 trials** of 300 calls per level (R289; was 3 trials) | nearest-rank p50/p95/p99 per trial, median across the 5 trials |
+| Server speed and memory | `coldStartMs`, `rssAfterStartMb`, `rssAfterFirstToolCallMb` | 3 fresh processes (`coldStartRuns` in the config) | median of 3 |
+| Server speed and memory | `rssAfter100CallsMb` | 1 snapshot | single value |
+
+Why the p95 trial count went from 3 to 5: the R283 CI failure
+`callP95RegressionPct=39.54` (limit 5) was a median of only 3 trial p95 values.
+With 300 calls per trial, the p95 tail holds about 15 of 300 samples per trial,
+and the median of 3 trial values can be moved by one slow or noisy trial. The
+median of 5 trial p95 values tolerates two noisy trials and still keeps the same
+limit (1000 ms), the same regression limit (5%), the same baseline, the same 300
+calls per trial and the same 20 warm-up calls. No threshold was raised. The
+single-sample `rssAfter100CallsMb` stays a single snapshot because it is a
+memory reading, not a percentile, and it has a wide margin (see below).
+
+## Machine-readable reports
+
+Each gate writes one small JSON report next to the existing proof reports in
+`console/docs/proof-agent-ux/`, the directory CI already uses for benchmark
+proofs and artifacts:
+
+- Startup gate: `timing-startup-gate.json`, written on every `--startup-gate`
+  run, also with `--no-write` (that flag only skips the full `startup.md` and
+  `startup.json` rewrite).
+- Server speed and memory: `timing-server-bench.json`, written on every normal
+  run (`npm run bench:server` in CI).
+- `--report=<path>` overrides the output path (used for the local runs below, so
+  no tracked file was overwritten).
+
+Report fields (schema version 1): `gate`, `generatedAt`, `runId` (GitHub run id,
+or `local` outside CI), `runAttempt`, `job`, `workflow`, `commit`, `node`,
+`machine` (`platform`, `release`, `arch`, `cpus`, `totalMemMb`), `samplePolicy`,
+`thresholdsSource`, and `metrics[]`. Each metric entry has `metric`, `unit`,
+`value`, `limit`, `ok`, `warning` (when a gate emits it), `aggregate`, `samples`,
+`sampleCount`, `min`, `median`, `max`, `spread` (`max - min`), `stdev` (sample
+standard deviation, n-1), optional `samplesUnit`, optional `baselineP95Ms`, and
+an optional `note`. For `callP95RegressionPct` the value and limit are in percent,
+while `samples` (and min/median/max/spread/stdev) are the trial p95 values in ms.
+
+The same numbers go to the job log as lines starting with `TIMING_METRIC` (gate,
+metric, samples, min, median, max, spread, stdev, value, limit, ok, runId) and
+`TIMING_REPORT` (gate, runId, path). When `GITHUB_STEP_SUMMARY` is set (GitHub
+Actions), the script appends a `### <gate> timing spread` section with the Node,
+commit, run id, machine line and those `TIMING_METRIC` / `TIMING_REPORT` lines
+to the job summary, so a red run shows its samples without a workflow change.
+The startup gate summary also keeps the R215 `STARTUP_GATE_*` and `COLD` lines;
+the server speed and memory summary now shows the spread lines too.
+
+## Observed spread (R289 local evidence)
+
+Environment: Ubuntu 24.04.5 LTS, Linux 7.0.0-38-generic x86_64, 4 vCPU, 7936 MB
+RAM, Node v24.22.1 (`npx tsx`), 2026-12-19. This is a shared cloud VM, not a
+GitHub runner, so absolute values differ from CI; the spread on unchanged code
+is the point. The production bundle was built once (`npm run build:server`) and
+the tree did not change between runs. Each gate ran 5 times sequentially:
+
+```bash
+npx tsx scripts/bench-server.mts --startup-gate --no-write --report=/tmp/r289/startup-gate-N.json
+npx tsx scripts/bench-server.mts --no-write --report=/tmp/r289/server-bench-N.json
+```
+
+### Startup gate, 5 runs
+
+Each run value is the reported median of 5 fresh processes (or the single
+snapshot for `rssAfter100CallsMb`). All 5 runs passed (exit 0); all 5 cold-start
+values printed `WARN startup-gate ... within 10% of threshold`.
+
+| Metric | Limit | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Min | Median | Max | Spread | Stdev |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `coldStartMs` (ms) | 675 | 634.39 | 638.51 | 651.87 | 644.65 | 630.87 | 630.87 | 638.51 | 651.87 | 21.00 | 8.36 |
+| `rssAfterStartMb` (MB) | 218 | 132.21 | 131.99 | 132.27 | 132.09 | 132.15 | 131.99 | 132.15 | 132.27 | 0.28 | 0.11 |
+| `rssAfter100CallsMb` (MB) | 270 | 184.02 | 184.03 | 177.10 | 186.09 | 184.30 | 177.10 | 184.03 | 186.09 | 8.99 | 3.47 |
+| `rssAfterStartGcMb` (MB, diagnostic) | none | 132.23 | 131.99 | 132.29 | 132.45 | 132.16 | 131.99 | 132.23 | 132.45 | 0.46 | 0.17 |
+| `rssAfterFirstToolCallMb` (MB, diagnostic) | none | 148.65 | 148.54 | 148.62 | 148.79 | 148.70 | 148.54 | 148.65 | 148.79 | 0.25 | 0.09 |
+
+Within one run, the 5 cold-start samples spread 22.33 to 56.93 ms. Across all 25
+samples the range was 616.32 to 684.88 ms, and 3 of 25 samples were above the
+675 ms limit while every run median stayed below it (maximum 651.87 ms). Memory
+was stable: 25 start samples 131.64 to 133.11 MB, RSS after 100 calls 177.10 to
+186.09 MB across the 5 snapshots.
+
+### Server speed and memory, 5 runs
+
+Each run value is the reported median of 3 fresh processes (or 5 trial p95
+values at 50 clients, or the single RSS snapshot). All 5 runs passed (exit 0).
+
+| Metric | Limit | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Min | Median | Max | Spread | Stdev |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `coldStartMs` (ms) | 3000 | 598.01 | 611.10 | 570.91 | 602.23 | 622.12 | 570.91 | 602.23 | 622.12 | 51.21 | 19.13 |
+| `rssAfterStartMb` (MB) | 450 | 131.89 | 132.15 | 131.50 | 131.98 | 132.97 | 131.50 | 131.98 | 132.97 | 1.47 | 0.54 |
+| `rssAfterFirstToolCallMb` (MB) | 700 | 148.52 | 147.38 | 147.17 | 146.75 | 148.39 | 146.75 | 147.38 | 148.52 | 1.77 | 0.78 |
+| `rssAfter100CallsMb` (MB) | 700 | 184.65 | 179.72 | 181.75 | 180.79 | 184.48 | 179.72 | 181.75 | 184.65 | 4.93 | 2.21 |
+| `callP95Ms` at 50 clients (ms) | 1000 | 208.65 | 201.89 | 206.35 | 211.09 | 208.17 | 201.89 | 208.17 | 211.09 | 9.20 | 3.43 |
+| `callP95RegressionPct` (%) | 5 | -15.60 | -18.33 | -16.53 | -14.61 | -15.79 | -18.33 | -15.79 | -14.61 | 3.72 | 1.39 |
+
+Within one run, the 5 trial p95 values at 50 clients spread 13.70 to 37.70 ms;
+across all 25 trials the range was 184.81 to 232.48 ms. With 3 trials instead of
+5, one outlier trial of that size moves the median more. Cold start across the
+15 fresh processes (3 per run) ranged 542.99 to 688.19 ms, with within-run spread
+25.97 to 92.33 ms.
+
+### CI evidence from R283 (unchanged server code)
+
+- `Server startup and memory gate` failed on cold start only:
+  `coldStartMs=683.20` (limit 675), 5 samples 717.59, 683.20, 680.78, 679,
+  686.50 ms; the next commit passed on the same unchanged code. This matches
+  the local spread: one slow process can raise the median by about 10 to 40 ms.
+- `Server speed and memory` failed on `ac957a34` with
+  `callP95RegressionPct=39.54` (limit 5) `[median of 3 trials]`, and passed on
+  the next commit `8a0a3664`; no server code changed between them. The 3-trial
+  median was the unsupported sample; R289 raises it to 5 trials without moving
+  the limit or baseline.
+
+## How to read a red run
+
+1. Open the gate's timing report artifact (`timing-startup-gate.json` or
+   `timing-server-bench.json`) or the job summary. Read `value`, `limit`,
+   `samples`, `min`, `median`, `max`, `spread`, `stdev`, `runId` and the `node` /
+   `machine` / `commit` fields. The report is written even when the gate fails.
+2. For the startup gate, the gate fails only when the median of 5 fresh
+   processes is above the limit. Compare the 5 samples with the limit and with
+   the spread. If the minimum sample is below the limit and the median is only
+   slightly above it (for example 683 ms vs 675 ms) and the spread is tens of
+   ms, the evidence points to runner noise, not a regression. If the minimum
+   sample or nearly all samples are above the limit, or the next different commit
+   shows the same shift, treat it as a regression and inspect the startup path.
+   Memory failures are unusual: local RSS is about 132 MB after start and about
+   184 MB after 100 calls, far below 218 / 270 MB; check for a code or bundle
+   change that adds memory at startup.
+3. For the server speed and memory gate, look at the p95 trial samples first.
+   The median p95 at 50 clients must be at or below 1000 ms and within 5% of the
+   baseline (allowed median 259.57 ms). If one or two trial samples are slow
+   while the median is close to baseline and the spread is larger than the
+   observed 14 to 38 ms, the median of 5 damped a runner spike; the report now
+   shows those trials. If the minimum trial p95 is already above the allowed
+   median, or several commits in a row fail with the same samples, treat it as a
+   real latency regression. For `callP95RegressionPct`, the percent limit (5%)
+   is compared with `baselineP95Ms`; the percent change alone can look large
+   while the value is still small or negative.
+4. A failed gate is not retried to make it pass: `gate-integrity` fails attempt 2
+   and later. Fix the first failure in a new commit, or record the spread
+   evidence if the failure is runner noise.
+
+## Threshold rule
+
+A threshold, baseline or gate frequency changes **only** from fresh multi-run
+evidence collected with the documented method on the stated machine and Node
+version, plus a separate recorded decision (D26-A). One red run, one noisy
+sample, one commit or one local machine is not enough. R289 changes no threshold:
+the 675 ms / 218 MB / 270 MB startup-gate limits, the 1000 ms p95 limit, the 5%
+regression limit, `startup-baseline.json`, `gate-integrity` and the no-retry
+policy stay as they are. The only policy change is the p95 trial count, raised
+from 3 to 5 to stabilize the median that the existing limits judge.
+
+## Reproduce locally
+
+From `console/` after `npm ci` and `npm run build:server`:
+
+```bash
+npx tsx scripts/bench-server.mts --startup-gate --no-write
+npx tsx scripts/bench-server.mts --no-write
+```
+
+The startup gate writes `timing-startup-gate.json` in
+`console/docs/proof-agent-ux/` (even with `--no-write`); the benchmark writes
+`timing-server-bench.json` there and also rewrites `startup.md` and
+`startup.json` unless `--no-write` is given. Use `--report=<path>` to keep local
+evidence out of the tree.
+
+Related: [startup.md](proof-agent-ux/startup.md) (the R14 benchmark report),
+[R215 memory gate instrument](proof/r215-memory-gate-instrument.md) and
+[R289 timing diagnostics proof](proof/r289-t77-timing-diagnostics.md).

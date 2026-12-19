@@ -5,6 +5,25 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Timing-gate spread diagnostics (R289 / T77)
+
+Each timing gate now writes one small machine-readable JSON report under
+`console/docs/proof-agent-ux/` and prints `TIMING_METRIC` lines with the
+samples, min/median/max, spread, stdev, limit and run id: startup gate
+`timing-startup-gate.json` (written even with `--no-write`), server benchmark
+`timing-server-bench.json`. When `GITHUB_STEP_SUMMARY` is set, the script also
+appends the spread lines and run/machine info to the job summary, so both gates
+show the spread without a workflow change. Raised only `trialsPerLevel` 3 -> 5 in
+`console/scripts/bench-server-config.json` so the median p95 at 50 clients is
+based on 5 trials instead of 3; no threshold, baseline, `gate-integrity` rule or
+retry policy changed (D26-A). Documented in `console/docs/timing-gates.md` with
+local 5-run spread on an unchanged tree (Node v24.22.1, Ubuntu 24.04.5, 4 vCPU):
+startup gate cold-start medians 630.87-651.87 ms (spread 21.00 ms, limit 675),
+server benchmark p95 at 50 clients 201.89-211.09 ms (spread 9.20 ms, limit 1000)
+and regression -18.33% to -14.61% (limit 5%). Version stays 0.1.72, 382 tools in
+52 groups, 88 suites, 7 profiles; no test assertions, `runtime.ts` or git tools
+changed. Proof: `console/docs/proof/r289-t77-timing-diagnostics.md`.
+
 ### Task input resume and partial fulfillment (R285)
 
 Fixed the Tasks extension input flow found by R278 / T71. `TaskJobStore.answer`

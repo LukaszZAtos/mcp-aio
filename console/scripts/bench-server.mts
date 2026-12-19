@@ -9,26 +9,37 @@
  * - RAM: process RSS after ready and after 100 simple tool calls,
  * - `tools/list` latency for all 7 client profiles,
  * - p50/p95/p99 for a simple `memory_list` call at 1, 10 and 50 concurrent clients:
- *   fixed 300 calls per trial, 3 trials per concurrency level, 20 warm-up calls
- *   per level excluded, and the median of the three trials reported. The p95
- *   threshold and the 5% regression limit apply to that median, never one trial.
+ *   fixed 300 calls per trial, 5 trials per concurrency level (R289), 20 warm-up
+ *   calls per level excluded, and the median of the five trials reported. The
+ *   p95 threshold and the 5% regression limit apply to that median, never one
+ *   trial.
  *
  * Results go to `docs/proof-agent-ux/startup.json` and `startup.md`; when
  * `startup-baseline.json` exists the table shows before/after. Thresholds live
  * in `scripts/bench-server-config.json` and fail the run when missed.
  *
+ * R289: each gate also writes one small machine-readable timing report (R289 /
+ * T77) under `docs/proof-agent-ux/`: `timing-startup-gate.json` for
+ * `--startup-gate` and `timing-server-bench.json` for the server benchmark. Each
+ * metric lists its samples, min/median/max, spread (max - min), sample standard
+ * deviation, limit and the run id. `--report=<path>` overrides the path and
+ * `--startup-gate --no-write` still writes the timing report (only the full
+ * startup.md/startup.json rewrite is skipped). No threshold changed.
+ *
  * Run from `console/`:
  *   npx tsx scripts/bench-server.mts
  *   npx tsx scripts/bench-server.mts --write-baseline
  *   npx tsx scripts/bench-server.mts --runs=1 --calls=20 --no-write
+ *   npx tsx scripts/bench-server.mts --startup-gate --no-write
+ *   npx tsx scripts/bench-server.mts --startup-gate --no-write --report=/tmp/startup-gate.json
  */
 import { spawn } from 'node:child_process'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { cpus, platform, release, totalmem } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { renderMemorySection, type MemoryLoadReport } from './memory-report.mts'
@@ -41,6 +52,10 @@ const baselinePath = join(proofDir, 'startup-baseline.json')
 const outputJsonPath = join(proofDir, 'startup.json')
 const outputMdPath = join(proofDir, 'startup.md')
 const memoryLoadJsonPath = join(proofDir, 'memory-load.json')
+// R289 / T77: one timing report per gate, written under the existing proof
+// directory that CI already uploads as artifacts.
+const timingStartupGateReportPath = join(proofDir, 'timing-startup-gate.json')
+const timingServerBenchReportPath = join(proofDir, 'timing-server-bench.json')
 
 const PROFILE_IDS = ['gateway', 'minimal', 'coding', 'orchestrator', 'research', 'ops', 'full'] as const
 const BENCH_TOOL = 'memory_list'
@@ -144,6 +159,48 @@ interface StartupGateDiagnostics {
     rssAfterFirstToolCallMb: MetricSpread
   }
   rssAfter100CallsMb: MetricSpread
+}
+
+interface TimingMetricReport {
+  metric: string
+  unit: string
+  samplesUnit?: string
+  value: number
+  limit: number | null
+  ok: boolean | null
+  warning?: boolean
+  aggregate: string
+  samples: number[]
+  sampleCount: number
+  min: number
+  median: number
+  max: number
+  spread: number
+  stdev: number
+  note?: string
+  baselineP95Ms?: number
+}
+
+interface TimingGateReport {
+  schemaVersion: number
+  gate: 'startup-memory-gate' | 'server-bench'
+  generatedAt: string
+  runId: string
+  runAttempt: number | null
+  job: string | null
+  workflow: string | null
+  commit: string | null
+  node: string
+  machine: {
+    platform: string
+    release: string
+    arch: string
+    cpus: number
+    totalMemMb: number
+  }
+  samplePolicy: string
+  thresholdsSource: string
+  metrics: TimingMetricReport[]
 }
 
 interface BenchRun {
@@ -272,6 +329,46 @@ function spreadOf(samples: number[]): MetricSpread {
     max: round(Math.max(...samples)),
     stdev: round(sampleStdDev(samples)),
   }
+}
+
+function timingMetricReport(input: {
+  metric: string
+  unit: string
+  samplesUnit?: string
+  value: number
+  limit: number | null
+  ok: boolean | null
+  warning?: boolean
+  aggregate: string
+  samples: number[]
+  note?: string
+  baselineP95Ms?: number
+}): TimingMetricReport {
+  const spread = spreadOf(input.samples)
+  const report: TimingMetricReport = {
+    metric: input.metric,
+    unit: input.unit,
+    value: round(input.value),
+    limit: input.limit,
+    ok: input.ok,
+    aggregate: input.aggregate,
+    samples: spread.values,
+    sampleCount: spread.samples,
+    min: spread.min,
+    median: spread.median,
+    max: spread.max,
+    spread: round(Math.max(0, spread.max - spread.min)),
+    stdev: spread.stdev,
+  }
+  if (input.samplesUnit) report.samplesUnit = input.samplesUnit
+  if (input.warning !== undefined) report.warning = input.warning
+  if (input.note) report.note = input.note
+  if (input.baselineP95Ms !== undefined) report.baselineP95Ms = round(input.baselineP95Ms)
+  return report
+}
+
+function gateRunId(): string {
+  return process.env.GITHUB_RUN_ID ?? 'local'
 }
 
 function payloadOf(contentType: string, text: string): Record<string, unknown> {
@@ -1008,6 +1105,197 @@ async function main(): Promise<void> {
   }
 
   const gateChecks = gateConfig ? evaluateStartupGate(run, gateConfig) : []
+
+  // R289 / T77: one small machine-readable report per gate with the samples,
+  // min/median/max, spread, limit and run id for every measured number.
+  const p95TrialsAt50 = load.latency.find((entry) => entry.concurrency === 50)?.trialP95Ms ?? []
+  const timingMetrics: TimingMetricReport[] = []
+  if (startupGate && gateConfig) {
+    const gateCheck = (metric: string) => gateChecks.find((check) => check.metric === metric)
+    const gated = (metric: string, samples: number[], aggregate: string, note?: string): TimingMetricReport => {
+      const check = gateCheck(metric)
+      const actual = metric === 'coldStartMs' ? run.coldStartMs : metric === 'rssAfterStartMb' ? run.rssAfterStartMb : run.rssAfter100CallsMb
+      return timingMetricReport({
+        metric,
+        unit: metric === 'coldStartMs' ? 'ms' : 'MB',
+        value: actual,
+        limit: check?.limit ?? null,
+        ok: check?.ok ?? null,
+        warning: check?.warning,
+        aggregate,
+        samples,
+        note,
+      })
+    }
+    timingMetrics.push(
+      gated('coldStartMs', coldSamples, `median of ${config.coldStartRuns} fresh processes`),
+      gated('rssAfterStartMb', rssStartSamples, `median of ${config.coldStartRuns} fresh processes after initialize`),
+      gated(
+        'rssAfter100CallsMb',
+        [run.rssAfter100CallsMb],
+        'single snapshot after warm-up calls and the first 100 calls of the 1-client trial',
+        'one sample, as in the gate method; not a percentile',
+      ),
+    )
+    if (run.rssAfterStartGcMb !== undefined) {
+      timingMetrics.push(
+        timingMetricReport({
+          metric: 'rssAfterStartGcMb',
+          unit: 'MB',
+          value: run.rssAfterStartGcMb,
+          limit: null,
+          ok: null,
+          aggregate: `median of ${config.coldStartRuns} fresh processes after forced GC`,
+          samples: rssStartGcSamples,
+          note: 'diagnostic only; no gate threshold',
+        }),
+      )
+    }
+    timingMetrics.push(
+      timingMetricReport({
+        metric: 'rssAfterFirstToolCallMb',
+        unit: 'MB',
+        value: run.rssAfterFirstToolCallMb ?? 0,
+        limit: null,
+        ok: null,
+        aggregate: `median of ${config.coldStartRuns} fresh processes after the first tools/call`,
+        samples: rssFirstToolCallSamples,
+        note: 'diagnostic only; no gate threshold',
+      }),
+    )
+  } else {
+    const benchCheck = (metric: string) => checks.find((check) => check.metric === metric)
+    const benchMetric = (
+      metric: string,
+      unit: string,
+      value: number,
+      samples: number[],
+      aggregate: string,
+      extra: { samplesUnit?: string; note?: string; baselineP95Ms?: number; limit?: number } = {},
+    ): TimingMetricReport => {
+      const check = benchCheck(metric)
+      return timingMetricReport({
+        metric,
+        unit,
+        value,
+        limit: check?.limit ?? extra.limit ?? null,
+        ok: check?.ok ?? null,
+        aggregate,
+        samples,
+        samplesUnit: extra.samplesUnit,
+        note: extra.note,
+        baselineP95Ms: extra.baselineP95Ms,
+      })
+    }
+    timingMetrics.push(
+      benchMetric('coldStartMs', 'ms', run.coldStartMs, coldSamples, `median of ${config.coldStartRuns} fresh processes`),
+      benchMetric('rssAfterStartMb', 'MB', run.rssAfterStartMb, rssStartSamples, `median of ${config.coldStartRuns} fresh processes after initialize`),
+      benchMetric(
+        'rssAfterFirstToolCallMb',
+        'MB',
+        run.rssAfterFirstToolCallMb ?? 0,
+        rssFirstToolCallSamples,
+        `median of ${config.coldStartRuns} fresh processes after the first tools/call`,
+        { note: 'uses the rssAfter100CallsMb limit' },
+      ),
+      benchMetric(
+        'rssAfter100CallsMb',
+        'MB',
+        run.rssAfter100CallsMb,
+        [run.rssAfter100CallsMb],
+        'single snapshot after warm-up calls and the first 100 calls of the 1-client trial',
+        { note: 'one sample, as in the benchmark method; not a percentile' },
+      ),
+      benchMetric(
+        'callP95Ms',
+        'ms',
+        p95At50,
+        p95TrialsAt50,
+        `median of ${config.trialsPerLevel} trial p95 values at 50 clients`,
+        { note: `${config.warmupCalls} warm-up calls per level excluded; each trial is ${config.callsPerLevel} calls; nearest-rank p95 per trial` },
+      ),
+    )
+    const regressionCheck = benchCheck('callP95RegressionPct')
+    if (regressionCheck && baselineP95At50) {
+      timingMetrics.push(
+        timingMetricReport({
+          metric: 'callP95RegressionPct',
+          unit: '%',
+          samplesUnit: 'ms',
+          value: regressionCheck.actual,
+          limit: regressionCheck.limit,
+          ok: regressionCheck.ok,
+          aggregate: 'percent change of the median p95 at 50 clients from startup-baseline.json; samples are trial p95 values in ms',
+          samples: p95TrialsAt50,
+          baselineP95Ms: baselineP95At50,
+          note: `limit ${regressionCheck.limit}% above baseline p95 ${baselineP95At50} ms (allowed median p95 <= ${round(baselineP95At50 * (1 + regressionCheck.limit / 100))} ms)`,
+        }),
+      )
+    }
+  }
+  const timingReport: TimingGateReport = {
+    schemaVersion: 1,
+    gate: startupGate ? 'startup-memory-gate' : 'server-bench',
+    generatedAt: run.generatedAt,
+    runId: gateRunId(),
+    runAttempt: process.env.GITHUB_RUN_ATTEMPT ? Number.parseInt(process.env.GITHUB_RUN_ATTEMPT, 10) : null,
+    job: process.env.GITHUB_JOB ?? null,
+    workflow: process.env.GITHUB_WORKFLOW ?? null,
+    commit: process.env.GITHUB_SHA ?? null,
+    node: run.environment.node,
+    machine: {
+      platform: run.environment.platform,
+      release: run.environment.release,
+      arch: run.environment.arch,
+      cpus: run.environment.cpus,
+      totalMemMb: run.environment.totalMemMb,
+    },
+    samplePolicy: startupGate
+      ? `coldStartMs and rssAfterStartMb: median of ${config.coldStartRuns} fresh processes; rssAfter100CallsMb: single snapshot after ${config.warmupCalls} warm-up calls and the first 100 calls of the 1-client trial; RSS after GC and after the first tools/call: diagnostic only. No threshold changed.`
+      : `coldStartMs: median of ${config.coldStartRuns} fresh processes; rssAfterStartMb and rssAfterFirstToolCallMb: median of those runs; rssAfter100CallsMb: single snapshot after ${config.warmupCalls} warm-up calls and the first 100 calls of the 1-client trial; call p95: ${config.warmupCalls} warm-up calls per concurrency level excluded, ${config.trialsPerLevel} trials of ${config.callsPerLevel} calls per level, nearest-rank p95 per trial, median of trials at 50 clients; callP95RegressionPct compares that median with startup-baseline.json. No threshold changed.`,
+    thresholdsSource: startupGate
+      ? 'scripts/startup-gate-config.json'
+      : 'scripts/bench-server-config.json (regression baseline: docs/proof-agent-ux/startup-baseline.json)',
+    metrics: timingMetrics,
+  }
+  const reportOverride = argValue('report')
+  const timingReportPath = reportOverride
+    ? isAbsolute(reportOverride)
+      ? reportOverride
+      : resolve(consoleRoot, reportOverride)
+    : startupGate
+      ? timingStartupGateReportPath
+      : timingServerBenchReportPath
+  const timingMetricLines = timingReport.metrics.map(
+    (metric) =>
+      `TIMING_METRIC gate=${timingReport.gate} metric=${metric.metric} samples=${metric.sampleCount} min=${metric.min} median=${metric.median} max=${metric.max} spread=${metric.spread} stdev=${metric.stdev} value=${metric.value}${metric.samplesUnit ? ` samplesUnit=${metric.samplesUnit}` : ''} limit=${metric.limit ?? 'none'} ok=${metric.ok === null ? 'diagnostic' : metric.ok ? 'PASS' : 'FAIL'} runId=${timingReport.runId}`,
+  )
+  for (const line of timingMetricLines) console.log(line)
+  const timingReportLine = `TIMING_REPORT gate=${timingReport.gate} runId=${timingReport.runId} path=${timingReportPath}`
+  if (startupGate || !noWrite || reportOverride !== null) {
+    await mkdir(dirname(timingReportPath), { recursive: true })
+    await writeFile(timingReportPath, `${JSON.stringify(timingReport, null, 2)}\n`, 'utf8')
+    console.log(timingReportLine)
+  }
+  // R289: write the spread lines straight to the job summary so a red run
+  // shows its samples without a workflow change. In GitHub Actions
+  // GITHUB_STEP_SUMMARY is set; outside CI this does nothing.
+  const summaryFile = process.env.GITHUB_STEP_SUMMARY
+  if (summaryFile) {
+    const timingRunLabel = startupGate ? 'Server startup and memory gate' : 'Server speed and memory'
+    const machine = timingReport.machine
+    const section = [
+      `### ${timingRunLabel} timing spread (run ${timingReport.runId})`,
+      `- Node: \`${timingReport.node}\`, commit: \`${timingReport.commit ?? 'local'}\`, job: \`${timingReport.job ?? 'local'}\`, machine: ${machine.platform} ${machine.release} ${machine.arch}, ${machine.cpus} CPUs, ${machine.totalMemMb} MB`,
+      '```',
+      ...timingMetricLines,
+      timingReportLine,
+      '```',
+      '',
+    ].join('\n')
+    await appendFile(summaryFile, section, 'utf8')
+    console.log(`TIMING_SUMMARY file=${summaryFile} gate=${timingReport.gate} runId=${timingReport.runId}`)
+  }
 
   console.log(
     `BENCH cold=${run.coldStartMs.toFixed(1)}ms rssStart=${run.rssAfterStartMb.toFixed(1)}MB rssFirst=${(run.rssAfterFirstToolCallMb ?? 0).toFixed(1)}MB rss100=${run.rssAfter100CallsMb.toFixed(1)}MB rssAll=${run.rssAfterAllCallsMb.toFixed(1)}MB median_p95@50=${p95At50.toFixed(1)}ms (median of ${config.trialsPerLevel} trials, ${config.callsPerLevel} calls each, ${config.warmupCalls} warm-up calls/level excluded)`,
