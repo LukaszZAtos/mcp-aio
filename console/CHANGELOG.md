@@ -57,6 +57,9 @@ input schema change, no workflow or site change. `outputSchema` for
 `tools/list` snapshot hashes changed; `context-cost-prefix-hashes.json` and
 documented token totals were left unchanged per the task constraint and need a
 release-cut decision. Proof: `console/docs/proof/r314-no-polish-leftovers.md`.
+### Contributor guide matching the gates on main (R315)
+
+Added `console/docs/contributing.md` as the one page a contributor reads before adding a tool or a host: the tool files, description template, 8-parameter limit, annotations, `outputSchema`, snapshot refresh, tests and proof; the host lists, `config <host>`, matrix copies, doc page and host smoke test; single sources for documented numbers and `check:facts`; frozen probes and prefix hashes with the rules for when they may change; what never to change to get a green run; and the local command order before a push. Linked it from `console/README.md` and the new `console/docs/README.md` index, and added the light `console/scripts/check-contributing-guide.mts` check that every command named in the guide exists in a `package.json` or a workflow. No version bump, tool, host, server code, test, threshold, workflow, conformance baseline or past proof change. Proof: `console/docs/proof/r315-contributor-guide.md`.
 
 ### Site: host and visitor protections section (R312)
 

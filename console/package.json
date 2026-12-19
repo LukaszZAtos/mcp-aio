@@ -27,7 +27,8 @@
     "security:scan": "tsx scripts/dependency-scan.mts",
     "surface:pin": "tsx scripts/surface-pin.mts",
     "capability-map": "tsx scripts/generate-capability-map.mts",
-    "i18n:gate": "tsx scripts/i18n-hardcoded-gate.mts"
+    "i18n:gate": "tsx scripts/i18n-hardcoded-gate.mts",
+    "check:contributing-guide": "tsx scripts/check-contributing-guide.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

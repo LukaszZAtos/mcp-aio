@@ -1,0 +1,23 @@
+# Console documentation index
+
+Start with the [console README](../README.md) for the architecture, tool
+catalogue and API.
+
+Before you change a tool, a host or a documented number, read
+[contributing.md](contributing.md). It lists the rules from the workflows,
+scripts and tests, with the real commands and limits.
+
+| Document | What it covers |
+| --- | --- |
+| [contributing.md](contributing.md) | Add a tool or a host, change a number, frozen probes, prefix hashes, limits never to change and the local command order before a push |
+| [hosts/README.md](hosts/README.md) | Host configurations, `setup`, `config <host>` and OAuth |
+| [host-matrix.md](host-matrix.md) | Host versions, extension support, checked dates and refresh checklist |
+| [timing-gates.md](timing-gates.md) | Startup, memory and p95 gates, sample policy and threshold rule |
+| [mcp-conformance.md](mcp-conformance.md) | Official MCP conformance audit and expected-failure baseline |
+| [tool-search-quality.md](tool-search-quality.md) | `tool_search` quality, frozen control sets and the per-stage frozen-set rule |
+| [agent-ux.md](agent-ux.md) | Agent UX baseline and blind control sets |
+| [tool-discovery.md](tool-discovery.md) | Gateway discovery cost and measured schema tokens |
+| [context-cost-model.md](context-cost-model.md) | Context cost figures, cache formula and prefix hash check |
+| [suite-catalog.md](suite-catalog.md) | Suite rows from 60 up and the catalogue rule |
+| [proof-security/README.md](proof-security/README.md) | Dependency and surface scan report |
+| [operator-runbook.md](operator-runbook.md) | Operator guide, OAuth, limits, runbooks and SLOs |

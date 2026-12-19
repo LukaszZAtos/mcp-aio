@@ -225,6 +225,8 @@ Provider API keys live exclusively on the server (inside AES-256-GCM encrypted `
 
 ### Development Setup
 
+Before you add a tool or a host, or change a documented number, read the [contributor guide](docs/contributing.md). It lists the real commands and limits from the workflows, scripts and tests.
+
 ```bash
 git clone https://github.com/LukaszZAtos/mcp-aio.git
 cd mcp-aio/console
