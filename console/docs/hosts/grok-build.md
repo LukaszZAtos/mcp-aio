@@ -29,6 +29,15 @@ bearer_token_env_var = "AENV_TOKEN"
 3. Keep the `gateway` profile. MCP Apps has no app bridge, Skills use
    `x.ai/skills/list`, and Tasks or Events are not supported.
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config grok-build --oauth
+node agent-env-mcp-server/dist/index.js config grok-build --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `[mcp_servers.mcp-aio]` TOML entry with the remote URL and OAuth. The second adds `bearer_token_env_var = "AENV_TOKEN"`, an environment reference only. Without `--oauth`, `config grok-build` prints the local `node` command line in TOML instead.
+
 ## Host support (2026-12-18)
 
 - Versions: min 2.0.9, verified 2.0.15.

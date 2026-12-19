@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
+import { statSync } from 'node:fs'
 import { open, readFile, rm, stat } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
+import { fileURLToPath } from 'node:url'
 
 import { config } from './config.js'
 import {
@@ -13,6 +15,8 @@ import {
   type HostMatrixReport,
 } from './lib/host-matrix.js'
 import { inspectHostConfig, normalizeSetupHost, SETUP_HOSTS } from './setup-installer.js'
+import { CONFIG_HOSTS } from './config-snippets.js'
+import { HOSTS } from './hostconfig.js'
 import {
   inspectAgentHome,
   readSchemaManifest,
@@ -61,12 +65,22 @@ export interface DoctorSchemaInfo {
   }
 }
 
+export interface HostCoverage {
+  hosts: number
+  configEntries: number
+  docPages: number
+  missingConfig: string[]
+  missingDocs: string[]
+  docsDir: string | null
+}
+
 export interface DoctorReport {
   lines: DoctorLine[]
   next: string
   exitCode: 0 | 1
   schema: DoctorSchemaInfo
   hostMatrix?: HostMatrixReport
+  hostCoverage?: HostCoverage
   durationMs: number
 }
 
@@ -563,6 +577,51 @@ function hostMatrixLines(host: NonNullable<ReturnType<typeof normalizeSetupHost>
   return lines
 }
 
+function findHostsDocsDir(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const candidates = [
+    resolve(process.cwd(), 'docs', 'hosts'),
+    resolve(process.cwd(), 'console', 'docs', 'hosts'),
+    resolve(here, '..', '..', 'docs', 'hosts'),
+    resolve(here, '..', '..', 'console', 'docs', 'hosts'),
+  ]
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isDirectory()) return candidate
+    } catch {
+      // try the next location
+    }
+  }
+  return null
+}
+
+function hostCoverage(): { line: DoctorLine; coverage: HostCoverage } {
+  const docsDir = findHostsDocsDir()
+  const missingConfig = SETUP_HOSTS.filter(
+    (host) => !(CONFIG_HOSTS as readonly string[]).includes(host) || !(HOSTS as readonly string[]).includes(host),
+  )
+  const missingDocs = docsDir ? SETUP_HOSTS.filter((host) => !existsHostPage(docsDir, host)) : []
+  const documentedOnly = missingConfig.filter((host) => !missingDocs.includes(host))
+  const configEntries = SETUP_HOSTS.length - missingConfig.length
+  const docPages = docsDir ? SETUP_HOSTS.length - missingDocs.length : 0
+  const detail = docsDir
+    ? `${configEntries}/${SETUP_HOSTS.length} hosts have a config entry; ${docPages}/${SETUP_HOSTS.length} have a host page; ${documentedOnly.length} documented only${missingConfig.length ? ` (${missingConfig.join(', ')}; no fail for a documented-only host)` : ''}`
+    : `${configEntries}/${SETUP_HOSTS.length} hosts have a config entry; host pages not found next to this checkout (docs/hosts)`
+  const status: DoctorStatus = docsDir && missingConfig.length === 0 && missingDocs.length === 0 ? 'ok' : 'warn'
+  return {
+    line: line(status, 'host coverage', detail),
+    coverage: { hosts: SETUP_HOSTS.length, configEntries, docPages, missingConfig, missingDocs, docsDir },
+  }
+}
+
+function existsHostPage(docsDir: string, host: string): boolean {
+  try {
+    return statSync(join(docsDir, `${host}.md`)).isFile()
+  } catch {
+    return false
+  }
+}
+
 async function checkHost(
   options: DoctorOptions,
 ): Promise<{ lines: DoctorLine[]; url: string | null; matrix: HostMatrixReport | null }> {
@@ -629,6 +688,8 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   const schema = await checkSchema(resolve(config.home))
   lines.push(...schema.lines)
   lines.push(...hostCheck.lines)
+  const coverage = hostCoverage()
+  lines.push(coverage.line)
   lines.push(await checkPort(url, raw))
   lines.push(await checkToken(token))
   const mcp = await checkMcp(effectiveOptions, token)
@@ -643,6 +704,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     exitCode,
     schema: schema.info,
     ...(hostCheck.matrix ? { hostMatrix: hostCheck.matrix } : {}),
+    hostCoverage: coverage.coverage,
     durationMs,
   }
 }
@@ -669,6 +731,7 @@ export function formatDoctorJson(report: DoctorReport): string {
         migration: report.schema.migration,
       },
       ...(report.hostMatrix ? { hostMatrix: report.hostMatrix } : {}),
+      ...(report.hostCoverage ? { hostCoverage: report.hostCoverage } : {}),
     },
     null,
     2,

@@ -86,6 +86,14 @@ and [PR #3655](https://github.com/modelcontextprotocol/modelcontextprotocol/pull
 [Protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras)
 and [Inspector CLI](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/cli).
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config inspector --oauth
+```
+
+`config inspector` prints the Inspector CLI command above for `https://mcp.zielu.uk/mcp?profile=gateway`; Inspector keeps no persistent config file. Pass `--profile <id>` to change the profile.
+
 ## Host support (2026-12-18)
 
 - Versions: min 2.19.0, verified 2.20.0.

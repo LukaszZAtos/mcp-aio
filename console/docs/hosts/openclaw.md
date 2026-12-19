@@ -51,6 +51,15 @@ Fallback Bearer header (only on explicit request, never a literal token):
 4. Run `node agent-env-mcp-server/dist/index.js setup --host openclaw` for the
    support notes and `doctor --host openclaw` for the matrix row.
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config openclaw --oauth
+node agent-env-mcp-server/dist/index.js config openclaw --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `mcp.servers` JSON snippet with the remote URL and OAuth. The second adds `Authorization: Bearer ${AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config openclaw` prints the local `mcpServers` snippet with the `node` command line instead (merge it into `mcp.servers` as above).
+
 ## Host support (2026-12-18)
 
 - Versions: min 2026.12.5, verified 2026.12.15 (2026-12-18).

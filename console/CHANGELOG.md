@@ -5,6 +5,24 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Hosts: one-command config coverage guard, doctor coverage and docs (R313)
+
+All 20 hosts in `SETUP_HOSTS` already had a `config <host>` entry in
+`CONFIG_HOSTS` and in the legacy `HOSTS` table on main, plus a page in
+`console/docs/hosts/`, so no host gained a config. Added a drift check to
+`console/tests/host-smoke.test.ts`: every host id must have both config entries,
+a rendered remote and local snippet with the `gateway` URL, a token variant
+that keeps only an environment reference, and a host page that names
+`config <host>` and links a vendor source. Fixed the Cursor remote entry to drop
+the `type` field Cursor does not read (`config-snippets.ts` and `hostconfig.ts`,
+root and console copies). Added a `## One-command config` section to the 14 host
+pages that did not name the generator command. `doctor` now always prints a
+`host coverage` line and adds `hostCoverage` to `--json` (20/20 config entries,
+20/20 host pages, 0 documented only); a documented host without a config entry
+is a warning, never a failure. No server behaviour, host list, threshold,
+conformance baseline, site or console UI change. Proof:
+`console/docs/proof/r313-config-all-hosts.md`.
+
 ### Site: host and visitor protections section (R312)
 
 Added the `#protections` section after Security on the root site, in all six

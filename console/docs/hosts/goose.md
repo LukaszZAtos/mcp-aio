@@ -24,6 +24,15 @@ The fallback token is an environment reference only; never paste a token.
 
 Source: <https://goose-docs.ai/docs/guides/config-files>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config goose --oauth
+node agent-env-mcp-server/dist/index.js config goose --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `extensions` YAML block with `type: streamable_http`, the remote URL and OAuth. The second lists `AENV_TOKEN` in `envs`, an environment reference only. Without `--oauth`, `config goose` prints the local `stdio` extension with the `node` command line instead.
+
 ## Host support (2026-12-18)
 
 - Versions: min 1.62.0, verified 1.62.0 (1.63.0 from 2026-12-10 changes no

@@ -84,6 +84,7 @@ function jsonRemote(host: string, url: string, tokenEnv?: string, options?: Host
     : NOTE
   let entry: Record<string, unknown>
   if (host === 'vscode') entry = { type: 'http', url, ...headers }
+  else if (host === 'cursor') entry = { url, ...headers }
   else if (host === 'zed') entry = { url, ...headers }
   else if (host === 'windsurf') entry = { serverUrl: url, ...headers }
   else if (host === 'antigravity') entry = { serverUrl: url, ...headers }

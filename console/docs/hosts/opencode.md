@@ -50,6 +50,15 @@ Fallback Bearer header (only on explicit request, never a literal token):
    verified). MCP Apps is not rendered by the CLI.
 4. Run `doctor --host opencode --json` for the same row and advice.
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config opencode --oauth
+node agent-env-mcp-server/dist/index.js config opencode --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `mcp.servers` JSON snippet with `type: "remote"`, the remote URL and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config opencode` prints the local `mcpServers` snippet with the `node` command line instead (merge it into `mcp.servers` as above).
+
 ## Host support (2026-12-18)
 
 - Versions: min 2.4.0, verified 2.5.1 (2026-12-09).

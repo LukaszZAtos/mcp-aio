@@ -233,6 +233,12 @@ export function renderConfigSnippet(host: string, entryPath: string, options?: C
     return `${JSON.stringify({ _comment: note, mcpServers: { [SERVER_NAME]: entry } }, null, 2)}\n`
   }
 
+  if (normalized === 'cursor' && remote) {
+    // Cursor remote entries use url and headers only; there is no type field.
+    const headers = authHeader ? { headers: { Authorization: authHeader } } : {}
+    return `${JSON.stringify({ _comment: note, mcpServers: { [SERVER_NAME]: { url, ...headers } } }, null, 2)}\n`
+  }
+
   if (remote) {
     return `${JSON.stringify(
       { _comment: note, mcpServers: { [SERVER_NAME]: { type: 'http', url, ...(authHeader ? { headers: { Authorization: authHeader } } : {}) } } },

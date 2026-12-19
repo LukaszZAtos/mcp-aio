@@ -54,6 +54,15 @@ substitutes an empty string and the server answers 401.
 
 Source: <https://docs.windsurf.com/plugins/cascade/mcp>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config windsurf --oauth
+node agent-env-mcp-server/dist/index.js config windsurf --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `mcpServers` entry with `serverUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config windsurf` prints the local `node` command line and `mcpServers` snippet instead; pass the path explicitly when it differs.
+
 ## Host support (2026-12-19)
 
 - Versions: min 3.16.16, verified 3.17.16 (2026-12-09; local MCP sign-in and

@@ -26,6 +26,15 @@ CLI. Postman CLI 1.95.0 adds the same MCP support.
 Run `node agent-env-mcp-server/dist/index.js setup --host postman` for the
 printed URL and notes and `doctor --host postman --json` for the matrix row.
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config postman --oauth
+node agent-env-mcp-server/dist/index.js config postman --oauth --token-env AENV_TOKEN
+```
+
+Postman has no MCP config file. `config postman` prints the remote URL with the `gateway` profile and the setup notes for the Postman app or CLI; no token value is printed.
+
 ## Host support (2026-12-18)
 
 - Versions: min 12.39.0, verified 12.40.2 (2026-12-09).

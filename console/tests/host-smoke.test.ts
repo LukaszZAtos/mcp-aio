@@ -418,6 +418,46 @@ async function main(): Promise<void> {
   process.env.AGENT_ENV_HOME = home
   process.env.AGENT_ENV_WORKSPACE_DIR = workspace
 
+  // R313: every id in the host list must have a `config <host>` entry (both the
+  // config-snippets generator and the legacy hostconfig table), a rendered
+  // remote/local snippet, and a host page that names its `config <host>`
+  // command. A host added to SETUP_HOSTS without these fails here, so the host
+  // list, the config entries and the docs cannot drift apart again.
+  {
+    const { CONFIG_HOSTS, renderConfigSnippet } = await import('../agent-env-mcp-server/src/config-snippets.js')
+    const { HOSTS, renderHostConfig } = await import('../agent-env-mcp-server/src/hostconfig.js')
+    const entry = join(process.cwd(), 'dist-entry.mjs')
+    for (const host of SETUP_HOSTS) {
+      assert.ok((CONFIG_HOSTS as readonly string[]).includes(host), `R313: config command has an entry for ${host}`)
+      assert.ok((HOSTS as readonly string[]).includes(host), `R313: legacy hostconfig has an entry for ${host}`)
+      const remoteSnippet = renderConfigSnippet(host, entry, { oauth: true })
+      assert.ok(remoteSnippet && !remoteSnippet.startsWith('Unknown'), `R313: config ${host} renders a remote snippet`)
+      assert.ok(
+        remoteSnippet!.includes('https://mcp.zielu.uk/mcp?profile=gateway'),
+        `R313: config ${host} uses the remote URL with the gateway profile`,
+      )
+      const tokenSnippet = renderConfigSnippet(host, entry, { oauth: true, tokenEnv: 'AENV_TOKEN' })
+      assert.ok(tokenSnippet && !/aenv_[0-9a-f]/.test(tokenSnippet), `R313: config ${host} token variant keeps only an env reference`)
+      const localSnippet = renderConfigSnippet(host, entry)
+      assert.ok(localSnippet && !localSnippet.startsWith('Unknown'), `R313: config ${host} renders a local snippet`)
+      const legacyRemote = renderHostConfig(host, entry, { remote: true })
+      assert.ok(legacyRemote && !legacyRemote.startsWith('Unknown host'), `R313: --config ${host} renders a remote snippet`)
+      const doc = await readFile(join('docs', 'hosts', `${host}.md`), 'utf8')
+      assert.ok(doc.includes(`config ${host}`), `R313: docs/hosts/${host}.md names config ${host}`)
+      assert.ok(/https:\/\//.test(doc), `R313: docs/hosts/${host}.md links a vendor source`)
+    }
+    // Cursor remote entries use url and headers only; there is no type field
+    // (cursor.md). Both generator paths must keep that shape.
+    const cursorSnippet = JSON.parse(renderConfigSnippet('cursor', entry, { oauth: true }) ?? '{}') as {
+      mcpServers?: Record<string, Record<string, unknown>>
+    }
+    assert.equal(cursorSnippet.mcpServers?.['mcp-aio']?.type, undefined, 'R313: config cursor remote has no type field')
+    const cursorLegacy = JSON.parse(renderHostConfig('cursor', entry, { remote: true })) as {
+      mcpServers?: Record<string, Record<string, unknown>>
+    }
+    assert.equal(cursorLegacy.mcpServers?.['mcp-aio']?.type, undefined, 'R313: --config cursor remote has no type field')
+  }
+
   await writeFile(join(workspace, 'small.txt'), 'small host smoke result', 'utf8')
   const lines: string[] = []
   for (let line = 1; line <= 220; line += 1) {

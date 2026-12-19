@@ -75,6 +75,15 @@ current build.
 Source: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> and
 <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config vscode --oauth
+node agent-env-mcp-server/dist/index.js config vscode --oauth --token-env AENV_TOKEN
+```
+
+The first form prints a `.vscode/mcp.json` `servers` entry with `type: "http"` and the remote URL with OAuth. The second adds a `promptString` input and a `${input:aenv-token}` header reference instead of a token value. Without `--oauth`, `config vscode` prints the local `node` command line and `servers` snippet instead.
+
 ## Host support (2026-12-18)
 
 - Versions: min 1.147.0, verified 1.149.0.

@@ -64,6 +64,15 @@ omit it for local scope in `~/.claude.json`.
 
 Source: <https://code.claude.com/docs/en/mcp>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config claude-code --oauth
+node agent-env-mcp-server/dist/index.js config claude-code --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth. The second adds the Bearer header as an `AENV_TOKEN` environment reference, never a token value. Without `--oauth`, `config claude-code` prints the local `node` command line and `.mcp.json` snippet instead.
+
 ## Host support (2026-12-19)
 
 - Versions: min 2.1.332, verified 2.1.353 (2026-12-18). Skills from MCP servers

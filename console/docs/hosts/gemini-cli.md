@@ -58,6 +58,15 @@ gemini mcp add --transport http \
 
 Source: <https://geminicli.com/docs/reference/configuration>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config gemini-cli --oauth
+node agent-env-mcp-server/dist/index.js config gemini-cli --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `.gemini/settings.json` `mcpServers` entry with `httpUrl` set to `https://mcp.zielu.uk/mcp?profile=gateway` and OAuth. The second adds `Authorization: Bearer ${env:AENV_TOKEN}`, an environment reference only. Without `--oauth`, `config gemini-cli` prints the local `node` command line and `mcpServers` snippet instead.
+
 ## Host support (2026-12-18)
 
 - Versions: min 0.74.0, verified 0.74.1 (2026-12-17).

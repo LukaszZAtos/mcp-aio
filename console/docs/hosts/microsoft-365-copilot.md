@@ -26,6 +26,14 @@ agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
    microsoft-365-copilot` for the portal notes and `doctor --host
    microsoft-365-copilot --json` for the matrix row with all caveats.
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config microsoft-365-copilot --oauth
+```
+
+Microsoft 365 Copilot has no `mcpServers` file. `config microsoft-365-copilot` prints the remote URL with the `gateway` profile and the portal/agent manifest notes; no token value is printed. Without `--oauth`, `config microsoft-365-copilot` prints the local `node` command line in the generic `mcpServers` shape as a reference only.
+
 ## Host support (2026-12-18)
 
 - Versions: min 2026-12-09, verified 2026-12-09 (Copilot Studio MCP Apps

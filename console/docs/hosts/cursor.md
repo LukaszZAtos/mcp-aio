@@ -56,6 +56,15 @@ Do not put the token value in the file; keep `${env:AENV_TOKEN}`.
 Source: <https://cursor.com/docs/mcp> and
 <https://cursor.com/help/customization/mcp>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config cursor --oauth
+node agent-env-mcp-server/dist/index.js config cursor --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `.cursor/mcp.json` remote entry for `https://mcp.zielu.uk/mcp?profile=gateway` with OAuth; it has `url` and no `type` field. The second adds the header `Authorization: Bearer ${env:AENV_TOKEN}`. Without `--oauth`, `config cursor` prints the local `node` command line and `mcpServers` snippet instead.
+
 ## Host support (2026-12-18)
 
 - Versions: min 3.33.23, verified 3.33.23.

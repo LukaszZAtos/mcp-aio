@@ -45,6 +45,15 @@ bearer, Codex offers `http_headers` and `env_http_headers`.
 Source: <https://developers.openai.com/codex/mcp> and
 <https://developers.openai.com/codex/config-sample>
 
+## One-command config
+
+```sh
+node agent-env-mcp-server/dist/index.js config codex --oauth
+node agent-env-mcp-server/dist/index.js config codex --oauth --token-env AENV_TOKEN
+```
+
+The first form prints the `[mcp_servers.mcp-aio]` TOML entry with the remote URL and OAuth. The second adds `bearer_token_env_var = "AENV_TOKEN"`, an environment reference only. Without `--oauth`, `config codex` prints the local `node` command line in TOML instead.
+
 ## Host support (2026-12-19)
 
 - Versions: min 0.174.0, verified 0.179.0 (published 2026-12-17 UTC; in the
