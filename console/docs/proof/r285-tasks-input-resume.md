@@ -127,3 +127,10 @@ checks pass.
 | `cd console && npm run lint` | exit 0 (`tsc --noEmit`) |
 | `cd agent-env-mcp-server && npm run verify:docs` from repo root | exit 0 |
 | `MCP_AIO_DIR=. node scripts/check-facts.mjs` | exit 0 (`facts match: 0.1.72`, 382 tools in 52 groups, 88 test suites, 7 client profiles) |
+| `cd console && npm run security:scan` | exit 0; `high=0 medium=84 files=320 packages=391`; generated report refreshed after the source edit |
+
+First CI attempt on `8eefd182` failed only the "Dependency and surface scan"
+job because the committed `dependency-scan.md` line count was stale. The
+report was regenerated (`Source lines scanned 173617 -> 173670`, same `files=320`)
+and recorded in the follow-up commit; all other check-runs from that attempt
+passed or were still running when checked.
