@@ -35,6 +35,16 @@ npx tsx tests/transport-conformance.test.ts
 | 13 | `notifications/cancelled` (2025-era): transport accepts the notification with `202`; receiver SHOULD stop the cancelled request and MUST NOT answer it | **Pass** | In a legacy session, in-flight requests are tracked by session and request id (hard cap 1000 entries, pruned when the response finishes, on cancellation, on session close and after session TTL). A matching notification aborts the request's abort controller, is forwarded to the SDK server so the handler signal aborts, closes that request's SSE stream and cleans the table. The slow tool `web_fetch` against a 5 s upstream stops in under 1.5 s and the cancelled request gets no JSON-RPC result. An unknown id gets `202` and changes nothing. Test section 8. |
 | 14 | SSE event ids, priming event and replay buffer (2025-era sessions) | **Pass** | Session responses carry server-generated event ids (`mcp_<seq>_<rand>`) and a priming event (`2025-11-25` and newer). The in-memory buffer is bounded (default: 2000 events, 4 MiB, 5 min TTL; settings in `src/server/legacy-mcp.ts`), pruned on every read/write plus a 5 s timer, and cleared per session on `DELETE`, expiry or eviction. If a single event exceeds the byte cap it is not stored and a later resume gets the clean `400`. Test sections 9 and 10. |
 
+## 2027-03-30 readiness watchlist
+
+The next MCP revision is **2027-03-30** (soft freeze mid-January 2027).
+[spec-2027-03-30.md](spec-2027-03-30.md) maps every open and merged draft in
+scope (Tasks in core, conformance-driven SDK tiers, data model/transport
+split, type limits, CIMD auth methods, progressive-disclosure groups, Events
+title, CIMD draft-03, `_meta` restoration and language preference) to our
+state, affected files and tests. Next review: 2027-01-08, before the soft
+freeze. This is a watchlist only; no transport behavior changed in R254.
+
 ## OAuth 2026-07-28 conformance
 
 The OAuth 2.1 authorization server has its own executable checklist in

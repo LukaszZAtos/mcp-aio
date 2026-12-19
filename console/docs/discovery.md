@@ -153,6 +153,14 @@ The route is registered in `NAV_ITEMS` (`src/App.tsx`, `src/types.ts`), the
 command palette (it receives `NAV_ITEMS`), `scripts/i18n-widths.mts` and
 `scripts/axe-scan.mts`.
 
+## 2027-03-30 spec watchlist
+
+The next MCP revision is **2027-03-30** and the soft freeze is mid-January
+2027. [spec-2027-03-30.md](spec-2027-03-30.md) is the dated readiness map for
+the open and merged drafts (including Events title, progressive-disclosure
+groups and `_meta` restoration). Next review: 2027-01-08. The map changes no
+discovery behavior, endpoint or tool count.
+
 ## Tests and proof
 
 - `console/tests/discovery.test.ts` boots the real console app, signs in, and
