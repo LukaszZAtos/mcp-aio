@@ -4455,7 +4455,7 @@ export function DojoRunsView({
                       className="p-3 rounded-md bg-raised border border-line flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
-                        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+                        <div className="flex flex-col gap-1">
                           <div className="min-w-0">
                             <code className="break-words text-xs font-mono font-semibold text-accent">
                               {toolSug.toolName}
@@ -4464,7 +4464,7 @@ export function DojoRunsView({
                               {__t('grupa-pydrny')}{' '}{toolSug.toolGroup} · skill: {toolSug.sourceSkillSlug}@{toolSug.sourceSkillSemver}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between gap-2 font-mono tabular-nums sm:block sm:shrink-0 sm:text-right">
+                          <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
                             <span className="text-xs font-semibold text-ok block">
                               +{toolSug.estimatedSuccessRateLiftPct}{__t('sukcesu-35jkct')}{' '}</span>
                             <span className="text-micro text-muted-ink">

@@ -32,17 +32,17 @@ workflow or site source change, and no version bump.
     horizontal scroller.
   - `AGENT_PANEL ok open`: the agent panel opens from the console.
   - Tool call from the Tools inspector: `memory_list` with `{}` ->
-    `Result: success · Time: 220 ms · Session: op_ses_mxuvcvht_485a1a94 ·
-    Trace: trc_460ba88bbe`.
+    `Result: success · Time: 197 ms · Session: op_ses_mxuxs74p_accd0154 ·
+    Trace: trc_d8c1ce166b`.
 
 ## Flaw list, ranked by visibility
 
 | # | View / width / languages | Flaw | Status and change |
 | --- | --- | --- | --- |
-| 1 | All views, <=1023 px, all 6 languages | Global CSS broke words mid-word (`Operat or console`, `agent_activi ty`, table headers) and collapsed columns: `body { overflow-wrap: anywhere }` (twice) let flex/table min-content shrink; a mobile rule forced every `button` and `.whitespace-nowrap` to wrap; `.overflow-x-auto > table` was forced to `min-width: 0 !important; table-layout: fixed`; `select, input, textarea { width: 100% }` stretched checkboxes and radios to full width. | **Fixed** in `console/src/index.css`: prose keeps `overflow-wrap: break-word`; only `code, kbd, samp, .font-mono` use `overflow-wrap: anywhere` on narrow screens; removed the button/nowrap and table overrides; wide tables keep their minimum width and scroll inside `.overflow-x-auto`; table headers, table buttons and nowrap cells inside scrollers stay nowrap; width rule applies to `input:not([type='checkbox']):not([type='radio'])`. |
+| 1 | All views, <=1023 px, all 6 languages | Wide tables collapsed and split headers/cells mid-word: `.overflow-x-auto > table` was forced to `min-width: 0 !important; table-layout: fixed`, and every `th`/`td` got `min-width: 0` + `overflow-wrap: anywhere` + tiny padding. `select, input, textarea { width: 100% }` stretched checkboxes and radios to full width. The global `body { overflow-wrap: anywhere }` and the mobile `button, .whitespace-nowrap` wrap rule are load-bearing for narrow layouts elsewhere, so they stay; the fix is local where they caused a defect. | **Fixed** in `console/src/index.css`: removed the fixed-table override and cell padding/nowrap overrides; wide tables keep their minimum width and scroll inside `.overflow-x-auto`; added higher-specificity rules so table headers, table buttons and nowrap cells inside a scroller stay nowrap; width rule applies to `input:not([type='checkbox']):not([type='radio'])`; checkboxes keep their own small box. Views where `anywhere` split a title mid-word use `break-words` and stacked rows (below). |
 | 2 | Overview, 375–1024 px | Exec summary title, readiness text and KPI labels were clipped/squeezed into narrow columns; reflection/run rows had a fixed `h-8` that clipped wrapped text; tools subtitle and header clipped; the grouped-tools table compressed columns; header actions crowded the title. | **Fixed** in `console/src/views/OverviewView.tsx`: wrapping summary header, one-column KPI bar on phones, `min-h` + stacking for run/reflection rows, stacked tools header/subtitle, `min-w-[34rem]` scrollable tools table, wrapping page header. |
 | 3 | Tools (`mcp-catalog`), 375 px, all 6 languages | Tool name in the inspector header broke mid-word (`agent_activi ty`); filter row and selects were cramped; admin-mode checkbox was squeezed; long tool titles and the inspector header overflowed in longer translations; checkbox row stretched. | **Fixed** in `console/src/views/McpCatalogBridgeView.tsx`: mobile selects stack full-width, filter/admin labels can wrap (`max-w-full`, `min-h-6`, checkbox `shrink-0`), inspector header `flex-wrap`, tool list wraps with `line-clamp-2` titles, admin label wraps inside the viewport. |
-| 4 | Runs (`dojo`), 375 px, all 6 languages | Suggestion tool names broke mid-word; auto-scale checkbox squeezed; long route-tab and export-button labels pushed the page to 391–434 px in DE/ES/FR/UK. | **Fixed** in `console/src/views/DojoRunsView.tsx`: suggestion card header stacks at mobile, auto-scale label `min-h-6`/`min-w-0`, route tabs and export button wrap under 640 px (`sm:whitespace-nowrap`). |
+| 4 | Runs (`dojo`), 375–768 px, all 6 languages | Suggestion tool names broke mid-word (`agent_env_dependency_docto r`, `agent_efficiency_symbol_skele ton`) because the title shared a row with the success/match metrics; auto-scale checkbox squeezed; long route-tab and export-button labels pushed the page to 391–434 px in DE/ES/FR/UK. | **Fixed** in `console/src/views/DojoRunsView.tsx`: suggestion card header stacks title, then the metrics row, at every width (`flex-col`), so `code.break-words` keeps full tool names; auto-scale label `min-h-6`/`min-w-0`; route tabs and export button wrap under 640 px (`sm:whitespace-nowrap`). |
 | 5 | Costs, 375–1024 px | Token/result cells used `break-all` and the table columns squeezed values apart. | **Fixed** in `console/src/views/CostsView.tsx`: `break-all` -> `break-words` in three table cells; tables now keep their width and scroll inside `.overflow-x-auto`. |
 | 6 | Memory fusion, 375 and 1440 px | D3 graph shrank with its viewBox to a tiny unreadable diagram at 375 with a large blank area below; header icons were vertically centred on the middle line; inspector title broke mid-word; history table squeezed columns; at 1440 the namespace list sat only in the left column leaving the right column blank below the main grid. | **Fixed** in `console/src/views/MemoryFusionView.tsx`: graph wrapper `overflow-x-auto` with `svg min-w-[760px]` (readable and scrollable at 375); header icon rows `items-start`; inspector title `break-words`; history table `min-w-[64rem]` + `break-words`; namespace directory moved below the main grid as a `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3` card grid. |
 | 7 | Agent panel, 375 px | Scope labels were cramped against their controls. | **Fixed** in `console/src/views/AgentPanelView.tsx`: labels get `min-h-6 py-0.5`. |
@@ -140,21 +140,28 @@ Other verified pairs: Tools admin checkbox/filter rows
 
 - `cd console && npm run typecheck` -> exit 0.
 - `cd console && npm run build` -> exit 0; `dist-server/server.mjs` 3858.4 KiB,
-  client entry `dist/assets/index-Ewbasb5u.js` 3,737.97 kB raw / 1,293.51 kB
+  client entry `dist/assets/index-B2D6cNU8.js` 3,738.24 kB raw / 1,293.60 kB
+  gzip, stylesheet `dist/assets/index-Dpyn8LJC.css` 132.50 kB raw / 19.76 kB
   gzip (console bundle, unchanged palette and theme set).
 - `bun run build` at repo root -> exit 0, `check-budget: within budget`;
   `src/product.ts` restored afterward (site source unchanged).
 - `cd console && npm run i18n:gate` -> exit 0 (`108 UI files + server files,
-  98 allowlisted texts, 4 allowlisted paths`).
+  101 allowlisted texts, 4 allowlisted paths`).
 - `MCP_AIO_DIR=. npm run check:facts` -> exit 0 (`facts match: 0.1.72 with 382
   tools in 52 groups, 88 test suites, 7 client profiles`).
 - `cd agent-env-mcp-server && npm run verify:docs` -> exit 0 (every link,
   anchor and registry number matches).
 - `cd console && npm test` -> full 60-suite chain passed; the log ends at
   `context-ci-hook.test.ts: ok` and contains no failure. The layout suite in
-  `self-improvement.test.ts` required `overflow-wrap: anywhere` on narrow
-  screens; it is kept for monospace tokens while prose uses `break-word`.
-- `cd console && npm run security:scan` -> exit 0 (`high=0 medium=98 files=334
+  `self-improvement.test.ts` required `overflow-wrap: anywhere` in the narrow
+  media query; the baseline rules keep it, and `npx tsx
+  tests/self-improvement.test.ts` was run again after the final CSS/Dojo edits
+  (exit 0).
+- `npx tsx scripts/i18n-widths.mts` (the CI `Console widths` job) -> exit 0:
+  `Width proof passed: no overflow, no new Polish in English, no layout QA
+  findings` (49 routes x 4 widths x 6 languages, 1,200 screenshots; the
+  regenerated `proof-i18n` output was restored so past proofs stay untouched).
+- `cd console && npm run security:scan` -> exit 0 (`high=0 medium=96 files=334
   packages=391`); `security:scan` report refreshed for the two added scripts.
 - `cd console && npm run verify:generated` -> exit 0 (`6/6 artifacts fresh`).
 
