@@ -834,7 +834,9 @@ jobs:
           set -euo pipefail
           tag=localhost:5000/mcp-aio-console:ci
           docker buildx build --builder r333-builder \
+            -f console/Dockerfile \
             --platform linux/amd64,linux/arm64 \
+            --provenance=false \
             --tag "$tag" --push .
           echo "local manifest list tag: $tag"
           curl -fsS -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
@@ -853,8 +855,8 @@ jobs:
               raise SystemExit('manifest list platforms mismatch: ' + repr(plats))
           PY
           # Load each platform into the daemon from the same build cache for smoke and size checks.
-          docker buildx build --builder r333-builder --platform linux/amd64 --load --tag mcp-aio-console:ci .
-          docker buildx build --builder r333-builder --platform linux/arm64 --load --tag mcp-aio-console:ci-arm64 .
+          docker buildx build --builder r333-builder -f console/Dockerfile --platform linux/amd64 --load --tag mcp-aio-console:ci .
+          docker buildx build --builder r333-builder -f console/Dockerfile --platform linux/arm64 --load --tag mcp-aio-console:ci-arm64 .
       - name: Measure image size, layers and pull-to-healthy (R333)
         shell: bash
         env:
