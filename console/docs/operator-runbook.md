@@ -3408,150 +3408,6 @@ npx tsc --noEmit
 npx tsx scripts/agent-ux-snapshot.mts
 npx tsx scripts/agent-ux-eval.mts
 ```
-## 20. Tryb read-only, podnoszenie zakresu i hash definicji (R5 część 2)
-
-### Tryb read-only (`AGENT_ENV_READONLY=1`)
-
-Ustaw `AGENT_ENV_READONLY=1` w środowisku procesu konsoli (albo `-e AGENT_ENV_READONLY=1` w `docker run`). Konfiguracja trafia do pola `config.readOnly` (`console/agent-env-mcp-server/src/config.ts`).
-
-Co robi tryb read-only:
-
-- Narzędzia, które nie mają `annotations.readOnlyHint` równego `true`, nie są rejestrowane. Nie ma ich w `tools/list` ani w rejestrze dyspozycji.
-- `tools/call` na ukryte narzędzie zapisu zwraca wynik z `isError: true` i treścią JSON `{ "ok": false, "code": "READ_ONLY_MODE", "message": "...", "hint": "..." }`. Hint mówi, żeby użyć narzędzia z `tools/list` z `readOnlyHint: true` albo wyłączyć tryb read-only.
-- W profilu `gateway` zostaje tylko `tool_search`; `tool_dispatch` i `code_mode_exec` są ukryte, bo są narzędziami zapisu. Próba wywołania `tool_dispatch` kończy się `READ_ONLY_MODE`.
-- `AGENT_ENV_ACCESS=read` i bramka akcji nieodwracalnych nadal działają jako druga warstwa.
-
-Sprawdzenie po włączeniu:
-
-```sh
-curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=full' \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -H "Authorization: Bearer $AENV_TOKEN" \
-  -H 'MCP-Protocol-Version: 2026-07-28' \
-  -H 'Mcp-Method: tools/list' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
-```
-
-Lista nie może zawierać `memory_set`, `fs_write`, `fs_delete` ani `tool_dispatch`. Test w `console/tests/execution-security.test.ts` pilnuje obu warunków: listy bez zapisów i odrzuconego `tools/call` zapisu z kodem `READ_ONLY_MODE` i hinccie.
-
-### Podnoszenie zakresu (autoryzacja progresywna)
-
-W profilach wejściowych `gateway` i `minimal` token z minimalnym zestawem scope `["mcp:call"]` (bez scope zapisu) startuje z prawem tylko do odczytu. Profile `full` i `coding` zachowują dotychczasową politykę scope.
-
-1. Pierwsze wywołanie narzędzia zapisu (np. `tool_dispatch` z `memory_set` albo bezpośrednio `memory_set` w profilu `full`) kończy się:
-   - statusem HTTP `403`,
-   - nagłówkiem `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write", error_description="..."`,
-   - wynikiem JSON-RPC z `isError: true` i kodem `MCP_SCOPE_ELEVATION_REQUIRED`; `hint` podaje endpoint podniesienia.
-2. Operator albo agent wywołuje jawny endpoint z tym samym tokenem:
-
-```sh
-curl -fsS -X POST 'http://127.0.0.1:3000/api/mcp/elevate' \
-  -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer $AENV_TOKEN" \
-  -d '{"ttlSeconds":900}'
-# 200: {"ok":true,"scope":"mcp:write","ttlSeconds":900,"grantedAt":"...","expiresAt":"..."}
-```
-
-   `ttlSeconds` jest ograniczony do 60–3600 sekund (domyślnie 900). Grant jest związany z tokenem Bearer (skrót SHA-256 nagłówka) i żyje w pamięci procesu konsoli. Restart procesu albo inna replika wymaga ponownego podniesienia.
-3. To samo wywołanie narzędzia zapisu przechodzi.
-
-Log podniesień:
-
-```sh
-curl -fsS 'http://127.0.0.1:3000/api/mcp/elevations' \
-  -H "Authorization: Bearer $ADMIN_SESSION_TOKEN"
-# 200: {"ok":true,"activeCount":1,"active":[...],"log":[{"id":"elev_...","label":"...","scope":"mcp:write","ttlSeconds":900,...}]}
-```
-
-Endpoint `GET /api/mcp/elevations` wymaga scope `admin` (albo sesji operatora). Każde podniesienie jest też publikowane w kanale zdarzeń konsoli jako `mcp_scope_elevated`. Tokeny z `admin` albo ze stałym scope zapisu (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) nie są pytane o podniesienie.
-
-### Hash definicji narzędzi (`toolsDigest`)
-
-Serwer liczy jeden skrót SHA-256 z całego zestawu zarejestrowanych narzędzi, które profil wystawia w `tools/list`. Dla każdego narzędzia (posortowanego po nazwie) hash obejmuje: `name`, `description`, `inputSchema`, `outputSchema` i `annotations`. Implementacja: `console/agent-env-mcp-server/src/lib/tools-digest.ts`; liczony w `console/agent-env-mcp-server/src/runtime.ts`.
-
-Skrót jest widoczny w metadanych obu odpowiedzi:
-
-- `server/discover` (rewizja 2026-07-28),
-- `initialize` (starsze rewizje).
-
-Ścieżka w odpowiedzi: `result.capabilities.experimental["io.github.LukaszZAtos/mcp-aio"]`:
-
-```json
-{
-  "toolsDigest": "<64 znaki hex SHA-256>",
-  "toolsCount": 3,
-  "hashAlgorithm": "sha256",
-  "definitionFields": ["name", "description", "inputSchema", "outputSchema", "annotations"]
-}
-```
-
-Jak czytać:
-
-- `toolsDigest` identyfikuje dokładny zestaw definicji, który widzi dany klient. Każda zmiana opisu, schematu wejścia, schematu wyjścia albo adnotacji któregokolwiek narzędzia zmienia hash, nawet jeśli nazwy narzędzi są te same. Pilnuje tego `console/tests/execution-security.test.ts`.
-- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `5` dla `gateway`, `378` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
-- Klient może zapisać hash z pierwszego `server/discover` i porównywać go przy kolejnych połączeniach. Różnica oznacza, że zestaw definicji się zmienił i warto odświeżyć konfigurację narzędzi.
-- Od R138 skrót może być opcjonalnie podpisany kluczem Ed25519 snapshotów/audytu i opublikowany w `/server-card` oraz `/.well-known/mcp-server` po ustawieniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1`; bez flagi zachowanie i dokumenty są bez zmian. Szczegóły i tryb „strict” klienta opisuje [server-card.md](server-card.md#podpisany-manifest-serwera-r138-l7).
-
-Sprawdzenie:
-
-```sh
-curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
-  -H 'Content-Type: application/json' \
-  -H 'Accept: application/json, text/event-stream' \
-  -H "Authorization: Bearer $AENV_TOKEN" \
-  -H 'MCP-Protocol-Version: 2026-07-28' \
-  -H 'Mcp-Method: server/discover' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
-```
-
-### Skan zależności i powierzchni
-
-```sh
-cd console
-npm run security:scan
-```
-
-Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/proof-security/dependency-scan.md` i kończy się kodem 1, gdy znajdzie wynik o wadze **high**. Job `security-scan` w `.github/workflows/ci.yml` uruchamia skan i sprawdza, że raport w repozytorium zgadza się z wygenerowanym.
-
-### Tool and skill description scan (R219)
-
-`npm run security:scan` also runs a warn-only poisoning scanner over the 382
-registered tool descriptions, the published skill texts and bridge-pinned
-descriptions. The report lists each finding with a class and a reason; nothing
-is blocked by tool name. `doctor` prints `poisoning tools`, `poisoning skills`,
-`poisoning bridge`, `bridge pin` and `surface pin` lines, and `audit_bundle`
-carries an optional `poisoning` summary covered by the bundle digest.
-
-```sh
-cd console
-npx tsx tests/poisoning-scanner.test.ts
-npm run surface:pin   # writes console/surface-pin.json for the release manifest
-```
-
-Rules, classes, false-positive budget and the surface pin for R211 are in
-[poisoning-scanner.md](poisoning-scanner.md).
-
-### Context optimizer (R225)
-
-`context_optimizer` is one task-start orchestrator over local prompt history,
-handovers, handoff capsules, repeated trace patterns, memory, verified facts,
-reflections, skills, knowledge vault entries and RAG hits. Call it with
-`action: "pack"`, a task `query` and an optional `tokenBudget` (default 900, from
-`AGENT_ENV_CONTEXT_PACK_BUDGET`, hard limit 200-4000) at the start of a complex
-task, after a handover or after a long pause. It returns a cited markdown
-`package`, its items, package vs source tokens and rejected item counts; every
-item carries a source citation, duplicates are dropped and secrets are redacted.
-
-Short prompt history entries (hash, redacted first 200 characters, profile,
-tools, tokens, outcome, duration) are written to
-`$AGENT_ENV_HOME/prompt-history.jsonl`; full prompt text is never stored.
-`AGENT_ENV_PROMPT_HISTORY=0` disables it. After the task, call
-`action: "feedback"` with the used item ids and the outcome (`success`,
-`partial`, `failed`, `unknown`) to update source-type and query-term weights and
-append an outcome ledger entry. No rule keys on a tool id or name.
-
-Rules, storage, security and tests are in [context-optimizer.md](context-optimizer.md).
 
 ## 42. Ciągłość zadań i handoveru po restarcie (R8a)
 
@@ -4201,7 +4057,8 @@ approvals can be approved or rejected with `POST /api/consents/oob/:id/decide`.
 The host selector offers the 20 hosts documented in `console/docs/hosts/`
 (`claude-code`, `codex`, `cursor`, `vscode`, `windsurf`, `gemini-cli`,
 `copilot-cli`, `goose`, `inspector`, `claude-desktop`, `zed`, `continue`,
-`hermes`, `kiro`). Each template is OAuth-first, carries the endpoint with the
+`hermes`, `kiro`, `openclaw`, `opencode`, `antigravity`, `grok-build`, `postman`,
+`microsoft-365-copilot`). Each template is OAuth-first, carries the endpoint with the
 selected token profile (`?profile=gateway` by default) and contains no token
 value. Copy uses the clipboard API with a visible status message. The view
 can create an agent or admin token with scopes and profile; the raw token is
@@ -4429,6 +4286,7 @@ an error label, and the budget gauge with the short token label. Section 7
 covers budget alert markers: one warning and one exceeded per threshold per
 period, no repeat, clean markers in the next period. Proof:
 `console/docs/proof/r230-r31-prometheus.md`.
+
 ### Grafana dashboard and PromQL alert rules (R242 / T34)
 
 The R230 `/metrics` endpoint is unchanged. A ready operator pack lives in
@@ -4530,3 +4388,147 @@ interfejs) przechodzi ten sam mierzalny cykl: pomiar -> diagnoza -> hipoteza
   `GET /api/continuous-improvement/experiments`,
   `POST /api/continuous-improvement/cycle`.
 
+## 60. Tryb read-only, podnoszenie zakresu i hash definicji (R5 część 2)
+
+### Tryb read-only (`AGENT_ENV_READONLY=1`)
+
+Ustaw `AGENT_ENV_READONLY=1` w środowisku procesu konsoli (albo `-e AGENT_ENV_READONLY=1` w `docker run`). Konfiguracja trafia do pola `config.readOnly` (`console/agent-env-mcp-server/src/config.ts`).
+
+Co robi tryb read-only:
+
+- Narzędzia, które nie mają `annotations.readOnlyHint` równego `true`, nie są rejestrowane. Nie ma ich w `tools/list` ani w rejestrze dyspozycji.
+- `tools/call` na ukryte narzędzie zapisu zwraca wynik z `isError: true` i treścią JSON `{ "ok": false, "code": "READ_ONLY_MODE", "message": "...", "hint": "..." }`. Hint mówi, żeby użyć narzędzia z `tools/list` z `readOnlyHint: true` albo wyłączyć tryb read-only.
+- W profilu `gateway` zostaje tylko `tool_search`; `tool_dispatch` i `code_mode_exec` są ukryte, bo są narzędziami zapisu. Próba wywołania `tool_dispatch` kończy się `READ_ONLY_MODE`.
+- `AGENT_ENV_ACCESS=read` i bramka akcji nieodwracalnych nadal działają jako druga warstwa.
+
+Sprawdzenie po włączeniu:
+
+```sh
+curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=full' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H "Authorization: Bearer $AENV_TOKEN" \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: tools/list' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Lista nie może zawierać `memory_set`, `fs_write`, `fs_delete` ani `tool_dispatch`. Test w `console/tests/execution-security.test.ts` pilnuje obu warunków: listy bez zapisów i odrzuconego `tools/call` zapisu z kodem `READ_ONLY_MODE` i hinccie.
+
+### Podnoszenie zakresu (autoryzacja progresywna)
+
+W profilach wejściowych `gateway` i `minimal` token z minimalnym zestawem scope `["mcp:call"]` (bez scope zapisu) startuje z prawem tylko do odczytu. Profile `full` i `coding` zachowują dotychczasową politykę scope.
+
+1. Pierwsze wywołanie narzędzia zapisu (np. `tool_dispatch` z `memory_set` albo bezpośrednio `memory_set` w profilu `full`) kończy się:
+   - statusem HTTP `403`,
+   - nagłówkiem `WWW-Authenticate: Bearer error="insufficient_scope", scope="mcp:write", error_description="..."`,
+   - wynikiem JSON-RPC z `isError: true` i kodem `MCP_SCOPE_ELEVATION_REQUIRED`; `hint` podaje endpoint podniesienia.
+2. Operator albo agent wywołuje jawny endpoint z tym samym tokenem:
+
+```sh
+curl -fsS -X POST 'http://127.0.0.1:3000/api/mcp/elevate' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $AENV_TOKEN" \
+  -d '{"ttlSeconds":900}'
+# 200: {"ok":true,"scope":"mcp:write","ttlSeconds":900,"grantedAt":"...","expiresAt":"..."}
+```
+
+   `ttlSeconds` jest ograniczony do 60–3600 sekund (domyślnie 900). Grant jest związany z tokenem Bearer (skrót SHA-256 nagłówka) i żyje w pamięci procesu konsoli. Restart procesu albo inna replika wymaga ponownego podniesienia.
+3. To samo wywołanie narzędzia zapisu przechodzi.
+
+Log podniesień:
+
+```sh
+curl -fsS 'http://127.0.0.1:3000/api/mcp/elevations' \
+  -H "Authorization: Bearer $ADMIN_SESSION_TOKEN"
+# 200: {"ok":true,"activeCount":1,"active":[...],"log":[{"id":"elev_...","label":"...","scope":"mcp:write","ttlSeconds":900,...}]}
+```
+
+Endpoint `GET /api/mcp/elevations` wymaga scope `admin` (albo sesji operatora). Każde podniesienie jest też publikowane w kanale zdarzeń konsoli jako `mcp_scope_elevated`. Tokeny z `admin` albo ze stałym scope zapisu (`memory:write`, `traces:write`, `skills:write`, `agents:write`, `agents:command`) nie są pytane o podniesienie.
+
+### Hash definicji narzędzi (`toolsDigest`)
+
+Serwer liczy jeden skrót SHA-256 z całego zestawu zarejestrowanych narzędzi, które profil wystawia w `tools/list`. Dla każdego narzędzia (posortowanego po nazwie) hash obejmuje: `name`, `description`, `inputSchema`, `outputSchema` i `annotations`. Implementacja: `console/agent-env-mcp-server/src/lib/tools-digest.ts`; liczony w `console/agent-env-mcp-server/src/runtime.ts`.
+
+Skrót jest widoczny w metadanych obu odpowiedzi:
+
+- `server/discover` (rewizja 2026-07-28),
+- `initialize` (starsze rewizje).
+
+Ścieżka w odpowiedzi: `result.capabilities.experimental["io.github.LukaszZAtos/mcp-aio"]`:
+
+```json
+{
+  "toolsDigest": "<64 znaki hex SHA-256>",
+  "toolsCount": 3,
+  "hashAlgorithm": "sha256",
+  "definitionFields": ["name", "description", "inputSchema", "outputSchema", "annotations"]
+}
+```
+
+Jak czytać:
+
+- `toolsDigest` identyfikuje dokładny zestaw definicji, który widzi dany klient. Każda zmiana opisu, schematu wejścia, schematu wyjścia albo adnotacji któregokolwiek narzędzia zmienia hash, nawet jeśli nazwy narzędzi są te same. Pilnuje tego `console/tests/execution-security.test.ts`.
+- `toolsCount` to liczba narzędzi wystawionych przez aktywny profil: `5` dla `gateway`, `382` dla `full`. Inny profil albo inny token (clamp polityki tokenu) daje inny hash.
+- Klient może zapisać hash z pierwszego `server/discover` i porównywać go przy kolejnych połączeniach. Różnica oznacza, że zestaw definicji się zmienił i warto odświeżyć konfigurację narzędzi.
+- Od R138 skrót może być opcjonalnie podpisany kluczem Ed25519 snapshotów/audytu i opublikowany w `/server-card` oraz `/.well-known/mcp-server` po ustawieniu `AGENT_ENV_SERVER_MANIFEST_SIGNING=1`; bez flagi zachowanie i dokumenty są bez zmian. Szczegóły i tryb „strict” klienta opisuje [server-card.md](server-card.md#podpisany-manifest-serwera-r138-l7).
+
+Sprawdzenie:
+
+```sh
+curl -fsS -X POST 'http://127.0.0.1:3000/mcp?profile=gateway' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H "Authorization: Bearer $AENV_TOKEN" \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: server/discover' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}'
+```
+
+### Skan zależności i powierzchni
+
+```sh
+cd console
+npm run security:scan
+```
+
+Skrypt `console/scripts/dependency-scan.mts` zapisuje raport do `console/docs/proof-security/dependency-scan.md` i kończy się kodem 1, gdy znajdzie wynik o wadze **high**. Job `security-scan` w `.github/workflows/ci.yml` uruchamia skan i sprawdza, że raport w repozytorium zgadza się z wygenerowanym.
+
+### Tool and skill description scan (R219)
+
+`npm run security:scan` also runs a warn-only poisoning scanner over the 382
+registered tool descriptions, the published skill texts and bridge-pinned
+descriptions. The report lists each finding with a class and a reason; nothing
+is blocked by tool name. `doctor` prints `poisoning tools`, `poisoning skills`,
+`poisoning bridge`, `bridge pin` and `surface pin` lines, and `audit_bundle`
+carries an optional `poisoning` summary covered by the bundle digest.
+
+```sh
+cd console
+npx tsx tests/poisoning-scanner.test.ts
+npm run surface:pin   # writes console/surface-pin.json for the release manifest
+```
+
+Rules, classes, false-positive budget and the surface pin for R211 are in
+[poisoning-scanner.md](poisoning-scanner.md).
+
+### Context optimizer (R225)
+
+`context_optimizer` is one task-start orchestrator over local prompt history,
+handovers, handoff capsules, repeated trace patterns, memory, verified facts,
+reflections, skills, knowledge vault entries and RAG hits. Call it with
+`action: "pack"`, a task `query` and an optional `tokenBudget` (default 900, from
+`AGENT_ENV_CONTEXT_PACK_BUDGET`, hard limit 200-4000) at the start of a complex
+task, after a handover or after a long pause. It returns a cited markdown
+`package`, its items, package vs source tokens and rejected item counts; every
+item carries a source citation, duplicates are dropped and secrets are redacted.
+
+Short prompt history entries (hash, redacted first 200 characters, profile,
+tools, tokens, outcome, duration) are written to
+`$AGENT_ENV_HOME/prompt-history.jsonl`; full prompt text is never stored.
+`AGENT_ENV_PROMPT_HISTORY=0` disables it. After the task, call
+`action: "feedback"` with the used item ids and the outcome (`success`,
+`partial`, `failed`, `unknown`) to update source-type and query-term weights and
+append an outcome ledger entry. No rule keys on a tool id or name.
+
+Rules, storage, security and tests are in [context-optimizer.md](context-optimizer.md).

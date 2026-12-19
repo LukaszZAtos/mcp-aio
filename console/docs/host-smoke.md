@@ -196,7 +196,7 @@ restored in `finally`; the local HTTP receiver and streams are also closed in
   no public network, no child process.
 - No tools, schemas, ranking, control sets, thresholds or version changed:
   `tools/list` stays 382 tools in 52 groups, the gateway stays at five entries
-  and 2,443 measured tokens, and the version stays 0.1.72.
+  and 2,533 measured tokens, and the version stays 0.1.72.
 
 ## Not covered by this smoke
 

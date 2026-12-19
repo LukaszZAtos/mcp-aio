@@ -188,7 +188,7 @@ Before R8b the same harness measured, on the 20 scenarios, x1 0.850 / 1.000 / 0.
 x3 0.650 / 0.850 / 0.788 and x5 0.600 / 0.850 / 0.692; on the 60-query benchmark,
 x1 0.817 / 0.950 / 0.876, x3 0.583 / 0.750 / 0.689 and x5 0.550 / 0.750 / 0.646.
 The search payload did not grow with catalog size: the same compact limit of five
-hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 382 tools after the upstream capability/discovery merges (was 375 at R8b).
+hits is returned, at about the same token cost. After R57 the benchmark measures 0.850 / 0.917 / 0.889 at x1, 0.867 / 0.900 / 0.899 at x3 and 0.867 / 0.917 / 0.901 at x5; the average search tokens are 228/226/224 at x1/x3/x5 (max 376/376/351). The result stays close across x1, x3 and x5. The catalog now has 382 tools after the upstream capability/discovery merges (was 375 at R8b). The table's x1 row is the frozen earlier 378-tool measurement; x3 and x5 scale from that same run.
 
 ## Hard human query set (R8b follow-up, extended 66)
 
@@ -991,10 +991,10 @@ npx tsx scripts/agent-ux-snapshot.mts
 ## Retry safety in `tools/list`
 
 Every tool description carries one retry-safety field derived from its MCP
-annotations: `Retry safety: safe_read_only.` for read-only tools (172 of 378),
+annotations: `Retry safety: safe_read_only.` for read-only tools (174 of 382),
 `Retry safety: safe_idempotent (same arguments have no extra effect).` for
 repeat-safe read/write tools (108), and `Retry safety: never_retry (retry only
-with the same Idempotency-Key).` for side-effecting writes (98). The field sits
+with the same Idempotency-Key).` for side-effecting writes (100). The field sits
 after `Side effects:` so `tool_search` does not index it as a keyword, and an
 agent reading `tools/list` sees it on every tool. For `never_retry` writes,
 resending the same `Idempotency-Key` and arguments after a broken stream
@@ -1162,7 +1162,7 @@ under `skill://mcp-aio/...`, and a changed file answers
 `SKILL_DIGEST_MISMATCH` until `skills/get` refreshes the manifest. All skill
 content is scanned with the audit secret patterns; a skill with a hit is
 excluded completely. No tool is added to `tools/list`: the catalogue stays at
-382 tools in 52 groups, gateway at five tools and 2,443 measured tokens, and
+382 tools in 52 groups, gateway at five tools and 2,533 measured tokens, and
 minimal at twenty-one tools. `skills/list` and `skills/get` are methods, not tools;
 tool names cannot contain `/`. Full contract, secret-scan result and host
 checklist: [skills-over-mcp.md](skills-over-mcp.md).
@@ -1190,7 +1190,7 @@ result too large for the store is an explicit `RESULT_TOO_LARGE` error, not a
 preview. Artifacts have a TTL (24 h), a per-artifact cap (24 MB), a total cap
 (128 MB), 200 entries, the audit redactor and owner-only access: a token sees
 only its own artifacts; the operator sees all. `tools/list` is unchanged: 382
-tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
+tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
 contract, covered tools, limits and protocol checks:
 [large-results.md](large-results.md).
 
@@ -1235,5 +1235,5 @@ and a 512 KiB cap; a cursor older than the window answers `truncated: true`.
 A token sees its own events and shared system events; the operator sees all.
 Push and webhook are deferred in the research order (poll → push → webhook)
 and stay off; no half-working webhook is shipped. `tools/list` is unchanged:
-382 tools in 52 groups, gateway five entries and 2,443 measured tokens. Full
+382 tools in 52 groups, gateway five entries and 2,533 measured tokens. Full
 contract, sources and limits: [events.md](events.md).

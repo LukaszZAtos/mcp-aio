@@ -11,7 +11,7 @@ The contract follows the MCP Events extension (SEP-3415,
 `server/discover`, `/server-card` and `initialize` advertise
 `io.modelcontextprotocol/events`. The extension adds three core MCP methods,
 plus three opt-in webhook methods, never tools: the tool catalogue stays at 382 tools in 52 groups, gateway five tools
-and 2,443 measured schema tokens, and the `tools/list` snapshot is unchanged.
+and 2,533 measured schema tokens, and the `tools/list` snapshot is unchanged.
 The methods require the 2026-07-28 revision. While webhooks are disabled the
 extension capability carries `delivery: ["poll", "stream"]` and
 `methods: ["events/list", "events/poll", "events/stream"]`; with
@@ -428,7 +428,7 @@ switch is on.
   contacted; `http`, localhost, private, link-local, metadata and IPv6 loopback
   URLs refused; per-token limit, TTL expiry, token isolation, subscription
   removal on token revoke, owner-scoped unsubscribe, and operator visibility;
-  `isPrivateAddress` unit checks; no new tools (378/52);
+  `isPrivateAddress` unit checks; no new tools (382/52);
 - R97: delivery log without body/URL/secret/headers, cursor, limit, result
   filter, foreign-token isolation, TTL expiry and entry cap; replay by
   `webhook-id` and by cursor with a new `webhook-id` and a receiver-verified

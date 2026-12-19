@@ -217,8 +217,8 @@ async function main() {
     if (overview.toolGroups.length !== groups) {
       throw new Error(`overview has ${overview.toolGroups.length} groups, src/facts.ts says ${groups}`)
     }
-    /* The overview KPI counts group entries; three tools sit in two groups, so
-       the current console shows 381 entries for 378 distinct tools. */
+    /* The overview KPI reports the unique registry count; three tools sit in
+       two groups, so the 52 groups hold 385 entries for 382 distinct tools. */
     const overviewEntries = overview.totalTools
     if (!Number.isInteger(overviewEntries) || overviewEntries < tools) {
       throw new Error(`overview entry count is ${overviewEntries}, expected at least ${tools}`)

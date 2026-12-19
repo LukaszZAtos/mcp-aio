@@ -220,7 +220,7 @@ not run here; check on your side that a host reading `resource_link` follows
 ## Token impact and counting
 
 No tool, schema, description or annotation changed. The tool catalogue stays
-at 382 tools in 52 groups; the gateway profile stays at five tools and 2,443
+at 382 tools in 52 groups; the gateway profile stays at five tools and 2,533
 measured schema tokens, and the `tools/list` snapshot hash is unchanged. The
 tokens of a small tool result are unchanged; an over-limit result is replaced
 by the short envelope (about 3 KB with both previews) plus one `resource_link`

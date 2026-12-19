@@ -236,7 +236,7 @@ built entry point (`agent-env-mcp-server/dist/index.js` in a checkout, or
 `dist-server/stdio.mjs` in the console container, which bundles the same CLI),
 and the environment sets `AGENT_ENV_HOME` and `AGENT_ENV_WORKSPACE_DIR` to the
 resolved paths. Every host starts with `--profile gateway` (five tools: four
-meta-tools plus `submit_feedback`, 2,443 measured tokens, the lowest token
+meta-tools plus `submit_feedback`, 2,533 measured tokens, the lowest token
 cost); the snippet carries a `_comment` that explains how to widen
 to `--profile coding` (the 40-tool coding profile) for file, test and sandbox work or
 `--profile full` when a task needs them. Stdout is pure JSON; the

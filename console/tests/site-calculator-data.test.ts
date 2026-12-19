@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   assert.equal(CALCULATOR_EVIDENCE.schemaRange.full, schema.full.tokens)
 
   const discovery = await readFile(join(root, 'console', 'docs', 'tool-discovery.md'), 'utf8')
-  for (const marker of ['| 5 | 378 |', '1,744', '133,135', '2,494', '133,147']) {
+  for (const marker of ['| 5 | 382 |', '1,744', '133,135', '2,494', '133,147']) {
     assert.ok(discovery.includes(marker), `tool-discovery.md has ${marker}`)
   }
 

@@ -2969,7 +2969,7 @@ export async function createMcpAioApp(
         toolGroups: TOOL_GROUPS,
         // Some tools (agent_inbox, agent_command_ack, agent_command_result) sit
         // in two groups on purpose, so the total is the unique registry count
-        // (378), the same number the catalog and the MCP apps summary show.
+        // (382), the same number the catalog and the MCP apps summary show.
         totalTools: new Set(TOOL_GROUPS.flatMap((g) => g.tools)).size,
         endpoints: {
           mcpHttpUrl: `${publicBaseUrl.replace(/\/+$/, '')}/mcp`,
@@ -3498,7 +3498,7 @@ export async function createMcpAioApp(
           cleanup.client = catalogClient
           await catalogClient.connect(clientTransport)
           // R180: load policy rules once and evaluate every tool with the pure
-          // matcher. Calling evaluateToolCall 378 times re-read the same files
+          // matcher. Calling evaluateToolCall 382 times re-read the same files
           // (policies and approvals) on every tool, which made the catalog a
           // slow disk-heavy request under the small production heap.
           const [{ tools }, bridgeServers, scopedEvents, policyRules] = await Promise.all([

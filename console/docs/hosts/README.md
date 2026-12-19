@@ -7,7 +7,7 @@ The operator Bearer token remains an explicit fallback, always referenced as an
 environment variable, never stored as a value. The recommended and generated
 default is `gateway`, which exposes five tools: four meta-tools (`tool_search`,
 `tool_describe`, `tool_dispatch`, `code_mode_exec`) plus `submit_feedback`, and
-2,443 measured schema tokens; `tool_search`, `tool_dispatch` and
+2,533 measured schema tokens; `tool_search`, `tool_dispatch` and
 `code_mode_exec` are the working calls. The server selects the profile with the
 `?profile=gateway` query parameter (or the `X-MCP-Profile: gateway` header).
 
@@ -115,6 +115,12 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Continue | [continue.md](continue.md) | `~/.continue/config.json` (`mcpServers`) | OAuth first or Bearer fallback; `setup`/`doctor` merge JSON. | `config continue` |
 | Hermes Agent | [hermes.md](hermes.md) | `~/.hermes/config.yaml` (`mcp_servers`) | YAML remote entry with `auth: oauth` (default); explicit token variant uses `headers.Authorization: "Bearer ${AENV_TOKEN}"`; `setup` merges YAML, `--config` for profiles. | `config hermes` (`--auth token` for the explicit token variant) |
 | Kiro | [kiro.md](kiro.md) | `~/.kiro/settings/mcp.json` or `.kiro/settings/mcp.json` (`mcpServers`) | Remote entry `{ url, headers }`; OAuth first (browser sign-in), token variant uses `Authorization: "Bearer ${AENV_TOKEN}"` with the variable approved in Kiro; `setup` merges JSON, `--auth client-credentials` for Kiro CLI 3.10.1+ (secret entered in `/mcp`). | `config kiro` |
+| OpenClaw | [openclaw.md](openclaw.md) | `mcp.servers` JSON snippet (path not documented; `--config <path>` for a file merge) | Legacy 2025-11-25 runtime; OAuth first, fallback `Bearer ${AENV_TOKEN}`; `setup` prints the snippet and does not guess a path. | `config openclaw` (prints snippet) |
+| OpenCode | [opencode.md](opencode.md) | `opencode.jsonc` or `opencode.json`, V2 `mcp.servers` | Protocol `auto`; OAuth first, fallback `Bearer ${env:AENV_TOKEN}`; `setup` prints the snippet and does not rewrite JSONC. | `config opencode` (prints snippet) |
+| Google Antigravity | [antigravity.md](antigravity.md) | `~/.gemini/config/mcp_config.json` (`mcpServers`, `serverUrl`) | Protocol `auto`; OAuth first, fallback `Bearer ${AENV_TOKEN}`; MCP Apps renders in the App 2.34.0+. | `config antigravity` |
+| Grok Build | [grok-build.md](grok-build.md) | `.grok/config.toml` or `~/.grok/config.toml` (`[mcp_servers.mcp-aio]`) | Legacy 2025-11-25; OAuth uses CIMD on 2.0.9+, fallback `bearer_token_env_var = "AENV_TOKEN"`. | `config grok-build` |
+| Postman | [postman.md](postman.md) | No config file; add in the Postman app UI or CLI | Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback; no file merge. | `config postman` (prints connection) |
+| Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
 
 Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 

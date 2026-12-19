@@ -29,7 +29,7 @@
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="600" letter-spacing="0.8">
     <rect x="242" y="228" width="122" height="34" rx="8" fill="#142427" stroke="#ffd6aa" stroke-opacity="0.16"/>
-    <text x="303" y="250" text-anchor="middle" fill="#ffb865">378 tools</text>
+    <text x="303" y="250" text-anchor="middle" fill="#ffb865">382 tools</text>
     <rect x="376" y="228" width="130" height="34" rx="8" fill="#142427" stroke="#ffd6aa" stroke-opacity="0.16"/>
     <text x="441" y="250" text-anchor="middle" fill="#ffb865">52 groups</text>
     <rect x="518" y="228" width="128" height="34" rx="8" fill="#142427" stroke="#ffd6aa" stroke-opacity="0.16"/>
