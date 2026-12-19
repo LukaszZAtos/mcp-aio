@@ -101,5 +101,11 @@ this environment. That workflow push used the workflow token, so `a2ff2776` got
 no push-event CI run; the cleanup commit `e90545d7` only removed the temporary
 workflow file, which is outside the `ci.yml` path filter. This proof-only update
 touches `console/docs/proof/`, which is in the `ci.yml` path filter and starts
-the CI run on the final R258 tree. Check-runs on the final commit are reported
-below once that run reports.
+the CI run on the final R258 tree. CI run `50440585584` on `5f341786` completed with
+conclusion `success`: all 17 jobs passed (Node 20, Node 22, Node 24, Root site,
+Documentation claims, Packed tarball, Official client interoperability, Real
+Docker, Real Chromium, Console container image, Console widths, Operator
+console, MCP Registry entry, Server speed and memory, Server memory load,
+Agent UX evaluation, Dependency and surface scan). This paragraph is a
+proof-only follow-up; it changes no code or test and starts one more CI run on
+the same tree.
