@@ -15,6 +15,13 @@ on the current 2.4.x line (lockfile 2.5.0 in `console`, 2.4.0 in
 `docs/proof/r341-skills-sdk26.md`. The readiness spike below is kept as the
 pre-upgrade record.
 
+**R347 update (2026-12-19):** the SDK 2.6.1 upgrade is **blocked**. The npm
+registry latest tag is 2.6.0; `@modelcontextprotocol/client`, `/server` and
+`/core` 2.6.1 answer `E404`. GitHub has the 2.6.1 changes only in the open
+Version Packages PR `#3380` (`changeset-release/main`), with no 2.6.1 tag or
+release. The manifests stay on `^2.6.0` and the lockfiles stay on 2.6.0. See
+`docs/proof/r347-sdk-2-6-1.md`; reopen R347 after npm publishes 2.6.1.
+
 ## Current state (checked 2026-12-19, base `c8bb121b`)
 
 | Item | Value |
