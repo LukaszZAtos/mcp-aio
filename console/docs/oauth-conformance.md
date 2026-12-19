@@ -44,6 +44,75 @@ client; clients must apply the same rule when the AS advertises
 | 9 | RFC 8707 ID-JAG/EMA: assertion `aud` must equal the configured audience; optional claim and request `resource` must equal `<base>/mcp`; missing claim/request defaults; assertion never works as a bearer token | **Pass** | Token-exchange with missing resource, valid claim+request, request-only resource and jwt-bearer form all return `200` | Wrong/missing `aud` and foreign resource claim return `400 invalid_grant`; foreign or empty request resource returns `400 invalid_request`; unwrapped ID-JAG token at `/mcp` returns `401` | `runOAuthConformanceSuite`; ID-JAG suite |
 | 10 | CIMD-first: metadata advertises `client_id_metadata_document_supported: true`; a metadata-document URL completes the authorization code flow without DCR storage; invalid/missing metadata fails closed | **Pass** | CIMD client metadata URL completes authorize, consent and token exchange; the client is not written to `oauth-clients.json` | Missing metadata returns `400 invalid_client`, no redirect, `Cache-Control: no-store`; kill switch off returns `400 invalid_client` and metadata advertises `false`; loopback/metadata validation cases in the CIMD suite | `runOAuthConformanceSuite`; CIMD suite (validation, SSRF, cache, redirect) |
 | 11 | DCR compatibility fallback: RFC 7591 `registration_endpoint` stays advertised with CIMD on and off, and DCR clients complete the code flow; MCP 2026-07-28 deprecates DCR in favour of CIMD | **Pass** | DCR registration returns `201` and its client completes authorization with CIMD enabled and again while CIMD is disabled | Registration rejects bad redirect URIs, unsupported grant/response/auth methods and over-limit clients in the main flow; a failed CIMD lookup does not silently become a DCR client (the client must use DCR and its issued `client_id`) | `runOAuthConformanceSuite`; main flow registration tests |
+## CIMD draft-03 scope and limits (R260)
+
+R260 closes the two draft-03 implementation gaps recorded in the 2027-03-30
+watchlist: a document with both `jwks` and `jwks_uri` is now rejected, and the
+same credential, key-material and shape restrictions are enforced on a
+`software_statement` carried as a property of the CIMD document. The R245
+checklist above keeps its 11 rows; the new coverage is recorded here and in
+the existing CIMD suite in `console/tests/oauth-discovery.test.ts` (the suite
+count stays 88).
+
+- **Document key forms and secrets (Pass).** Metadata with both `jwks` and
+  `jwks_uri` fails with `400 invalid_client` and a readable `metadata must not
+  contain both jwks and jwks_uri` error, for both `private_key_jwt` and
+  default-`none` documents. `client_secret`, `client_secret_expires_at`,
+  `client_secret_basic`/`client_secret_post`, `oct` keys and private JWK
+  material (`d`) are rejected. Positive cases: public `private_key_jwt`
+  metadata with inline `jwks` and metadata with `jwks_uri` both work.
+- **`software_statement` structure and claims (Pass).** A document property
+  `software_statement` must be a signed compact JWS (three non-empty base64url
+  parts, JSON object header with a non-`none` algorithm, JSON object payload),
+  must contain `iss`, and if it contains `client_id` it must match the CIMD
+  URL. Present optional `client_name`, `redirect_uris`, `grant_types` and
+  `response_types` fields receive the same shape and safety checks as the
+  document. Valid signed statements pass on a public (`none`) document and on
+  a `private_key_jwt` document; a statement may carry public inline `jwks` or
+  shape-checked `jwks_uri`, and array-only
+  `token_endpoint_auth_methods_supported` works. `software_statement` is absent
+  from the returned client shape.
+- **`software_statement` restrictions (Pass).** Shared-secret or inconsistent
+  auth methods, auth methods that conflict with the document method,
+  `client_secret`, `client_secret_expires_at`, both `jwks` and `jwks_uri`,
+  private JWK material and `oct` keys are rejected with `400 invalid_client`
+  and a message naming `software_statement`. Malformed JWT, bad header/base64url,
+  malformed payload JSON, `alg: none`, missing `iss`, mismatched `client_id`
+  and bad optional fields are covered by the same negative matrix.
+- **Error messages** name the rejected field (for example `metadata must not
+  contain both jwks and jwks_uri` or `metadata software_statement ...`).
+  Private JWK material is now rejected instead of silently stripped, and
+  presence of `client_secret` or `client_secret_expires_at` is rejected even
+  when the value is empty.
+
+What remains deliberately limited and is **not** claimed as full draft-03
+assurance:
+
+- **No software statement signature or issuer trust verification.** No trust
+  anchor, issuer allowlist or JWS verification key is configured for
+  `software_statement`, so the parser validates compact JWS structure, a
+  non-`none` algorithm, payload shape and claim restrictions, but does not
+  prove who signed it. A statement is therefore untrusted input and never
+  overrides the resolved document metadata or the token endpoint auth method;
+  it is not returned in the client shape and is not used for authentication.
+- **`jwks_uri` inside a software statement is shape-checked only.** It must be
+  a non-empty string of at most 2048 characters and cannot coexist with `jwks`,
+  but the server does not fetch it because the statement is unverified; only
+  the document's own `jwks_uri` is fetched through the existing SSRF guard. This
+  avoids adding a second network fetch from untrusted claims.
+- **`software_statement` is read from the CIMD document property only.** The
+  authorization request parameter with the same name is not consumed. If the
+  statement carries an optional metadata field (for example `client_name`,
+  `redirect_uris`, `grant_types` or `response_types`), the same shape checks as
+  the document apply; fields that are absent from the statement are not
+  required to be repeated because RFC 7591 software statements may carry a
+  subset of client metadata. The statement must contain `iss` and, when it
+  contains `client_id`, it must match the CIMD URL by simple string comparison.
+- **No default authorization change.** CIMD and DCR remain enabled, auth method
+  selection follows the document (or defaults to `none` when neither auth
+  property is present), and DCR remains the compatibility fallback. The open
+  SEP-3149 question about requiring `token_endpoint_auth_methods_supported` is
+  unchanged.
 
 ## DCR deprecation position
 

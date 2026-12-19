@@ -1616,6 +1616,64 @@ async function runCimdSuite(): Promise<void> {
     metadata.routes.set('/pkjwt-html.json', jsonRoute(pkjwtDoc('/pkjwt-html.json', { jwks_uri: `${metadata.base}/jwks-html.json` })))
     metadata.routes.set('/pkjwt-bad-jwks.json', jsonRoute(pkjwtDoc('/pkjwt-bad-jwks.json', { jwks: { keys: [{ kty: 'oct', k: 'secret' }] } })))
     metadata.routes.set('/pkjwt-secret-jwk.json', jsonRoute(pkjwtDoc('/pkjwt-secret-jwk.json', { jwks: { keys: [{ ...cimdJwk, d: 'private-material' }] } })))
+    metadata.routes.set('/pkjwt-both-jwks.json', jsonRoute(pkjwtDoc('/pkjwt-both-jwks.json', { jwks: { keys: [cimdJwk] }, jwks_uri: `${metadata.base}/jwks.json` })))
+    metadata.routes.set('/both-jwks-public.json', jsonRoute(cimdDocument(`${metadata.base}/both-jwks-public.json`, { jwks: { keys: [cimdJwk] }, jwks_uri: `${metadata.base}/jwks.json` })))
+    metadata.routes.set('/secret-expires.json', jsonRoute(cimdDocument(`${metadata.base}/secret-expires.json`, { client_secret_expires_at: 1_700_000_000 })))
+
+    // R260: CIMD draft-03 software_statement restrictions and public-key checks.
+    const softwareKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const softwareJwt = (claims: Record<string, unknown> = {}) =>
+      signJwt('RS256', softwareKey.privateKey, { kid: 'sw-conf-1' }, {
+        iss: 'https://software.example',
+        software_id: 'sw-conf-1',
+        client_name: 'CIMD Test Client',
+        ...claims,
+      })
+    const softwareDoc = (path: string, statement: unknown, overrides: Record<string, unknown> = {}) =>
+      cimdDocument(`${metadata.base}${path}`, { software_statement: statement, ...overrides })
+    metadata.routes.set('/software-valid.json', jsonRoute(softwareDoc('/software-valid.json', softwareJwt({
+      client_id: `${metadata.base}/software-valid.json`,
+      token_endpoint_auth_methods_supported: ['none'],
+      grant_types: ['authorization_code'],
+      response_types: ['code'],
+      redirect_uris: [redirect],
+      jwks: { keys: [cimdJwk] },
+    }))))
+    metadata.routes.set('/software-array-valid.json', jsonRoute(softwareDoc('/software-array-valid.json', softwareJwt({
+      token_endpoint_auth_methods_supported: ['none'],
+    }))))
+    metadata.routes.set('/pkjwt-software-valid.json', jsonRoute(pkjwtDoc('/pkjwt-software-valid.json', {
+      jwks_uri: `${metadata.base}/jwks.json`,
+      software_statement: softwareJwt({
+        client_id: `${metadata.base}/pkjwt-software-valid.json`,
+        token_endpoint_auth_methods_supported: ['private_key_jwt'],
+        jwks_uri: `${metadata.base}/jwks.json`,
+      }),
+    })))
+    const badSoftwareRoutes: Record<string, unknown> = {
+      '/software-bad-jwt.json': 'not-a-jwt',
+      '/software-none-alg.json': `${b64urlJson({ alg: 'none', typ: 'JWT' })}.${b64urlJson({ iss: 'https://software.example' })}.c2ln`,
+      '/software-bad-header.json': `${b64urlJson({ alg: 'RS256', typ: 'JWT' })}.${b64urlJson({ iss: 'https://software.example' })}.not*base64`,
+      '/software-malformed-payload.json': `${b64urlJson({ alg: 'RS256', typ: 'JWT' })}.not-json.c2ln`,
+      '/software-missing-iss.json': softwareJwt({ iss: undefined }),
+      '/software-bad-client.json': softwareJwt({ client_id: `${metadata.base}/other.json` }),
+      '/software-bad-name.json': softwareJwt({ client_name: 42 }),
+      '/software-bad-redirect.json': softwareJwt({ redirect_uris: ['http://evil.example/cb'] }),
+      '/software-bad-grant.json': softwareJwt({ grant_types: ['client_credentials'] }),
+      '/software-bad-response.json': softwareJwt({ response_types: ['token'] }),
+      '/software-bad-auth.json': softwareJwt({ token_endpoint_auth_method: 'client_secret_basic' }),
+      '/software-bad-auths.json': softwareJwt({ token_endpoint_auth_methods_supported: ['client_secret_post'] }),
+      '/software-inconsistent-auth.json': softwareJwt({ token_endpoint_auth_method: 'private_key_jwt', token_endpoint_auth_methods_supported: ['none'] }),
+      '/software-conflict-auth.json': softwareJwt({ token_endpoint_auth_method: 'private_key_jwt' }),
+      '/software-secret.json': softwareJwt({ client_secret: 's3cret' }),
+      '/software-secret-expiry.json': softwareJwt({ client_secret_expires_at: 1_700_000_000 }),
+      '/software-both-jwks.json': softwareJwt({ jwks: { keys: [cimdJwk] }, jwks_uri: `${metadata.base}/jwks.json` }),
+      '/software-private-jwk.json': softwareJwt({ jwks: { keys: [{ ...cimdJwk, d: 'private-material' }] } }),
+      '/software-bad-jwks.json': softwareJwt({ jwks: { keys: [{ kty: 'oct', k: 'secret' }] } }),
+    }
+    for (const [path, statement] of Object.entries(badSoftwareRoutes)) {
+      metadata.routes.set(path, jsonRoute(softwareDoc(path, statement)))
+    }
 
     // HTTPS-only by default; plain http needs the test switch.
     await assert.rejects(fetchCimdClient(validUrl), (error: any) => error?.code === 'invalid_client')
@@ -1639,9 +1697,17 @@ async function runCimdSuite(): Promise<void> {
     const uriJwks = await fetchCimdClient(`${metadata.base}/pkjwt-uri.json`)
     assert.equal(uriJwks.token_endpoint_auth_method, 'private_key_jwt')
     assert.deepEqual(uriJwks.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
-    assert.equal(uriJwks.jwks?.keys.some((key) => 'd' in key), false, 'private JWK fields must be stripped')
-    assert.equal((await fetchCimdClient(`${metadata.base}/pkjwt-secret-jwk.json`)).jwks?.keys.some((key) => 'd' in key), false)
-    for (const badPkjwt of ['/pkjwt-no-jwks.json', '/pkjwt-bad-jwks.json', '/pkjwt-ssrf.json', '/pkjwt-redirect.json', '/pkjwt-large.json', '/pkjwt-html.json']) {
+    assert.equal(uriJwks.jwks?.keys.some((key) => 'd' in key), false)
+    const softwareValid = await fetchCimdClient(`${metadata.base}/software-valid.json`)
+    assert.equal(softwareValid.client_id, `${metadata.base}/software-valid.json`)
+    assert.equal(softwareValid.token_endpoint_auth_method, 'none')
+    assert.equal('software_statement' in softwareValid, false, 'validated software_statement must not leak into the client shape')
+    const softwareArrayValid = await fetchCimdClient(`${metadata.base}/software-array-valid.json`)
+    assert.equal(softwareArrayValid.token_endpoint_auth_method, 'none')
+    const pkjwtSoftwareValid = await fetchCimdClient(`${metadata.base}/pkjwt-software-valid.json`)
+    assert.equal(pkjwtSoftwareValid.token_endpoint_auth_method, 'private_key_jwt')
+    assert.deepEqual(pkjwtSoftwareValid.jwks?.keys.map((key) => key.kid), ['cimd-ec-1'])
+    for (const badPkjwt of ['/pkjwt-no-jwks.json', '/pkjwt-bad-jwks.json', '/pkjwt-secret-jwk.json', '/pkjwt-both-jwks.json', '/pkjwt-ssrf.json', '/pkjwt-redirect.json', '/pkjwt-large.json', '/pkjwt-html.json']) {
       await assert.rejects(
         fetchCimdClient(`${metadata.base}${badPkjwt}`),
         (error: any) => error?.code === 'invalid_client',
@@ -1649,8 +1715,20 @@ async function runCimdSuite(): Promise<void> {
       )
     }
 
-    for (const bad of ['/mismatch.json', '/missing.json', '/unsafe-redirect.json', '/bad-grant.json', '/bad-response.json', '/bad-auth.json', '/secret.json', '/large.json', '/html.json', '/redirect.json']) {
+    await assert.rejects(
+      fetchCimdClient(`${metadata.base}/pkjwt-both-jwks.json`),
+      (error: any) => error?.code === 'invalid_client' && /both jwks and jwks_uri/.test(String(error?.message ?? '')),
+      'CIMD must reject jwks and jwks_uri together with a readable error',
+    )
+    for (const bad of ['/mismatch.json', '/missing.json', '/unsafe-redirect.json', '/bad-grant.json', '/bad-response.json', '/bad-auth.json', '/secret.json', '/secret-expires.json', '/both-jwks-public.json', '/large.json', '/html.json', '/redirect.json']) {
       await assert.rejects(fetchCimdClient(`${metadata.base}${bad}`), (error: any) => error?.code === 'invalid_client', `CIMD must reject ${bad}`)
+    }
+    for (const bad of Object.keys(badSoftwareRoutes)) {
+      await assert.rejects(
+        fetchCimdClient(`${metadata.base}${bad}`),
+        (error: any) => error?.code === 'invalid_client' && /software_statement/.test(String(error?.message ?? '')),
+        `CIMD must reject ${bad}`,
+      )
     }
     await assert.rejects(
       fetchCimdClient(`${metadata.base}/slow.json`, { timeoutMs: 80 }),

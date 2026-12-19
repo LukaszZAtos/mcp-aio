@@ -423,9 +423,9 @@ function sanitizeCimdJwks(raw: unknown): { keys: Record<string, unknown>[] } | n
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue
     const entry = item as Record<string, unknown>
     if (entry.kty !== 'RSA' && entry.kty !== 'EC') continue
+    if (['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'].some((field) => field in entry)) return null
     const copy: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(entry)) {
-      if (['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'].includes(key)) continue
       copy[key] = value
     }
     keys.push(copy)
@@ -482,6 +482,152 @@ function validCimdRedirectUri(raw: unknown): string | null {
   return null
 }
 
+type CimdAuthMethod = 'none' | 'private_key_jwt'
+
+interface CimdAuthFields {
+  singular?: CimdAuthMethod
+  methods?: CimdAuthMethod[]
+}
+
+function parseCimdAuthFields(source: Record<string, unknown>, label: string): CimdAuthFields {
+  const rawSingular = source.token_endpoint_auth_method
+  let singular: CimdAuthMethod | undefined
+  if (rawSingular !== undefined) {
+    if (rawSingular !== 'none' && rawSingular !== 'private_key_jwt') {
+      throw new CimdError('invalid_client', `${label} token_endpoint_auth_method is unsupported`)
+    }
+    singular = rawSingular
+  }
+  let methods: CimdAuthMethod[] | undefined
+  if (source.token_endpoint_auth_methods_supported !== undefined) {
+    const raw = source.token_endpoint_auth_methods_supported
+    if (!Array.isArray(raw) || raw.length === 0 || raw.some((value) => value !== 'none' && value !== 'private_key_jwt')) {
+      throw new CimdError('invalid_client', `${label} token_endpoint_auth_methods_supported is unsupported`)
+    }
+    methods = raw as CimdAuthMethod[]
+    if (singular !== undefined && !methods.includes(singular)) {
+      throw new CimdError('invalid_client', `${label} token_endpoint_auth_methods_supported is inconsistent`)
+    }
+  }
+  return {
+    ...(singular !== undefined ? { singular } : {}),
+    ...(methods !== undefined ? { methods } : {}),
+  }
+}
+
+function validateCimdSecrets(source: Record<string, unknown>, label: string): void {
+  if (Object.prototype.hasOwnProperty.call(source, 'client_secret')) {
+    throw new CimdError('invalid_client', `${label} must not contain a client_secret`)
+  }
+  if (Object.prototype.hasOwnProperty.call(source, 'client_secret_expires_at')) {
+    throw new CimdError('invalid_client', `${label} must not contain client_secret_expires_at`)
+  }
+}
+
+function validateCimdRedirectUris(raw: unknown, label: string): string[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 10) {
+    throw new CimdError('invalid_client', `${label} redirect_uris is missing or invalid`)
+  }
+  const redirectUris: string[] = []
+  for (const item of raw) {
+    const uri = validCimdRedirectUri(item)
+    if (!uri) throw new CimdError('invalid_client', `${label} redirect_uris contains an unsafe URI`)
+    redirectUris.push(uri)
+  }
+  return redirectUris
+}
+
+function validateCimdGrantTypes(value: unknown, label: string): void {
+  if (!Array.isArray(value) || value.length === 0 || value.some((item) => item !== 'authorization_code')) {
+    throw new CimdError('invalid_client', `${label} grant_types is unsupported`)
+  }
+}
+
+function validateCimdResponseTypes(value: unknown, label: string): void {
+  if (!Array.isArray(value) || value.length === 0 || value.some((item) => item !== 'code')) {
+    throw new CimdError('invalid_client', `${label} response_types is unsupported`)
+  }
+}
+
+function validateCimdJwksFields(
+  source: Record<string, unknown>,
+  label: string,
+): { jwks?: { keys: Record<string, unknown>[] }; jwksUri?: string } {
+  const hasJwks = source.jwks !== undefined
+  const hasJwksUri = source.jwks_uri !== undefined
+  if (hasJwks && hasJwksUri) {
+    throw new CimdError('invalid_client', `${label} must not contain both jwks and jwks_uri`)
+  }
+  let jwks: { keys: Record<string, unknown>[] } | undefined
+  if (hasJwks) {
+    const normalized = sanitizeCimdJwks(source.jwks)
+    if (!normalized) throw new CimdError('invalid_client', `${label} jwks is invalid or contains private key material`)
+    jwks = normalized
+  }
+  let jwksUri: string | undefined
+  if (hasJwksUri) {
+    if (typeof source.jwks_uri !== 'string' || !source.jwks_uri.trim() || source.jwks_uri.trim().length > 2_048) {
+      throw new CimdError('invalid_client', `${label} jwks_uri is invalid`)
+    }
+    jwksUri = source.jwks_uri.trim()
+  }
+  return {
+    ...(jwks ? { jwks } : {}),
+    ...(jwksUri ? { jwksUri } : {}),
+  }
+}
+
+function decodeCimdJwtSegment(segment: string, label: string): Record<string, unknown> {
+  if (!/^[A-Za-z0-9_-]+$/.test(segment)) {
+    throw new CimdError('invalid_client', `${label} is not valid base64url`)
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'))
+  } catch {
+    throw new CimdError('invalid_client', `${label} is not JSON`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new CimdError('invalid_client', `${label} must be a JSON object`)
+  }
+  return parsed as Record<string, unknown>
+}
+
+function validateCimdSoftwareStatement(raw: unknown, clientId: string, documentAuthMethod: CimdAuthMethod): void {
+  const label = 'metadata software_statement'
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw new CimdError('invalid_client', `${label} must be a JWT string`)
+  }
+  const parts = raw.trim().split('.')
+  if (parts.length !== 3 || parts.some((part) => !part || !/^[A-Za-z0-9_-]+$/.test(part))) {
+    throw new CimdError('invalid_client', `${label} must be a compact JWS with three non-empty base64url parts`)
+  }
+  const header = decodeCimdJwtSegment(parts[0]!, `${label} header`)
+  if (typeof header.alg !== 'string' || !header.alg.trim() || header.alg.toLowerCase() === 'none') {
+    throw new CimdError('invalid_client', `${label} must use a signed JWS algorithm`)
+  }
+  const payload = decodeCimdJwtSegment(parts[1]!, `${label} payload`)
+  if (payload.client_id !== undefined && (typeof payload.client_id !== 'string' || payload.client_id !== clientId)) {
+    throw new CimdError('invalid_client', `${label} client_id does not match`)
+  }
+  if (typeof payload.iss !== 'string' || !payload.iss.trim()) {
+    throw new CimdError('invalid_client', `${label} is missing iss`)
+  }
+  if (payload.client_name !== undefined && (typeof payload.client_name !== 'string' || !payload.client_name.trim() || payload.client_name.length > 200)) {
+    throw new CimdError('invalid_client', `${label} client_name is invalid`)
+  }
+  if (payload.redirect_uris !== undefined) validateCimdRedirectUris(payload.redirect_uris, label)
+  if (payload.grant_types !== undefined) validateCimdGrantTypes(payload.grant_types, label)
+  if (payload.response_types !== undefined) validateCimdResponseTypes(payload.response_types, label)
+  const statementAuth = parseCimdAuthFields(payload, label)
+  const declared = statementAuth.methods ?? (statementAuth.singular ? [statementAuth.singular] : undefined)
+  if (declared !== undefined && !declared.includes(documentAuthMethod)) {
+    throw new CimdError('invalid_client', `${label} token_endpoint_auth_method is inconsistent with metadata`)
+  }
+  validateCimdSecrets(payload, label)
+  validateCimdJwksFields(payload, label)
+}
+
 export function validateCimdDocument(clientId: string, rawBody: string, now = Date.now()): ValidatedCimdClient {
   let parsed: unknown
   try {
@@ -499,61 +645,21 @@ export function validateCimdDocument(clientId: string, rawBody: string, now = Da
   if (typeof doc.client_name !== 'string' || !doc.client_name.trim() || doc.client_name.length > 200) {
     throw new CimdError('invalid_client', 'metadata client_name is missing')
   }
-  if (!Array.isArray(doc.redirect_uris) || doc.redirect_uris.length === 0 || doc.redirect_uris.length > 10) {
-    throw new CimdError('invalid_client', 'metadata redirect_uris is missing or invalid')
+  const redirectUris = validateCimdRedirectUris(doc.redirect_uris, 'metadata')
+  if (doc.grant_types !== undefined) validateCimdGrantTypes(doc.grant_types, 'metadata')
+  if (doc.response_types !== undefined) validateCimdResponseTypes(doc.response_types, 'metadata')
+  const authFields = parseCimdAuthFields(doc, 'metadata')
+  const authMethod: CimdAuthMethod = authFields.singular ?? 'none'
+  if (authFields.methods !== undefined && !authFields.methods.includes(authMethod)) {
+    throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is inconsistent')
   }
-  const redirectUris: string[] = []
-  for (const raw of doc.redirect_uris) {
-    const uri = validCimdRedirectUri(raw)
-    if (!uri) throw new CimdError('invalid_client', 'metadata redirect_uris contains an unsafe URI')
-    redirectUris.push(uri)
+  validateCimdSecrets(doc, 'metadata')
+  const jwksFields = validateCimdJwksFields(doc, 'metadata')
+  if (doc.software_statement !== undefined) {
+    validateCimdSoftwareStatement(doc.software_statement, clientId, authMethod)
   }
-  if (doc.grant_types !== undefined) {
-    if (!Array.isArray(doc.grant_types) || doc.grant_types.length === 0 || doc.grant_types.some((value) => value !== 'authorization_code')) {
-      throw new CimdError('invalid_client', 'metadata grant_types is unsupported')
-    }
-  }
-  if (doc.response_types !== undefined) {
-    if (!Array.isArray(doc.response_types) || doc.response_types.length === 0 || doc.response_types.some((value) => value !== 'code')) {
-      throw new CimdError('invalid_client', 'metadata response_types is unsupported')
-    }
-  }
-  const authMethod = doc.token_endpoint_auth_method === undefined ? 'none' : doc.token_endpoint_auth_method
-  if (authMethod !== 'none' && authMethod !== 'private_key_jwt') {
-    throw new CimdError('invalid_client', 'metadata token_endpoint_auth_method is unsupported')
-  }
-  if (doc.token_endpoint_auth_methods_supported !== undefined) {
-    if (
-      !Array.isArray(doc.token_endpoint_auth_methods_supported) ||
-      doc.token_endpoint_auth_methods_supported.length === 0 ||
-      doc.token_endpoint_auth_methods_supported.some((value) => value !== 'none' && value !== 'private_key_jwt')
-    ) {
-      throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is unsupported')
-    }
-    if (!doc.token_endpoint_auth_methods_supported.includes(authMethod)) {
-      throw new CimdError('invalid_client', 'metadata token_endpoint_auth_methods_supported is inconsistent')
-    }
-  }
-  if (typeof doc.client_secret === 'string' && doc.client_secret.length > 0) {
-    throw new CimdError('invalid_client', 'metadata must not contain a client_secret')
-  }
-  let jwks: { keys: Record<string, unknown>[] } | undefined
-  let jwksUri: string | undefined
-  if (authMethod === 'private_key_jwt') {
-    if (doc.jwks !== undefined) {
-      const normalized = sanitizeCimdJwks(doc.jwks)
-      if (!normalized) throw new CimdError('invalid_client', 'metadata jwks is invalid')
-      jwks = normalized
-    }
-    if (doc.jwks_uri !== undefined) {
-      if (typeof doc.jwks_uri !== 'string' || !doc.jwks_uri.trim() || doc.jwks_uri.trim().length > 2_048) {
-        throw new CimdError('invalid_client', 'metadata jwks_uri is invalid')
-      }
-      jwksUri = doc.jwks_uri.trim()
-    }
-    if (!jwks && !jwksUri) {
-      throw new CimdError('invalid_client', 'metadata private_key_jwt requires jwks or jwks_uri')
-    }
+  if (authMethod === 'private_key_jwt' && !jwksFields.jwks && !jwksFields.jwksUri) {
+    throw new CimdError('invalid_client', 'metadata private_key_jwt requires jwks or jwks_uri')
   }
   const issuedAt = typeof doc.client_id_issued_at === 'number' && Number.isFinite(doc.client_id_issued_at) && doc.client_id_issued_at > 0
     ? Math.floor(doc.client_id_issued_at)
@@ -566,8 +672,8 @@ export function validateCimdDocument(clientId: string, rawBody: string, now = Da
     response_types: ['code'],
     token_endpoint_auth_method: authMethod,
     client_id_issued_at: issuedAt,
-    ...(jwks ? { jwks } : {}),
-    ...(jwksUri ? { jwks_uri: jwksUri } : {}),
+    ...(authMethod === 'private_key_jwt' && jwksFields.jwks ? { jwks: jwksFields.jwks } : {}),
+    ...(authMethod === 'private_key_jwt' && jwksFields.jwksUri ? { jwks_uri: jwksFields.jwksUri } : {}),
   }
 }
 
