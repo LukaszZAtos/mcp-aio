@@ -106,6 +106,28 @@ Run from `console/` unless shown otherwise:
 
 ## Push and CI
 
-Committed and pushed to `main` as recorded in the chat report. CI check-runs
-on the new commit are checked after the push; this section is updated only if
-the push or CI result needs a record.
+First push: `ac957a34` on `main` (rebased on `13defe22`; no conflict). The
+rebased tree re-ran the smoke script, `npm run lint`, `verify:docs` and
+`check:facts`; all exited 0.
+
+CI check-runs on `ac957a34` (23 runs): 8 completed with success, 2 completed
+with failure, 13 in progress at the read.
+
+- `Dependency and surface scan` failed because the new script is one more
+  source file (`Source files scanned` 319 -> 320, lines 173284 -> 173617), so
+  the generated `console/docs/proof-security/dependency-scan.md` no longer
+  matched the working tree. `npm run security:scan` refreshed the report
+  (`high=0 medium=84 files=320 packages=391`, exit 0). The refreshed report is
+  in the follow-up commit.
+- `Server startup and memory gate` failed on cold-start time only:
+  `coldStartMs=683.20 (limit 675)` (5 samples: 717.59, 683.2, 680.78, 679,
+  686.5; the other gate lines passed: `rssAfterStartMb=136.35` limit 218 and
+  `rssAfter100CallsMb=187.15` limit 270). The new smoke script is not part of
+  the built server, and no server code changed in R283. This is a timing
+  threshold miss of 8.2 ms; no gate threshold was changed.
+
+The follow-up commit refreshes the scan report and records this CI snapshot.
+All other completed runs at that read were success (`Documentation claims`,
+`Server memory load`, `Server speed and memory`, `MCP Registry entry`,
+`Container image`, `Composite action`, `npm tarball` and
+`Page against the repository`).
