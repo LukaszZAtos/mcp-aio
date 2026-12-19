@@ -5,6 +5,8 @@ export const pl = {
   'app.description': 'Zunifikowana platforma narzędzi MCP, przestrzeni roboczej, weryfikacji dowodowej oraz samodoskonalenia agentów AI.',
   'app.tagline': 'Workspace & Agent Evolution',
   'app.bootStatus': 'BOOT',
+  'app.viewFailed': 'Nie udało się wyświetlić tej sekcji. Wybierz inną sekcję lub odśwież stronę.',
+  'app.reloadPage': 'Odśwież stronę',
   'app.connecting': 'Łączenie z serwerem MCP-AIO',
   'app.bootError': 'Błąd uruchamiania konsoli',
   'app.noConnection': 'Brak połączenia z serwerem MCP-AIO.',

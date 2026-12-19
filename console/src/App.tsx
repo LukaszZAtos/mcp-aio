@@ -43,6 +43,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
+import { ViewBoundary } from './components/ViewBoundary'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
@@ -1028,6 +1029,7 @@ export default function App() {
 
         <main id="main" tabIndex={-1} key={`${theme}:${lang}`} className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-3 pt-2 focus:outline-none sm:px-4 sm:pb-4 sm:pt-3">
           <ViewSearchProvider query={query} setQuery={changeSearch}>
+          <ViewBoundary key={section} message={t('app.viewFailed')} reload={t('app.reloadPage')}>
           <Suspense
             fallback={
               <p className="p-4 text-ph-dim" role="status">
@@ -1218,6 +1220,7 @@ export default function App() {
             />
           )}
           </Suspense>
+          </ViewBoundary>
           </ViewSearchProvider>
         </main>
 

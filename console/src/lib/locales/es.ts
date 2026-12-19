@@ -8,6 +8,8 @@ export const es: Record<keyof typeof pl, string> = {
   'app.description': 'Una plataforma para herramientas MCP, el espacio de trabajo, la verificación basada en pruebas y la automejora de los agentes de IA.',
   'app.tagline': 'Espacio de trabajo y evolución de agentes',
   'app.bootStatus': 'INICIO',
+  'app.viewFailed': 'No se pudo mostrar esta sección. Elige otra sección o recarga la página.',
+  'app.reloadPage': 'Recargar página',
   'app.connecting': 'Conectando con el servidor MCP-AIO',
   'app.bootError': 'No se pudo iniciar la consola',
   'app.noConnection': 'Sin conexión con el servidor MCP-AIO.',

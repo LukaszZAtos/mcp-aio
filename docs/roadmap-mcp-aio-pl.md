@@ -62,7 +62,7 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 ```caddyfile
 	@catalogReads {
 		method GET HEAD
-		path /api/health /api/tools/catalog /api/skills /api/sources
+		path /api/health /api/tools/catalog /api/skills /api/sources /assets/*
 	}
 	reverse_proxy @catalogReads 127.0.0.1:18467 {
 		lb_try_duration 20s
@@ -130,3 +130,9 @@ Dla sześciu rodzajów procedur rozpoznawanych w metadanych rekomendacja uwzglę
 W `console/` uruchom `npm run eval:skills` oraz `npm run eval:transfer`. W pierwszym zestawie 72 pytań pozostało 46 poprawnych wyborów na 48 jednoznacznych próśb i jedna błędna decyzja na 12 niejednoznacznych. W drugim teście pierwotna próba i dodatkowe przykłady służyły do strojenia. Łącznie 24 poprawne wybory na 24 obsługiwane prośby oraz 16 wstrzymań na 16 nieobsługiwanych.
 
 Na osobnym katalogu i 24 nowych przykładach przygotowanych po zmianach wynik poprawił się z 6 do 9 poprawnych decyzji na 12 obsługiwanych próśb. Błędne wybory dla 12 pozostałych spadły z 1 do 0. Ten zestaw od teraz służy do regresji. Dalsza ocena wymaga nowych danych, szczególnie przykładów z wieloma podobnymi procedurami w jednym katalogu. Wszystkie trzy pomiary dotyczą wyboru, nie wykonania przez model.
+
+### Otwarta karta po wdrożeniu konsoli
+
+Caddy ponawia także GET i HEAD dla `/assets/*`. Podczas restartu kontrola zdrowia zakończyła się HTTP 200 po 11,1 s. W trakcie zmiany wersji z cfae6ae4 zachowano na hoście osobną kopię publicznych JS i CSS dla otwartych kart. Aplikacja przy włączonym autoupdate obsługuje nazwane skrótem pliki JS i CSS z poprzedniej wersji, jeżeli nadal jest na dysku. Pliki bieżące mają pierwszeństwo. Brak pliku w obu wersjach powoduje HTTP 404 bez buforowania. Nie należy zwracać dokumentu HTML do importu modułu.
+
+Test `node --import tsx tests/previous-assets.test.ts` w katalogu `console/` sprawdza pierwszeństwo plików, stary moduł, HEAD dla CSS i brakujące zasoby. W przeglądarce przy błędzie ładowania sekcji pozostaje nawigacja oraz przycisk przeładowania. Użytkownik sam decyduje o przeładowaniu, gdyż sesja konsoli jest przechowywana w pamięci.

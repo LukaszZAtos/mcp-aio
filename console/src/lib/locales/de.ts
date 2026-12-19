@@ -8,6 +8,8 @@ export const de: Record<keyof typeof pl, string> = {
   'app.description': 'Eine Plattform für MCP-Werkzeuge, Arbeitsumgebung, nachweisbasierte Prüfung und die Selbstverbesserung von KI-Agenten.',
   'app.tagline': 'Arbeitsumgebung & Agenten-Evolution',
   'app.bootStatus': 'START',
+  'app.viewFailed': 'Diese Ansicht konnte nicht angezeigt werden. Wählen Sie einen anderen Bereich oder laden Sie die Seite neu.',
+  'app.reloadPage': 'Seite neu laden',
   'app.connecting': 'Verbindung zum MCP-AIO-Server',
   'app.bootError': 'Die Konsole konnte nicht starten',
   'app.noConnection': 'Keine Verbindung zum MCP-AIO-Server.',

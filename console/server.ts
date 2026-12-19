@@ -103,6 +103,7 @@ import { buildProbeCatalog, probeToolSearch } from './src/server/tool-search-pro
 import { isProbeLang } from './src/lib/tool-search-probe.js'
 import { localizeServerErrorPayload, localizeServerText } from './src/server/error-i18n.js'
 import { registerConsolidatedRoutes } from './src/server/consolidated-routes.js'
+import { previousAssets } from './src/server/previous-assets.js'
 import { AutoUpdateManager, type AutoUpdateDeps } from './src/server/auto-update.js'
 import { buildMcpServerInstance, createUnifiedStores, runWithMcpRequestState, type UnifiedStores } from './agent-env-mcp-server/src/runtime.js'
 import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots.js'
@@ -15223,6 +15224,8 @@ async function startServer() {
     if (existsSync(distPath)) {
       app.use(gzipAssets(distPath))
       app.use(express.static(distPath))
+      const previous = autoUpdate.config.enabled ? (await autoUpdate.loadState()).previousSha : null
+      app.use('/assets', previousAssets(autoUpdate.config.dir, previous))
       app.get('*', (_req, res) => {
         res.sendFile(join(distPath, 'index.html'))
       })
