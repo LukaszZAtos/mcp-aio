@@ -2,9 +2,16 @@ name: Site version
 
 # The page in the repository root quotes a product version, a tool count and a
 # suite count, and it exposes its build identity in
-# <meta name="mcp-aio-build">. Production is deployed by hand with Freebuff
-# Sites (see console/docs/site-deploy.md), so this job checks two things on
-# every push to main, on a daily schedule and on demand:
+# <meta name="mcp-aio-build">. Production is published with Freebuff Sites (see
+# console/docs/site-deploy.md). On a push to main the `deploy` job builds the
+# root site, stages the bundle and calls scripts/deploy-site.mjs; that job
+# currently stops before deploying because GitHub Actions has no Freebuff Sites
+# credential (GITHUB_TOKEN is scoped to this GitHub repository). When the
+# credential exists, the job waits for the live build id to equal the source
+# build id and fails if it does not.
+#
+# `Page against the repository` waits for that deploy job of the same commit
+# (`needs: deploy`) and then checks two things:
 #   1. the page numbers against the repository: a warning only, because a page
 #      one release behind is not a broken build; `bun run check:facts` stays the
 #      blocking check for those numbers;
@@ -25,9 +32,67 @@ concurrency:
   group: site-version-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  deploy:
+    name: Deploy production site
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install exactly what the lockfile records
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Build
+        run: bun run build
+      - name: Stage the production bundle and manifest
+        shell: bash
+        env:
+          SITE_DEPLOY_DIR: ${{ runner.temp }}/site-deploy
+        run: |
+          set -euo pipefail
+          rm -rf "$SITE_DEPLOY_DIR"
+          mkdir -p "$SITE_DEPLOY_DIR/upload"
+          cp dist/retro_terminal/index.js "$SITE_DEPLOY_DIR/upload/index.js"
+          cp -r dist/client "$SITE_DEPLOY_DIR/upload/client"
+          cat > "$SITE_DEPLOY_DIR/manifest.json" <<JSON
+          {
+            "entrypoint": "index.js",
+            "compatibilityDate": "2026-09-29",
+            "modules": [{ "name": "index.js", "type": "esm", "path": "$SITE_DEPLOY_DIR/upload/index.js" }],
+            "assetsDirectory": "$SITE_DEPLOY_DIR/upload/client",
+            "spa": true
+          }
+          JSON
+          echo "staged $(find "$SITE_DEPLOY_DIR/upload/client" -type f | wc -l) assets in $SITE_DEPLOY_DIR"
+      - name: Deploy with Freebuff Sites
+        id: deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_DEPLOY_MANIFEST: ${{ runner.temp }}/site-deploy/manifest.json
+        run: node scripts/deploy-site.mjs
+      - name: Wait until the live build id matches this commit
+        if: steps.deploy.outcome == 'success'
+        env:
+          SITE_URL: https://mcp-aio.freebuff.site/
+        run: node scripts/check-site-build.mjs --wait-for-live
+
   drift:
     name: Page against the repository
+    # Runs after the deploy job of this commit finishes (or is skipped on the
+    # daily schedule). always() keeps a real live mismatch blocking even when
+    # the deploy job failed or stopped on a missing credential.
+    needs: deploy
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
