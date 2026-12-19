@@ -60,7 +60,7 @@ export interface UsageLearningSettings {
   taskGapMs?: number
   /** R127: global keeps one shared store; caller isolates ranking per token hash. */
   scope?: 'global' | 'caller'
-  /** Minimum calls of one tool in a caller space before it ranks on its own. */
+  /** Minimum successful calls of one tool in a caller space before it ranks on its own. */
   callerWarmupObservations?: number
   /** LRU cap for caller spaces; the least recently used space is dropped. */
   maxCallerSpaces?: number
@@ -119,7 +119,7 @@ export interface ToolUsageEntry {
   errors: number
   resultTokens: number
   lastUsed: string | null
-  /** Decaying usage weight; incremented on every call and decayed on use. */
+  /** Decaying usage weight; incremented on successful calls and decayed on use. */
   usageWeight: number
   /** Decaying weight of calls that picked this tool after a search. */
   selectedWeight: number
@@ -399,6 +399,10 @@ function emptyState(settings: UsageLearningSettings, now: number): UsageLearning
     failurePairs: {},
     searchWindows: {},
   }
+}
+
+function successfulCalls(stats: ToolUsageEntry | undefined): number {
+  return stats ? Math.max(0, stats.calls - stats.errors) : 0
 }
 
 function newToolStats(tool: string): ToolUsageEntry {
@@ -869,16 +873,17 @@ export class UsageLearningStore {
     this.pruneExpired(now)
     const stats = this.state.tools[tool] ?? newToolStats(tool)
     this.state.tools[tool] = stats
-    const decayed = this.decay(stats.usageWeight, stats.weightUpdatedAt, now)
     stats.calls += 1
     if (input.isError) stats.errors += 1
     stats.resultTokens += Math.max(0, Math.round(Number(input.resultTokens) || 0))
     stats.lastUsed = this.iso(now)
-    stats.usageWeight = Math.min(1000, decayed + 1)
-    stats.weightUpdatedAt = this.iso(now)
+    if (!input.isError) {
+      stats.usageWeight = Math.min(1000, this.decay(stats.usageWeight, stats.weightUpdatedAt, now) + 1)
+      stats.weightUpdatedAt = this.iso(now)
+    }
     this.state.callsTotal += 1
     this.updateSearchWindow(tool, input, now)
-    if (!USAGE_META_TOOLS.has(tool)) this.resolvePendingWithTool(tool, now)
+    if (!USAGE_META_TOOLS.has(tool)) this.resolvePendingWithTool(input.isError ? null : tool, now)
     this.enforceLimits()
     this.touch()
   }
@@ -1116,7 +1121,7 @@ export class UsageLearningStore {
     }
   }
 
-  private resolvePendingWithTool(tool: string, now: number): void {
+  private resolvePendingWithTool(tool: string | null, now: number): void {
     const pending = this.state.pending.filter((item) => now - item.ts <= USAGE_PENDING_TTL_MS)
     if (pending.length === 0) {
       this.state.pending = []
@@ -1124,13 +1129,16 @@ export class UsageLearningStore {
     }
     for (const item of pending.slice(0, -1)) this.resolvePending(item, 'none', null, now)
     const latest = pending[pending.length - 1]!
+    // A runtime error is not evidence that the suggested tools were irrelevant.
+    // Close the search as a non-hit without training on the failed attempt.
+    if (tool === null) return this.resolvePending(latest, 'none', null, now, false)
     const index = latest.matches.indexOf(tool)
     const outcome: SearchOutcome =
       index === 0 ? 'top1' : index > 0 && index <= 2 ? 'top3' : index > 2 ? 'later' : 'none'
     this.resolvePending(latest, outcome, index >= 0 ? tool : null, now)
   }
 
-  private resolvePending(pending: PendingSearch, outcome: SearchOutcome, chosen: string | null, now: number): void {
+  private resolvePending(pending: PendingSearch, outcome: SearchOutcome, chosen: string | null, now: number, learn = true): void {
     this.state.pending = this.state.pending.filter((item) => item.id !== pending.id)
     const entry = this.state.queries[pending.classKey]
     if (!entry) return
@@ -1167,10 +1175,11 @@ export class UsageLearningStore {
           .forEach((key) => delete entry.toolWeights[key])
       }
     }
-    if (chosen) bump(chosen, 'picks')
-    for (const name of pending.matches) {
-      if (name === chosen) continue
-      bump(name, 'rejects')
+    if (learn) {
+      if (chosen) bump(chosen, 'picks')
+      for (const name of pending.matches) {
+        if (name !== chosen) bump(name, 'rejects')
+      }
     }
     this.state.recentQueries.push({
       query: pending.query,
@@ -1303,9 +1312,9 @@ export class UsageLearningStore {
     if (space) {
       this.runOnState(space.state, () => this.pruneExpired(now))
       const warmup = this.callerWarmupObservations
-      const callerWarm = (toolName: string): boolean => (space.state.tools[toolName]?.calls ?? 0) >= warmup
+      const callerWarm = (toolName: string): boolean => successfulCalls(space.state.tools[toolName]) >= warmup
       const callerHasWarmTool = Object.values(space.state.tools).some(
-        (stats) => stats.calls >= warmup && !USAGE_META_TOOLS.has(stats.tool),
+        (stats) => successfulCalls(stats) >= warmup && !USAGE_META_TOOLS.has(stats.tool),
       )
       const globalPinned = options?.pin ? this.pinnedTools(now) : []
       const pinned = options?.pin && callerHasWarmTool
@@ -1361,11 +1370,11 @@ export class UsageLearningStore {
 
   private pinnedOn(state: UsageLearningState, now: number, limit: number): string[] {
     const scored = Object.values(state.tools)
-      .filter((stats) => stats.calls > 0 && !USAGE_META_TOOLS.has(stats.tool))
+      .filter((stats) => successfulCalls(stats) > 0 && !USAGE_META_TOOLS.has(stats.tool))
       .map((stats) => ({
         tool: stats.tool,
         weight: this.decay(stats.usageWeight, stats.weightUpdatedAt, now),
-        calls: stats.calls,
+        calls: successfulCalls(stats),
       }))
       .filter((item) => item.weight > 0)
       .sort((a, b) => b.weight - a.weight || b.calls - a.calls || a.tool.localeCompare(b.tool))
@@ -1679,7 +1688,7 @@ export class UsageLearningStore {
 
   private buildGlobalFallbackHint(from: string, now: number): NextHint | null {
     if (!this.globalStateRef) return null
-    const callerCalls = Object.values(this.state.tools).reduce((sum, stats) => sum + stats.calls, 0)
+    const callerCalls = Object.values(this.state.tools).reduce((sum, stats) => sum + successfulCalls(stats), 0)
     if (callerCalls >= this.callerWarmupObservations) return null
     const callerState = this.state
     this.state = this.globalStateRef

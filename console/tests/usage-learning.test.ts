@@ -272,6 +272,49 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testFailedChoice(): Promise<void> {
+  const dir = await tempDir('failed-choice')
+  const store = new UsageLearningStore(join(dir, 'usage.json'),
+    baseSettings({ scope: 'caller', callerWarmupObservations: 2 }),
+    { now: () => Date.UTC(2026, 0, 1), callerId: () => 'synthetic-caller' })
+  await store.init()
+  try {
+    const query = 'read report'
+    const classKey = usageQueryClass(query)
+    const matches = ['alpha_read', 'beta_read', 'gamma_read', 'delta_read']
+    for (const tool of matches) {
+      store.recordSearch({ query, classKey, matches })
+      store.recordToolCall({ tool, isError: true, resultTokens: 17 })
+    }
+    const report = store.report()
+    assert.equal(report.totals.none, matches.length, 'failed calls must close searches without a hit')
+    assert.equal(report.totals.top1 + report.totals.top3 + report.totals.later, 0)
+    assert.ok(report.recentQueries.every(row => row.chosen === null))
+    const provider = store.rankingProvider({ pin: true })!
+    assert.deepEqual(provider.pinned, [])
+    for (const tool of matches) {
+      const row = report.usage.find(item => item.tool === tool)!
+      assert.deepEqual([row.calls, row.errors, row.resultTokens, row.weight], [1, 1, 17, 0])
+      assert.equal(provider.boost(tool, classKey), 0, 'errors neither reward a tool nor penalize alternatives')
+    }
+    store.recordToolCall({ tool: 'alpha_read' })
+    assert.equal(store.report().totals.top1, 0, 'a later call cannot claim a failed search')
+    assert.equal(store.rankingProvider()!.hasPersonalHistory?.('alpha_read'), false)
+    store.recordToolCall({ tool: 'beta_read' })
+    store.recordToolCall({ tool: 'beta_read', isError: true })
+    assert.deepEqual(store.pinnedTools(), ['alpha_read', 'beta_read'], 'errors cannot win a pin tie')
+    assert.equal(store.report().usage.find(row => row.tool === 'beta_read')?.weight, 1)
+    store.recordSearch({ query, classKey, matches })
+    store.recordToolCall({ tool: 'tool_describe', isError: true })
+    store.recordToolCall({ tool: 'alpha_read' })
+    assert.equal(store.report().totals.top1, 1)
+    assert.equal(store.rankingProvider()!.hasPersonalHistory?.('alpha_read'), true)
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
+}
+
 async function testFailureLearning(): Promise<void> {
   const dir = await tempDir('failures')
   let now = Date.parse('2026-12-16T12:00:00.000Z')
@@ -1186,6 +1229,7 @@ async function testCallerScope(): Promise<void> {
 async function main(): Promise<void> {
   await testLiveSearchMetrics()
   await testStore()
+  await testFailedChoice()
   await testFailureLearning()
   await testNextStepHints()
   await testPersistentNextStep()
