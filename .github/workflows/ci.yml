@@ -1165,7 +1165,7 @@ jobs:
             exit 1
           fi
           echo "arm64 container health: healthy after $(( (end_ns - start_ns) / 1000000 )) ms"
-          docker inspect --format 'architecture: {{.Architecture}}' mcp-aio-console-arm64
+          docker image inspect mcp-aio-console:ci-arm64 --format 'architecture: {{.Architecture}}'
           health_status="$(curl -s -o /tmp/console-arm-health.txt -w '%{http_code}' http://127.0.0.1:3001/api/health)"
           if [ "$health_status" != 200 ]; then
             echo "::error::arm64 /api/health answered $health_status."
