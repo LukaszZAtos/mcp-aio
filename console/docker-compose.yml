@@ -11,11 +11,17 @@ services:
       # into the image. Set it in the shell or in a local .env file.
       AGENT_ENV_UI_TOKEN: ${AGENT_ENV_UI_TOKEN:?set AGENT_ENV_UI_TOKEN}
       APP_URL: ${APP_URL:-http://localhost:3000}
+      # R325: pre-warmed V8 compile cache from the image, kept in a writable
+      # named volume because the root filesystem is read-only. It holds compiled
+      # server code only, never tokens or state. To test a read-only mount,
+      # mount it with :ro instead; the entrypoint then starts without the cache.
+      NODE_COMPILE_CACHE: /cache/node
     read_only: true
     tmpfs:
       - /tmp
     volumes:
       - mcp-aio-data:/data
+      - mcp-aio-cache:/cache
     cap_drop:
       - ALL
     security_opt:
@@ -34,3 +40,4 @@ services:
 
 volumes:
   mcp-aio-data:
+  mcp-aio-cache:

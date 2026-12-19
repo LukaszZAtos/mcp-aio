@@ -9,8 +9,15 @@
 # stdio CLI, source maps and the files the server reads at runtime); it does not
 # install node_modules or ship TypeScript sources. It runs as the unprivileged
 # `node` user, stores every writable file under /data and serves the console
-# and /mcp on 0.0.0.0:3000. Mount /data as a volume and run with a read-only
-# root filesystem (see docker-compose.yml).
+# and /mcp on 0.0.0.0:3000. Mount /data and /cache as volumes and run with a
+# read-only root filesystem (see docker-compose.yml).
+#
+# R325: NODE_COMPILE_CACHE=/cache/node holds a V8 compile cache pre-warmed at
+# build time for this image's Node version (compiled server code only, no
+# secrets). The compose file mounts a named volume at /cache, seeded from the
+# image on first use; the entrypoint prunes other Node version subdirectories,
+# and starts without the cache when /cache/node is missing or not writable
+# (for example a read-only mount).
 #
 # The same bundled CLI answers doctor and config through bin/entrypoint.mjs:
 #   docker run --rm mcp-aio-console:ci doctor
@@ -18,7 +25,8 @@
 #
 # No secret is baked into any layer. Pass AGENT_ENV_UI_TOKEN at run time:
 #   docker run -d --name mcp-aio -p 3000:3000 --read-only --tmpfs /tmp \
-#     -v mcp-aio-data:/data -e AGENT_ENV_UI_TOKEN=change-me \
+#     -v mcp-aio-data:/data -v mcp-aio-cache:/cache \
+#     -e AGENT_ENV_UI_TOKEN=change-me \
 #     ghcr.io/lukaszzatos/mcp-aio-console:latest
 #
 # The profile for remote clients is chosen per request, e.g. /mcp?profile=gateway.
@@ -46,14 +54,19 @@ ENV NODE_ENV=production \
     AGENT_ENV_WORKSPACE_DIR=/data/workspace \
     AGENT_ENV_UI_HOST=0.0.0.0 \
     PORT=3000 \
-    HOME=/tmp
+    HOME=/tmp \
+    NODE_COMPILE_CACHE=/cache/node
 WORKDIR /app
 RUN apk add --no-cache git
 COPY console/package.json ./
 COPY console/bin ./bin
 COPY --from=build /src/console/dist ./dist
 COPY --from=build /src/console/dist-server ./dist-server
-RUN mkdir -p /data /data/workspace && chown -R node:node /data && chmod -R a-w /app
+RUN mkdir -p /data /data/workspace /cache/node && chown -R node:node /data /cache
+# R325: warm the cache with a temporary home, then give it to `node`. A failed
+# pre-warm removes /cache/node and does not fail the build; the entrypoint then
+# starts the server without the cache.
+RUN sh bin/prewarm-cache.sh && chown -R node:node /cache && chmod -R a-w /app
 USER node
 VOLUME ["/data"]
 EXPOSE 3000

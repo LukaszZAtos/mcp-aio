@@ -13,7 +13,7 @@
 // and restarts it, recording the rollback in the auto-update state file.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,6 +104,55 @@ function rollbackPendingUpdate() {
   return true
 }
 
+// R325: the container image sets NODE_COMPILE_CACHE to its pre-warmed cache
+// directory. Check that directory before the server starts; when it is missing,
+// read-only or full, clear the variable so the server starts without a cache.
+// Also remove cache subdirectories that do not match the running Node version.
+// With NODE_COMPILE_CACHE unset this function returns before any file access,
+// so the default startup path is unchanged.
+function prepareCompileCache() {
+  const configured = process.env.NODE_COMPILE_CACHE?.trim()
+  if (!configured) return
+  const disable = (reason) => {
+    process.stderr.write(`[compile-cache] ${reason}; starting without the compile cache\n`)
+    delete process.env.NODE_COMPILE_CACHE
+  }
+  try {
+    if (!statSync(configured).isDirectory()) return disable(`cache path ${configured} is not a directory`)
+  } catch {
+    return disable(`cache directory ${configured} is missing`)
+  }
+  if (!existsSync(join(configured, '.prewarmed'))) {
+    return disable(`cache directory ${configured} has no pre-warmed cache marker`)
+  }
+  const probe = join(configured, `.write-probe-${process.pid}-${randomBytes(4).toString('hex')}`)
+  try {
+    writeFileSync(probe, '', { flag: 'wx', mode: 0o600 })
+    unlinkSync(probe)
+  } catch {
+    try {
+      unlinkSync(probe)
+    } catch {
+      // The probe was never created or the directory is read-only.
+    }
+    return disable(`cache directory ${configured} is not writable`)
+  }
+  const keepPrefix = `v${process.versions.node}-${process.arch}-`
+  try {
+    for (const entry of readdirSync(configured, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !/^v\d+\.\d+\.\d+-/.test(entry.name) || entry.name.startsWith(keepPrefix)) continue
+      try {
+        rmSync(join(configured, entry.name), { recursive: true, force: true })
+        process.stderr.write(`[compile-cache] pruned ${entry.name} (running Node v${process.versions.node} ${process.arch})\n`)
+      } catch {
+        // A failed prune must not block startup.
+      }
+    }
+  } catch {
+    // A failed listing must not block startup.
+  }
+}
+
 let activeChild = null
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => activeChild?.kill(signal))
@@ -135,6 +184,7 @@ if (isCli) {
   if (result.signal) process.kill(process.pid, result.signal)
   process.exit(result.code ?? 1)
 } else {
+  prepareCompileCache()
   while (true) {
     const result = await runOnce(false)
     if (result.signal) {

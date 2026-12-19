@@ -33,6 +33,32 @@ build` and the console `site-structured-data` test pass, so `Root site` and
 workflow, threshold, token hash or scan report change by R322. Proof:
 `console/docs/proof/r322-build-id-refresh.md`.
 
+### Start-up compile cache in the console image (R325)
+
+The console Docker image now ships the R317 V8 compile cache. `console/Dockerfile`
+sets `NODE_COMPILE_CACHE=/cache/node` and pre-warms it at build time with
+`console/bin/prewarm-cache.sh`: the built server starts once with a temporary
+home and no token, flushes the cache at listening, writes an empty `.prewarmed`
+marker and stops. A failed pre-warm removes the cache directory and does not
+fail the build. `console/docker-compose.yml` keeps the root filesystem
+read-only and mounts a named `mcp-aio-cache` volume at `/cache`, seeded from
+the image on first use. `console/bin/entrypoint.mjs` checks the directory,
+marker and write access before the server starts; on a missing, unwritable or
+read-only cache it logs one line and starts the server without the cache. It
+also prunes cache subdirectories that do not match the running Node version.
+With `NODE_COMPILE_CACHE` unset the entrypoint makes no file access, so the
+default startup path is unchanged. The cache holds compiled code only, never
+tokens or state.
+
+Measured on this VM in the image's `node:24-alpine` runtime under `unshare` and
+`chroot` (10 runs each; no Docker daemon here): median cold start to the first
+`initialize` answer 431.40 ms with the pre-warmed cache vs 533.38 ms without,
+a saving of 101.98 ms at the median and 164.53 ms at p95. Cache size in the
+image: 9 files, 2,026,900 bytes (1.93 MiB; 2.0 MB on disk) plus the empty
+marker. A read-only cache mount starts normally (HTTP 200 `initialize`) and
+writes nothing. No version, threshold, startup gate, conformance baseline,
+server code or past proof changed. Proof:
+`console/docs/proof/r325-docker-compile-cache.md`.
 ### Site: full-page look pass after round 30 (R316)
 
 Fixed the flaws from the full-page pass in EN and PL at 375, 768 and 1440 px:
