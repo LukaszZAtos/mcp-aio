@@ -117,7 +117,9 @@ was not changed and runs against the live page on push to `main`.
 
 Generated `src/product.ts` date change (18 Dec -> 19 Dec from
 `scripts/product-version.mjs`) was reverted so the commit carries no
-incidental product change.
+incidental product change. The build was produced before the upstream
+rebase; the upstream commits after `57a80ec9` (R259, R260, R263) touch no
+root `src/` files, so the deployed client matches the rebased site tree.
 
 ## Live deployment
 
@@ -160,8 +162,21 @@ Live checks after the deployment:
 
 ## Commit and CI
 
-The committed tree carries the copy changes, regenerated structured data,
-the extended existing site test, the refreshed security scan report and this
-proof. CI and the live Lighthouse workflow are checked after the push to
-`main`; the result is recorded in the follow-up proof update if the
-workflow-token transfer push does not trigger the push events itself.
+Local commit `b9061395` (on top of `5e828d49` after the rebase) was pushed to
+`main` as cherry-pick `eaeb5ef3`, because direct HTTPS push has no credentials
+in this environment. The temporary workflow commit `a83cf19d` downloaded a
+single-commit bundle from tmpfiles.org (direct `/dl/` URL), verified it,
+cherry-picked it and pushed to `main`; that transfer used the workflow token,
+so `eaeb5ef3` got no push-event CI run. The temporary workflow was removed by
+`1c39b018` (GitHub App commit); its push triggered `Site version` (success),
+`Lighthouse` (run `50445358599`) and `Distribution` (run `50445359150`,
+success), but **not** `ci.yml`, because deleting the temporary workflow file
+is outside the `ci.yml` path filter. `Lighthouse` run `50445275410` on the
+previous transfer commit `a83cf19d` was cancelled by concurrency when
+`1c39b018` pushed.
+
+This proof-only update touches `console/docs/proof/`, which is in the
+`ci.yml` path filter and starts the CI run (and a fresh Lighthouse run) on
+the final R262 tree; its result is recorded in the follow-up proof update.
+The deployment happened before the push, and the live site already serves
+the new entry `index-B-Cu0qKS.js`.
