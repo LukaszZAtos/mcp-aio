@@ -42,7 +42,7 @@ import {
   parseJestLike,
   parsePytestJunit,
 } from '../agent-env-mcp-server/src/test/parsers.js'
-import { buildFailureFilter } from '../agent-env-mcp-server/src/test/runner.js'
+import { buildFailureFilter, hasWindowsShellMetacharacter } from '../agent-env-mcp-server/src/test/runner.js'
 import { OutcomeStore } from '../agent-env-mcp-server/src/store/outcomes.js'
 import { GroundedReflectionStore } from '../agent-env-mcp-server/src/store/grounded-reflections.js'
 import { PromotionStore, summarizeWindow, wilsonLowerBound } from '../agent-env-mcp-server/src/store/promotions.js'
@@ -53,7 +53,7 @@ import {
   GoldenScheduleStore,
   REGRESSION_LIMIT,
 } from '../agent-env-mcp-server/src/store/golden.js'
-import { runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
+import { parseGoldenCommand, runGoldenTasks } from '../agent-env-mcp-server/src/eval/runner.js'
 import {
   decideRoute,
   mergeMeasurements,
@@ -3806,6 +3806,27 @@ async function runTests(): Promise<void> {
           assert.ok(parsedVmOut.execution.stdout.includes('doubled: 6,14,20'))
           assert.ok(parsedVmOut.execution.returnValue.includes('"total": 40'))
 
+          // R311: an obfuscated constructor escape must stay in the VM realm.
+          const mcpVmEscapeRes = await fetch(`${base}/api/tools/invoke`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              tool: 'sandbox_vm_eval',
+              args: {
+                sandboxId: createdSbx.id,
+                code: "const K = 'con' + 'structor'; const p = JSON[K][K]('return typeof pro' + 'cess')(); console.log('leak', typeof p); 1;",
+              },
+            }),
+          })
+          assert.equal(mcpVmEscapeRes.status, 200)
+          const mcpVmEscapeBody = (await mcpVmEscapeRes.json()) as { isError: boolean; output: string }
+          const parsedVmEscape = JSON.parse(mcpVmEscapeBody.output) as {
+            execution: { status: string; stdout: string; stderr: string }
+          }
+          assert.notEqual(parsedVmEscape.execution.status, 'succeeded')
+          assert.ok(!parsedVmEscape.execution.stdout.includes('leak object'))
+          assert.match(parsedVmEscape.execution.stderr, /Code generation from strings disallowed/)
+
           // Destroy temporary sandbox cell
           const destroySbxRes = await fetch(`${base}/api/sandboxes/${createdSbx.id}`, {
             method: 'DELETE',
@@ -7034,6 +7055,21 @@ async function runTests(): Promise<void> {
         }
         assert.equal(cmEscapeRes.isError, true)
         assert.ok((cmEscapeRes.content?.[0]?.text ?? '').includes('CODE_MODE_POLICY_BLOCKED'))
+
+        // R311: an obfuscated constructor escape (no literal blocked token) must
+        // fail inside the realm and must not reach host process.
+        const cmVmEscape = await callMcpRpc('/mcp?profile=gateway&session=gw_s17_cm', sessionToken, 'tools/call', {
+          name: 'code_mode_exec',
+          arguments: {
+            code: "const C = 'con' + 'structor'; const P = 'pro' + 'cess'; return this[C][C]('return typeof ' + P)();",
+          },
+        })
+        const cmVmEscapeRes = cmVmEscape.body.result as {
+          isError?: boolean
+          content?: Array<{ text?: string }>
+        }
+        assert.equal(cmVmEscapeRes.isError, true)
+        assert.match(cmVmEscapeRes.content?.[0]?.text ?? '', /Code generation from strings disallowed/)
 
         // Token Policy Ceiling with gateway profile + restricted mcpAllowedGroups=['environment','memory']
         const gwScopedTokRes = await fetch(`${base}/api/tokens`, {
@@ -15534,6 +15570,59 @@ async function runGoldenEvaluationSuite(tempRoot: string): Promise<void> {
     ])
     assert.equal(timedOut.passed, 0)
     assert.match(timedOut.results[0]!.detail, /timeout/)
+
+    // R311: golden commands are data, never shell input. Quotes still parse,
+    // shell control syntax is refused, and secret env keys do not reach the child.
+    const quoted = parseGoldenCommand('node -e "console.log(\'alpha 42\')"')
+    assert.equal(quoted.ok, true)
+    if (quoted.ok) assert.deepEqual(quoted.argv, ['node', '-e', "console.log('alpha 42')"])
+    for (const bad of [
+      'node -e "process.exit(0)" ; echo pwned',
+      'node -e "process.exit(0)" && echo pwned',
+      'node -e "process.exit(0)" | cat',
+      'node -e `echo pwned`',
+      'node -e "$HOME"',
+      'node -e "unclosed',
+    ]) {
+      assert.equal(parseGoldenCommand(bad).ok, false, bad)
+    }
+    const injectedPath = 'r311-golden-injected.txt'
+    const injected = await runGoldenTasks(
+      [
+        task({
+          id: 'injected',
+          command: `node -e "require('fs').writeFileSync('${injectedPath}', 'x')" ; echo pwned`,
+        }),
+      ],
+      { cwd: base },
+    )
+    assert.equal(injected.passed, 0)
+    assert.match(injected.results[0]!.detail, /command rejected/)
+    assert.equal(existsSync(join(base, injectedPath)), false)
+    const previousSecret = process.env.GOLDEN_TEST_TOKEN
+    process.env.GOLDEN_TEST_TOKEN = 'must-not-reach-child'
+    try {
+      const scrubbed = await runGoldenTasks(
+        [
+          task({
+            id: 'scrubbed',
+            command: `node -e "console.log(process.env.GOLDEN_TEST_TOKEN || 'absent')"`,
+            expectStdoutContains: 'absent',
+          }),
+        ],
+        { cwd: base },
+      )
+      assert.equal(scrubbed.passed, 1, scrubbed.results[0]?.detail)
+    } finally {
+      if (previousSecret === undefined) delete process.env.GOLDEN_TEST_TOKEN
+      else process.env.GOLDEN_TEST_TOKEN = previousSecret
+    }
+    // R311: Windows .cmd/.bat runner arguments must not carry cmd.exe metacharacters.
+    assert.equal(hasWindowsShellMetacharacter('tests/runner.test.ts'), false)
+    assert.equal(hasWindowsShellMetacharacter('--grep=alpha beta'), false)
+    for (const badArg of ['a&calc', 'a|calc', 'a>b', 'a^b', '%PATH%', 'a!b', 'a"b', 'a(b)']) {
+      assert.equal(hasWindowsShellMetacharacter(badArg), true, badArg)
+    }
 
     // The run store reads its own lines and counts a torn one.
     const runs = new GoldenRunStore(join(base, 'runs.jsonl'))

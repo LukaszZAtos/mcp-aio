@@ -7,6 +7,7 @@
  *
  * Run from console/:
  *   npm run security:scan
+ *   npm run security:scan -- --json   (machine-readable findings, no report write)
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
@@ -25,7 +26,11 @@ interface Finding {
   rule: string
   location: string
   detail: string
+  file?: string
+  lines?: number[]
 }
+
+const jsonMode = process.argv.includes('--json')
 
 interface SourceFile {
   path: string
@@ -98,19 +103,19 @@ async function main(): Promise<void> {
     const meta = packages[name]!
     if (!name.startsWith('node_modules/')) continue
     if (meta.resolved && !REGISTRY.test(meta.resolved)) {
-      findings.push({ severity: 'high', rule: 'dependency-non-registry-source', location: name, detail: `Resolved from ${meta.resolved}` })
+      findings.push({ severity: 'high', rule: 'dependency-non-registry-source', location: name, detail: `Resolved from ${meta.resolved}`, file: 'package-lock.json' })
     }
     if (meta.integrity) integrityPresent += 1
     else if (meta.resolved) {
-      findings.push({ severity: 'medium', rule: 'dependency-missing-integrity', location: name, detail: 'Lockfile entry has no integrity hash.' })
+      findings.push({ severity: 'medium', rule: 'dependency-missing-integrity', location: name, detail: 'Lockfile entry has no integrity hash.', file: 'package-lock.json', lines: [] })
     }
     if (meta.hasInstallScript) {
-      findings.push({ severity: 'medium', rule: 'dependency-install-script', location: name, detail: 'Package runs an install lifecycle script; review or allowlist it.' })
+      findings.push({ severity: 'medium', rule: 'dependency-install-script', location: name, detail: 'Package runs an install lifecycle script; review or allowlist it.', file: 'package-lock.json', lines: [] })
     }
   }
   for (const [name, spec] of [...directDeps, ...devDeps]) {
     if (/^(?:git\+|git:|https?:|file:|link:|workspace:)/.test(spec) || /^[^~^0-9]/.test(spec)) {
-      findings.push({ severity: 'high', rule: 'dependency-non-registry-spec', location: `package.json ${name}`, detail: `Specifier "${spec}" is not a registry version range.` })
+      findings.push({ severity: 'high', rule: 'dependency-non-registry-spec', location: `package.json ${name}`, detail: `Specifier "${spec}" is not a registry version range.`, file: 'package.json', lines: [] })
     }
   }
 
@@ -159,6 +164,8 @@ async function main(): Promise<void> {
           rule: rule.rule,
           location: `${file.path}:${lines.slice(0, 6).join(',')}${lines.length > 6 ? ',…' : ''}`,
           detail: rule.detail,
+          file: file.path,
+          lines,
         })
       }
     }
@@ -167,6 +174,40 @@ async function main(): Promise<void> {
   const high = findings.filter((finding) => finding.severity === 'high')
   const medium = findings.filter((finding) => finding.severity === 'medium')
   const byRule = (list: Finding[]): Finding[] => list.sort((a, b) => a.rule.localeCompare(b.rule) || a.location.localeCompare(b.location))
+
+  if (jsonMode) {
+    const toJson = (finding: Finding) => ({
+      severity: finding.severity,
+      rule: finding.rule,
+      file: finding.file ?? finding.location,
+      lines: finding.lines ?? [],
+      location: finding.location,
+      message: finding.detail,
+    })
+    console.log(
+      JSON.stringify(
+        {
+          summary: {
+            high: high.length,
+            medium: medium.length,
+            files: sourceFiles.length,
+            packages: packageNames.length,
+            directDependencies: directDeps.length,
+            devDependencies: devDeps.length,
+            lockfilePackages: packageNames.length,
+            packagesWithIntegrity: integrityPresent,
+            sourceLines: totalLines,
+          },
+          high: byRule(high).map(toJson),
+          medium: byRule(medium).map(toJson),
+        },
+        null,
+        2,
+      ),
+    )
+    if (high.length > 0) process.exitCode = 1
+    return
+  }
 
   // R219: warn-only scan of the published tool descriptions, skill texts and
   // bridge-pinned descriptions. Findings are rows with a class and a reason;

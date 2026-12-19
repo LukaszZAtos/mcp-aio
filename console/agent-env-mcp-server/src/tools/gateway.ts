@@ -448,66 +448,220 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
           }
       }
 
-      const mcpBridge = Object.freeze({
-        call: runCall,
-        callProjected: async (toolName: unknown, toolArgs: unknown, fields: unknown) => {
-          const tree = buildProjectionTree(fields)
-          const outcome = await runCall(toolName, toolArgs)
-          // Keep the normal error envelope so a script can read ok/code/hint;
-          // a successful call returns only the projected fields.
-          if (outcome.isError) return outcome
-          return projectFields(outcome.data, tree)
-        },
-        search: (query = '', opts?: { limit?: number }) => {
-          const limit = Math.min(Math.max(Number(opts?.limit) || 8, 1), 8)
-          const catalog = deps.listDispatchableCatalog()
-          const result = searchToolCatalog(
-            catalog.map((entry) => ({
-              name: entry.name,
-              title: entry.title,
-              description: entry.description,
-              group: entry.group ?? 'system',
-              source: 'builtin' as const,
-              inputSchema: entry.inputSchema,
-              outputSchema: entry.outputSchema,
-            })),
-            {
-              query: typeof query === 'string' ? query : '',
-              limit,
-              usage: deps.usage?.rankingProvider({ pin: deps.autoPin === true }),
-            },
-          )
-          return {
-            total: result.count,
-            approximate: false,
-            ...(result.missing ? { hint: result.missing } : {}),
-            matches: result.matches.map((match) => ({
-              tool: match.name,
-              title: match.description,
-              description: match.description,
-              whenToUse: match.whenToUse,
-            })),
-          }
-        },
-      })
+      const runSearch = (query: unknown, opts: unknown) => {
+        const limit = Math.min(Math.max(Number((opts as { limit?: number } | undefined)?.limit) || 8, 1), 8)
+        const catalog = deps.listDispatchableCatalog()
+        const result = searchToolCatalog(
+          catalog.map((entry) => ({
+            name: entry.name,
+            title: entry.title,
+            description: entry.description,
+            group: entry.group ?? 'system',
+            source: 'builtin' as const,
+            inputSchema: entry.inputSchema,
+            outputSchema: entry.outputSchema,
+          })),
+          {
+            query: typeof query === 'string' ? query : '',
+            limit,
+            usage: deps.usage?.rankingProvider({ pin: deps.autoPin === true }),
+          },
+        )
+        return {
+          total: result.count,
+          approximate: false,
+          ...(result.missing ? { hint: result.missing } : {}),
+          matches: result.matches.map((match) => ({
+            tool: match.name,
+            title: match.description,
+            description: match.description,
+            whenToUse: match.whenToUse,
+          })),
+        }
+      }
 
-      const sandboxGlobals = Object.create(null) as Record<string, unknown>
-      sandboxGlobals.mcp = mcpBridge
-      sandboxGlobals.console = Object.freeze({
-        log: (...items: unknown[]) => pushLog('log', items),
-        warn: (...items: unknown[]) => pushLog('warn', items),
-        error: (...items: unknown[]) => pushLog('error', items),
-      })
-      sandboxGlobals.JSON = JSON
-      sandboxGlobals.Math = Math
-      sandboxGlobals.Date = Date
-      sandboxGlobals.URL = URL
-      sandboxGlobals.URLSearchParams = URLSearchParams
+      // R311: the code runs in a DONT_CONTEXTIFY realm with no host object or
+      // function. The only bridge is a callable proxy whose property access is
+      // empty and whose prototype is null; it accepts JSON text and sends JSON
+      // text back through a context callback. Host results never enter the
+      // context as host objects, so `JSON.constructor.constructor` and its
+      // obfuscated forms stay inside the realm and cannot reach host process.
+      const respond = (
+        callback: unknown,
+        body: { ok: true; value: unknown } | { ok: false; error: string },
+      ): void => {
+        if (typeof callback !== 'function') return
+        let text: string
+        try {
+          text = JSON.stringify(body)
+        } catch {
+          text = JSON.stringify({ ok: false, error: 'code mode result could not be serialized' })
+        }
+        try {
+          ;(callback as (value: string) => void)(text)
+        } catch {
+          // The context callback may throw after the script is aborted; ignore.
+        }
+      }
 
-      const context = vm.createContext(sandboxGlobals, {
+      const hostInvoke = new Proxy(
+        function hostInvokeTarget() {
+          return undefined
+        },
+        {
+          get() {
+            return undefined
+          },
+          set() {
+            return false
+          },
+          getPrototypeOf() {
+            return null
+          },
+          setPrototypeOf() {
+            return false
+          },
+          isExtensible() {
+            return false
+          },
+          preventExtensions() {
+            return false
+          },
+          ownKeys() {
+            return []
+          },
+          getOwnPropertyDescriptor() {
+            return undefined
+          },
+          has() {
+            return false
+          },
+          defineProperty() {
+            return false
+          },
+          deleteProperty() {
+            return false
+          },
+          apply(_target, _thisArg, invokeArgs) {
+            const callback = invokeArgs[1]
+            let payload: Record<string, unknown>
+            try {
+              payload = JSON.parse(String(invokeArgs[0] ?? '')) as Record<string, unknown>
+            } catch {
+              respond(callback, { ok: false, error: 'mcp bridge received invalid JSON.' })
+              return undefined
+            }
+            if (!payload || typeof payload !== 'object') {
+              respond(callback, { ok: false, error: 'mcp bridge received an invalid request.' })
+              return undefined
+            }
+            const op = payload.op
+            if (op === 'search') {
+              try {
+                return JSON.stringify({ ok: true, value: runSearch(payload.query, payload.opts) })
+              } catch (error) {
+                return JSON.stringify({ ok: false, error: describeError(error) })
+              }
+            }
+            if (op === 'log') {
+              const level = String(payload.level ?? 'log')
+              const items = Array.isArray(payload.args) ? payload.args : []
+              pushLog(level, items)
+              return undefined
+            }
+            if (op === 'call' || op === 'callProjected') {
+              const task =
+                op === 'call'
+                  ? runCall(payload.tool, payload.args)
+                  : (async () => {
+                      const tree = buildProjectionTree(payload.fields)
+                      const outcome = await runCall(payload.tool, payload.args)
+                      // Keep the normal error envelope so a script can read
+                      // ok/code/hint; success returns only projected fields.
+                      if (outcome.isError) return outcome
+                      return projectFields(outcome.data, tree)
+                    })()
+              void task.then(
+                (value) => respond(callback, { ok: true, value }),
+                (error) => respond(callback, { ok: false, error: describeError(error) }),
+              )
+              return undefined
+            }
+            respond(callback, { ok: false, error: `unknown mcp bridge operation: ${String(op)}` })
+            return undefined
+          },
+        },
+      )
+
+      const context = vm.createContext(vm.constants.DONT_CONTEXTIFY, {
         name: 'mcp-aio-code-mode',
         codeGeneration: { strings: false, wasm: false },
-      })
+      }) as Record<string, unknown>
+      context.__mcpAioInvoke = hostInvoke
+      const bootstrap = `
+        (() => {
+          const invoke = globalThis.__mcpAioInvoke;
+          Object.defineProperty(globalThis, '__mcpAioInvoke', {
+            value: undefined,
+            writable: false,
+            configurable: true,
+          });
+          delete globalThis.__mcpAioInvoke;
+          const callHost = (op, payload) => new Promise((resolve, reject) => {
+            try {
+              invoke(JSON.stringify({ op, ...payload }), (text) => {
+                try {
+                  const parsed = JSON.parse(String(text));
+                  if (parsed && parsed.ok === true) resolve(parsed.value);
+                  else reject(new Error(parsed && parsed.error ? parsed.error : 'mcp bridge error'));
+                } catch (error) {
+                  reject(error);
+                }
+              });
+            } catch (error) {
+              reject(error);
+            }
+          });
+          const search = (query = '', opts) => {
+            const text = invoke(JSON.stringify({ op: 'search', query, opts }));
+            const parsed = JSON.parse(String(text));
+            if (parsed && parsed.ok === true) return parsed.value;
+            throw new Error(parsed && parsed.error ? parsed.error : 'mcp bridge error');
+          };
+          Object.defineProperty(globalThis, 'mcp', {
+            value: Object.freeze({
+              call: (tool, args) => callHost('call', { tool, args }),
+              callProjected: (tool, args, fields) => callHost('callProjected', { tool, args, fields }),
+              search,
+            }),
+            writable: false,
+            configurable: false,
+          });
+          Object.defineProperty(globalThis, 'console', {
+            value: Object.freeze({
+              log: (...items) => {
+                try {
+                  invoke(JSON.stringify({ op: 'log', level: 'log', args: items }));
+                } catch {}
+              },
+              warn: (...items) => {
+                try {
+                  invoke(JSON.stringify({ op: 'log', level: 'warn', args: items }));
+                } catch {}
+              },
+              error: (...items) => {
+                try {
+                  invoke(JSON.stringify({ op: 'log', level: 'error', args: items }));
+                } catch {}
+              },
+            }),
+            writable: false,
+            configurable: false,
+          });
+        })();
+      `
+      const setup = new vm.Script(bootstrap, { filename: 'code-mode-bootstrap.mjs' })
+      setup.runInContext(context, { timeout: 100 })
 
       const wrappedSource = `(async () => {\n"use strict";\n${code}\n})()`
       let timer: NodeJS.Timeout | undefined

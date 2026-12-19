@@ -292,6 +292,11 @@ interface SpawnOutcome {
   spawnError?: string
 }
 
+/** R311: arguments that cmd.exe would interpret when a .cmd/.bat runner needs a shell. */
+export function hasWindowsShellMetacharacter(value: string): boolean {
+  return /[&|<>^%!\r\n"()]/.test(value)
+}
+
 function runChild(argv: string[], cwd: string, timeoutMs: number, capChars: number): Promise<SpawnOutcome> {
   return new Promise((resolvePromise) => {
     const started = Date.now()
@@ -310,6 +315,19 @@ function runChild(argv: string[], cwd: string, timeoutMs: number, capChars: numb
     env.CI = '1'
 
     const needsShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(argv[0] ?? '')
+    if (needsShell && argv.some(hasWindowsShellMetacharacter)) {
+      resolvePromise({
+        exitCode: null,
+        signal: null,
+        timedOut: false,
+        durationMs: Date.now() - started,
+        stdout: '',
+        stderr: '',
+        truncated: false,
+        spawnError: 'Windows shell metacharacters are not allowed in .cmd/.bat runner arguments.',
+      })
+      return
+    }
     let child
     try {
       child = spawn(argv[0]!, argv.slice(1), {

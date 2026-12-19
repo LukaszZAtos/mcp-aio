@@ -18,6 +18,66 @@ copy stays in the existing lazy language chunks and adds no dependency. No
 version bump, server code, test, threshold or workflow change. Proof:
 `console/docs/proof/r312-site-round30.md`.
 
+### Medium security-scan triage (R311)
+
+Triaged all 88 medium findings from `npm run security:scan` at baseline
+`80c01f72` one by one, by rule and cause, at the cited code; after rebasing
+onto `114d388e`, the upstream R306 script `scripts/coldstart-profile.mts` added
+2 local-profiler findings (fixed-argv spawn and loopback HTTP), which were
+also judged and accepted. Added `--json` to
+`console/scripts/dependency-scan.mts`: `npx tsx scripts/dependency-scan.mts --json`
+prints the machine-readable list (`summary`, `high`, `medium`; each finding has
+`rule`, `file`, `lines`, `location`, `message`) and does not rewrite the report.
+The default run and report are unchanged.
+
+Fixed four real defects, each with a regression test in the existing
+`tests/self-improvement.test.ts` suite; suite count stays 88:
+
+- **`agent-env-mcp-server/src/eval/runner.ts`**: a golden task command (data
+  that an agent can save with `golden_task_save`) was passed to `/bin/sh -c`
+  with the full host environment. It now parses one program and argv without a
+  shell, refuses shell control syntax, expansion, newlines, NUL bytes and
+  unclosed quotes, runs with `shell: false`, and uses the secret-scrubbed
+  sandbox environment (host `HOME` and a writable temp directory are kept).
+  **Behaviour change:** a golden task that relied on a pipe, redirection,
+  `&&`, `;`, `$VAR`, backticks or glob expansion is now rejected with detail
+  `command rejected: ...`; split it into separate tasks or use an explicit
+  sandbox call. Host secret environment keys no longer reach golden commands.
+- **`agent-env-mcp-server/src/test/runner.ts`**: on Windows, a `.cmd`/`.bat`
+  runner needs `shell: true`, so an agent `filter` or `test_rerun_failed` name
+  could inject cmd.exe metacharacters. Added
+  `hasWindowsShellMetacharacter`; when the runner needs the shell, any argument
+  with `& | < > ^ % ! " ( )` or CR/LF is refused before spawn with
+  `spawnError` (`Windows shell metacharacters are not allowed in .cmd/.bat
+  runner arguments.`). **Behaviour change:** such Windows filters are rejected.
+- **`agent-env-mcp-server/src/store/sandboxes.ts`** (`sandbox_vm_eval`):
+  passed host `JSON`/`Math`/`Date`/`console`/`input` objects into
+  `node:vm`, so an obfuscated `JSON.constructor.constructor(...)` could reach
+  host `process`. It now uses `vm.constants.DONT_CONTEXTIFY` (no host object,
+  function or intrinsic enters the realm), creates `console`/`input` inside the
+  context from one JSON string, and reads logs through a context function that
+  returns a string primitive. The static escape check stays.
+- **`agent-env-mcp-server/src/tools/gateway.ts`** (`code_mode_exec`): the same
+  host-object escape reached host `process`. It now uses
+  `vm.constants.DONT_CONTEXTIFY`, creates `mcp` and `console` inside the
+  context, and talks to the host through a callable proxy with null prototype
+  and no readable properties; requests, results, errors and logs cross as JSON
+  text only, so host results never enter the context as objects. **Behaviour
+  change:** `URL` and `URLSearchParams` are no longer injected into Code Mode
+  (they are not ECMAScript intrinsics); standard JS intrinsics come from the
+  context realm. `mcp.call`, `mcp.callProjected`, `mcp.search`, approval/policy
+  gates and log redaction keep their shape.
+
+The remaining 86 medium findings are accepted risks or false positives, with
+reasons and change conditions in
+`console/docs/proof-security/medium-triage-2026-12.md`; the scan still reports
+`high=0 medium=90 files=325 packages=391` (the rules are file-level import and
+pattern checks, so they remain after the defects are fixed). Added
+`console/docs/security.md` with the medium-finding triage procedure. Proof:
+`console/docs/proof-security/medium-triage-2026-12.md`. No rule weakening, no
+ignore entry, no scan-surface change, no pinned-manifest change, no version
+bump.
+
 ### Identity and hosted-sweep preflight (R307 / T87)
 
 Added `console/scripts/sweep-identity-preflight.mts`, run with

@@ -2,9 +2,18 @@
  * Run the golden tasks the way the plan says: a command per task, a real exit
  * code, an optional stdout fragment, a timeout. No model is asked whether it
  * thinks the command passed.
+ *
+ * R311: a golden task command is data (tools can save it with
+ * `golden_task_save`), so it is never handed to a shell. The command is parsed
+ * into one program and an argument array, shell control syntax is refused, and
+ * the child gets the same secret-scrubbed environment as the test runner. A
+ * task that needs a pipe, redirection or `&&` must be split into separate
+ * tasks or moved into an explicit sandbox call.
  */
 import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
 
+import { buildScrubbedSandboxEnv } from '../store/sandboxes.js'
 import type { GoldenRunResult, GoldenTask } from '../store/golden.js'
 
 export interface GoldenExecution {
@@ -28,6 +37,75 @@ interface CommandOutcome {
 
 const OUTPUT_LIMIT = 4_000
 
+/** Parse a golden task command into argv without any shell interpretation. */
+export function parseGoldenCommand(
+  command: string,
+): { ok: true; argv: string[] } | { ok: false; reason: string } {
+  const argv: string[] = []
+  let current = ''
+  let tokenStarted = false
+  let quote: "'" | '"' | null = null
+  let escaped = false
+
+  const pushToken = (): void => {
+    if (tokenStarted) {
+      argv.push(current)
+      current = ''
+      tokenStarted = false
+    }
+  }
+
+  for (const char of command) {
+    if (char === '\0') return { ok: false, reason: 'the command contains a NUL byte' }
+    if (char === '\n' || char === '\r') return { ok: false, reason: 'shell syntax is not allowed: newlines are refused' }
+    if (escaped) {
+      if (quote === '"' && !['"', '\\', '$', '`'].includes(char)) {
+        current += '\\'
+      }
+      current += char
+      escaped = false
+      tokenStarted = true
+      continue
+    }
+    if (quote === "'") {
+      if (char === "'") quote = null
+      else current += char
+      continue
+    }
+    if (char === '\\') {
+      escaped = true
+      tokenStarted = true
+      continue
+    }
+    if (quote === '"') {
+      if (char === '"') quote = null
+      else if (char === '$' || char === '`') {
+        return { ok: false, reason: 'shell syntax is not allowed: variable and command expansion are refused' }
+      } else current += char
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      tokenStarted = true
+      continue
+    }
+    if (/\s/.test(char)) {
+      pushToken()
+      continue
+    }
+    if ('|&;<>()$`'.includes(char)) {
+      return { ok: false, reason: `shell syntax is not allowed (${char}); use a plain program and arguments` }
+    }
+    current += char
+    tokenStarted = true
+  }
+  if (escaped) return { ok: false, reason: 'the command ends with an incomplete escape' }
+  if (quote) return { ok: false, reason: 'the command has an unclosed quote' }
+  pushToken()
+  if (argv.length === 0 || !argv[0]) return { ok: false, reason: 'the command has no program' }
+  return { ok: true, argv }
+}
+
 function runCommand(command: string, cwd: string, timeoutMs: number): Promise<CommandOutcome> {
   const startedAt = Date.now()
   return new Promise<CommandOutcome>((resolve) => {
@@ -49,9 +127,32 @@ function runCommand(command: string, cwd: string, timeoutMs: number): Promise<Co
       })
     }
 
+    const parsed = parseGoldenCommand(command)
+    if (!parsed.ok) {
+      finish(null, `command rejected: ${parsed.reason}`)
+      return
+    }
+
+    const env = buildScrubbedSandboxEnv(cwd, {
+      scrubHostEnv: false,
+      maxMemoryMb: 2048,
+      networkPolicy: 'loopback-only',
+    })
+    if (process.env.HOME) env.HOME = process.env.HOME
+    if (process.env.USERPROFILE) env.USERPROFILE = process.env.USERPROFILE
+    env.TMPDIR = tmpdir()
+    env.TEMP = tmpdir()
+    env.TMP = tmpdir()
+    env.CI = '1'
+
     let child
     try {
-      child = spawn('/bin/sh', ['-c', command], { cwd, env: { ...process.env, CI: '1' } })
+      child = spawn(parsed.argv[0]!, parsed.argv.slice(1), {
+        cwd,
+        env,
+        shell: false,
+        windowsHide: true,
+      })
     } catch (error) {
       finish(null, error instanceof Error ? error.message : String(error))
       return
@@ -108,6 +209,8 @@ export async function runGoldenTasks(
     let detail: string
     if (outcome.timedOut) {
       detail = `timeout after ${task.timeoutMs} ms`
+    } else if (outcome.exitCode === null && outcome.error) {
+      detail = outcome.error
     } else if (!exitOk) {
       detail = `exit ${outcome.exitCode ?? 'none'}, expected ${task.expectExitCode}${
         outcome.stderr.trim() ? `: ${outcome.stderr.trim().split('\n').slice(-2).join(' ')}` : ''

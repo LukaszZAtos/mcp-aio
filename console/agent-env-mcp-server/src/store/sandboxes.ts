@@ -345,63 +345,14 @@ function runIsolatedJsVm(options: { code: string; contextData: Record<string, un
     }
   }
 
-  const logs: string[] = []
-  const errors: string[] = []
-  const formatArgs = (items: unknown[]) =>
-    items
-      .map((item) => {
-        if (typeof item === 'string') return item
-        try {
-          return JSON.stringify(item)
-        } catch {
-          return String(item)
-        }
-      })
-      .join(' ')
-
-  const safeConsole = Object.freeze({
-    log: (...args: unknown[]) => {
-      if (logs.length < 200) logs.push(formatArgs(args))
-    },
-    info: (...args: unknown[]) => {
-      if (logs.length < 200) logs.push(`[INFO] ${formatArgs(args)}`)
-    },
-    warn: (...args: unknown[]) => {
-      if (errors.length < 200) errors.push(`[WARN] ${formatArgs(args)}`)
-    },
-    error: (...args: unknown[]) => {
-      if (errors.length < 200) errors.push(`[ERROR] ${formatArgs(args)}`)
-    },
-  })
-
-  const clonedInput = JSON.parse(JSON.stringify(options.contextData ?? {})) as Record<string, unknown>
-
-  const sandboxGlobals: Record<string, unknown> = {
-    console: safeConsole,
-    input: Object.freeze(clonedInput),
-    JSON,
-    Math,
-    Date,
-    Number,
-    String,
-    Boolean,
-    Array,
-    Object,
-    RegExp,
-    Map,
-    Set,
-    Error,
-    TypeError,
-    RangeError,
-    encodeURIComponent,
-    decodeURIComponent,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
-  }
-
-  const context = vm.createContext(sandboxGlobals, {
+  const clonedInput = JSON.stringify(options.contextData ?? {})
+  // R311: no host object, function or intrinsic enters the VM context. The
+  // previous context was built from host JSON/Object/console values, so
+  // `JSON.constructor.constructor("return process")()` reached the host. A
+  // DONT_CONTEXTIFY context has only its own realm intrinsics; console and
+  // input are created inside that realm from one JSON string, and the state
+  // reader returns a string primitive.
+  const context = vm.createContext(vm.constants.DONT_CONTEXTIFY, {
     name: 'MCP-AIO-Isolated-VM',
     codeGeneration: {
       strings: false,
@@ -409,8 +360,61 @@ function runIsolatedJsVm(options: { code: string; contextData: Record<string, un
     },
   })
 
+  const bootstrap = `
+    (() => {
+      const __logs = [];
+      const __errors = [];
+      const __format = (items) => items.map((item) => {
+        if (typeof item === 'string') return item;
+        try {
+          const text = JSON.stringify(item);
+          return text === undefined ? String(item) : text;
+        } catch {
+          return String(item);
+        }
+      }).join(' ');
+      const __push = (list, prefix, items) => {
+        if (list.length < 200) list.push(prefix + __format(items));
+      };
+      Object.defineProperty(globalThis, 'console', {
+        value: Object.freeze({
+          log: (...args) => __push(__logs, '', args),
+          info: (...args) => __push(__logs, '[INFO] ', args),
+          warn: (...args) => __push(__errors, '[WARN] ', args),
+          error: (...args) => __push(__errors, '[ERROR] ', args),
+        }),
+        writable: false,
+        configurable: false,
+      });
+      Object.defineProperty(globalThis, 'input', {
+        value: Object.freeze(JSON.parse(${JSON.stringify(clonedInput)})),
+        writable: false,
+        configurable: false,
+      });
+      Object.defineProperty(globalThis, '__mcpAioVmRead', {
+        value: () => JSON.stringify({ logs: __logs, errors: __errors }),
+        writable: false,
+        configurable: false,
+      });
+    })();
+  `
+  const readState = (): { logs: string[]; errors: string[] } => {
+    try {
+      const raw = vm.runInContext('__mcpAioVmRead()', context, { timeout: 100 }) as string
+      const parsed = JSON.parse(raw) as { logs?: unknown; errors?: unknown }
+      return {
+        logs: Array.isArray(parsed.logs) ? parsed.logs.map(String) : [],
+        errors: Array.isArray(parsed.errors) ? parsed.errors.map(String) : [],
+      }
+    } catch {
+      return { logs: [], errors: [] }
+    }
+  }
+
   const effectiveTimeout = Math.max(50, Math.min(15_000, options.timeoutMs))
   try {
+    const setup = new vm.Script(bootstrap, { filename: 'sandbox-vm-bootstrap.js' })
+    setup.runInContext(context, { timeout: 100 })
     const script = new vm.Script(code, { filename: 'sandbox-vm.js' })
     const result = script.runInContext(context, {
       timeout: effectiveTimeout,
@@ -425,22 +429,24 @@ function runIsolatedJsVm(options: { code: string; contextData: Record<string, un
         serializedResult = String(result)
       }
     }
+    const state = readState()
 
     return {
       status: 'succeeded',
-      stdout: logs.join('\n'),
-      stderr: errors.join('\n'),
+      stdout: state.logs.join('\n'),
+      stderr: state.errors.join('\n'),
       returnValue: serializedResult,
       blockedReason: null,
       durationMs: Date.now() - started,
     }
   } catch (err) {
     const msg = describeError(err)
+    const state = readState()
     const isTimeout = /Script execution timed out/i.test(msg)
     return {
       status: isTimeout ? 'timed_out' : 'failed',
-      stdout: logs.join('\n'),
-      stderr: [...errors, msg].join('\n'),
+      stdout: state.logs.join('\n'),
+      stderr: [...state.errors, msg].join('\n'),
       returnValue: null,
       blockedReason: null,
       durationMs: Date.now() - started,
