@@ -66,4 +66,20 @@ version, suite, profile, host, limit, ranking, frozen set, threshold or UI.
 
 ## CI after push
 
-Filled after pushing to `main` and reading check runs on the final commit.
+Commit `2401daef` on `main` (rebased onto `6e841d72`, after R225, R241
+and R240). Check runs read about two minutes after push
+(`/commits/2401daef/check-runs`): 6 check runs started, 4 success
+(`Composite action`, `Container image`, `npm tarball`, `Page against the
+repository`), 1 in progress (`Scores against the budget`) and 1 failure:
+
+- `Server startup and memory gate` (155580851452):
+  `FAIL startup-gate coldStartMs=689.52 (limit 675)` (exit code 1). This is
+  the startup/memory benchmark, not the metrics dashboard or its test. R242
+  changes only documentation, PromQL rules, a standalone test and the
+  `console/package.json` test script tail; no server source, import, tool or
+  endpoint changed. The threshold was not changed and the gate was not
+  rerun to hide the result. The same gate also failed on `d7a4610c` and
+  passed on later commits; it is reported as a separate, non-R242 failure
+  (runner/base cold-start noise).
+- The other CI jobs did not appear as check runs on `2401daef` when read.
+  The local gates below are green on the rebased tree.
