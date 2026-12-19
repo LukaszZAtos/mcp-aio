@@ -651,13 +651,64 @@ let sourceHome = ''
       const first = JSON.parse(await readFile(heartbeatPath, 'utf8')) as { ts: number }
       firstTs = first.ts
       const firstMtime = (await stat(heartbeatPath)).mtimeMs
-      await new Promise((resolve) => setTimeout(resolve, 80))
-      const after = JSON.parse(await readFile(heartbeatPath, 'utf8')) as { ts: number }
-      assert.ok(after.ts > firstTs, 'heartbeat refreshes ts')
-      assert.ok((await stat(heartbeatPath)).mtimeMs > firstMtime, 'heartbeat refreshes mtime')
+      // Wait for the observable change instead of sleeping a fixed time, and
+      // prove every read during heartbeats is complete JSON (atomic replace).
+      const deadline = Date.now() + 2_000
+      let afterTs = firstTs
+      let afterMtime = firstMtime
+      while (Date.now() < deadline && (afterTs <= firstTs || afterMtime <= firstMtime)) {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        const raw = await readFile(heartbeatPath, 'utf8')
+        let parsed: { ts: number }
+        try {
+          parsed = JSON.parse(raw) as { ts: number }
+        } catch (error) {
+          assert.fail(`heartbeat lock file is always complete JSON: ${(error as Error).message}`)
+        }
+        afterTs = parsed.ts
+        afterMtime = (await stat(heartbeatPath)).mtimeMs
+      }
+      assert.ok(afterTs > firstTs, 'heartbeat refreshes ts')
+      assert.ok(afterMtime > firstMtime, 'heartbeat refreshes mtime')
     },
     { heartbeatMs: 20, staleMs: 40 },
   )
+
+  // A lock whose heartbeat stops becomes stale, is recovered, and the recovery
+  // audit reports the missing heartbeat.
+  const stoppedHeartbeatPath = join(lockDir, 'stopped-heartbeat.lock')
+  await writeFile(
+    stoppedHeartbeatPath,
+    JSON.stringify({ pid: process.pid, ts: Date.now() - 5_000, nonce: 'stopped-heartbeat-owner', host: hostname() }),
+    'utf8',
+  )
+  const stoppedBeat = new Date(Date.now() - 5_000)
+  await utimes(stoppedHeartbeatPath, stoppedBeat, stoppedBeat)
+  const previousStaleEnv = process.env.AGENT_ENV_LOCK_STALE_MS
+  process.env.AGENT_ENV_LOCK_STALE_MS = '50'
+  let stoppedHeartbeatRan = false
+  try {
+    await withLock(
+      lockDir,
+      'stopped-heartbeat',
+      async () => {
+        stoppedHeartbeatRan = true
+      },
+      { timeoutMs: 1_000, staleMs: 10_000, heartbeatMs: 1_000 },
+    )
+  } finally {
+    if (previousStaleEnv === undefined) delete process.env.AGENT_ENV_LOCK_STALE_MS
+    else process.env.AGENT_ENV_LOCK_STALE_MS = previousStaleEnv
+  }
+  assert.equal(stoppedHeartbeatRan, true, 'a lock with a stopped heartbeat is recovered')
+  const recoveryAfterStop = (await readFile(join(lockDir, 'recovery.jsonl'), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+  const stoppedEntry = recoveryAfterStop.find((entry) => entry.staleNonce === 'stopped-heartbeat-owner')
+  assert.ok(stoppedEntry, 'recovering a lock with a stopped heartbeat writes an audit entry')
+  assert.equal(stoppedEntry.stalePid, process.pid)
+  assert.match(String(stoppedEntry.reason), /no heartbeat for \d+ ms \(AGENT_ENV_LOCK_STALE_MS=50\)/)
 
   // Release leaves a foreign lock in place (nonce mismatch).
   await withLock(

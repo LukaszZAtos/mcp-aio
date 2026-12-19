@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { appendFile, link, open, readFile, rename, stat, unlink, utimes } from 'node:fs/promises'
+import { appendFile, link, open, readFile, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { basename, join } from 'node:path'
 
@@ -185,15 +185,24 @@ function startHeartbeat(
       return
     }
     const next: LockOwner = { ...owner, ts: Date.now() }
-    const handle = await open(lockPath, 'r+')
+    // Replace the lock file atomically: write a complete file and rename it
+    // over the lock. An in-place truncate+write exposes an empty or partial
+    // lock to readers and lets a contender see an ownerless stale lock.
+    const temp = `${lockPath}.hb-${process.pid}-${owner.nonce}-${Date.now()}-${randomBytes(4).toString('hex')}`
     try {
-      await handle.truncate(0)
-      await handle.writeFile(JSON.stringify(next), 'utf8')
+      await writeFile(temp, JSON.stringify(next), { encoding: 'utf8', flag: 'wx' })
+      const now = new Date()
+      await utimes(temp, now, now).catch(() => {})
+      const latest = await readLockSnapshot(lockPath)
+      const latestNonce = typeof latest?.owner?.nonce === 'string' ? latest.owner.nonce : null
+      if (latestNonce !== owner.nonce) {
+        stopTimer()
+        return
+      }
+      await rename(temp, lockPath)
     } finally {
-      await handle.close().catch(() => {})
+      await unlink(temp).catch(() => {})
     }
-    const now = new Date()
-    await utimes(lockPath, now, now).catch(() => {})
   }
 
   const timer = setInterval(() => {

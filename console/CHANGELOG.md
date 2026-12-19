@@ -5,6 +5,20 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Atomic lock heartbeat and state test flake removal (R301)
+
+The file-lock heartbeat in `console/agent-env-mcp-server/src/lib/lock.ts` now
+writes the renewed owner JSON to a temporary file and renames it over the lock,
+instead of truncating and rewriting the lock in place. The old code exposed an
+empty or partial lock to readers, which caused `JSON.parse` failures in
+`console/tests/state.test.ts` under load and let a contender treat a live lock
+as ownerless stale. The heartbeat test now waits for the observable `ts` and
+mtime change (up to 2 s) and checks every read is complete JSON. One new
+test in the same suite proves a stopped heartbeat is recovered and reported
+in `recovery.jsonl`. No version bump, threshold, suite count (88), `runtime.ts`,
+git tool, console route, workflow, `context-cost-check.mts` or conformance
+baseline change. Proof: `console/docs/proof/r301-state-test-flake.md`.
+
 ### Retire the dead external capture source (R296)
 
 Checked all five old `/captures-tmp` URLs on 2026-12-19: every URL returned
