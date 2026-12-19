@@ -116,7 +116,9 @@ async function main(): Promise<void> {
       ['relevance_accuracy', 0.82, 0.8, 2.5],
     ],
   )
-  assert.ok(guide.includes('was not on `main`'), 'guide says R225 was not on main at R226')
+  assert.ok(guide.includes('R225 context optimizer is on `main` since'), 'guide documents R225 on main and the R243 hook')
+  assert.ok(guide.includes('R243 connects it end-to-end'), 'guide says R243 connects R225 to the cycle')
+  assert.ok(guide.includes('R238') && guide.includes('in progress'), 'guide notes the R238 site copy still shows the R225 hook as in progress')
   assert.ok(storeSource.includes('R225'), 'R226 store keeps the R225 context hook')
 
   // R223: event types, resource, admin endpoint, forecast fields and OTel names exist in docs/source.

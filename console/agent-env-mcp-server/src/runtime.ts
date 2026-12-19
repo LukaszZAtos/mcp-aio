@@ -3283,6 +3283,8 @@ export function buildMcpServerInstance(
     traces: stores.traces,
     journal: stores.optimizationJournal,
     feedback: stores.feedback,
+    contextOptimizer: stores.contextOptimizer,
+    promptHistory: stores.promptHistory,
     context,
   })
   const groundedReflections = new GroundedReflectionStore(

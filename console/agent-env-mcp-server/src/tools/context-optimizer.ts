@@ -119,6 +119,18 @@ export function registerContextOptimizerTool(
           if (!result.ok || !result.pack || !result.feedback) {
             return fail(result.error ?? 'Could not apply context optimizer feedback.')
           }
+          const usedCount = result.feedback.usedItemIds.length
+          const relevanceAccuracy =
+            result.pack.includedItems > 0
+              ? Math.round((usedCount / result.pack.includedItems) * 10000) / 10000
+              : null
+          const metrics = {
+            packageTokens: result.pack.packageTokens,
+            sourceTokens: result.pack.sourceTokens,
+            includedItems: result.pack.includedItems,
+            usedItems: usedCount,
+            relevanceAccuracy,
+          }
           const ledger = deps.outcomes.append({
             source: 'context_optimizer',
             kind: 'context_pack_feedback',
@@ -127,11 +139,14 @@ export function registerContextOptimizerTool(
             ...(context.agent ? { agent: context.agent } : {}),
             evidence: {
               packId: result.pack.id,
+              feedbackId: result.feedback.id,
+              feedbackAt: result.feedback.at,
               usedItemIds: result.feedback.usedItemIds,
               unusedItemIds: result.feedback.unusedItemIds,
               sourceDeltas: result.feedback.sourceDeltas,
               termDelta: result.feedback.termDelta,
               workPerformed: false,
+              ...metrics,
             },
           })
           await deps.outcomes.waitForPending()
@@ -145,6 +160,7 @@ export function registerContextOptimizerTool(
             feedback: result.feedback,
             weights: result.weights,
             outcomeLedgerId: ledger.id,
+            metrics,
           })
         }
 

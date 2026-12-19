@@ -223,7 +223,24 @@ export interface CycleInput {
   journal: CycleJournalData[]
   feedback: CycleFeedbackData | null
   experiments: ImprovementExperiment[]
-  contextOutcomes?: { records: number; failed: number }
+  contextOutcomes?: {
+    records: number
+    failed: number
+    success?: number
+    partial?: number
+    unknown?: number
+    packs?: number
+    tokensPackBefore?: number | null
+    tokensPackAfter?: number | null
+    tokensSaved?: number | null
+    tokensSavedPct?: number | null
+    relevanceAccuracyBefore?: number | null
+    relevanceAccuracyAfter?: number | null
+    taskSuccessBefore?: number | null
+    taskSuccessAfter?: number | null
+    costBeforeUsd?: number | null
+    costAfterUsd?: number | null
+  }
 }
 
 export interface CycleDeviation {
@@ -385,13 +402,42 @@ export function buildCycleProposals(input: CycleInput, limit = 3, category?: Imp
   }
 
   const hasContextExperiment = input.experiments.some((experiment) => experiment.category === 'context')
-  if (contextOutcomes.records > 0 && contextOutcomes.failed > 0) {
+  if (contextOutcomes.records > 0) {
+    const failed = contextOutcomes.failed
+    const success = contextOutcomes.success ?? 0
+    const partial = contextOutcomes.partial ?? 0
+    const metricBits: string[] = []
+    if (isFiniteNumber(contextOutcomes.tokensPackBefore) && isFiniteNumber(contextOutcomes.tokensPackAfter)) {
+      metricBits.push(
+        `tokens_pack ${contextOutcomes.tokensPackBefore} -> ${contextOutcomes.tokensPackAfter}` +
+          (isFiniteNumber(contextOutcomes.tokensSavedPct) ? ` (${contextOutcomes.tokensSavedPct}%)` : ''),
+      )
+    }
+    if (isFiniteNumber(contextOutcomes.relevanceAccuracyBefore) && isFiniteNumber(contextOutcomes.relevanceAccuracyAfter)) {
+      metricBits.push(`relevance_accuracy ${contextOutcomes.relevanceAccuracyBefore} -> ${contextOutcomes.relevanceAccuracyAfter}`)
+    }
+    if (isFiniteNumber(contextOutcomes.taskSuccessAfter)) {
+      metricBits.push(
+        isFiniteNumber(contextOutcomes.taskSuccessBefore)
+          ? `task_success ${contextOutcomes.taskSuccessBefore} -> ${contextOutcomes.taskSuccessAfter}`
+          : `task_success ${contextOutcomes.taskSuccessAfter}`,
+      )
+    }
+    if (isFiniteNumber(contextOutcomes.costBeforeUsd) && isFiniteNumber(contextOutcomes.costAfterUsd)) {
+      metricBits.push(`cost ${contextOutcomes.costBeforeUsd} -> ${contextOutcomes.costAfterUsd} usd`)
+    }
+    const summary =
+      `Context optimizer feedback reports ${success} successful, ${partial} partial and ${failed} failed of ${contextOutcomes.records} recorded run(s).` +
+      (metricBits.length > 0 ? ` Metrics: ${metricBits.join(', ')}.` : '')
     deviations.push({
       id: 'dev_context_outcomes',
       category: 'context',
-      severity: round(Math.min(1, contextOutcomes.failed / Math.max(contextOutcomes.records, 1))),
+      severity:
+        failed > 0
+          ? round(Math.min(1, failed / Math.max(contextOutcomes.records, 1)))
+          : 0.35,
       metric: 'task_success',
-      summary: `Context optimizer outcomes show ${contextOutcomes.failed} failed of ${contextOutcomes.records} recorded run(s).`,
+      summary,
       evidence: contextOutcomes,
     })
   } else if (!hasContextExperiment && traces && traces.events > 0) {

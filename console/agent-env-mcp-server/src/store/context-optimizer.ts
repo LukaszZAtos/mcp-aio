@@ -11,6 +11,7 @@ import { dirname } from 'node:path'
 
 import { ensureDir, readTextFile, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
+import { tokenBudgetCallCostUsd } from '../lib/token-period-budget.js'
 import {
   CONTEXT_WEIGHT_DEFAULTS,
   type ContextSourceType,
@@ -18,6 +19,33 @@ import {
 } from '../lib/context-optimizer.js'
 
 export type ContextFeedbackOutcome = 'success' | 'partial' | 'failed' | 'unknown'
+
+/**
+ * R243: real R225 metrics for the Continuous Improvement `context` category.
+ * Every field is computed from stored packs, feedback, item relevance and the
+ * model pricing catalog; nothing is hand-entered.
+ */
+export interface ContextExperimentSnapshot {
+  packs: number
+  feedbackRecords: number
+  feedbackSuccess: number
+  feedbackPartial: number
+  feedbackFailed: number
+  feedbackUnknown: number
+  usedItems: number
+  includedItems: number
+  tokensPackBefore: number | null
+  tokensPackAfter: number | null
+  tokensSaved: number | null
+  tokensSavedPct: number | null
+  relevanceAccuracyBefore: number | null
+  relevanceAccuracyAfter: number | null
+  taskSuccess: number | null
+  costBeforeUsd: number | null
+  costAfterUsd: number | null
+  lastPackId: string | null
+  lastFeedbackAt: string | null
+}
 
 export interface StoredContextItem {
   id: string
@@ -272,5 +300,95 @@ export class ContextOptimizerStore {
         weights: { sourceWeights: { ...state.sourceWeights }, termWeights: { ...state.termWeights } },
       }
     })
+  }
+
+  /**
+   * R243: aggregate real pack and feedback data for the Continuous Improvement
+   * context experiment and cycle. `tokensPackBefore` is the mean source tokens
+   * per pack and `tokensPackAfter` is the mean package tokens per pack;
+   * `relevanceAccuracyBefore` is the mean ranker relevance of packed items and
+   * `relevanceAccuracyAfter` is the observed used/included share.
+   */
+  async experimentSnapshot(): Promise<ContextExperimentSnapshot> {
+    const state = await this.load()
+    const packs = state.packs
+    const packById = new Map(packs.map((pack) => [pack.id, pack]))
+    const mean = (values: number[]): number | null =>
+      values.length > 0 ? round(values.reduce((sum, value) => sum + value, 0) / values.length) : null
+
+    const tokensPackBefore = mean(packs.map((pack) => pack.sourceTokens))
+    const tokensPackAfter = mean(packs.map((pack) => pack.packageTokens))
+    const tokensSaved =
+      tokensPackBefore !== null && tokensPackAfter !== null ? round(tokensPackBefore - tokensPackAfter) : null
+    const tokensSavedPct =
+      tokensSaved !== null && tokensPackBefore !== null && tokensPackBefore > 0
+        ? round((tokensSaved / tokensPackBefore) * 100)
+        : null
+
+    const allItems = packs.flatMap((pack) => pack.items)
+    const relevanceAccuracyBefore = mean(
+      allItems.map((item) => Math.min(1, Math.max(0, item.relevance))),
+    )
+    const includedItems = allItems.length
+
+    let usedItems = 0
+    let feedbackSuccess = 0
+    let feedbackPartial = 0
+    let feedbackFailed = 0
+    let feedbackUnknown = 0
+    let outcomeScoreSum = 0
+    let outcomeKnown = 0
+    const accuracySamples: number[] = []
+    for (const feedback of state.feedback) {
+      if (feedback.outcome === 'success') {
+        feedbackSuccess += 1
+        outcomeScoreSum += 1
+        outcomeKnown += 1
+      } else if (feedback.outcome === 'partial') {
+        feedbackPartial += 1
+        outcomeScoreSum += 0.5
+        outcomeKnown += 1
+      } else if (feedback.outcome === 'failed') {
+        feedbackFailed += 1
+        outcomeKnown += 1
+      } else {
+        feedbackUnknown += 1
+      }
+      const pack = packById.get(feedback.packId)
+      if (!pack || pack.items.length === 0) continue
+      const validIds = new Set(pack.items.map((item) => item.id))
+      const usedInPack = feedback.usedItemIds.filter((id) => validIds.has(id)).length
+      usedItems += usedInPack
+      accuracySamples.push(usedInPack / pack.items.length)
+    }
+    const relevanceAccuracyAfter = mean(accuracySamples)
+    const taskSuccess = outcomeKnown > 0 ? round(outcomeScoreSum / outcomeKnown) : null
+
+    const costBeforeUsd =
+      tokensPackBefore !== null ? tokenBudgetCallCostUsd({ inputTokens: tokensPackBefore, outputTokens: 0 }) : null
+    const costAfterUsd =
+      tokensPackAfter !== null ? tokenBudgetCallCostUsd({ inputTokens: tokensPackAfter, outputTokens: 0 }) : null
+
+    return {
+      packs: packs.length,
+      feedbackRecords: state.feedback.length,
+      feedbackSuccess,
+      feedbackPartial,
+      feedbackFailed,
+      feedbackUnknown,
+      usedItems,
+      includedItems,
+      tokensPackBefore,
+      tokensPackAfter,
+      tokensSaved,
+      tokensSavedPct,
+      relevanceAccuracyBefore,
+      relevanceAccuracyAfter,
+      taskSuccess,
+      costBeforeUsd,
+      costAfterUsd,
+      lastPackId: packs[0]?.id ?? null,
+      lastFeedbackAt: state.feedback[state.feedback.length - 1]?.at ?? null,
+    }
   }
 }

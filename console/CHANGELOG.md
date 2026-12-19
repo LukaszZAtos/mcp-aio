@@ -89,6 +89,35 @@ high=0 with surface pins matching.
 ### Site: Prometheus /metrics (R230) and OpenTelemetry (R223) observability block (R241)
 
 Added a third full-width observability card inside the existing `#improvement` section in all six languages. It documents GET /metrics as Prometheus text 0.0.4 (`text/plain; version=0.0.4; charset=utf-8`, Cache-Control `no-store`, admin-only via `requireScope('admin')`, 401 without credentials, 403 without admin scope, Bearer admin token / operator session / `AGENT_ENV_UI_TOKEN`), the six metric families (`mcp_server_calls_total`, `mcp_server_errors_total`, `mcp_server_operation_duration_seconds`, `mcp_tokens_used_total`, `mcp_cost_usd_total`, `mcp_budget_state`), seven labels, `tok_<8 hex>` short token label, 5000-series cap, 120-character tool-name cut and the runbook section 58 scrape example with local http/127.0.0.1:3000 note. A new palette-token chart (`MetricFamiliesChart.tsx`) shows 4 counters, 1 histogram and 1 gauge derived from the R230 source and runbook, explicitly not live scrape values, and respects `prefers-reduced-motion` through `useDraw`. The OTel R223 note connects spans/metrics (`mcp.tokens.used`, `mcp.cost.usd`, `mcp.budget.state`, first duration histogram) to the same data. New data module `src/observability-data.ts`; full lazy copy in six `lazy-*.ts` files; new `console/tests/site-observability-data.test.ts` verifies facts, labels, redaction, buckets, limits, scrape example, section/chart and six-language copy against the repository, and `console/tests/site-improvement-data.test.ts` removes the old negative Prometheus assertions while keeping shape checks. After upstream R225 landed on `main` during the round, the branch was rebased onto a252fc9c (382 tools in 52 groups), the R238 R225 hook note in six languages was updated to say R225 is on `main` (context_optimizer, prompt history, measured schema costs), and the rebased build was redeployed. Verified live after the final production deploy: R232 8 MCP Apps iframes/URIs, R238 `#improvement` cards with the R225-on-main note and R241 observability card present in all six languages; axe 0, overflow 0 at 1024/1440/390, 382 tools present, 381 absent, no Polish fallback. Deploy: site `3f6b2c1a-9d4e-4b7a-8c21-5e0d9a7b4c63`, production environment `cac1aa4b-a1eb-4990-b353-196df700a4a1`, request `r241-deploy-20261219-02`, operation `26f755d4-5e9c-4f8d-8090-b7f173155962`, published true, deployed_at `2026-12-19T01:03:11.087Z`, entry asset index-B2kKFcR3.js; first pre-rebase deploy operation `20f38d89-9aea-4488-bfaf-6c999f080bdb`. Budget: main JS 99.4 kB of 100 kB; EN page 111.7 kB of 120 kB. Version stays 0.1.72; no tool, threshold, ranking, limit, publish, tag or force-push change. Proof: `console/docs/proof/r241-site-prometheus.md`.
+### Continuous Improvement: R225 context optimizer connected end to end (R243)
+
+Connected R225 (`context_optimizer`) to R226 Continuous Improvement without new
+tools, ranking rules or version changes. `context_optimizer feedback` now
+includes `sourceTokens`, `packageTokens`, `includedItems`, `usedItems` and
+`relevanceAccuracy` in the `source: context_optimizer` /
+`kind: context_pack_feedback` outcome row and in its `metrics` response. The
+cycle reads that ledger row plus the real R225 store (`contextOptimizer` and
+`promptHistory` are passed by `runtime.ts`); every recorded feedback, success
+or failure, creates `dev_context_outcomes` in category `context` with real
+`tokens_pack`, `relevance_accuracy`, `task_success` and `cost` before/after
+values, and a failed feedback raises severity by `failed / records`.
+`ContextOptimizerStore.experimentSnapshot()` aggregates real packs and
+feedback: mean source/package tokens, clamped mean ranker relevance vs observed
+used/included share, feedback outcome score vs prompt-history baseline, and
+USD cost through `tokenBudgetCallCostUsd`. For category `context`,
+`continuous_improvement_experiment` fills omitted `options.before`,
+`options.after` and missing secondary metric values from real R225 data (both
+on record and measure) and returns `contextMetrics`; explicit values stay
+supported. Added `console/tests/context-ci-hook.test.ts` (registered
+`context_optimizer pack` -> `feedback` -> `cycle` -> `record`/`measure` ->
+`report`, success and failure) and extended
+`console/scripts/continuous-improvement-demo.mts` with the real R225 flow.
+Updated `console/docs/continuous-improvement.md`,
+`console/docs/context-optimizer.md` and runbook section 59. No `src/` change;
+the R238 site copy still says the R225 hook is in progress and needs a separate
+site update. Version stays 0.1.72 (382 tools, 52 groups, 88 suites, 7 profiles);
+no threshold, frozen set or limit changed. Proof:
+`console/docs/proof/r243-context-ci-hook.md`.
 
 ### Work optimization: prompt history and context optimizer (R225)
 
@@ -322,8 +351,8 @@ under `improvement/reports/`. Admin-only console API:
 `GET /api/continuous-improvement/experiments`,
 `POST /api/continuous-improvement/cycle`. R225 context packs use category
 `context` and secondary metrics (`tokens_pack`, `relevance_accuracy`,
-`task_success`, `cost`); R225 was not yet on `main` when this round landed, so
-the hooks are ready and tested with a fixture. Documentation in
+`task_success`, `cost`); R225 landed separately on `main` as `a252fc9c`, and
+R243 now connects it end to end (see the R243 entry above). Documentation in
 `console/docs/continuous-improvement.md` with a link in runbook section 59;
 demo in `console/scripts/continuous-improvement-demo.mts`; tests in
 `console/tests/continuous-improvement.test.ts`. Tool count moves from 378 to

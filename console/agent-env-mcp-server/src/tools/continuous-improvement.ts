@@ -13,11 +13,14 @@ import {
   type ImprovementCategory,
   type ImprovementDecision,
   type ImprovementExperiment,
+  type ImprovementSecondaryMetric,
   type KpiReport,
 } from '../store/continuous-improvement.js'
+import type { ContextExperimentSnapshot, ContextOptimizerStore } from '../store/context-optimizer.js'
 import type { OptimizationJournalStore } from '../store/optimization-journal.js'
 import type { OutcomeStore, OutcomeTrend } from '../store/outcomes.js'
 import type { FeedbackStore } from '../store/feedback.js'
+import type { PromptHistoryStore } from '../store/prompt-history.js'
 import type { TraceStore } from '../store/traces.js'
 
 export interface ContinuousImprovementDeps {
@@ -27,12 +30,109 @@ export interface ContinuousImprovementDeps {
   traces: TraceStore
   journal: OptimizationJournalStore
   feedback: FeedbackStore
+  /** R243: real R225 context optimizer data for the context category. */
+  contextOptimizer?: ContextOptimizerStore
+  /** R243: R225 prompt history for the task_success baseline. */
+  promptHistory?: PromptHistoryStore
   context: { sessionId: string; agent: string }
 }
 
-function asCategory(value: string | undefined): ImprovementCategory | undefined {
+export type ContextExperimentMetrics = ContextExperimentSnapshot & {
+  taskSuccessBefore: number | null
+  taskSuccessAfter: number | null
+}
+
+export function asCategory(value: string | undefined): ImprovementCategory | undefined {
   if (!value) return undefined
   return (IMPROVEMENT_CATEGORIES as readonly string[]).includes(value) ? (value as ImprovementCategory) : undefined
+}
+
+/** R243: read real R225 pack/feedback metrics plus the prompt-history task success baseline. */
+export async function collectContextExperimentMetrics(
+  deps: Pick<ContinuousImprovementDeps, 'contextOptimizer' | 'promptHistory'>,
+): Promise<ContextExperimentMetrics | null> {
+  if (!deps.contextOptimizer) return null
+  let snapshot: ContextExperimentSnapshot
+  try {
+    snapshot = await deps.contextOptimizer.experimentSnapshot()
+  } catch {
+    return null
+  }
+  let taskSuccessBefore: number | null = null
+  if (deps.promptHistory) {
+    try {
+      const listed = await deps.promptHistory.list({ limit: 500 })
+      let score = 0
+      let known = 0
+      for (const entry of listed.entries) {
+        if (entry.tool === 'context_optimizer' || entry.source === 'context_optimizer') continue
+        if (entry.outcome === 'success') {
+          score += 1
+          known += 1
+        } else if (entry.outcome === 'partial') {
+          score += 0.5
+          known += 1
+        } else if (entry.outcome === 'failed') {
+          known += 1
+        }
+      }
+      if (known > 0) taskSuccessBefore = Math.round((score / known) * 10000) / 10000
+    } catch {
+      taskSuccessBefore = null
+    }
+  }
+  return { ...snapshot, taskSuccessBefore, taskSuccessAfter: snapshot.taskSuccess }
+}
+
+function metricBeforeValue(metrics: ContextExperimentMetrics, metric: string): number | null {
+  if (metric === 'relevance_accuracy') return metrics.relevanceAccuracyBefore
+  if (metric === 'task_success') return metrics.taskSuccessBefore
+  if (metric === 'cost') return metrics.costBeforeUsd
+  return null
+}
+
+/**
+ * R243: fill missing secondary metric values from real R225 data. Explicit
+ * caller values stay; missing before/after values come from packs and feedback.
+ */
+function mergeContextSecondaryMetrics(
+  metrics: ContextExperimentMetrics,
+  phase: 'before' | 'after',
+  explicit?: ImprovementSecondaryMetric[],
+  previous?: ImprovementSecondaryMetric[],
+): ImprovementSecondaryMetric[] | undefined {
+  const map = new Map<string, ImprovementSecondaryMetric>()
+  for (const row of previous ?? []) map.set(row.metric, { ...row })
+  for (const row of explicit ?? []) map.set(row.metric, { ...(map.get(row.metric) ?? {}), ...row })
+  const definitions: Array<{ metric: string; unit?: string; higherIsBetter: boolean; value: number | null }> = [
+    { metric: 'relevance_accuracy', higherIsBetter: true, value: phase === 'before' ? metrics.relevanceAccuracyBefore : metrics.relevanceAccuracyAfter },
+    { metric: 'task_success', higherIsBetter: true, value: phase === 'before' ? metrics.taskSuccessBefore : metrics.taskSuccessAfter },
+    { metric: 'cost', unit: 'usd', higherIsBetter: false, value: phase === 'before' ? metrics.costBeforeUsd : metrics.costAfterUsd },
+  ]
+  for (const definition of definitions) {
+    const existing =
+      map.get(definition.metric) ??
+      ({ metric: definition.metric, ...(definition.unit ? { unit: definition.unit } : {}), higherIsBetter: definition.higherIsBetter } as ImprovementSecondaryMetric)
+    if (existing.higherIsBetter === undefined) existing.higherIsBetter = definition.higherIsBetter
+    if (definition.unit && !existing.unit) existing.unit = definition.unit
+    if (definition.value !== null && Number.isFinite(definition.value)) {
+      if (phase === 'before') {
+        if (existing.before === undefined) existing.before = definition.value
+      } else {
+        if (existing.after === undefined) existing.after = definition.value
+        if (existing.before === undefined) {
+          const beforeValue = metricBeforeValue(metrics, definition.metric)
+          if (beforeValue !== null) existing.before = beforeValue
+        }
+      }
+    } else if (phase === 'after' && existing.before === undefined) {
+      const beforeValue = metricBeforeValue(metrics, definition.metric)
+      if (beforeValue !== null) existing.before = beforeValue
+    }
+    if (existing.before !== undefined || existing.after !== undefined) map.set(definition.metric, existing)
+  }
+  const rows = [...map.values()]
+  return rows.length > 0 ? rows : undefined
 }
 
 /** Read the live blocks (outcomes, traces, journal, feedback, ledger) into cycle input. */
@@ -91,9 +191,34 @@ export async function collectCycleInput(deps: ContinuousImprovementDeps, now = n
     const kind = String(record.kind ?? '').toLowerCase()
     return source.includes('context') || kind.includes('context_pack') || kind.includes('context_optimizer')
   })
-  const contextOutcomes = {
-    records: contextRecords.length,
-    failed: contextRecords.filter((record) => record.outcome === 'failed').length,
+  const contextMetrics = await collectContextExperimentMetrics(deps)
+  const ledgerFailed = contextRecords.filter((record) => record.outcome === 'failed').length
+  const ledgerSuccess = contextRecords.filter((record) => record.outcome === 'success').length
+  const ledgerPartial = contextRecords.filter((record) => record.outcome === 'partial').length
+  const ledgerUnknown = contextRecords.filter((record) => record.outcome === 'unknown').length
+  const contextRecordsCount = Math.max(contextRecords.length, contextMetrics?.feedbackRecords ?? 0)
+  const hasLedgerContext = contextRecords.length > 0
+  const contextOutcomes: NonNullable<CycleInput['contextOutcomes']> = {
+    records: contextRecordsCount,
+    failed: hasLedgerContext ? ledgerFailed : (contextMetrics?.feedbackFailed ?? 0),
+    success: hasLedgerContext ? ledgerSuccess : (contextMetrics?.feedbackSuccess ?? 0),
+    partial: hasLedgerContext ? ledgerPartial : (contextMetrics?.feedbackPartial ?? 0),
+    unknown: hasLedgerContext ? ledgerUnknown : (contextMetrics?.feedbackUnknown ?? 0),
+    ...(contextMetrics && contextMetrics.packs > 0
+      ? {
+          packs: contextMetrics.packs,
+          tokensPackBefore: contextMetrics.tokensPackBefore,
+          tokensPackAfter: contextMetrics.tokensPackAfter,
+          tokensSaved: contextMetrics.tokensSaved,
+          tokensSavedPct: contextMetrics.tokensSavedPct,
+          relevanceAccuracyBefore: contextMetrics.relevanceAccuracyBefore,
+          relevanceAccuracyAfter: contextMetrics.relevanceAccuracyAfter,
+          taskSuccessBefore: contextMetrics.taskSuccessBefore,
+          taskSuccessAfter: contextMetrics.taskSuccessAfter,
+          costBeforeUsd: contextMetrics.costBeforeUsd,
+          costAfterUsd: contextMetrics.costAfterUsd,
+        }
+      : {}),
   }
   return {
     generatedAt: now,
@@ -254,7 +379,29 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
           return okJson({ ok: true, experiment })
         }
         if (args.action === 'record') {
-          if (!args.category || !args.title || !args.description || !options.hypothesis || !options.before || !options.measurement) {
+          const contextMetrics = args.category === 'context' ? await collectContextExperimentMetrics(deps) : null
+          let before = options.before
+          let secondaryMetrics = options.secondaryMetrics
+          if (args.category === 'context' && contextMetrics && contextMetrics.packs > 0) {
+            if (!before) {
+              if (contextMetrics.tokensPackBefore === null) {
+                return fail('No R225 context pack tokens found for the context experiment.', 'Run context_optimizer with action "pack" first.')
+              }
+              before = {
+                value: contextMetrics.tokensPackBefore,
+                sampleSize: contextMetrics.packs,
+                notes: 'R225 context optimizer: mean source tokens per pack',
+              }
+            }
+            secondaryMetrics = mergeContextSecondaryMetrics(contextMetrics, 'before', options.secondaryMetrics)
+          }
+          if (!args.category || !args.title || !args.description || !options.hypothesis || !before || !options.measurement) {
+            if (args.category === 'context' && !before) {
+              return fail(
+                'record with category context needs options.before or R225 context optimizer data (context_optimizer action "pack").',
+                'Run context_optimizer with action "pack" first or pass options.before explicitly.',
+              )
+            }
             return fail(
               'record needs category, title, description and options.hypothesis, options.before and options.measurement.',
               'See console/docs/continuous-improvement.md for the record shape.',
@@ -266,29 +413,65 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
             description: args.description,
             hypothesis: options.hypothesis,
             measurement: options.measurement,
-            before: options.before,
-            secondaryMetrics: options.secondaryMetrics,
+            before,
+            secondaryMetrics,
             links: options.links,
             rollback: options.rollback,
             versions: options.versions,
             author: options.author ?? deps.context.agent,
             consoleVersion: deps.config.version || '0.1.72',
           })
-          return okJson({ ok: true, experiment })
+          return okJson({ ok: true, experiment, ...(contextMetrics ? { contextMetrics } : {}) })
         }
         if (!args.id) return fail(`options.id is required for action=${args.action}.`, 'Call action=list to see experiment ids.')
         if (args.action === 'measure') {
-          if (!options.after) return fail('measure needs options.after with a numeric value.', 'Run the frozen-set comparison first.')
+          let contextMetrics: ContextExperimentMetrics | null = null
+          let after = options.after
+          let secondaryMetrics = options.secondaryMetrics
+          let currentExperiment: ImprovementExperiment | null = null
+          try {
+            currentExperiment = await deps.store.get(args.id)
+          } catch {
+            currentExperiment = null
+          }
+          if (currentExperiment?.category === 'context') {
+            contextMetrics = await collectContextExperimentMetrics(deps)
+            if (contextMetrics && (contextMetrics.packs > 0 || contextMetrics.feedbackRecords > 0)) {
+              if (!after) {
+                if (contextMetrics.feedbackRecords === 0 || contextMetrics.tokensPackAfter === null) {
+                  return fail(
+                    'measure with category context needs options.after or R225 feedback (context_optimizer action "feedback").',
+                    'Run context_optimizer with action "feedback" first or pass options.after explicitly.',
+                  )
+                }
+                after = {
+                  value: contextMetrics.tokensPackAfter,
+                  sampleSize: contextMetrics.feedbackRecords,
+                  notes: 'R225 context optimizer: mean package tokens per pack after feedback',
+                }
+              }
+              secondaryMetrics = mergeContextSecondaryMetrics(
+                contextMetrics,
+                'after',
+                options.secondaryMetrics,
+                currentExperiment.secondaryMetrics,
+              )
+            }
+          }
+          if (!after) {
+            return fail('measure needs options.after with a numeric value.', 'Run the frozen-set comparison first or record a context experiment over R225 data.')
+          }
           const experiment = await deps.store.measure({
             id: args.id,
-            after: options.after,
-            secondaryMetrics: options.secondaryMetrics,
+            after,
+            secondaryMetrics,
             author: options.author ?? deps.context.agent,
           })
           return okJson({
             ok: true,
             experiment,
             suggestedDecision: experiment.result?.meetsHypothesis ? 'adopted' : 'reverted',
+            ...(contextMetrics ? { contextMetrics } : {}),
           })
         }
         if (!options.decision) {

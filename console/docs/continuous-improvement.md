@@ -6,8 +6,10 @@ process joins the existing learning blocks; it does not replace them.
 
 Public site (R238): https://mcp-aio.freebuff.site/#improvement shows this cycle
 and the R223 operator alerts with forecast in six languages, with demo and
-sample data labelled as such. The R225 context optimizer is not on `main` at
-the R238 base; the page shows the hook as ready and the module in progress.
+sample data labelled as such. The R225 context optimizer is on `main` since
+commit `a252fc9c`, and R243 connects it end-to-end to this cycle. The public
+page copy from R238 still describes the R225 hook as in progress; updating that
+copy needs a separate site change (R243 does not touch `src/`).
 
 ## What it adds and what it reuses
 
@@ -19,7 +21,7 @@ the R238 base; the page shows the hook as ready and the module in progress.
 | `submit_feedback` | User bug/wish reports; the feedback summary feeds the cycle. | No |
 | `trace_analyze` / trace store | Error rate and token averages feed the cycle. | No |
 | R221 blind set (`console/scripts/agent-ux-r221-blind-queries.json`) | Default frozen set for experiment drafts, with its published SHA-256 `8574583a…d3be33`. | No |
-| R225 context optimizer | Context pack is one experiment category (`context`). Its outcome lines with source or kind containing `context` feed the cycle; secondary metrics record `tokens_pack`, `relevance_accuracy`, `task_success` and `cost`. | Hook only |
+| R225 context optimizer | Context pack is one experiment category (`context`). `context_optimizer feedback` appends an outcome line with source `context_optimizer`, kind `context_pack_feedback` and pack metrics; the cycle reads both that line and the R225 store, and a `context` experiment fills missing before/after values and the `tokens_pack`, `relevance_accuracy`, `task_success`, `cost` metrics from real R225 data. | Connected (R243); no duplicate store or ledger |
 
 New tools (3, all in the existing `optimization_journal` group):
 
@@ -30,10 +32,14 @@ New tools (3, all in the existing `optimization_journal` group):
 ## The cycle
 
 1. **Measure.** Call `continuous_improvement_cycle`. It reads outcomes, traces,
-   the optimization journal, feedback and the R225 context records, ranks the
-   biggest deviations by severity and returns the full deviation list plus
-   1–3 hypothesis proposals. With no data it returns no proposals and a hint
-   that names the next step.
+   the optimization journal, feedback and the R225 context records (outcome
+   ledger rows plus the R225 pack/feedback snapshot), ranks the biggest
+   deviations by severity and returns the full deviation list plus 1–3
+   hypothesis proposals. With no data it returns no proposals and a hint that
+   names the next step. Every recorded context feedback creates a `context`
+   deviation (`dev_context_outcomes`) with the real before/after metrics; a
+   failed feedback raises its severity by `failed / records`, and a successful
+   feedback still feeds the cycle with severity 0.35 and the measured metrics.
 2. **Diagnose and hypothesize.** Each proposal names a category (`context`,
    `tool_search`, `hints`, `cost`, `scanner`, `interface`), the metric, the
    direction and the expected delta in percent, and carries the frozen set name,
@@ -45,10 +51,18 @@ New tools (3, all in the existing `optimization_journal` group):
    `frozenSetPath` exists under the workspace, the file is hashed and a
    mismatch is refused. The record also takes version fields (console, server,
    profile, toolset), secondary metrics, links and a rollback description.
+   For category `context`, if `options.before` is omitted, the before value is
+   the mean source tokens per R225 context pack, and missing secondary before
+   values come from R225 (`relevance_accuracy`, `task_success`, `cost`). No
+   hand-entered values are needed; explicit caller values are kept.
 4. **Test.** Run the change on the frozen set without tuning it. A frozen set
    must not be edited after its first run; use a new set.
 5. **Measure after.** `action: "measure"` with `options.after` computes
    `delta`, `deltaPct` and `meetsHypothesis`, and returns a suggested decision.
+   For category `context`, if `options.after` is omitted, the after value is the
+   mean package tokens per R225 context pack and missing secondary after values
+   are filled from R225 feedback (`relevance_accuracy`, `task_success`, `cost`);
+   the response includes `contextMetrics` with the real snapshot used.
 6. **Decide.** `action: "decide"` accepts `adopted`, `reverted` or
    `inconclusive`. Rules enforced in the store:
    - no decision before an after measurement;
@@ -110,8 +124,12 @@ Example record for an R225 context-pack experiment:
 }
 ```
 
-Then `action: "measure"` with `options.after` and the `secondaryMetrics`
-before/after values, then `action: "decide"`.
+Real R225 flow: run `context_optimizer { "action": "pack" }` and then
+`context_optimizer { "action": "feedback", "packId": "...", "usedItemIds": [...], "outcome": "success" }`.
+After that, the same record call can omit `options.before` and
+`secondaryMetrics`; `action: "measure"` with `options: {}` fills `after` and the
+secondary after values from R225. Then call `action: "decide"`. Manual
+`options.before`, `options.after` and `secondaryMetrics` remain supported.
 
 ## KPI report
 
@@ -152,8 +170,9 @@ and does not collide with the R220 MCP Apps view or the R222 fixes.
 
 ## Demo (real frozen set, example inputs)
 
-`npx tsx scripts/continuous-improvement-demo.mts` (from `console/`) runs the
-real store on example before/after inputs and computes every number:
+`npx tsx scripts/continuous-improvement-demo.mts` (from `console/`) has two
+parts. Part 1 runs the real store on example before/after inputs and computes
+every number:
 
 ```
 frozen set: console/scripts/agent-ux-r221-blind-queries.json
@@ -176,6 +195,31 @@ example cycle input with failed runs, trace errors, two bug reports and one
 failed R225 context run. The inputs are example values; the deltas, KPI rows
 and proposals are computed by the code.
 
+Part 2 runs the real R225 flow through the registered tools (no example
+before/after values): `context_optimizer pack` -> `feedback` ->
+`continuous_improvement_cycle` -> `continuous_improvement_experiment record`
+-> `measure` -> `continuous_improvement_report`. Observed output:
+
+```
+Real R225 flow: pack copt_... sourceTokens=731 packageTokens=350
+feedback: outcome=success usedItems=3/3 relevanceAccuracy=1 ledgerId=out_...
+cycle: dataSources.contextOutcomes=1 deviations=dev_context_outcomes
+cycle context summary: Context optimizer feedback reports 1 successful, 0 partial and 0 failed of 1 recorded run(s). Metrics: tokens_pack 731 -> 350 (52.12%), relevance_accuracy 0.995 -> 1, task_success 0.3333 -> 1, cost 0.00010965 -> 0.0000525 usd.
+cycle context proposal: tokens_pack, relevance_accuracy, task_success, cost
+recorded: ci_... before=731 (from 1 real pack)
+secondary before: relevance_accuracy=0.995, task_success=0.3333, cost=0.00010965
+measured: before=731 after=350 delta=-381 deltaPct=-52.1204% meetsHypothesis=true
+secondary after: relevance_accuracy=0.995->1, task_success=0.3333->1, cost=0.00010965->0.0000525
+KPI relevance_accuracy: 0.995 -> 1 (up, improving=true)
+KPI task_success: 0.3333 -> 1 (up, improving=true)
+KPI tokens_pack: 731 -> 350 (down, improving=true)
+```
+
+`cost` uses `tokenBudgetCallCostUsd` from the model pricing catalog; the KPI
+table rounds USD to 4 decimals, so very small token counts can display the same
+rounded value while the trend is still computed from the real values. The raw
+cost before/after is in `secondaryMetrics` and `contextMetrics`.
+
 ## Tests
 
 `console/tests/continuous-improvement.test.ts` covers: tool contract and
@@ -187,17 +231,47 @@ deterministic pure builder with top-3 cap, KPI trend (up, flat, down,
 insufficient_data, improving directions, outcome and revert rates), JSON and
 Markdown export, and secret redaction.
 
-## Integration with R225
+`console/tests/context-ci-hook.test.ts` (R243) covers the real end-to-end flow
+through the registered tools: `context_optimizer pack` -> `feedback` (real
+outcome ledger row with pack metrics) -> `continuous_improvement_cycle`
+(success and failure, `dev_context_outcomes`, context proposal) ->
+`continuous_improvement_experiment record` with no manual before -> `measure`
+with no manual after -> `continuous_improvement_report` deltas and trends for
+all four context metrics.
 
-R225 (context optimizer) was not on `main` when this round started; the
-integration surface is ready:
+## Integration with R225 (R243)
 
-- category `context` and secondary metrics `tokens_pack`,
-  `relevance_accuracy`, `task_success`, `cost`;
-- outcome lines with `source` or `kind` containing `context` count as context
-  optimizer outcomes and feed the cycle's `task_success` deviation;
-- feedback records from R225 feed the cycle and can be linked by
-  `links.feedbackIds`;
-- a context experiment can link a hypothesis from the efficiency hub and a
-  skill-refactor record from the optimization journal; no second ledger is
-  created.
+R225 is on `main` (commit `a252fc9c`); R243 connects it end to end. The
+runtime passes `stores.contextOptimizer` and `stores.promptHistory` into
+`registerContinuousImprovementTools`.
+
+- **Feedback -> outcome ledger -> cycle.** `context_optimizer feedback`
+  appends `source: "context_optimizer"`, `kind: "context_pack_feedback"`, the
+  outcome and evidence with `packId`, `sourceTokens`, `packageTokens`,
+  `includedItems`, `usedItems`, `relevanceAccuracy`, `usedItemIds`,
+  `unusedItemIds`, `sourceDeltas`, `termDelta` and `workPerformed: false`. The
+  cycle counts these records in `dataSources.contextOutcomes` and also reads
+  the R225 store snapshot, so direct store feedback is visible too.
+- **Cycle.** `dev_context_outcomes` covers both successful and failed feedback.
+  Severity is `failed / records` when a failure exists, otherwise 0.35. The
+  summary and evidence carry real `tokens_pack`, `relevance_accuracy`,
+  `task_success` and `cost` before/after values. A category `context` proposal
+  lists `expectedMetrics: ["tokens_pack", "relevance_accuracy", "task_success", "cost"]`.
+  The older baseline deviation (`dev_context_baseline`) still appears only when
+  there are no context outcomes, no context experiment and traces exist.
+- **Experiment.** For category `context`, omitted `options.before` and
+  `options.after` are computed from the R225 store; omitted secondary values
+  are filled from R225. The metric definitions are:
+  - `tokens_pack`: mean source tokens per pack -> mean package tokens per pack;
+  - `relevance_accuracy`: mean ranker relevance of packed items clamped to
+    0..1 -> observed used items / included items across feedback;
+  - `task_success`: mean work outcome score from R225 prompt history (success
+    1, partial 0.5, failed 0, unknown excluded; entries from the
+    `context_optimizer` tool are excluded) -> mean feedback outcome score;
+  - `cost`: `tokenBudgetCallCostUsd` of the mean source tokens -> the same for
+    the mean package tokens (zero output tokens).
+- **No duplicate ledger.** R225 feedback rows and the experiment ledger stay
+  in their existing stores; links can still point to `links.feedbackIds`,
+  `links.hypothesisId` and `links.optimizationJournalId`.
+- **No ranking change.** R243 adds no rule keyed on tool id, tool name or
+  query text.

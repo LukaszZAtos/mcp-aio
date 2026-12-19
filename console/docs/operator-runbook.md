@@ -4379,8 +4379,16 @@ interfejs) przechodzi ten sam mierzalny cykl: pomiar -> diagnoza -> hipoteza
   (`source: continuous_improvement`).
 - Cykl czyta istniejace klocki: wyniki (`outcome_*`), slady (`trace_*`),
   dziennik optymalizacji (`optimization_journal_*`), feedback
-  (`submit_feedback`) i wyniki modulu R225, jesli sa (kategoria `context`,
-  metryki `tokens_pack`, `relevance_accuracy`, `task_success`, `cost`).
+  (`submit_feedback`) i wyniki modulu R225 (kategoria `context`, metryki
+  `tokens_pack`, `relevance_accuracy`, `task_success`, `cost`). R243 podlaczyl
+  R225 od konca do konca: `context_optimizer feedback` zapisuje wiersz ledgera
+  z metrykami pakietu, kazde feedback (sukces i porazka) daje odchylenie
+  `dev_context_outcomes`, a eksperyment `context` bez recznych `before` /
+  `after` liczy wartosci i delty z prawdziwych pakietow, feedbacku, historii
+  promptow i cennika (`contextMetrics`).
+- Test R243: `console/tests/context-ci-hook.test.ts`; demo:
+  `npx tsx scripts/continuous-improvement-demo.mts` (czesc 2 to prawdziwy
+  przeplyw R225). Proof: `console/docs/proof/r243-context-ci-hook.md`.
 - Zapis: `$AGENT_ENV_HOME/improvement/experiments.json`; raporty w
   `$AGENT_ENV_HOME/improvement/reports/`. Tekst przechodzi przez redakcje
   sekretow.

@@ -127,6 +127,32 @@ optional `packId` (default: latest pack for the session, then latest pack), and
 Use the verdict from `outcome_record` or `submit_feedback` when available; the
 optimizer records a separate ledger line and does not change those tools.
 
+## Continuous Improvement hook (R243)
+
+`context_optimizer feedback` feeds the Continuous Improvement cycle
+(`console/docs/continuous-improvement.md`) as category `context`:
+
+- The outcome ledger row now carries `packId`, `feedbackId`, `feedbackAt`,
+  `usedItemIds`, `unusedItemIds`, `sourceDeltas`, `termDelta`,
+  `workPerformed: false`, `sourceTokens`, `packageTokens`, `includedItems`,
+  `usedItems` and `relevanceAccuracy`. The feedback response repeats the last
+  five fields under `metrics`.
+- The cycle reads both the ledger row and the store snapshot, so it reports
+  `dev_context_outcomes` for successful and failed feedback. A failed feedback
+  raises severity by `failed / records`; with no failures severity is 0.35.
+- `ContextOptimizerStore.experimentSnapshot()` aggregates real packs and
+  feedback for R226: mean source tokens per pack -> mean package tokens per
+  pack, clamped mean ranker relevance of packed items -> observed used/included
+  share, feedback outcome score (success 1, partial 0.5, failed 0, unknown
+  excluded) -> prompt-history work outcome baseline, and cost through
+  `tokenBudgetCallCostUsd` on the same token means.
+- A `continuous_improvement_experiment` with `category: "context"` fills
+  omitted `options.before`, `options.after` and missing secondary metric values
+  (`relevance_accuracy`, `task_success`, `cost`) from this real R225 data and
+  returns `contextMetrics`. Explicit values still win when supplied.
+- No new ranking rule, store or ledger is added; the R225 weights still move
+  only by source type and query term.
+
 ## Security
 
 - Redaction: every title, excerpt, source reference and query in the package
@@ -144,6 +170,7 @@ optimizer records a separate ledger line and does not change those tools.
 ```sh
 cd console
 npx tsx tests/context-optimizer.test.ts
+npx tsx tests/context-ci-hook.test.ts
 ```
 
 The suite checks: hard budget, no duplicate citations or excerpts, every item
@@ -153,3 +180,4 @@ empty state, tool registration and profile reachability, and a four-task frozen
 before/after measurement (raw source excerpts vs packed context).
 
 Proof, gate results and the measurement table: `console/docs/proof/r225-context-optimizer.md`.
+R243 hook proof: `console/docs/proof/r243-context-ci-hook.md`.
