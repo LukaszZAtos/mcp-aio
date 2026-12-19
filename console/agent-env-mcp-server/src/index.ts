@@ -6,6 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { config } from './config.js'
 import { CONFIG_PROFILES, hostListText, renderConfigSnippet, type ConfigSnippetOptions } from './config-snippets.js'
 import { formatDoctorJson, formatDoctorReport, runDoctor } from './doctor.js'
+import { formatContainerDoctorJson, formatContainerDoctorReport, runContainerDoctor } from './container-doctor.js'
 import { runStateCommand } from './store/state-archive.js'
 import { checkToolchain } from './env/toolchain.js'
 import { renderHostConfig } from './hostconfig.js'
@@ -295,6 +296,12 @@ async function main(): Promise<void> {
     }
     const positional = rest.find((arg) => !arg.startsWith('--') && !consumed.has(arg))
     const url = flag('--url') ?? positional ?? undefined
+    if (rest.includes('--container')) {
+      const report = await runContainerDoctor({ url })
+      process.stdout.write(args.includes('--json') ? formatContainerDoctorJson(report) : formatContainerDoctorReport(report))
+      process.exitCode = report.exitCode
+      return
+    }
     const host = flag('--host')
     const configPath = flag('--config') ?? flag('--path')
     const report = await runDoctor({

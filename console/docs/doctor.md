@@ -323,6 +323,22 @@ docker run --rm -e AENV_TOKEN="$AENV_TOKEN" mcp-aio-console:ci \
 The `Console container image` CI job runs `docker run --rm mcp-aio-console:ci
 doctor` against the freshly built image after its `/mcp` smoke checks.
 
+Inside a running container, `doctor --container` checks the live server instead
+of a checkout. It reads `/api/health`, `/server-card` and `/api/overview` from
+the running server, uses the bundled host and language lists, and prints one
+summary: version, tools, groups, hosts, languages and compile-cache state. With
+auth on, `/api/health` stays open; `/api/overview` uses `AGENT_ENV_UI_TOKEN` (or
+`AENV_TOKEN`) from the container, and the token is never printed:
+
+```sh
+docker exec mcp-aio-console node bin/entrypoint.mjs doctor --container
+docker exec mcp-aio-console node bin/entrypoint.mjs doctor --container --json
+```
+
+The image `HEALTHCHECK` runs `node bin/healthcheck.mjs`: a short probe of
+`/api/health`, with a 401 from `/mcp` without a token as a fallback that proves
+the process answers when auth is on.
+
 ## Measured timings
 
 On this machine (Node 24.22.1, empty temporary directory, no network server):

@@ -5,6 +5,32 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Container doctor and health check (R330)
+
+The console image now proves its own state. `console/Dockerfile` uses
+`HEALTHCHECK` with `node bin/healthcheck.mjs`: a short probe (1 s per request,
+3 s Docker timeout) of `/api/health`, with a 401 from `/mcp` without a token as
+fallback proof that the process answers when auth is on. The health route stays
+open with auth on. `doctor --container` (in
+`console/agent-env-mcp-server/src/container-doctor.ts`, wired through
+`console/agent-env-mcp-server/src/index.ts`) runs inside the image against the
+built bundle, not a checkout: it reaches the running server's `/api/health`,
+`/server-card` and `/api/overview` routes, uses the bundled host and language
+lists, and prints version, 382 tools, 52 groups, 20 hosts, 6 languages and the
+compile-cache state. `--json` prints the same summary for CI. The existing
+`Console container image` job starts the container with a writable cache
+volume, waits for Docker health `healthy`, runs `doctor --container` and fails
+when version, tools or groups differ from `src/facts.ts` (or hosts/languages
+differ from the bundled lists); no new workflow file. `console/docker-compose.yml`
+uses the same health probe and `console/docs/doctor.md` documents the mode.
+Checked locally in the image's `node:24-alpine` runtime (Node v24.24.0) under
+`unshare`/`chroot` for cache on, cache read-only and cache variable unset: all
+three states report healthy (health 200, `/mcp` without token 401, healthcheck
+exit 0) and the same counts; cache is on, off (not writable) and off (unset).
+No server route, tool definition, count, threshold, conformance baseline, past
+proof, version bump or dependency changed. Proof:
+`console/docs/proof/r330-container-doctor.md`.
+
 ### Registry sweep rules and offline tests for v1.8.40 (R324 / T93)
 
 Updated the offline registry-sweep checks in

@@ -22,6 +22,8 @@
 # The same bundled CLI answers doctor and config through bin/entrypoint.mjs:
 #   docker run --rm mcp-aio-console:ci doctor
 #   docker run --rm mcp-aio-console:ci config claude-code
+# Inside a running container, doctor --container checks the live server:
+#   docker exec mcp-aio-console node bin/entrypoint.mjs doctor --container
 #
 # No secret is baked into any layer. Pass AGENT_ENV_UI_TOKEN at run time:
 #   docker run -d --name mcp-aio -p 3000:3000 --read-only --tmpfs /tmp \
@@ -70,6 +72,8 @@ RUN sh bin/prewarm-cache.sh && chown -R node:node /cache && chmod -R a-w /app
 USER node
 VOLUME ["/data"]
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||'3000')+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# R330: short health probe. /api/health stays open when auth is on; if it does
+# not answer ok, a 401 from /mcp without a token also proves the process answers.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+  CMD ["node", "bin/healthcheck.mjs"]
 ENTRYPOINT ["node", "bin/entrypoint.mjs"]

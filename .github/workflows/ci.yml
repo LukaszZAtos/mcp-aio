@@ -853,30 +853,100 @@ jobs:
         run: |
           set -euo pipefail
           docker volume create mcp-aio-smoke-data >/dev/null
+          docker volume create mcp-aio-smoke-cache >/dev/null
           docker run -d --name mcp-aio-console-smoke \
             --read-only --tmpfs /tmp \
             -v mcp-aio-smoke-data:/data \
+            -v mcp-aio-smoke-cache:/cache \
             -e AGENT_ENV_UI_TOKEN=container-test-token-not-a-secret \
             -p 3000:3000 mcp-aio-console:ci
           cleanup() {
             docker logs mcp-aio-console-smoke || true
             docker rm -f mcp-aio-console-smoke >/dev/null 2>&1 || true
             docker volume rm mcp-aio-smoke-data >/dev/null 2>&1 || true
+            docker volume rm mcp-aio-smoke-cache >/dev/null 2>&1 || true
           }
           trap cleanup EXIT
           ready=0
-          for _ in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
+          for _ in $(seq 1 90); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' mcp-aio-console-smoke 2>/dev/null || echo starting)"
+            if [ "$status" = healthy ]; then
               ready=1
               break
             fi
             sleep 1
           done
           if [ "$ready" != 1 ]; then
-            echo "::error::The console container never answered /api/health."
+            echo "::error::The console container never reported healthy."
+            docker inspect --format '{{json .State.Health}}' mcp-aio-console-smoke || true
             docker logs mcp-aio-console-smoke || true
             exit 1
           fi
+          echo "container health: healthy"
+          health_status="$(curl -s -o /tmp/console-health.txt -w '%{http_code}' http://127.0.0.1:3000/api/health)"
+          if [ "$health_status" != 200 ]; then
+            echo "::error::/api/health answered $health_status with auth on."
+            exit 1
+          fi
+          cat /tmp/console-health.txt
+          echo
+          # Auth is on: /api/health stays open and /mcp without a token answers 401.
+          mcp_status="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/mcp \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')"
+          if [ "$mcp_status" != 401 ]; then
+            echo "::error::/mcp without a token answered $mcp_status, not 401, with auth on."
+            exit 1
+          fi
+          echo "auth check: GET /api/health -> 200, POST /mcp without token -> 401"
+          # R330: doctor --container reads the running server and the bundled
+          # lists, then CI compares every count with src/facts.ts and the lists.
+          docker exec mcp-aio-console-smoke node bin/entrypoint.mjs doctor --container \
+            | tee /tmp/console-container-doctor.txt
+          grep -q '^ok   version: ' /tmp/console-container-doctor.txt
+          grep -q '^ok   tools: ' /tmp/console-container-doctor.txt
+          grep -q '^ok   groups: ' /tmp/console-container-doctor.txt
+          grep -q '^ok   hosts: ' /tmp/console-container-doctor.txt
+          grep -q '^ok   languages: ' /tmp/console-container-doctor.txt
+          grep -q '^ok   cache: on ' /tmp/console-container-doctor.txt
+          docker exec mcp-aio-console-smoke node bin/entrypoint.mjs doctor --container --json \
+            > /tmp/console-container-doctor.json
+          node -e '
+            const fs = require("fs");
+            const j = JSON.parse(fs.readFileSync("/tmp/console-container-doctor.json", "utf8"));
+            const factsSrc = fs.readFileSync("src/facts.ts", "utf8");
+            const factText = (name) => {
+              const m = factsSrc.match(new RegExp(name + "\\s*:\\s*([^,\\n]+)"));
+              if (!m) throw new Error("missing src/facts.ts field " + name);
+              return m[1].trim().replace(/^[\x27\"]|[\x27\"]$/g, "");
+            };
+            const expected = {
+              version: factText("version"),
+              tools: Number(factText("tools")),
+              groups: Number(factText("groups")),
+            };
+            const setupSrc = fs.readFileSync("console/agent-env-mcp-server/src/setup-installer.ts", "utf8");
+            const setupBlock = setupSrc.match(/export const SETUP_HOSTS\s*=\s*\[([\s\S]*?)\]\s*(?:as const|satisfies)/);
+            const hosts = setupBlock ? (setupBlock[1].match(/[\x27"][^\x27"]+[\x27"]/g) || []).length : 0;
+            const langSrc = fs.readFileSync("console/agent-env-mcp-server/src/lib/product-i18n.ts", "utf8");
+            const langBlock = langSrc.match(/export const PRODUCT_LANGS\s*=\s*\[([\s\S]*?)\]\s*as const/);
+            const languages = langBlock ? (langBlock[1].match(/[\x27"][^\x27"]+[\x27"]/g) || []).length : 0;
+            const s = j.summary || {};
+            const errors = [];
+            if (j.ok !== true || j.exitCode !== 0 || j.healthy !== true) errors.push("doctor was not healthy");
+            if (s.version !== expected.version) errors.push("version " + s.version + " != facts " + expected.version);
+            if (s.tools !== expected.tools) errors.push("tools " + s.tools + " != facts " + expected.tools);
+            if (s.groups !== expected.groups) errors.push("groups " + s.groups + " != facts " + expected.groups);
+            if (s.hosts !== hosts || hosts === 0) errors.push("hosts " + s.hosts + " != bundled list " + hosts);
+            if (s.languages !== languages || languages === 0) errors.push("languages " + s.languages + " != bundled list " + languages);
+            if (s.cache?.state !== "on") errors.push("cache state is " + (s.cache?.state ?? "missing") + ", expected on");
+            if (errors.length) {
+              console.error("container doctor summary mismatch: " + errors.join("; "));
+              process.exit(1);
+            }
+            console.log("container doctor counts match src/facts.ts: version=" + s.version + " tools=" + s.tools + " groups=" + s.groups + " hosts=" + s.hosts + " languages=" + s.languages + " cache=" + s.cache.state);
+          '
           curl -fsS http://127.0.0.1:3000/api/health
           echo
           # Runtime assets must be inside the image: the evaluation report and
