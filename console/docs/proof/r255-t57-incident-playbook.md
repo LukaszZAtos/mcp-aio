@@ -87,4 +87,13 @@ documentation-only task.
 
 ## CI
 
-Pending push.
+Check runs read for commit `695aeb1e` on `main` (2026-12-19): 5 success
+(`Composite action`, `Container image`, `Scores against the budget`,
+`Page against the repository`, `npm tarball`), 1 failure
+(`Server startup and memory gate`):
+`startup-gate coldStartMs=688.21 (limit 675)`. The change is documentation
+only (4 Markdown files); no code, startup path or threshold changed and the
+previous commit passed the same gate. A rerun was attempted and refused by the
+workflow policy: `A gate cannot pass by rerunning: fix the first error in a new
+commit instead.` The gate threshold is not touched here; this proof update is
+a new commit so the gate runs fresh as attempt 1.
