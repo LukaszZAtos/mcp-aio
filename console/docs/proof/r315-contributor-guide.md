@@ -96,4 +96,29 @@ match the repository and were left unchanged (reported to the owner):
 
 ## 6. CI
 
-Check-runs on the pushed commit are recorded below after the push.
+First push `dfe8479f`: 26 check-runs at read, 19 success, 6 failure and 1 in
+progress (`Console widths`). Passing jobs include `Documentation claims`,
+`Server startup and memory gate`, `Agent UX evaluation`, `Node 20`, `Node 22`,
+`Node 24`, `MCP Registry entry`, `Packed tarball`, `Real Docker`, `Real
+Chromium`, `Server speed and memory`, `Server memory load`. The six failing
+jobs come from earlier commits and do not touch this guide:
+
+- `Context cost claims` and `Context cost live measurement`: R314 changed a
+tool `outputSchema` and left the prefix hashes, README token totals and
+`tool-discovery.md` unchanged. The jobs report 21 drifts (for example `ops`
+113448 -> 113439 and `full` 190610 -> 190601) and name
+`context-cost-prefix-hashes.json`. R315 changed no tool, description or token.
+- `Dependency and surface scan`: the committed scan report was stale after
+  R314/R318 and the new check script. The follow-up commit refreshes it by
+  running `npm run security:scan` (`high=0 medium=90 files=328 packages=391
+  surfacePin=match surfaceManifest=match`), not by editing it.
+- `Operator console`: assertion `page build identity matches the value in the
+  repo`; the root site job says `src/build-id.ts is stale` after R314/R318.
+  R315 changed no site source.
+- `Root site`: `src/build-id.ts` is stale (`ddc5ec48cf60c2cd` vs
+  `973709a8fd57c371`); unrelated to the guide.
+- `Page against the repository`: the live site build lags `main`, the known
+  deploy-drift check from R300.
+
+No workflow, threshold, conformance baseline or past proof changed. The
+follow-up commit only refreshes the scan report and this CI note.
