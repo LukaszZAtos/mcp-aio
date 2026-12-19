@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 
@@ -421,7 +421,7 @@ export class RagStore {
   }> {
     const collection = normalizeCollection(input.collection ?? 'workspace')
     const relTarget = (input.path ?? '.').trim() || '.'
-    const absTarget = resolveInside(this.config.workspaceDir, relTarget)
+    const absTarget = await resolveInsideReal(this.config.workspaceDir, relTarget)
     const st = await stat(absTarget).catch(() => null)
     if (!st) {
       throw new Error(`Path "${relTarget}" does not exist in the workspace.`)
@@ -459,7 +459,7 @@ export class RagStore {
 
     for (const relPath of candidateFiles) {
       try {
-        const absFile = resolveInside(this.config.workspaceDir, relPath)
+        const absFile = await resolveInsideReal(this.config.workspaceDir, relPath)
         const buf = await readFile(absFile)
         if (buf.byteLength > RAG_MAX_FILE_BYTES) {
           skippedFiles += 1

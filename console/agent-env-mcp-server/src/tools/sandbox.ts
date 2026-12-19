@@ -6,7 +6,7 @@ import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
-import { ensureDir, removeTree, resolveInside, walk } from '../lib/fsx.js'
+import { ensureDir, removeTree, resolveInsideReal, walk } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson } from '../lib/result.js'
@@ -118,7 +118,7 @@ export function registerSandboxTools(
         }
 
         await ensureDir(root)
-        const cwd = resolveInside(root, args.cwd)
+        const cwd = await resolveInsideReal(root, args.cwd)
 
         // Secrets are read for this run only. A name that does not exist is a
         // refusal: a run that silently lacked its credential would look green.

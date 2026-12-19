@@ -3,7 +3,7 @@ import { relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { Config } from '../config.js'
-import { resolveInside, toPosix } from '../lib/fsx.js'
+import { resolveInsideReal, toPosix } from '../lib/fsx.js'
 import { capText } from '../lib/result.js'
 
 const execFileAsync = promisify(execFile)
@@ -219,7 +219,7 @@ export class GitService {
 
     let relPath: string | null = null
     if (options?.path?.trim()) {
-      const abs = resolveInside(this.config.workspaceDir, options.path.trim())
+      const abs = await resolveInsideReal(this.config.workspaceDir, options.path.trim())
       relPath = toPosix(relative(this.config.workspaceDir, abs))
       if (relPath) args.push('--', relPath)
     }
@@ -377,12 +377,13 @@ export class GitService {
     }
 
     if (Array.isArray(input.files) && input.files.length > 0) {
-      const safeRelPaths = input.files.map((p) => {
-        const abs = resolveInside(this.config.workspaceDir, p.trim())
+      const safeRelPaths: string[] = []
+      for (const p of input.files) {
+        const abs = await resolveInsideReal(this.config.workspaceDir, p.trim())
         const rel = toPosix(relative(this.config.workspaceDir, abs))
-        if (!rel) throw new Error(`Invalid file path to approve: "${p}".`)
-        return rel
-      })
+        if (!rel || rel === '..' || rel.startsWith('../')) throw new Error(`Invalid file path to approve: "${p}".`)
+        safeRelPaths.push(rel)
+      }
       await this.runGit(['add', '--', ...safeRelPaths])
     } else if (input.stageAll) {
       await this.runGit(['add', '-A'])

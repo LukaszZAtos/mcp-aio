@@ -11,7 +11,7 @@ import {
   type NormalizedToolResult,
   runInferenceChatTurn,
 } from '../../agent-env-mcp-server/src/ai/router.js'
-import { resolveInside } from '../../agent-env-mcp-server/src/lib/fsx.js'
+import { resolveInsideReal } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import { redactText } from '../../agent-env-mcp-server/src/lib/redact.js'
 import { describeError } from '../../agent-env-mcp-server/src/lib/result.js'
 import { buildMcpServerInstance, type UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
@@ -945,7 +945,7 @@ export async function evaluateRunAgainstSuite(
     } else if (assertion.kind === 'file_exists') {
       let exists = false
       try {
-        const resolved = resolveInside(stores.config.workspaceDir, assertion.target)
+        const resolved = await resolveInsideReal(stores.config.workspaceDir, assertion.target)
         const st = await stat(resolved).catch(() => null)
         exists = Boolean(st && st.isFile())
       } catch {

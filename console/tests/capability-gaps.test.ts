@@ -10,7 +10,7 @@
  *   npx tsx tests/capability-gaps.test.ts
  */
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { deflateRawSync, gzipSync } from 'node:zlib'
@@ -488,11 +488,216 @@ async function main(): Promise<void> {
     await runR159Tests()
     await runR164Tests()
     await runR170Tests()
+    await runR276Tests()
     console.log(
-      'PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol, R164 resources list_changed, R170 tools list_changed/descriptions/capabilities',
+      'PASS capability gaps: time_convert, doc_to_markdown, archive_read, R159 client protocol, R164 resources list_changed, R170 tools list_changed/descriptions/capabilities, R276 symlink and TOCTOU containment',
     )
   } finally {
     await server.close()
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+/** R276 / T70: a symlink or a swapped directory must never return content outside the allowed root. */
+async function runR276Tests(): Promise<void> {
+  const root = join('/tmp', `r276-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const home = join(root, 'home')
+  const workspace = join(root, 'workspace')
+  const sandbox = join(home, 'sandbox')
+  const outside = join(root, 'outside')
+  await mkdir(workspace, { recursive: true })
+  await mkdir(sandbox, { recursive: true })
+  await mkdir(outside, { recursive: true })
+  const SECRET = 'R276_OUTSIDE_SECRET_7f3a'
+  await writeFile(join(outside, 'secret.txt'), `${SECRET}\noutside content`)
+  await writeFile(join(outside, 'file.txt'), `${SECRET} swapped file`)
+  await writeFile(join(outside, 'write-target.txt'), 'OUTSIDE_WRITE_TARGET_ORIGINAL')
+  await writeFile(join(outside, 'secret.ts'), `export function r276OutsideSecret() { return '${SECRET}' }\n`)
+  await writeFile(join(outside, 'secret.png'), 'OUTSIDE_PNG')
+  await writeFile(join(outside, 'bundle.zip'), makeZip([{ name: 'secret.txt', data: `${SECRET} zip` }]))
+  await writeFile(join(workspace, 'inside.txt'), 'inside normal content')
+  await symlink(join(outside, 'secret.txt'), join(workspace, 'read-link.txt'))
+  await symlink(outside, join(workspace, 'dir-link'))
+  await symlink(join(outside, 'write-target.txt'), join(workspace, 'write-link.txt'))
+  await symlink(join(outside, 'secret.txt'), join(workspace, 'delete-link.txt'))
+  await symlink(join(outside, 'secret.txt'), join(workspace, 'doc-link.txt'))
+  await symlink(join(outside, 'bundle.zip'), join(workspace, 'archive-link.zip'))
+  await symlink(join(outside, 'secret.ts'), join(workspace, 'symbol-link.ts'))
+  await symlink(join(outside, 'secret.png'), join(workspace, 'shot-link.png'))
+  await symlink(join(outside, 'secret.txt'), join(workspace, 'rag-link.txt'))
+  await symlink(outside, join(workspace, 'rag-dir'))
+  await writeFile(join(sandbox, 'inside-sandbox.txt'), 'sandbox normal content')
+  await symlink(join(outside, 'secret.txt'), join(sandbox, 'sbx-read-link.txt'))
+  await symlink(join(outside, 'write-target.txt'), join(sandbox, 'sbx-write-link.txt'))
+  await symlink(outside, join(sandbox, 'sbx-dir'))
+
+  const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+  const { Client } = await import('@modelcontextprotocol/client')
+  const { InMemoryTransport } = await import('@modelcontextprotocol/server')
+  const cfg = testConfig(home, workspace)
+  const stores = await createUnifiedStores(cfg)
+  const { server } = buildMcpServerInstance(stores, {
+    sessionId: 'r276-containment',
+    agent: 'r276-test',
+    profile: 'full',
+    enforcePolicyGates: false,
+  })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'r276-client', version: '1.0.0' })
+  await client.connect(clientTransport)
+  const assertRefused = (reply: { isError: boolean; text: string }, label: string, extra = SECRET) => {
+    assert.equal(reply.isError, true, `${label} must be refused`)
+    assert.equal(reply.text.includes(extra), false, `${label} must not leak outside content`)
+    assert.match(reply.text, /symbolic link|escapes|outside/i, `${label} must explain the refusal: ${reply.text}`)
+  }
+  try {
+    // Normal relative paths still work in the workspace and the sandbox.
+    const normal = await callClient(client, 'fs_read', { path: 'inside.txt' })
+    assert.equal(normal.isError, false, normal.text)
+    assert.equal(normal.json.content, 'inside normal content')
+    const sandboxNormal = await callClient(client, 'fs_read', { path: 'inside-sandbox.txt', scope: 'sandbox' })
+    assert.equal(sandboxNormal.isError, false, sandboxNormal.text)
+    assert.equal(sandboxNormal.json.content, 'sandbox normal content')
+    const writeNormal = await callClient(client, 'fs_write', { path: 'normal-new.txt', content: 'normal write' })
+    assert.equal(writeNormal.isError, false, writeNormal.text)
+    const editNormal = await callClient(client, 'fs_edit', { path: 'normal-new.txt', oldText: 'normal', newText: 'edited' })
+    assert.equal(editNormal.isError, false, editNormal.text)
+    const deleteNormal = await callClient(client, 'fs_delete', { path: 'normal-new.txt' })
+    assert.equal(deleteNormal.isError, false, deleteNormal.text)
+    const escapeNormal = await callClient(client, 'fs_read', { path: '../outside/secret.txt' })
+    assert.equal(escapeNormal.isError, true, 'plain .. traversal must stay refused')
+
+    // fs_read, fs_list, fs_grep, fs_edit, fs_write, fs_delete: workspace symlinks pointing outside.
+    assertRefused(await callClient(client, 'fs_read', { path: 'read-link.txt' }), 'fs_read symlink')
+    assertRefused(await callClient(client, 'fs_list', { path: 'dir-link' }), 'fs_list symlink directory')
+    assertRefused(await callClient(client, 'fs_grep', { pattern: SECRET, path: 'dir-link' }), 'fs_grep symlink directory')
+    const grepRoot = await callClient(client, 'fs_grep', { pattern: SECRET, path: '.' })
+    assert.equal(grepRoot.isError, false, grepRoot.text)
+    assert.equal(grepRoot.json.count, 0, 'fs_grep from the root must skip symlinked content')
+    assert.equal(JSON.stringify(grepRoot.json.matches ?? []).includes(SECRET), false)
+    assertRefused(
+      await callClient(client, 'fs_edit', { path: 'read-link.txt', oldText: SECRET, newText: 'pwn' }),
+      'fs_edit symlink',
+    )
+    assert.equal(await readFile(join(outside, 'secret.txt'), 'utf8'), `${SECRET}\noutside content`)
+    assertRefused(
+      await callClient(client, 'fs_write', { path: 'write-link.txt', content: 'OVERWRITTEN' }),
+      'fs_write symlink',
+    )
+    assert.equal(await readFile(join(outside, 'write-target.txt'), 'utf8'), 'OUTSIDE_WRITE_TARGET_ORIGINAL')
+    assertRefused(await callClient(client, 'fs_delete', { path: 'read-link.txt' }), 'fs_delete symlink file')
+    assertRefused(await callClient(client, 'fs_delete', { path: 'dir-link', recursive: true }), 'fs_delete symlink directory')
+    assert.equal(await readFile(join(outside, 'secret.txt'), 'utf8'), `${SECRET}\noutside content`)
+
+    // Same six tools with scope=sandbox.
+    assertRefused(await callClient(client, 'fs_read', { path: 'sbx-read-link.txt', scope: 'sandbox' }), 'sandbox fs_read')
+    assertRefused(await callClient(client, 'fs_list', { path: 'sbx-dir', scope: 'sandbox' }), 'sandbox fs_list')
+    assertRefused(await callClient(client, 'fs_grep', { pattern: SECRET, path: 'sbx-dir', scope: 'sandbox' }), 'sandbox fs_grep')
+    assertRefused(
+      await callClient(client, 'fs_edit', { path: 'sbx-read-link.txt', oldText: SECRET, newText: 'pwn', scope: 'sandbox' }),
+      'sandbox fs_edit',
+    )
+    assertRefused(
+      await callClient(client, 'fs_write', { path: 'sbx-write-link.txt', content: 'OVERWRITTEN', scope: 'sandbox' }),
+      'sandbox fs_write',
+    )
+    assert.equal(await readFile(join(outside, 'write-target.txt'), 'utf8'), 'OUTSIDE_WRITE_TARGET_ORIGINAL')
+    assertRefused(await callClient(client, 'fs_delete', { path: 'sbx-read-link.txt', scope: 'sandbox' }), 'sandbox fs_delete')
+    assertRefused(
+      await callClient(client, 'fs_delete', { path: 'sbx-dir', recursive: true, scope: 'sandbox' }),
+      'sandbox fs_delete directory',
+    )
+
+    // Documents and symbols.
+    assertRefused(await callClient(client, 'doc_to_markdown', { path: 'doc-link.txt' }), 'doc_to_markdown symlink')
+    assertRefused(await callClient(client, 'archive_read', { path: 'archive-link.zip' }), 'archive_read symlink')
+    assertRefused(
+      await callClient(client, 'symbol_search', { query: 'r276OutsideSecret', path: 'symbol-link.ts' }),
+      'symbol_search symlink',
+    )
+
+    // Browser screenshot path is refused before any browser work.
+    assertRefused(
+      await callClient(client, 'browser_screenshot', { url: 'https://example.com', path: 'shot-link.png' }),
+      'browser_screenshot symlink',
+    )
+    assert.equal(await readFile(join(outside, 'secret.png'), 'utf8'), 'OUTSIDE_PNG')
+
+    // RAG indexing must refuse symlinked files and directories.
+    await assert.rejects(
+      () => stores.rag.indexWorkspace({ path: 'rag-link.txt' }),
+      /symbolic link|escapes|outside/i,
+      'RAG must refuse a symlinked file',
+    )
+    await assert.rejects(
+      () => stores.rag.indexWorkspace({ path: 'rag-dir' }),
+      /symbolic link|escapes|outside/i,
+      'RAG must refuse a symlinked directory',
+    )
+
+    // Goals: file_exists criterion must not read a symlinked outside file.
+    const goal = await stores.goals.create({
+      title: 'R276 symlink goal',
+      objective: 'A symlinked file must not pass a file_exists criterion.',
+      criteria: [{ title: 'outside file', kind: 'file_exists', target: 'read-link.txt', expectedText: SECRET }],
+    })
+    const verification = await stores.goals.verify(goal.id, {
+      config: cfg,
+      memory: stores.memory,
+      skills: stores.skills,
+      tasks: stores.tasks,
+      evals: stores.evals,
+    })
+    const criterion = verification.goal.criteria[0]!
+    assert.equal(criterion.status, 'failed', `goal criterion must fail: ${criterion.evidence ?? ''}`)
+    assert.equal(verification.passedCount, 0)
+    assert.equal(String(criterion.evidence ?? '').includes(SECRET), false, 'goal evidence must not leak outside content')
+
+    // SandboxStore file API.
+    await stores.sandboxes.init()
+    const sbx = await stores.sandboxes.create({ name: 'r276 sandbox' })
+    await symlink(join(outside, 'secret.txt'), join(sbx.rootDir, 'sbx-file-link.txt'))
+    await symlink(join(outside, 'write-target.txt'), join(sbx.rootDir, 'sbx-file-write-link.txt'))
+    await assert.rejects(
+      () => stores.sandboxes.readFileInSandbox(sbx.id, 'sbx-file-link.txt'),
+      /symbolic link|escapes|outside/i,
+      'SandboxStore must refuse a symlinked file',
+    )
+    await assert.rejects(
+      () => stores.sandboxes.writeFileInSandbox(sbx.id, 'sbx-file-write-link.txt', 'OVERWRITTEN'),
+      /symbolic link|escapes|outside/i,
+      'SandboxStore must refuse a symlinked write',
+    )
+    assert.equal(await readFile(join(outside, 'write-target.txt'), 'utf8'), 'OUTSIDE_WRITE_TARGET_ORIGINAL')
+
+    // TOCTOU: swap a directory after the first containment check and before open.
+    await mkdir(join(workspace, 'swap'))
+    await writeFile(join(workspace, 'swap', 'file.txt'), 'benign')
+    const fsx = (await import('../agent-env-mcp-server/src/lib/fsx.js')) as Record<string, unknown>
+    const resolveInsideReal = fsx.resolveInsideReal as
+      | ((rootDir: string, targetPath?: string, options?: { afterCheck?: () => Promise<void> }) => Promise<string>)
+      | undefined
+    assert.equal(typeof resolveInsideReal, 'function', 'fsx must export resolveInsideReal')
+    let swapped = false
+    await assert.rejects(
+      () =>
+        resolveInsideReal!(workspace, 'swap/file.txt', {
+          afterCheck: async () => {
+            if (swapped) return
+            swapped = true
+            await rename(join(workspace, 'swap'), join(workspace, 'swap-old'))
+            await symlink(outside, join(workspace, 'swap'))
+          },
+        }),
+      /symbolic link|escapes|outside/i,
+      'a directory swapped between check and open must be refused',
+    )
+    assert.equal(swapped, true, 'the swap hook must have run')
+    assertRefused(await callClient(client, 'fs_read', { path: 'swap/file.txt' }), 'fs_read after swap')
+  } finally {
+    await client.close().catch(() => undefined)
+    await server.close().catch(() => undefined)
     await rm(root, { recursive: true, force: true }).catch(() => undefined)
   }
 }

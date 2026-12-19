@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { resolveInside } from '../lib/fsx.js'
+import { resolveInsideReal } from '../lib/fsx.js'
 import { abortableSignal, OperationCancelled, requestCancelled, throwIfCancelled } from '../lib/request.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { PagesRecord, PagesStore } from '../store/pages.js'
@@ -565,7 +565,7 @@ export class CloudflarePages {
 
   async deploy(input: DeployPagesInput): Promise<DeployPagesResult> {
     const { token, accountId } = await this.credentials()
-    const directory = resolveInside(this.config.workspaceDir, input.directory)
+    const directory = await resolveInsideReal(this.config.workspaceDir, input.directory)
     const info = await stat(directory).catch(() => null)
     if (!info || !info.isDirectory()) {
       throw new Error(`No folder at "${input.directory}" in the workspace (${this.config.workspaceDir}). Build the site first, then point directory at the folder that holds index.html.`)

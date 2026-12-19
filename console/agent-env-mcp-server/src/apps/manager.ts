@@ -1,6 +1,6 @@
 import type { Config } from '../config.js'
 import { engineInfo, runDocker, type DockerEngineInfo } from '../lib/docker.js'
-import { resolveInside, slugify } from '../lib/fsx.js'
+import { resolveInsideReal, slugify } from '../lib/fsx.js'
 import type { AppRecord, AppStore } from '../store/apps.js'
 
 export interface AppsListResult {
@@ -39,7 +39,7 @@ export class AppsManager {
     const now = new Date().toISOString()
 
     if (input.composePath) {
-      const composeAbs = resolveInside(this.config.workspaceDir, input.composePath)
+      const composeAbs = await resolveInsideReal(this.config.workspaceDir, input.composePath)
       const project = `mcp-aio-${name}`
       await runDocker(this.config.dockerBin, ['compose', '-p', project, '-f', composeAbs, 'up', '-d'], {
         timeoutMs: this.config.dockerTimeoutMs,

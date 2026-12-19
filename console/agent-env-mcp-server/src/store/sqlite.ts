@@ -2,7 +2,7 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 
-import { ensureDir, resolveInside } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal } from '../lib/fsx.js'
 
 const DB_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/
 const FORBIDDEN_SQL_RE =
@@ -125,12 +125,12 @@ export class SqliteStore {
     await ensureDir(this.databasesDir)
   }
 
-  private resolveDbPath(name: string): {
+  private async resolveDbPath(name: string): Promise<{
     normalized: string
     fullPath: string
-  } {
+  }> {
     const normalized = normalizeDatabaseName(name)
-    const fullPath = resolveInside(this.databasesDir, `${normalized}.sqlite`)
+    const fullPath = await resolveInsideReal(this.databasesDir, `${normalized}.sqlite`)
     return { normalized, fullPath }
   }
 
@@ -181,7 +181,7 @@ export class SqliteStore {
 
   async createDatabase(name: string): Promise<SqliteDatabaseSummary> {
     await this.init()
-    const { normalized, fullPath } = this.resolveDbPath(name)
+    const { normalized, fullPath } = await this.resolveDbPath(name)
     const db = this.openDb(fullPath)
     try {
       db.exec('PRAGMA user_version = 1;')
@@ -199,7 +199,7 @@ export class SqliteStore {
 
   async deleteDatabase(name: string): Promise<{ deleted: boolean; name: string }> {
     await this.init()
-    const { normalized, fullPath } = this.resolveDbPath(name)
+    const { normalized, fullPath } = await this.resolveDbPath(name)
     await rm(fullPath, { force: true })
     await rm(`${fullPath}-wal`, { force: true }).catch(() => undefined)
     await rm(`${fullPath}-shm`, { force: true }).catch(() => undefined)
@@ -208,7 +208,7 @@ export class SqliteStore {
 
   async getSchema(name: string): Promise<SqliteSchemaView> {
     await this.init()
-    const { normalized, fullPath } = this.resolveDbPath(name)
+    const { normalized, fullPath } = await this.resolveDbPath(name)
     const info = await stat(fullPath).catch(() => null)
     if (!info) {
       throw new Error(`SQLite database "${normalized}" does not exist.`)
@@ -286,7 +286,7 @@ export class SqliteStore {
 
   async query(name: string, sql: string, params?: unknown[], limit = 200): Promise<SqliteQueryResult> {
     await this.init()
-    const { normalized, fullPath } = this.resolveDbPath(name)
+    const { normalized, fullPath } = await this.resolveDbPath(name)
     const stripped = assertSingleSafeStatement(sql)
     if (!READONLY_PREFIX_RE.test(stripped)) {
       throw new Error(
@@ -325,7 +325,7 @@ export class SqliteStore {
 
   async execute(name: string, sql: string, params?: unknown[]): Promise<SqliteExecuteResult> {
     await this.init()
-    const { normalized, fullPath } = this.resolveDbPath(name)
+    const { normalized, fullPath } = await this.resolveDbPath(name)
     const stripped = assertSingleSafeStatement(sql)
     if (!ALLOWED_WRITE_PREFIX_RE.test(stripped)) {
       throw new Error(

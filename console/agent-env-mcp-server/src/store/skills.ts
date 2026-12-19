@@ -7,7 +7,7 @@ import {
   PathError,
   readTextFile,
   removeTree,
-  resolveInside,
+  resolveInsideReal,
   slugify,
   toPosix,
   walk,
@@ -401,7 +401,7 @@ export class SkillStore {
       const attachments = new Map<string, string>()
       const folders = new Set<string>([dir])
       for (const [relPath, content] of Object.entries(input.files ?? {})) {
-        const path = resolveInside(dir, relPath)
+        const path = await resolveInsideReal(dir, relPath)
         if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
         if (folders.has(path) || attachments.has(path)) throw new PathError('Conflicting skill file paths.')
         for (let parent = dirname(path); parent !== dir; parent = dirname(parent)) {

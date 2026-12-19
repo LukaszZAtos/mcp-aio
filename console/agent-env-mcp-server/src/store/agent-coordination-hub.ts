@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import { demoMode } from '../lib/demo.js'
-import { ensureDir, readTextFile, resolveInside, slugify, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, readTextFile, resolveInsideReal, slugify, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { TOOL_GROUPS } from '../tools/env.js'
@@ -7067,7 +7067,7 @@ export class AgentCoordinationAndEnvHubStore {
 
     for (const file of generated.files) {
       const relInWorkspace = `${cleanTargetDir}/${file.relativePath}`.replace(/\/+/g, '/')
-      const absTarget = resolveInside(workspaceRoot, relInWorkspace)
+      const absTarget = await resolveInsideReal(workspaceRoot, relInWorkspace)
       await ensureDir(dirname(absTarget))
       await writeFileAtomic(absTarget, file.content)
       materializedPaths.push(relInWorkspace)

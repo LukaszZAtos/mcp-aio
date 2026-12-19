@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { hostEnv, parseCommandLine } from '../lib/cmdline.js'
-import { ensureDir, resolveInside, slugify } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { capText } from '../lib/result.js'
 import {
   assertSafeBrowserUrl,
@@ -1482,7 +1482,7 @@ export class InteractiveBrowserManager {
     let target: string
     if (pathArg) {
       if (!/\.png$/i.test(pathArg)) throw new BrowserError('The screenshot path must end in .png.')
-      target = resolveInside(this.config.workspaceDir, pathArg)
+      target = await resolveInsideReal(this.config.workspaceDir, pathArg)
     } else {
       const host = new URL(session.url).hostname || 'session'
       target = join(this.config.browserDir, 'screenshots', `${slugify(host)}-${Date.now()}.png`)

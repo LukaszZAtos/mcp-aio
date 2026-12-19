@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
-import { ensureDir, PathError, resolveInside } from '../lib/fsx.js'
+import { ensureDir, PathError, resolveInsideReal } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { packTar, unpackTar } from '../lib/tar.js'
 import type { MemoryRecord, MemoryStore } from '../store/memory.js'
@@ -183,7 +183,7 @@ Errors: a path outside the workspace, an empty memory directory (writes an archi
     },
     async (args) => {
       try {
-        const target = resolveInside(config.workspaceDir, args.path)
+        const target = await resolveInsideReal(config.workspaceDir, args.path)
         await store.init()
         const names = (await readdir(config.memoryDir)).filter((name) => name.endsWith('.json')).sort()
         const entries: Array<{ name: string; data: Buffer }> = []
@@ -250,7 +250,7 @@ Errors: no file at that path; not a gzip archive; not a tar; a manifest with ano
     },
     async (args) => {
       try {
-        const source = resolveInside(config.workspaceDir, args.path)
+        const source = await resolveInsideReal(config.workspaceDir, args.path)
         const archive = await readFile(source).catch(() => null)
         if (archive === null) {
           return fail(

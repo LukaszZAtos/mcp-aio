@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
 import { generateCloudflarePagesStatisticsReport } from '../../agent-env-mcp-server/src/cloudflare/report-export.js'
-import { PathError, resolveInside } from '../../agent-env-mcp-server/src/lib/fsx.js'
+import { PathError, resolveInsideReal } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import {
   matchProfessionalWorkflows,
   PROFESSIONAL_WORKFLOW_CATALOG,
@@ -51,10 +51,10 @@ const WORKFLOW_DOMAINS = [
   'incident_response',
 ] as const
 
-function insideWorkspace(workspaceDir: string, value: string | undefined): string | null {
+async function insideWorkspace(workspaceDir: string, value: string | undefined): Promise<string | null> {
   if (!value?.trim()) return workspaceDir
   try {
-    return resolveInside(workspaceDir, value.trim())
+    return await resolveInsideReal(workspaceDir, value.trim())
   } catch (error) {
     if (error instanceof PathError) return null
     return null
@@ -160,7 +160,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid verification gate parameters.' })
         return
       }
-      const target = insideWorkspace(stores.config.workspaceDir, parsed.data.targetDir)
+      const target = await insideWorkspace(stores.config.workspaceDir, parsed.data.targetDir)
       if (!target) {
         sendRedactedJson(res, 400, { error: 'targetDir must stay inside the workspace.' })
         return
@@ -241,7 +241,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
         sendRedactedJson(res, 400, { error: parsed.error.issues[0]?.message ?? 'Invalid security scan parameters.' })
         return
       }
-      const target = insideWorkspace(stores.config.workspaceDir, parsed.data.targetDir)
+      const target = await insideWorkspace(stores.config.workspaceDir, parsed.data.targetDir)
       if (!target) {
         sendRedactedJson(res, 400, { error: 'targetDir must stay inside the workspace.' })
         return
@@ -275,7 +275,7 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
       }
       try {
         if (parsed.data.runner === 'tsx_file' && parsed.data.testFile) {
-          insideWorkspace(stores.config.workspaceDir, parsed.data.testFile)
+          await insideWorkspace(stores.config.workspaceDir, parsed.data.testFile)
         }
         const report = await runSafeTestSuiteVerification(stores.config.workspaceDir, parsed.data)
         sendRedactedJson(res, 200, { report })

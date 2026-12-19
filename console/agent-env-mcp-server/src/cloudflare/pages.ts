@@ -6,7 +6,7 @@ import { blake3 } from '@noble/hashes/blake3.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 
 import type { Config } from '../config.js'
-import { pathExists, readTextFile, resolveInside, toPosix } from '../lib/fsx.js'
+import { pathExists, readTextFile, resolveInsideReal, toPosix } from '../lib/fsx.js'
 import { redactText } from '../lib/redact.js'
 import type { CloudflarePagesStore, PagesLocalDeploymentRecord } from '../store/cloudflare.js'
 import type { SecretStore } from '../store/secrets.js'
@@ -578,7 +578,7 @@ export class CloudflarePagesService {
     if (!BUILD_SCRIPT_PATTERN.test(buildScript)) {
       throw new Error(`Invalid build script name: "${buildScript}".`)
     }
-    const pkgPath = resolveInside(sourceDir, 'package.json')
+    const pkgPath = await resolveInsideReal(sourceDir, 'package.json')
     const rawPkg = await readTextFile(pkgPath)
     if (!rawPkg) {
       throw new Error('The project folder has no package.json, which the automatic build needs.')
@@ -632,7 +632,7 @@ export class CloudflarePagesService {
     requestedOutputDir?: string,
   ): Promise<{ dir: string; label: string }> {
     if (requestedOutputDir && requestedOutputDir.trim()) {
-      const resolved = resolveInside(sourceDir, requestedOutputDir.trim())
+      const resolved = await resolveInsideReal(sourceDir, requestedOutputDir.trim())
       const info = await stat(resolved).catch(() => null)
       if (!info || !info.isDirectory()) {
         throw new Error(`The output directory "${requestedOutputDir}" does not exist or is not a directory.`)
@@ -645,7 +645,7 @@ export class CloudflarePagesService {
 
     const candidates = ['dist', 'build', 'out', 'public', '.']
     for (const candidate of candidates) {
-      const candidatePath = resolveInside(sourceDir, candidate)
+      const candidatePath = await resolveInsideReal(sourceDir, candidate)
       if (candidate === '.') {
         const hasIndex = await pathExists(join(candidatePath, 'index.html'))
         if (hasIndex) return { dir: candidatePath, label: '.' }
@@ -716,7 +716,7 @@ export class CloudflarePagesService {
     const scope: 'workspace' | 'sandbox' = input.sourceScope === 'sandbox' ? 'sandbox' : 'workspace'
     const baseRoot = scope === 'sandbox' ? this.config.sandboxDir : this.config.workspaceDir
     const relSource = (input.sourcePath ?? '.').trim() || '.'
-    const sourceDir = resolveInside(baseRoot, relSource)
+    const sourceDir = await resolveInsideReal(baseRoot, relSource)
 
     const sourceStat = await stat(sourceDir).catch(() => null)
     if (!sourceStat || !sourceStat.isDirectory()) {

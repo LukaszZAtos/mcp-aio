@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import { hostEnv, runExecutable } from '../lib/cmdline.js'
-import { PathError, resolveInside } from '../lib/fsx.js'
+import { PathError, resolveInsideReal } from '../lib/fsx.js'
 import { capText, describeError, fail, okJson, type ToolResult } from '../lib/result.js'
 
 /**
@@ -46,7 +46,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs = GIT_TIMEOU
 /** The workspace folder a call asked for, or the failure to return instead. */
 export async function resolveDir(config: Config, path: string): Promise<{ dir: string } | { error: ToolResult }> {
   try {
-    const dir = resolveInside(config.workspaceDir, path)
+    const dir = await resolveInsideReal(config.workspaceDir, path)
     const info = await stat(dir).catch(() => null)
     if (!info || !info.isDirectory()) {
       return { error: fail(`No folder at "${path}" in the workspace.`, `The workspace root is ${config.workspaceDir}.`) }
@@ -236,7 +236,7 @@ Errors: no git executable, not a repository, a path outside the workspace, a pat
         let scope: string | undefined
         if (args.path) {
           try {
-            scope = resolveInside(resolved.dir, args.path)
+            scope = await resolveInsideReal(resolved.dir, args.path)
           } catch (error) {
             if (error instanceof PathError) return fail(error.message)
             throw error
@@ -326,7 +326,7 @@ Errors: no git executable, not a repository, a path outside the workspace, an un
         let scope: string | undefined
         if (args.path) {
           try {
-            scope = resolveInside(resolved.dir, args.path)
+            scope = await resolveInsideReal(resolved.dir, args.path)
           } catch (error) {
             if (error instanceof PathError) return fail(error.message)
             throw error

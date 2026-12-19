@@ -14,7 +14,7 @@ import {
   renderPage,
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
-import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
+import { ensureDir, PathError, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { abortableSignal, OperationCancelled } from '../lib/request.js'
 import { capText, describeError, fail, okJson } from '../lib/result.js'
 
@@ -163,7 +163,7 @@ Errors: no browser (install it or set AGENT_ENV_BROWSER), a path outside the wor
           if (!/\.png$/i.test(args.path)) {
             return fail('A screenshot path must end in .png.', 'Chrome picks the image format from the file extension; write "shot.png".')
           }
-          target = resolveInside(config.workspaceDir, args.path)
+          target = await resolveInsideReal(config.workspaceDir, args.path)
         } else {
           const host = new URL(url).hostname || 'page'
           target = join(config.browserDir, 'screenshots', `${slugify(host)}-${stamp()}.png`)

@@ -1,7 +1,7 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
-import { ensureDir, PathError, readTextFile, removeTree, resolveInside, slugify, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, PathError, readTextFile, removeTree, resolveInsideReal, slugify, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
 import { withLock } from '../lib/lock.js'
 
 export interface SkillMeta {
@@ -151,7 +151,7 @@ export class SkillStore {
       const attachments = new Map<string, string>()
       const folders = new Set<string>([dir])
       for (const [relPath, content] of Object.entries(input.files ?? {})) {
-        const path = resolveInside(dir, relPath)
+        const path = await resolveInsideReal(dir, relPath)
         if (relPath.includes('SKILL.md')) throw new PathError('Extra skill files cannot overwrite SKILL.md.')
         if (folders.has(path) || attachments.has(path)) throw new PathError('Conflicting skill file paths.')
         for (let parent = dirname(path); parent !== dir; parent = dirname(parent)) {

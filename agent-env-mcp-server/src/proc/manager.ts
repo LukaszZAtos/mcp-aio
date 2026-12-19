@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, resolveInside } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
 
 const isWindows = process.platform === 'win32'
@@ -144,7 +144,7 @@ export class ProcessManager {
 
     let cwd: string
     try {
-      cwd = resolveInside(this.config.workspaceDir, options.cwd)
+      cwd = await resolveInsideReal(this.config.workspaceDir, options.cwd)
     } catch (error) {
       if (error instanceof Error) throw new Error(`${error.message} Processes run inside the workspace: ${this.config.workspaceDir}.`)
       throw error

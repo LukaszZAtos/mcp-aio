@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { byteLimitFromEnv, FileTooLargeError, readTextFileCapped } from '../lib/bounded-read.js'
-import { ensureDir, resolveInside, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, PathError, resolveInsideReal, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { EvalStore } from './evals.js'
@@ -611,7 +611,7 @@ export class GoalStore {
 
       if (c.kind === 'file_exists') {
         try {
-          const abs = resolveInside(deps.config.workspaceDir, target)
+          const abs = await resolveInsideReal(deps.config.workspaceDir, target)
           const st = await stat(abs)
           if (!st.isFile()) {
             evaluatedCriteria.push({
@@ -678,13 +678,22 @@ export class GoalStore {
               checkedAt: now,
             })
           }
-        } catch {
-          evaluatedCriteria.push({
-            ...c,
-            status: 'pending',
-            evidence: `File "${target}" does not exist in the workspace yet.`,
-            checkedAt: now,
-          })
+        } catch (error) {
+          if (error instanceof PathError) {
+            evaluatedCriteria.push({
+              ...c,
+              status: 'failed',
+              evidence: `File "${target}" was refused: ${error.message}`,
+              checkedAt: now,
+            })
+          } else {
+            evaluatedCriteria.push({
+              ...c,
+              status: 'pending',
+              evidence: `File "${target}" does not exist in the workspace yet.`,
+              checkedAt: now,
+            })
+          }
         }
         continue
       }

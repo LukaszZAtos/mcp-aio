@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 
-import { ensureDir, readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, readTextFile, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import type { ArtifactSpillStore } from './artifacts.js'
@@ -891,7 +891,7 @@ export class McpValueBoosterStore {
 
       const files: WorkspaceFilePreImage[] = []
       for (const relPath of cleanPaths) {
-        const absPath = resolveInside(workspaceDir, relPath)
+        const absPath = await resolveInsideReal(workspaceDir, relPath)
         const content = await readTextFile(absPath)
         files.push({
           relativePath: relPath,
@@ -936,7 +936,7 @@ export class McpValueBoosterStore {
 
       let changedCount = 0
       for (const file of tx.files) {
-        const absPath = resolveInside(workspaceDir, file.relativePath)
+        const absPath = await resolveInsideReal(workspaceDir, file.relativePath)
         const currentContent = await readTextFile(absPath)
         file.sha256After = currentContent !== null ? sha256Hex(currentContent) : null
         if (file.sha256After !== file.sha256Before) {
@@ -977,7 +977,7 @@ export class McpValueBoosterStore {
       const deletedNewFiles: string[] = []
 
       for (const file of tx.files) {
-        const absPath = resolveInside(workspaceDir, file.relativePath)
+        const absPath = await resolveInsideReal(workspaceDir, file.relativePath)
         if (file.existedBefore && file.contentBefore !== null) {
           await ensureDir(dirname(absPath))
           await writeFileAtomic(absPath, file.contentBefore)
@@ -1335,7 +1335,7 @@ export class McpValueBoosterStore {
         if (entry.type !== 'file') continue
         if (!/\.(ts|tsx|js|jsx)$/.test(entry.path)) continue
         if (cleanPaths.includes(entry.path)) continue
-        const abs = resolveInside(deps.workspaceDir, entry.path)
+        const abs = await resolveInsideReal(deps.workspaceDir, entry.path)
         const content = await readTextFile(abs)
         if (!content) continue
         for (const baseName of targetBaseNames) {

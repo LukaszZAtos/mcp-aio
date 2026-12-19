@@ -9,7 +9,7 @@ import type { InteractiveBrowserManager } from '../browser/cdp.js'
 import { assertSafeBrowserUrl, browserInfo } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { hostEnv } from '../lib/cmdline.js'
-import { PathError, resolveInside } from '../lib/fsx.js'
+import { PathError, resolveInsideReal } from '../lib/fsx.js'
 import {
   matchProfessionalWorkflows,
   PROFESSIONAL_WORKFLOW_CATALOG,
@@ -247,7 +247,7 @@ export async function runSafeTestSuiteVerification(
     if (!options.testFile?.trim()) {
       throw new Error('tsx_file mode requires a testFile path inside the workspace.')
     }
-    const resolved = resolveInside(workspaceDir, options.testFile.trim())
+    const resolved = await resolveInsideReal(workspaceDir, options.testFile.trim())
     const rel = relative(workspaceDir, resolved)
     bin = 'npx'
     args = ['--no-install', 'tsx', rel]
@@ -712,7 +712,7 @@ export async function runSecurityStaticVerification(
 ): Promise<SecurityStaticReport> {
   const started = Date.now()
   const rootDir = options?.targetDir?.trim()
-    ? resolveInside(workspaceDir, options.targetDir.trim())
+    ? await resolveInsideReal(workspaceDir, options.targetDir.trim())
     : workspaceDir
   const maxFiles = Math.max(10, Math.min(options?.maxFiles ?? 250, 500))
   const findings: SecurityFinding[] = []
@@ -808,7 +808,7 @@ export async function runDiffReviewVerification(workspaceDir: string): Promise<D
     let todoCount = 0
     for (const rel of modifiedFiles.slice(0, 30)) {
       try {
-        const full = resolveInside(workspaceDir, rel)
+        const full = await resolveInsideReal(workspaceDir, rel)
         const txt = await readFile(full, 'utf8')
         if (/^<<<<<<<\s|^=======$|^>>>>>>>\s/m.test(txt)) {
           conflictMarkers.push(rel)

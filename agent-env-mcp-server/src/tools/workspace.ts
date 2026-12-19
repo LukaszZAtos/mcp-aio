@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { ensureDir, formatBytes, PathError, readTextFile, removeTree, resolveInside, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, formatBytes, PathError, readTextFile, removeTree, resolveInsideReal, toPosix, walk, writeFileAtomic } from '../lib/fsx.js'
 import { capText, describeError, fail, ok, okJson } from '../lib/result.js'
 
 function describeFsError(error: unknown, root: string): string {
@@ -56,7 +56,7 @@ Errors: absolute paths and "../../" are refused; the workspace root is the bound
     },
     async (args) => {
       try {
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const info = await stat(target).catch(() => null)
         if (!info) return fail(`Nothing exists at "${args.path}" in the workspace.`, 'Start with fs_list on "." to see the top level.')
         if (info.isFile()) {
@@ -103,7 +103,7 @@ Errors: "Nothing exists at that path" - list the folder with fs_list first.`,
     },
     async (args) => {
       try {
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const raw = await readTextFile(target)
         if (raw === null) return fail(`Nothing exists at "${args.path}" in the workspace.`, 'Use fs_list to find the right path.')
         const lines = raw.split(/\r?\n/)
@@ -144,7 +144,7 @@ Note: for a small in-place change to a large file, fs_edit is cheaper than rewri
     },
     async (args) => {
       try {
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const existing = args.mode === 'append' ? await readTextFile(target) : null
         if (args.mode === 'append' && existing === null && !args.create_dirs) {
           return fail(`"${args.path}" does not exist and create_dirs is false.`)
@@ -183,7 +183,7 @@ Errors: when "find" is missing, the error says so - read the file with fs_read a
     },
     async (args) => {
       try {
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const raw = await readTextFile(target)
         if (raw === null) return fail(`Nothing exists at "${args.path}" in the workspace.`, 'Use fs_write to create it.')
         const occurrences = raw.split(args.find).length - 1
@@ -228,7 +228,7 @@ Skips binary files, node_modules, .git and files larger than 1 MB.`,
     },
     async (args) => {
       try {
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const flags = args.ignore_case ? 'i' : ''
         const regex = new RegExp(args.pattern, flags)
         const pathFilter = args.glob ? globToRegExp(args.glob) : null
@@ -293,7 +293,7 @@ This cannot be undone; prefer fs_edit when changing a file is enough.`,
         if (args.path.trim() === '.' || args.path.trim() === './') {
           return fail('Refusing to delete the workspace root.', 'Name the file or folder you want to remove.')
         }
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const info = await stat(target).catch(() => null)
         if (!info) return fail(`Nothing exists at "${args.path}" in the workspace.`)
         if (info.isDirectory() && !args.recursive) {

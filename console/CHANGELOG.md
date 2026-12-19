@@ -40,6 +40,23 @@ rejected. Documented in `console/docs/oauth-conformance.md`; new tests in
 change, no default auth flip, no token endpoint default change, no version or
 package/lockfile change. Proof: `console/docs/proof/r277-t69-cimd-plural-auth.md`.
 
+### Workspace symlink and TOCTOU containment (R276 / T70)
+
+Added `resolveInsideReal` to `console/agent-env-mcp-server/src/lib/fsx.ts` and
+its mirror `agent-env-mcp-server/src/lib/fsx.ts`: it canonicalises the allowed
+root, refuses any symbolic link under it with a `PathError` and re-checks after
+an optional hook so a swapped directory is refused. Updated the `resolveInside`
+callers (workspace and sandbox `fs_*`, documents, symbols, browser, RAG, goals,
+`SandboxStore`, sandbox cwd, verification, test, git, Cloudflare Pages, apps,
+processes, coordination scaffold, value-booster, console AI engine and
+consolidated routes). Added the R276 reproduction to the existing
+`console/tests/capability-gaps.test.ts` suite: symlinks inside workspace and
+sandbox that point outside return an error with no outside content, and a
+check-to-open directory swap is refused. Suite count stays 88; no new tool,
+limit or version change. Local multi-user race limit is documented in
+`console/docs/untrusted-content.md`. Proof:
+`console/docs/proof/r276-t70-symlink-containment.md`.
+
 ### Conformance audit cross-links (R275)
 
 Linked `console/docs/mcp-conformance.md` and

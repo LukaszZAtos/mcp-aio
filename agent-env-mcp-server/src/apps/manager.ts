@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
 import { engineInfo, firstLine, parseCommandLine, runDocker, type DockerOutcome, type EngineInfo } from '../lib/docker.js'
-import { ensureDir, pathExists, resolveInside, slugify } from '../lib/fsx.js'
+import { ensureDir, pathExists, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { abortableSignal, OperationCancelled, requestCancelled, throwIfCancelled } from '../lib/request.js'
 import type { AppMode, AppRecord, AppStatus, AppStore } from '../store/apps.js'
 
@@ -305,7 +305,7 @@ export class AppsManager {
     let built = false
 
     if (mode === 'compose') {
-      const composeFile = resolveInside(this.config.workspaceDir, input.compose!)
+      const composeFile = await resolveInsideReal(this.config.workspaceDir, input.compose!)
       if (!(await pathExists(composeFile))) {
         throw new Error(`No compose file at ${composeFile}.`)
       }
@@ -327,10 +327,10 @@ export class AppsManager {
       record.image = `${record.project} (compose)`
     } else {
       if (input.project) {
-        const directory = resolveInside(this.config.workspaceDir, input.project)
+        const directory = await resolveInsideReal(this.config.workspaceDir, input.project)
         const info = await stat(directory).catch(() => null)
         if (!info || !info.isDirectory()) throw new Error(`No folder at ${input.project} in the workspace (${this.config.workspaceDir}).`)
-        const dockerfile = resolveInside(directory, input.dockerfile ?? 'Dockerfile')
+        const dockerfile = await resolveInsideReal(directory, input.dockerfile ?? 'Dockerfile')
         if (!(await pathExists(dockerfile))) {
           throw new Error(`No Dockerfile at ${dockerfile}. Write one, or pass dockerfile: "path" or image: "name:tag".`)
         }
@@ -459,7 +459,7 @@ export class AppsManager {
     const specs: string[] = []
     const volumeSpecs: string[] = []
     for (const bind of binds ?? []) {
-      const source = resolveInside(this.config.workspaceDir, bind.source)
+      const source = await resolveInsideReal(this.config.workspaceDir, bind.source)
       if (!(await pathExists(source))) throw new Error(`No path at "${bind.source}" in the workspace, so it cannot be mounted.`)
       const target = requireAbsoluteTarget(bind.target, 'mount target')
       specs.push(`${source}:${target}${bind.readonly ? ':ro' : ''}`)

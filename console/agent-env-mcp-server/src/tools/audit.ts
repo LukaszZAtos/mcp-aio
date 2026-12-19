@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { canonicalJson } from '../lib/canonical.js'
 import type { AgentContext } from '../lib/context.js'
-import { toPosix, ensureDir, resolveInside, writeFileAtomic } from '../lib/fsx.js'
+import { toPosix, ensureDir, resolveInsideReal, writeFileAtomic } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import type { SurfaceScanReport } from '../lib/surface-scan.js'
 import {
@@ -349,7 +349,7 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
           const raw = args.file.trim()
           const candidates = isAbsolute(raw)
             ? [raw]
-            : [resolveInside(config.home, raw), resolveInside(config.workspaceDir, raw)]
+            : [await resolveInsideReal(config.home, raw), await resolveInsideReal(config.workspaceDir, raw)]
           let found: string | null = null
           for (const candidate of candidates) {
             const info = await stat(candidate).catch(() => null)

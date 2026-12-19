@@ -12,7 +12,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 
 import type { Config } from '../config.js'
 import type { SecretStore } from '../store/secrets.js'
-import { PathError, resolveInside, walk } from '../lib/fsx.js'
+import { PathError, resolveInsideReal, walk } from '../lib/fsx.js'
 import { OperationCancelled } from '../lib/request.js'
 import { capText, describeError } from '../lib/result.js'
 import * as gitToolkit from '../tools/git.js'
@@ -205,7 +205,7 @@ async function readInput(
   let raw = text ?? ''
   if (path) {
     try {
-      const target = resolveInside(deps.config.workspaceDir, path)
+      const target = await resolveInsideReal(deps.config.workspaceDir, path)
       const info = await stat(target)
       if (!info.isFile()) return { ok: false, message: `"${path}" is not a file in the workspace.` }
       raw = await readFile(target, 'utf8')

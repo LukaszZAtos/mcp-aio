@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path'
 import vm from 'node:vm'
 
 import type { Config } from '../config.js'
-import { ensureDir, pathExists, removeTree, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { ensureDir, pathExists, removeTree, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { byteLimitFromEnv, hashFileStream, readBufferCapped } from '../lib/bounded-read.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { checkCommand } from '../lib/guard.js'
@@ -588,7 +588,7 @@ export class SandboxStore {
           .replace(/^-+|-+$/g, '')
           .slice(0, 24) || 'cell'
       const id = `sbx-${slug}-${randomUUID().slice(0, 6)}`
-      const rootDir = resolveInside(this.instancesRootDir, id)
+      const rootDir = await resolveInsideReal(this.instancesRootDir, id)
       await ensureDir(rootDir)
       await ensureDir(join(rootDir, '.tmp'))
 
@@ -634,7 +634,7 @@ export class SandboxStore {
     for (const f of rawFiles) {
       if (f.path.startsWith('.tmp/') || f.path === '.tmp') continue
       try {
-        const fullPath = resolveInside(sbx.rootDir, f.path)
+        const fullPath = await resolveInsideReal(sbx.rootDir, f.path)
         const info = await stat(fullPath)
         if (!info.isFile()) continue
         const { sha256 } = await hashFileStream(fullPath)
@@ -658,7 +658,7 @@ export class SandboxStore {
     if (!cleanRel || cleanRel.includes('..') || cleanRel.startsWith('.tmp')) {
       throw new Error('Invalid file path in the sandbox.')
     }
-    const targetPath = resolveInside(sbx.rootDir, cleanRel)
+    const targetPath = await resolveInsideReal(sbx.rootDir, cleanRel)
     await ensureDir(dirname(targetPath))
     const buf = Buffer.from(content, 'utf8')
     if (buf.byteLength > 2 * 1024 * 1024) {
@@ -691,7 +691,7 @@ export class SandboxStore {
     if (!cleanRel || cleanRel.includes('..')) {
       throw new Error('Invalid file path in the sandbox.')
     }
-    const targetPath = resolveInside(sbx.rootDir, cleanRel)
+    const targetPath = await resolveInsideReal(sbx.rootDir, cleanRel)
     const maxBytes = byteLimitFromEnv('AGENT_ENV_SANDBOX_FILE_MAX_BYTES', 2 * 1024 * 1024)
     const buf = await readBufferCapped(targetPath, maxBytes, 'AGENT_ENV_SANDBOX_FILE_MAX_BYTES')
     if (buf === null) throw new Error(`File "${cleanRel}" is missing or not a regular file in the sandbox.`)
@@ -757,7 +757,7 @@ export class SandboxStore {
     if (cwdRel.includes('..')) {
       throw new Error('The working directory (cwd) must not contain "..".')
     }
-    const resolvedCwd = resolveInside(sbx.rootDir, cwdRel)
+    const resolvedCwd = await resolveInsideReal(sbx.rootDir, cwdRel)
     await ensureDir(resolvedCwd)
 
     const effectiveTimeout = Math.max(100, Math.min(sbx.maxTimeoutMs, input.timeoutMs ?? sbx.maxTimeoutMs))

@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { resolveInside, toPosix, walk } from '../lib/fsx.js'
+import { resolveInsideReal, toPosix, walk } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { languageForExtension, searchSymbolsInContent, type SymbolMatch } from '../lib/symbol-search.js'
 
@@ -62,7 +62,7 @@ export function registerSymbolTools(server: McpServer, config: Config): void {
     async (args) => {
       try {
         const root = rootFor(config, args.scope)
-        const target = resolveInside(root, args.path)
+        const target = await resolveInsideReal(root, args.path)
         const info = await stat(target)
         const files: Array<{ abs: string; rel: string; language: 'typescript' | 'javascript' | 'python' }> = []
         const warnings: string[] = []
@@ -84,7 +84,7 @@ export function registerSymbolTools(server: McpServer, config: Config): void {
             const language = languageForExtension(dot >= 0 ? entry.path.slice(dot) : '')
             if (!language) continue
             if (args.language !== 'auto' && language !== args.language) continue
-            const abs = resolveInside(target, entry.path)
+            const abs = await resolveInsideReal(target, entry.path)
             files.push({ abs, rel: toPosix(relative(root, abs)), language })
           }
         } else {

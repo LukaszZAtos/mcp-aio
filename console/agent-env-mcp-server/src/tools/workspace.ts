@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { outputSchemaFor } from '../lib/output-schemas.js'
 
 import type { Config } from '../config.js'
-import { readTextFile, resolveInside, walk, writeFileAtomic } from '../lib/fsx.js'
+import { readTextFile, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 
 export interface WorkspaceToolOptions {
@@ -14,12 +14,12 @@ export interface WorkspaceToolOptions {
 }
 
 /** Resolve a path inside the configured root first, then any client root. */
-function resolveWorkspaceTarget(
+async function resolveWorkspaceTarget(
   config: Config,
   scope: 'workspace' | 'sandbox',
   targetPath: string,
   options?: WorkspaceToolOptions,
-): { root: string; target: string } {
+): Promise<{ root: string; target: string }> {
   const roots =
     scope === 'sandbox'
       ? [config.sandboxDir]
@@ -27,7 +27,7 @@ function resolveWorkspaceTarget(
   let firstError: unknown
   for (const root of roots) {
     try {
-      return { root, target: resolveInside(root, targetPath) }
+      return { root, target: await resolveInsideReal(root, targetPath) }
     } catch (error) {
       if (firstError === undefined) firstError = error
     }
@@ -52,7 +52,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const entries = await walk(target, { depth: args.depth, limit: args.limit })
         return okJson({ scope: args.scope, path: args.path, count: entries.length, entries })
       } catch (error) {
@@ -76,7 +76,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const content = await readTextFile(target)
         if (content === null) return fail(`File "${args.path}" not found.`)
         const lines = content.split('\n')
@@ -118,7 +118,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         await writeFileAtomic(target, args.content)
         return okJson({
           scope: args.scope,
@@ -147,7 +147,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const existing = await readTextFile(target)
         if (existing === null) return fail(`File "${args.path}" not found.`)
         if (!existing.includes(args.oldText)) {
@@ -189,7 +189,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
+        const { target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
         const entries = await walk(target, { depth: 6, limit: 600 })
         const matcher = args.regex
           ? new RegExp(args.pattern, args.caseSensitive ? 'g' : 'gi')
@@ -200,7 +200,7 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
         for (const entry of entries) {
           if (matches.length >= args.limit) break
           if (entry.type !== 'file' || entry.size > 512_000) continue
-          const filePath = resolveInside(target, entry.path)
+          const filePath = await resolveInsideReal(target, entry.path)
           const raw = await readTextFile(filePath)
           if (!raw || raw.includes('\0')) continue
           const lines = raw.split('\n')
@@ -236,8 +236,8 @@ export function registerWorkspaceTools(server: McpServer, config: Config, option
     },
     async (args) => {
       try {
-        const { root, target } = resolveWorkspaceTarget(config, args.scope, args.path, options)
-        if (target === root) {
+        const { root, target } = await resolveWorkspaceTarget(config, args.scope, args.path, options)
+        if (target === (await resolveInsideReal(root, '.'))) {
           return fail('Cannot delete the root directory itself.')
         }
         await rm(target, { recursive: args.recursive, force: true })

@@ -253,3 +253,48 @@ Open limits (unchanged):
   state and logs, not third-party proxy logs.
 
 Proof: `console/docs/proof/r269-t64-header-trust.md`.
+
+## Workspace paths refuse symbolic links and swaps (R276 / T70)
+
+The shared path layer in `console/agent-env-mcp-server/src/lib/fsx.ts` now has
+`resolveInsideReal` next to the lexical `resolveInside`. `resolveInsideReal`
+canonicalises the allowed root, walks every path component under it with
+`lstat`, and refuses any symbolic link with a `PathError`. It returns a path
+under the canonical root, so a workspace or sandbox symlink cannot point a
+later read, write, edit, delete, list, grep or search at an outside file or
+directory. A caller can pass an `afterCheck` hook; the containment check runs
+again after it, which proves that a directory swapped between the check and
+the open is refused. The mirror copy `agent-env-mcp-server/src/lib/fsx.ts` has
+the same helper and its callers use it too.
+
+Covered callers include `fs_read`, `fs_list`, `fs_grep`, `fs_edit`, `fs_write`
+and `fs_delete` in workspace and sandbox scope, `doc_to_markdown`,
+`archive_read`, `symbol_search`, `browser_screenshot` (path checked before any
+browser work), `console/agent-env-mcp-server/src/browser/cdp.ts`, RAG indexing, goal `file_exists` criteria
+(a refused path makes the criterion fail with no outside content), the
+`SandboxStore` file API, `sandbox_exec` cwd, verification/test/git/Cloudflare
+Pages/app/process paths, coordination scaffold and value-booster transactions,
+and the console AI-engine and consolidated routes.
+
+The regression test is the R276 section of `console/tests/capability-gaps.test.ts`.
+It creates symlinks inside the workspace and sandbox that point outside and
+checks that every covered tool returns an explicit error without the outside
+secret; normal relative paths, plain `..` refusals, client roots and sandbox
+reads still work.
+
+Open limits (R276):
+
+- This is a check-then-open containment model on Node without portable
+  `openat` / `O_NOFOLLOW` per path component. Local users who can modify the
+  same workspace in the tiny window after the last containment check and
+  before the file open can still race the process. A single-user workspace or
+  a workspace not writable by other local users is not exposed to that race.
+  A future native pinned-open helper could close it; no dependency was added.
+- Symbolic links anywhere below the workspace or sandbox root are refused,
+  including links that point to another place inside the same root. Put real
+  files or directories in the workspace instead.
+- The lexical `resolveInside` stays exported and synchronous for internal
+  callers that do not touch user paths; user-path callers use
+  `resolveInsideReal`.
+
+Proof: `console/docs/proof/r276-t70-symlink-containment.md`.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 export class PathError extends Error {
@@ -29,6 +29,75 @@ export function resolveInside(root: string, relPath: string): string {
     throw new PathError(`"${relPath}" escapes ${root}. Every path must stay inside the root.`)
   }
   return target
+}
+
+export interface ResolveInsideRealOptions {
+  /** Test hook that runs after the first containment check and before the confirming check. */
+  afterCheck?: (resolved: string, realRoot: string) => void | Promise<void>
+}
+
+async function realRootPath(lexicalRoot: string): Promise<string> {
+  try {
+    return await realpath(lexicalRoot)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === 'ENOENT' || code === 'ENOTDIR') return lexicalRoot
+    throw error
+  }
+}
+
+/** Refuse any symbolic link component below the root (R276 / T70). */
+async function assertNoSymlinkComponents(lexicalRoot: string, relPath: string, candidate: string): Promise<void> {
+  const rel = relative(lexicalRoot, candidate)
+  if (!rel) return
+  let current = lexicalRoot
+  for (const part of rel.split(sep)) {
+    if (!part || part === '.') continue
+    current = resolve(current, part)
+    let info
+    try {
+      info = await lstat(current)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code
+      if (code === 'ENOENT' || code === 'ENOTDIR') return
+      throw error
+    }
+    if (info.isSymbolicLink()) {
+      throw new PathError(`Path "${relPath}" uses a symbolic link, which is not allowed inside "${lexicalRoot}".`)
+    }
+  }
+}
+
+/**
+ * Async containment check with a real-path root and no symbolic links below it.
+ * The returned path is under the canonical root, so later file operations do not
+ * follow a workspace symlink to the outside. A local multi-user swap between the
+ * last check and the open call is still possible on platforms without openat;
+ * see the operator runbook (R276 / T70).
+ */
+export async function resolveInsideReal(
+  root: string,
+  relPath: string,
+  options: ResolveInsideRealOptions = {},
+): Promise<string> {
+  const lexicalRoot = resolve(root)
+  const candidate = resolveInside(root, relPath)
+  const realRoot = await realRootPath(lexicalRoot)
+  const check = async (): Promise<string> => {
+    await assertNoSymlinkComponents(lexicalRoot, relPath, candidate)
+    const resolved = resolve(realRoot, relative(lexicalRoot, candidate))
+    const rel = relative(realRoot, resolved)
+    if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw new PathError(`Path "${relPath}" escapes allowed root "${lexicalRoot}".`)
+    }
+    return resolved
+  }
+  let resolved = await check()
+  if (options.afterCheck) {
+    await options.afterCheck(resolved, realRoot)
+    resolved = await check()
+  }
+  return resolved
 }
 
 export function shortHash(value: string): string {

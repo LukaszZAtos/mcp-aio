@@ -17,7 +17,7 @@ import {
   renderPage,
 } from '../browser/engine.js'
 import type { Config } from '../config.js'
-import { ensureDir, PathError, resolveInside, slugify } from '../lib/fsx.js'
+import { ensureDir, PathError, resolveInsideReal, slugify } from '../lib/fsx.js'
 import { capText, describeError, fail, okJson, withResultLimit } from '../lib/result.js'
 import { cursorField, detailField, limitField, offsetField, pageMeta, paginateItems, readPageWindow, resolveDetail } from '../lib/tool-results.js'
 
@@ -171,16 +171,13 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
         return fail(describeError(error))
       }
 
-      const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
-      if (!info.available) return fail(info.error ?? 'No browser is available.', info.hint ?? undefined)
-
       let target: string
       try {
         if (args.path) {
           if (!/\.png$/i.test(args.path)) {
             return fail('A screenshot path must end in .png.', 'Chrome picks the image format from the file extension; write "shot.png".')
           }
-          target = resolveInside(config.workspaceDir, args.path)
+          target = await resolveInsideReal(config.workspaceDir, args.path)
         } else {
           const host = new URL(url).hostname || 'page'
           target = join(config.browserDir, 'screenshots', `${slugify(host)}-${stamp()}.png`)
@@ -189,6 +186,9 @@ export function registerBrowserTools(server: McpServer, config: Config, sessions
         if (error instanceof PathError) return fail(error.message)
         return fail(describeError(error))
       }
+
+      const info = await browserInfo(config.browserBin, config.browserTimeoutMs)
+      if (!info.available) return fail(info.error ?? 'No browser is available.', info.hint ?? undefined)
 
       try {
         await ensureDir(dirname(target))

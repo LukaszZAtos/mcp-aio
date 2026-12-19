@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { readArchive } from '../lib/archive-read.js'
 import { convertDocument } from '../lib/document-convert.js'
-import { resolveInside } from '../lib/fsx.js'
+import { resolveInsideReal } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 
 const MAX_DOC_BYTES = 25 * 1024 * 1024
@@ -64,7 +64,7 @@ export function registerDocumentTools(server: McpServer, config: Config): void {
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const target = await resolveInsideReal(rootFor(config, args.scope), args.path)
         const info = await stat(target)
         if (!info.isFile()) return fail(`Path "${args.path}" is not a file.`)
         if (info.size > MAX_DOC_BYTES) {
@@ -97,7 +97,7 @@ export function registerDocumentTools(server: McpServer, config: Config): void {
     },
     async (args) => {
       try {
-        const target = resolveInside(rootFor(config, args.scope), args.path)
+        const target = await resolveInsideReal(rootFor(config, args.scope), args.path)
         const info = await stat(target)
         if (!info.isFile()) return fail(`Path "${args.path}" is not a file.`)
         if (info.size > MAX_ARCHIVE_BYTES) {

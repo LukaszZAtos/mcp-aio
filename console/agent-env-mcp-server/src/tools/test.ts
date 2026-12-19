@@ -5,7 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import type { Config } from '../config.js'
-import { resolveInside } from '../lib/fsx.js'
+import { resolveInsideReal } from '../lib/fsx.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { mcpAppsAttachedMeta } from '../mcp-apps/spec.js'
 import { MESSAGES } from '../lib/messages.js'
@@ -24,7 +24,7 @@ import {
 } from '../test/runner.js'
 
 async function requireDirectory(root: string, relative: string): Promise<string> {
-  const resolved = resolveInside(root, relative)
+  const resolved = await resolveInsideReal(root, relative)
   let stat
   try {
     stat = await fs.stat(resolved)

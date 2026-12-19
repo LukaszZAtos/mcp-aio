@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { Config } from '../config.js'
-import { ensureDir, resolveInside } from '../lib/fsx.js'
+import { ensureDir, resolveInsideReal } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
 
 export interface ManagedProcessSummary {
@@ -139,7 +139,7 @@ export class ProcessManager {
     const workdir = input.workdir === 'workspace' ? 'workspace' : 'sandbox'
     const root = workdir === 'workspace' ? this.config.workspaceDir : this.config.sandboxDir
     const relCwd = (input.cwd ?? '.').trim() || '.'
-    const absCwd = resolveInside(root, relCwd)
+    const absCwd = await resolveInsideReal(root, relCwd)
     const info = await stat(absCwd).catch(() => null)
     if (!info || !info.isDirectory()) {
       throw new Error(`Directory "${relCwd}" does not exist in ${workdir}.`)

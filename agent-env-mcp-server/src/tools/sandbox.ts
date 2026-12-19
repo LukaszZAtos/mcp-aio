@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import type { Config } from '../config.js'
 import { runCommand } from '../lib/exec.js'
-import { ensureDir, formatBytes, PathError, removeTree, resolveInside, walk } from '../lib/fsx.js'
+import { ensureDir, formatBytes, PathError, removeTree, resolveInsideReal, walk } from '../lib/fsx.js'
 import { checkCommand } from '../lib/guard.js'
 import { requestSignal } from '../lib/request.js'
 import { capText, describeError, fail, ok, okJson } from '../lib/result.js'
@@ -70,7 +70,7 @@ Errors: refused commands ("escalate privileges", "delete the filesystem root", .
 
       try {
         const root = args.workdir === 'workspace' ? config.workspaceDir : config.sandboxDir
-        const cwd = resolveInside(root, args.cwd)
+        const cwd = await resolveInsideReal(root, args.cwd)
         const info = await stat(cwd).catch(() => null)
         if (!info || !info.isDirectory()) {
           return fail(`No folder at "${args.cwd}" in the ${args.workdir}.`, `The ${args.workdir} root is ${root}.`)
@@ -172,7 +172,7 @@ This cannot be undone; copy anything worth keeping into the workspace first.`,
         const entries = await walk(config.sandboxDir, { limit: 5000, depth: 2 })
         const topLevel = new Set(entries.map((entry) => entry.path.split('/')[0]))
         for (const name of topLevel) {
-          await removeTree(resolveInside(config.sandboxDir, name))
+          await removeTree(await resolveInsideReal(config.sandboxDir, name))
         }
         await ensureDir(config.sandboxDir)
         return ok(JSON.stringify({ reset: true, removed: topLevel.size, sandbox: config.sandboxDir }, null, 2))
