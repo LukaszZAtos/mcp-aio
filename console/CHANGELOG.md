@@ -9,6 +9,26 @@ Notable changes to the operator console in `console/`. The format follows
 
 Added a 5 MiB (5,242,880-byte) encoded response-body cap to the pinned fetch path in `console/agent-env-mcp-server/src/lib/ssrf.ts` (`MAX_RESPONSE_BYTES`, `ResponseTooLargeError`). `requestPinned` now counts raw streamed bytes before storing each chunk, drops the chunk that crosses the cap, destroys the response and request, and rejects with `RESPONSE_TOO_LARGE` while the body is still arriving. `web_fetch` and `http_request` return that code with a hint naming the cap and a smaller/range request; `http_request` keeps secret redaction. No decompression, new dependency, tool-schema change, tool count change or threshold move; the existing 64 KiB cap and other limits stay unchanged. Proof: `console/docs/proof/r335-fetch-response-cap.md`. A local 5,308,416-byte response was fully accepted before the fix and is refused after it; a 16 MiB chunked stream stops at 5,308,416 bytes sent before the upstream sees the close, and a response exactly at 5,242,880 bytes still succeeds. Focused resilience test failed before the fix and passes after it; `npm test`, `npm run lint`, `verify:docs` and `check:facts` pass. D35 was approved as option A.
 
+### Multi-architecture container image with a size budget (R333)
+
+The `Console container image` CI job now builds `console/Dockerfile` with
+`docker buildx` for `linux/amd64` and `linux/arm64`, publishes both under one
+manifest list tag in a local registry inside CI (never a public registry), and
+runs the same smoke checks on the arm64 variant under QEMU: health `healthy`,
+`/api/health` 200, `/mcp` 401 without a token, and `doctor --container` counts
+matching `src/facts.ts` (0.1.72, 382 tools, 52 groups, 20 hosts, 6 languages,
+cache on). The job fails when either platform image exceeds the size budget
+of 85,000,000 bytes (85.0 MB), recorded in `console/docs/doctor.md`.
+Measured in real CI: the baseline image was 89,828,367 bytes (89.83 MB, 12
+layers); after removing the `chmod -R a-w /app` copy-up layer, merging
+`mkdir`/`chown` into the pre-warm step, and removing runtime source maps from
+`dist-server`, the amd64 image is 76,846,836 bytes (76.85 MB, 11 layers) and
+the arm64 image is 76,551,090 bytes (76.55 MB, 11 layers). The base
+`node:24-alpine` layer dominates at 57.67 MB. The warm compile cache path
+`/cache/node` stays. No version bump, no count, threshold, startup gate,
+conformance baseline, past proof, new workflow or new dependency changed.
+Proof: `console/docs/proof/r333-multiarch-image.md`.
+
 ### Hostile repository gpg.program execution blocked (R329)
 
 Audited the December 2026 MCP reference-server advisory classes against our
