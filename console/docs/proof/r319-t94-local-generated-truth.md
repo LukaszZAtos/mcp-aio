@@ -136,4 +136,16 @@ suite count (88), version (0.1.72) or past proof changed.
 
 ## 7. CI
 
-Check-runs on the pushed commit are recorded below after the push.
+Pushed `7d1157eb` to `main`. Check-runs about 10 minutes after the push (all
+completed): 27 runs, 26 success, 1 failure.
+
+- `Dependency and surface scan` (now also runs `npm run verify:generated`):
+  success.
+- `Operator console`: success (the `site-structured-data` build identity test
+  passes with the refreshed `src/build-id.ts`).
+- `Context cost claims`, `Documentation claims`, `Root site`: success.
+- `Page against the repository`: failure, external deploy lag only: `live build
+  ca752ef0468682a6 does not match main build a568cdd8f29df048 ... Deploy main to
+  production.` This check compares the live site with the new build identity;
+  it passes after the site deploy catches up. No check failed on the new
+  command or on any artifact checked here.
