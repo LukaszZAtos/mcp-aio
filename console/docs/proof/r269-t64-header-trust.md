@@ -109,11 +109,15 @@ From `console/`:
 - `npm test` → exit 0 (all console suites, including `oauth-discovery.test.ts`
   with the existing `mcp.zielu.uk` proxy assertions; suite count stays 88).
 - `npm run lint` (`tsc --noEmit`) → exit 0.
-- `npm run security:scan` → exit 0; `high=0 medium=82 files=316 packages=391
-  poisoningTools=382 poisoningSkills=6 poisoningBridge=0 poisoningBlocking=0
-  poisoningWarnings=0 surfacePin=match surfaceManifest=match`. The fresh report
-  `console/docs/proof-security/dependency-scan.md` changed only in source
-  lines scanned (171407 → 171431); no new finding.
+- `npm run security:scan` → exit 0; before the rebase `high=0 medium=82
+  files=316 packages=391` (only source lines scanned changed, 171407 → 171431,
+  no new finding). After the rebase onto `c8bb121b` (which includes R266, R267,
+  R268 and R270) the regenerated report is `high=0 medium=84 files=317
+  packages=391 poisoningTools=382 poisoningSkills=6 poisoningBridge=0
+  poisoningBlocking=0 poisoningWarnings=0 surfacePin=match
+  surfaceManifest=match`; the extra file and two medium findings come from the
+  other rounds' code, and the fresh `console/docs/proof-security/dependency-scan.md`
+  is committed with this proof.
 - `cd ../agent-env-mcp-server && npm run verify:docs` → exit 0.
 - `MCP_AIO_DIR=. node scripts/check-facts.mjs` from the repo root → exit 0:
   `facts match: 0.1.72 with 382 tools in 52 groups, 88 test suites, 7 client
@@ -128,6 +132,16 @@ From `console/`:
   `console/docs/proof/r269-t64-header-trust.md`.
 - Not changed: auth defaults, routes, tool registry, site, package files,
   workflows, R264 files.
+
+## Rebase note
+
+The rebase onto `main` (`c8bb121b`, after R267/T61, R270/T65, R268/T63 and
+R266/T60) conflicted in `console/CHANGELOG.md` and
+`console/docs/proof-security/dependency-scan.md`. Both CHANGELOG entries were
+kept (the other rounds' entries first, R269 after them); the scan report was
+regenerated with `npm run security:scan` on the rebased tree. After the rebase
+the focused transport suite, `oauth-discovery.test.ts`, `npm test`, `lint`,
+`verify:docs` and `check-facts` all exited 0 again.
 
 ## CI after push
 
