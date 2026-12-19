@@ -35,6 +35,10 @@ export interface HostMatrixEntry {
   eventsDelivery?: string
   defaultProtocolEra: HostProtocolEra
   protocolNote: string
+  /** Optional per-row check date (YYYY-MM-DD); falls back to HOST_MATRIX_CHECKED. */
+  checkedAt?: string
+  /** Optional reason for an `unknown` cell or era; protocolNote stays the fallback. */
+  unknownReason?: string
   listedInClientMatrix: boolean
   knownBugs: HostKnownBug[]
   sources: string[]
@@ -54,15 +58,18 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     enterpriseAuth: 'yes',
     skills: 'yes',
     tasks: 'yes',
-    events: 'no',
+    events: 'partial',
+    eventsDelivery: 'beta',
     defaultProtocolEra: 'auto',
-    protocolNote: 'Negotiates 2026-07-28 through server/discover; Tasks need a 2026-07-28 connection. Latest verified build 2.1.352 (December 2026); Skills over MCP public beta since 2.1.332 (2026-11-24).',
+    checkedAt: '2026-12-19',
+    protocolNote: 'Negotiates 2026-07-28 through server/discover; Tasks need a 2026-07-28 connection. Latest verified build 2.1.352 (December 2026); Skills over MCP public beta since 2.1.332 (2026-11-24). Events is partial (beta): 2.1.349 (2026-12-16) adds opt-in MCP event subscriptions for Pro, Max and Ultra in interactive terminal sessions. 2.1.352 (2026-12-17) adds deny and ask rules on one parameter of an MCP tool in settings files (for example mcp__github__create_pull_request(repo:acme*)) and a pluginRedirects managed setting.',
     listedInClientMatrix: true,
     knownBugs: [],
     sources: [
       CLIENT_MATRIX,
       'https://code.claude.com/docs/en/mcp',
       'https://mcpclients.dev/clients/claude-code/',
+      'https://github.com/anthropics/claude-code/releases/tag/v2.1.349',
       'https://github.com/anthropics/claude-code/releases/tag/v2.1.352',
     ],
   },
@@ -611,6 +618,7 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
     events: 'no',
     defaultProtocolEra: 'unknown',
     protocolNote: 'Microsoft 365 Copilot / Copilot Studio MCP Apps in preview (2026-12-09; declarative agent plugins since 2026-11-16), Streamable transport only. Auth is OAuth 2.1 or Microsoft Entra ID SSO (not the EMA extension). Protocol era is unknown: no source states 2025-11-25 versus 2026-07-28 / server/discover. Client Credentials, EMA, Skills, Tasks and Events have no source (the official matrix row is empty) and are marked not supported. Config: no mcpServers file; configure in the Copilot Studio portal or an agent/plugin manifest in Microsoft 365 Agents Toolkit 6.12.0+.',
+    unknownReason: 'Protocol era is unknown: no source states 2025-11-25 versus 2026-07-28 / server/discover.',
     listedInClientMatrix: false,
     knownBugs: [],
     sources: [
@@ -624,6 +632,10 @@ export const HOST_MATRIX: Record<SetupHost, HostMatrixEntry> = {
 
 export function hostMatrixEntry(host: SetupHost): HostMatrixEntry {
   return HOST_MATRIX[host]
+}
+
+export function hostMatrixCheckedAt(entry: HostMatrixEntry): string {
+  return entry.checkedAt ?? HOST_MATRIX_CHECKED
 }
 
 function supportLabel(value: HostSupport, delivery?: string): string {
@@ -648,7 +660,7 @@ export function formatHostSupport(entry: HostMatrixEntry): string {
         : entry.verifiedVersion
           ? `; checked ${entry.verifiedVersion}`
           : '; no verified version in the matrix'
-  return `${entry.name} (${HOST_MATRIX_CHECKED})${versions}: ${support}; default protocol era ${entry.defaultProtocolEra}`
+  return `${entry.name} (${hostMatrixCheckedAt(entry)})${versions}: ${support}; default protocol era ${entry.defaultProtocolEra}`
 }
 
 const SUPPORT_FIELDS = [
@@ -762,6 +774,7 @@ export interface HostMatrixReport {
   eventsDelivery?: string
   defaultProtocolEra: HostProtocolEra
   protocolNote: string
+  unknownReason?: string
   listedInClientMatrix: boolean
   knownBugs: HostKnownBug[]
   sources: string[]
@@ -770,7 +783,7 @@ export interface HostMatrixReport {
 
 export function hostMatrixReport(entry: HostMatrixEntry): HostMatrixReport {
   return {
-    checkedAt: HOST_MATRIX_CHECKED,
+    checkedAt: hostMatrixCheckedAt(entry),
     host: entry.host,
     name: entry.name,
     minVersion: entry.minVersion,
@@ -786,6 +799,7 @@ export function hostMatrixReport(entry: HostMatrixEntry): HostMatrixReport {
     ...(entry.eventsDelivery ? { eventsDelivery: entry.eventsDelivery } : {}),
     defaultProtocolEra: entry.defaultProtocolEra,
     protocolNote: entry.protocolNote,
+    ...(entry.unknownReason ? { unknownReason: entry.unknownReason } : {}),
     listedInClientMatrix: entry.listedInClientMatrix,
     knownBugs: entry.knownBugs,
     sources: entry.sources,
@@ -795,5 +809,5 @@ export function hostMatrixReport(entry: HostMatrixEntry): HostMatrixReport {
 
 export function hostMatrixSetupNotes(host: SetupHost): string[] {
   const entry = hostMatrixEntry(host)
-  return [`Host support (${HOST_MATRIX_CHECKED}): ${formatHostSupport(entry)}.`, ...hostMatrixRecommendations(entry)]
+  return [`Host support (${hostMatrixCheckedAt(entry)}): ${formatHostSupport(entry)}.`, ...hostMatrixRecommendations(entry)]
 }

@@ -244,38 +244,50 @@ async function main(): Promise<void> {
     [...SETUP_HOSTS].sort(),
     'HOST_MATRIX keys must match SETUP_HOSTS (R209)',
   )
-  // R247 (T36): host matrix freshness. The matrix stores one checked date for
-  // every row in HOST_MATRIX_CHECKED (there is no per-row checked field, so each
-  // row uses this validated global date). An `unknown` cell is allowed only
-  // with an explicit reason in protocolNote, for example "Protocol era is
-  // unknown: no source states ..." (today only microsoft-365-copilot's default
-  // era). Rows older than 45 days print a refresh warning naming the host and
-  // the checked date; set HOST_MATRIX_FRESHNESS_STRICT=1 to make that a failure.
+  // R256 (T54): host matrix freshness is per row. Each entry may carry an
+  // optional `checkedAt` ISO date; without it the validated global
+  // HOST_MATRIX_CHECKED is the fallback. An `unknown` cell or default era needs
+  // a concrete reason in the row's optional `unknownReason` (protocolNote stays
+  // the fallback), for example "Protocol era is unknown: no source states ...".
+  // A row older than 45 days prints a refresh warning naming the host and its
+  // effective checked date; set HOST_MATRIX_FRESHNESS_STRICT=1 to make an old
+  // row fail the test.
   assert.equal(Object.keys(HOST_MATRIX).length, 20, 'the host matrix must keep 20 hosts (R247)')
   assert.equal(SETUP_HOSTS.length, 20, 'SETUP_HOSTS must keep 20 hosts (R247)')
-  assert.match(HOST_MATRIX_CHECKED, /^\d{4}-\d{2}-\d{2}$/, 'HOST_MATRIX_CHECKED must be an ISO date (YYYY-MM-DD)')
-  const checkedAt = new Date(`${HOST_MATRIX_CHECKED}T00:00:00Z`)
-  assert.equal(Number.isNaN(checkedAt.getTime()), false, `HOST_MATRIX_CHECKED is not a real date: ${HOST_MATRIX_CHECKED}`)
-  assert.equal(checkedAt.toISOString().slice(0, 10), HOST_MATRIX_CHECKED, `HOST_MATRIX_CHECKED is not a real calendar date: ${HOST_MATRIX_CHECKED}`)
+  const parseCheckedDate = (value: string, label: string): Date => {
+    assert.match(value, /^\d{4}-\d{2}-\d{2}$/, `${label} must be an ISO date (YYYY-MM-DD)`)
+    const date = new Date(`${value}T00:00:00Z`)
+    assert.equal(Number.isNaN(date.getTime()), false, `${label} is not a real date: ${value}`)
+    assert.equal(date.toISOString().slice(0, 10), value, `${label} is not a real calendar date: ${value}`)
+    return date
+  }
+  const globalCheckedAt = parseCheckedDate(HOST_MATRIX_CHECKED, 'HOST_MATRIX_CHECKED')
   const todayUtc = new Date().toISOString().slice(0, 10)
   assert.ok(HOST_MATRIX_CHECKED <= todayUtc, `HOST_MATRIX_CHECKED ${HOST_MATRIX_CHECKED} is in the future (today ${todayUtc})`)
-  const freshnessDays = Math.floor((Date.parse(`${todayUtc}T00:00:00Z`) - checkedAt.getTime()) / 86_400_000)
   const supportFields = ['apps', 'clientCredentials', 'enterpriseAuth', 'skills', 'tasks', 'events'] as const
   const hasUnknownReason = (note: string): boolean =>
     /unknown/i.test(note) && /(no source|no public source|not stated|not documented|no .*source)/i.test(note)
   for (const host of SETUP_HOSTS) {
     const entry = HOST_MATRIX[host]
     assert.ok(entry, `HOST_MATRIX entry for ${host} must exist (R247)`)
+    const rowCheckedAt = entry.checkedAt ?? HOST_MATRIX_CHECKED
+    const rowDate = entry.checkedAt === undefined ? globalCheckedAt : parseCheckedDate(entry.checkedAt, `${host}.checkedAt`)
+    assert.ok(rowCheckedAt <= todayUtc, `${host}.checkedAt ${rowCheckedAt} is in the future (today ${todayUtc})`)
+    const freshnessDays = Math.floor((Date.parse(`${todayUtc}T00:00:00Z`) - rowDate.getTime()) / 86_400_000)
+    if (entry.unknownReason !== undefined) {
+      assert.ok(hasUnknownReason(entry.unknownReason), `${host}.unknownReason must state the unknown with a concrete reason (for example "unknown: no source states ...")`)
+    }
+    const unknownReason = entry.unknownReason ?? entry.protocolNote
     for (const field of supportFields) {
       if (entry[field] === 'unknown') {
-        assert.ok(hasUnknownReason(entry.protocolNote), `${host}.${field} is unknown without an explicit reason in protocolNote (allowed example: "unknown: no source states ...")`)
+        assert.ok(hasUnknownReason(unknownReason), `${host}.${field} is unknown without an explicit reason in unknownReason or protocolNote (allowed example: "unknown: no source states ...")`)
       }
     }
     if (entry.defaultProtocolEra === 'unknown') {
-      assert.ok(hasUnknownReason(entry.protocolNote), `${host}.defaultProtocolEra is unknown without an explicit reason in protocolNote (allowed example: "Protocol era is unknown: no source states ...")`)
+      assert.ok(hasUnknownReason(unknownReason), `${host}.defaultProtocolEra is unknown without an explicit reason in unknownReason or protocolNote (allowed example: "Protocol era is unknown: no source states ...")`)
     }
     if (freshnessDays > 45) {
-      const message = `${entry.name} (${host}) checked ${HOST_MATRIX_CHECKED} is ${freshnessDays} days old (limit 45); refresh according to docs/host-matrix.md`
+      const message = `${entry.name} (${host}) checked ${rowCheckedAt} is ${freshnessDays} days old (limit 45); refresh according to docs/host-matrix.md`
       if (process.env.HOST_MATRIX_FRESHNESS_STRICT === '1') assert.fail(message)
       console.warn(`WARN host-matrix refresh due: ${message}`)
     }
@@ -320,7 +332,10 @@ async function main(): Promise<void> {
     assert.ok(row![9].startsWith(entry.defaultProtocolEra), `${host}: docs default era must match the code`)
     const hostDoc = await readFile(join(process.cwd(), 'docs', 'hosts', `${host}.md`), 'utf8')
     assert.ok(hostDoc.startsWith('# ') && hostDoc.length > 100, `docs/hosts/${host}.md must be a host page`)
-    assert.ok(hostDoc.includes('## Host support (2026-12-18)'), `docs/hosts/${host}.md must have the Host support section`)
+    assert.ok(
+      hostDoc.includes(`## Host support (${entry.checkedAt ?? HOST_MATRIX_CHECKED})`),
+      `docs/hosts/${host}.md must have the Host support (${entry.checkedAt ?? HOST_MATRIX_CHECKED}) section`,
+    )
     assert.ok(hostDoc.includes(entry.verifiedVersion ?? ''), `docs/hosts/${host}.md must state the verified version`)
   }
   const startedAt = performance.now()

@@ -1204,7 +1204,7 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
       assert.equal(result.status, 0, `${host}: ${result.stdout}${result.stderr}`)
       const report = JSON.parse(result.stdout)
       assert.equal(report.hostMatrix.host, host)
-      assert.equal(report.hostMatrix.checkedAt, '2026-12-18')
+      assert.equal(report.hostMatrix.checkedAt, host === 'claude-code' ? '2026-12-19' : '2026-12-18')
       assert.ok(report.lines.some((item) => item.label === 'host support' && item.status === 'ok'), `${host} prints the matrix support line`)
       return report
     }
@@ -1246,7 +1246,7 @@ test('R197 doctor --host uses the versioned host matrix for Kiro, Inspector, Cla
     assert.equal(claudeCode.hostMatrix.support.clientCredentials, 'no')
     assert.equal(claudeCode.hostMatrix.support.skills, 'yes')
     assert.equal(claudeCode.hostMatrix.support.tasks, 'yes')
-    assert.equal(claudeCode.hostMatrix.support.events, 'no')
+    assert.equal(claudeCode.hostMatrix.support.events, 'partial')
     assert.equal(claudeCode.hostMatrix.verifiedVersion, '2.1.352')
 
     const codex = reportFor('codex')

@@ -32,7 +32,7 @@ agent/plugin manifest (Microsoft 365 Agents Toolkit 6.12.0+).
   preview).
 - Extensions: Apps yes (preview); Client Credentials no; EMA no; Skills no;
   Tasks no; Events no. All cells without a source are marked not supported.
-- Default protocol era: unknown (no source).
+- Default protocol era: unknown (no source; the reason is stored in `unknownReason` in the matrix).
 - Sources: [M365 Copilot MCP Apps](https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps),
   [Copilot Studio MCP Apps](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/mcp-apps),
   [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent),

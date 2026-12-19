@@ -122,22 +122,26 @@ Code, `/mcp auth` for Gemini CLI) and writes no secret. See
 | Postman | [postman.md](postman.md) | No config file; add in the Postman app UI or CLI | Protocol `auto`; OAuth first (CIMD in the app, DCR in the CLI), Bearer fallback; no file merge. | `config postman` (prints connection) |
 | Microsoft 365 Copilot | [microsoft-365-copilot.md](microsoft-365-copilot.md) | No `mcpServers` file; Copilot Studio portal or agent/plugin manifest | Streamable HTTP only; OAuth 2.1 or Microsoft Entra ID SSO (not EMA); protocol era unknown, so stateless-era extensions are not promised. | `config microsoft-365-copilot` (prints portal notes) |
 
-Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
+Host extension support was checked against the [MCP client matrix](https://modelcontextprotocol.io/extensions/client-matrix), the December 2026 host releases, host docs and the mcpclients.dev audit on 2026-12-18 (R209 filled the eight rows that had `unknown`). The Claude Code row was rechecked on 2026-12-19 (2.1.349 opt-in beta event subscriptions; 2.1.352 per-parameter MCP rules). The full table, protocol eras, unknown cells with reasons and known bugs are in [../host-matrix.md](../host-matrix.md); every host page below has a Host support section with the same row. Includes Kiro Client Credentials for Kiro CLI 3.10.1+ and Copilot CLI Client Credentials 1.0.124+; Inspector has no `client_credentials` grant and defaults to the `legacy` protocol era, see [inspector.md](inspector.md).
 
 ### Refresh checklist (older than 45 days)
 
-The host matrix keeps 20 hosts and one checked date in `HOST_MATRIX_CHECKED`.
-`console/tests/host-smoke.test.ts` checks the date format and that it is not
-in the future, rejects an `unknown` cell without a reason in `protocolNote`,
-and warns when a row is older than **45 days** (set
+The host matrix keeps 20 hosts. Each row may carry an optional `checkedAt`
+date and `unknownReason`; without a row date, the global date in
+`HOST_MATRIX_CHECKED` is the fallback. `console/tests/host-smoke.test.ts`
+checks the global date and every row date (ISO format, real date, not in the
+future), rejects an `unknown` cell or era without a reason in `unknownReason`
+(or `protocolNote`), and warns when a row is older than **45 days** (set
 `HOST_MATRIX_FRESHNESS_STRICT=1` to fail instead). To refresh:
 
 - Read the host's **official changelog**.
 - Check the **MCP extension client matrix** and the host's client/extension
   docs.
 - Run **one smoke** for a new host or a changed surface.
-- Write the new checked date in `HOST_MATRIX_CHECKED` and in
-  [../host-matrix.md](../host-matrix.md), then run the host smoke.
+- Write `checkedAt` on the refreshed row (or the new global date in
+  `HOST_MATRIX_CHECKED` when all rows are refreshed), update the matching date
+  in [../host-matrix.md](../host-matrix.md) and the host page heading, then run
+  the host smoke.
 
 See the full checklist in [../host-matrix.md](../host-matrix.md#refresh-checklist-rows-older-than-45-days).
 
@@ -199,7 +203,32 @@ and grok-build (`.grok/config.toml` / `~/.grok/config.toml`, TOML
 `[mcp_servers.mcp-aio]`) files; openclaw, opencode, postman and
 microsoft-365-copilot print a snippet and notes because they use another
 config shape or no file. Every host has a page in `console/docs/hosts/` with a
-`Host support (2026-12-18)` section. See [../host-matrix.md](../host-matrix.md).
+`Host support (<checked date>)` section (Claude Code shows 2026-12-19; all
+other rows show the global 2026-12-18 date). See [../host-matrix.md](../host-matrix.md).
+
+### Connection notes outside the matrix (checked 2026-12-19)
+
+These are not matrix host rows; the host count stays 20.
+
+- **Claude Enterprise MCP tunnels (GA 2026-12-16):** connect Claude to MCP
+  servers inside a private network without a public endpoint. Our hosted
+  endpoint is public, so the steps in [claude.md](claude.md) do not change; use
+  a tunnel only for an internal MCP server.
+- **Google Workspace Studio (2026-12-17/18):** approval history and saved
+  "Always allow" permissions (saved permissions expire after 90 days),
+  read/list/search for personal accounts without confirmation prompts, and new
+  MCP tools for Google Tasks and Google Chat. Not a matrix host; no host id or
+  setup path was checked.
+- **Cloudflare MCP server portals (2026-12-18):** Events push delivery through
+  `events/list` and `events/stream`, and Skills pass-through since 2026-12-14.
+  A portal is a gateway, not a client host.
+
+### Per-row fields
+
+Host entries accept optional `checkedAt` (ISO date) and `unknownReason`. The
+global `HOST_MATRIX_CHECKED` date remains the fallback; the freshness test uses
+the row date when present. An `unknown` cell or default era needs a concrete
+reason in `unknownReason` or the host protocol note.
 
 ## Authentication: OAuth 2.1 or an operator Bearer token
 

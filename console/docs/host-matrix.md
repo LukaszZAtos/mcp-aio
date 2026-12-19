@@ -5,7 +5,9 @@ Checked on **2026-12-18** (R227 filled the seven `unknown` cells from December
 added six 2026 hosts: OpenClaw, OpenCode, Google Antigravity, Grok Build,
 Postman and Microsoft 365 Copilot. Devin Desktop is the new name of Windsurf;
 host id `windsurf` stays for existing configs and the aliases `devin` and
-`devin-desktop` are accepted).
+`devin-desktop` are accepted). Each row may carry its own `checkedAt` date;
+the Claude Code row was rechecked on **2026-12-19** (R256). Without a row
+date, the global `HOST_MATRIX_CHECKED` date is the fallback.
 
 **Scope:** this matrix covers the 20 MCP hosts listed below. Client frameworks
 and SDKs from [PR #3664](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3664)
@@ -22,8 +24,8 @@ every host has a page in `console/docs/hosts/` with a `Host support` section.
 
 Values: **yes** = supported, **partial** = supported with limits, **no** = not
 supported or not offered by the host, **unknown** = no source was found for
-that cell; the reason is in the host's protocol note and in the `host advice`
-output. R227 closes every `unknown` cell: where no source exists the cell is
+that cell; the reason is in the row's `unknownReason` (or its protocol note)
+and in the `host advice` output. R227 closes every `unknown` cell: where no source exists the cell is
 marked **no** with the reason and the check date stated in the protocol note.
 `min` is the oldest version with the checked row; `checked` is the newest
 verified build. The default protocol era is how the host starts a connection:
@@ -35,7 +37,7 @@ it (Microsoft 365 Copilot: no source).
 
 | Host | Min version | Verified version | Apps | CC | EMA | Skills | Tasks | Events | Default era |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code (`claude-code`) | 2.1.332 | 2.1.352 | no | no | yes | yes | yes | no | auto |
+| Claude Code (`claude-code`) | 2.1.332 | 2.1.352 | no | no | yes | yes | yes | partial (beta) | auto |
 | Codex (`codex`) | 0.174.0 | 0.178.0 | no | no | partial | no | no | no | auto (stdio); legacy on HTTP |
 | Cursor (`cursor`) | 3.33.23 | 3.33.23 | yes | no | no | no | no | no | auto (HTTP); legacy on stdio |
 | VS Code GitHub Copilot (`vscode`) | 1.147.0 | 1.149.0 | yes | no | yes | yes | yes | no | legacy (2025-11-25) |
@@ -172,6 +174,46 @@ it (Microsoft 365 Copilot: no source).
   extension. Client Credentials is closed in R227; EMA, Skills, Tasks and
   Events are `no`.
 
+## Per-row dates and notes (R256, 2026-12-19)
+
+Each matrix entry may carry optional `checkedAt` (ISO `YYYY-MM-DD`) and
+`unknownReason`. A row uses its own `checkedAt` when present; otherwise the
+global `HOST_MATRIX_CHECKED` (2026-12-18) is the fallback. The Claude Code row
+sets `checkedAt: '2026-12-19'`; every other row still uses the global date.
+Microsoft 365 Copilot stores its unknown protocol era reason in
+`unknownReason`; an `unknown` cell or default era still needs a concrete reason
+in `unknownReason` or `protocolNote`. Host count stays 20 and no setup default
+changes.
+
+- **Claude Code 2.1.349 (2026-12-16):** opt-in beta MCP event subscriptions
+  for Pro, Max and Ultra in interactive terminal sessions. Events is now
+  `partial (beta)`; it stays off unless the user opts in.
+- **Claude Code 2.1.352 (2026-12-17):** deny and ask rules on one parameter of
+  an MCP tool in settings files (for example
+  `mcp__github__create_pull_request(repo:acme*)`) and a `pluginRedirects`
+  managed setting. These are host policy settings; server settings stay
+  unchanged.
+
+## Connection notes outside the matrix (checked 2026-12-19)
+
+These products are not host rows (host count stays 20); they are recorded as
+connection notes only.
+
+- **Claude Enterprise MCP tunnels (GA 2026-12-16):** Enterprise admins can
+  connect Claude to MCP servers inside a private network without a public
+  endpoint. Our hosted endpoint is public, so the connector and OAuth steps in
+  [hosts/claude.md](hosts/claude.md) do not change; use a tunnel only for an
+  internal MCP server.
+- **Google Workspace Studio (2026-12-17/18):** approval history and saved
+  "Always allow" permissions management, with saved permissions expiring after
+  90 days; read/list/search for personal accounts without confirmation
+  prompts; new MCP tools for Google Tasks and Google Chat. Not a matrix host
+  (no host id or setup path was checked in this round).
+- **Cloudflare MCP server portals (2026-12-18):** Events push delivery through
+  `events/list` and `events/stream`, plus Skills pass-through since 2026-12-14.
+  A portal is a gateway in front of MCP servers, not a client host, so it has
+  no matrix row.
+
 ## Known bugs and limits
 
 - **Claude Desktop Skills over MCP:** connectors do not deliver Skills over MCP;
@@ -250,12 +292,15 @@ summary and advice in `notes` and still writes only with `--apply`.
 
 ## Refresh checklist (rows older than 45 days)
 
-The matrix freshness check in `console/tests/host-smoke.test.ts` reads the
-checked date from `HOST_MATRIX_CHECKED` in both copies of
-`host-matrix.ts`. It fails on a malformed or future date, an `unknown` cell
-without a reason in `protocolNote`, or a host count other than 20. Rows older
-than **45 days** print a refresh warning that names the host and the checked
-date; set `HOST_MATRIX_FRESHNESS_STRICT=1` to make an old row fail the test.
+The matrix freshness check in `console/tests/host-smoke.test.ts` validates the
+global date in `HOST_MATRIX_CHECKED` and each row's optional `checkedAt` (ISO
+`YYYY-MM-DD`, real calendar date, not in the future). A row uses its own
+`checkedAt` when present and falls back to `HOST_MATRIX_CHECKED` otherwise. It
+also fails on an `unknown` cell or default era without a concrete reason in
+`unknownReason` (or `protocolNote`), or a host count other than 20. Rows older
+than **45 days** print a refresh warning that names the host and its effective
+checked date; set `HOST_MATRIX_FRESHNESS_STRICT=1` to make an old row fail the
+test.
 
 When you refresh a row:
 
@@ -266,14 +311,16 @@ When you refresh a row:
    protocol era, `protocolNote` and `sources`.
 3. Run **one smoke** against the host or its released config/CLI when a new host
    or a changed surface is added; record the result in the proof.
-4. Set the **checked date** in `HOST_MATRIX_CHECKED` (both copies) and the
-   "Checked on" date in this page, then run `npx tsx tests/host-smoke.test.ts`
-   from `console/`.
+4. Set `checkedAt` on the refreshed row when other rows keep the old date
+   (optional; without it the global `HOST_MATRIX_CHECKED` is the fallback),
+   update the "Checked on" date in this page and the
+   `Host support (<date>)` heading in `console/docs/hosts/<host>.md`, then run
+   `npx tsx tests/host-smoke.test.ts` from `console/`.
 
 A row older than 45 days is due for refresh. Do not leave an `unknown` cell
-without an explicit reason: an allowed entry has the reason in `protocolNote`,
-for example "Protocol era is unknown: no source states ..." (today only
-Microsoft 365 Copilot's protocol era).
+without an explicit reason: an allowed entry has the reason in `unknownReason`
+(or `protocolNote`), for example "Protocol era is unknown: no source states
+..." (today only Microsoft 365 Copilot's protocol era).
 
 ## Sources
 
@@ -286,7 +333,7 @@ Microsoft 365 Copilot's protocol era).
 - [Inspector 2.19.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.19.0) and [2.20.0](https://github.com/modelcontextprotocol/inspector/releases/tag/2.20.0)
 - [Inspector protocol eras](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/protocol-eras)
 - [Kiro issue #12852](https://github.com/kirodotdev/Kiro/issues/12852)
-- [Claude Code MCP support](https://mcpclients.dev/clients/claude-code/), [docs](https://code.claude.com/docs/en/mcp) and [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352)
+- [Claude Code MCP support](https://mcpclients.dev/clients/claude-code/), [docs](https://code.claude.com/docs/en/mcp), [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349) and [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352)
 - [Codex MCP support](https://mcpclients.dev/clients/codex/), [MCP docs](https://developers.openai.com/codex/mcp), [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) and [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)
 - [Cursor MCP support](https://mcpclients.dev/clients/cursor/) and [MCP docs](https://cursor.com/docs/mcp)
 - [VS Code MCP support](https://mcpclients.dev/clients/vs-code/)
@@ -305,5 +352,6 @@ Microsoft 365 Copilot's protocol era).
 - [Postman MCP support](https://mcpclients.dev/clients/postman/), [Events and CLI testing](https://blog.postman.com/whats-new-in-postman-mcp-events-and-cli-testing/), [MCP settings](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/manage/) and [Events interact](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/interact/)
 - [Microsoft 365 Copilot MCP Apps](https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/plugin-mcp-apps), [Copilot Studio MCP Apps](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/mcp-apps), [Copilot Studio MCP server](https://learn.microsoft.com/en-us/microsoft-copilot-studio/mcp-add-existing-server-to-agent) and [Copilot Studio update](https://www.microsoft.com/en-us/copilot/blog/copilot-studio/new-and-improved-mcp-apps-msagent-cli-and-other-powerful-agent-capabilities-in-microsoft-copilot-studio/)
 
-The checked date is stored in `HOST_MATRIX_CHECKED`; update the module, this
-page and the tests together when the matrix or a host release changes.
+The global checked date is stored in `HOST_MATRIX_CHECKED`; a row can override
+it with `checkedAt`. Update the module, this page, the host page and the tests
+together when the matrix or a host release changes.

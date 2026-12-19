@@ -64,15 +64,26 @@ omit it for local scope in `~/.claude.json`.
 
 Source: <https://code.claude.com/docs/en/mcp>
 
-## Host support (2026-12-18)
+## Host support (2026-12-19)
 
 - Versions: min 2.1.332, verified 2.1.352 (December 2026). Skills over MCP is
   public beta since 2.1.332 (2026-11-24).
 - Extensions: Apps no; Client Credentials no; EMA yes (ID-JAG, admin-policy
-  gated); Skills yes; Tasks yes (needs a 2026-07-28 connection); Events no.
+  gated); Skills yes; Tasks yes (needs a 2026-07-28 connection); Events partial
+  (beta).
+- Events: 2.1.349 (2026-12-16) adds opt-in beta MCP event subscriptions for
+  Pro, Max and Ultra in interactive terminal sessions; it stays off unless the
+  user opts in.
+- Per-parameter MCP rules: 2.1.352 (2026-12-17) adds deny and ask rules on one
+  parameter of an MCP tool in settings files (for example
+  `mcp__github__create_pull_request(repo:acme*)`) and a `pluginRedirects`
+  managed setting. These are host policy settings; server settings stay
+  unchanged.
 - Default protocol era: auto (`server/discover` on 2026-07-28, no downgrade
   accepted).
+- Checked: 2026-12-19 (per-row `checkedAt`).
 - Sources: [Claude Code MCP docs](https://code.claude.com/docs/en/mcp),
+  [v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349),
   [v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352),
   [mcpclients.dev](https://mcpclients.dev/clients/claude-code/).
 

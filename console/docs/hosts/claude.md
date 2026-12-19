@@ -24,6 +24,15 @@ Checked against the Anthropic documentation on 15 December 2026:
   under **Organization settings > Connectors**; members then connect from their
   own connectors list.
 
+## Claude Enterprise MCP tunnels (connection note)
+
+Claude Enterprise MCP tunnels became generally available on 2026-12-16.
+Enterprise admins can connect Claude to MCP servers inside a private network
+without a public endpoint. Our hosted endpoint `https://mcp.zielu.uk/mcp` is
+public, so the connector and OAuth steps on this page do not change. Use a
+tunnel only for an MCP server that is itself private; it is not a new host or
+a replacement for the remote connector.
+
 ## Current state of MCP-AIO auth
 
 Claude's connector dialog supports **OAuth** (CIMD and dynamic registration).
