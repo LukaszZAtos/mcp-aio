@@ -131,3 +131,12 @@ All other completed runs at that read were success (`Documentation claims`,
 `Server memory load`, `Server speed and memory`, `MCP Registry entry`,
 `Container image`, `Composite action`, `npm tarball` and
 `Page against the repository`).
+
+Final CI read on `8a0a3664` (23 runs): 20 completed with success, 1 completed
+with failure, 2 still in progress (`Console widths`, `Operator console`).
+`Dependency and surface scan` and `Server startup and memory gate` both passed
+on this commit. The only failure was `Server speed and memory`:
+`callP95RegressionPct=39.54 (limit 5) [median of 3 trials]`. R283 changes no
+server code or build input (the smoke script is not imported by the server),
+so this is a timing-benchmark miss on the shared runner; no threshold was
+changed.
