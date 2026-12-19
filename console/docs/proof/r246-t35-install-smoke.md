@@ -93,4 +93,28 @@ Additional gates on the working tree:
 
 ## CI after push
 
-Filled after pushing to `main` and reading check runs on the final commit.
+Commit `ae418037` on `main` (rebased onto `f8afb2f9`). Check runs read about
+90 seconds after push (`/commits/ae418037/check-runs`): 23 runs, 16 success,
+6 in progress, 1 failure.
+
+- **`npm tarball` success** (155589636432): the new step ran on GitHub Actions
+  and printed the same local result: 22 groups, 88 tools, version 0.2.0
+  matching `serverInfo.version`, names match, remote gateway HTTP 401
+  `WARN`, `clean install smoke OK: 88 tools in 22 groups, version 0.2.0,
+  outside the checkout` (workdir
+  `/home/runner/work/_temp/install-smoke-yg6xDH`, outside the checkout).
+- `Packed tarball`: success (155589617282); `Documentation claims`: success
+  (155589617232); `Composite action`: success; `Packed tarball` and
+  `npm tarball` both green.
+- In progress when read: `Container image`, `Scores against the budget`,
+  `Operator console`, `Node 22`, `Node 24`, `Console widths`.
+- Failure: `Server startup and memory gate` (155589616285):
+  `FAIL threshold callP95RegressionPct=7.72 (limit 5) [median of 3 trials]`.
+  R246 changes only the CI workflow step, a standalone script,
+  `docs/releasing.md`, the CHANGELOG and this proof; no server source, tool,
+  endpoint, threshold or limit changed. The gate was not rerun to hide the
+  result; it is reported as a separate, non-R246 failure (benchmark/base
+  variance).
+
+After this proof update is pushed, a new CI run starts; the code/content
+result is unchanged from `ae418037`.
