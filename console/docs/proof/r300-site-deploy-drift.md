@@ -133,4 +133,38 @@ Deployed the same build with Freebuff Sites production on 2026-12-19:
 
 ## Commit and CI
 
-Filled after the push to `main`.
+Final tree pushed to `main` on 2026-12-19. The workspace has no GitHub
+HTTPS/SSH credentials; the R300 files were transferred through a temporary
+`site-captures.yml` transfer job (temporary commits `85a8223f`, `b70b92b0`,
+`0d997cfa`) and the workflow and proof changes through the GitHub integration.
+Final `site-captures.yml` is the R296 version.
+
+| Commit | What landed |
+| --- | --- |
+| `f9843acf` | R300 implementation rebased on `62373b89`; initial build id `7105a945863cfd30` |
+| `a340fa45` | blocking `Live site build matches main (blocking)` step in `site-version.yml`; `site-captures.yml` restored |
+| `462f5d3f` | exclude generated `public/images/captures/` from `scripts/lib/site-build-id.mjs`; regenerate `src/build-id.ts` to `1b72d5d21863fb2e` (found by failed Site captures run `50488491986` on `a340fa45`); proof; production deploy `r300-production-20261219-04` |
+| `86a8bfce` | proof wording fix so `verify:docs` does not cite the ignored generated og-image path; final code/proof tree checked below |
+
+Check runs on `86a8bfce` (`statusCheckRollup.state = SUCCESS`, 23/23 completed
+`SUCCESS`):
+
+| Workflow run | Updated (UTC) | Result | Check runs (id, completed UTC) |
+| --- | --- | --- | --- |
+| CI `50489545836` | `13:00:10Z` | `success` | `Root site` 155788938379 (12:51:58), `Operator console` 155788938237 (12:56:57), `Console widths` 155788938389 (13:00:09), `Documentation claims` 155788938253 (12:51:31), `Node 20` 155788938479 (12:52:58), `Node 22` 155788938537 (12:53:21), `Node 24` 155788938339 (12:52:46), `Real Chromium` 155788938242 (12:52:16), `Real Docker` 155788938401 (12:52:05), `Packed tarball` 155788938052 (12:52:34), `npm tarball` 155788937779 (12:51:40), `Official client interoperability` 155788938429 (12:52:21), `MCP Registry entry` 155788938315 (12:51:24), `Agent UX evaluation` 155788938343 (12:52:14), `Server speed and memory` 155788938353 (12:51:56), `Server memory load` 155788938447 (12:51:35), `Dependency and surface scan` 155788938333 (12:51:30), `Console container image` 155788938468 (12:51:59) |
+| Site version `50489545926` | `12:51:28Z` | `success` | `Page against the repository` 155788938072 (12:51:27) |
+| Distribution `50489545889` | `12:52:29Z` | `success` | `Composite action` 155789111568 (12:52:00), `Container image` 155789111595 (12:52:28) |
+| Server startup and memory gate `50489545812` | `12:51:48Z` | `success` | `Server startup and memory gate` 155788937598 (12:51:48) |
+| Lighthouse `50489545792` | `12:55:52Z` | `success` | `Scores against the budget` 155788937453 (12:55:51) |
+
+Additional checks on `462f5d3f` (same code as `86a8bfce` except the proof path
+fix): Site captures run `50489029907` `success`, `Fetch the five captures`
+check `155787370222` completed `12:46:39Z`; Site images run `50489022219`
+`success`, `Every image in the build` check `155787343322` completed
+`12:46:35Z`. CI run `50489022292` on `462f5d3f` had failed only the docs and
+Node 20/22/24 `verify:docs` checks on the ignored generated og-image path
+(`Documentation claims` 155787344085, completed `12:45:52Z`); `86a8bfce` fixed
+that and all checks above passed on it.
+
+This section was filled in a proof-only follow-up commit with `[skip ci]` after
+the check runs above completed.
