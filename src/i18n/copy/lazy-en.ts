@@ -29,6 +29,7 @@ export type LazyCopy = {
   console: (typeof lazyEn)['console']
   accuracy: (typeof lazyEn)['accuracy']
   learning: (typeof lazyEn)['learning']
+  improvement: (typeof lazyEn)['improvement']
   mcpApps: (typeof lazyEn)['mcpApps']
   connect: (typeof lazyEn)['connect']
   calculator: (typeof lazyEn)['calculator']
@@ -830,6 +831,78 @@ export const lazyEn = {
         endpoints: ['skills/list', 'skills/get', 'resources/read'],
       },
     ],
+  },
+  improvement: {
+    eyebrow: 'Continuous improvement · Cost alerts',
+    title: 'Every change is measured. Every budget has a forecast.',
+    sub: 'Continuous Improvement (R226) runs one measurable cycle for each change: measure, test on a frozen set, decide and report KPIs. Operator alerts (R223) report budget and SLO thresholds and add a current-rate forecast.',
+    cycle: {
+      badge: 'R226 · Continuous Improvement',
+      title: 'One cycle: measure, test, decide, report',
+      body: 'Three tools in the optimization_journal group join the existing outcome, trace, journal and feedback blocks. No second ledger and no ranking change.',
+      steps: [
+        'Measure outcomes, traces, the journal, feedback and R225 context records.',
+        'Diagnose deviations and draft 1–3 hypotheses with a metric, direction and expected delta.',
+        'Record the hypothesis, before value, frozen-set SHA-256 and control mode.',
+        'Test on an unchanged frozen set; a hash mismatch is refused.',
+        'Measure after and compute delta, deltaPct and meetsHypothesis.',
+        'Decide adopted, reverted or inconclusive with the store rules.',
+        'Report KPI rows with current, previous, change, trend and improving.',
+      ],
+      chartTitle: 'Demo KPI change, computed by the tool from example inputs',
+      chartAxis: 'change vs previous (%)',
+      demoBadge: 'Demo · example inputs, not a live measurement',
+      demoNote: 'No experiment ledger is committed in the repository. These numbers are the R226 demo output: example before/after inputs, with every delta computed by the tool. The frozen set is the real R221 file.',
+      kpiNames: {
+        tokens_pack: 'pack tokens',
+        cost: 'cost',
+        task_success: 'task success',
+        relevance_accuracy: 'relevance accuracy',
+      },
+      toolsTitle: 'Tools, store and admin API',
+      toolRoles: {
+        cycle: 'Read-only deviations and 1–3 draft experiments.',
+        experiment: 'Record, measure, decide, list and read experiments.',
+        report: 'JSON and Markdown KPI report; writes files only with save: true.',
+      },
+      groupLabel: 'Tool group',
+      storeLabel: 'Experiment store',
+      apiLabel: 'Admin API (scope admin)',
+      decisionsLabel: 'Decisions',
+      decisionsNote: 'Adopted requires a met hypothesis; reverted needs a rollback description; every decision appends an outcome line with source continuous_improvement.',
+      hookTitle: 'R225 context hook: ready, module still in progress',
+      hookNote: 'Category context, secondary metrics tokens_pack, relevance_accuracy, task_success and cost, and context outcome lines are wired and tested. The R225 context optimizer is not on main yet; the page says so and claims no result for it.',
+    },
+    alerts: {
+      badge: 'R223 · Operator alerts',
+      title: 'Cost alerts with a forecast',
+      body: 'Optional Events and a read-only resource report budget and SLO thresholds. Each budget snapshot carries a forecast at the current burn rate. Nothing is enabled by default and no MCP tool is added.',
+      chartTitle: 'Forecast against the token limit (sample payload)',
+      chartAxis: 'percent of token limit',
+      usedLabel: 'used',
+      projectedLabel: 'projected',
+      limitLabel: 'limit',
+      warningLabel: 'warning',
+      overLabel: 'projected over limit',
+      okLabel: 'within limit',
+      periodNames: { day: 'day', week: 'week' },
+      sampleBadge: 'Sample data · R210 sample token budgets from the repository',
+      sampleNote: 'No live production alert telemetry is committed. The chart uses the two sample token budgets already shipped in src/mcp-apps-data.ts, labelled sample data there too.',
+      eventsTitle: 'Event types and read paths',
+      eventNotes: [
+        'A token with a budget crosses its warning percentage, once per budget window.',
+        'A token reaches or passes a budget limit, once per budget window.',
+        'Product SLO alerts change and the worst changed severity is warning; one aggregated event per change set.',
+        'Same, with at least one new or changed critical alert.',
+      ],
+      resourceLabel: 'Resource · admin-read, subscribable',
+      endpointLabel: 'Admin read endpoint (scope admin)',
+      forecastTitle: 'Forecast fields · basis current_rate',
+      forecastNote: 'A snapshot forecast carries windowStart, windowEnd, elapsedMs, remainingMs, burn rates per day, projectedTokens, projectedUsd, daysToLimit (0 at the limit, null without a limit), projectedExceeded and a short note. The R220 linear_window row forecast stays on /api/token-budgets and /api/costs.',
+      otelTitle: 'OpenTelemetry · AGENT_ENV_OTEL=1',
+      otelNote: 'Spans add profile, token label, input/output token usage and estimated USD cost. Metrics add cumulative token and USD sums and a budget state gauge; the duration histogram stays first.',
+      deferredNote: 'The console UI for alerts and forecast is deferred; the read path is GET /api/operator-alerts and agentenv://alerts.',
+    },
   },
   mcpApps: {
     eyebrow: 'MCP Apps',

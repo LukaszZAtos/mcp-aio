@@ -4,6 +4,36 @@ export type SectionSpec = { id: string; component: string; layout: Layout; rhyth
 
 const s = (id: string, component: string, layout: Layout, rhythm: SectionSpec['rhythm'], tells: string): SectionSpec => ({ id, component, layout, rhythm, tells })
 
+/* Only the narrative order is needed at runtime by Home; keeping the metadata
+   table out of the initial bundle preserves the 100 kB main JS budget. */
+export const SECTION_ORDER = [
+  'hero',
+  'savings',
+  'tools',
+  'catalog-search',
+  'knowledge',
+  'ai',
+  'hosting',
+  'security',
+  'console',
+  'quality',
+  'learning',
+  'improvement',
+  'inside',
+  'proof',
+  'agent-ux',
+  'mcp-apps',
+  'whats-new',
+  'start',
+  'install',
+  'connect',
+  'profiles',
+  'pricing',
+  'kalkulator',
+  'faq',
+  'cta',
+] as const
+
 export const SECTIONS: SectionSpec[] = [
   s('hero', 'Hero', 'hero', 'tall', 'Promise, sample session, four numbers, first capture.'),
   s('savings', 'Cost', 'split', 'short', 'Time, money, context, risk and budget tools.'),
@@ -16,6 +46,7 @@ export const SECTIONS: SectionSpec[] = [
   s('console', 'Console', 'gallery', 'mid', 'Two captures, command and thirteen views.'),
   s('quality', 'Accuracy', 'split', 'mid', 'Nine blind sets and control12.'),
   s('learning', 'Learning', 'split', 'mid', 'Usage learning simulation.'),
+  s('improvement', 'Improvement', 'split', 'mid', 'Continuous Improvement cycle and cost alerts with forecast.'),
   s('inside', 'Inside', 'duo', 'short', 'Eight themes and six languages.'),
   s('proof', 'Proof', 'metrics', 'mid', 'Three numbers, proofs and limits.'),
   s('agent-ux', 'AgentUx', 'split', 'tall', 'Playbooks and agent UX evaluation.'),

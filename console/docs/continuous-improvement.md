@@ -4,6 +4,11 @@ One measurable cycle for every change in MCP-AIO: measure, diagnose, state a
 hypothesis, test on a frozen set, decide (adopt or revert), report KPI. The
 process joins the existing learning blocks; it does not replace them.
 
+Public site (R238): https://mcp-aio.freebuff.site/#improvement shows this cycle
+and the R223 operator alerts with forecast in six languages, with demo and
+sample data labelled as such. The R225 context optimizer is not on `main` at
+the R238 base; the page shows the hook as ready and the module in progress.
+
 ## What it adds and what it reuses
 
 | Block | Role in the cycle | Duplicate? |

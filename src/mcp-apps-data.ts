@@ -460,7 +460,6 @@ export const SAMPLE_MEMORY_EXPLORER = {
 }
 
 export const SAMPLE_TEST_INSPECTOR = {
-  "ok": true,
   "generatedAt": "2026-12-18T09:45:00.000Z",
   "runId": "sample-run-42",
   "at": "2026-12-18T09:40:00.000Z",

@@ -7,7 +7,7 @@ import { Cost } from '../sections/Cost'
 import { Hero } from '../sections/Hero'
 import { Inside } from '../sections/Inside'
 import { Releases } from '../sections/Releases'
-import { SECTIONS } from '../sections/layouts'
+import { SECTION_ORDER } from '../sections/layouts'
 
 /*
   The order and the layout of every section come from src/sections/layouts.ts.
@@ -81,6 +81,9 @@ const LazyAccuracy = deferred(
 const LazyLearning = deferred('learning', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Learning').then((m) => ({ default: m.Learning })),
 )
+const LazyImprovement = deferred('improvement', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Improvement').then((m) => ({ default: m.Improvement })),
+)
 
 const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
@@ -94,6 +97,7 @@ const RENDER: Record<string, () => ReactElement> = {
   console: LazyConsole,
   quality: LazyAccuracy,
   learning: LazyLearning,
+  improvement: LazyImprovement,
   inside: Inside,
   proof: LazyProof,
   'agent-ux': LazyAgentUx,
@@ -112,9 +116,9 @@ const RENDER: Record<string, () => ReactElement> = {
 export function Home() {
   return (
     <>
-      {SECTIONS.map((s) => {
-        const Section = RENDER[s.id]
-        return Section ? <Section key={s.id} /> : null
+      {SECTION_ORDER.map((id) => {
+        const Section = RENDER[id]
+        return Section ? <Section key={id} /> : null
       })}
     </>
   )

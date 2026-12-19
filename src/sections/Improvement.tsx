@@ -1,0 +1,277 @@
+import { AlertForecastChart } from '../components/charts/AlertForecastChart'
+import { ImprovementDeltaChart } from '../components/charts/ImprovementDeltaChart'
+import { Container } from '../components/Container'
+import { SectionHeading } from '../components/SectionHeading'
+import { REPO } from '../content'
+import { formatNumber, useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
+import {
+  ALERT_FACTS,
+  FORECAST_SAMPLES,
+  IMPROVEMENT_FACTS,
+  IMPROVEMENT_TOOLS,
+  type ImprovementKpi,
+  type ImprovementKpiId,
+} from '../improvement-data'
+
+const LINK = 'underline decoration-line-strong underline-offset-4 hover:text-brand-text'
+const CODE = 'inline-block max-w-full break-all rounded border border-line px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] text-soft'
+
+function blob(path: string) {
+  return `${REPO}/blob/main/${path}`
+}
+
+/*
+  R238: Continuous Improvement (R226) and operator cost alerts with forecast
+  (R223). Every number comes from src/improvement-data.ts, which is checked
+  against the repository docs, source and sample payloads by
+  console/tests/site-improvement-data.test.ts. The R226 chart is explicitly
+  labelled as demo output from example inputs, not a live measurement; the
+  R223 chart uses the sample token budgets from src/mcp-apps-data.ts and says
+  that no live production alert telemetry is committed.
+*/
+export function Improvement() {
+  const { lang, t } = useI18n()
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="improvement" className="scroll-mt-24 band-panel rhythm-mid" aria-busy="true" />
+  const a = lazy.improvement
+  const num = (value: number, digits = 0) => formatNumber(value, lang, digits)
+  const signedPct = (value: number) => {
+    const digits = Number.isInteger(value) ? 0 : 2
+    const sign = value > 0 ? '+' : value < 0 ? '-' : ''
+    return `${sign}${formatNumber(Math.abs(value), lang, digits)}%`
+  }
+  const pct = (value: number) => `${formatNumber(value, lang, Number.isInteger(value) ? 0 : 1)}%`
+
+  const kpiRows = IMPROVEMENT_FACTS.demo.kpis.map((kpi: ImprovementKpi) => {
+    const id = kpi.id as ImprovementKpiId
+    return {
+      id,
+      label: a.cycle.kpiNames[id],
+      value: kpi.changePct,
+      display: signedPct(kpi.changePct),
+      good: kpi.improving,
+      current: kpi.current,
+      previous: kpi.previous,
+      digits: kpi.digits,
+      unit: kpi.unit,
+    }
+  })
+  const kpiDesc = kpiRows.map((row) => `${row.label}: ${row.display}`).join('; ')
+
+  const forecastRows = FORECAST_SAMPLES.map((row) => ({
+    id: row.id,
+    label: row.label,
+    period: a.alerts.periodNames[row.period],
+    usedPct: row.usedPct,
+    projectedPct: row.projectedPct,
+    usedTokens: row.usedTokens,
+    limitTokens: row.limitTokens,
+    warningPct: row.warningPct,
+    willExceed: row.willExceed,
+  }))
+  const forecastDesc = forecastRows
+    .map(
+      (row) =>
+        `${row.label} (${row.period}): ${a.alerts.usedLabel} ${pct(row.usedPct)}, ${a.alerts.projectedLabel} ${pct(row.projectedPct)}, ${row.willExceed ? a.alerts.overLabel : a.alerts.okLabel}`,
+    )
+    .join('; ')
+
+  return (
+    <section id="improvement" className="scroll-mt-24 band-panel rhythm-mid" aria-labelledby="improvement-title">
+      <Container>
+        <SectionHeading id="improvement-title" eyebrow={a.eyebrow} title={a.title} sub={a.sub} />
+
+        <div className="col-span-12 mt-10 grid gap-x-10 gap-y-10 border-t border-line pt-10 lg:grid-cols-12">
+          <article
+            data-improvement-cycle
+            className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6 lg:col-span-7"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{a.cycle.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{a.cycle.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{a.cycle.body}</p>
+
+            <ol className="mt-5 grid gap-x-5 gap-y-2 border-t border-line pt-4 sm:grid-cols-2">
+              {a.cycle.steps.map((step, i) => (
+                <li key={step} className="flex min-w-0 gap-2.5 t-body-sm leading-[1.4] text-soft">
+                  <span className="shrink-0 t-mono text-[12px] text-brand-text">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="min-w-0 break-words">{step}</span>
+                </li>
+              ))}
+            </ol>
+
+            <div className="mt-6 min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.cycle.chartTitle}</h4>
+                <p className="t-mono text-[11px] text-faint">{a.cycle.chartAxis}</p>
+              </div>
+              <ImprovementDeltaChart className="mt-4" data={kpiRows} title={a.cycle.chartTitle} desc={kpiDesc} />
+              <p className="mt-4 t-mono text-[11px] uppercase tracking-[0.08em] text-warn">{a.cycle.demoBadge}</p>
+              <p className="mt-1 break-words t-body-sm leading-[1.45] text-muted">{a.cycle.demoNote}</p>
+              <dl className="mt-3 grid gap-x-5 gap-y-1.5 border-t border-line pt-3 sm:grid-cols-2">
+                {kpiRows.map((row) => (
+                  <div key={row.id} className="flex min-w-0 items-baseline justify-between gap-3">
+                    <dt className="min-w-0 break-words t-mono text-[11px] leading-[1.3] text-faint">{row.label}</dt>
+                    <dd className="shrink-0 t-mono text-[11px] tabular-nums text-soft">
+                      {num(row.previous, row.digits)} → {num(row.current, row.digits)}
+                      {row.unit === 'usd' ? ' USD' : ''}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="mt-6 border-t border-line pt-4">
+              <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{a.cycle.toolsTitle}</h4>
+              <ul className="mt-3 grid border-t border-line">
+                {IMPROVEMENT_TOOLS.map((tool) => (
+                  <li key={tool.name} className="min-w-0 border-b border-line py-2.5">
+                    <code className={`${CODE} text-[12px]`}>{tool.name}</code>
+                    <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{a.cycle.toolRoles[tool.role]}</p>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.cycle.groupLabel}</p>
+                  <code className={`${CODE} mt-1.5`}>{IMPROVEMENT_FACTS.group}</code>
+                </div>
+                <div className="min-w-0">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.cycle.storeLabel}</p>
+                  <code className={`${CODE} mt-1.5`}>{IMPROVEMENT_FACTS.store}</code>
+                </div>
+                <div className="min-w-0 sm:col-span-2">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.cycle.apiLabel}</p>
+                  <ul className="mt-1.5 flex min-w-0 flex-wrap gap-1.5">
+                    {IMPROVEMENT_FACTS.api.map((endpoint) => (
+                      <li key={endpoint} className="min-w-0 max-w-full">
+                        <code className={CODE}>{endpoint}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <p className="mt-4 break-words t-body-sm leading-[1.45] text-muted">
+                <span className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.cycle.decisionsLabel}</span>{' '}
+                <code className="font-mono text-[12px] text-soft">adopted · reverted · inconclusive</code>. {a.cycle.decisionsNote}
+              </p>
+
+              <div className="mt-4 border-t border-line pt-3">
+                <h5 className="t-body-sm font-semibold text-fg">{a.cycle.hookTitle}</h5>
+                <p className="mt-1 break-words t-body-sm leading-[1.45] text-muted">{a.cycle.hookNote}</p>
+              </div>
+
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
+                <span>{t.ui.source}</span>
+                <span aria-hidden>·</span>
+                <a href={blob(IMPROVEMENT_FACTS.docs.guide)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {IMPROVEMENT_FACTS.docs.guide}
+                </a>
+                <span aria-hidden>·</span>
+                <a href={blob(IMPROVEMENT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {IMPROVEMENT_FACTS.docs.proof}
+                </a>
+                <span aria-hidden>·</span>
+                <a href={blob(IMPROVEMENT_FACTS.docs.demo)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {IMPROVEMENT_FACTS.docs.demo}
+                </a>
+              </p>
+            </div>
+          </article>
+
+          <article
+            data-cost-alerts
+            className="min-w-0 rounded-card border border-line-strong bg-panel p-5 sm:p-6 lg:col-span-5"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="min-w-0 break-words t-body font-semibold text-fg">{a.alerts.title}</h3>
+              <p className="t-mono text-[12px] uppercase tracking-[0.08em] text-brand-text">{a.alerts.badge}</p>
+            </div>
+            <p className="mt-2 max-w-[86ch] break-words t-body-sm leading-[1.45] text-muted">{a.alerts.body}</p>
+
+            <div className="mt-5 min-w-0 rounded-card border border-line-strong bg-page p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h4 className="min-w-0 break-words t-body-sm font-semibold text-fg">{a.alerts.chartTitle}</h4>
+                <p className="t-mono text-[11px] text-faint">{a.alerts.chartAxis}</p>
+              </div>
+              <AlertForecastChart
+                className="mt-4"
+                data={forecastRows}
+                title={a.alerts.chartTitle}
+                desc={forecastDesc}
+                labels={{
+                  used: a.alerts.usedLabel,
+                  projected: a.alerts.projectedLabel,
+                  limit: a.alerts.limitLabel,
+                  warning: a.alerts.warningLabel,
+                  over: a.alerts.overLabel,
+                  ok: a.alerts.okLabel,
+                }}
+              />
+              <p className="mt-4 t-mono text-[11px] uppercase tracking-[0.08em] text-warn">{a.alerts.sampleBadge}</p>
+              <p className="mt-1 break-words t-body-sm leading-[1.45] text-muted">{a.alerts.sampleNote}</p>
+            </div>
+
+            <div className="mt-6 border-t border-line pt-4">
+              <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{a.alerts.eventsTitle}</h4>
+              <ul className="mt-3 grid gap-2.5">
+                {ALERT_FACTS.eventTypes.map((eventName, i) => (
+                  <li key={eventName} className="min-w-0">
+                    <code className={`${CODE} text-[12px]`}>{eventName}</code>
+                    <p className="mt-1 break-words t-body-sm leading-[1.4] text-muted">{a.alerts.eventNotes[i]}</p>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.alerts.resourceLabel}</p>
+                  <code className={`${CODE} mt-1.5`}>{ALERT_FACTS.resource}</code>
+                </div>
+                <div className="min-w-0">
+                  <p className="t-mono text-[11px] uppercase tracking-[0.08em] text-faint">{a.alerts.endpointLabel}</p>
+                  <code className={`${CODE} mt-1.5`}>{ALERT_FACTS.endpoint}</code>
+                </div>
+              </div>
+
+              <div className="mt-4 border-t border-line pt-3">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{a.alerts.forecastTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.alerts.forecastNote}</p>
+              </div>
+
+              <div className="mt-4 border-t border-line pt-3">
+                <h4 className="t-mono text-[12px] uppercase tracking-[0.08em] text-faint">{a.alerts.otelTitle}</h4>
+                <p className="mt-1.5 break-words t-body-sm leading-[1.45] text-muted">{a.alerts.otelNote}</p>
+                <p className="mt-2 break-words t-mono text-[11px] leading-[1.5] text-soft">
+                  {[...ALERT_FACTS.otel.span, ...ALERT_FACTS.otel.metrics].join(' · ')}
+                </p>
+              </div>
+
+              <p className="mt-4 break-words t-body-sm leading-[1.45] text-faint">{a.alerts.deferredNote}</p>
+
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 t-mono text-[11px] leading-[1.5] text-faint">
+                <span>{t.ui.source}</span>
+                <span aria-hidden>·</span>
+                <a href={blob(ALERT_FACTS.docs.runbook)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {ALERT_FACTS.docs.runbook}
+                </a>
+                <span aria-hidden>·</span>
+                <a href={blob(ALERT_FACTS.docs.proof)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {ALERT_FACTS.docs.proof}
+                </a>
+                <span aria-hidden>·</span>
+                <a href={blob(ALERT_FACTS.docs.sampleData)} target="_blank" rel="noreferrer" className={`${LINK} break-all`}>
+                  {ALERT_FACTS.docs.sampleData}
+                </a>
+              </p>
+            </div>
+          </article>
+        </div>
+      </Container>
+    </section>
+  )
+}
