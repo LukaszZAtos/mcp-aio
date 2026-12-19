@@ -80,6 +80,30 @@ route path change, workflow change, conformance baseline or
 `console/docs/proof/r303-t83-wire-error-parity.md`.
 
 
+### MCP Apps read-only guard (R302 / T81)
+
+Added one server-side read-only guard for UI hosts. A new module
+`console/agent-env-mcp-server/src/mcp-apps/readonly-guard.ts` classifies every
+MCP Apps/UI tool marker (`_meta.ui.resourceUri`, `_meta.ui.visibility`,
+`_meta["ui/resourceUri"]` and other `ui/*` keys, app-only visibility and the
+known MCP Apps tool map) and detects an App/UI context from the host-attested
+`_meta["io.modelcontextprotocol/ui"].initiator = "app"` marker or an app-only
+tool. The guard runs once in the shared `guarded` tool wrapper in
+`console/agent-env-mcp-server/src/runtime.ts`, so direct `tools/call` and every
+projected call (`tool_dispatch`, `code_mode_exec`, `mcp.call`,
+`mcp.callProjected`) pass it. In an App/UI context it refuses every tool whose
+`annotations.readOnlyHint` is not `true` and the conditional OOB approval
+decision inputs (`approvalId` or `decision`) on `mcp_apps_status`, with fixed
+code `UI_HOST_READ_ONLY` and message `This action is not available to UI
+hosts.`; the refusal never echoes argument values. Read-only App calls pass and
+normal model calls without the marker are unchanged. Extended
+`console/tests/mcp-apps.test.ts` with the guard cases and static no-download,
+no-navigation, no-external-link checks for all eight `ui://` views (Inspector
+2.20.0, GHSA-pm8r-w6jq-59hg). Documented in `console/docs/mcp-apps.md`. No
+`tools/list` change, no version bump, no threshold, workflow, conformance
+baseline or `context-cost-check.mts` change. Proof:
+`console/docs/proof/r302-t81-apps-readonly-guard.md`.
+
 ### Retire the dead external capture source (R296)
 
 Checked all five old `/captures-tmp` URLs on 2026-12-19: every URL returned

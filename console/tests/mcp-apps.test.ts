@@ -45,6 +45,12 @@ import {
   mcpAppsEnabledByEnv,
 } from '../agent-env-mcp-server/src/mcp-apps/spec.js'
 import {
+  UI_HOST_READ_ONLY_CODE,
+  UI_HOST_READ_ONLY_MESSAGE,
+  isAppUiRequestMeta,
+  uiToolExposure,
+} from '../agent-env-mcp-server/src/mcp-apps/readonly-guard.js'
+import {
   OobApprovalStore,
   oobApprovalsFileFor,
 } from '../agent-env-mcp-server/src/irreversible/oob-approvals.js'
@@ -87,6 +93,11 @@ const ExtAppsResourceMetaUiSchema = z
       })
     }
   })
+
+/** Host-attested app-origin marker proposed in ext-apps issue #738. */
+const APP_CONTEXT_META = {
+  'io.modelcontextprotocol/ui': { initiator: 'app' },
+}
 
 const EXPECTED_TOOL_URIS: Record<string, string> = {
   mcp_apps_status: MCP_APPS_RESOURCES.serverStatus,
@@ -193,6 +204,7 @@ interface ToolDefinition {
   name: string
   description?: string
   outputSchema?: Record<string, unknown>
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
   _meta?: { ui?: { resourceUri?: string; visibility?: string[] } }
 }
 
@@ -379,7 +391,13 @@ async function main(): Promise<void> {
     const rpc = async (
       method: string,
       params: Record<string, unknown>,
-      options: { capabilities?: Record<string, unknown>; toolName?: string; token?: string } = {},
+      options: {
+        capabilities?: Record<string, unknown>
+        toolName?: string
+        token?: string
+        meta?: Record<string, unknown>
+        paramTool?: string
+      } = {},
     ): Promise<{ status: number; result: Record<string, any>; payload: Record<string, any> }> => {
       const response = await fetch(`${base}/mcp?profile=full`, {
         method: 'POST',
@@ -390,6 +408,7 @@ async function main(): Promise<void> {
           'MCP-Protocol-Version': MODERN,
           'Mcp-Method': method,
           ...(options.toolName ? { 'Mcp-Name': options.toolName } : {}),
+          ...(options.paramTool ? { 'Mcp-Param-Tool': options.paramTool } : {}),
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -401,6 +420,7 @@ async function main(): Promise<void> {
               'io.modelcontextprotocol/protocolVersion': MODERN,
               'io.modelcontextprotocol/clientInfo': { name: 'mcp-apps-test', version: '1.0.0' },
               'io.modelcontextprotocol/clientCapabilities': options.capabilities ?? {},
+              ...(options.meta ?? {}),
             },
           },
         }),
@@ -415,7 +435,15 @@ async function main(): Promise<void> {
       args: Record<string, unknown>,
       capabilities: Record<string, unknown> = {},
       tokenOverride?: string,
-    ) => rpc('tools/call', { name, arguments: args }, { capabilities, toolName: name, token: tokenOverride })
+      meta?: Record<string, unknown>,
+    ) =>
+      rpc('tools/call', { name, arguments: args }, {
+        capabilities,
+        toolName: name,
+        token: tokenOverride,
+        meta,
+        ...(name === 'tool_dispatch' && typeof args.tool === 'string' ? { paramTool: args.tool } : {}),
+      })
 
     // R220 fixtures: one configured token budget and one pending OOB request.
     const budgetPut = await fetch(`${base}/api/token-budgets/${encodeURIComponent(adminTokenId)}`, {
@@ -497,6 +525,30 @@ async function main(): Promise<void> {
       assert.ok(Array.isArray(tool._meta?.ui?.visibility) && tool._meta!.ui!.visibility!.includes('model'))
       assert.ok(tool._meta!.ui!.visibility!.includes('app'))
     }
+
+    // 2b. R302 / T81: every tool marked as a UI/App action is read-only-annotated.
+    for (const tool of appsTools) {
+      if (!tool._meta?.ui?.resourceUri) continue
+      assert.equal(
+        tool.annotations?.readOnlyHint,
+        true,
+        `${tool.name} carries _meta.ui, so it must stay read-only`,
+      )
+    }
+    // The guard classifies every marker shape, including the old flat
+    // `ui/*` resource link and app-only visibility.
+    assert.equal(
+      uiToolExposure('x', { _meta: { ui: { resourceUri: 'ui://x/y', visibility: ['model', 'app'] } } }).uiMarked,
+      true,
+    )
+    assert.equal(uiToolExposure('x', { _meta: { 'ui/resourceUri': 'ui://x/y' } }).uiMarked, true)
+    assert.equal(
+      uiToolExposure('x', { _meta: { ui: { resourceUri: 'ui://x/y', visibility: ['app'] } } }).appOnly,
+      true,
+    )
+    assert.equal(uiToolExposure('memory_set', {}).uiMarked, false)
+    assert.equal(isAppUiRequestMeta(APP_CONTEXT_META), true)
+    assert.equal(isAppUiRequestMeta({}), false, 'absence of the marker is not an app call')
 
     // 3. The three tools work without the UI and return text + structuredContent.
     for (const capabilities of [{}, UI_CAPABILITIES]) {
@@ -655,6 +707,98 @@ async function main(): Promise<void> {
         }
       }
     }
+
+    // 3d. R302 / T81: read-only guard for App/UI contexts. One guard in the
+    // shared guarded wrapper refuses every write or side effect in an App/UI
+    // context; a read-only App call passes; no refusal echoes argument values.
+    const guardSecretKey = 'ui-guard/app-secret-key'
+    const guardSecretValue = 'UI_GUARD_SECRET_VALUE_5f0c2a'
+    const appRead = await callTool('task_list', {}, UI_CAPABILITIES, undefined, APP_CONTEXT_META)
+    assert.equal(appRead.status, 200, 'a read-only App call must answer 200')
+    assert.equal(appRead.result.isError, undefined, `read-only App call must pass: ${JSON.stringify(appRead.result)}`)
+    const appStatusRead = await callTool('mcp_apps_status', {}, UI_CAPABILITIES, undefined, APP_CONTEXT_META)
+    assert.equal(appStatusRead.result.isError, undefined, 'read-only App status call must pass')
+
+    const appWriteRefused = await callTool(
+      'memory_set',
+      { key: guardSecretKey, value: guardSecretValue },
+      UI_CAPABILITIES,
+      undefined,
+      APP_CONTEXT_META,
+    )
+    assert.equal(appWriteRefused.result.isError, true, 'a write tool called from an App context must be refused')
+    const appWriteText = JSON.stringify(appWriteRefused.result)
+    const appWriteBody = JSON.parse(appWriteRefused.result.content?.[0]?.text ?? '{}')
+    assert.equal(appWriteBody.code, UI_HOST_READ_ONLY_CODE)
+    assert.equal(appWriteBody.message, UI_HOST_READ_ONLY_MESSAGE)
+    assert.ok(appWriteText.includes('This action is not available to UI hosts'))
+    assert.equal(appWriteText.includes(guardSecretKey), false, 'the refusal must not echo the argument key')
+    assert.equal(appWriteText.includes(guardSecretValue), false, 'the refusal must not echo the argument value')
+    const writeNotStored = await callTool('memory_get', { key: guardSecretKey })
+    assert.equal(writeNotStored.result.isError, true, 'the refused App write must not change state')
+
+    // Projected mcp.callProjected path and gateway dispatch carry the same
+    // App context, so the guard refuses them before any script or target runs.
+    const dispatchRefused = await callTool(
+      'tool_dispatch',
+      { tool: 'memory_set', args: { key: `${guardSecretKey}-dispatch`, value: guardSecretValue } },
+      UI_CAPABILITIES,
+      undefined,
+      APP_CONTEXT_META,
+    )
+    assert.equal(dispatchRefused.result.isError, true, 'tool_dispatch from an App context must be refused')
+    const dispatchText = JSON.stringify(dispatchRefused.result)
+    assert.equal(JSON.parse(dispatchRefused.result.content?.[0]?.text ?? '{}').code, UI_HOST_READ_ONLY_CODE)
+    assert.equal(dispatchText.includes(guardSecretValue), false, 'the projected refusal must not echo arguments')
+    const codeRefused = await callTool(
+      'code_mode_exec',
+      {
+        code: `const r = await mcp.callProjected('memory_set', { key: '${guardSecretKey}-code', value: '${guardSecretValue}' }, ['ok']); return r;`,
+      },
+      UI_CAPABILITIES,
+      undefined,
+      APP_CONTEXT_META,
+    )
+    assert.equal(codeRefused.result.isError, true, 'code_mode_exec with mcp.callProjected from an App context must be refused')
+    const codeText = JSON.stringify(codeRefused.result)
+    assert.equal(JSON.parse(codeRefused.result.content?.[0]?.text ?? '{}').code, UI_HOST_READ_ONLY_CODE)
+    assert.equal(codeText.includes(guardSecretValue), false, 'the code mode refusal must not echo arguments')
+    const codeNotStored = await callTool('memory_get', { key: `${guardSecretKey}-code` })
+    assert.equal(codeNotStored.result.isError, true, 'the refused projected write must not change state')
+
+    // The conditional side effect on the UI-marked status tool is refused in
+    // an App context too, and the approval row stays pending.
+    const guardOob = await oobStore.request({
+      action: 'deploy.preview',
+      tool: 'deploy_page',
+      args: { secret_marker: guardSecretValue },
+      profileId: 'full',
+      tokenId: adminTokenId,
+      sessionId: 'r302-session',
+      agent: 'r302-agent',
+      requestedBy: 'r302-test',
+    })
+    const appDecision = await callTool(
+      'mcp_apps_status',
+      { approvalId: guardOob.id, decision: 'approved' },
+      UI_CAPABILITIES,
+      adminToken,
+      APP_CONTEXT_META,
+    )
+    assert.equal(appDecision.result.isError, true, 'an App context cannot decide an OOB approval')
+    const appDecisionText = JSON.stringify(appDecision.result)
+    assert.equal(JSON.parse(appDecision.result.content?.[0]?.text ?? '{}').code, UI_HOST_READ_ONLY_CODE)
+    assert.equal(appDecisionText.includes(guardOob.id), false, 'the refusal must not echo the approval id')
+    assert.equal(appDecisionText.includes(guardSecretValue), false, 'the refusal must not echo arguments')
+    assert.equal((await oobStore.get(guardOob.id))?.status, 'pending', 'the refused decision leaves the row pending')
+
+    // Without an App/UI context the same write and admin decision still work.
+    const modelWrite = await callTool('memory_set', { key: `${guardSecretKey}-model`, value: 'allowed' })
+    assert.equal(
+      modelWrite.result.isError,
+      undefined,
+      `a model write without an App context must still pass: ${JSON.stringify(modelWrite.result)}`,
+    )
 
     const viewDocuments = new Map<string, ViewDocument>()
     for (const [uri, extraCheck] of [
@@ -840,6 +984,21 @@ async function main(): Promise<void> {
     const hostOrigin = 'https://host.example'
     for (const [uri, view] of viewDocuments) {
       const html = view.html
+
+      // R302 / T81 (D28-A, Inspector 2.20.0 GHSA-pm8r-w6jq-59hg): a view cannot
+      // start a download, navigate the top page or open an external URL.
+      for (const forbidden of [
+        /allow-downloads/i,
+        /\bdownload\b/i,
+        /createObjectURL|new\s+Blob\b/i,
+        /window\.open\b/,
+        /\bdocument\.location\b/,
+        /\blocation\s*(\.\s*(href|assign|replace)|=)/,
+        /<a\b[^>]*\bhref\s*=/i,
+        /data:text\/html/i,
+      ]) {
+        assert.equal(forbidden.test(html), false, `${uri} must not contain forbidden view action ${forbidden}`)
+      }
 
       // Relay surface: no nested third-party frame or document, no relay back to
       // the message sender, and only window.parent is ever a message target.

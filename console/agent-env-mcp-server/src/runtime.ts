@@ -60,6 +60,7 @@ import {
 import { maybeElicitMissingField } from './lib/elicitation.js'
 import { ClientRootsRegistry, refreshClientRoots } from './lib/client-roots.js'
 import { isSubscribableResourceUri, resourceUrisForToolCall, toolCallChangesResourceList } from './lib/resource-subscriptions.js'
+import { uiHostGuardRefusal } from './mcp-apps/readonly-guard.js'
 import { installMcpAppsToolMeta } from './mcp-apps/spec.js'
 import { registerMcpAppsResources } from './mcp-apps/resources.js'
 import { registerMcpAppsTools } from './mcp-apps/tools.js'
@@ -1962,6 +1963,19 @@ function installPolicyGuardAndFilter(
       const rawArgs = (normalizedInput && typeof normalizedInput === 'object' ? normalizedInput : {}) as Record<string, unknown>
       // The handler context carries the era envelope and the MRTR driver fields.
       const ctx = callArgs[1] as ServerContext | undefined
+      // R302 / T81: one read-only guard for every App/UI path. Every direct
+      // tools/call and every projected call (tool_dispatch, code_mode_exec,
+      // mcp.call, mcp.callProjected) reaches this wrapper, so a write or side
+      // effect in an App/UI context is refused here with a fixed error that
+      // never includes argument values.
+      const uiHostRefusal = uiHostGuardRefusal({
+        tool: name,
+        args: rawArgs,
+        readOnlyHint,
+        toolConfig,
+        requestMeta: envelopeOfContext(ctx),
+      })
+      if (uiHostRefusal) return uiHostRefusal
       // A confirmation already answered by the person at the client is the
       // approval the policy gate would otherwise ask for again.
       let confirmedByMrtr = false

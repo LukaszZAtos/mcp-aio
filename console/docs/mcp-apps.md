@@ -21,6 +21,13 @@ Sources checked on 19 December 2026:
 - <https://github.com/modelcontextprotocol/ext-apps/pull/845> (merged 2026-12-16)
 - <https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/draft/apps.mdx> (draft)
 
+- <https://github.com/modelcontextprotocol/ext-apps/issues/738> (app-origin request marker proposal, open)
+- <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-pm8r-w6jq-59hg> (Inspector 2.20.0 download approval)
+- <https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-6977-jcvm-w66h> (Inspector 2.19.0 app tool visibility)
+
+R302 adds one server-side read-only guard for every App/UI call path; see
+[Read-only guard for UI hosts](#read-only-guard-for-ui-hosts-r302--t81).
+
 ## Tools, resources and views
 
 All three tools are read-only by default, declare an `outputSchema`, and live in
@@ -86,7 +93,7 @@ Token budget data and OOB approval data are admin-only:
   side, and sandbox executions include `args`, `stdout`, `stderr` and
   `returnValue`, but the views do not read or display those fields. The test
   inspector omits failure `message` and `outputTail` too.
-- `mcp_apps_status` accepts two optional inputs for decisions:
+-   `mcp_apps_status` accepts two optional inputs for decisions:
   `approvalId` and `decision` (`approved` or `rejected`). A decision requires an
   admin caller, a non-read-only server and OOB approvals enabled; it is applied
   through the existing `OobApprovalStore.decide` path and the result still
@@ -94,13 +101,81 @@ Token budget data and OOB approval data are admin-only:
   and `CONSENT_ALREADY_DECIDED` for a row that is no longer pending. The default
   call without those inputs remains a read. The tool annotation keeps
   `readOnlyHint: true` for the default read, with the explicit handler guard for
-  decisions.
+  decisions. In an App/UI context the read-only guard refuses these two inputs
+  with `UI_HOST_READ_ONLY` before the handler runs (R302 / T81); the operator
+  path is the console route `POST /api/consents/oob/:id/decide` or the CLI.
 - Forecast shape per token budget row: `basis: "linear_window"`, `elapsedPct`,
   `projectedTokens`, `projectedUsd`, `projectedTokensPct`, `projectedUsdPct`,
   `projectedPct`, `willExceed`, `willExceedBy`, `state`. It comes from
   `forecastTokenBudget()` in
   `console/agent-env-mcp-server/src/lib/token-period-budget.ts` and is also
   added to `/api/token-budgets` and `/api/costs` items.
+
+## Read-only guard for UI hosts (R302 / T81)
+
+Our product promise is that the server exposes no write actions to UI hosts.
+The guard lives in one module,
+`console/agent-env-mcp-server/src/mcp-apps/readonly-guard.ts`, and runs at one
+choke point: the shared `guarded` tool wrapper in
+`console/agent-env-mcp-server/src/runtime.ts` (`installPolicyGuardAndFilter`).
+Every direct `tools/call` passes there, and so does every projected call:
+`tool_dispatch`, `code_mode_exec`, `mcp.call` and `mcp.callProjected` all reach
+the target through `invokeGuardedTool` and the same wrapper. No per-tool check
+is added and `tools/list` is unchanged.
+
+The guard covers every marker that exposes a tool to a UI host:
+
+- MCP Apps metadata on the tool: `_meta.ui.resourceUri` and
+  `_meta.ui.visibility` (including `app`);
+- the old flat `ui/*` resource link: `_meta["ui/resourceUri"]` or another
+  `ui/*` key;
+- tools registered for the app only (`visibility` includes `app` and not
+  `model`);
+- the known MCP Apps tool map (`mcp_apps_*` and the eight attached read-only
+  tools) when a lazy or cached registration drops `_meta`.
+
+A call is in an App/UI context when either the request carries the host-attested
+marker proposed in ext-apps issue #738,
+`_meta["io.modelcontextprotocol/ui"] = {"initiator": "app"}` (the SDK may lift
+it into the envelope; both copies are read), or the target tool is app-only.
+The marker is not merged yet, so a host that does not send it cannot be
+distinguished from the model on a dual-visible tool. The MCP Apps spec still
+requires the host to reject app `tools/call` requests for tools whose visibility
+lacks `app` (Inspector 2.19.0, GHSA-6977-jcvm-w66h); our guard is the
+server-side floor for marked and app-only calls. Absence of the marker means
+unknown, not proof that the model called.
+
+In an App/UI context the guard refuses:
+
+- any tool whose `annotations.readOnlyHint` is not `true` (for example
+  `memory_set`, `fs_write`, `app_control`, `tool_dispatch` and
+  `code_mode_exec`), so no write tool and no code-mode projection can run;
+- the conditional side effect on the read-only UI tool `mcp_apps_status`:
+  `approvalId` or `decision` inputs (an OOB approval decision).
+
+Read-only App calls pass: `mcp_apps_status` without approval inputs, `task_list`,
+`memory_list`, `skill_list`, `knowledge_context`, `knowledge_vault_list`,
+`rag_collections`, `test_failures`, `sandbox_list`, `mcp_apps_diff` and
+`mcp_apps_budget` in an App/UI context answer normally.
+
+The refusal is one plain, stable shape with a fixed message, a stable code and
+no argument values:
+
+```json
+{
+  "ok": false,
+  "code": "UI_HOST_READ_ONLY",
+  "message": "This action is not available to UI hosts.",
+  "hint": "UI hosts can call read-only tools only. Nothing ran and no state changed. Ask the agent to run this action outside the view, or use the operator CLI or console route."
+}
+```
+
+The same guard also covers the Inspector 2.20.0 lesson (GHSA-pm8r-w6jq-59hg):
+the existing view tests in `console/tests/mcp-apps.test.ts` assert that every
+`ui://` HTML/JS document has no download attribute, `allow-downloads`, Blob or
+object URL, `download` action, `window.open`, `location` navigation, `<a href>`
+or `data:text/html` link, and no network API or external origin. Those checks
+run over all eight views and fail if a view adds one.
 
 ## What the agent sees
 
@@ -299,11 +374,14 @@ classes and name that advisory in the test comment.
   remote origin; if a future view needs an external origin, its
   `_meta.ui.csp` domains must list that origin and the test checks the
   declared set against the origins used in the HTML.
-- **Read-only stays (D17).** No write action is added to the views. The only
-  state-changing path remains the existing OOB approval decision in
+- **Read-only stays (D17, R302 / T81).** No write action is added to the views.
+  The only state-changing path remains the existing OOB approval decision in
   `mcp_apps_status`, which still requires an admin caller and explicit
-  `approvalId` + `decision` inputs; all other views and attached tools are
-  read-only.
+  `approvalId` + `decision` inputs; in an App/UI context the R302 read-only
+  guard refuses that side effect with `UI_HOST_READ_ONLY`, and all other views
+  and attached tools are read-only. The guard also refuses every non-read-only
+  tool in a marked App/UI context or an app-only tool. All eight view documents
+  carry no download, navigation, external link or network action.
 - **Off switch still removes the UI.** `AGENT_ENV_MCP_APPS=off` (and `0`,
   `false`, `disabled`) strips `_meta.ui` from every tool in `tools/list`,
   including the R232 attached read-only tools, while the tools keep answering
@@ -348,6 +426,17 @@ checks through `/mcp`:
   and wrong JSON-RPC shape; `_meta.ui.csp` and the CSP meta tag permit only
   declared origins (none here); the view posts only to `window.parent` and,
   after the handshake, only at the pinned host origin.
+- R302 / T81 read-only guard: every `tools/list` tool that carries `_meta.ui`
+  is annotated `readOnlyHint: true`; a read-only App call (`task_list`,
+  `mcp_apps_status` without approval inputs) passes; `memory_set` with the
+  app-origin marker is refused with code `UI_HOST_READ_ONLY` and message
+  `This action is not available to UI hosts.`; `tool_dispatch` and
+  `code_mode_exec` (`mcp.callProjected`) in the same App context are refused
+  before any target runs; the refusal never includes the argument key, value or
+  approval id, and the refused write leaves no stored memory row; an OOB
+  approval decision through `mcp_apps_status` in an App context is refused and
+  the row stays pending; the same write and decision without an App context
+  still pass; all eight views pass the static no-download/no-navigation checks.
 
 Run it from `console/`:
 
