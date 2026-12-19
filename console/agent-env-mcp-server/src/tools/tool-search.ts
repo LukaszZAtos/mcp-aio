@@ -7,6 +7,7 @@
  * The synonym table is language data, not agent-facing text.
  */
 
+import type { UsageRankingProvider } from '../store/usage-learning.js'
 import { lookupCapabilities, nearestCapability } from '../lib/capabilities.js'
 import { oneSentence, whenToUseFor } from '../lib/tool-discovery.js'
 
@@ -80,11 +81,7 @@ export interface ToolSearchResult {
   nearestCategory: ToolSearchNearestCategory | null
 }
 
-/** R54: optional learning signal. An empty store returns zero boosts and no pins. */
-export interface UsageRankingProvider {
-  boost: (toolName: string, queryClass: string) => number
-  pinned: string[]
-}
+export type { UsageRankingProvider }
 
 // i18n-data: synonym clusters and stopwords used for query matching only.
 const SYNONYM_CLUSTERS: string[][] = [
@@ -3162,6 +3159,8 @@ export function searchToolCatalog(
     limit?: number
     /** R54: optional usage-learning boost and gateway pinned list. */
     usage?: UsageRankingProvider | null
+    /** Only offline comparisons should opt out of protecting the strongest semantic match. */
+    protectLeader?: boolean
     /** R65: attach the read-only score trace to each hit; default output is unchanged. */
     explain?: boolean
   },
@@ -3298,7 +3297,7 @@ export function searchToolCatalog(
         score *= factor
         trace?.events.push({ kind: factor > 1 ? 'failure_read_only' : 'failure_penalty', op: 'multiply', value: factor })
       }
-      return { tool, ...base, score, trace }
+      return { tool, ...base, score, staticScore: score, trace }
     })
     .filter((item) => item.score > 0)
   // A generic action alone ("zagraj", "ustaw", "wyślij") is not a match: if
@@ -3351,13 +3350,21 @@ export function searchToolCatalog(
   // R54: small usage bonus/penalty after the no-match guards, so an empty or
   // unknown request behaves exactly as before. With no usage data the boost is
   // zero and the order is identical to the baseline.
+  const byName = (a: typeof scored[number], b: typeof scored[number]) =>
+    a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name)
+  const leader = options.usage && options.protectLeader !== false
+    ? scored.reduce((best, item) => item.score > best.score ||
+        (item.score === best.score && byName(item, best) < 0) ? item : best)
+    : null
   const queryClass = options.usage ? usageQueryClass(options.query) : ''
   if (options.usage) {
     for (const item of scored) {
-      item.score += options.usage.boost(item.tool.entry.name, queryClass)
+      const boost = options.usage.boost(item.tool.entry.name, queryClass)
+      item.score += boost
+      if (boost) item.trace?.events.push({ kind: 'usage_boost', op: 'add', value: boost })
     }
   }
-  scored.sort((a, b) => b.score - a.score || a.tool.entry.name.length - b.tool.entry.name.length || a.tool.entry.name.localeCompare(b.tool.entry.name))
+  scored.sort((a, b) => b.score - a.score || byName(a, b))
   // R54 auto-pinning (gateway profile): the most used tools that are a strong
   // match (at least 70% of the best score) go to the front in usage order; a
   // weak keyword overlap never displaces a clearly better tool. The tool list
@@ -3377,6 +3384,14 @@ export function searchToolCatalog(
         return 0
       })
     }
+  }
+  // Global popularity can order alternatives, but not displace the static
+  // winner. Personal preferences can break a tie after caller warmup.
+  if (leader && scored[0] !== leader) {
+    const first = scored[0]!
+    const personalTie = first.staticScore === bestOverall &&
+      options.usage?.hasPersonalHistory?.(first.tool.entry.name)
+    if (!personalTie) scored.unshift(scored.splice(scored.indexOf(leader), 1)[0]!)
   }
   const matches = scored.slice(0, limit).map((item) => {
     const hit = renderCompactHit(item.tool)
