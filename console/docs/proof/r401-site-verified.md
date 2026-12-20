@@ -194,11 +194,31 @@ All three runs pass every threshold.
 | `node scripts/install-matrix-data.mjs --check` | PASS — fresh; stale copy refused with exit 1 |
 | Chromium 375/1024 six-language QA + axe | PASS — 24 cases, 24 axe scans, 0 violations, 0 overflow, 0 console/page errors |
 | Lighthouse root page | PASS — median 99 / 100 / 100 / 100 |
-| `git pull --rebase origin main` before commit | PASS — run immediately before commit and before the proof update; no other chat commits reverted |
+| `git pull --rebase origin main` before commit | PASS — run immediately before commit; rebased onto `ef8405c4`; the proof update was applied on latest `main`; no other chat commits reverted |
 
 ## CI
 
-CI run URL: PENDING_CI_URL
+CI run URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50644748208
+
+Dispatched `ci.yml` by hand on `main` for commit
+`2f54f680735545359cc99213c3cabadfdc1771d3` (the R401 commit applied through
+the temporary helper workflow on top of `ef8405c4`). Result: **success**.
+All **22/22** workflow jobs passed, including `Root site`, `Host install
+matrix`, `Real Chromium`, `Site release sync`, `Documentation claims`,
+`Context cost claims`, `Console widths`, `Operator console`, `Node 20/22/24`,
+`Real Docker` and `Dependency and surface scan`.
+
+Check-runs on `2f54f680`: **22 success, 0 failure, 22 total, none pending**
+(all CI jobs). The push-triggered `Site version` run
+[50644664664](https://github.com/LukaszZAtos/mcp-aio/actions/runs/50644664664)
+on helper commit `0008da26` shows the two known failures `Deploy production
+site` and `Page against the repository` (7 check-runs on that commit: 5
+success, 2 failure); both stay red on the missing deploy credential and those
+workflows were not changed. This proof update also deletes the temporary
+helper workflow `.github/workflows/r401-helper.yml`.
+
+The full local 88-suite test run also passed on the rebased base:
+`ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (exit 0).
 
 ## Files
 
