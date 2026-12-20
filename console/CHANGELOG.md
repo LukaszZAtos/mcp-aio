@@ -5,6 +5,14 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+## 0.1.74 - 2026-12-20
+
+### Swarm simulation and project selection
+
+- The console and `orchestrator_autonomous_swarm` now describe simulated rounds explicitly. A simulation saves round history without creating Dojo runs, signing peer reviews, changing path leases, publishing contracts or completing workstreams. Use the mode toggle to persist settings.
+- Check previous swarm-generated completions against actual deliverables before relying on them. This release does not rewrite existing projects or historical runs.
+- Unknown project identifiers return `PROJECT_NOT_FOUND`. Empty reports contain no invented rounds. Unmeasured metrics and missing run identifiers or verification receipts are nullable.
+
 ### Registry usage measurements
 
 - Start new registry entries with zero pulls and outcomes. Manual reports now distinguish success from failure and send no invented timing or token measurements. Each optional metric has its own sample count.

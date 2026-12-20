@@ -667,7 +667,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     error.status = fetchMode.status
     throw error
   }
-  let body = dynamicFetch ? dynamicFetch(url) : fetchMode.body
+  let body = dynamicFetch ? await dynamicFetch(url) : fetchMode.body
   if (!dynamicFetch && url.includes('cursor=cursor-2')) {
     body = {
       ok: true,
@@ -856,6 +856,18 @@ try {
   text = retryMount.container.textContent ?? ''
   assert.ok(text.includes('Recovered'), 'retry loads the feedback list')
   assert.equal(retryMount.container.querySelector('[role="alert"]'), null, 'retry clears the error alert')
+  let finishRefresh!: (value: unknown) => void
+  dynamicFetch = () => new Promise(resolve => { finishRefresh = resolve })
+  await act(async () => retryMount.root.render(createElement(FeedbackView, { refreshSignal: 1 })))
+  assert.ok(retryMount.container.textContent?.includes('Recovered'), 'background refresh keeps the current list visible')
+  await act(async () => {
+    finishRefresh({ ok: true, items: [{ id: 'later', ts: '2026-12-17T09:10:00.000Z', type: 'bug',
+      message: 'New response', tool: 'task_list' }], total: 1, limit: 50, nextCursor: null,
+      counts: { byType: { bug: 1 }, byTool: { task_list: 1 } } })
+  })
+  assert.ok(retryMount.container.textContent?.includes('New response'))
+  assert.ok(!retryMount.container.textContent?.includes('Recovered'))
+  dynamicFetch = null
   await act(async () => retryMount.root.unmount())
 
   // R90: filter change sends the query, resets the cursor/list and writes the URL.

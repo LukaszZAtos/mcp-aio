@@ -47,7 +47,7 @@
   "agenci-i-zmapowane-skille-fi14f3": "Agentes y habilidades asignadas",
   "agenci-licytuja-strumienie-robocze-na-6u7ghr": "Los agentes pujan por los flujos de trabajo según la idoneidad del rol, la especialización de la ruta y la disponibilidad de dependencias.",
   "agenci-online-handoffy-i5sqf4": "Agentes en línea y traspasos",
-  "agenci-samodzielnie-licytuja-strumienie-robocze-7778jq": "Los agentes pujan ellos mismos por los flujos de trabajo, resuelven colisiones de bloqueo de escritura y ejecutan una revisión cruzada entre pares (",
+  "swarm.simulationNotice": "La simulación guarda el historial de la ronda. No ejecuta tareas de Dojo, aprueba revisiones ni modifica el proyecto.",
   "agenci-uzywaja-w-wywolaniach-ho6nd4": "Los agentes usan en las llamadas",
   "agent-behavior-audit-prompty-i-uprawnienia-2jz9ck": "Auditoría del comportamiento de agentes (prompts y permisos)",
   "agent-brainstorming-kanwa-strategii-i-bhn02e": "Lluvia de ideas de agentes: lienzo de estrategia y enrutamiento A2A de mensajes en vivo",
@@ -296,5 +296,6 @@
   "archetyp-behawioralny-agent-persona-modeler-u5dqql": "Arquetipo de comportamiento (YAML del modelador de personas de agentes)",
   "archetyp-yaml-0-1-8o7nwy": "Arquetipo YAML: {0} ({1})",
   "archetyp-zadania-6mjdwr": "Arquetipo de tarea:",
-  "archetypow-lndspf": "arquetipos ("
+  "archetypow-lndspf": "arquetipos (",
+  "swarm.legacyNotice": "La última ejecución de estas tareas completadas corresponde a una simulación anterior. Comprueba los resultados antes de aceptar el trabajo."
 }

@@ -752,6 +752,55 @@ export function analyzeWorkstreamDependencies(project: OrchestrationProject): De
   }
 }
 
+// Mutates only the supplied workstreams. Simulations must pass a private copy.
+export function partitionWorkstreamPaths(workstreams: AgentWorkstream[], now: string): number {
+  let removedCount = 0
+
+  // Sort more specific patterns first so earlier/narrower owners keep explicit files while broad owners yield overlaps
+  const active = workstreams.filter((w) => w.status !== 'done')
+  const claimedByEarlier: Array<{ ownerId: string; pat: string }> = []
+
+  // Pass 1: exact files / deep patterns first
+  const entries: Array<{
+    ws: AgentWorkstream
+    pat: string
+    specificity: number
+  }> = []
+  for (const ws of active) {
+    for (const pat of ws.ownedPaths) {
+      const wildPenalty = (pat.match(/\*/g) ?? []).length * 10
+      const depthScore = normalizeRepoPath(pat).split('/').length * 5 - wildPenalty
+      entries.push({ ws, pat, specificity: depthScore })
+    }
+  }
+  entries.sort((a, b) => b.specificity - a.specificity)
+
+  const keptByWs = new Map<string, string[]>()
+  for (const ws of active) keptByWs.set(ws.id, [])
+
+  for (const item of entries) {
+    const collides = claimedByEarlier.some(
+      (prev) => prev.ownerId !== item.ws.id && patternsOverlap(prev.pat, item.pat),
+    )
+    if (collides) {
+      removedCount += 1
+      // Demote colliding claim to readOnlyPaths so the agent can still read it!
+      if (!item.ws.readOnlyPaths.includes(item.pat)) {
+        item.ws.readOnlyPaths.push(item.pat)
+      }
+    } else {
+      claimedByEarlier.push({ ownerId: item.ws.id, pat: item.pat })
+      keptByWs.get(item.ws.id)!.push(item.pat)
+    }
+  }
+
+  for (const ws of active) {
+    ws.ownedPaths = keptByWs.get(ws.id) ?? ws.ownedPaths
+    ws.updatedAt = now
+  }
+  return removedCount
+}
+
 function isOrchestratorState(value: unknown): boolean {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as Partial<PersistedOrchestratorState>).projects)
 }
@@ -1077,50 +1126,7 @@ export class OrchestratorStore {
       const project = projects.find((p) => p.id === projectId)
       if (!project) return null
       const now = new Date().toISOString()
-      let removedCount = 0
-
-      // Sort more specific patterns first so earlier/narrower owners keep explicit files while broad owners yield overlaps
-      const active = project.workstreams.filter((w) => w.status !== 'done')
-      const claimedByEarlier: Array<{ ownerId: string; pat: string }> = []
-
-      // Pass 1: exact files / deep patterns first
-      const entries: Array<{
-        ws: AgentWorkstream
-        pat: string
-        specificity: number
-      }> = []
-      for (const ws of active) {
-        for (const pat of ws.ownedPaths) {
-          const wildPenalty = (pat.match(/\*/g) ?? []).length * 10
-          const depthScore = normalizeRepoPath(pat).split('/').length * 5 - wildPenalty
-          entries.push({ ws, pat, specificity: depthScore })
-        }
-      }
-      entries.sort((a, b) => b.specificity - a.specificity)
-
-      const keptByWs = new Map<string, string[]>()
-      for (const ws of active) keptByWs.set(ws.id, [])
-
-      for (const item of entries) {
-        const collides = claimedByEarlier.some(
-          (prev) => prev.ownerId !== item.ws.id && patternsOverlap(prev.pat, item.pat),
-        )
-        if (collides) {
-          removedCount += 1
-          // Demote colliding claim to readOnlyPaths so the agent can still read it!
-          if (!item.ws.readOnlyPaths.includes(item.pat)) {
-            item.ws.readOnlyPaths.push(item.pat)
-          }
-        } else {
-          claimedByEarlier.push({ ownerId: item.ws.id, pat: item.pat })
-          keptByWs.get(item.ws.id)!.push(item.pat)
-        }
-      }
-
-      for (const ws of active) {
-        ws.ownedPaths = keptByWs.get(ws.id) ?? ws.ownedPaths
-        ws.updatedAt = now
-      }
+      const removedCount = partitionWorkstreamPaths(project.workstreams, now)
 
       if (removedCount > 0) {
         project.messages.unshift({

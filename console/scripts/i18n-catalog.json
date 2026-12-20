@@ -544,8 +544,12 @@
   "pl": "Agenci Online & Handoffy"
  },
  {
-  "key": "agenci-samodzielnie-licytuja-strumienie-robocze-7778jq",
-  "pl": "Agenci samodzielnie licytują strumienie robocze, rozstrzygają kolizje blokad zapisu, przeprowadzają krzyżowy Peer Review ("
+  "key": "swarm.legacyNotice",
+  "pl": "Ostatnie wykonanie tych ukończonych zadań pochodzi ze starej symulacji. Sprawdź rezultaty przed zaakceptowaniem pracy."
+ },
+ {
+  "key": "swarm.simulationNotice",
+  "pl": "Symulacja zapisuje historię rundy. Nie uruchamia zadań Dojo, nie zatwierdza przeglądów i nie zmienia projektu."
  },
  {
   "key": "agenci-uzywaja-w-wywolaniach-ho6nd4",
@@ -1582,10 +1586,6 @@
  {
   "key": "api-schema-evqpxy",
   "pl": "Schemat API"
- },
- {
-  "key": "approved-by-l38euf",
-  "pl": "Zatwierdzone przez"
  },
  {
   "key": "archetyp-behawioralny-agent-persona-modeler-u5dqql",
@@ -6310,10 +6310,6 @@
  {
   "key": "i-odpowiedzi-metryki-zdrowia-i-gvajsk",
   "pl": "i odpowiedzi), metryki zdrowia i RTT Heartbeat oraz częstotliwość wywołań i błędy per serwer MCP do podpisanego raportu PDF."
- },
- {
-  "key": "i-uruchamiaja-rownolegle-pule-zadan-zwjda3",
-  "pl": ") i uruchamiają równoległe pule zadań Dojo bez ingerencji operatora."
  },
  {
   "key": "i-uruchom-je-aby-zobaczyc-q3ifb4",
@@ -14264,10 +14260,6 @@
   "pl": "Powtórzony odczyt"
  },
  {
-  "key": "powyzej-aby-agenci-automatycznie-przeprowadzili-p089l0",
-  "pl": "powyżej, aby agenci automatycznie przeprowadzili licytację strumieni roboczych, podpisali plany Peer Review i wykonali równoległe zadania Dojo."
- },
- {
   "key": "powyzej-aby-zapisac-2kcjvk",
   "pl": "powyżej, aby zapisać"
  },
@@ -19588,14 +19580,6 @@
   "pl": "Uruchom Agenta z tym Pakietem"
  },
  {
-  "key": "uruchom-autonomiczny-cykl-roju-zero-uqid0p",
-  "pl": "„Uruchom autonomiczny cykl roju (Zero-Touch)”"
- },
- {
-  "key": "uruchom-autonomiczny-cykl-roju-zero-xh3dze",
-  "pl": "Uruchom autonomiczny cykl roju (Zero-Touch)"
- },
- {
   "key": "uruchom-build-przed-wysylka-8z9zl5",
   "pl": "Uruchom build przed wysyłką"
  },
@@ -22822,10 +22806,6 @@
  {
   "key": "wyzwalacze-kamieni-milowych-i3cq4k",
   "pl": "Wyzwalacze kamieni milowych:"
- },
- {
-  "key": "wyzwol-cykl-pomiarowy-przepustowosci-leju8w",
-  "pl": "Wyzwól cykl pomiarowy przepustowości"
  },
  {
   "key": "wyzwol-cykliczne-6od1fv",

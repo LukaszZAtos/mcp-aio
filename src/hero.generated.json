@@ -1,7 +1,7 @@
 {
   "generatedBy": "scripts/capture-hero.mjs",
-  "capturedAt": "2026-12-20T06:08:42.402Z",
-  "version": "0.1.73",
+  "capturedAt": "2026-12-20T13:05:14.507Z",
+  "version": "0.1.74",
   "toolCount": 382,
   "groupCount": 52,
   "overviewEntryCount": 382,
@@ -24,48 +24,48 @@
     {
       "lang": "en",
       "file": "console-overview-en.png",
-      "bytes": 827485,
-      "sha256": "0f5340e85e7247739c0dc77e5a28562eba21db42b0d08ed9cdfec4757876bbc9",
+      "bytes": 812834,
+      "sha256": "41d6fa38d400e018996d731412c8c6a40b6a32220e0db47f546f20eb9a7f9daf",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "pl",
       "file": "console-overview-pl.png",
-      "bytes": 842751,
-      "sha256": "39c28fd3e6ea72b45058c323244cf1cb09ea491c43e166575c014d2db5d78ad4",
+      "bytes": 832591,
+      "sha256": "084e6621e934800f87c409b32e6a985fd49f874bef385bf333ea0684e582acc0",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "de",
       "file": "console-overview-de.png",
-      "bytes": 853339,
-      "sha256": "1b57ec9066b37c90ecb88be7c85c2286d087bae7038e4a8607af5642fa54162c",
+      "bytes": 834805,
+      "sha256": "d892256f218e14cc101e322a3584e52e6d02cf4eff41caa7a66a1787ea8a7337",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "es",
       "file": "console-overview-es.png",
-      "bytes": 865939,
-      "sha256": "1f192ab14ac4814d5001e3ca33d318443e3ed629d36eeb5aa252483e7bfe1c23",
+      "bytes": 845797,
+      "sha256": "0d572733713ffac9289feff53bf544045269867fd10d6692a5840da2e61ac504",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "fr",
       "file": "console-overview-fr.png",
-      "bytes": 865197,
-      "sha256": "8459e7f7987bebb1c9756ad59c95a87a483b669109ec3bf955c609ced18d6408",
+      "bytes": 844953,
+      "sha256": "735f69a3abbed6b753962cd9a9862f43c69403352ee49d334177e02fdbf6c51c",
       "width": 2880,
       "height": 1800
     },
     {
       "lang": "uk",
       "file": "console-overview-uk.png",
-      "bytes": 813410,
-      "sha256": "73a2647f6088d6f23fe9196c41935af8d77bebe30e0fbffd903cde0bbe2fa3ca",
+      "bytes": 797144,
+      "sha256": "291b0afdf5bc8b56f592165ebc602491da0528e30f0d74dae68c62b152c445a7",
       "width": 2880,
       "height": 1800
     }

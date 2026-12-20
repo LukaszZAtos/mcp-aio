@@ -398,16 +398,20 @@ async function main(): Promise<void> {
   const parsedReleases = parseChangelog(changelogSource)
   assert.equal(releaseHistory.source, 'console/CHANGELOG.md', 'history names CHANGELOG.md as its only source')
   assert.deepEqual(releaseHistory.releases, parsedReleases, 'generated history equals the parsed CHANGELOG.md entries')
-  assert.equal(parsedReleases[0].version, '0.1.73')
+  assert.equal(parsedReleases[0].version, '0.1.74')
   assert.equal(parsedReleases[0].date, '2026-12-20')
   assert.deepEqual(
     parsedReleases.slice(0, 2).map((entry: any) => [entry.version, entry.date]),
-    [['0.1.73', '2026-12-20'], ['0.1.72', '2026-12-16']],
+    [['0.1.74', '2026-12-20'], ['0.1.73', '2026-12-20']],
     'last two CHANGELOG entries are present',
   )
   const latestEntry = JSON.stringify(parsedReleases[0])
+  for (const term of ['Swarm simulation', 'PROJECT_NOT_FOUND', 'Registry usage measurements']) {
+    assert.ok(latestEntry.includes(term), `0.1.74 includes ${term}`)
+  }
+  const previousEntry = JSON.stringify(parsedReleases[1])
   for (const term of ['fs_grep', 'Skill selection', 'Skill imports', 'R369']) {
-    assert.ok(latestEntry.includes(term), `0.1.73 generated entry stays as written in CHANGELOG (${term})`)
+    assert.ok(previousEntry.includes(term), `0.1.73 generated entry stays as written in CHANGELOG (${term})`)
   }
   for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
     assert.equal(releaseCopies[code].items, undefined, `${code} releases copy has no hand-kept items`)
@@ -476,7 +480,7 @@ async function main(): Promise<void> {
   const productVersion = productSourceText.match(/version:\s*'([^']+)'/)?.[1]
   const toolsCatalogText = await read('src/tools-catalog.generated.json')
   const toolsCatalog = JSON.parse(toolsCatalogText)
-  const factsOutput = `ok   tools      page=${FACTS.tools} repo=${FACTS.tools}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}\nok   hosts      page=${FACTS.hosts} repo=${FACTS.hosts}\nfacts match: 0.1.73 with ${FACTS.tools} tools in ${FACTS.groups} groups, ${FACTS.hosts} hosts, 88 test suites, 7 client profiles`
+  const factsOutput = `ok   tools      page=${FACTS.tools} repo=${FACTS.tools}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}\nok   hosts      page=${FACTS.hosts} repo=${FACTS.hosts}\nfacts match: 0.1.74 with ${FACTS.tools} tools in ${FACTS.groups} groups, ${FACTS.hosts} hosts, 88 test suites, 7 client profiles`
   const base = {
     changelog: changelogSource,
     history: releaseHistory,
@@ -490,17 +494,17 @@ async function main(): Promise<void> {
   assert.equal(evaluateReleaseSync(base).ok, true, 'current tree passes Site release sync')
   const bumped = evaluateReleaseSync({
     ...base,
-    changelog: `## 0.1.74 - 2026-12-21\n\n### Fake release\n\nFake text.\n\n${changelogSource}`,
+    changelog: `## 0.1.75 - 2026-12-21\n\n### Fake release\n\nFake text.\n\n${changelogSource}`,
   })
   assert.equal(bumped.ok, false, 'a newer CHANGELOG version fails the gate')
-  assert.ok(bumped.failures.some((line: string) => line.includes('0.1.74') && line.includes('newer than the site footer')), 'gate names the newer version and the footer')
+  assert.ok(bumped.failures.some((line: string) => line.includes('0.1.75') && line.includes('newer than the site footer')), 'gate names the newer version and the footer')
   const missingLastTwo = evaluateReleaseSync({
     ...base,
-    history: { source: releaseHistory.source, releases: releaseHistory.releases.filter((entry: any) => !['0.1.73', '0.1.72'].includes(entry.version)) },
+    history: { source: releaseHistory.source, releases: releaseHistory.releases.filter((entry: any) => !['0.1.74', '0.1.73'].includes(entry.version)) },
   })
   assert.equal(missingLastTwo.ok, false, 'missing last two CHANGELOG entries fail the gate')
+  assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.74')))
   assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.73')))
-  assert.ok(missingLastTwo.failures.some((line: string) => line.includes('0.1.72')))
   const wrongFacts = evaluateReleaseSync({
     ...base,
     checkFacts: { ok: false, exitCode: 1, command: 'check:facts', output: `FAIL tools page=${FACTS.tools} repo=${FACTS.tools + 1}\nok   groups     page=${FACTS.groups} repo=${FACTS.groups}` },

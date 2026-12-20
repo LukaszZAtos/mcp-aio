@@ -365,6 +365,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<FeedbackErrorState | null>(null)
   const [reload, setReload] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreFailed, setMoreFailed] = useState(false)
   const [reviewing, setReviewing] = useState<{ id: string; status: FeedbackReviewStatus } | null>(null)
@@ -372,6 +373,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   const [quarantineTarget, setQuarantineTarget] = useState<FeedbackPageView['items'][number] | null>(null)
   const [dialogError, setDialogError] = useState<FeedbackReviewErrorState | null>(null)
   const [notice, setNotice] = useState<ReviewNotice | null>(null)
+  const loadedFilters = useRef<FeedbackFilters | null>(null)
   const requestSeq = useRef(0)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const confirmRef = useRef<HTMLButtonElement | null>(null)
@@ -399,9 +401,15 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   useEffect(() => {
     let live = true
     const seq = ++requestSeq.current
-    setLoading(true)
+    setRefreshing(true)
+    // A background sync should keep the last list mounted. A different
+    // filter must never show the previous results while its request runs.
+    if (loadedFilters.current !== filters) {
+      loadedFilters.current = null
+      setLoading(true)
+      setPage(null)
+    }
     setError(null)
-    setPage(null)
     setLoadingMore(false)
     setMoreFailed(false)
     void (async () => {
@@ -410,15 +418,25 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
         if (!live || seq !== requestSeq.current) return
         const parsed = parseFeedbackPage(raw)
         if (!parsed) {
+          loadedFilters.current = null
+          setPage(null)
           setError('invalid')
           return
         }
+        loadedFilters.current = filters
         setPage(parsed)
         setToolOptions((current) => mergeToolOptions(current, parsed))
       } catch (caught) {
-        if (live && seq === requestSeq.current) setError(classifyFeedbackError(caught))
+        if (live && seq === requestSeq.current) {
+          loadedFilters.current = null
+          setPage(null)
+          setError(classifyFeedbackError(caught))
+        }
       } finally {
-        if (live && seq === requestSeq.current) setLoading(false)
+        if (live && seq === requestSeq.current) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       }
     })()
     return () => {
@@ -435,7 +453,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
   }, [notice])
 
   const loadMore = useCallback(async () => {
-    if (!page?.nextCursor || loadingMore) return
+    if (!page?.nextCursor || refreshing || loadingMore) return
     const seq = requestSeq.current
     setLoadingMore(true)
     setMoreFailed(false)
@@ -459,7 +477,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
     } finally {
       if (seq === requestSeq.current) setLoadingMore(false)
     }
-  }, [filters, loadingMore, page])
+  }, [filters, loadingMore, page, refreshing])
 
   const changeFilters = (patch: Partial<FeedbackFilters>) => {
     const nextPatch = { ...patch }
@@ -577,7 +595,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
             <button
               type="button"
               onClick={triggerRefresh}
-              disabled={loading}
+              disabled={refreshing || loading}
               className="inline-flex min-h-[34px] shrink-0 items-center gap-2 self-start border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
             >
               <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -805,7 +823,7 @@ export function FeedbackView({ refreshSignal = 0 }: { refreshSignal?: number }) 
                   <button
                     type="button"
                     onClick={() => void loadMore()}
-                    disabled={loadingMore}
+                    disabled={refreshing || loadingMore}
                     className="inline-flex min-h-[34px] items-center border border-line bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ph/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph disabled:opacity-60"
                   >
                     {loadingMore ? __t('feedback.more.loading') : __t('feedback.more')}

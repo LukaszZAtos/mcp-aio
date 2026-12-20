@@ -6789,8 +6789,8 @@ export interface SwarmTaskAssignmentItem {
   runnerUpBidScore: number | null
   negotiatedWritePaths: string[]
   deconflictedPathsCount: number
-  peerReviewSignoffAgentId: string
-  peerReviewSignoffVerdict: 'approved'
+  peerReviewSignoffAgentId: string | null
+  peerReviewSignoffVerdict: 'approved' | 'proposed' | 'unassigned'
   executionBatchWave: number
 }
 
@@ -6799,13 +6799,13 @@ export interface SwarmParallelJobExecution {
   workstreamId: string
   agentId: string
   agentName: string
-  dojoRunId: string
+  dojoRunId: string | null
   batchWave: number
   status: 'queued' | 'running' | 'succeeded' | 'failed'
   targetPaths: string[]
   tokensUsed: number
   durationMs: number
-  verificationReceiptSha256: string
+  verificationReceiptSha256: string | null
   outputSummary: string
   startedAt: string
   completedAt: string
@@ -6821,6 +6821,7 @@ export interface SwarmNegotiationMessage {
 }
 
 export interface SwarmNegotiationRoundRecord {
+  metricSource?: 'simulation'
   roundId: string
   projectId: string
   projectName: string
@@ -6843,6 +6844,8 @@ export interface SwarmNegotiationRoundRecord {
 }
 
 export interface AutonomousSwarmModeReport {
+  metricSource: 'simulation'
+  legacySimulationWorkstreamIds: string[]
   generatedAt: string
   projectId: string
   projectName: string

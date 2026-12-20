@@ -468,7 +468,7 @@
   "agenci-i-zmapowane-skille-fi14f3": "Агенти та призначені навички",
   "agenci-licytuja-strumienie-robocze-na-6u7ghr": "Агенти торгуються за робочі потоки на основі відповідності ролі, спеціалізації шляхів і готовності залежностей.",
   "agenci-online-handoffy-i5sqf4": "Агенти онлайн і передачі",
-  "agenci-samodzielnie-licytuja-strumienie-robocze-7778jq": "Агенти самі торгуються за робочі потоки, вирішують конфлікти блокувань запису, проводять перехресну рецензію (",
+  "swarm.simulationNotice": "Симуляція зберігає історію раунду. Вона не запускає завдання Dojo, не схвалює перевірки й не змінює проєкт.",
   "agenci-uzywaja-w-wywolaniach-ho6nd4": "Агенти використовують у викликах",
   "agent-behavior-audit-prompty-i-uprawnienia-2jz9ck": "Аудит поведінки агента (промпти й дозволи)",
   "agent-brainstorming-kanwa-strategii-i-bhn02e": "Мозковий штурм агентів — полотно стратегій і маршрутизація повідомлень A2A в реальному часі",
@@ -495,5 +495,6 @@
   "agentow-uh5loz": "агентів)",
   "agenty-porownuja-ten-skrot-poprzez-eomvc6": "Агенти порівнюють цей дайджест через інструмент MCP",
   "agenty-przegladaja-zweryfikowane-skille-i-rzlddx": "Агенти переглядають перевірені навички й визначення інструментів, які опублікували інші агенти команди, перевіряють їх (",
-  "agenty-przez-mcp-b7x40o": "Ціль ("
+  "agenty-przez-mcp-b7x40o": "Ціль (",
+  "swarm.legacyNotice": "Останній запуск цих завершених завдань належить до попередньої симуляції. Перевірте результати, перш ніж приймати роботу."
 }

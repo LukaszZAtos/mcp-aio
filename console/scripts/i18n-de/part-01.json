@@ -47,7 +47,7 @@
   "agenci-i-zmapowane-skille-fi14f3": "Agenten und zugeordnete Skills",
   "agenci-licytuja-strumienie-robocze-na-6u7ghr": "Agenten bieten auf die Workstreams nach Rollenpassung, Pfadspezialisierung und Bereitschaft der Abhängigkeiten.",
   "agenci-online-handoffy-i5sqf4": "Agenten online & Übergaben",
-  "agenci-samodzielnie-licytuja-strumienie-robocze-7778jq": "Agenten bieten selbst auf die Workstreams, lösen Schreibsperrkonflikte und führen ein gegenseitiges Peer-Review aus (",
+  "swarm.simulationNotice": "Die Simulation speichert den Rundenverlauf. Sie startet keine Dojo-Aufgaben, genehmigt keine Reviews und ändert das Projekt nicht.",
   "agenci-uzywaja-w-wywolaniach-ho6nd4": "Agenten nutzen in Aufrufen",
   "agent-behavior-audit-prompty-i-uprawnienia-2jz9ck": "Audit des Agentenverhaltens (Prompts und Rechte)",
   "agent-brainstorming-kanwa-strategii-i-bhn02e": "Agenten-Brainstorming — Strategie-Canvas und Live-A2A-Nachrichtenzustellung",
@@ -296,5 +296,6 @@
   "archetyp-behawioralny-agent-persona-modeler-u5dqql": "Verhaltensarchetyp (Agent Persona Modeler YAML)",
   "archetyp-yaml-0-1-8o7nwy": "YAML-Archetyp: {0} ({1})",
   "archetyp-zadania-6mjdwr": "Aufgabenarchetyp:",
-  "archetypow-lndspf": "Archetypen ("
+  "archetypow-lndspf": "Archetypen (",
+  "swarm.legacyNotice": "Der letzte Lauf dieser abgeschlossenen Aufgaben stammt aus einer früheren Simulation. Prüfen Sie die Ergebnisse vor der Abnahme."
 }

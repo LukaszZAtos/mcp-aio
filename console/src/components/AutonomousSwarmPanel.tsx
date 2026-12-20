@@ -158,7 +158,7 @@ export function AutonomousSwarmPanel({
       const round = res.swarm.latestNegotiationRound
       if (round) {
         setNotice(
-          __t('runda-roju-0-ukonczona-w-aw9ct1', { 0: round.roundId, 1: round.totalSwarmDurationMs, 2: round.assignments.length, 3: round.autoApprovedPeerReviewsCount, 4: round.parallelJobsSucceededCount, 5: round.parallelJobsLaunchedCount }),
+          __t('symulacja-dry-run-x7m2wp') + ' · ' + __t('runda-roju-0-ukonczona-w-aw9ct1', { 0: round.roundId, 1: round.totalSwarmDurationMs, 2: round.assignments.length, 3: round.autoApprovedPeerReviewsCount, 4: round.parallelJobsSucceededCount, 5: round.parallelJobsLaunchedCount }),
         )
       }
       onSwarmCycleCompleted()
@@ -201,7 +201,7 @@ export function AutonomousSwarmPanel({
               </span>
             </div>
             <p className="text-xs text-muted-ink mt-0.5">
-              {__t('agenci-samodzielnie-licytuja-strumienie-robocze-7778jq')}<code className="font-mono">SELF_SIGNOFF_FORBIDDEN</code>{__t('i-uruchamiaja-rownolegle-pule-zadan-zwjda3')}{' '}</p>
+              {__t('swarm.simulationNotice')}</p>
           </div>
         </div>
 
@@ -240,7 +240,7 @@ export function AutonomousSwarmPanel({
             <span>
               {runningCycle
                 ? __t('negocjacja-i-rownolegle-wykonanie-vwymgc')
-                : __t('uruchom-autonomiczny-cykl-roju-zero-xh3dze')}
+                : __t('symulacja-dry-run-x7m2wp')}
             </span>
           </button>
         </div>
@@ -350,6 +350,14 @@ export function AutonomousSwarmPanel({
         </div>
       </div>
 
+      {!!report?.legacySimulationWorkstreamIds?.length && (
+        <div role="alert" className="m-4 p-3 rounded-md border border-warn text-xs text-ink">
+          <p>{__t('swarm.legacyNotice')}</p>
+          <ul className="mt-1 list-disc pl-4 font-mono break-all">
+            {report.legacySimulationWorkstreamIds.map(id => <li key={id}>{id}</li>)}
+          </ul>
+        </div>
+      )}
       {error && (
         <div className="m-4 p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -370,7 +378,7 @@ export function AutonomousSwarmPanel({
           <h3 className="text-xs font-semibold text-ink">
             {__t('brak-wykonanych-rund-autonomicznej-negocjacji-rz6x2i')}</h3>
           <p className="text-xs text-muted-ink max-w-xl mx-auto">
-            {__t('kliknij-ty7cdf')}{' '}<strong>{__t('uruchom-autonomiczny-cykl-roju-zero-uqid0p')}</strong> {__t('powyzej-aby-agenci-automatycznie-przeprowadzili-p089l0')}{' '}</p>
+            {__t('symulacja-dry-run-x7m2wp')}</p>
         </div>
       ) : (
         <div className="p-4 space-y-4">
@@ -492,7 +500,7 @@ export function AutonomousSwarmPanel({
                       <td className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ok/40 bg-ok/10 text-ink text-xs font-mono">
                           <ShieldCheck className="w-3 h-3" />
-                          <span>{__t('approved-by-l38euf')}{' '}{asg.peerReviewSignoffAgentId}</span>
+                          <span>{asg.peerReviewSignoffAgentId ?? '—'}</span>
                         </span>
                       </td>
                     </tr>
@@ -539,18 +547,15 @@ export function AutonomousSwarmPanel({
                   </div>
 
                   <div className="pt-1 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-muted-ink">
-                    <span>
-                      {job.durationMs} ms · {job.tokensUsed} tok · SHA-256:{' '}
-                      {job.verificationReceiptSha256.slice(0, 10)}…
-                    </span>
-                    <button
+                    <span>{job.durationMs} ms · {job.tokensUsed} tok</span>
+                    {job.dojoRunId && <button
                       type="button"
-                      onClick={() => onNavigate('dojo', job.dojoRunId)}
+                      onClick={() => onNavigate('dojo', job.dojoRunId!)}
                       className="inline-flex items-center gap-1 text-accent hover:underline cursor-pointer"
                     >
                       <span>Dojo Run {job.dojoRunId}</span>
                       <ArrowUpRight className="w-3 h-3" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}

@@ -59,6 +59,7 @@ try {
     window.fetch = () => Promise.resolve(Response.json({ swarm: {
       config: { enabled: false, negotiationStrategy: 'critical_path_first', maxParallelJobs: 2,
         autoResolvePathLeases: true, autoPeerReviewQuorum: true },
+      legacySimulationWorkstreamIds: ['legacy-task-42'],
       swarmMetrics: { totalAutonomousRounds: 0, totalParallelJobsCompleted: 0, avgNegotiationConsensusPct: null },
       recentRoundsHistory: [],
     } }))
@@ -66,8 +67,9 @@ try {
   })
   const actions = page.locator('button').first()
   await page.waitForFunction(() => document.querySelectorAll('button:enabled').length >= 3 &&
-    document.body.innerText.includes('SELF_SIGNOFF_FORBIDDEN'))
+    document.body.innerText.includes('Dojo'))
   assert.ok(await actions.isEnabled())
+  await page.getByRole('alert').getByText('legacy-task-42').waitFor()
   assert.doesNotMatch(await page.locator('body').innerText(), /94%|95%/)
   await page.evaluate(() => {
     window.fetch = () => Promise.resolve(Response.json({ error: 'PROJECT_NOT_FOUND' }, { status: 404 }))

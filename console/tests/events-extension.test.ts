@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
 import { EventStore, decodeEventCursor, encodeEventCursor } from '../agent-env-mcp-server/src/store/events.js'
-import { isPrivateAddress } from '../agent-env-mcp-server/src/store/webhooks.js'
+import { WebhookService, isPrivateAddress } from '../agent-env-mcp-server/src/store/webhooks.js'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -92,6 +92,29 @@ function homeConfig(home: string): Config {
     authMaxFailures: 10,
     authLockMs: 5 * 60_000,
   }
+}
+
+async function checkWebhookShutdown(stores: ConstructorParameters<typeof WebhookService>) {
+  const service = new WebhookService(...stores)
+  let release!: () => void
+  const blocked = new Promise<void>(resolve => { release = resolve })
+  let started = false
+  service.cleanup = async () => {
+    started = true
+    await blocked
+  }
+  service.start()
+  assert.ok(started)
+  let stopped = false
+  const shutdown = service.stop().then(() => { stopped = true })
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.equal(stopped, false, 'stop must drain an in-flight webhook poll before deleting its storage')
+  } finally {
+    release()
+    await shutdown
+  }
+  assert.ok(stopped)
 }
 
 async function main(): Promise<void> {
@@ -826,6 +849,7 @@ async function main(): Promise<void> {
     try {
       // URL gates while only the enable switch is on: http and private targets must be refused.
       process.env.AGENT_ENV_EVENTS_WEBHOOK_ENABLED = '1'
+      await checkWebhookShutdown([stores.events, stores.tokens])
       process.env.AGENT_ENV_EVENTS_WEBHOOK_POLL_MS = '30'
       process.env.AGENT_ENV_EVENTS_WEBHOOK_BACKOFF_MS = '30'
       process.env.AGENT_ENV_EVENTS_WEBHOOK_MAX_ATTEMPTS = '3'

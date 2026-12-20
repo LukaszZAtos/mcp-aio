@@ -1239,6 +1239,11 @@ async function main() {
       })
       await page.mouse.move(VIEWPORT.width - 20, 20)
 
+      if (route === 'feedback' || route === 'feedbackReview') {
+        const expected = route === 'feedbackReview' ? ui.expectRows : ui.expectFiltered
+        await page.waitForFunction(count => document.querySelectorAll('main ol li').length === count,
+          expected, { timeout: 30_000 })
+      }
       const info = await page.evaluate(() => {
         const main = document.querySelector('main')
         const headers = [...document.querySelectorAll('main table thead th')].map((el) => (el.textContent || '').trim())

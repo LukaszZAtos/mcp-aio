@@ -1,6 +1,6 @@
 # Context cost model with prompt cache (R270 / T65)
 
-**Date:** 2026-12-20. **Version:** 0.1.73; 382 tools in 52 groups, 88 test
+**Date:** 2026-12-20. **Version:** 0.1.74; 382 tools in 52 groups, 88 test
 suites, 7 client profiles, 20 hosts. **Scope:** a dated cost addendum only. It
 does not change any measured table, threshold, frozen set, ranking, harness
 number, tool or code. The T55 table in
@@ -210,7 +210,7 @@ measured prices and this section can be re-evaluated.
 
 ## 5. Live prefix check (R290 / T79)
 
-Measured 2026-12-20 on version 0.1.73 with the internal script
+Measured 2026-12-20 on version 0.1.74 with the internal script
 `console/scripts/context-cost-check.mts --live` (not an MCP tool). The script
 starts the console app in-process on a local port with a temporary home, reads
 `tools/list` twice per profile in one instance and once more after a fresh

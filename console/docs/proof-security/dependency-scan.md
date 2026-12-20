@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 372 |
-| Source lines scanned | 189387 |
+| Source lines scanned | 189230 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 120 |
 | `shell: false` occurrences | 28 |
@@ -93,7 +93,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `agent-env-mcp-server/src/lib/otel.ts:72,80,87` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/egress.ts:160` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/sandbox/runner.ts:283,284,285,286` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3242,5427,8111,14383` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `agent-env-mcp-server/src/store/agent-coordination-hub.ts:3245,5430,8114,14204` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/dojo-multimodal-drift.ts:218` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/store/sandboxes.ts:142,143,144,145` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `agent-env-mcp-server/src/ui/server.ts:62` | Plain HTTP URL literal in source; check localhost-only use. |
@@ -165,7 +165,7 @@ of behaviour with a reason, never a blocklist by tool name or ID.
 
 Classes checked: `instruction-override`, `hidden-text`, `cross-tool-reference`, `exfiltration-target`, `url-fetch`, `secret-request`, `conflicting-approval-notes`.
 
-- Tool descriptions digest: `5036a36ff4f3a52565ca1ff7ac55fb3888fb76c13ef9847010eec59c84caa2e0`
+- Tool descriptions digest: `057b0918be5a3b80383beec7a94678e8208d45adf3fa0ddda44fcbd34e01560f`
 - Skill texts digest: `6fc6952a3e1937624988fed4ed477973ca8b7ca0e5751ebc81656d35e03f55b8`
 - Bridge-pinned descriptions digest: `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`
 - Surface pin `console/surface-pin.json`: matches the current surface

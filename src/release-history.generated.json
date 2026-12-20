@@ -2,6 +2,291 @@
   "source": "console/CHANGELOG.md",
   "releases": [
     {
+      "version": "0.1.74",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "heading": "Swarm simulation and project selection",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "The console and `orchestrator_autonomous_swarm` now describe simulated rounds explicitly. A simulation saves round history without creating Dojo runs, signing peer reviews, changing path leases, publishing contracts or completing workstreams. Use the mode toggle to persist settings.",
+                "Check previous swarm-generated completions against actual deliverables before relying on them. This release does not rewrite existing projects or historical runs.",
+                "Unknown project identifiers return `PROJECT_NOT_FOUND`. Empty reports contain no invented rounds. Unmeasured metrics and missing run identifiers or verification receipts are nullable."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Registry usage measurements",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Start new registry entries with zero pulls and outcomes. Manual reports now distinguish success from failure and send no invented timing or token measurements. Each optional metric has its own sample count.",
+                "Keep existing aggregates. For older records without sample counts, the existing average retains the weight of the previous usage count.",
+                "Resolve the console publisher from the signed-in caller and remove the default author from the form."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Auto-update",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Retry npm installation once after a connection reset, DNS lookup retry or network timeout. Reuse the cache and reduce parallel downloads on retry. Integrity and build errors still stop the update."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Personal tool pins",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Apply the configured minimum successful call count separately to each personal pin. One frequently used tool no longer enables pins for other tools below the threshold."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Publishing registry skills",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Repeated publication of the current definition preserves reviews, version numbers and local approval timestamps. A conflicting local skill stops synchronization before the registry advances. A retry can finish an interrupted registry write without rewriting the same local revision."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Dependency installation",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Opening the dependency map now previews the graph without installing skills. The separate install action checks that the preview still matches the registry.",
+                "Check every requested root for missing instructions and cycles before writing. Leave local skills intact and never generate placeholder instructions for unknown dependencies."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Registry review history",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Bind console reviews to the displayed revision. Replaying a review keeps its score and changelog stable. Publishing a new revision resets its review list and status to the registration defaults while retaining usage totals.",
+                "Use the authenticated agent ID or console role for console reviews and require an explicit skill recipient in the coordination hub."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Catalog refresh",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Display tools without waiting for the coordination hub. Show registry errors with a separate retry. Pull requires an explicit agent selection or an entered ID when the registry has no agents. Clear the selection when the agent disappears."
+              ]
+            },
+            {
+              "kind": "ul",
+              "items": [
+                "Keep resource and prompt errors visible across tool catalog refreshes. Retry the failed read and ignore late responses from superseded requests. The browser regression runs with `node tests/catalog-refresh-browser.mjs`."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Skill failure history",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Show a run error for legacy failed sessions when the trace includes the session start and every reported tool call succeeded. Keep explicit tool failures, incomplete traces, stored records and promotion decisions unchanged."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Skill registry refresh",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Keep the requested status order and coalesce refreshes during a slow read. The registry remains readable without permission to list installed skills.",
+                "Keep Polish query stopwords in the offline language data section."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Console startup and server errors",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Honor AGENT_ENV_BIND_HOST during startup and background upstream checks.",
+                "Validate server error translations against the runtime mapping. Restore the missing upstream storage error in all six languages."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Automatic updates (R382)",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Automatic updates are on by default and check `main` every 12 hours with no configuration. A cycle now checks the tarball size and interrupted transfer, and verifies the signed release manifest when one is published: canonical JSON, tree digest, trusted Ed25519 key, commit, package versions, file hashes and unlisted files, before build and before the `current` switch. A bad signature, missing trusted key, half-downloaded archive or failed health check refuses the update with one readable reason, keeps the old build active, logs the reason, and writes `state.json` through a temporary file and rename. Added the root `release-public-keys.json` registry (empty until the release key is added) and `console/src/server/release-manifest.ts`. Settings help is updated in all six languages. `console/docs/auto-update.md`, the README and operator runbook section 48 describe the current path. Proof with five local dry runs: `console/docs/proof/r382-auto-update-dry-run.md`."
+            }
+          ]
+        },
+        {
+          "heading": "RAG question matching",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Filter question words before normalization and after translation, keeping direct Jest searches available. Added bilingual no-match regressions."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Concurrent benchmarks",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Share overlapping manual probes for the same provider revision and model within one console process. Empty selectors never start a full benchmark. Completed batches do not cache results for later measurements."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Inference auto-monitor",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Refresh the report every five seconds while the tab is visible. Automatic monitoring no longer starts provider calls. The manual benchmark still probes up to two models per active external provider and can incur charges.",
+                "Ignore older reports that arrive after a manual benchmark starts."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Provider comparisons",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Calculate latency and throughput percentiles using the same nearest-rank rule as agent health. Keep inactive providers in history and exclude them from the fastest endpoint card. Empty history returns a null success rate."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Inference monitoring and translations",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Show missing first-token measurements as unavailable. Historical estimates are omitted from TTFT averages. Throughput uses the full response duration.",
+                "Restore 29 translation keys in the generator inputs for all six languages."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Search overhead",
+          "blocks": [
+            {
+              "kind": "ul",
+              "items": [
+                "Separate search costs and next-step warnings by caller and stable session. Stateless requests with the same token share one schema savings estimate. Use distinct X-MCP-Session-Id values for clients sharing a token. Existing windows remain in aggregate reports until expiry."
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Next tool suggestions",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Tool transitions and pending hints now follow each caller and session across restarts. An unrelated error cannot mark another session's hint as missed. The store keeps up to 64 recent sequences per history, subject to its byte limit. Historical transition counts are preserved. A response that cannot carry a hint no longer counts a global fallback as shown."
+            }
+          ]
+        },
+        {
+          "heading": "Search attribution",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Concurrent MCP callers and sessions can now select tools independently. Stateless clients sharing a token can send a distinct X-MCP-Session-Id for each conversation to keep the choices separate."
+            }
+          ]
+        },
+        {
+          "heading": "Provider configuration changes",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Changing the model, endpoint, credentials, headers or enabled state clears the previous connection test. A late reply cannot replace a newer configuration's test status or model list. Renaming a provider preserves its test. The console keeps failed test messages visible when the provider list refreshes."
+            }
+          ]
+        },
+        {
+          "heading": "Inference monitor",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Empty text fails a provider ping. The latency monitor skips disabled, unconfigured and built-in providers instead of writing simulated successes. The individual Gemini connection test still works. A slow probe blocks additional timer ticks in the same view. New samples use reported token counts when available and no longer impose minimum token counts. Historical samples remain on disk. Outside demo mode, baseline rows no longer affect the chart or its statistics."
+            }
+          ]
+        },
+        {
+          "heading": "Gemini request deadlines",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Gemini chat and structured JSON now honor the caller's timeout and cancellation signal. Already cancelled requests stop before the SDK sends a completion."
+            }
+          ]
+        },
+        {
+          "heading": "Workspace previews",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "Late file and snapshot responses no longer replace the current selection. Restore and verification controls only appear for the selected snapshot."
+            }
+          ]
+        },
+        {
+          "heading": "Shared task deletion",
+          "blocks": [
+            {
+              "kind": "p",
+              "text": "A delayed workspace refresh can no longer replace a newer task list or clear the conflict notice after another agent changes a task."
+            },
+            {
+              "kind": "p",
+              "text": "The console now checks the task revision before deleting a shared task. After a conflict it refreshes the list and asks the operator to review the new state. MCP clients can pass `expectedUpdatedAt` from `task_list` with `detail: full` to `task_remove`. The REST endpoint accepts the same query parameter. Omitting it preserves legacy unconditional deletion."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.1.73",
       "date": "2026-12-20",
       "changes": [

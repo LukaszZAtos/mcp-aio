@@ -59,6 +59,44 @@ try {
   assert.equal(changed.swarmMetrics.avgNegotiationConsensusPct, null)
   assert.equal(changed.swarmMetrics.zeroHumanInterventionRatePct, null)
   assert.equal((await hub.getAutonomousSwarmStatusReport(deps, 'busy')).config.enabled, false)
+  const task = {
+    id: 'todo', agentId: 'auditor-gamma', agentName: 'Solo', goal: 'Check changes', status: 'idle',
+    ownedPaths: [], readOnlyPaths: [], allowedToolGroups: [], dependsOnWorkstreams: [],
+  }
+  const solo = {
+    id: 'solo', name: 'Solo', workstreams: [task, { ...task, id: 'finished', status: 'done' }],
+    overlaps: [], dependencyAnalysis: { nodeMetrics: {} },
+  }
+  const original = structuredClone(solo)
+  const readOnly = { orchestrator: { listProjects: async () => [solo] } } as unknown as typeof cycleDeps
+  const projected = await hub.executeAutonomousSwarmCycle(readOnly, {
+    projectId: 'solo', action: 'run_autonomous_cycle', enabled: true, maxParallelJobs: 2,
+  })
+  assert.deepEqual(solo, original)
+  assert.equal(projected.config.enabled, false)
+  assert.equal(projected.config.maxParallelJobs, 4)
+  const round = projected.latestNegotiationRound!
+  assert.equal(round.metricSource, 'simulation')
+  assert.equal(round.assignments.length, 1)
+  assert.equal(round.assignments[0].peerReviewSignoffAgentId, null)
+  assert.equal(round.assignments[0].peerReviewSignoffVerdict, 'unassigned')
+  assert.deepEqual(round.bids[0].proposedOwnedPaths, [])
+  assert.equal(round.parallelJobs[0].dojoRunId, null)
+  assert.equal(round.parallelJobs[0].verificationReceiptSha256, null)
+  assert.equal(round.autoApprovedPeerReviewsCount, 0)
+  const legacy = { ...solo, id: 'legacy', workstreams: [
+    { ...task, id: 'linked', status: 'done', lastRunId: 'old' },
+    { ...task, id: 'superseded', status: 'done', lastRunId: 'real' },
+    { ...task, id: 'archived', status: 'done', lastRunId: 'earlier',
+      progressNote: '[Autonomous swarm wave #2] Executed in parallel in the Dojo (earlier, SHA-256: abc).' },
+  ] }
+  await writeFile(path, JSON.stringify({ blackboardSlots: [], autonomousSwarmRounds: { legacy: [{
+    bids: [], parallelJobsSucceededCount: 2, deconflictedPathCollisionsCount: 0,
+    parallelJobs: [{ workstreamId: 'linked', dojoRunId: 'old' }, { workstreamId: 'superseded', dojoRunId: 'past' }],
+  }] } }))
+  const legacyDeps = { orchestrator: { listProjects: async () => [legacy] } } as unknown as typeof cycleDeps
+  const historical = await hub.getAutonomousSwarmStatusReport(legacyDeps, 'legacy')
+  assert.deepEqual(historical.legacySimulationWorkstreamIds, ['linked', 'archived'])
 } finally {
   await rm(home, { recursive: true, force: true })
 }

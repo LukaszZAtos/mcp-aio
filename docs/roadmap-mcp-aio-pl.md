@@ -867,3 +867,28 @@ W katalogu `console/` test `node --import tsx tests/swarm-analytics.test.ts`
 porównuje zawartość pliku stanu po każdej odmowie. Test
 `node tests/swarm-analytics-browser.mjs` z ustawionym `CHROMIUM_PATH`
 sprawdza spóźnioną odpowiedź, pusty raport i blokadę przycisków po HTTP 404.
+
+### Etap 9. Izolacja symulacji od rzeczywistej pracy
+
+W wydaniu 0.1.74 `run_autonomous_cycle` i `renegotiate_distribution`
+zapisują historię rundy. Tylko `toggle_autonomous_mode` zapisuje ustawienia.
+Planowanie używa kopii aktywnych strumieni pracy. Symulacja nie tworzy uruchomień
+Dojo, nie podpisuje przeglądów, nie publikuje kontraktów i nie zmienia statusu
+zadań ani praw do ścieżek. Wartości czasu, tokenów i sukcesu w raporcie
+z `metricSource: "simulation"` służą wyłącznie do porównania scenariuszy.
+
+Przy przeglądzie wcześniejszych projektów sprawdź pole
+`legacySimulationWorkstreamIds` w wyniku `orchestrator_autonomous_swarm`
+z `operation: "status"`. Obejmuje zadania ze statusem `done`, których ostatni
+identyfikator wykonania wskazuje na starszą symulację w historii lub w notatce
+wygenerowanej przez symulator. Historia obejmuje do 20 rund, więc pusta lista
+nie dowodzi wykonania zadania. Porównaj pliki i wyniki testów z wymaganiami,
+sprawdź też kontrakty o nazwach zaczynających się od `swarm_autonomous_wave_`
+oraz wpisy przeglądów `[Swarm Auto-Plan`. Sam wygenerowany wpis nie potwierdza
+wykonania ani niezależnej akceptacji. Aktualizacja nie cofa ręcznych zmian.
+
+Test integracyjny w `console/tests/self-improvement.test.ts` porównuje cały
+projekt przed symulacją i po niej. Test `console/tests/swarm-analytics.test.ts`
+sprawdza pojedynczego agenta bez recenzenta, zadania bez ścieżek zapisu,
+pomijanie ukończonych zadań i rozpoznawanie starszych wyników. Test przeglądarkowy
+sprawdza widoczność identyfikatora zadania wymagającego weryfikacji.

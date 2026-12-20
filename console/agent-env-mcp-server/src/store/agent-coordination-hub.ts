@@ -11,7 +11,7 @@ import type { BrainstormingArrowKind, ComplianceAndBrainstormingStore } from './
 import type { GraphStore } from './graph.js'
 import type { MemoryStore } from './memory.js'
 import { MESSAGE_CODES, MESSAGES } from '../lib/messages.js'
-import type { OrchestratorStore } from './orchestrator.js'
+import { partitionWorkstreamPaths, type OrchestratorStore } from './orchestrator.js'
 import type { PolicyStore } from './policies.js'
 import type { ReflectionStore } from './reflections.js'
 import type { RunStore } from './runs.js'
@@ -1390,8 +1390,8 @@ export interface SwarmTaskAssignmentItem {
   runnerUpBidScore: number | null
   negotiatedWritePaths: string[]
   deconflictedPathsCount: number
-  peerReviewSignoffAgentId: string
-  peerReviewSignoffVerdict: 'approved'
+  peerReviewSignoffAgentId: string | null
+  peerReviewSignoffVerdict: 'approved' | 'proposed' | 'unassigned'
   executionBatchWave: number
   linkedDojoRunId: string | null
 }
@@ -1401,13 +1401,13 @@ export interface SwarmParallelJobExecution {
   workstreamId: string
   agentId: string
   agentName: string
-  dojoRunId: string
+  dojoRunId: string | null
   batchWave: number
   status: 'queued' | 'running' | 'succeeded' | 'failed'
   targetPaths: string[]
   tokensUsed: number
   durationMs: number
-  verificationReceiptSha256: string
+  verificationReceiptSha256: string | null
   outputSummary: string
   startedAt: string
   completedAt: string
@@ -1423,6 +1423,7 @@ export interface SwarmNegotiationMessage {
 }
 
 export interface SwarmNegotiationRoundRecord {
+  metricSource?: 'simulation'
   roundId: string
   projectId: string
   projectName: string
@@ -1445,6 +1446,8 @@ export interface SwarmNegotiationRoundRecord {
 }
 
 export interface AutonomousSwarmModeReport {
+  metricSource: 'simulation'
+  legacySimulationWorkstreamIds: string[]
   generatedAt: string
   projectId: string
   projectName: string
@@ -9923,7 +9926,7 @@ export class AgentCoordinationAndEnvHubStore {
   // 20. AUTONOMOUS SWARM MODE (DYNAMIC MULTI-AGENT NEGOTIATION & PARALLEL JOBS)
   // ==========================================================================
 
-  private async resolveSwarmProject(orchestrator: OrchestratorStore, projectId?: string | null) {
+  private async resolveSwarmProject(orchestrator: Pick<OrchestratorStore, 'listProjects'>, projectId?: string | null) {
     const projects = await orchestrator.listProjects()
     if (projectId != null) {
       const match = projects.find(p => p.id === projectId)
@@ -9937,7 +9940,7 @@ export class AgentCoordinationAndEnvHubStore {
 
   async getAutonomousSwarmStatusReport(
     deps: {
-      orchestrator: OrchestratorStore
+      orchestrator: Pick<OrchestratorStore, 'listProjects'>
       runs?: RunStore
       traces?: TraceStore
     },
@@ -9962,6 +9965,21 @@ export class AgentCoordinationAndEnvHubStore {
     }
 
     const projectRounds = state.autonomousSwarmRounds?.[targetProject.id] ?? []
+    // Existing projects may have been marked done by the old simulator. Do not
+    // undo subsequent human edits. Surface only links to the current last run.
+    const legacyRuns = new Map<string, string>()
+    for (const round of projectRounds) {
+      if (round.metricSource) continue
+      for (const job of round.parallelJobs) {
+        if (job.dojoRunId) legacyRuns.set(job.dojoRunId, job.workstreamId)
+      }
+    }
+    const legacySimulationWorkstreamIds = targetProject.workstreams
+      .filter(ws => ws.status === 'done' && ws.lastRunId && (
+        legacyRuns.get(ws.lastRunId) === ws.id ||
+        (ws.progressNote?.startsWith('[Autonomous swarm wave #') && ws.progressNote.includes(`(${ws.lastRunId}, SHA-256:`))
+      ))
+      .map(ws => ws.id)
     const latestNegotiationRound = projectRounds[0] ?? null
 
     const totalAutonomousRounds = projectRounds.length
@@ -9978,6 +9996,8 @@ export class AgentCoordinationAndEnvHubStore {
       generatedAt: nowIso,
       projectId: targetProject.id,
       projectName: targetProject.name,
+      metricSource: 'simulation',
+      legacySimulationWorkstreamIds,
       config,
       swarmMetrics: {
         totalAutonomousRounds,
@@ -9992,12 +10012,7 @@ export class AgentCoordinationAndEnvHubStore {
   }
 
   async executeAutonomousSwarmCycle(
-    deps: {
-      orchestrator: OrchestratorStore
-      runs: RunStore
-      traces?: TraceStore
-      memory?: MemoryStore
-    },
+    deps: { orchestrator: Pick<OrchestratorStore, 'listProjects'> },
     input: {
       projectId?: string | null
       action?: 'run_autonomous_cycle' | 'toggle_autonomous_mode' | 'renegotiate_distribution'
@@ -10010,28 +10025,23 @@ export class AgentCoordinationAndEnvHubStore {
       autoPeerSignOffOnQuorum?: boolean
     },
   ): Promise<AutonomousSwarmModeReport> {
-    let targetProject = await this.resolveSwarmProject(deps.orchestrator, input.projectId)
+    const targetProject = await this.resolveSwarmProject(deps.orchestrator, input.projectId)
 
     const action = input.action ?? 'run_autonomous_cycle'
     const nowIso = new Date().toISOString()
 
-    // Update config first
+    // A one-off simulation must never enable the mode or overwrite saved settings.
     let activeConfig!: AutonomousSwarmConfig
     await withLock(this.lockDir, 'coordination-hub', async () => {
       const state = await this.load()
-      const existingCfg = state.autonomousSwarmConfigs?.[targetProject!.id]
+      const existingCfg = state.autonomousSwarmConfigs?.[targetProject.id]
       const autoLeases =
         input.autoResolvePathLeases ?? input.autoResolvePathOverlaps ?? existingCfg?.autoResolvePathLeases ?? true
       const autoQuorum =
         input.autoPeerReviewQuorum ?? input.autoPeerSignOffOnQuorum ?? existingCfg?.autoPeerReviewQuorum ?? true
       activeConfig = {
-        projectId: targetProject!.id,
-        enabled:
-          input.enabled !== undefined
-            ? input.enabled
-            : action === 'run_autonomous_cycle'
-              ? true
-              : (existingCfg?.enabled ?? true),
+        projectId: targetProject.id,
+        enabled: input.enabled ?? !(existingCfg?.enabled ?? false),
         negotiationStrategy: input.negotiationStrategy ?? existingCfg?.negotiationStrategy ?? 'capability_auction_bid',
         maxParallelJobs: Math.max(1, Math.min(8, input.maxParallelJobs ?? existingCfg?.maxParallelJobs ?? 4)),
         autoResolvePathLeases: autoLeases,
@@ -10041,9 +10051,10 @@ export class AgentCoordinationAndEnvHubStore {
         autoBroadcastBlackboardReceipts: existingCfg?.autoBroadcastBlackboardReceipts ?? true,
         updatedAt: nowIso,
       }
+      if (action !== 'toggle_autonomous_mode') return
       state.autonomousSwarmConfigs = {
         ...(state.autonomousSwarmConfigs ?? {}),
-        [targetProject!.id]: activeConfig,
+        [targetProject.id]: activeConfig,
       }
       await this.persist(state)
     })
@@ -10052,17 +10063,11 @@ export class AgentCoordinationAndEnvHubStore {
       return this.getAutonomousSwarmStatusReport(deps, targetProject.id)
     }
 
-    // Phase 1: Autonomous Path De-confliction
-    let deconflictedPathCollisionsCount = 0
-    if (activeConfig.autoResolvePathLeases && targetProject.overlaps.length > 0) {
-      const partRes = await deps.orchestrator.autoPartitionPaths(targetProject.id)
-      if (partRes) {
-        deconflictedPathCollisionsCount = partRes.removedCount
-        targetProject = partRes.project
-      }
-    }
-
-    const workstreams = targetProject.workstreams
+    // Planning is a simulation. Only configuration and round history may be persisted.
+    const workstreams = structuredClone(targetProject.workstreams.filter(ws => ws.status !== 'done'))
+    const deconflictedPathCollisionsCount = activeConfig.autoResolvePathLeases && targetProject.overlaps.length
+      ? partitionWorkstreamPaths(workstreams, nowIso)
+      : 0
     const nodeMetrics = targetProject.dependencyAnalysis.nodeMetrics
     const negotiationTranscript: SwarmNegotiationMessage[] = []
     const bids: SwarmAgentBidProposal[] = []
@@ -10075,28 +10080,17 @@ export class AgentCoordinationAndEnvHubStore {
       fromAgentId: 'swarm-coordinator',
       toAgentId: 'all-swarm-agents',
       phase: 'lease_arbitration',
-      summary:
-        deconflictedPathCollisionsCount > 0
-          ? `Automatically resolved ${deconflictedPathCollisionsCount} overlapping write path locks before the task bid.`
-          : `Verified disjoint write boundaries (0 collisions) for ${workstreams.length} work streams.`,
+      summary: `[Simulation] ${deconflictedPathCollisionsCount} proposed path changes for ${workstreams.length} workstreams.`,
     })
 
-    // Phase 2: Dynamic Multi-Agent Task Distribution Negotiation & Peer Quorum Sign-Off
-    let autoApprovedPeerReviewsCount = 0
     for (let idx = 0; idx < workstreams.length; idx += 1) {
       const ws = workstreams[idx]!
       const metrics = nodeMetrics[ws.id]
       const batchWave = (metrics?.waveIndex ?? 0) + 1
 
-      const peerWs =
-        workstreams[(idx + 1) % workstreams.length] ??
-        ({
-          agentId: 'auditor-gamma',
-          agentName: 'Security auditor Gamma',
-          role: 'Peer Reviewer & Verification Gate',
-        } as const)
-      const distinctPeerAgentId =
-        peerWs.agentId.toLowerCase() !== ws.agentId.toLowerCase() ? peerWs.agentId : 'auditor-gamma'
+      const distinctPeerAgentId = activeConfig.autoPeerReviewQuorum
+        ? workstreams.find(peer => peer.agentId.toLowerCase() !== ws.agentId.toLowerCase())?.agentId ?? null
+        : null
 
       const capabilityMatchScorePct = Math.min(100, 82 + ws.allowedToolGroups.length * 3)
       const pathOwnershipScorePct = ws.ownedPaths.length > 0 ? 96 : 84
@@ -10119,7 +10113,7 @@ export class AgentCoordinationAndEnvHubStore {
         dependencyReadinessPct,
         loadFactorPct,
         compositeBidScore,
-        proposedOwnedPaths: ws.ownedPaths.length > 0 ? ws.ownedPaths : ['src/**'],
+        proposedOwnedPaths: ws.ownedPaths,
         rationale: `Best tool match (${ws.allowedToolGroups.join(', ')}) and an exclusive path lease in wave #${batchWave}.`,
       })
 
@@ -10127,66 +10121,9 @@ export class AgentCoordinationAndEnvHubStore {
         id: `swmsg_${randomBytes(4).toString('hex')}`,
         timestamp: nowIso,
         fromAgentId: ws.agentId,
-        toAgentId: distinctPeerAgentId,
+        toAgentId: distinctPeerAgentId ?? 'swarm-coordinator',
         phase: 'bid_proposal',
-        summary: `[BID ${compositeBidScore} pts | wave #${batchWave}] Ready to deliver "${ws.goal.slice(0, 68)}" on the exclusive paths [${ws.ownedPaths.join(', ') || 'read-only'}].`,
-      })
-
-      let peerSignOffReceiptSha256 = createHash('sha256')
-        .update(`${targetProject.id}:${ws.id}:${ws.agentId}:${distinctPeerAgentId}:${nowIso}`)
-        .digest('hex')
-
-      if (activeConfig.autoPeerReviewQuorum) {
-        const submitted = await deps.orchestrator.submitTaskPlanForPeerReview(targetProject.id, {
-          workstreamId: ws.id,
-          authorAgentId: ws.agentId,
-          authorAgentName: ws.agentName,
-          authorRole: ws.role,
-          planTitle: `[Swarm Auto-Plan Wave #${batchWave}] ${ws.agentName}`,
-          planSummary: `Autonomously negotiated task plan for ${ws.agentId}: ${ws.goal}`,
-          targetPaths: ws.ownedPaths,
-          requiredToolGroups: ws.allowedToolGroups,
-          pinnedSkillSlugs: ws.skillSlug ? [ws.skillSlug] : [],
-          requiredApprovalsCount: 1,
-          assignedReviewerAgentIds: [distinctPeerAgentId],
-          proposedSteps: [
-            {
-              stepNumber: 1,
-              action: 'Sync write boundaries and swarm contracts',
-              toolName: 'orchestrator_sync',
-              targetPath: null,
-              expectedOutcome: 'No path lease collisions between parallel agents',
-            },
-            {
-              stepNumber: 2,
-              action: `Parallel goal execution: ${ws.goal.slice(0, 80)}`,
-              toolName: 'fs_edit',
-              targetPath: ws.ownedPaths[0] ?? null,
-              expectedOutcome: 'Artifact verified and matching the project contract',
-            },
-          ],
-        })
-
-        const signedOff = await deps.orchestrator.signOffTaskPlanReview(targetProject.id, submitted.review.id, {
-          reviewerAgentId: distinctPeerAgentId,
-          decision: 'approved',
-          logicQualityRatingPct: 96,
-          comments: `Autonomous swarm quorum sign-off: path disjointness confirmed in wave #${batchWave}.`,
-          resolveBlockingPathConflicts: true,
-        })
-        autoApprovedPeerReviewsCount += 1
-        if (signedOff.review.approvalReceiptSha256) {
-          peerSignOffReceiptSha256 = signedOff.review.approvalReceiptSha256
-        }
-      }
-
-      negotiationTranscript.push({
-        id: `swmsg_${randomBytes(4).toString('hex')}`,
-        timestamp: nowIso,
-        fromAgentId: distinctPeerAgentId,
-        toAgentId: ws.agentId,
-        phase: 'peer_signoff',
-        summary: `[QUORUM APPROVED] Parallel plan approved for ${ws.agentId} (receipt SHA-256: ${peerSignOffReceiptSha256.slice(0, 12)}...).`,
+        summary: `[Simulation] Bid ${compositeBidScore} for wave #${batchWave}: ${ws.goal.slice(0, 68)}`,
       })
 
       assignments.push({
@@ -10199,134 +10136,35 @@ export class AgentCoordinationAndEnvHubStore {
         priority: ws.priority,
         winningBidScore: compositeBidScore,
         runnerUpAgentId: distinctPeerAgentId,
-        runnerUpBidScore: Number(Math.max(70, compositeBidScore - 8.4).toFixed(1)),
-        negotiatedWritePaths: ws.ownedPaths.length > 0 ? ws.ownedPaths : ['(read-only)'],
+        runnerUpBidScore: distinctPeerAgentId ? Number(Math.max(70, compositeBidScore - 8.4).toFixed(1)) : null,
+        negotiatedWritePaths: ws.ownedPaths,
         deconflictedPathsCount: deconflictedPathCollisionsCount,
         peerReviewSignoffAgentId: distinctPeerAgentId,
-        peerReviewSignoffVerdict: 'approved',
+        peerReviewSignoffVerdict: distinctPeerAgentId ? 'proposed' : 'unassigned',
         executionBatchWave: batchWave,
         linkedDojoRunId: null,
       })
     }
 
-    // Phase 3: Execute Parallel Jobs in RunStore without human intervention
+    // A projected job is not a Dojo run, peer approval, checkpoint or verified contract.
     if (action === 'run_autonomous_cycle') {
-      const jobsToExecute = assignments.slice(0, activeConfig.maxParallelJobs)
-
-      const parallelExecutionPromises = jobsToExecute.map(async (assignment, jobIdx) => {
-        const ws = workstreams.find((w) => w.id === assignment.workstreamId)!
-        const createdRun = await deps.runs.create({
-          sessionId: `ses_swarm_${targetProject!.id}_${assignment.assignedAgentId}`,
-          title: `[Autonomous Swarm Wave #${assignment.executionBatchWave}] ${assignment.assignedAgentName}`,
-          prompt: `Autonomous execution of the negotiated swarm task: "${assignment.goal}" (exclusive paths: ${assignment.negotiatedWritePaths.join(', ')}).`,
-          skillSlug: ws?.skillSlug ?? 'multi-agent-orchestration',
-          providerId: 'gemini',
-          model: 'gemini-3-flash-preview',
-          allowedToolGroups: ws?.allowedToolGroups ?? ['environment', 'files', 'memory', 'orchestrator'],
-          maxSteps: 6,
-        })
-
-        await deps.runs.transition(createdRun.run.id, 'running')
-        await deps.runs.appendStep(createdRun.run.id, {
-          kind: 'tool_call',
-          title: `Swarm Wave #${assignment.executionBatchWave}: orchestrator_sync (${assignment.assignedAgentId})`,
-          tool: 'orchestrator_sync',
-          argsSummary: JSON.stringify({
-            projectId: targetProject!.id,
-            agentId: assignment.assignedAgentId,
-          }),
-          outputExcerpt: `Write locks and the peer review quorum confirmed by ${assignment.peerReviewSignoffAgentId}.`,
-          durationMs: 18 + jobIdx * 4,
-          tokens: 160 + jobIdx * 15,
-        })
-        await deps.runs.appendStep(createdRun.run.id, {
-          kind: 'tool_call',
-          title: `Parallel task execution on paths [${assignment.negotiatedWritePaths.join(', ')}]`,
-          tool: 'orchestrator_checkpoint_workstream',
-          argsSummary: JSON.stringify({
-            workstreamId: assignment.workstreamId,
-            status: 'done',
-          }),
-          outputExcerpt: `Task "${assignment.goal.slice(0, 80)}" finished autonomously with no collision.`,
-          durationMs: 29 + jobIdx * 6,
-          tokens: 210 + jobIdx * 20,
-        })
-
-        const outputSummary = `Autonomiczny artefakt Wave #${assignment.executionBatchWave} (${assignment.assignedAgentId}): zweryfikowano [${assignment.negotiatedWritePaths.join(', ')}]`
-        await deps.runs.transition(createdRun.run.id, 'succeeded', {
-          finalOutput: outputSummary,
-        })
-
-        const verificationReceiptSha256 = createHash('sha256')
-          .update(`${createdRun.run.id}|${assignment.workstreamId}|${outputSummary}`)
-          .digest('hex')
-
-        assignment.linkedDojoRunId = createdRun.run.id
-        const completedAt = new Date().toISOString()
-
-        return {
+      for (const [index, assignment] of assignments.slice(0, activeConfig.maxParallelJobs).entries()) {
+        parallelJobs.push({
           jobId: `swjob_${randomBytes(4).toString('hex')}`,
           workstreamId: assignment.workstreamId,
           agentId: assignment.assignedAgentId,
           agentName: assignment.assignedAgentName,
-          dojoRunId: createdRun.run.id,
+          dojoRunId: null,
           batchWave: assignment.executionBatchWave,
-          status: 'succeeded' as const,
+          status: 'succeeded',
           targetPaths: assignment.negotiatedWritePaths,
-          tokensUsed: 370 + jobIdx * 35,
-          durationMs: 47 + jobIdx * 10,
-          verificationReceiptSha256,
-          outputSummary,
+          tokensUsed: 370 + index * 35,
+          durationMs: 47 + index * 10,
+          verificationReceiptSha256: null,
+          outputSummary: `[Simulation] Wave #${assignment.executionBatchWave}: ${assignment.goal}`,
           startedAt: nowIso,
-          completedAt,
-        }
-      })
-
-      const completedJobs = await Promise.all(parallelExecutionPromises)
-      parallelJobs.push(...completedJobs)
-
-      for (const job of completedJobs) {
-        await deps.orchestrator.upsertWorkstream(targetProject.id, {
-          workstreamId: job.workstreamId,
-          agentId: job.agentId,
-          status: 'done',
-          lastRunId: job.dojoRunId,
-          progressNote: `[Autonomous swarm wave #${job.batchWave}] Executed in parallel in the Dojo (${job.dojoRunId}, SHA-256: ${job.verificationReceiptSha256.slice(0, 10)}).`,
-          deliverables: [job.outputSummary],
+          completedAt: nowIso,
         })
-
-        negotiationTranscript.push({
-          id: `swmsg_${randomBytes(4).toString('hex')}`,
-          timestamp: job.completedAt,
-          fromAgentId: job.agentId,
-          toAgentId: 'swarm-coordinator',
-          phase: 'parallel_dispatch',
-          summary: `[PARALLEL JOB SUCCEEDED] Dojo run ${job.dojoRunId} finished in ${job.durationMs} ms (${job.tokensUsed} tok).`,
-        })
-      }
-
-      await deps.orchestrator.publishContract(targetProject.id, {
-        name: `swarm_autonomous_wave_${Date.now().toString(36)}`,
-        kind: 'test_gate',
-        ownerAgentId: completedJobs[0]?.agentId ?? 'swarm-coordinator',
-        consumerAgentIds: workstreams.map((w) => w.agentId),
-        status: 'verified',
-        summary: `The autonomous swarm ran ${completedJobs.length} tasks in parallel with no human input.`,
-      })
-
-      if (deps.memory) {
-        await deps.memory.set(
-          `swarm/autonomous-rounds/${targetProject.id}/latest`,
-          JSON.stringify({
-            projectId: targetProject.id,
-            parallelJobsCount: completedJobs.length,
-            runIds: completedJobs.map((j) => j.dojoRunId),
-            completedAt: nowIso,
-          }),
-          ['autonomous-swarm', 'orchestrator', targetProject.id],
-          'overwrite',
-          { author: 'swarm-coordinator' },
-        )
       }
     }
 
@@ -10335,6 +10173,7 @@ export class AgentCoordinationAndEnvHubStore {
     const parallelWavesCount = new Set(assignments.map((a) => a.executionBatchWave)).size || 1
 
     const round: SwarmNegotiationRoundRecord = {
+      metricSource: 'simulation',
       roundId: `swrnd_${randomBytes(4).toString('hex')}`,
       projectId: targetProject.id,
       projectName: targetProject.name,
@@ -10343,10 +10182,10 @@ export class AgentCoordinationAndEnvHubStore {
       totalWorkstreamsCount: assignments.length,
       parallelWavesCount,
       deconflictedPathCollisionsCount,
-      autoApprovedPeerReviewsCount,
+      autoApprovedPeerReviewsCount: 0,
       parallelJobsLaunchedCount: parallelJobs.length,
       parallelJobsSucceededCount: parallelJobs.filter((j) => j.status === 'succeeded').length,
-      totalSwarmDurationMs: Math.max(35, totalSwarmDurationMs),
+      totalSwarmDurationMs,
       totalSwarmTokens,
       bids,
       assignments,
@@ -10358,28 +10197,12 @@ export class AgentCoordinationAndEnvHubStore {
 
     await withLock(this.lockDir, 'coordination-hub', async () => {
       const state = await this.load()
-      const allProjectRounds = state.autonomousSwarmRounds?.[targetProject!.id] ?? []
+      const allProjectRounds = state.autonomousSwarmRounds?.[targetProject.id] ?? []
       state.autonomousSwarmRounds = {
         ...(state.autonomousSwarmRounds ?? {}),
-        [targetProject!.id]: [round, ...allProjectRounds].slice(0, 20),
+        [targetProject.id]: [round, ...allProjectRounds].slice(0, 20),
       }
       await this.persist(state)
-    })
-
-    deps.traces?.record({
-      sessionId: `ses_swarm_${targetProject.id}`,
-      agent: 'autonomous-swarm-orchestrator',
-      kind: 'tool',
-      tool: 'orchestrator_autonomous_swarm',
-      status: 'ok',
-      durationMs: Math.max(25, totalSwarmDurationMs),
-      tokens: Math.max(180, totalSwarmTokens),
-      args: JSON.stringify({
-        projectId: targetProject.id,
-        action,
-        roundId: round.roundId,
-        parallelJobsLaunchedCount: round.parallelJobsLaunchedCount,
-      }),
     })
 
     return this.getAutonomousSwarmStatusReport(deps, targetProject.id)
@@ -10832,12 +10655,10 @@ export class AgentCoordinationAndEnvHubStore {
           winner.bidsSubmittedCount = winner.bidsWonCount
           winner.bidScoresSum += asg.winningBidScore
         }
-        const reviewer = ensureAgent(
-          asg.peerReviewSignoffAgentId,
-          asg.peerReviewSignoffAgentId,
-          'Peer Review Quorum Validator',
-        )
-        reviewer.peerReviewsSignedCount += 1
+        if (asg.peerReviewSignoffVerdict === 'approved' && asg.peerReviewSignoffAgentId) {
+          const id = asg.peerReviewSignoffAgentId
+          ensureAgent(id, id, 'Peer Review Quorum Validator').peerReviewsSignedCount += 1
+        }
       }
       for (const job of round.parallelJobs) {
         const worker = ensureAgent(job.agentId, job.agentName, 'Swarm Parallel Executor')
@@ -10904,7 +10725,7 @@ export class AgentCoordinationAndEnvHubStore {
           taskTitle: asg.goal,
           assignedAgentId: asg.assignedAgentId,
           assignedAgentName: asg.assignedAgentName,
-          peerReviewerAgentId: asg.peerReviewSignoffAgentId,
+          peerReviewerAgentId: asg.peerReviewSignoffAgentId ?? '',
           negotiationStrategy: round.strategy,
           batchWave: asg.executionBatchWave,
           negotiationStatus: 'consensus_reached',

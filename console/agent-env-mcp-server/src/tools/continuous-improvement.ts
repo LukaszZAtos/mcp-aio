@@ -424,7 +424,7 @@ export function registerContinuousImprovementTools(server: McpServer, deps: Cont
             rollback: options.rollback,
             versions: options.versions,
             author: options.author ?? deps.context.agent,
-            consoleVersion: deps.config.version || '0.1.73',
+            consoleVersion: deps.config.version || '0.1.74',
           })
           return okJson({ ok: true, experiment, ...(contextMetrics ? { contextMetrics } : {}) })
         }

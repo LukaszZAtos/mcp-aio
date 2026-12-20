@@ -19073,6 +19073,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     )
     assert.equal(duplicateScope.status, 400)
 
+    const beforeSimulation = createSwarmProjBody.project
     // Execute Autonomous Swarm Cycle (run_autonomous_cycle)
     const runSwarmRes = await fetch(
       `${base}/api/orchestrator/projects/${encodeURIComponent(swarmProjectId)}/autonomous-swarm/execute`,
@@ -19091,6 +19092,7 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     assert.equal(runSwarmRes.status, 200)
     const runSwarmBody = (await runSwarmRes.json()) as {
       swarm: {
+        metricSource: string
         projectId: string
         config: { enabled: boolean; negotiationStrategy: string }
         swarmMetrics: {
@@ -19113,9 +19115,9 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
           }>
           parallelJobs: Array<{
             jobId: string
-            dojoRunId: string
+            dojoRunId: string | null
             status: string
-            verificationReceiptSha256: string
+            verificationReceiptSha256: string | null
           }>
           negotiationTranscript: Array<{ phase: string; summary: string }>
         } | null
@@ -19124,16 +19126,18 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
         workstreams: Array<{ id: string; status: string }>
       }
     }
-    assert.equal(runSwarmBody.swarm.config.enabled, true)
+    assert.deepEqual(runSwarmBody.projectStatus, beforeSimulation, 'Simulation must leave the entire project intact')
+    assert.equal(runSwarmBody.swarm.config.enabled, false, 'A benchmark must not enable autonomous mode')
     assert.ok(runSwarmBody.swarm.latestNegotiationRound)
     const round = runSwarmBody.swarm.latestNegotiationRound!
     assert.equal(round.status, 'completed')
     assert.equal(round.totalWorkstreamsCount, 3)
     assert.equal(round.parallelJobsLaunchedCount, 3)
     assert.equal(round.parallelJobsSucceededCount, 3)
-    assert.ok(round.autoApprovedPeerReviewsCount >= 3)
+    assert.equal(runSwarmBody.swarm.metricSource, 'simulation')
+    assert.equal(round.autoApprovedPeerReviewsCount, 0)
     for (const asg of round.assignments) {
-      assert.equal(asg.peerReviewSignoffVerdict, 'approved')
+      assert.equal(asg.peerReviewSignoffVerdict, 'proposed')
       assert.notEqual(
         asg.assignedAgentId,
         asg.peerReviewSignoffAgentId,
@@ -19142,13 +19146,9 @@ async function runFleetAndFlowchartSuites(base: string, adminHeaders: Record<str
     }
     for (const job of round.parallelJobs) {
       assert.equal(job.status, 'succeeded')
-      assert.ok(job.dojoRunId.startsWith('run_'))
-      assert.equal(job.verificationReceiptSha256.length, 64)
+      assert.equal(job.dojoRunId, null)
+      assert.equal(job.verificationReceiptSha256, null)
     }
-    assert.ok(
-      runSwarmBody.projectStatus.workstreams.every((ws) => ws.status === 'done'),
-      'Expected all workstreams to reach done status after autonomous parallel execution',
-    )
 
     // 52e. Verify MCP tools skill_builder_sandbox_validate and orchestrator_autonomous_swarm
     const mcpSbRes = await fetch(`${base}/api/tools/invoke`, {

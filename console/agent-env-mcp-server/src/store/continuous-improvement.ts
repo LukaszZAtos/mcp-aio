@@ -951,7 +951,7 @@ export class ContinuousImprovementStore {
         title: redactText(safe.title).slice(0, 200),
         description: redactText(safe.description).slice(0, 4000),
         versions: {
-          console: input.versions?.console?.trim() || input.consoleVersion || '0.1.73',
+          console: input.versions?.console?.trim() || input.consoleVersion || '0.1.74',
           ...(input.versions?.server ? { server: redactText(input.versions.server).slice(0, 40) } : {}),
           ...(input.versions?.profile ? { profile: redactText(input.versions.profile).slice(0, 60) } : {}),
           ...(input.versions?.toolset ? { toolset: redactText(input.versions.toolset).slice(0, 120) } : {}),

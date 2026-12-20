@@ -325,6 +325,8 @@ export class WebhookService {
   readonly deliveriesPath: string
   private timer: NodeJS.Timeout | null = null
   private stopped = false
+  private poll: Promise<void> | null = null
+  private pollRequested = false
   private readonly queues = new Map<string, Promise<void>>()
   private readonly running = new Set<Promise<void>>()
   private readonly replayWindows = new Map<string, { start: number; count: number }>()
@@ -1228,9 +1230,21 @@ export class WebhookService {
     }
   }
 
-  private kick(): void {
+  private kick(periodic = false): void {
     if (this.stopped) return
-    void this.tick().catch(() => undefined)
+    // A slow cleanup must not build up overlapping polls waiting for the
+    // same file lock. Explicit notifications still schedule a follow-up.
+    if (this.poll) {
+      if (!periodic) this.pollRequested = true
+      return
+    }
+    this.poll = this.tick().catch(() => undefined).finally(() => {
+      this.poll = null
+      if (this.pollRequested) {
+        this.pollRequested = false
+        this.kick()
+      }
+    })
   }
 
   private async tick(): Promise<void> {
@@ -1240,7 +1254,9 @@ export class WebhookService {
     } catch {
       return
     }
+    if (this.stopped) return
     const file = await this.readFile()
+    if (this.stopped) return
     const now = this.now
     for (const sub of file.subscriptions) {
       if (this.queues.has(sub.id) || Date.parse(sub.expiresAt) <= now || !sub.secretDigest) continue
@@ -1259,7 +1275,7 @@ export class WebhookService {
     this.stopped = false
     const loop = (): void => {
       if (this.stopped) return
-      void this.tick().catch(() => undefined)
+      this.kick(true)
       const pollMs = Math.min(Math.max(envInt('AGENT_ENV_EVENTS_WEBHOOK_POLL_MS', WEBHOOK_DEFAULT_POLL_MS), 20), 5_000)
       this.timer = setTimeout(loop, pollMs)
       this.timer.unref?.()
@@ -1273,6 +1289,8 @@ export class WebhookService {
       clearTimeout(this.timer)
       this.timer = null
     }
+    this.pollRequested = false
+    await this.poll
     await Promise.allSettled([...this.running, ...this.queues.values()])
   }
 }

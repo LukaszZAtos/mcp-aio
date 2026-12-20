@@ -4915,9 +4915,9 @@ export function registerOptimizationJournalTools(
   server.registerTool(
     'orchestrator_autonomous_swarm',
     {
-      title: 'Inspect or execute Project Orchestrator Autonomous Swarm Mode negotiation and parallel jobs',
+      title: 'Inspect or simulate Project Orchestrator swarm negotiation and job plans with no task edits',
       description:
-        'Negotiate the split of task streams among swarm agents dynamically (capability auction, automatic write-lease de-collision, human-free Peer Review quorum) and start parallel Dojo tasks.',
+        'Simulate workstream assignments, path partitioning and parallel jobs. Saves swarm settings and simulation history only. Does not execute Dojo tasks, alter path leases, approve reviews or complete workstreams.',
       inputSchema: z.object({
         operation: z
           .enum(['status', 'run_autonomous_cycle', 'toggle_autonomous_mode', 'renegotiate_distribution'])
@@ -4962,8 +4962,6 @@ export function registerOptimizationJournalTools(
             : await deps.coordinationHub.executeAutonomousSwarmCycle(
                 {
                   orchestrator: deps.orchestrator,
-                  runs: deps.runs,
-                  traces: deps.traces,
                 },
                 {
                   projectId,
@@ -4978,6 +4976,8 @@ export function registerOptimizationJournalTools(
         return okJson({
           operation: op,
           swarm: {
+            metricSource: swarm.metricSource,
+            legacySimulationWorkstreamIds: swarm.legacySimulationWorkstreamIds,
             projectId: swarm.projectId,
             projectName: swarm.projectName,
             config: swarm.config,

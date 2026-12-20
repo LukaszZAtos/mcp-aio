@@ -14862,8 +14862,6 @@ export async function createMcpAioApp(
       const swarm = await stores.coordinationHub.executeAutonomousSwarmCycle(
         {
           orchestrator: stores.orchestrator,
-          runs: stores.runs,
-          traces: stores.traces,
         },
         {
           projectId: req.params.id,
