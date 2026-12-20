@@ -160,4 +160,4 @@ GATE PASS: 4/4 thresholds met
 | `npm run verify:generated` (console) | PASS (6/6 artifacts fresh) |
 | `npx tsx scripts/memory-recall-eval.mts --gate --no-json` | PASS (4/4 thresholds, exit 0) |
 | `npm run security:scan` (console) | PASS (high 0, medium 102, files 346) |
-| CI on pushed commit | CI_RESULT_PLACEHOLDER |
+| CI on pushed commit `d83e35e8` | 28 check-runs: 26 success; the only failures are `Deploy production site` and `Page against the repository` (known R337 missing site deploy credential); no other failures |
