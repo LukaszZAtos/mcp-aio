@@ -8,4 +8,4 @@
 - `console/docs/upstream-probes.md`: failure table documents both global codes. Research: `console/docs/research/r389-concurrent-budget.md`.
 - Gates PASS: `npm test` (88 suites, exit 0), targeted execution-security and token-budget suites, lint, build, i18n:gate, security:scan (`high=0 medium=108 files=370`), verify:generated (8/8), context-cost, check:facts, verify:docs, memory load (rssAfter100Mb=133.36, growth=3.32%, gc=15.15%), startup gate (coldStartMs=289.16, rssAfterStartMb=103.09, rssAfter100CallsMb=132.45), recall gate (4/4). Other-chat `rag-lexicon.ts` failure absent; file untouched.
 - No proposal; T126–T128 remain later tasks.
-- CI: Pending.
+- CI run 50626679182 at 007b55d1: 21/21 jobs success.
