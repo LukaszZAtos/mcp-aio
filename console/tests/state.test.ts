@@ -1877,6 +1877,55 @@ let sourceHome = ''
     assert.equal((await reopened.list()).length, phase !== 'before' ? 2 : 1)
   }
 
+  // Overlapping lists share a scan, not mutable notes or the caller's filters.
+  {
+    const directory = join(root, 'memory-list-burst')
+    const reader = new MemoryStore(directory)
+    const writer = new MemoryStore(directory)
+    await writer.set('project/one', 'A shipping address in Estonia', ['alpha'], 'overwrite', { author: 'alice' })
+    await writer.set('other/two', 'Deploy the production web server', ['beta'])
+    const scan = reader as unknown as { readRecords: () => ReturnType<MemoryStore['list']> }
+    const original = scan.readRecords.bind(reader)
+    let scans = 0
+    scan.readRecords = () => { scans++; return original() }
+    const burst = await Promise.all(Array.from({ length: 50 }, (_, n) =>
+      reader.list(n % 2 ? { tag: 'BETA' } : { prefix: 'PROJECT/' })))
+    assert.equal(scans, 1)
+    for (const [n, rows] of burst.entries()) {
+      assert.deepEqual(rows.map(row => row.key), [n % 2 ? 'other/two' : 'project/one'])
+    }
+    burst[0]![0]!.tags.push('changed')
+    burst[0]![0]!.authors.push('mallory')
+    burst[0]![0]!.value = 'changed'
+    assert.deepEqual(burst[2]![0]!.tags, ['alpha'])
+    assert.deepEqual(burst[2]![0]!.authors, ['alice'])
+    assert.equal(burst[2]![0]!.value, 'A shipping address in Estonia')
+
+    // A second instance commits after the scan but before its final stat.
+    let release!: () => void
+    let scanned!: () => void
+    const paused = new Promise<void>(resolve => { scanned = resolve })
+    const resume = new Promise<void>(resolve => { release = resolve })
+    scan.readRecords = async () => {
+      const records = await original()
+      scanned()
+      await resume
+      return records
+    }
+    const earlier = reader.list()
+    await paused
+    await writer.set('extra/three', 'Rare orchard trees grow near the river', ['added'])
+    const later = reader.list({ tag: 'added' })
+    release()
+    assert.equal((await earlier).length, 3)
+    assert.deepEqual((await later).map(item => item.key), ['extra/three'])
+    scan.readRecords = async () => { throw new Error('test scan failure') }
+    await assert.rejects(reader.list(), /test scan failure/)
+    scan.readRecords = original
+    assert.equal((await reader.list()).length, 3)
+    console.log('PASS concurrent memory lists share scans, isolate results and recover after concurrent writes and errors')
+  }
+
   const raceDir = join(root, 'memory-cross-key')
   const writers = [new MemoryStore(raceDir), new MemoryStore(raceDir)]
   await writers[0]!.init()

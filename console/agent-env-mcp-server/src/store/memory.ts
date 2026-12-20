@@ -116,6 +116,7 @@ function normalizeMemoryRecord(parsed: unknown): MemoryRecord | null {
 }
 
 export class MemoryStore {
+  private listScan: Promise<MemoryRecord[]> | undefined
   private readonly lockDir: string
 
   constructor(private readonly dir: string) {
@@ -432,20 +433,41 @@ export class MemoryStore {
   }
 
   async list(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
-    await this.recoverIfPending()
-    await ensureDir(this.dir)
-    const before = await stat(this.dir, { bigint: true })
-    const records = await this.readRecords(options)
-    // A writer may have started and finished during the scan. Retry under
-    // the writer lock only when the directory changed or a commit is pending.
+    const records = await (this.listScan ??= this.scanForList())
+    const prefix = options?.prefix?.trim().toLowerCase()
+    const tag = options?.tag?.trim().toLowerCase()
+    const result: MemoryRecord[] = []
+    for (const item of records) {
+      if (options?.activeOnly && item.supersededBy) continue
+      if (prefix && !item.key.toLowerCase().startsWith(prefix)) continue
+      if (tag && !item.tags.some(t => t.toLowerCase() === tag)) continue
+      result.push({ ...item, tags: [...item.tags], authors: [...item.authors] })
+    }
+    return result
+  }
+
+  private async scanForList(): Promise<MemoryRecord[]> {
+    let before
+    let records: MemoryRecord[]
+    try {
+      await this.recoverIfPending()
+      await ensureDir(this.dir)
+      before = await stat(this.dir, { bigint: true })
+      records = await this.readRecords()
+    } finally {
+      // Close enrollment before checking the snapshot. A caller arriving
+      // after that check must never join an older, already validated read.
+      this.listScan = undefined
+    }
     const after = await stat(this.dir, { bigint: true })
-    if (before.mtimeNs !== after.mtimeNs || before.ino !== after.ino || this.hasPendingWrite()) {
-      return this.withWriter(() => this.readRecords(options))
+    if (before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs ||
+        before.ino !== after.ino || before.dev !== after.dev || this.hasPendingWrite()) {
+      return this.withWriter(() => this.readRecords())
     }
     return records
   }
 
-  private async readRecords(options?: { prefix?: string; tag?: string; activeOnly?: boolean }): Promise<MemoryRecord[]> {
+  private async readRecords(): Promise<MemoryRecord[]> {
     const entries = await readdir(this.dir, { withFileTypes: true }).catch(() => [])
     const items: MemoryRecord[] = []
     for (const entry of entries) {
@@ -469,17 +491,7 @@ export class MemoryStore {
       items.push(normalized)
     }
 
-    const prefix = options?.prefix?.trim().toLowerCase()
-    const tag = options?.tag?.trim().toLowerCase()
-
-    return items
-      .filter((item) => {
-        if (options?.activeOnly && item.supersededBy) return false
-        if (prefix && !item.key.toLowerCase().startsWith(prefix)) return false
-        if (tag && !item.tags.some((t) => t.toLowerCase() === tag)) return false
-        return true
-      })
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
   async search(options: {

@@ -292,6 +292,21 @@ fakt i zachować historię. Test dotyczy zakończenia procesu podczas
 zapisu sprzecznych faktów. Nie sprawdza zaniku zasilania ani przerwania
 pełnego importu przez replaceAll.
 
+### Współbieżne odczyty notatek
+
+Żądania `memory_list` w obrębie jednej instancji magazynu mogą dołączyć do
+trwającego skanowania katalogu. Po zakończeniu skanowania nowe żądania
+rozpoczynają własny odczyt. Zmiana katalogu podczas odczytu lub wykrycie
+niezakończonego zapisu wymusza ponowne odczytanie notatek pod blokadą.
+Każdy odbiorca filtruje własną listę i dostaje osobne kopie rekordów, tagów
+i autorów.
+
+W katalogu `console/` test `node --import tsx tests/state.test.ts` sprawdza
+jeden skan dla 50 równoległych odczytów, niezależność wyników, zapis z innej
+instancji podczas skanowania i ponowienie po błędzie. Lokalna próba z 20
+notatkami dała 10 skanów zamiast 500 w dziesięciu seriach po 50 wywołań.
+Czas odpowiedzi całego serwera mierzy osobno `npm run bench:server`.
+
 ### Odzyskanie magazynu notatek po przerwanym imporcie
 
 Przy odtwarzaniu migawki `MemoryStore.replaceAll` przygotowuje pełny zestaw
