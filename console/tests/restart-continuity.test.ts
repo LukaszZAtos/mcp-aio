@@ -323,6 +323,7 @@ async function main(): Promise<void> {
 
   await runAutoUpdateTests()
   await runFederationUpstreamRestartTests()
+  await runFederationUpstreamReplicaTests()
   await runFederationUpstreamProbeRestartTests()
   await runFederationUpstreamListenReprobeTests()
   process.stdout.write('RESTART CONTINUITY SUITE PASSED\n')
@@ -397,6 +398,127 @@ async function runFederationUpstreamRestartTests(): Promise<void> {
       ['docsone', 'docstwo', 'newdocs', 'uprestart'])
     console.log('PASS federation upstream restart: records load from disk without blocking start or network')
   } finally {
+    if (previousEnv === undefined) delete process.env[ENV_VAR]
+    else process.env[ENV_VAR] = previousEnv
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
+  }
+}
+
+/** T122 / R380: two store instances see each other's writes without a restart. */
+async function runFederationUpstreamReplicaTests(): Promise<void> {
+  const dir = join('/tmp', `federation-replica-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  await mkdir(dir, { recursive: true })
+  const ENV_VAR = 'UPSTREAM_REPLICA_TOKEN'
+  const CANARY = 'sk-r380-replica-CANARY-9a7c'
+  const previousEnv = process.env[ENV_VAR]
+  process.env[ENV_VAR] = CANARY
+  let releaseHold: () => void = () => undefined
+  let holdGate: Promise<void> | null = null
+  let onInitialize: () => void = () => undefined
+  const json = (payload: unknown): RawPinnedResponse => ({
+    status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' },
+    body: Buffer.from(JSON.stringify(payload)),
+  })
+  const transport: NonNullable<SsrfOptions['transport']> = async (_url, _pinned, init) => {
+    const parsed = JSON.parse(init.body || '{}') as { id?: number; method?: string }
+    const method = parsed.method ?? ''
+    if (method === 'initialize') {
+      onInitialize()
+      if (holdGate) await holdGate
+      return json({
+        jsonrpc: '2.0', id: parsed.id,
+        result: { protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fake-r380', version: '1' } },
+      })
+    }
+    if (method === 'notifications/initialized') return { status: 202, statusText: 'Accepted', headers: {}, body: Buffer.alloc(0) }
+    if (method === 'tools/list') return json({ jsonrpc: '2.0', id: parsed.id, result: { tools: [{
+      name: 'lookup', description: 'Find docs', inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+    }] } })
+    throw new Error(`unexpected fake upstream method ${method}`)
+  }
+  try {
+    const cfg = testConfig(dir)
+    const noDns = async (): Promise<Array<{ address: string; family: number }>> => {
+      throw new Error('store operations must not resolve DNS')
+    }
+    const publicDns = async (): Promise<Array<{ address: string; family: number }>> => [{ address: '93.184.216.34', family: 4 }]
+    const a = new UpstreamStore(cfg, { resolveHost: noDns })
+    const b = new UpstreamStore(cfg, { resolveHost: publicDns, probe: { transport, env: {} } })
+    assert.equal(a.start(), undefined, 'instance A start() must not block')
+    assert.equal(b.start(), undefined, 'instance B start() must not block')
+
+    const baseUrl = 'https://93.184.216.34/mcp'
+    const auth = { header: 'Authorization' as const, envVar: ENV_VAR, prefix: 'Bearer ' }
+    const created = await a.upsert({ name: 'replicaone', url: baseUrl, transport: 'streamable-http', auth })
+    assert.equal((await b.get(created.record.id))?.name, 'replicaone', 'instance B sees the create without restart')
+    assert.equal((await b.list()).length, 1)
+    assert.equal((await b.publicCatalog())[0]?.auth?.envVar, ENV_VAR)
+
+    const updated = await a.upsert({
+      name: 'replicaone', url: baseUrl, transport: 'streamable-http',
+      auth: { header: 'X-API-Key', envVar: ENV_VAR },
+    })
+    const seenUpdate = await b.get(created.record.id)
+    assert.equal(seenUpdate?.auth?.header, 'X-API-Key', 'instance B sees the auth metadata update without restart')
+    assert.equal(seenUpdate?.status, 'probing')
+    assert.equal(seenUpdate?.updatedAt, updated.record.updatedAt)
+
+    await a.upsert({ name: 'replicaone', url: baseUrl, transport: 'streamable-http', auth: { header: 'X-API-Key', envVar: ENV_VAR }, enabled: false })
+    const seenDisable = await b.get(created.record.id)
+    assert.equal(seenDisable?.enabled, false, 'instance B sees the disable without restart')
+    assert.equal(seenDisable?.status, 'disabled')
+
+    const diskAfterAuth = await readFile(join(dir, 'upstreams.json'), 'utf8')
+    assert.equal(diskAfterAuth.includes(CANARY), false, 'the secret value must not reach disk')
+    assert.ok(diskAfterAuth.includes(ENV_VAR))
+    assert.equal(JSON.stringify(await b.list()).includes(CANARY), false, 'instance B responses carry no secret value')
+    assert.equal(JSON.stringify(await b.publicCatalog()).includes(CANARY), false)
+
+    await a.remove(created.record.id)
+    assert.equal(await b.get(created.record.id), null, 'instance B sees the delete without restart')
+    assert.equal((await b.list()).length, 0)
+
+    // A concurrent delete must win over an in-flight probe from another instance.
+    const race = await a.upsert({ name: 'replicarace', url: baseUrl, transport: 'streamable-http' })
+    let resolveStarted!: () => void
+    const started = new Promise<void>(resolve => { resolveStarted = resolve })
+    holdGate = new Promise<void>(resolve => { releaseHold = resolve })
+    onInitialize = resolveStarted
+    const probeRun = b.probe(race.record.id)
+    await started
+    await a.remove(race.record.id)
+    releaseHold()
+    releaseHold = () => undefined
+    holdGate = null
+    onInitialize = () => undefined
+    await assert.rejects(() => probeRun, /Upstream changed/, 'the in-flight probe must fail after the other instance deleted the record')
+    const reopened = new UpstreamStore(cfg, { resolveHost: noDns })
+    assert.equal(await reopened.get(race.record.id), null, 'the deleted record is not resurrected')
+    assert.deepEqual((await reopened.list()).map(record => record.name).sort(), [])
+
+    // The 10-record cap applies across both instances.
+    for (let i = 0; i < 10; i += 1) {
+      const writer = i % 2 ? b : a
+      await writer.upsert({ name: `replica${i}`, url: baseUrl, transport: 'streamable-http' })
+    }
+    assert.equal((await b.list()).length, 10)
+    await assert.rejects(
+      () => b.upsert({ name: 'replicaextra', url: baseUrl, transport: 'streamable-http' }),
+      /At most 10 upstream records/,
+      'instance B sees the full 10-record limit set by both instances',
+    )
+    const disk = JSON.parse(await readFile(join(dir, 'upstreams.json'), 'utf8')) as {
+      version: number
+      upstreams: Array<{ name: string }>
+    }
+    assert.equal(disk.version, 1, 'upstream store file version stays 1')
+    assert.equal(disk.upstreams.length, 10)
+    assert.equal(JSON.stringify(disk).includes(CANARY), false)
+    console.log('PASS federation replica visibility: instance B sees create/update/disable/delete without restart, concurrent delete wins, 10-record cap and no secret on disk or responses')
+  } finally {
+    releaseHold()
+    holdGate = null
+    onInitialize = () => undefined
     if (previousEnv === undefined) delete process.env[ENV_VAR]
     else process.env[ENV_VAR] = previousEnv
     await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })

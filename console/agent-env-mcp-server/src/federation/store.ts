@@ -3,9 +3,11 @@
  *
  * Records live in `$AGENT_ENV_HOME/upstreams.json`. `start()` begins reading
  * the file in the background and never blocks server start or opens a network
- * connection; the first store operation awaits that read. Writes are atomic
- * and serialized with the shared file lock. No secret value is stored: auth
- * keeps only the env-var name, header and prefix metadata.
+ * connection; the first store operation awaits that read. Every operation
+ * re-reads the persisted file, so another process sees a write without a
+ * restart; writes are atomic and serialized with the shared file lock. No
+ * secret value is stored: auth keeps only the env-var name, header and prefix
+ * metadata.
  */
 import { randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
