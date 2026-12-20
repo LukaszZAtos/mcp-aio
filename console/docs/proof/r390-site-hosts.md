@@ -194,7 +194,13 @@ requests. The EN 375 px and 1024 px screenshots were inspected
 
 ## CI
 
-CI run URL: PENDING_CI_URL
+CI run URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50627619450
+
+Dispatched manually on `main` for commit
+`e54fbc121ffe0a0c7cfe1f2db57a292b2e712ca5` (the bot push starts no run).
+Result: **success**. All 21 check-runs passed, including `Root site`,
+`Site release sync`, `Operator console`, `Console widths` and
+`Dependency and surface scan`.
 
 ## Files
 
