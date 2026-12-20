@@ -325,16 +325,15 @@ function isRagIndexFile(value: unknown): boolean {
 }
 
 interface RagSearchCache {
-  stamp: string
   data: RagIndexFile
   docById: Map<string, RagDocumentRecord>
-  tokens: string[][]
+  terms: Array<{ length: number; frequencies: Map<string, number> }>
   titleTokens: Array<Set<string>>
 }
 
 export class RagStore {
   private readonly lockDir: string
-  private searchCache: RagSearchCache | null = null
+  private searchCache: { stamp: string; ready: Promise<RagSearchCache> } | null = null
 
   constructor(
     private readonly filePath: string,
@@ -370,23 +369,50 @@ export class RagStore {
   }
 
   private async fileStamp(): Promise<string> {
-    const info = await stat(this.filePath).catch(() => null)
-    return info ? `${info.mtimeMs}:${info.size}` : 'missing'
+    // Atomic replacements can preserve size and mtime across workers.
+    const info = await stat(this.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+    return info ? `${info.dev}:${info.ino}:${info.ctimeNs}:${info.mtimeNs}:${info.size}` : 'missing'
   }
 
   private async readSearchCache(): Promise<RagSearchCache> {
     const stamp = await this.fileStamp()
-    if (this.searchCache && this.searchCache.stamp === stamp) return this.searchCache
+    if (this.searchCache?.stamp === stamp) return this.searchCache.ready
+    // Share only the index build, never query results. A newer file or a
+    // local write can replace this entry while the read is still pending.
+    const entry = { stamp, ready: this.buildSearchCache() }
+    this.searchCache = entry
+    try {
+      return await entry.ready
+    } catch (error) {
+      if (this.searchCache === entry) this.searchCache = null
+      throw error
+    }
+  }
+
+  private async buildSearchCache(): Promise<RagSearchCache> {
     const data = await this.readFile()
-    const cache: RagSearchCache = {
-      stamp,
+    // Reuse term strings across chunks without retaining a global vocabulary.
+    const vocabulary = new Map<string, string>()
+    const intern = (term: string) => {
+      const known = vocabulary.get(term)
+      if (known !== undefined) return known
+      vocabulary.set(term, term)
+      return term
+    }
+    return {
       data,
       docById: new Map(data.documents.map((d) => [d.id, d])),
-      tokens: data.chunks.map((chunk) => tokenize(`${chunk.title} ${chunk.text}`)),
-      titleTokens: data.chunks.map((chunk) => new Set(tokenize(chunk.title))),
+      terms: data.chunks.map(chunk => {
+        const tokens = tokenize(`${chunk.title} ${chunk.text}`)
+        const frequencies = new Map<string, number>()
+        for (const token of tokens) frequencies.set(intern(token), (frequencies.get(token) ?? 0) + 1)
+        return { length: tokens.length, frequencies }
+      }),
+      titleTokens: data.chunks.map((chunk) => new Set(tokenize(chunk.title).map(intern))),
     }
-    this.searchCache = cache
-    return cache
   }
 
   async listCollections(): Promise<{
@@ -644,22 +670,16 @@ export class RagStore {
       return { query, collection: collectionFilter, totalCandidates: candidates.length, hits: [] }
     }
 
-    // Compute document frequency (DF) for BM25 over cached tokenized chunks.
+    // Term counts belong to the chunk. Document frequencies depend on the
+    // selected collection, so compute them only for this query's candidates.
     const df = new Map<string, number>()
-    const chunkTfs: Array<Map<string, number>> = new Array(candidates.length)
-    const chunkLengths: number[] = new Array(candidates.length)
     let totalLen = 0
-
-    for (let i = 0; i < candidates.length; i += 1) {
-      const toks = cached.tokens[candidateIndices[i]!] ?? []
-      chunkLengths[i] = toks.length
-      totalLen += toks.length
-      const tf = new Map<string, number>()
-      for (const t of toks) {
-        if (qSet.has(t)) tf.set(t, (tf.get(t) ?? 0) + 1)
+    for (const index of candidateIndices) {
+      const terms = cached.terms[index]!
+      totalLen += terms.length
+      for (const key of qUnique) {
+        if (terms.frequencies.has(key)) df.set(key, (df.get(key) ?? 0) + 1)
       }
-      chunkTfs[i] = tf
-      for (const key of tf.keys()) df.set(key, (df.get(key) ?? 0) + 1)
     }
 
     const avgLen = Math.max(1, totalLen / candidates.length)
@@ -675,8 +695,7 @@ export class RagStore {
     const baseScores: number[] = new Array(candidates.length)
     for (let i = 0; i < candidates.length; i += 1) {
       const chunk = candidates[i]!
-      const toksLen = chunkLengths[i]!
-      const tf = chunkTfs[i]!
+      const { length: toksLen, frequencies: tf } = cached.terms[candidateIndices[i]!]!
       let bm25 = 0
       for (const qt of qUnique) {
         const f = tf.get(qt) ?? 0

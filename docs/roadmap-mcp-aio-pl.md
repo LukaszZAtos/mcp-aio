@@ -565,3 +565,17 @@ Test API w lokalnym katalogu tymczasowym potwierdził, że usunięcie
 a jawne usunięcie `default` nadal działa. Do usuwania należy przekazać
 identyfikator z listy kolekcji. W wyszukiwaniu pominięcie pola
 `collection` przeszukuje wszystkie kolekcje, a pusty filtr jest błędem.
+
+### Etap 7. Odświeżanie indeksu i współbieżne wyszukiwanie
+
+Test `rag-index-integrity.test.ts` obejmuje atomową podmianę pliku z tym
+samym czasem modyfikacji i rozmiarem, odczyt po błędzie i osobne wyniki
+dla różnych kolekcji. Współbieżne zapytania współdzielą odczyt indeksu.
+Statystyki BM25 dla kolekcji są wyliczane w ramach każdego zapytania.
+
+20 grudnia na kopii indeksu z 4444 fragmentami porównano 60 par zapytań
+w jednym procesie, na przemian zaczynając od starej i nowej wersji.
+Odpowiedzi były identyczne. Mediana po rozgrzaniu spadła z 46,25 do
+26,39 ms, a p95 z 94,00 do 67,39 ms. Wynik zależy od obciążenia hosta.
+Na stałym zestawie pytań dla 5938 fragmentów recall@1 wyniósł 67,5%,
+recall@5 87,5%. Przeszły wszystkie cztery progi.

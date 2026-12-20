@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, truncate, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -133,6 +133,46 @@ try {
   assert.equal(await readFile(file, 'utf8'), snapshot)
   assert.equal(await store.deleteCollection('team-one'), 1)
   assert.equal(await store.deleteCollection('team-one'), 0)
+
+  // Another worker can atomically replace an index with the same size and timestamp.
+  const workerFile = join(dir, 'shared-index.json')
+  const writer = new RagStore(workerFile, { ...config, workspaceDir: dir })
+  const reader = new RagStore(workerFile, { ...config, workspaceDir: dir })
+  await writer.init()
+  const timestamp = new Date('2026-01-01T00:00:00Z')
+  for (const word of ['alpha', 'bravo']) {
+    await writer.ingestText({ title: 'shared', content: word })
+    await utimes(workerFile, timestamp, timestamp)
+    assert.equal((await reader.search({ query: word })).hits[0]?.excerpt, word)
+  }
+  assert.deepEqual((await reader.search({ query: 'alpha' })).hits, [])
+
+  // The shared cache must not mix BM25 statistics between collections.
+  const scoped = { collection: 'default', query: 'bravo' }
+  const isolated = await reader.search(scoped)
+  await writer.ingestText({ collection: 'other', title: 'other', content: 'bravo '.repeat(60) })
+  assert.equal((await reader.search({ query: 'bravo' })).hits.length, 2)
+  assert.deepEqual(await reader.search(scoped), isolated)
+  assert.equal(await writer.deleteCollection('default'), 1)
+  assert.deepEqual((await reader.search(scoped)).hits, [])
+
+  // Count index reads, independent of CPU speed. A failed build must not
+  // poison the cache even when the file stamp remains unchanged.
+  const cold = new RagStore(workerFile, { ...config, workspaceDir: dir })
+  const load = cold['readFile'].bind(cold)
+  let reads = 0
+  cold['readFile'] = async () => {
+    if (++reads === 1) throw new Error('transient read failure')
+    return load()
+  }
+  await assert.rejects(cold.search(scoped), /transient read failure/)
+  const mixed = await Promise.all([
+    cold.search(scoped),
+    cold.search({ query: 'bravo', collection: 'other' }),
+    cold.search({ query: 'alpha' }),
+  ])
+  assert.equal(reads, 2)
+  assert.deepEqual(mixed.map(result => result.hits.length), [0, 1, 0])
 
   // R339 / T105: the fixed regression gate uses artificial reports, so the
   // exit codes never depend on wall-clock timing or on the current corpus.
