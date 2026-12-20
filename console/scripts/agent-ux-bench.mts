@@ -13,6 +13,7 @@
  *   npx tsx scripts/agent-ux-bench.mts
  *   npx tsx scripts/agent-ux-bench.mts --holdout
  *   npx tsx scripts/agent-ux-bench.mts --catalog-only
+ *   npx tsx scripts/agent-ux-bench.mts --catalog-burst
  */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -188,12 +189,13 @@ async function runBenchmark(home: string): Promise<void> {
     if (!mintBody.token) throw new Error(`token mint failed: ${mintBody.error ?? minted.status}`)
     const token = mintBody.token
 
-    if (process.argv.includes('--catalog-only')) {
+    const burst = process.argv.includes('--catalog-burst')
+    if (burst || process.argv.includes('--catalog-only')) {
       // Keep the first request separate. No calls to the production service.
       const timings: number[] = []
       let reference = ''
       let count = 0
-      for (let i = 0; i <= 30; i++) {
+      const sample = async (i: number) => {
         const start = performance.now()
         const response = await fetch(`${base}/api/tools/catalog`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -207,9 +209,15 @@ async function runBenchmark(home: string): Promise<void> {
           throw new Error(`invalid catalog in sample ${i}`)
         }
         count = names.length
-        if (!i) reference = JSON.stringify(names)
+        if (!reference) reference = JSON.stringify(names)
         if (reference !== JSON.stringify(names)) throw new Error(`catalog changed in sample ${i}`)
       }
+      if (burst) {
+        await Promise.all(Array.from({ length: 5 }, (_, i) => sample(i)))
+        console.log(JSON.stringify({ count, concurrent: timings.length, latenciesMs: timings.map(ms => round(ms, 1)) }))
+        return
+      }
+      for (let i = 0; i <= 30; i++) await sample(i)
       const warm = timings.slice(1).sort((a, b) => a - b)
       const percentile = (fraction: number) => round(warm[Math.ceil(fraction * warm.length) - 1]!, 1)
       console.log(JSON.stringify({

@@ -3811,7 +3811,7 @@ export async function createMcpAioApp(
             const { tools } = await catalogClient.listTools()
             lifetime.signal.throwIfAborted()
             return tools
-          })
+          }, lifetime.signal)
           // R180: load policy rules once and evaluate every tool with the pure
           // matcher. Calling evaluateToolCall 382 times re-read the same files
           // (policies and approvals) on every tool, which made the catalog a

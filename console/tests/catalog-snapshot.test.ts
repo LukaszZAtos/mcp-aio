@@ -64,3 +64,37 @@ resolveSlow(await load())
 await pending
 assert.equal(await cached('current', load), current)
 console.log('Catalog cache expiry, invalidation, failures and concurrent refresh passed')
+
+const concurrent = createCatalogCache()
+let builds = 0
+const counted = async () => { builds++; return load() }
+const burst = await Promise.all(Array.from({ length: 10 }, () => concurrent('same', counted)))
+assert.equal(builds, 1)
+assert.ok(burst.every(result => result === burst[0]))
+await Promise.all([concurrent(null, counted), concurrent(null, counted)])
+assert.equal(builds, 3)
+const fail = async () => { builds++; throw new Error('registry offline') }
+await Promise.all([1, 2].map(() => assert.rejects(concurrent('bad', fail), /registry offline/)))
+assert.equal(builds, 4)
+await concurrent('bad', counted)
+assert.equal(builds, 5)
+
+const owner = new AbortController()
+const stuck = concurrent('cancel', () => new Promise<never>(() => {}), owner.signal)
+const followers = [concurrent('cancel', counted), concurrent('cancel', counted)]
+await Promise.resolve()
+owner.abort()
+await assert.rejects(stuck, /owner cancelled/)
+const [a1, a2] = await Promise.all(followers)
+assert.equal(a1, a2)
+assert.equal(builds, 6)
+console.log('Catalog burst, dynamic bypass, failure recovery and owner cancellation passed')
+
+const stale = new AbortController()
+const obsolete = concurrent('old', () => new Promise<never>(() => {}), stale.signal)
+const waiting = concurrent('old', counted)
+const fresh = await concurrent('fresh', counted)
+stale.abort()
+await assert.rejects(obsolete, /owner cancelled/)
+await waiting
+assert.equal(await concurrent('fresh', counted), fresh)

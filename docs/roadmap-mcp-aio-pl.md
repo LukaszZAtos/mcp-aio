@@ -156,3 +156,19 @@ siedem dni od wykrycia zmiany. Przywrócenie wydania zeruje ten okres.
 Kontrola po przełączeniu hosta potwierdziła zgodność 113 plików przez HTTPS
 i import obu wersji AgentCollaborationView w Chromium. Testy lokalne obejmują
 też zmianę wydania, odmowę publikacji i powrót do wcześniejszej wersji.
+
+### Etap 5. Równoczesne odczyty katalogu
+
+W katalogu console uruchom `node --import tsx tests/catalog-snapshot.test.ts`
+oraz `node --import tsx scripts/agent-ux-bench.mts --catalog-burst`.
+Dziesięć równoczesnych odczytów definicji o tej samej sygnaturze wywoływało
+dziesięć przebudów. Po zmianie wystarcza jedna. Makra i dynamiczne narzędzia
+mostów omijają pamięć podręczną. Historia, reguły i statystyki nadal są
+pobierane osobno. Test obejmuje też przerwanie pierwszego żądania i zmianę
+sygnatury w trakcie budowy definicji.
+
+Pomiar lokalny 2026-12-20 na pustym profilu testowym zwrócił 382 narzędzia
+w każdej z pięciu odpowiedzi równoległych (1410–2274 ms). W osobnym przebiegu
+`--catalog-only` pierwszy odczyt trwał 1335 ms, a dla 30 rozgrzanych odczytów
+mediana wyniosła 187 ms i p95 278 ms. Przy równoległych testach na hoście
+p95 wyniosło 1285 ms. Wyniki nie opisują obciążenia produkcji.
