@@ -3192,7 +3192,7 @@ export async function createMcpAioApp(
       const [
         memories,
         skills,
-        { recent: tasks, counts: taskCounts },
+        operatorTasks,
         traceSummary,
         handovers,
         allRuns,
@@ -3210,7 +3210,7 @@ export async function createMcpAioApp(
       ] = await Promise.all([
         stores.memory.list(),
         stores.skills.list(),
-        stores.tasks.overview(),
+        operator ? stores.tasks.overview() : null,
         stores.traces.summary(access),
         stores.handovers.list(20),
         stores.runs.list(20, access),
@@ -3246,19 +3246,7 @@ export async function createMcpAioApp(
       const visibleHandovers = ownSessionIds
         ? handovers.filter((h) => ownSessionIds.has(h.sessionId))
         : handovers
-      const visibleTasks = ownSessionIds
-        ? tasks.filter((t) => (t.sessionId ? ownSessionIds.has(t.sessionId) : false))
-        : tasks
-      const visibleTaskCounts = ownSessionIds
-        ? {
-            total: visibleTasks.length,
-            todo: visibleTasks.filter((t) => t.status === 'todo').length,
-            doing: visibleTasks.filter((t) => t.status === 'doing').length,
-            done: visibleTasks.filter((t) => t.status === 'done').length,
-            dropped: visibleTasks.filter((t) => t.status === 'dropped').length,
-            open: visibleTasks.filter((t) => t.status === 'todo' || t.status === 'doing').length,
-          }
-        : taskCounts
+      const { counts: visibleTaskCounts, openTasks } = operatorTasks ?? await stores.tasks.overview(ownSessionIds)
 
       const defaultProvider = inferenceState
         ? (inferenceState.providers.find((p) => p.id === inferenceState.defaultProviderId) ??
@@ -3315,7 +3303,7 @@ export async function createMcpAioApp(
         },
         recentRuns: runs.slice(0, 6),
         pendingApprovals: pendingApprovals.slice(0, 6),
-        openTasks: visibleTasks.filter((t) => t.status !== 'done').slice(0, 8),
+        openTasks,
         recentReflections: reflections.slice(0, 4),
       }
       // Sample rows written by the bootstrap seed carry the `_seed_` marker, so the

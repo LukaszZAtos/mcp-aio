@@ -164,11 +164,20 @@ export class TaskStore {
     return filtered.slice(0, options?.limit ?? 200)
   }
 
-  async overview(): Promise<{ recent: TaskRecord[]; counts: TaskCounts }> {
-    const tasks = await this.load()
+  async overview(sessionIds: ReadonlySet<string> | null = null): Promise<{
+    recent: TaskRecord[]; openTasks: TaskRecord[]; counts: TaskCounts
+  }> {
+    const all = await this.load()
+    // Apply visibility and count every status before limiting either list.
+    const tasks = sessionIds === null ? all : all.filter(t => t.sessionId && sessionIds.has(t.sessionId))
     const counts = this.countByStatus(tasks)
-    const recent = tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 100)
-    return { recent, counts }
+    tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const openTasks: TaskRecord[] = []
+    for (const task of tasks) {
+      if (task.status === 'todo' || task.status === 'doing') openTasks.push(task)
+      if (openTasks.length === 8) break
+    }
+    return { recent: tasks.slice(0, 100), openTasks, counts }
   }
 
   async counts(): Promise<TaskCounts> {

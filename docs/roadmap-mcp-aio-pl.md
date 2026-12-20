@@ -988,7 +988,11 @@ uruchamia `node --import tsx tests/inference-retry.test.ts` z katalogu `console`
 Równoczesne wywołania w jednej instancji używają tej samej próby z limitem
 2 sekund. Wskaźnik zachowuje wynik dodatni przez 30 sekund, ujemny przez
 5 sekund. Lista aplikacji i wdrożenia wciąż wykonują własne sprawdzenie.
-Ostatnie 100 zadań i liczniki pochodzą z jednego odczytu. Przy ograniczonym
+Lista otwartych zadań i liczniki pochodzą z jednego odczytu. Filtr sesji
+obejmuje wszystkie zadania przed obliczeniem liczników i wyborem ośmiu
+najnowszych zadań o statusie `todo` lub `doing`. Test z 103 zadaniami
+sprawdza widoczność dwóch starszych otwartych zadań, gdy 101 nowszych
+należy do innej sesji i ma status `done` lub `dropped`. Przy ograniczonym
 dostępie endpoint pomija odczyt danych dostawców, źródeł, sekretów,
 tokenów i ewaluacji przeznaczonych dla operatora. Test
 `node --import tsx tests/overview-recovery.test.ts` w katalogu `console`

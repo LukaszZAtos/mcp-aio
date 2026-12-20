@@ -830,6 +830,9 @@ async function main(): Promise<void> {
       agent: 'operator',
       sessionId: 'r198-operator-session',
     })
+    const droppedTask = await stores.tasks.add({
+      title: 'Archived by operator', status: 'dropped', sessionId: 'r198-operator-session',
+    })
     const overviewBNonAdmin = await restJson(apiReaderB, '/api/overview')
     assert.equal(overviewBNonAdmin.status, 200)
     assert.equal(overviewBNonAdmin.body.counts.secrets, 0, 'non-admin overview hides the secret count')
@@ -851,6 +854,8 @@ async function main(): Promise<void> {
     assert.equal(JSON.stringify(overviewReadOnlyAdmin.body).includes('r198-operator'), false, 'scope-less admin role overview leaks no operator data')
     const overviewAdminMeta = await restJson(adminToken, '/api/overview')
     assert.equal(overviewAdminMeta.status, 200)
+    assert.equal(overviewAdminMeta.body.openTasks.some((task: { id: string }) => task.id === droppedTask.id),
+      false, 'dropped tasks must not be shown as open')
     assert.ok((overviewAdminMeta.body.counts.secrets as number) >= 1, 'admin overview keeps the secret count')
     assert.ok((overviewAdminMeta.body.counts.tokens as number) >= 1, 'admin overview keeps the token count')
     assert.notEqual(overviewAdminMeta.body.endpoints.stdioSnippet, '', 'admin overview keeps the stdio snippet')

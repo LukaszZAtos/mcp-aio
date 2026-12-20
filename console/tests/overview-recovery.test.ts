@@ -58,6 +58,22 @@ try {
   assert.deepEqual(snapshot.counts, await tasks.counts())
   assert.equal(snapshot.counts.open, 103)
   assert.equal(snapshot.recent[0]?.id, '102')
+  assert.deepEqual(snapshot.openTasks, snapshot.recent.slice(0, 8))
+
+  const mixed = rows.map((row, i) => ({
+    ...row, sessionId: i < 2 ? 'mine' : 'other',
+    status: i < 2 ? row.status : i % 2 ? 'done' : 'dropped',
+  }))
+  await writeFile(taskFile, JSON.stringify({ version: 1, tasks: mixed }))
+  const mine = await tasks.overview(new Set(['mine']))
+  assert.deepEqual(mine.counts, { total: 2, todo: 1, doing: 1, done: 0, dropped: 0, open: 2 })
+  assert.deepEqual(mine.recent.map(t => t.id), ['1', '0'])
+  assert.deepEqual(mine.openTasks.map(t => t.id), ['1', '0'])
+  const all = await tasks.overview()
+  assert.equal(all.counts.total, 103)
+  assert.equal(all.counts.open, 2)
+  assert.deepEqual(all.openTasks.map(t => t.id), ['1', '0'])
+  assert.equal((await tasks.overview(new Set())).counts.total, 0)
 
   if (process.platform !== 'win32') {
     const binary = join(dir, 'docker')
