@@ -133,5 +133,14 @@ Summary of all six runs:
 | `cd agent-env-mcp-server && npm run verify:docs` | pass |
 | `cd console && npm test` | pass, exit 0, all 88 suites |
 
-CI URL: recorded in the follow-up proof commit after the push and the manual
-`ci.yml` dispatch.
+## CI result
+
+Commit `d3b0925c611485001a7fde43ac899d17a83d4048` on `main`:
+
+- Push run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50642403731
+- Manual `ci.yml` dispatch run: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50642427921
+- Check-runs on `d3b0925c`: **51 completed, 49 success, 2 failure**. The two
+  failures are `Page against the repository` and `Deploy production site`
+  (expected on the missing deploy credential). All other checks passed,
+  including Node 20/22/24, Operator console, Real Chromium, Site release sync,
+  Console container image, Console widths, Dependency and surface scan.
