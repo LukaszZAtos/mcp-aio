@@ -66,6 +66,56 @@ try {
   assert.equal(resources, 2)
   assert.deepEqual(errors, [])
   console.log('PASS independent resource retry and stale catalog failure')
+  const registry = Promise.withResolvers()
+  let registryReads = 0
+  await page.route('**/api/coordination-hub', async route => {
+    if (++registryReads === 1) {
+      await registry.promise
+      return route.fulfill({ status: 502, json: { error: 'Registry unavailable' } })
+    }
+    return route.fulfill({ json: {
+      agentPresence: registryReads === 2 ? [{ agentId: 'live-agent', role: 'worker' }] : [],
+      universalRegistry: [{ id: 'one', slug: 'fixture', requiresSkills: [], requiredToolGroups: [] }],
+    } })
+  })
+  await page.goto('http://localhost/')
+  await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  try {
+    await page.locator('[data-list-state="empty"]').first().waitFor()
+    assert.equal(registryReads, 1)
+  } finally {
+    registry.resolve()
+  }
+  const registryTab = page.getByRole('button', { name: /Universal Registry/ })
+  await registryTab.click()
+  await alert.waitFor()
+  await alert.getByRole('button').click()
+  await alert.waitFor({ state: 'hidden' })
+  assert.equal(registryReads, 2)
+  assert.equal(catalogs, 3)
+  assert.deepEqual(errors, [])
+  const target = page.locator('#catalog-ureg-target-agent')
+  const pull = page.getByRole('button', { name: /Pull \+ DAG/ })
+  assert.equal(await target.inputValue(), '')
+  assert.ok(await pull.isDisabled())
+  await target.selectOption('live-agent')
+  const targets = []
+  await page.route('**/api/coordination-hub/universal-registry/pull', route => {
+    targets.push(route.request().postDataJSON().targetAgentId)
+    return route.fulfill({ json: { receipt: { resolvedDependencySlugs: [], receiptSha256: 'fixture' } } })
+  })
+  await pull.click()
+  await page.locator('input#catalog-ureg-target-agent').waitFor()
+  assert.deepEqual(targets, ['live-agent'])
+  assert.equal(await target.inputValue(), '')
+  assert.ok(await pull.isDisabled())
+  await target.fill('  manual-agent  ')
+  const posted = page.waitForRequest('**/universal-registry/pull')
+  await pull.click()
+  assert.equal((await posted).postDataJSON().targetAgentId, 'manual-agent')
+  assert.deepEqual(errors, [])
+  console.log('PASS explicit agent selection, removed agent reset and manual target')
+  console.log('PASS slow registry does not block the catalog, isolated registry retry')
 } finally {
   await browser.close()
 }

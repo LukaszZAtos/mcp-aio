@@ -7,6 +7,8 @@ Notable changes to the operator console in `console/`. The format follows
 
 ### Catalog refresh
 
+- Display tools without waiting for the coordination hub. Show registry errors with a separate retry. Pull requires an explicit agent selection or an entered ID when the registry has no agents. Clear the selection when the agent disappears.
+
 - Keep resource and prompt errors visible across tool catalog refreshes. Retry the failed read and ignore late responses from superseded requests. The browser regression runs with `node tests/catalog-refresh-browser.mjs`.
 
 ### Skill failure history

@@ -165,7 +165,7 @@ export function McpCatalogBridgeView({
   const [uregAgents, setUregAgents] = useState<AgentPresenceNode[]>([])
   const [uregPullReceipts, setUregPullReceipts] = useState<AgentSkillPullReceipt[]>([])
   const [uregEnvPacks, setUregEnvPacks] = useState<SharedTeamEnvironmentPack[]>([])
-  const [uregTargetAgentId, setUregTargetAgentId] = useState('coder-beta')
+  const [uregTargetAgentId, setUregTargetAgentId] = useState('')
   const [uregBusySlug, setUregBusySlug] = useState<string | null>(null)
 
   // Catalog filter, sorting & workbench state
@@ -232,10 +232,7 @@ export function McpCatalogBridgeView({
   const loadCatalog = useCallback(async () => {
     const request = ++catalogRequest.current
     try {
-      const [res, hubRes] = await Promise.all([
-        apiRequest<CatalogResponse>('/api/tools/catalog'),
-        apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub').catch(() => null),
-      ])
+      const res = await apiRequest<CatalogResponse>('/api/tools/catalog')
       if (request !== catalogRequest.current) return
       setGroups(Array.isArray(res.groups) ? res.groups : [])
       setTools(Array.isArray(res.tools) ? res.tools : [])
@@ -243,12 +240,6 @@ export function McpCatalogBridgeView({
       setBridgeNativeToolsCount(res.bridgeNativeToolsCount ?? 0)
       setSelectedToolName((prev) => prev ?? res.tools?.[0]?.name ?? null)
       setSelectedBridgeServerId((prev) => prev ?? res.bridgeServers?.[0]?.id ?? null)
-      if (hubRes) {
-        setUregEntries(Array.isArray(hubRes.universalRegistry) ? hubRes.universalRegistry : [])
-        setUregAgents(Array.isArray(hubRes.agentPresence) ? hubRes.agentPresence : [])
-        setUregPullReceipts(Array.isArray(hubRes.pullReceipts) ? hubRes.pullReceipts : [])
-        setUregEnvPacks(Array.isArray(hubRes.sharedEnvPacks) ? hubRes.sharedEnvPacks : [])
-      }
       setCatalogError(null)
     } catch (err) {
       if (request !== catalogRequest.current) return
@@ -258,7 +249,36 @@ export function McpCatalogBridgeView({
     }
   }, [])
 
+  const registryRequest = useRef(0)
+  const [registryLoading, setRegistryLoading] = useState(true)
+  const [registryError, setRegistryError] = useState<string | null>(null)
+  const loadRegistry = useCallback(async () => {
+    const request = ++registryRequest.current
+    setRegistryLoading(true)
+    try {
+      const hubRes = await apiRequest<AgentCoordinationHubOverview>('/api/coordination-hub')
+      if (request !== registryRequest.current) return
+      setUregEntries(Array.isArray(hubRes.universalRegistry) ? hubRes.universalRegistry : [])
+      const agents = Array.isArray(hubRes.agentPresence) ? hubRes.agentPresence : []
+      setUregAgents(agents)
+      setUregTargetAgentId(current => agents.some(agent => agent.agentId === current) ? current : '')
+      setUregPullReceipts(Array.isArray(hubRes.pullReceipts) ? hubRes.pullReceipts : [])
+      setUregEnvPacks(Array.isArray(hubRes.sharedEnvPacks) ? hubRes.sharedEnvPacks : [])
+      setRegistryError(null)
+    } catch (err) {
+      if (request !== registryRequest.current) return
+      setRegistryError(safeErrorMessage(err, __t('r352.error.none')))
+    } finally {
+      if (request === registryRequest.current) setRegistryLoading(false)
+    }
+  }, [])
+
+  const pullTarget = uregTargetAgentId.trim()
+  const canPull = !registryLoading && !registryError && pullTarget.length >= 2 && pullTarget.length <= 80 &&
+    (!uregAgents.length || uregAgents.some(agent => agent.agentId === pullTarget))
+
   async function handleUregPull(slug: string) {
+    if (!canPull || uregBusySlug) return
     setUregBusySlug(slug)
     setError(null)
     setFeedback(null)
@@ -270,14 +290,14 @@ export function McpCatalogBridgeView({
         method: 'POST',
         body: {
           slug,
-          targetAgentId: uregTargetAgentId,
+          targetAgentId: pullTarget,
           includeTransitiveDeps: true,
         },
       })
       setFeedback(
-        __t('pobrano-i-zamontowano-0-1-o1pgyd', { 0: slug, 1: res.receipt.resolvedDependencySlugs.length, 2: uregTargetAgentId, 3: res.receipt.receiptSha256.slice(0, 12) }),
+        __t('pobrano-i-zamontowano-0-1-o1pgyd', { 0: slug, 1: res.receipt.resolvedDependencySlugs.length, 2: pullTarget, 3: res.receipt.receiptSha256.slice(0, 12) }),
       )
-      await loadCatalog()
+      await Promise.all([loadCatalog(), loadRegistry()])
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-wykonac-operacji-snfcgv'))
     } finally {
@@ -300,7 +320,7 @@ export function McpCatalogBridgeView({
         },
       })
       setFeedback(__t('nadano-status-0-dla-1-gocx24', { 0: status === 'gold_standard' ? __t('gold-standard-h7g070') : __t('peer-verified-x8b3dz'), 1: slug }))
-      await loadCatalog()
+      await Promise.all([loadCatalog(), loadRegistry()])
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zweryfikowac-artefaktu-d8lkhi'))
     } finally {
@@ -339,7 +359,8 @@ export function McpCatalogBridgeView({
 
   useEffect(() => {
     void loadCatalog()
-  }, [loadCatalog, refreshSignal])
+    void loadRegistry()
+  }, [loadCatalog, loadRegistry, refreshSignal])
 
   useEffect(() => {
     if (initialProfile !== undefined) setProfileFilter(initialProfile ?? 'all')
@@ -845,7 +866,7 @@ export function McpCatalogBridgeView({
                   : 'text-ink hover:text-ink'
               }`}
             >
-              {__t('r130.registryTabPrefix')}{uregEntries.length})
+              {__t('r130.registryTabPrefix')}{registryError ? '—' : registryLoading ? '…' : uregEntries.length})
             </button>
             <button
               type="button"
@@ -911,6 +932,7 @@ export function McpCatalogBridgeView({
               type="button"
               onClick={() => {
                 void loadCatalog()
+                void loadRegistry()
                 if (tab === 'resources') void loadExplorer()
               }}
               className="p-2 rounded-md border border-line hover:bg-raised cursor-pointer shrink-0"
@@ -933,6 +955,9 @@ export function McpCatalogBridgeView({
           message={safeErrorMessage(explorerError, __t('r352.error.none'))}
           onAction={() => void loadExplorer()}
         />
+      )}
+      {tab === 'universal_registry' && registryError && (
+        <ListState kind="error" message={registryError} onAction={() => void loadRegistry()} />
       )}
       {catalogError && (
         <ListState
@@ -2229,7 +2254,7 @@ export function McpCatalogBridgeView({
         </div>
       )}
 
-      {tab === 'universal_registry' && (
+      {tab === 'universal_registry' && !registryError && (
         <div className="space-y-4">
           <div className="bg-surface border border-line rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -2241,26 +2266,28 @@ export function McpCatalogBridgeView({
             <div className="flex items-center gap-2">
               <label htmlFor="catalog-ureg-target-agent" className="text-xs font-medium text-ink">
                 {__t('docelowy-agent-pull-fbsf6o')}</label>
-              <select aria-label={__t('docelowy-agent-pull-fbsf6o')}
-                id="catalog-ureg-target-agent"
-                value={uregTargetAgentId}
-                onChange={(e) => setUregTargetAgentId(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line font-mono"
-              >
-                {uregAgents.length > 0 ? (
-                  uregAgents.map((a) => (
-                    <option key={a.agentId} value={a.agentId}>
-                      {a.agentId} ({a.role})
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <option value="coder-beta">coder-beta</option>
-                    <option value="architect-alpha">architect-alpha</option>
-                    <option value="auditor-gamma">auditor-gamma</option>
-                  </>
-                )}
-              </select>
+              {uregAgents.length ? (
+                <select
+                  id="catalog-ureg-target-agent"
+                  value={uregTargetAgentId}
+                  onChange={e => setUregTargetAgentId(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line font-mono"
+                >
+                  <option value="" disabled>—</option>
+                  {uregAgents.map(a => (
+                    <option key={a.agentId} value={a.agentId}>{a.agentId} ({a.role})</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="catalog-ureg-target-agent"
+                  value={uregTargetAgentId}
+                  maxLength={80}
+                  disabled={registryLoading}
+                  onChange={e => setUregTargetAgentId(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-raised border border-line font-mono"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => onNavigate('coordination-hub')}
@@ -2301,18 +2328,18 @@ export function McpCatalogBridgeView({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={uregBusySlug === item.slug}
+                        disabled={uregBusySlug !== null || registryLoading}
                         onClick={() => void handleUregVerify(item.slug, 'gold_standard')}
                         className="px-2.5 py-1 text-xs font-medium rounded border border-warn/40 bg-warn/10 text-ink hover:bg-warn/20 disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
                         {__t('verify-gold-standard-2mac9j')}</button>
                       <button
                         type="button"
-                        disabled={uregBusySlug === item.slug}
+                        disabled={!canPull || uregBusySlug !== null}
                         onClick={() => void handleUregPull(item.slug)}
                         className="px-3 py-1 text-xs font-medium rounded bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                       >
-                        {uregBusySlug === item.slug ? 'Pulling…' : `Pull + DAG → ${uregTargetAgentId}`}
+                        {uregBusySlug === item.slug ? 'Pulling…' : `Pull + DAG → ${pullTarget || '—'}`}
                       </button>
                     </div>
                   </div>
