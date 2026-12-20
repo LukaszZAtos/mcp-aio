@@ -314,6 +314,49 @@ async function main(): Promise<void> {
       }
     }
 
+    // A separate writer can save a revision without calling registerCandidate
+    // (for example a reflection patch, or a crash between the two writes).
+    {
+      const server = await openServer(join(root, 'revision-recovery'), 'revision-recovery')
+      try {
+        const { skills, skillGate } = server.stores
+        const slug = 'revision-recovery'
+        await createSkill(server, slug)
+        await recordRun(server, slug, 'initial')
+        const first = (await skillGate.report()).candidates.find(item => item.slug === slug)!
+        const legacy = { ...first, skillVersion: undefined, skillUpdatedAt: undefined }
+        await appendFile(skillGate.filePath, JSON.stringify(legacy) + '\n')
+        const pinned = (await skillGate.report()).candidates.find(item => item.slug === slug)!
+        assert.equal(pinned.skillVersion, 'v1')
+        assert.equal(pinned.runs.successful, 1)
+        assert.equal(pinned.registeredAt, first.registeredAt)
+
+        const update = (instructions: string) => skills.save({
+          name: slug, description: 'Revision recovery', instructions, overwrite: true,
+        })
+        await update('Second procedure')
+        const reset = (await skillGate.report()).candidates.find(item => item.slug === slug)!
+        assert.equal(reset.skillVersion, 'v2')
+        assert.equal(reset.runs.total, 0)
+        await recordRun(server, slug, 'second')
+        await update('Third procedure')
+        const event = {
+          id: 'third', ts: new Date().toISOString(), status: 'ok' as const, resultTokens: 1,
+          meta: { skillSlug: slug, skillVersion: 'v3', calls: 1 },
+        }
+        const observed = await skillGate.observeTraceEvent(event)
+        assert.equal(observed?.entry.skillVersion, 'v3')
+        assert.equal(observed?.entry.runs.total, 1)
+        const late = await skillGate.observeTraceEvent({
+          ...event, id: 'late', meta: { ...event.meta, skillVersion: 'v2' },
+        })
+        assert.equal(late, null)
+        assert.equal((await skillGate.report()).candidates.find(item => item.slug === slug)?.runs.total, 1)
+      } finally {
+        await server.close()
+      }
+    }
+
     // 1. Promotion after five good runs, with all checks passing and a trace transition.
     {
       const home = join(root, 'promote')

@@ -113,7 +113,13 @@ With a fifth good run the same skill becomes `promoted`, and the trace gets a
 (or cost more than the baseline), the report shows `status: "demoted"` and the
 trace records `skillGateAction: "demoted"`.
 
-A new skill created with `skill_create` starts as a `candidate` automatically.
+A new skill created with `skill_create` or accepted through a console reflection
+starts as a `candidate`. The console shows the revision under evaluation.
+Before replaying traces, the gate checks tracked entries against installed
+versions. This repairs a missed registration after an interrupted save.
+An unchanged legacy entry keeps its results when its revision predates
+registration. A changed revision starts with a new evaluation window.
+Late results naming a previous revision are ignored.
 The old promotion tools (`skill_promote`, `skill_candidate_accept`) still use
 the outcome ledger and eval gate; this registry is the trace-based gate that
 adds the run-count, statistical and cost conditions.

@@ -1880,6 +1880,24 @@ async function runTests(): Promise<void> {
         assert.ok(refBody.report.title.includes('OpenAI-compatible'))
         assert.ok(refBody.report.evidence.length >= 1)
 
+        // Accepting a new skill from a reflection starts evaluation, never promotion.
+        const patch = await inferenceStores.reflections.create({
+          sessionId: finalRun.sessionId, title: 'Review', severity: 'low', confidence: 'high',
+          observations: ['Check workspace'], rootCauseHypothesis: 'Missing context',
+          evidence: [], generatedBy: 'deterministic-analyzer',
+          proposals: [{
+            kind: 'skill_patch', targetName: 'reflection-check', title: 'Inspect workspace',
+            rationale: 'Check the environment first', proposedContent: 'Use env_overview first.',
+          }],
+        })
+        const accepted = await fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[0]!.id}/decide`, {
+          method: 'POST', headers: authHeaders, body: JSON.stringify({ decision: 'apply' }),
+        })
+        assert.equal(accepted.status, 200)
+        const candidate = await inferenceStores.skillGate.report({ skill: 'reflection-check' })
+        assert.equal(candidate.candidates[0]?.skillVersion, 'v1')
+        assert.equal(candidate.candidates[0]?.runs.total, 0)
+
         // Add native Anthropic provider and verify /v1/messages completion
         const anthSecret = 'sk-ant-test-secret-777'
         const addAnthRes = await fetch(`${base}/api/inference/providers`, {

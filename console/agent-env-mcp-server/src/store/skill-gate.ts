@@ -451,10 +451,17 @@ export class SkillGateService {
     const record = await this.skills.read(slug, true)
     // An unchanged import keeps its gate. Changed instructions must earn their
     // own promotion, even when the previous candidate had four successful runs.
-    if (existing && (!record?.latestVersion ||
-        (existing.skillVersion === record.latestVersion && existing.skillUpdatedAt === record.updatedAt) ||
-        (!existing.skillVersion && Date.parse(record.updatedAt) <= Date.parse(existing.registeredAt)))) {
-      return existing
+    if (existing) {
+      if (!record?.latestVersion) return existing
+      if (existing.skillVersion === record.latestVersion && existing.skillUpdatedAt === record.updatedAt) return existing
+      // An older registry did not pin the revision. Preserve its evidence
+      // only if the installed revision predates registration.
+      if (!existing.skillVersion && Date.parse(record.updatedAt) <= Date.parse(existing.registeredAt)) {
+        existing.skillVersion = record.latestVersion
+        existing.skillUpdatedAt = record.updatedAt
+        await this.persist(existing)
+        return existing
+      }
     }
 
     const at = options.at ?? this.now().toISOString()
@@ -556,10 +563,10 @@ export class SkillGateService {
   /** Apply one trace event that names a skill. Returns null when it is not a skill run or is a duplicate. */
   async observeTraceEvent(rawEvent: TraceEvent | SkillRunTraceInput) {
     if (!skillMarkerOf(rawEvent)) return null
-    return this.withRegistry(batch => this.observeInBatch(batch, rawEvent))
+    return this.withRegistry(batch => this.observeInBatch(batch, rawEvent, true))
   }
 
-  private async observeInBatch(batch: GateBatch, rawEvent: TraceEvent | SkillRunTraceInput): Promise<{
+  private async observeInBatch(batch: GateBatch, rawEvent: TraceEvent | SkillRunTraceInput, checkRevision = false): Promise<{
     entry: SkillGateEntry
     applied: boolean
     duplicate: boolean
@@ -573,6 +580,7 @@ export class SkillGateService {
     let entry: SkillGateEntry | null = null
     if (marker.slug) entry = lookup(batch, marker.slug) ?? null
     if (!entry && marker.name) entry = lookup(batch, marker.name) ?? null
+    if (entry && checkRevision) entry = await this.registerInBatch(batch, entry.skill, entry.slug)
     if (!entry) {
       let skillName = marker.name ?? marker.slug ?? 'skill'
       let slug = marker.slug ?? slugify(skillName, 'skill')
@@ -697,6 +705,11 @@ export class SkillGateService {
   }
 
   private async syncInBatch(batch: GateBatch): Promise<SkillGateReport['sync']> {
+    // A skill write and gate registration are separate commits. Reconcile
+    // once per tracked skill before replay, never once per historical event.
+    for (const entry of batch.entries) {
+      await this.registerInBatch(batch, entry.skill, entry.slug)
+    }
     const events = (await this.traces.read({ limit: 5000 })).slice().reverse()
     let ingestedRuns = 0
     let duplicateRuns = 0

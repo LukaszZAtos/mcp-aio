@@ -6527,6 +6527,7 @@ export async function createMcpAioApp(
           reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
           reflectionId: report.id,
         })
+        await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
         appliedVersionId = saved.version.versionId
         await stores.graph.addEdge({
           fromKind: 'reflection',

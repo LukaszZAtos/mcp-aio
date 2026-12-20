@@ -617,3 +617,13 @@ Test `tests/external-catalog.test.ts` wykorzystuje dwie instancje magazynu
 i kontroluje kolejność odpowiedzi. Obejmuje spóźniony sukces i błąd,
 awarię bez równoległego sukcesu, status narzędzia `skill_sync`
 i niepoprawne metadane. Odświeżenie katalogu nie instaluje instrukcji.
+
+### Etap 2. Ocena po zapisaniu nowej wersji
+
+Przyjęcie propozycji zmiany skilla z refleksji rejestruje wersję do oceny.
+Raport i zapis nowego wyniku sprawdzają wersję już śledzonego skilla
+także po przerwaniu procesu między zapisem a rejestracją. Test
+`tests/skill-gate.test.ts` obejmuje przypisanie wersji do starszego wpisu,
+zapis v2 i v3 poza rejestrem i spóźniony wynik v2. W Chromium po zmianie
+z v1 na v2 historia poprzedniej wersji zniknęła z bieżącego zestawienia.
+Progi zatwierdzania pozostają bez zmian.

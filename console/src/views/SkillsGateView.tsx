@@ -24,6 +24,7 @@ type SortKey =
 type SortDir = 'asc' | 'desc'
 
 interface SkillGateRow {
+  version: string | null
   history: ReturnType<typeof skillHistory>
   skill: string | null
   slug: string | null
@@ -92,6 +93,7 @@ function parseRow(value: unknown, fallbackStatus: SkillStatus): SkillGateRow | n
     ? value.missing.filter((item): item is string => typeof item === 'string')
     : null
   return {
+    version: typeof value.skillVersion === 'string' && /^v[1-9]\d*$/.test(value.skillVersion) ? value.skillVersion : null,
     history: skillHistory(value.recent),
     skill: strOrNull(value.skill),
     slug: strOrNull(value.slug),
@@ -428,6 +430,7 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
                     <tr key={`${row.slug ?? row.skill ?? 'unknown'}-${index}`} className="border-b border-line align-top">
                       <td className="break-all px-2 py-1.5 font-mono text-ink">
                         {row.skill ?? __t('skills.noData')}
+                        {row.version && <span className="ml-2 text-muted-ink">{row.version}</span>}
                         {row.slug && row.slug !== row.skill && (
                           <span className="block break-all text-muted-ink">{row.slug}</span>
                         )}
