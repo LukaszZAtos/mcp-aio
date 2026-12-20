@@ -4,6 +4,7 @@ import { Container } from '../components/Container'
 import { Fold } from '../components/Fold'
 import { SectionHeading } from '../components/SectionHeading'
 import { useI18n } from '../i18n'
+import { useLazyCopy } from '../i18n/useLazyCopy'
 
 const OPEN = 5
 
@@ -14,7 +15,9 @@ const OPEN = 5
 */
 export function Releases() {
   const { t } = useI18n()
-  const r = t.releases
+  const lazy = useLazyCopy()
+  if (!lazy) return <section id="whats-new" className="scroll-mt-24 band-page rhythm-short" aria-busy="true" />
+  const r = lazy.releases
   const recent = r.items.slice(0, OPEN)
   const older = r.items.slice(OPEN)
   const first = older[0]?.version ?? ''

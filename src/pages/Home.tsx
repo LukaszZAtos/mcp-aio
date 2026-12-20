@@ -6,7 +6,6 @@ import { Catalogue } from '../sections/Catalogue'
 import { Cost } from '../sections/Cost'
 import { Hero } from '../sections/Hero'
 import { Inside } from '../sections/Inside'
-import { Releases } from '../sections/Releases'
 import { SECTION_ORDER } from '../sections/layouts'
 
 /*
@@ -30,6 +29,9 @@ const LazyConnect = deferred('connect', 'scroll-mt-24 band-page rhythm-short', (
 /* Below-the-fold sections whose copy and code are not needed for the first
    paint. Each chunk follows the same section shell and its localized copy is
    shared in one language chunk once any of them approaches the viewport. */
+const LazyReleases = deferred('whats-new', 'scroll-mt-24 band-page rhythm-short', () =>
+  import('../sections/Releases').then((m) => ({ default: m.Releases })),
+)
 const LazyAi = deferred('ai', 'scroll-mt-24 band-page rhythm-short', () =>
   import('../sections/Ai').then((m) => ({ default: m.Ai })),
 )
@@ -106,7 +108,7 @@ const RENDER: Record<string, () => ReactElement> = {
   proof: LazyProof,
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,
-  'whats-new': Releases,
+  'whats-new': LazyReleases,
   start: LazyStart,
   install: LazyInstall,
   connect: LazyConnect,
