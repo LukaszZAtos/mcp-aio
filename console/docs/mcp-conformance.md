@@ -284,6 +284,24 @@ failures, auth metadata 2/2 on both revisions, baseline 1 matched, 0 unexpected,
 [`r396-conformance-summary.md`](research/r396-conformance-summary.md); proof:
 [`r396-round35-next.md`](proof/r396-round35-next.md).
 
+## Host-practice progressive discovery check (R399 / T128)
+
+Host practice recommends a gateway schema inside the 1%–5% share of the
+context window and appending newly discovered tools after the static prefix.
+From `console/`:
+
+```sh
+npx tsx scripts/progressive-discovery-check.mts
+```
+
+The check starts fresh local servers with zero upstreams, asserts that the
+gateway `tools/list` payload stays in the 2,000–10,000 token band of a
+200,000-token window, compares `tools/list` order across two fresh processes,
+checks all 7 profile prefix hashes before and after `tool_search` and
+`tool_describe`, and uses a real local upstream stub to prove that a discovered
+tool stays out of the static list and appends at the end without reordering the
+existing tools. Proof: [`r399-progressive-discovery.md`](proof/r399-progressive-discovery.md).
+
 ## Skips and reasons
 
 | Scenario / group | Revision | Reason |

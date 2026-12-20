@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { runProgressiveDiscoveryCheck } from '../scripts/progressive-discovery-check.mts'
 import {
   PROFILE_IDS,
   cacheCostPer1000,
@@ -614,6 +615,41 @@ async function main(): Promise<void> {
       assert.ok(costDoc.includes('Live prefix check (R290 / T79)'), 'the cost model records the live check')
       assert.ok(costDoc.includes('context-cost-prefix-hashes.json'), 'the cost model names the hash file')
       assert.ok(costDoc.includes('plus or minus 1 token'), 'the cost model states the token tolerance')
+    }
+
+    // R399 (T128): host-practice progressive discovery regression.
+    {
+      const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+      const result = await runProgressiveDiscoveryCheck()
+      assert.equal(result.band.window, 200_000, 'the reference window stays 200,000 tokens')
+      assert.ok(
+        result.gatewayTokens >= result.band.min && result.gatewayTokens <= result.band.max,
+        `gateway tokens ${result.gatewayTokens} must be inside ${result.band.min}..${result.band.max}`,
+      )
+      assert.equal(result.order.identical, true, 'tool order is identical across two fresh processes')
+      for (const profile of PROFILE_IDS) {
+        assert.match(result.hashesBefore[profile] ?? '', /^[a-f0-9]{64}$/, `${profile} hash is SHA-256`)
+        assert.equal(
+          result.hashesBefore[profile],
+          result.hashesAfter[profile],
+          `${profile} prefix hash must stay the same after search/describe`,
+        )
+      }
+      assert.equal(result.hashesMatchExpected, true, 'all 7 prefix hashes match the checked-in file')
+      assert.equal(result.append.searchFound, true, 'real upstream stub tool is found by tool_search')
+      assert.equal(result.append.described, true, 'real upstream stub tool is described by tool_describe')
+      assert.equal(result.append.prefixUnchanged, true, 'append keeps the existing tool prefix unchanged')
+      assert.equal(result.append.toolsListUnchanged, true, 'discovery does not alter static tools/list')
+      assert.equal(result.append.index, result.append.baseCount, 'discovered tool appends at the end')
+      const docs = await readFile(join(consoleRoot, 'docs', 'mcp-conformance.md'), 'utf8')
+      assert.ok(
+        docs.includes('npx tsx scripts/progressive-discovery-check.mts'),
+        'conformance docs give one copyable progressive discovery command',
+      )
+      console.log(
+        `PASS R399 progressive discovery: tokens=${result.gatewayTokens} band=${result.band.min}..${result.band.max} ` +
+          `order=identical hashes=7 sameBeforeAfter=yes append=${result.append.tool}@${result.append.index} prefix=unchanged`,
+      )
     }
 
     process.stdout.write(

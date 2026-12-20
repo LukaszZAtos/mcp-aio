@@ -27,6 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
+import type { UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
 
 export const INPUT_PER_M = 2.0
@@ -226,7 +227,7 @@ export interface PrefixHashFile {
   profiles: Record<ProfileId, ExpectedPrefixHash>
 }
 
-interface RawTool {
+export interface RawTool {
   name?: unknown
   [key: string]: unknown
 }
@@ -489,23 +490,33 @@ function payloadOf(contentType: string, text: string): Record<string, unknown> {
   return JSON.parse(data[data.length - 1] ?? '{}') as Record<string, unknown>
 }
 
-interface LiveServer {
+export interface LiveServer {
   base: string
   token: string
+  sessionToken: string
+  upstreams: import('../agent-env-mcp-server/src/federation/store.js').UpstreamStore
   stop: () => Promise<void>
 }
 
-async function startLiveServer(consoleRoot: string, tag: string): Promise<LiveServer> {
+export async function startLiveServer(
+  consoleRoot: string,
+  tag: string,
+  options?: { upstreams?: UpstreamStoreOptions },
+): Promise<LiveServer> {
   const home = join('/tmp', `context-cost-live-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
   await mkdir(home, { recursive: true })
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stopBackground } = await createMcpAioApp(homeConfig(home, consoleRoot), { disableScheduler: true })
+  const { app, stores, stopBackground } = await createMcpAioApp(homeConfig(home, consoleRoot), {
+    disableScheduler: true,
+    upstreams: options?.upstreams,
+  })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
   if (!address || typeof address !== 'object') throw new Error('the live check app did not bind a port')
   const base = `http://127.0.0.1:${address.port}`
   let token: string
+  let sessionToken: string
   try {
     const claim = await fetch(`${base}/api/auth/claim`, {
       method: 'POST',
@@ -513,7 +524,11 @@ async function startLiveServer(consoleRoot: string, tag: string): Promise<LiveSe
       body: JSON.stringify({ passcode: 'context-cost-live-password' }),
     })
     if (!claim.ok) throw new Error(`live check auth claim failed: ${claim.status}`)
-    const { sessionToken } = (await claim.json()) as { sessionToken: string }
+    ;({ sessionToken } = (await claim.json()) as { sessionToken: string })
+    if (options?.upstreams) {
+      const policy = (await stores.policies.listRules()).find((rule) => rule.id === 'pol_mcp_bridge')
+      if (policy) await stores.policies.upsertRule({ ...policy, action: 'allow' })
+    }
     const minted = await fetch(`${base}/api/tokens`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
@@ -536,6 +551,8 @@ async function startLiveServer(consoleRoot: string, tag: string): Promise<LiveSe
   return {
     base,
     token,
+    sessionToken,
+    upstreams: stores.upstreams,
     stop: async () => {
       await stopBackground()
       server.closeAllConnections?.()
@@ -545,7 +562,7 @@ async function startLiveServer(consoleRoot: string, tag: string): Promise<LiveSe
   }
 }
 
-async function fetchToolsList(base: string, token: string, profile: ProfileId): Promise<{ text: string; tools: RawTool[] }> {
+export async function fetchToolsList(base: string, token: string, profile: ProfileId): Promise<{ text: string; tools: RawTool[] }> {
   const response = await fetch(`${base}/mcp?profile=${encodeURIComponent(profile)}`, {
     method: 'POST',
     headers: {
