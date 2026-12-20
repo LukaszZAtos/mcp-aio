@@ -54,6 +54,18 @@ const EXTERNAL_CONTENT_TOOLS = new Set([
   'browser_screenshot',
   'browser_click',
   'browser_type',
+  // R412: local command, test and repository output can carry planted
+  // instructions (test failure messages, log tails, diffs, commit text).
+  'git_status',
+  'git_diff',
+  'git_log',
+  'test_detect',
+  'test_run',
+  'test_failures',
+  'test_rerun_failed',
+  'sandbox_exec',
+  'sandbox_run',
+  'sandbox_vm_eval',
 ])
 
 export function isExternalContentTool(name: string): boolean {

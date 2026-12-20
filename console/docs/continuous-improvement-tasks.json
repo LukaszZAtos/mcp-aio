@@ -2,7 +2,7 @@
   "schema": "continuous-improvement-tasks/v1",
   "purpose": "One place for task classes, R-number keys and task IDs for the Continuous Improvement loop (R326).",
   "classes": ["defect-fix", "guard/test", "evidence/docs", "process/CI", "metadata/adopt"],
-  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery).",
+  "source": "Rounds 26-30 from the next round research report; round 31 planned tasks from console/docs/research/round31-2026-12.md, landed tasks from the proofs on main; round 34 planned tasks from console/docs/research/federation-brief.md (R351/T109); R358 lands R352/T112 step 1 (upstream store and admin API only); R361 adds clock injection and the full R353/T113 offline probe proof; round 35 planned tasks from console/docs/research/round35-2026-12.md (R364 measurement and research); round 36 planned tasks from console/docs/research/round36-2026-12.md (R402 research and first delivery); round 37 planned tasks from console/docs/research/round37-2026-12.md (R412 research and first delivery).",
   "legacyProofLabels": [
     {
       "r": "R309",
@@ -463,6 +463,118 @@
       ],
       "fixes": [],
       "notes": "Round 36 is planned from console/docs/research/round36-2026-12.md after round 35 closed. 10 tasks T130-T139 (R402-R411): 7 planned build-queue tasks T130-T136 and 3 owner-decision tasks T137-T139 (D4/D10/D29/D30/D33 publish, D6 file uploads, D36/D37 per-user OAuth/connectors) kept out of the build queue with planned=false and status owner_decision. T130/R402 landed in the round 36 first delivery (approval.requested and approval.decided Events), T131/R403 in the second delivery (upstream discovery neutralization), T134/R406 in the third delivery (end-to-end approval event delivery over stream and signed webhooks), and T136/R408 in the fourth delivery (dated SEP-3371 conformance requirement watchlist, JSON data and resolver check; PR #632 open, pinned 0.2.0 baseline unchanged, no workflow job). Classes: 4 guard/test (T130-T132, T134), 1 metadata/adopt (T133), 1 evidence/docs (T135), 1 process/CI (T136); evidence/docs + process/CI total 2, within the cap. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
+    },
+    {
+      "round": 37,
+      "planned": 7,
+      "landed": 1,
+      "tasks": [
+        {
+          "taskIds": ["T140"],
+          "r": "R412",
+          "class": "guard/test",
+          "planned": true,
+          "status": "landed",
+          "summary": "Untrusted boundary for local command, test and git outputs: git_status, git_diff, git_log, test_detect, test_run, test_failures, test_rerun_failed, sandbox_exec, sandbox_run and sandbox_vm_eval sanitized and marked; shipped in round 37 first delivery",
+          "tests": ["all ten command, test and git output tools are in the external-content list", "JSON outputs keep keys and add one compact _untrustedContent marker with source and hash", "plain text outputs append one UNTRUSTED_CONTENT marker at the last line", "injection phrases, fake tool headers and [SYSTEM] labels are neutralised in command, test and git output", "end-to-end sandbox_exec and test_run outputs carry source sandbox_exec and test_run", "382 tools in 52 groups, 88 suites and 7 prefix hashes unchanged"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
+        },
+        {
+          "taskIds": ["T141"],
+          "r": "R413",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Untrusted boundary for stored trace, interaction-log and outcome query outputs (trace_query, interaction_log_query, outcome_query)",
+          "tests": ["each query tool is in the external-content list", "one compact marker and sanitised free text per result", "no new tool, group or threshold"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T142"],
+          "r": "R414",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "Offline regression for upstream federation URL and credential confinement: exact URL binding, redirect refusal, no OAuth discovery fetch",
+          "tests": ["credential header never leaves the bound URL or follows a redirect", "no OAuth discovery or metadata fetch exists on the upstream path", "static auth only and no credential forwarding to a second URL"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T143"],
+          "r": "R415",
+          "class": "guard/test",
+          "planned": true,
+          "status": "planned",
+          "summary": "MCP Apps view action guard: no download-file, external link or navigation action without host approval contract",
+          "tests": ["view HTML has no download-file or openLink action", "no navigation action bypasses host approval", "host without approval capability receives no file action"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T144"],
+          "r": "R416",
+          "class": "process/CI",
+          "planned": true,
+          "status": "planned",
+          "summary": "Events conformance PR #521 watch row and parser check; keep the pinned 0.2.0 baseline and manual live suite",
+          "tests": ["watchlist row records PR #521 and updated date 2026-12-17", "pinned 0.2.0 baseline stays one entry", "no workflow job added while D15 is open"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T145"],
+          "r": "R417",
+          "class": "evidence/docs",
+          "planned": true,
+          "status": "planned",
+          "summary": "Add dated Inspector GHSA-pm8r-w6jq-59hg advisory reference and minimum safe Inspector 2.20.0 note to security guidance",
+          "tests": ["security guidance cites the advisory and patched version 2.20.0", "no host count, host id or setup default change", "verify:docs links and anchors pass"],
+          "gates": ["cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T146"],
+          "r": "R418",
+          "class": "metadata/adopt",
+          "planned": true,
+          "status": "planned",
+          "summary": "Claude host guidance for Claude Code 2.1.353 mcp_tool hook disconnect default and /mcp sign-in confirmation; keep 20 hosts and setup defaults",
+          "tests": ["Claude guidance dates 2.1.353 and names onFailure continue opt-out", "sign-in confirmation default note is present", "host matrix and host page agree"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+        },
+        {
+          "taskIds": ["T147"],
+          "r": "R419",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D23: call statements (SEP-9997, Agents IG #31, conformance #640) signing key, storage and audit policy",
+          "tests": ["owner decision recorded before build", "no call-statement key or wire behavior without explicit approval"],
+          "gates": []
+        },
+        {
+          "taskIds": ["T148"],
+          "r": "R420",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D38: upstream MCP OAuth client with pinned issuer/authorization server and endpoint allowlist",
+          "tests": ["owner decision recorded before build", "no upstream OAuth or credential storage change without explicit approval"],
+          "gates": []
+        },
+        {
+          "taskIds": ["T149"],
+          "r": "R421",
+          "class": "metadata/adopt",
+          "planned": false,
+          "status": "owner_decision",
+          "ownerDecision": true,
+          "summary": "Owner decision D39: allow MCP App views external links or file downloads with per-action host approval",
+          "tests": ["owner decision recorded before build", "no view download or external-link action without explicit approval"],
+          "gates": []
+        }
+      ],
+      "fixes": [],
+      "notes": "Round 37 is planned from console/docs/research/round37-2026-12.md after round 36 closed. 10 tasks T140-T149 (R412-R421): 7 planned build-queue tasks T140-T146 and 3 owner-decision tasks T147-T149 (D23 call statements, D38 upstream OAuth client and endpoint allowlist, D39 MCP Apps external link/download policy) kept out of the build queue with planned=false and status owner_decision. T140/R412 landed in the round 37 first delivery (local command, test and git outputs marked untrusted). Classes: 4 guard/test (T140-T143), 1 process/CI (T144), 1 evidence/docs (T145), 1 metadata/adopt (T146); evidence/docs + process/CI total 2. No version, threshold, prefix hash, workflow, release key, deploy workflow or site change."
     }
   ]
 }

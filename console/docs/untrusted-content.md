@@ -13,7 +13,7 @@ resources, and a wider injection corpus with semantic controls.
 
 | Surface | Where the boundary runs | Marker |
 | --- | --- | --- |
-| Tool results | `markUntrustedResult` in the runtime, for tools in the external-content list (`fs_read`, `fs_list`, `fs_grep`, web/HTTP/browser, `tool_search`, bridges, mail, `artifact_list`, `artifact_read`, `artifact_grep`) | `_untrustedContent` object in JSON and `structuredContent`; `[UNTRUSTED_CONTENT source=<tool>]` appended to plain text |
+| Tool results | `markUntrustedResult` in the runtime, for tools in the external-content list (`fs_read`, `fs_list`, `fs_grep`, web/HTTP/browser, `tool_search`, bridges, mail, `artifact_list`, `artifact_read`, `artifact_grep`, and the repository git/test/sandbox outputs `git_status`, `git_diff`, `git_log`, `test_detect`, `test_run`, `test_failures`, `test_rerun_failed`, `sandbox_exec`, `sandbox_run`, `sandbox_vm_eval`) | `_untrustedContent` object in JSON and `structuredContent`; `[UNTRUSTED_CONTENT source=<tool>]` appended to plain text |
 | `resources/read` | `markUntrustedResourceResult` / `registerGuardedResource`, wrapped around every resource registered in `resources.ts` | JSON objects get `_untrustedContent`; plain text and Markdown get the short trailer with `hash`; binary `blob` entries keep exact bytes/data URL and get `_meta._untrustedContent`; resource list names/descriptions are cleaned |
 | Artifacts | The shared resource wrapper for `agentenv://artifacts`, `agentenv://artifacts/<id>` and `agentenv://artifacts/<id>/content`; `artifact_list`, `artifact_read` and `artifact_grep` through the tool path | Same as resources/tools; source `artifact:resource` for resources and the tool name for tools |
 | Feedback | `markUntrustedObject` on `GET /api/feedback` and the review response; persisted fields in `feedback.jsonl` | `_untrustedContent` while `reviewStatus` is `new` or `quarantined`; status fields always present |
@@ -82,6 +82,20 @@ string can still be misinterpreted by a model. The corpus in the tests freezes
 representative attacks and catches boundary regressions. All rules match
 general attack shapes; there are no rules for a specific query id or query
 text.
+
+## Command, test and git output (R412)
+
+Local command, test and repository output is also untrusted data: a failing
+test message, log tail, command stdout/stderr or commit text can carry an
+instruction planted by a user, dependency or repository. `markUntrustedResult`
+now runs for `git_status`, `git_diff`, `git_log`, `test_detect`, `test_run`,
+`test_failures`, `test_rerun_failed`, `sandbox_exec`, `sandbox_run` and
+`sandbox_vm_eval` through the existing runtime boundary; no new tool or group
+is added. JSON results keep their fields and add the compact
+`_untrustedContent` marker; plain text gets the trailing marker. Injection
+phrases, fake tool headers and `[SYSTEM]` labels are neutralised by the shared
+sanitizer before the model sees them. Error results (`isError: true`) are
+unchanged, and the R110 limits, marker shape and provenance stay the same.
 
 ## `resources/read` and raw MCP content
 
