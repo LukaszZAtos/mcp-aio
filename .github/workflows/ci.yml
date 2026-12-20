@@ -460,6 +460,7 @@ jobs:
             echo "::error::No Chromium was installed, so the width proof could not run."
             exit 1
           fi
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
           "$browser" --version
       # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor, and
       # Chromium's sandbox needs them. Lift the restriction instead of passing
@@ -485,6 +486,8 @@ jobs:
           echo "::error title=Console widths failed::${line}"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           exit 1
+      - name: Verify collaboration view recovery after HTTP 502
+        run: node tests/view-recovery-browser.mjs
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
