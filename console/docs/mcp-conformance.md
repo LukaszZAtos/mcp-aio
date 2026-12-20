@@ -1,4 +1,4 @@
-# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264, baseline R274)
+# Official MCP conformance audit (R253 / T52; refreshed R263, fixture adapter R264, baseline R274, summary R396)
 
 **Date:** 2026-12-19 (R253 initial run on `c7a7c7f4`; R263 refresh on `259acedb`; R264 fixture adapter run on `aaec374f`; R274 baseline on `c841a1b9`)
 **Base commit:** `c841a1b9` (`main` after R271/T62, R275 and R272/T67; the R264 audit run on `aaec374f` gave the same results)
@@ -212,19 +212,22 @@ failure.
   official suite reuses one process after `server-sse-multiple-streams`; this
   is a fixture timing adjustment, not a product protocol change.
 
-## Expected-failures baseline (R274 / T66)
+## Expected-failures baseline (R274 / T66; refreshed R291; summary R396 / T127)
 
 The pinned baseline is `console/scripts/mcp-conformance-expected-failures.yaml`.
 It is tied to `@modelcontextprotocol/conformance@0.2.0` (gitHead
-`42652fa94e5797dab97380c765564ecb2d4ccbbe`) and lists the **27 failing checks**
-in the 9 optional, not-scored tasks scenarios. Every entry is keyed per check
-as `<scenario>:<check-id>`; no whole-scenario entry is allowed.
+`42652fa94e5797dab97380c765564ecb2d4ccbbe`) and lists the **1 failing check**
+in the optional, not-scored `tasks-required-task-error` scenario
+(`tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required`).
+R291 removed the 26 earlier tasks entries after R285 made those checks pass.
+Every entry is keyed per check as `<scenario>:<check-id>`; no whole-scenario
+entry is allowed.
 
 From `console/`:
 
 ```sh
 ./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
-  --output-dir /tmp/mcp-conformance-audit-r274 \
+  --output-dir /tmp/mcp-conformance-audit-r291-new \
   --expected-failures scripts/mcp-conformance-expected-failures.yaml
 ```
 
@@ -254,6 +257,32 @@ helper, so they do not enter the baseline or trigger a regression; only
 `FAILURE` counts, matching the audit pass/fail totals above. A missing,
 malformed or duplicate-entry baseline file exits 1 before the suite run.
 No CI gate was added; D15 remains open.
+
+## Machine-checked summary (R396 / T127)
+
+R396 adds a machine-checked JSON summary and exit check for the same pinned
+0.2.0 baseline. From `console/`, with saved artifacts from an audit run:
+
+```sh
+./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts \
+  --output-dir /tmp/mcp-conformance-audit-r291-new \
+  --expected-failures scripts/mcp-conformance-expected-failures.yaml \
+  --summary-out /tmp/mcp-conformance-summary.json \
+  --summary-only
+```
+
+`--summary-only` reads `server-2026-07-28`, `server-2025-11-25` and both
+`auth-metadata-*` directories without starting the console or the network
+suite. It writes the summary JSON and exits 0 only when both server revisions
+are present, authorization metadata has no failure, and the baseline has no
+unexpected or stale entries; any unexpected failure or stale entry exits 1.
+The full audit run accepts `--summary-out PATH` too and writes the same summary
+after the live suite. On the saved R291 artifacts the summary reports
+`2026-07-28` 192 passed / 1 expected failure, `2025-11-25` 82 passed / 0
+failures, auth metadata 2/2 on both revisions, baseline 1 matched, 0 unexpected,
+0 stale: exit 0. No workflow job was added; D15 remains open. Research entry:
+[`r396-conformance-summary.md`](research/r396-conformance-summary.md); proof:
+[`r396-round35-next.md`](proof/r396-round35-next.md).
 
 ## Skips and reasons
 

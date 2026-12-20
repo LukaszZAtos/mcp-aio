@@ -31,7 +31,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createLocalServer, request as httpRequest } from 'node:http'
 import { connect as netConnect } from 'node:net'
 import { dirname, join } from 'node:path'
@@ -47,6 +47,7 @@ import { MANUAL } from '../agent-env-mcp-server/src/manual.js'
 import { SERVER_CARD_NAME } from '../agent-env-mcp-server/src/lib/server-identity.js'
 import type { LegacyMcpLimits } from '../src/server/legacy-mcp.js'
 import { startBuiltServer } from './interop/harness.js'
+import { buildConformanceSummary } from '../scripts/mcp-conformance-audit.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODERN = '2026-07-28'
@@ -1737,6 +1738,112 @@ async function main(): Promise<void> {
         'the watchlist must not claim the T52 audit is still missing',
       )
       assert.ok(watchlist.includes('D15'), 'the watchlist still records the open CI gate decision D15')
+    })
+
+    // ---------------------------------------------------------------
+    // 12b. Conformance summary parser checks the pinned 0.2.0 baseline (R396 / T127)
+    // ---------------------------------------------------------------
+    await section('12b. Conformance summary parser checks the pinned 0.2.0 baseline (R396 / T127)', async () => {
+      const fixtureRoot = join(home, 'r396-conformance-summary')
+      const writeChecks = async (dir: string, checks: Array<{ id: string; status: string }>): Promise<void> => {
+        await mkdir(dir, { recursive: true })
+        await writeFile(join(dir, 'checks.json'), JSON.stringify(checks), 'utf8')
+      }
+      const successes = (prefix: string, count: number) =>
+        Array.from({ length: count }, (_, index) => ({ id: `${prefix}-${index}`, status: 'SUCCESS' }))
+      const baselinePath = join(fixtureRoot, 'expected-failures.yaml')
+      await mkdir(fixtureRoot, { recursive: true })
+      await writeFile(
+        baselinePath,
+        'server:\n  - tasks-required-task-error:sep-2663-server-returns-missing-capability-when-required\n',
+        'utf8',
+      )
+      await writeChecks(
+        join(fixtureRoot, 'server-2026-07-28', 'server-tasks-required-task-error-2026-12-20T00-00-00-000Z'),
+        [
+          { id: 'sep-2663-server-returns-missing-capability-when-required', status: 'FAILURE' },
+          { id: 'tasks-required-needs-extension', status: 'SUCCESS' },
+        ],
+      )
+      await writeChecks(
+        join(fixtureRoot, 'server-2026-07-28', 'server-fixture-pass-2026-12-20T00-00-01-000Z'),
+        successes('modern', 191),
+      )
+      await writeChecks(
+        join(fixtureRoot, 'server-2025-11-25', 'server-fixture-pass-2025-11-25T00-00-00-000Z'),
+        successes('legacy', 82),
+      )
+      for (const revision of ['2026-07-28', '2025-11-25']) {
+        await writeChecks(
+          join(
+            fixtureRoot,
+            `auth-metadata-${revision}`,
+            `authorization-server-authorization-server-metadata-endpoint-${revision}T00-00-00-000Z`,
+          ),
+          [
+            { id: 'authorization-server-metadata', status: 'SUCCESS' },
+            { id: 'protected-resource-metadata', status: 'SUCCESS' },
+          ],
+        )
+      }
+
+      const summary = buildConformanceSummary(fixtureRoot, baselinePath)
+      assert.equal(summary.suiteVersion, '0.2.0')
+      assert.equal(summary.ok, true, 'current summary (192/1, 82/0, auth 2/2, baseline 1 matched) is accepted')
+      assert.deepEqual(summary.baseline.unexpected, [])
+      assert.deepEqual(summary.baseline.stale, [])
+      assert.equal(summary.baseline.entries, 1)
+      assert.equal(summary.baseline.matched, 1)
+      assert.equal(summary.server['2026-07-28'].passed, 192)
+      assert.equal(summary.server['2026-07-28'].failures, 1)
+      assert.equal(summary.server['2025-11-25'].passed, 82)
+      assert.equal(summary.server['2025-11-25'].failures, 0)
+      assert.deepEqual(summary.authorization['2026-07-28'], { passed: 2, failed: 0, total: 2 })
+      assert.deepEqual(summary.authorization['2025-11-25'], { passed: 2, failed: 0, total: 2 })
+
+      const scriptPath = join(consoleRoot, 'scripts', 'mcp-conformance-audit.mts')
+      const tsxPath = join(consoleRoot, 'node_modules', '.bin', 'tsx')
+      const before = spawnSync(
+        tsxPath,
+        [
+          scriptPath,
+          '--summary-only',
+          '--output-dir',
+          fixtureRoot,
+          '--expected-failures',
+          baselinePath,
+          '--summary-out',
+          join(fixtureRoot, 'summary.json'),
+        ],
+        { cwd: consoleRoot, encoding: 'utf8' },
+      )
+      assert.equal(before.status, 0, `summary-only exit check accepts the current baseline: ${before.stderr}`)
+      const written = JSON.parse(await readFile(join(fixtureRoot, 'summary.json'), 'utf8')) as { ok: boolean; suiteVersion: string }
+      assert.equal(written.ok, true)
+      assert.equal(written.suiteVersion, '0.2.0')
+
+      await writeChecks(
+        join(fixtureRoot, 'server-2026-07-28', 'server-synthetic-case-2026-12-20T00-00-02-000Z'),
+        [{ id: 'synthetic-unexpected', status: 'FAILURE' }],
+      )
+      const rejected = buildConformanceSummary(fixtureRoot, baselinePath)
+      assert.equal(rejected.ok, false, 'synthetic unexpected failure is rejected')
+      assert.deepEqual(rejected.baseline.unexpected, ['synthetic-case:synthetic-unexpected'])
+      assert.equal(rejected.baseline.matched, 1)
+      const after = spawnSync(
+        tsxPath,
+        [
+          scriptPath,
+          '--summary-only',
+          '--output-dir',
+          fixtureRoot,
+          '--expected-failures',
+          baselinePath,
+        ],
+        { cwd: consoleRoot, encoding: 'utf8' },
+      )
+      assert.equal(after.status, 1, 'summary-only exit check rejects a synthetic unexpected failure')
+      await rm(fixtureRoot, { recursive: true, force: true })
     })
 
     // ---------------------------------------------------------------

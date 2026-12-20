@@ -16,7 +16,7 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
 | Source files scanned | 373 |
-| Source lines scanned | 189167 |
+| Source lines scanned | 189313 |
 | `server.registerTool(` registrations | 267 |
 | `fetch(` call sites | 120 |
 | `shell: false` occurrences | 28 |
@@ -61,7 +61,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/i18n-uk-audit.mts:27` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/i18n-widths.mts:29` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/install-matrix.mjs:25` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
-| child-process-use | `scripts/mcp-conformance-audit.mts:19` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/mcp-conformance-audit.mts:23` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/memory-load.mts:13` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/p8-ui-proof.mts:12` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r327-check.mts:6` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -119,7 +119,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-widths.mts:555` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/mcp-conformance-audit.mts:284,288,308` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/mcp-conformance-audit.mts:423,427,447` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:151,288` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/p8-ui-proof.mts:24` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/protocol-proof.mts:90` | Plain HTTP URL literal in source; check localhost-only use. |

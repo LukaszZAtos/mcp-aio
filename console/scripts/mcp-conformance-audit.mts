@@ -12,13 +12,17 @@
  * YAML baseline and reports unexpected failures (regressions) and stale entries
  * (a listed failure that now passes, is skipped, or disappears).
  *
+ * R396 / T127: --summary-out PATH writes a machine-checked JSON summary and
+ * sets the exit code from the pinned 0.2.0 baseline check. --summary-only reads
+ * saved artifacts in --output-dir without starting the console or the suite.
+ *
  * Usage (from console/):
  *   ./node_modules/.bin/tsx scripts/mcp-conformance-audit.mts [--output-dir DIR]
- *     [--expected-failures PATH]
+ *     [--expected-failures PATH] [--summary-out PATH] [--summary-only]
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -32,10 +36,12 @@ const token = randomBytes(24).toString('hex')
 const fixtureMrtrKey = randomBytes(32).toString('hex')
 const fixtureAdapterUrl = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'mcp-conformance-fixtures.mjs')).href
 
-function parseArgs(): { outputDir: string; expectedFailuresPath?: string } {
+function parseArgs(): { outputDir: string; expectedFailuresPath?: string; summaryOutPath?: string; summaryOnly: boolean } {
   const args = process.argv.slice(2)
   let outputDir = join(tmpdir(), 'mcp-conformance-audit')
   let expectedFailuresPath: string | undefined
+  let summaryOutPath: string | undefined
+  let summaryOnly = false
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--output-dir') {
       if (!args[i + 1]) throw new Error('--output-dir requires a path')
@@ -45,9 +51,15 @@ function parseArgs(): { outputDir: string; expectedFailuresPath?: string } {
       if (!args[i + 1]) throw new Error('--expected-failures requires a path')
       expectedFailuresPath = resolve(args[i + 1]!)
       i += 1
+    } else if (args[i] === '--summary-out') {
+      if (!args[i + 1]) throw new Error('--summary-out requires a path')
+      summaryOutPath = resolve(args[i + 1]!)
+      i += 1
+    } else if (args[i] === '--summary-only') {
+      summaryOnly = true
     }
   }
-  return { outputDir, expectedFailuresPath }
+  return { outputDir, expectedFailuresPath, summaryOutPath, summaryOnly }
 }
 
 function loadExpectedFailures(filePath: string): string[] {
@@ -166,6 +178,126 @@ function printExpectedFailuresReport(
   }
 }
 
+const SUMMARY_REVISIONS = ['2026-07-28', '2025-11-25'] as const
+
+export interface ConformanceRevisionSummary {
+  passed: number
+  failures: number
+  skipped: number
+  warnings: number
+  info: number
+  totalChecks: number
+}
+
+export interface ConformanceAuthSummary {
+  passed: number
+  failed: number
+  total: number
+}
+
+export interface ConformanceSummary {
+  suiteVersion: string
+  outputDir: string
+  ok: boolean
+  baseline: {
+    path: string | null
+    entries: number
+    matched: number
+    unexpected: string[]
+    stale: string[]
+  }
+  server: Record<(typeof SUMMARY_REVISIONS)[number], ConformanceRevisionSummary>
+  authorization: Record<(typeof SUMMARY_REVISIONS)[number], ConformanceAuthSummary>
+}
+
+function readChecksFile(checksPath: string): ObservedCheck[] {
+  const parsed = JSON.parse(readFileSync(checksPath, 'utf8')) as unknown
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Invalid checks.json in ${checksPath}: expected an array`)
+  }
+  const checks: ObservedCheck[] = []
+  for (const check of parsed) {
+    if (typeof check !== 'object' || check === null) continue
+    const id = (check as { id?: unknown }).id
+    const status = (check as { status?: unknown }).status
+    if (typeof id === 'string' && typeof status === 'string') checks.push({ id, status })
+  }
+  return checks
+}
+
+function collectAllChecks(dir: string): ObservedCheck[] {
+  const checks: ObservedCheck[] = []
+  if (!existsSync(dir)) return checks
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, item.name)
+    if (item.isDirectory()) checks.push(...collectAllChecks(full))
+    else if (item.isFile() && item.name === 'checks.json') checks.push(...readChecksFile(full))
+  }
+  return checks
+}
+
+/**
+ * R396 / T127: deterministic parser for saved 0.2.0 audit artifacts. It reads
+ * both server revisions' checks.json files plus the authorization metadata
+ * checks, applies the pinned per-check baseline and returns a stable JSON
+ * summary. It never starts the console, a proxy or the network suite.
+ */
+export function buildConformanceSummary(outputDir: string, baselinePath?: string): ConformanceSummary {
+  const baselineResult = baselinePath
+    ? evaluateExpectedFailures(outputDir, baselinePath)
+    : { unexpected: [], stale: [], expected: [] }
+  const server = {} as Record<(typeof SUMMARY_REVISIONS)[number], ConformanceRevisionSummary>
+  const authorization = {} as Record<(typeof SUMMARY_REVISIONS)[number], ConformanceAuthSummary>
+  for (const revision of SUMMARY_REVISIONS) {
+    const scenarioResults = collectServerResults(join(outputDir, `server-${revision}`))
+    const counts = { passed: 0, failures: 0, skipped: 0, warnings: 0, info: 0 }
+    for (const checks of scenarioResults.values()) {
+      for (const check of checks) {
+        if (check.status === 'SUCCESS') counts.passed += 1
+        else if (check.status === 'FAILURE') counts.failures += 1
+        else if (check.status === 'SKIPPED') counts.skipped += 1
+        else if (check.status === 'WARNING') counts.warnings += 1
+        else if (check.status === 'INFO') counts.info += 1
+      }
+    }
+    server[revision] = {
+      ...counts,
+      totalChecks: counts.passed + counts.failures + counts.skipped + counts.warnings + counts.info,
+    }
+    const authChecks = collectAllChecks(join(outputDir, `auth-metadata-${revision}`))
+    authorization[revision] = {
+      passed: authChecks.filter(check => check.status === 'SUCCESS').length,
+      failed: authChecks.filter(check => check.status === 'FAILURE').length,
+      total: authChecks.length,
+    }
+  }
+  const baselineOk = baselineResult.unexpected.length === 0 && baselineResult.stale.length === 0
+  const serverPresent = SUMMARY_REVISIONS.every(revision => server[revision].totalChecks > 0)
+  const authOk = SUMMARY_REVISIONS.every(revision => {
+    const auth = authorization[revision]
+    return auth.total > 0 && auth.failed === 0
+  })
+  return {
+    suiteVersion: CONFORMANCE_VERSION,
+    outputDir,
+    ok: baselineOk && serverPresent && authOk,
+    baseline: {
+      path: baselinePath ?? null,
+      entries: baselineResult.expected.length + baselineResult.stale.length,
+      matched: baselineResult.expected.length,
+      unexpected: baselineResult.unexpected,
+      stale: baselineResult.stale,
+    },
+    server,
+    authorization,
+  }
+}
+
+export function writeConformanceSummary(summaryPath: string, summary: ConformanceSummary): void {
+  mkdirSync(dirname(resolve(summaryPath)), { recursive: true })
+  writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
+}
+
 function waitForHealth(url: string, timeoutMs: number): Promise<void> {
   const started = Date.now()
   return new Promise((resolvePromise, reject) => {
@@ -250,7 +382,14 @@ async function runConformance(label: string, args: string[]): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const { outputDir, expectedFailuresPath } = parseArgs()
+  const { outputDir, expectedFailuresPath, summaryOutPath, summaryOnly } = parseArgs()
+  if (summaryOnly) {
+    if (expectedFailuresPath) loadExpectedFailures(expectedFailuresPath)
+    const summary = buildConformanceSummary(outputDir, expectedFailuresPath)
+    if (summaryOutPath) writeConformanceSummary(summaryOutPath, summary)
+    console.log(JSON.stringify(summary, null, 2))
+    process.exit(summary.ok ? 0 : 1)
+  }
   const home = join(tmpdir(), `mcp-conformance-home-${process.pid}`)
   rmSync(home, { recursive: true, force: true })
   mkdirSync(home, { recursive: true })
@@ -318,6 +457,12 @@ async function main(): Promise<void> {
       printExpectedFailuresReport(expectedFailuresPath, baselineResult)
       if (baselineResult.unexpected.length > 0 || baselineResult.stale.length > 0) exitCode = 1
     }
+    if (summaryOutPath) {
+      const summary = buildConformanceSummary(outputDir, expectedFailuresPath)
+      writeConformanceSummary(summaryOutPath, summary)
+      console.log(`[audit] summary ${summaryOutPath} ok=${summary.ok} suite=${summary.suiteVersion}`)
+      if (!summary.ok) exitCode = 1
+    }
     console.log(`\n[audit] results saved under ${outputDir}`)
   } catch (error) {
     console.error(`[audit] failed: ${error instanceof Error ? error.message : String(error)}`)
@@ -330,4 +475,5 @@ async function main(): Promise<void> {
   process.exit(exitCode)
 }
 
-void main()
+const isMain = process.argv[1] ? import.meta.url === pathToFileURL(resolve(process.argv[1])).href : false
+if (isMain) void main()
