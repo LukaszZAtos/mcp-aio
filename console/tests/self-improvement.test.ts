@@ -24334,6 +24334,20 @@ async function sourceFiles(directory: string): Promise<string[]> {
   return files
 }
 
+/** Catalog keys that no scanned source file reads as a literal or dotted family. */
+function unusedCatalogKeys(keys: string[], sources: string[]): string[] {
+  const everything = sources.join('\n')
+  const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
+  const dynamicPrefixes = [...everything.matchAll(/`([A-Za-z0-9._-]*\.)\$\{/g)].map((match) => match[1]!)
+  const isUsed = (key: string) =>
+    everything.includes(`'${key}'`) ||
+    everything.includes(`"${key}"`) ||
+    everything.includes('`' + key) ||
+    dynamicPrefixes.some((prefix) => prefix.length > 3 && key.startsWith(prefix)) ||
+    pluralBases.some((base) => key.startsWith(`${base}.`))
+  return keys.filter((key) => !isUsed(key))
+}
+
 /**
  * What a theme guard must catch. The patterns are deliberately broad: a
  * `dark:` variant, a Tailwind palette shade (`bg-white`, `text-slate-900`,
@@ -24470,7 +24484,9 @@ async function runThemeGuardSuite(): Promise<void> {
 /**
  * 83. Console i18n guard. The console ships two catalogs; this suite proves
  * they carry the same keys, the same `{slots}`, a real word for every key and no
- * dead entry. It then sweeps `console/src` for Polish text: files that already
+ * dead entry. Key use is read from the UI in `console/src` and the server in
+ * `console/server.ts`, because server responses read the same catalogs through
+ * `st()`. It then sweeps `console/src` for Polish text: files that already
  * moved to the catalog must stay clean, and no file may take on more Polish than
  * `docs/i18n-backlog.json` recorded, so the remaining work can only shrink.
  */
@@ -24505,33 +24521,44 @@ async function runI18nSuite(): Promise<void> {
   const polishing = enKeys.filter((key) => /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/.test(enCatalog[key]!))
   assert.deepEqual(polishing, [], 'the English catalog carries no Polish letters')
 
-  const files = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file))
-  const sources = new Map<string, string>()
-  for (const file of files) {
+  const uiFiles = (await sourceFiles(join(process.cwd(), 'src'))).filter((file) => /\.(ts|tsx)$/.test(file))
+  const uiSources = new Map<string, string>()
+  for (const file of uiFiles) {
     const relative = file.replace(process.cwd() + '/', '')
     if (relative.includes('/locales/')) continue
-    sources.set(relative, await readFile(file, 'utf8'))
+    uiSources.set(relative, await readFile(file, 'utf8'))
   }
+  const sources = new Map<string, string>([
+    ['server.ts', await readFile(join(process.cwd(), 'server.ts'), 'utf8')],
+    ...uiSources,
+  ])
   const everything = [...sources.values()].join('\n')
+  assert.ok(sources.has('server.ts'), 'the i18n key scan includes console/server.ts')
 
-  // Every key is used, and every key a component names exists.
-  const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
-  // Only a dotted prefix counts as a key family (`theme.${id}.name`). Anything
-  // else a template builds (an id, a css name) must not hide a dead key.
-  const dynamicPrefixes = [...everything.matchAll(/`([A-Za-z0-9._-]*\.)\$\{/g)].map((match) => match[1]!)
-  const isUsed = (key: string) =>
-    everything.includes(`'${key}'`) ||
-    everything.includes(`"${key}"`) ||
-    everything.includes('`' + key) ||
-    dynamicPrefixes.some((prefix) => prefix.length > 3 && key.startsWith(prefix)) ||
-    pluralBases.some((base) => key.startsWith(`${base}.`))
-  const dead = plKeys.filter((key) => !isUsed(key))
+  // Every key is used, and every key a component or server route names exists.
+  const dead = unusedCatalogKeys(plKeys, [...sources.values()])
   assert.deepEqual(dead, [], 'no catalog entry is unused')
+  const serverFixture = unusedCatalogKeys(
+    ['reflections.decisionConflict', 'reflections.targetChanged', 'fixture.trulyUnused'],
+    [
+      "sendRedactedJson(res, 409, { error: st(lang, 'reflections.decisionConflict') })",
+      "sendRedactedJson(res, 409, { error: st(lang, 'reflections.targetChanged') })",
+    ],
+  )
+  assert.deepEqual(
+    serverFixture,
+    ['fixture.trulyUnused'],
+    'keys read from server-side code count as used; a truly unused key still fails',
+  )
 
+  const pluralBases = [...everything.matchAll(/\bplural\(\s*'([^']+)'/g)].map((match) => match[1]!)
   const named = new Set<string>()
-  for (const match of everything.matchAll(/\b(?:t|tr|plural)\(\s*'([^']+)'/g)) named.add(match[1]!)
+  for (const match of everything.matchAll(/\b(?:__t|t|tr|plural)\(\s*'([^'\n]+)'/g)) {
+    if (match[1] !== '…') named.add(match[1]!)
+  }
+  for (const match of everything.matchAll(/\bst\(\s*[^,\n]+,\s*'([^'\n]+)'/g)) named.add(match[1]!)
   const unknown = [...named].filter((key) => !(key in plCatalog)).filter((key) => !pluralBases.includes(key))
-  assert.deepEqual(unknown, [], 'every key a component asks for exists in the catalog')
+  assert.deepEqual(unknown, [], 'every key a component or server route asks for exists in the catalog')
 
   // Plurals follow the language: Polish needs one/few/many/other, English one/other.
   const forms = (catalog: Record<string, string>, base: string) =>
@@ -24824,7 +24851,7 @@ async function runI18nSuite(): Promise<void> {
   }
   const letters = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
   const counts: Record<string, number> = {}
-  for (const [file, text] of sources) {
+  for (const [file, text] of uiSources) {
     const found = text.match(letters)?.length ?? 0
     if (found > 0) counts[file] = found
   }
@@ -24854,7 +24881,7 @@ async function runI18nSuite(): Promise<void> {
     `ok   i18n: ${plKeys.length} keys in both catalogs, 0 gaps, 0 dead keys, 0 Polish words in English\n`,
   )
   process.stdout.write(
-    `ok   i18n: Polish left in ${Object.keys(counts).length} of ${sources.size} source files, ${total} letters (backlog ${backlog.total})\n`,
+    `ok   i18n: Polish left in ${Object.keys(counts).length} of ${uiSources.size} source files, ${total} letters (backlog ${backlog.total})\n`,
   )
 }
 

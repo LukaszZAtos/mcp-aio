@@ -1820,17 +1820,22 @@ for (const key of r188Keys) {
   }
 }
 const r188Missing: string[] = []
-for (const file of r130SourceFiles) {
+const r188SourceFiles = [join(consoleRoot, 'server.ts'), ...r130SourceFiles]
+const r188KeyPatterns = [/(?:__t|\bt)\(\s*'([^'\n]+)'/g, /\bst\(\s*[^,\n]+,\s*'([^'\n]+)'/g]
+for (const file of r188SourceFiles) {
   const source = readFileSync(file, 'utf8')
-  for (const match of source.matchAll(/(?:__t|\bt)\(\s*'([^'\n]+)'/g)) {
-    const key = match[1]
-    if (key === '…') continue
-    for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
-      if (!(consentCatalogs[lang] as Record<string, string>)[key]) r188Missing.push(`${lang}:${key} (${file})`)
+  for (const pattern of r188KeyPatterns) {
+    for (const match of source.matchAll(pattern)) {
+      const key = match[1]
+      if (key === '…') continue
+      for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
+        if (!(consentCatalogs[lang] as Record<string, string>)[key]) r188Missing.push(`${lang}:${key} (${file})`)
+      }
     }
   }
 }
-assert.deepEqual(r188Missing, [], `every literal t()/__t() key exists in all six catalogs: ${r188Missing.slice(0, 8).join(', ')}`)
+assert.ok(r188SourceFiles.some((file) => file.endsWith('server.ts')), 'the key check includes console/server.ts')
+assert.deepEqual(r188Missing, [], `every literal t()/__t()/st() key exists in all six catalogs: ${r188Missing.slice(0, 8).join(', ')}`)
 
 // --- R147: UI polish regressions ---------------------------------------------
 const r147Keys = ['app.skipToMain', 'search.lists.placeholder']
