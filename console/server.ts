@@ -6501,7 +6501,6 @@ export async function createMcpAioApp(
       const result = await stores.reflections.decideProposal(
         req.params.id!, req.params.proposalId!, parsed.data.decision === 'apply' ? 'applied' : 'rejected',
         async (report, proposal) => {
-          let appliedVersionId: string | null = null
           if (proposal.kind === 'skill_patch') {
             const existingSkill = await stores.skills.read(proposal.targetName)
             const saved = await stores.skills.save({
@@ -6513,37 +6512,31 @@ export async function createMcpAioApp(
               reason: `Zastosowano wnioski z refleksji ${report.id}: ${proposal.title}`,
               reflectionId: report.id,
             })
-            await stores.skillGate.registerCandidate(saved.record.name, saved.record.slug)
-            appliedVersionId = saved.version.versionId
-            await stores.graph.addEdge({
-              fromKind: 'reflection',
-              fromId: report.id,
-              toKind: 'skill',
-              toId: saved.record.slug,
-              relation: 'improves_skill',
-              note: `Utworzono wersję ${saved.version.versionId}`,
-              author: caller.label,
-            })
-          } else {
-            const mem = await stores.memory.set(
-              proposal.targetName,
-              proposal.proposedContent,
-              proposal.tags ?? ['reflection', 'lesson-learned'],
-              'overwrite',
-              { author: caller.label, sessionId: report.sessionId },
-            )
-            appliedVersionId = 'memory'
-            await stores.graph.addEdge({
-              fromKind: 'reflection',
-              fromId: report.id,
-              toKind: 'memory',
-              toId: mem.key,
-              relation: 'evidences_finding',
-              note: proposal.title,
-              author: caller.label,
-            })
+            return { targetId: saved.record.slug, versionId: saved.version.versionId, author: caller.label }
           }
-          return appliedVersionId
+          const mem = await stores.memory.set(
+            proposal.targetName,
+            proposal.proposedContent,
+            proposal.tags ?? ['reflection', 'lesson-learned'],
+            'overwrite',
+            { author: caller.label, sessionId: report.sessionId },
+          )
+          return { targetId: mem.key, versionId: 'memory', author: caller.label }
+        },
+        async (report, proposal, receipt) => {
+          const skill = proposal.kind === 'skill_patch'
+          if (skill) {
+            await stores.skillGate.registerCandidate(proposal.targetName, receipt.targetId)
+          }
+          await stores.graph.addEdge({
+            fromKind: 'reflection',
+            fromId: report.id,
+            toKind: skill ? 'skill' : 'memory',
+            toId: receipt.targetId,
+            relation: skill ? 'improves_skill' : 'evidences_finding',
+            note: skill ? `Utworzono wersję ${receipt.versionId}` : proposal.title,
+            author: receipt.author,
+          })
         },
       )
       if (result.kind === 'missing_report') {

@@ -1913,34 +1913,56 @@ async function runTests(): Promise<void> {
         assert.ok(refBody.report.title.includes('OpenAI-compatible'))
         assert.ok(refBody.report.evidence.length >= 1)
 
-        // Accepting a new skill from a reflection starts evaluation, never promotion.
-        const patch = await inferenceStores.reflections.create({
-          sessionId: finalRun.sessionId, title: 'Review', severity: 'low', confidence: 'high',
-          observations: ['Check workspace'], rootCauseHypothesis: 'Missing context',
-          evidence: [], generatedBy: 'deterministic-analyzer',
-          proposals: [{
-            kind: 'skill_patch', targetName: 'reflection-check', title: 'Inspect workspace',
-            rationale: 'Check the environment first', proposedContent: 'Use env_overview first.',
-          }],
-        })
-        const decide = (decision: string) => fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[0]!.id}/decide`, {
-          method: 'POST', headers: authHeaders, body: JSON.stringify({ decision }),
-        })
-        const accepted = await decide('apply')
-        assert.equal(accepted.status, 200)
-        const candidate = await inferenceStores.skillGate.report({ skill: 'reflection-check' })
-        assert.equal(candidate.candidates[0]?.skillVersion, 'v1')
-        assert.equal(candidate.candidates[0]?.runs.total, 0)
+        await (async function checkReflectionRecovery() {
+          // Accepting a new skill from a reflection starts evaluation, never promotion.
+          const patch = await inferenceStores.reflections.create({
+            sessionId: finalRun.sessionId, title: 'Review', severity: 'low', confidence: 'high',
+            observations: ['Check workspace'], rootCauseHypothesis: 'Missing context',
+            evidence: [], generatedBy: 'deterministic-analyzer',
+            proposals: [{
+              kind: 'skill_patch', targetName: 'reflection-check', title: 'Inspect workspace',
+              rationale: 'Check the environment first', proposedContent: 'Use env_overview first.',
+            }, {
+              kind: 'memory_rule', targetName: 'reflection-memory', title: 'Workspace note',
+              rationale: 'Check workspace', proposedContent: 'First note',
+            }],
+          })
+          const decide = (decision: string, index = 0) => fetch(`${base}/api/reflections/${patch.id}/proposals/${patch.proposals[index]!.id}/decide`, {
+            method: 'POST', headers: authHeaders, body: JSON.stringify({ decision }),
+          })
+          const addEdge = inferenceStores.graph.addEdge
+          try {
+            inferenceStores.graph.addEdge = async () => { throw new Error('graph unavailable') }
+            const interrupted = await decide('apply')
+            assert.equal(interrupted.status, 400)
+            assert.match(await interrupted.text(), /graph unavailable/)
+            assert.equal((await decide('apply', 1)).status, 400)
+          } finally {
+            inferenceStores.graph.addEdge = addEdge
+          }
+          assert.equal((await decide('reject')).status, 409)
+          const candidate = await inferenceStores.skillGate.report({ skill: 'reflection-check' })
+          assert.equal(candidate.candidates[0]?.skillVersion, 'v1')
+          assert.equal(candidate.candidates[0]?.runs.total, 0)
 
-        // A retry after a lost response must not overwrite a later operator edit.
-        await inferenceStores.skills.save({
-          name: 'reflection-check', description: 'Edited', instructions: 'Keep this change.', overwrite: true,
-        })
-        const replay = await decide('apply')
-        assert.equal(replay.status, 200)
-        assert.deepEqual(await replay.json(), await accepted.json())
-        assert.equal((await inferenceStores.skills.read('reflection-check'))?.instructions.trim(), 'Keep this change.')
-        assert.equal((await decide('reject')).status, 409)
+          // A retry after a lost response must not overwrite a later operator edit.
+          await inferenceStores.skills.save({
+            name: 'reflection-check', description: 'Edited', instructions: 'Keep this change.', overwrite: true,
+          })
+          const accepted = await decide('apply')
+          assert.equal(accepted.status, 200)
+          assert.equal((await accepted.clone().json()).appliedVersionId, 'v1')
+          const replay = await decide('apply')
+          assert.equal(replay.status, 200)
+          assert.deepEqual(await replay.json(), await accepted.json())
+          assert.equal((await inferenceStores.skills.read('reflection-check'))?.instructions.trim(), 'Keep this change.')
+          assert.equal((await decide('reject')).status, 409)
+
+          assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'First note')
+          await inferenceStores.memory.set('reflection-memory', 'Operator note')
+          assert.equal((await decide('apply', 1)).status, 200)
+          assert.equal((await inferenceStores.memory.get('reflection-memory'))?.value, 'Operator note')
+        })()
 
         // Add native Anthropic provider and verify /v1/messages completion
         const anthSecret = 'sk-ant-test-secret-777'

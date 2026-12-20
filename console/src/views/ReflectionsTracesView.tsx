@@ -226,8 +226,8 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
           : __t('odrzucono-propozycje-zmiany-gpe9od'),
       )
     } catch (err) {
+      await loadData()
       if (err instanceof ApiRequestError && err.status === 409) {
-        await loadData()
         setError(__t('reflections.decisionConflict'))
         return
       }
@@ -363,6 +363,7 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
         <ListState
           kind="error"
           message={safeErrorMessage(error, __t('r352.error.none'))}
+          actionLabel={__t('r352.action.refresh')}
           onAction={() => void loadData()}
         />
       )}
@@ -690,10 +691,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'apply')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-ok hover:bg-ok text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> {__t('zastosuj-zmiane-sj8f8c')}{' '}</button>
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> {prop.pendingEffects ? __t('ui.retry') : __t('zastosuj-zmiane-sj8f8c')}{' '}</button>
                                 <button
                                   type="button"
-                                  disabled={busy}
+                                  disabled={busy || !!prop.pendingEffects}
                                   onClick={() => handleProposalDecision(selectedReport.id, prop.id, 'reject')}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border border-line hover:bg-raised disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
                                 >

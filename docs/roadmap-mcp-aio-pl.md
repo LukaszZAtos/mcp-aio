@@ -638,3 +638,10 @@ odrzucenie, ponowienie po ręcznej edycji oraz błąd przed zapisem. W Chromium
 po konflikcie konsola odświeżyła raport i usunęła przyciski decyzji.
 Blokada nie zapewnia transakcji obejmującej skille, pamięć, graf i raport
 przy przerwaniu procesu między zapisami.
+
+Po zapisaniu skilla lub wpisu pamięci raport przechowuje identyfikator celu,
+wersję i autora w `pendingEffects`. Do czasu ukończenia aktualizacji grafu
+i ewentualnej rejestracji kandydata konsola pozwala ponowić operację.
+Odrzucenie zwraca HTTP 409. Test wymusza błąd grafu dla obu typów propozycji
+i sprawdza, czy ponowienie zachowuje późniejsze edycje operatora. Pozostaje
+okno awarii między zapisem celu a utrwaleniem `pendingEffects`.

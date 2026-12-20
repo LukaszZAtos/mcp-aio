@@ -21,6 +21,12 @@ export interface ReflectionEvidenceItem {
   tokens: number | null
 }
 
+interface PendingEffects {
+  targetId: string
+  versionId: string
+  author: string
+}
+
 export interface CandidateRuleProposal {
   id: string
   kind: 'skill_patch' | 'memory_rule'
@@ -34,6 +40,7 @@ export interface CandidateRuleProposal {
   status: 'pending' | 'applied' | 'rejected'
   appliedAt: string | null
   appliedVersionId: string | null
+  pendingEffects?: PendingEffects
 }
 
 export interface ReflectionReport {
@@ -192,7 +199,8 @@ export class ReflectionStore {
     reportId: string,
     proposalId: string,
     status: 'applied' | 'rejected',
-    apply: (report: ReflectionReport, proposal: CandidateRuleProposal) => Promise<string | null>,
+    apply: (report: ReflectionReport, proposal: CandidateRuleProposal) => Promise<string | null | PendingEffects>,
+    finish?: (report: ReflectionReport, proposal: CandidateRuleProposal, receipt: PendingEffects) => Promise<void>,
   ) {
     return withLock(this.lockDir, 'reflections', async () => {
       const all = await this.loadAll()
@@ -203,7 +211,23 @@ export class ReflectionStore {
       if (proposal.status === status) return { kind: 'replay', report, proposal } as const
       if (proposal.status !== 'pending') return { kind: 'conflict' } as const
 
-      proposal.appliedVersionId = status === 'applied' ? await apply(report, proposal) : null
+      // A saved target cannot be rejected or written again while its graph
+      // and gate updates are outstanding, even after reopening the store.
+      if (proposal.pendingEffects && (status === 'rejected' || !finish)) return { kind: 'conflict' } as const
+      const result = status === 'applied' ? proposal.pendingEffects ?? await apply(report, proposal) : null
+      if (result && typeof result === 'object') {
+        if (!proposal.pendingEffects) {
+          proposal.pendingEffects = result
+          report.updatedAt = new Date().toISOString()
+          await this.saveAll(all)
+        }
+        if (!finish) throw new Error('Missing reflection effect handler')
+        await finish(report, proposal, result)
+        proposal.appliedVersionId = result.versionId
+        delete proposal.pendingEffects
+      } else {
+        proposal.appliedVersionId = result
+      }
       proposal.status = status
       const now = new Date().toISOString()
       proposal.appliedAt = status === 'applied' ? now : null
