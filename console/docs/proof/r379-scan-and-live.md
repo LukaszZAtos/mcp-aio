@@ -149,4 +149,11 @@ block; the final rebase onto `84d3ae32` takes those main files unchanged. The
 R379 commit therefore contains no unrelated source fix and does not revert any
 other chat's commit. The gates below are rerun on the final rebased commit.
 
-CI result after manual dispatch of `ci.yml` on `main`: pending.
+CI result after manual dispatch of `ci.yml` on `main`: dispatch returned HTTP 204;
+workflow run `50617206366` on head `7076ed3f` (which contains R379 commit
+`8998ac43`) completed `success` with 21/21 check-runs success, including
+`Dependency and surface scan`, `Operator console`, `Documentation claims`,
+`Server speed and memory`, `Root site` and `Console container image`. The two
+known red checks `Page against the repository` and `Deploy production site`
+were not part of this dispatch run's 21 check-runs; they stay red on the
+push-triggered workflows and were left alone.
