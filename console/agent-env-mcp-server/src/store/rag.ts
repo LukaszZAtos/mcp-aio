@@ -5,7 +5,12 @@ import { dirname, extname, join, relative } from 'node:path'
 import type { Config } from '../config.js'
 import { ensureDir, resolveInsideReal, walk, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
-import { ragAlias } from '../lib/rag-terms.js'
+import {
+  ragIndexTerm,
+  ragQueryTermVariants,
+  ragStem,
+  RAG_QUERY_STOPWORDS,
+} from './rag-lexicon.js'
 import { withLock } from '../lib/lock.js'
 
 export interface RagChunk {
@@ -63,6 +68,30 @@ interface RagIndexFile {
 }
 
 const COLLECTION_RE = /^[a-z0-9][a-z0-9_-]{0,48}$/i
+
+// R359: ranking weights and thresholds. Each is one fixed general number used
+// for every query; none keys on a specific text, id, path or tool name.
+/** Title (file path) field weight in the BM25F-style term score. */
+export const RAG_TITLE_WEIGHT = 1.5
+/** Markdown section-heading field weight in the same score. */
+export const RAG_HEADING_WEIGHT = 0.3
+/** Trigram similarity weight added to the lexical score. */
+export const RAG_TRIGRAM_WEIGHT = 3.0
+/** Multiplier for each repeated hit from the same file. */
+export const RAG_SAME_FILE_PENALTY = 0.72
+/** Strength of the short-quoted keyword-list penalty (0 disables it). */
+export const RAG_LIST_PENALTY = 0.65
+/** Short-quoted token density above which a chunk counts as a keyword list. */
+export const RAG_LIST_DENSITY_FLOOR = 0.4
+/** Density range over which the list penalty reaches full strength. */
+export const RAG_LIST_DENSITY_RANGE = 0.5
+/** Minimum final score for a hit to be returned. */
+export const RAG_MIN_SCORE = 0.12
+
+/** True when a final score clears the minimum hit threshold. */
+export function isRagScoreAccepted(score: number): boolean {
+  return Number.isFinite(score) && score > RAG_MIN_SCORE
+}
 
 const ALLOWED_TEXT_EXTENSIONS = new Set([
   '.ts',
@@ -131,30 +160,10 @@ function normalizeCollection(raw?: string): string {
   return clean
 }
 
-// Query-side function words. They stay in indexed text, but they do not score
-// on their own; otherwise every chunk matches and trigram work dominates.
-const QUERY_STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been', 'being', 'but', 'by', 'can',
-  'could', 'did', 'do', 'does', 'done', 'for', 'from', 'had', 'has', 'have', 'how',
-  'i', 'if', 'in', 'into', 'is', 'it', 'its', 'may', 'me', 'might', 'must', 'my',
-  'no', 'not', 'of', 'on', 'or', 'our', 'shall', 'should', 'than', 'that', 'the',
-  'their', 'them', 'then', 'there', 'these', 'they', 'this', 'those', 'to', 'was',
-  'we', 'were', 'what', 'when', 'where', 'which', 'who', 'whom', 'whose', 'why',
-  'will', 'with', 'would', 'you', 'your',
-])
+// Query-side function words live in rag-lexicon.ts.
+const QUERY_STOPWORDS = RAG_QUERY_STOPWORDS
 
-function tokenizeQuery(text: string): string[] {
-  return tokenize(text).filter((token) => !QUERY_STOPWORDS.has(token))
-}
-
-function normalizeToken(token: string): string {
-  const aliased = ragAlias(token)
-  if (aliased.length > 4 && aliased.endsWith('ies')) return `${aliased.slice(0, -3)}y`
-  if (aliased.length > 3 && aliased.endsWith('s') && !aliased.endsWith('ss')) return aliased.slice(0, -1)
-  return aliased
-}
-
-function tokenize(text: string): string[] {
+function rawTokenParts(text: string): string[] {
   // R332 / T101: index both the whole token and its identifier parts.
   // `STATE_FILE_MAX_BYTES_DEFAULT` contributes state/file/max/bytes/default,
   // `readJsonStateFile` contributes read/json/state/file, and path segments
@@ -164,12 +173,54 @@ function tokenize(text: string): string[] {
   const rawTokens = camelSplit.replace(/[^\p{L}\p{N}_./-]+/gu, ' ').split(/\s+/).filter(Boolean)
   const out: string[] = []
   for (const raw of rawTokens) {
-    if (raw.length >= 2) out.push(normalizeToken(raw))
+    if (raw.length >= 2) out.push(raw)
     for (const part of raw.split(/[_./-]+/u)) {
-      if (part.length >= 2) out.push(normalizeToken(part))
+      if (part.length >= 2) out.push(part)
     }
   }
   return out
+}
+
+function tokenizeQuery(text: string): string[] {
+  const out: string[] = []
+  for (const raw of rawTokenParts(text)) {
+    const [base] = tokenize(raw)
+    if (QUERY_STOPWORDS.has(base ?? raw)) continue
+    for (const term of ragQueryTermVariants(raw)) out.push(term)
+  }
+  return out
+}
+
+function tokenize(text: string): string[] {
+  return rawTokenParts(text).map(ragIndexTerm)
+}
+
+const HEADING_LINE_RE = /^ {0,3}#{1,6}\s+\S/
+// Only trim at a heading when the earlier part already fills most of a chunk;
+// this keeps the chunk count close to plain packing and avoids tiny chunks.
+const SECTION_MIN_RATIO = 0.6
+
+function markdownHeadingText(lines: string[]): string {
+  return lines.filter((line) => HEADING_LINE_RE.test(line)).join('\n')
+}
+
+function tokenCounts(tokens: string[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const token of tokens) counts.set(token, (counts.get(token) ?? 0) + 1)
+  return counts
+}
+
+// R359: share of word tokens that sit inside short quoted literals (at most
+// 24 characters). Synonym tables and similar keyword lists have a very high
+// share; prose, docs, memory notes and ordinary code have a low share.
+function shortQuotedTokenDensity(text: string): number {
+  const total = (text.match(/[\p{L}\p{N}_]+/gu) ?? []).length
+  if (total === 0) return 0
+  let quoted = 0
+  for (const match of text.matchAll(/(['"])([^'"\n]{1,24})\1/g)) {
+    quoted += (match[2]!.match(/[\p{L}\p{N}_]+/gu) ?? []).length
+  }
+  return Math.min(1, quoted / total)
 }
 
 // Keep the excerpt verbatim. For natural-language questions, center the
@@ -268,15 +319,46 @@ function chunkTextWithLines(
     let charCount = 0
     const startIdx = i
     const buf: string[] = []
+    // R359: index of the last markdown heading that starts a later section in
+    // this buffer. When the buffer would overflow, a trim at that boundary
+    // keeps the next section intact instead of cutting it in the middle.
+    let lastHeadingIndex = -1
+    let trimmedAtHeading = false
 
     while (i < lines.length) {
       const line = lines[i]!
       if (buf.length > 0 && charCount + line.length > maxChars) {
+        if (lastHeadingIndex > 0) {
+          const prefixChars = buf.slice(0, lastHeadingIndex).join('\n').length
+          if (prefixChars >= maxChars * SECTION_MIN_RATIO) {
+            trimmedAtHeading = true
+            break
+          }
+        }
         break
       }
       buf.push(line)
+      if (buf.length > 1 && HEADING_LINE_RE.test(line)) lastHeadingIndex = buf.length - 1
       charCount += line.length + 1
       i += 1
+    }
+
+    if (trimmedAtHeading) {
+      const keep = buf.slice(0, lastHeadingIndex)
+      const first = keep.findIndex(line => line.trim().length > 0)
+      if (first >= 0) {
+        let last = keep.length - 1
+        while (last > first && !keep[last]!.trim()) last--
+        const joinedPrefix = keep.slice(first, last + 1).join('\n').trim()
+        chunks.push({
+          text: joinedPrefix,
+          startLine: startIdx + first + 1,
+          endLine: startIdx + last + 1,
+          tokenCount: Math.max(1, Math.ceil(joinedPrefix.length / 4)),
+        })
+      }
+      i = startIdx + keep.length
+      continue
     }
 
     const first = buf.findIndex(line => line.trim().length > 0)
@@ -294,12 +376,23 @@ function chunkTextWithLines(
 
     if (i >= lines.length) break
     // Only overlap when the next chunk can include at least one new line.
+    // Overlap never crosses a markdown heading: start at the heading instead.
     let nextStart = i
     let size = lines[i]!.length
     while (nextStart > startIdx + 1 && i - nextStart < overlapLines) {
       size += lines[nextStart - 1]!.length + 1
       if (size > maxChars) break
       nextStart--
+    }
+    if (HEADING_LINE_RE.test(lines[i]!) || HEADING_LINE_RE.test(lines[nextStart]!)) {
+      nextStart = i
+    } else {
+      for (let j = nextStart + 1; j < i; j += 1) {
+        if (HEADING_LINE_RE.test(lines[j]!)) {
+          nextStart = j
+          break
+        }
+      }
     }
     i = nextStart
   }
@@ -327,8 +420,10 @@ function isRagIndexFile(value: unknown): boolean {
 interface RagSearchCache {
   data: RagIndexFile
   docById: Map<string, RagDocumentRecord>
-  terms: Array<{ length: number; frequencies: Map<string, number> }>
-  titleTokens: Array<Set<string>>
+  bodyTerms: Array<{ length: number; frequencies: Map<string, number> }>
+  titleTerms: Array<{ length: number; frequencies: Map<string, number> }>
+  headingTerms: Array<{ length: number; frequencies: Map<string, number> }>
+  listDensity: number[]
 }
 
 export class RagStore {
@@ -402,16 +497,18 @@ export class RagStore {
       vocabulary.set(term, term)
       return term
     }
+    const buildTerms = (chunk: RagChunk, tokens: string[]) => {
+      const frequencies = new Map<string, number>()
+      for (const token of tokens) frequencies.set(intern(token), (frequencies.get(token) ?? 0) + 1)
+      return { length: tokens.length, frequencies }
+    }
     return {
       data,
       docById: new Map(data.documents.map((d) => [d.id, d])),
-      terms: data.chunks.map(chunk => {
-        const tokens = tokenize(`${chunk.title} ${chunk.text}`)
-        const frequencies = new Map<string, number>()
-        for (const token of tokens) frequencies.set(intern(token), (frequencies.get(token) ?? 0) + 1)
-        return { length: tokens.length, frequencies }
-      }),
-      titleTokens: data.chunks.map((chunk) => new Set(tokenize(chunk.title).map(intern))),
+      bodyTerms: data.chunks.map(chunk => buildTerms(chunk, tokenize(chunk.text))),
+      titleTerms: data.chunks.map(chunk => buildTerms(chunk, tokenize(chunk.title))),
+      headingTerms: data.chunks.map(chunk => buildTerms(chunk, tokenize(markdownHeadingText(chunk.text.split('\n'))))),
+      listDensity: data.chunks.map(chunk => shortQuotedTokenDensity(chunk.text)),
     }
   }
 
@@ -662,51 +759,96 @@ export class RagStore {
       }
     }
 
-    const qTokens = tokenizeQuery(query)
-    const qUnique = [...new Set(qTokens)]
-    const qSet = new Set(qUnique)
-    const qTrigrams = trigramMap(query)
-    if (qUnique.length === 0) {
+    const qInitial = [...new Set(tokenizeQuery(query))]
+    if (qInitial.length === 0) {
       return { query, collection: collectionFilter, totalCandidates: candidates.length, hits: [] }
     }
-
-    // Term counts belong to the chunk. Document frequencies depend on the
-    // selected collection, so compute them only for this query's candidates.
-    const df = new Map<string, number>()
-    let totalLen = 0
-    for (const index of candidateIndices) {
-      const terms = cached.terms[index]!
-      totalLen += terms.length
-      for (const key of qUnique) {
-        if (terms.frequencies.has(key)) df.set(key, (df.get(key) ?? 0) + 1)
-      }
-    }
-
-    const avgLen = Math.max(1, totalLen / candidates.length)
-    const N = candidates.length
+    const qTrigrams = trigramMap(query)
+    const lowerQuery = query.toLowerCase()
     const k1 = 1.5
     const b = 0.75
-    const lowerQuery = query.toLowerCase()
+    const N = candidates.length
 
-    // First pass: lexical BM25 and title-path overlap for every candidate.
-    // Trigrams are a reranker for the strongest lexical candidates only; this
-    // keeps query latency low and stops trigram noise from lifting unrelated
-    // chunks that share no useful word.
+    // R359: BM25F-style score with three fields (body, title path, markdown
+    // headings) and length normalisation over the weighted field lengths.
+    interface QueryFields {
+      df: Map<string, number>
+      tfs: Array<Map<string, number>>
+      lengths: number[]
+      avgLen: number
+    }
+    const collectFields = (terms: string[]): QueryFields => {
+      const df = new Map<string, number>()
+      const tfs: Array<Map<string, number>> = new Array(candidates.length)
+      const lengths: number[] = new Array(candidates.length)
+      let totalLength = 0
+      for (let i = 0; i < candidates.length; i += 1) {
+        const chunkIndex = candidateIndices[i]!
+        const body = cached.bodyTerms[chunkIndex]!
+        const title = cached.titleTerms[chunkIndex]!
+        const heading = cached.headingTerms[chunkIndex]!
+        const weightedLength = body.length +
+          RAG_TITLE_WEIGHT * title.length +
+          RAG_HEADING_WEIGHT * heading.length
+        lengths[i] = weightedLength
+        totalLength += weightedLength
+        const tf = new Map<string, number>()
+        for (const term of terms) {
+          const count =
+            (body.frequencies.get(term) ?? 0) +
+            RAG_TITLE_WEIGHT * (title.frequencies.get(term) ?? 0) +
+            RAG_HEADING_WEIGHT * (heading.frequencies.get(term) ?? 0)
+          if (count > 0) tf.set(term, count)
+        }
+        tfs[i] = tf
+        for (const key of tf.keys()) df.set(key, (df.get(key) ?? 0) + 1)
+      }
+      return { df, tfs, lengths, avgLen: Math.max(1, totalLength / candidates.length) }
+    }
+
+    let qUnique = qInitial
+    let fields = collectFields(qUnique)
+    // R359 light-stemming backoff: only when no indexed chunk contains the
+    // exact query term, also try its light stem. The exact term always stays
+    // first and no document term is changed.
+    const stemBackoff: string[] = []
+    for (const term of qUnique) {
+      if ((fields.df.get(term) ?? 0) > 0) continue
+      const stemmed = ragStem(term)
+      if (stemmed && stemmed !== term && !qUnique.includes(stemmed) && !stemBackoff.includes(stemmed)) {
+        stemBackoff.push(stemmed)
+      }
+    }
+    if (stemBackoff.length > 0) {
+      qUnique = [...qUnique, ...stemBackoff]
+      fields = collectFields(qUnique)
+    }
+    const qSet = new Set(qUnique)
+    const { df, tfs, lengths, avgLen } = fields
+
+    // First pass: lexical BM25F and exact-title overlap for every candidate.
+    // Trigrams rerank the strongest lexical candidates only; this keeps query
+    // latency low and stops trigram noise from lifting unrelated chunks.
     const baseScores: number[] = new Array(candidates.length)
+    const idfByTerm = new Map<string, number>()
+    for (const term of qUnique) {
+      const nq = df.get(term) ?? 0
+      idfByTerm.set(term, Math.log(1 + (N - nq + 0.5) / (nq + 0.5)))
+    }
     for (let i = 0; i < candidates.length; i += 1) {
       const chunk = candidates[i]!
-      const { length: toksLen, frequencies: tf } = cached.terms[candidateIndices[i]!]!
+      const len = lengths[i]!
+      const tf = tfs[i]!
       let bm25 = 0
-      for (const qt of qUnique) {
-        const f = tf.get(qt) ?? 0
+      for (const term of qUnique) {
+        const f = tf.get(term) ?? 0
         if (f === 0) continue
-        const nq = df.get(qt) ?? 0
-        const idf = Math.log(1 + (N - nq + 0.5) / (nq + 0.5))
-        bm25 += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * toksLen) / avgLen)))
+        const idf = idfByTerm.get(term) ?? 0
+        bm25 += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * len) / avgLen)))
       }
       const titleExact = chunk.title.toLowerCase().includes(lowerQuery)
-      const titleTokens = cached.titleTokens[candidateIndices[i]!]
-      const titleTermHits = titleTokens ? qUnique.filter((term) => titleTokens.has(term)).length : 0
+      const titleFrequencies = cached.titleTerms[candidateIndices[i]!]!.frequencies
+      const titleTermHits = qUnique.filter((term) => titleFrequencies.has(term)).length
       baseScores[i] = bm25 * 0.65 + (titleExact ? 0.9 : 0) + titleTermHits * 0.3
     }
     const RERANK_LIMIT = 160
@@ -727,8 +869,10 @@ export class RagStore {
         ? cosineSimilarity(qTrigrams, trigramMap(`${chunk.title}\n${chunk.text}`))
         : 0
       const exactBonus = match >= 0 ? 1.25 : 0
-      const hybridScore = baseScores[i]! + triScore * 3.0 + exactBonus
-      if (hybridScore <= 0.12) continue
+      const density = cached.listDensity[candidateIndices[i]!] ?? 0
+      const listFactor = 1 - RAG_LIST_PENALTY * Math.min(1, Math.max(0, (density - RAG_LIST_DENSITY_FLOOR) / RAG_LIST_DENSITY_RANGE))
+      const hybridScore = (baseScores[i]! + triScore * RAG_TRIGRAM_WEIGHT + exactBonus) * listFactor
+      if (!isRagScoreAccepted(hybridScore)) continue
 
       const doc = docById.get(chunk.docId)
       scored.push({
@@ -745,12 +889,30 @@ export class RagStore {
       })
     }
 
-    scored.sort((a, bScore) => bScore.score - a.score)
+    // Deterministic order: score, then path/title, chunk index and document id.
+    const compareHits = (a: RagSearchHit, b: RagSearchHit): number =>
+      b.score - a.score ||
+      (a.sourcePath ?? a.title).localeCompare(b.sourcePath ?? b.title) ||
+      a.chunkIndex - b.chunkIndex ||
+      a.docId.localeCompare(b.docId)
+    scored.sort(compareHits)
+
+    // R359: each repeated chunk from the same file gets a fixed multiplicative
+    // penalty, so one long file cannot fill the result list.
+    const seenPerDoc = new Map<string, number>()
+    const ranked = scored.map((hit) => {
+      const seen = seenPerDoc.get(hit.docId) ?? 0
+      seenPerDoc.set(hit.docId, seen + 1)
+      return seen === 0
+        ? hit
+        : { ...hit, score: Number((hit.score * RAG_SAME_FILE_PENALTY ** seen).toFixed(4)) }
+    })
+    ranked.sort(compareHits)
     return {
       query,
       collection: collectionFilter,
       totalCandidates: candidates.length,
-      hits: scored.slice(0, limit).map(hit => ({
+      hits: ranked.slice(0, limit).map(hit => ({
         ...hit,
         excerpt: evidenceExcerpt(hit.excerpt, lowerQuery, qSet),
       })),

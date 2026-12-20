@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from '../agent-env-mcp-server/src/config.js'
-import { InvalidRagCollectionError, RagStore, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
+import { InvalidRagCollectionError, RagStore, RAG_MIN_SCORE, isRagScoreAccepted, type RagChunk } from '../agent-env-mcp-server/src/store/rag.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'rag-integrity-'))
 try {
@@ -213,6 +213,73 @@ try {
     assert.match(result.stdout, /GATE FAIL:/, `${name} must print a gate failure: ${output}`)
     assert.ok(output.includes(metric), `${name} must name ${metric}: ${output}`)
   }
+
+  // R359: stable ranking gives the same order for the same data, also after a
+  // cache rebuild from disk.
+  await store.ingestText({ collection: 'stable', title: 'stable-a.md', sourcePath: 'stable-a.md',
+    content: 'The release window policy keeps a stable release review window of seven days.' })
+  await store.ingestText({ collection: 'stable', title: 'stable-b.md', sourcePath: 'stable-b.md',
+    content: 'A release review policy describes the release window and the review steps.' })
+  await store.ingestText({ collection: 'stable', title: 'stable-c.md', sourcePath: 'stable-c.md',
+    content: 'Unrelated notes about cafeterias and office plants.' })
+  const stableQuery = { query: 'release window policy review', collection: 'stable', limit: 5 }
+  const stableFirst = await store.search(stableQuery)
+  const stableSecond = await store.search(stableQuery)
+  const stableShape = (hits: typeof stableFirst.hits) =>
+    hits.map((item) => [item.sourcePath, item.chunkIndex, item.score])
+  assert.ok(stableFirst.hits.length >= 2)
+  assert.deepEqual(stableShape(stableSecond.hits), stableShape(stableFirst.hits), 'same data must give the same ranked hits')
+  const reopened = new RagStore(file, { ...config, workspaceDir: dir })
+  await reopened.init()
+  const stableReopened = await reopened.search(stableQuery)
+  assert.deepEqual(stableShape(stableReopened.hits), stableShape(stableFirst.hits), 'a rebuilt cache must give the same ranked hits')
+
+  // R359: section-boundary trimming keeps a markdown section intact. A chunk
+  // that would overflow stops before the next heading, and the next chunk
+  // starts exactly at that heading line.
+  const introLine = 'intro '.repeat(35).trimEnd()
+  const alphaLine = 'alpha '.repeat(40).trimEnd()
+  const betaLine = 'beta '.repeat(40).trimEnd()
+  const sectionContent = ['# Title', '', introLine, '', '## Alpha', '', alphaLine, '', '## Beta', '', betaLine].join('\n')
+  const sectionDoc = await store.ingestText({ collection: 'sections', title: 'guide.md', sourcePath: 'guide.md',
+    content: sectionContent, chunkSize: 300 })
+  const sectionChunks = (await chunks()).filter((chunk) => chunk.docId === sectionDoc.document.id)
+  const introChunk = sectionChunks.find((chunk) => chunk.text.includes(introLine))
+  const alphaChunk = sectionChunks.find((chunk) => chunk.text.includes('## Alpha'))
+  assert.ok(introChunk && alphaChunk)
+  assert.equal(alphaChunk.text.startsWith('## Alpha'), true, 'the section chunk must start at its heading')
+  assert.equal(alphaChunk.startLine, 5, 'the section chunk must start on the heading line')
+  assert.equal(introChunk.text.includes('## Alpha'), false, 'the previous chunk must stop before the next heading')
+
+  // R359: Polish query words map to English and general synonyms expand the
+  // query offline; both helpers are deterministic and need no network or model.
+  await store.ingestText({ collection: 'plen', title: 'slow.md', sourcePath: 'slow.md',
+    content: 'Save a memory note about repository commits and recent changes in the project.' })
+  await store.ingestText({ collection: 'plen', title: 'other.md', sourcePath: 'other.md',
+    content: 'Release notes for the repository list the commit history of the project.' })
+  const polishToEnglish = await store.search({ collection: 'plen', query: 'zapisz notatkę o repozytorium commitów', limit: 5 })
+  assert.equal(polishToEnglish.hits[0]?.sourcePath, 'slow.md', 'a Polish question must match the English document')
+
+  await store.ingestText({ collection: 'synonyms', title: 'recent.md', sourcePath: 'recent.md',
+    content: 'Recent commits in the repository.' })
+  await store.ingestText({ collection: 'synonyms', title: 'unrelated.md', sourcePath: 'unrelated.md',
+    content: 'Office cafeteria opening hours for visitors.' })
+  const synonymQuery = await store.search({ collection: 'synonyms', query: 'latest commits', limit: 5 })
+  assert.equal(synonymQuery.hits[0]?.sourcePath, 'recent.md', 'the latest/recent synonym group must match')
+
+  await store.ingestText({ collection: 'constsyn', title: 'limits.ts', sourcePath: 'limits.ts',
+    content: 'export const PAGE_LIMIT = 5\n' })
+  await store.ingestText({ collection: 'constsyn', title: 'prose.md', sourcePath: 'prose.md',
+    content: 'This page explains common limits in prose, and says nothing about a code constant.\n' })
+  const constQuery = await store.search({ collection: 'constsyn', query: 'page limit constant', limit: 5 })
+  assert.equal(constQuery.hits[0]?.sourcePath, 'limits.ts', 'the constant/const synonym group must match')
+
+  // R359: minimum score boundary: a hit just above the threshold stays, a hit
+  // just below (and the exact threshold) drops.
+  assert.equal(isRagScoreAccepted(RAG_MIN_SCORE), false)
+  assert.equal(isRagScoreAccepted(RAG_MIN_SCORE - 0.0001), false)
+  assert.equal(isRagScoreAccepted(RAG_MIN_SCORE + 0.0001), true)
+  console.log('PASS R359 stable ranking, section-boundary trimming, PL/EN and synonym matching, minimum score boundary')
 
   console.log('PASS RAG overlap, long lines, exact excerpts, tags, repeated indexing, distinct sources and single-file size limit')
   console.log('PASS R332 RAG natural-language identifier query and refresh after a workspace file change')

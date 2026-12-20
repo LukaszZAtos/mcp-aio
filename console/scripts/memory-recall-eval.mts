@@ -166,7 +166,8 @@ async function corpusFiles(): Promise<string[]> {
   }
   const skip = (full: string): boolean => {
     const rel = relative(repoRoot, full).replace(/\\/g, '/')
-    if (rel === 'console/docs/proof/r332-memory-recall.md') return true
+    // A proof that quotes the frozen questions must not enter the measured corpus.
+    if (rel === 'console/docs/proof/r332-memory-recall.md' || rel === 'console/docs/proof/r359-memory-recall.md') return true
     // Screenshot audit JSON is machine capture metadata, not documentation.
     if (rel.startsWith('console/docs/proof/r373-shots/')) return true
     return false

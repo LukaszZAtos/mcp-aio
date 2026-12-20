@@ -121,6 +121,30 @@ force push. Proof: `console/docs/proof/r369-gateway-self-use-4.md`.
 
 ## 0.1.72 - 2026-12-16
 
+### Better memory recall ranking (R359)
+
+R359 raises offline recall on the frozen 40-question set with general,
+deterministic ranking changes. The frozen set and its SHA-256, gate thresholds,
+tool name/count (382 tools in 52 groups) and `memory_search` response shape are
+unchanged. Ranking now uses BM25F-style body, title-path (`RAG_TITLE_WEIGHT =
+1.5`) and markdown-heading (`RAG_HEADING_WEIGHT = 0.3`) fields with weighted
+length normalisation; a same-file repeat penalty (`RAG_SAME_FILE_PENALTY =
+0.72`); a short-quoted keyword-list penalty (`RAG_LIST_PENALTY = 0.65`);
+section-boundary chunk trimming at markdown headings; a query-only Polish to
+English base-word map and two general English synonym groups (`latest/recent/
+newest`, `const/constant/define/defined/definition`) plus a dependency-free
+light stemming backoff, all in `agent-env-mcp-server/src/store/rag-lexicon.ts`
+with no network or model in the query path; deterministic tie-break ordering;
+and a minimum score `RAG_MIN_SCORE = 0.12`. Recall@1 0.675 → 0.725, recall@5
+0.875 → 0.925, median 64.0 → 54.8 ms, p95 80.7 → 72.7 ms on the same frozen
+set. New assertions in existing `console/tests/rag-index-integrity.test.ts`
+(88 suites stay 88) cover stable ranking, section trimming, PL/EN and synonym
+matching, and the threshold boundary. Docs in `console/docs/memory-recall.md`.
+Proof with before/after table and every recall@1 miss: 
+`console/docs/proof/r359-memory-recall.md`. No version bump, publish, tag or
+threshold change.
+
+
 ### Find a tool, profile or route fast (R352)
 
 The console palette (`Cmd/Ctrl+K`) now searches tools by name and description

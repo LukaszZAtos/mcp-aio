@@ -97,3 +97,40 @@ threshold: one subject content token before a copula or scalar verb, and two
 content tokens before a prepositional frame. Boundary tests live in
 `console/tests/state.test.ts` and use artificial values, no wall-clock timing
 and no network.
+
+
+## Ranking changes (R359)
+
+R359 raises offline recall on the frozen 40-question set with general,
+deterministic methods only. The frozen set, its hash, the gate thresholds, the
+tool count and the `memory_search` response shape stay the same.
+
+- **BM25F-style fields**: body, title path (`RAG_TITLE_WEIGHT = 1.5`) and
+  markdown headings (`RAG_HEADING_WEIGHT = 0.3`) with one weighted length
+  normalisation (`k1 = 1.5`, `b = 0.75`) and trigram weight `3.0`.
+- **Same-file repeat penalty** (`RAG_SAME_FILE_PENALTY = 0.72`): each repeated
+  chunk from the same file gets a fixed factor.
+- **Short-quoted keyword-list penalty** (`RAG_LIST_PENALTY = 0.65`, density
+  floor `0.4`, range `0.5`): chunks dominated by short quoted literals (alias
+  or synonym tables) get a bounded score reduction.
+- **Section-boundary trimming**: an overflowing markdown chunk that is at
+  least 60% full ends before its last inner heading; the next chunk starts at
+  that heading and overlap never crosses a heading.
+- **Query-only PL→EN map and synonyms** in
+  `agent-env-mcp-server/src/store/rag-lexicon.ts`: Polish base words map to
+  English on the query side only, and two general English synonym groups
+  (`latest/recent/newest`, `const/constant/define/defined/definition`) expand
+  the query only. Indexed text keeps legacy alias + plural normalisation.
+  No network or model is used.
+- **Light stemming backoff without a new dependency**: `ragStem` strips common
+  English suffixes; a query term with document frequency 0 adds its stem as an
+  extra term while the exact term stays first.
+- **Deterministic order and minimum score**: sort by score, then path/title,
+  chunk index and document id; a hit must satisfy `score > RAG_MIN_SCORE`
+  (`0.12`).
+
+Measured on the frozen set: recall@1 0.675 → 0.725, recall@5 0.875 → 0.925,
+median 64.0 → 54.8 ms, p95 80.7 → 72.7 ms. Tests live in the existing
+`console/tests/rag-index-integrity.test.ts` suite (88 suites stay 88). Proof
+with the metric table and every recall@1 miss (top 3 before/after and reason):
+`console/docs/proof/r359-memory-recall.md`.
