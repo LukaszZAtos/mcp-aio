@@ -260,6 +260,7 @@ const INTENT_CONCEPT_CLUSTERS: Record<string, string[]> = {
 
 // Require both the object and the operation. For example, a request to
 // rotate an image should not trigger a file compression procedure.
+const SHEET_TERMS = ['spreadsheet', 'worksheet', 'workbook', 'excel', 'arkusz', 'skoroszyt', 'xlsx']
 const PROCEDURES: Record<string, [string[], string[]]> = {
   backup_creation: [
     ['backup', 'snapshot', 'zapasow'],
@@ -294,8 +295,12 @@ const PROCEDURES: Record<string, [string[], string[]]> = {
     ['compress', 'kompres', 'skompres', 'zmniejsz', 'reduce', 'shrink'],
   ],
   spreadsheet_export: [
-    ['spreadsheet', 'worksheet', 'excel', 'arkusz', 'xlsx'],
-    ['eksport', 'export', 'csv', 'comma', 'konwert', 'convert'],
+    SHEET_TERMS,
+    ['eksport', 'wyeksport', 'export'],
+  ],
+  spreadsheet_import: [
+    SHEET_TERMS,
+    ['import', 'zaimport', 'wczytaj'],
   ],
   audio_transcription: [
     ['audio', 'recording', 'meeting', 'nagran', 'spotkan'],
@@ -303,7 +308,7 @@ const PROCEDURES: Record<string, [string[], string[]]> = {
   ],
   mail_filtering: [
     ['mail', 'email', 'inbox', 'poczt', 'wiadomos'],
-    ['sort', 'filtr', 'filter', 'folder', 'nadawc', 'sender', 'regul'],
+    ['sort', 'posort', 'filtr', 'filter', 'regul', 'rules'],
   ],
   version_summary: [
     ['wersj', 'version', 'wydan', 'release', 'changelog'],
@@ -321,6 +326,7 @@ const CONCEPT_LABEL_PL: Record<string, string> = {
   certificate_renewal: 'certificate renewal',
   image_compression: 'image compression',
   spreadsheet_export: 'spreadsheet export',
+  spreadsheet_import: 'spreadsheet import',
   audio_transcription: 'audio transcription',
   mail_filtering: 'mail filtering',
   version_summary: 'release summary',
@@ -411,6 +417,21 @@ export function extractConcepts(text: string): string[] {
         break
       }
     }
+  }
+  // Infer the direction only when a conversion verb and a destination
+  // connect both formats. File names alone also occur in read-only tasks.
+  const sheet = tokens.findIndex(t => SHEET_TERMS.some(stem => matchesStem(t, stem)))
+  const csv = tokens.findIndex(t => t === 'csv' || t === 'comma')
+  if (sheet >= 0 && csv >= 0 && tokens.some(t => /^(?:convert|konwert|przekonwert|zamien|save|zapisz)/.test(t))) {
+    const between = tokens.slice(Math.min(sheet, csv) + 1, Math.max(sheet, csv))
+    if (between.some(t => /^(?:to|into|as|na|do|jako)$/.test(t))) {
+      found.add(sheet < csv ? 'spreadsheet_export' : 'spreadsheet_import')
+    }
+  }
+  // Message filtering can also concern application logs. Require mail context.
+  if ((tokens.includes('messages') && tokens.includes('sender') && tokens.some(t => /^(?:filter|sort)/.test(t))) ||
+      (tokens.includes('move') && tokens.includes('inbox') && tokens.includes('folder'))) {
+    found.add('mail_filtering')
   }
   const checksum = mentionsChecksum(tokens)
   for (const [concept, groups] of Object.entries(PROCEDURES)) {
@@ -583,6 +604,10 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   if (!phrase) return []
   // Keep the longest identifier at each occurrence. A nested slug
   // ("api" inside "api-client") is not a second explicit request.
+  // Plain adjacent words ("rows in this sheet") can coincide with a
+  // multi-part slug. Only a joined identifier, a request to use it or a
+  // standalone phrase should override the semantic routing checks.
+  const joined = new Set(normalizePolish(trimmed).split(/\s+/).filter(t => /[-_/]/.test(t)).map(identifier))
   const padded = ' ' + phrase + ' '
   const slugs = skills.map(skill => identifier(skill.slug))
   const spans: { start: number; end: number; slug: string; versioned: boolean }[] = []
@@ -614,7 +639,9 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
   for (const span of spans) {
     if (span.end <= end) continue
     if (span.versioned && !installed.has(span.slug)) return []
-    mentioned.add(span.slug)
+    const prefix = phrase.slice(0, span.start).trimEnd()
+    if (span.versioned || !span.slug.includes(' ') || span.slug === phrase || joined.has(span.slug) ||
+        /\b(?:use|run|skill|uzyj|uruchom)$/.test(prefix)) mentioned.add(span.slug)
     end = span.end
   }
 
@@ -664,7 +691,9 @@ export function searchSkillsLocalVector<S extends SkillVectorRecord>(
 export function recommendSkill<S extends SkillVectorRecord>(skills: S[], query: string): LocalSkillMatch<S> | null {
   // Negative instructions may mention a skill by its exact slug.
   const normalized = normalizePolish(query).replace(/\s+/g, ' ')
-  if (/\b(?:do not|don t|never|avoid|nie (?:sprawdzaj|sprawdz|weryfikuj|zweryfikuj|wykonuj|wykonaj|rob|zrob|utworz|uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj))\b/.test(normalized)) return null
+  if (/\b(?:do not|don t|never|avoid)\b/.test(normalized)) return null
+  if (/\bnie (?:sortuj|posortuj|filtruj|eksportuj|wyeksportuj|importuj|zaimportuj|wczytuj|wczytaj|zapisuj|zapisz|zamien|konwertuj)\b/.test(normalized)) return null
+  if (/\bnie (?:sprawdzaj|sprawdz|weryfikuj|zweryfikuj|wykonuj|wykonaj|rob|zrob|utworz|uzywaj|uzyj|uruchamiaj|uruchom|przywracaj|przywroc|tworz|odtwarzaj)\b/.test(normalized)) return null
   const ranked = searchSkillsLocalVector(skills, query, 30)
   // Only an explicit identifier scores 1. Two named skills still require a choice.
   if (ranked[0]?.similarity === 1) return ranked[1]?.similarity === 1 ? null : ranked[0]

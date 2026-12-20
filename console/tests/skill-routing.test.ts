@@ -175,3 +175,10 @@ for (const catalog of [backupTasks, [...backupTasks].reverse()]) {
     assert.equal(recommendSkill(catalog, query)?.skill.slug, 'verify-save', query)
   }
 }
+
+const importRows = { slug: 'rows-in', name: 'Spreadsheet import', description: 'Import CSV into Excel.', instructions: 'Load rows.' }
+assert.equal(recommendSkill([importRows], 'Count rows in this spreadsheet'), null)
+assert.equal(recommendSkill([importRows], 'Run rows-in now')?.similarity, 1)
+assert.equal(recommendSkill([importRows], 'rows_in')?.similarity, 1)
+assert.equal(recommendSkill([importRows], 'Convert an Excel workbook to CSV'), null)
+assert.equal(recommendSkill([importRows], 'Convert CSV into a workbook')?.skill.slug, 'rows-in')

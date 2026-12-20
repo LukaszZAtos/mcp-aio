@@ -87,7 +87,7 @@ const supported = predictions.filter(r => r.expected)
 const correct = supported.filter(r => r.expected === r.selected).length
 const wrong = predictions.filter(r => r.selected && r.selected !== r.expected).length
 console.log(JSON.stringify({ sample: 'holdout', queries: predictions.length, supported: supported.length, correct, wrong }))
-assert(correct >= 9)
+assert.equal(correct, supported.length)
 assert.equal(wrong, 0)
 
 // Closely related operations share the same engine, object and vocabulary.
@@ -215,3 +215,52 @@ console.log(JSON.stringify({ sample: 'archives', queries: archiveResults.length,
   hits: archiveResults.filter(r => r.expected && r.expected === r.selected).length,
   errors: archiveResults.filter(r => r.selected && r.expected !== r.selected).length,
   misses: archiveResults.filter(r => r.selected !== r.expected) }))
+
+// Direction matters when opposite operations share the same file types.
+const office = [
+  ['rows-out', 'Spreadsheet export', 'Convert Excel worksheets to CSV.'],
+  ['rows-in', 'Spreadsheet import', 'Import CSV files into Excel workbooks.'],
+  ['mailbox-policy', 'Inbox rules', 'Filter incoming email by sender.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const officePrompts = [
+  ['rows-out', 'Zapisz skoroszyt jako CSV.', 'Save this workbook as CSV.'],
+  ['rows-out', 'Wyeksportuj arkusz do CSV.', 'Export an Excel sheet to CSV.'],
+  ['rows-in', 'Zaimportuj CSV do arkusza.', 'Import CSV into a workbook.'],
+  ['rows-in', 'Zamień CSV na arkusz Excel.', 'Convert CSV to an Excel spreadsheet.'],
+  ['mailbox-policy', 'Posortuj pocztę od księgowości.', 'Filter messages by sender.'],
+  ['mailbox-policy', 'Filtruj wiadomości e-mail.', 'Sort incoming email.'],
+  [null, 'Kto jest nadawcą wiadomości?', 'Who is the sender of this email?'],
+  [null, 'Wyświetl foldery poczty.', 'List inbox folders.'],
+  [null, 'Policz wiersze CSV w arkuszu.', 'Count the CSV rows in this worksheet.'],
+  [null, 'Nie eksportuj arkusza do CSV.', 'Do not export a spreadsheet to CSV.'],
+  [null, 'Nie sortuj poczty.', 'Never filter messages by sender.'],
+  [null, 'Odfiltruj błędy z logów.', 'Filter log messages by severity.'],
+] as const
+function measureBilingual(sample: string, catalog: typeof office, prompts: readonly (readonly [string | null, string, string])[]) {
+  const results = prompts.flatMap(([expected, pl, en]) =>
+    [pl, en].map(query => ({ query, expected, selected: recommendSkill(catalog, query)?.skill.slug ?? null })))
+  const misses = results.filter(r => r.selected !== r.expected)
+  console.log(JSON.stringify({ sample, queries: results.length,
+    hits: results.filter(r => r.expected && r.expected === r.selected).length,
+    errors: misses.filter(r => r.selected).length, misses }))
+  return misses
+}
+assert.deepEqual(measureBilingual('office', office, officePrompts), [])
+
+// Additional measurement, independent of the catalog used for tuning.
+const adminSkills = [
+  ['finance-load', 'Expense ingestion', 'Convert CSV into a spreadsheet for bookkeeping.'],
+  ['finance-dump', 'Monthly reporting', 'Save the workbook as CSV.'],
+  ['triage-support', 'Customer mail', 'Sort incoming email into folders.'],
+].map(([slug, name, description]) => ({ slug, name, description, instructions: description }))
+const adminPrompts = [
+  ['finance-load', 'Zaimportuj dane CSV do skoroszytu.', 'Convert these CSV records to a worksheet.'],
+  ['finance-dump', 'Zamień arkusz wydatków na CSV.', 'Export this workbook to CSV.'],
+  ['triage-support', 'Posortuj pocztę od klientów.', 'Filter email from the support team.'],
+  [null, 'Podaj nadawcę ostatniego maila.', 'Find the sender of the latest email.'],
+  [null, 'Pokaż formuły w arkuszu.', 'Inspect the formulas in this workbook.'],
+  [null, 'Nie importuj CSV do Excela.', 'Do not convert CSV into a spreadsheet.'],
+  [null, 'Usuń pusty folder poczty.', 'Remove an empty inbox folder.'],
+  [null, 'Wczytaj czy eksportuj arkusz?', 'Import or export the spreadsheet?'],
+] as const
+measureBilingual('administration', adminSkills, adminPrompts)

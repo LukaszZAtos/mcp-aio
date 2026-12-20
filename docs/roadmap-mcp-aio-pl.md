@@ -321,3 +321,17 @@ Trafienia wzrosły z 6 do 10 na 10 obsługiwanych próśb. Dla pozostałych
 10 oba warianty wstrzymały wybór. W starszej próbie holdout nadal
 pozostają trzy pominięcia. To pomiary syntetyczne. Przy następnym
 strojeniu potrzebna będzie nowa próba.
+
+### Kierunek konwersji i filtrowanie poczty
+
+W porównaniu z `14dafbc3` trzy wcześniejsze pominięcia w próbie holdout
+zostały usunięte. W próbie office na 24 polecenia PL i EN liczba trafień
+wzrosła z 3 do 12 na 12 obsługiwanych zadań, a błędnych wyborów spadła
+z 6 do 0. Wyrazy „rows in” w środku pytania o liczbę wierszy nie powinny
+wymuszać skilla `rows-in`. Pytanie o nadawcę nie uruchamia sortowania.
+
+W dodatkowym pomiarze administration na 16 poleceniach trafienia wzrosły
+z 2 do 6 na 6 obsługiwanych próśb, a liczba błędnych wyborów spadła z 8
+do 0. To test syntetyczny. Reguły rozpoznają wybrane konstrukcje PL i EN.
+Uruchom `npm run eval:transfer` i `node --import tsx tests/skill-routing.test.ts`
+w katalogu console. Przy kolejnym strojeniu przygotuj nową próbę.
