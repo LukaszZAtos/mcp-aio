@@ -101,6 +101,40 @@ try {
   assert.deepEqual(runs, [['POST', '/api/evals/suites/suite-1/run', { trainingId: 'training-1', skillVersion: 'v3' }]])
   assert.deepEqual(errors, [])
   console.log('PASS explicit training verification with matching suite and pinned version')
+  // Malformed suggestion responses must not take down Dojo or overwrite its draft.
+  responses['/api/runs'] = { runs: [] }
+  responses['/api/dojo/templates'] = { templates: [] }
+  for (const name of ['auto-scale', 'personas', 'compare', 'health-guardian']) {
+    await page.route('https://console.test/api/dojo/' + name, route => route.fulfill({ status: 204 }))
+  }
+  await page.goto('https://console.test/?view=dojo&lang=en')
+  await login()
+  const analysisError = page.getByText('The task description could not be analysed in the Skill Suggestion Engine.')
+  await analysisError.waitFor()
+  responses['/api/dojo/skill-suggestions'] = {
+    recommendedDojoPatch: { combinedSuccessRateLiftPct: 5 },
+    detectedTaskDomains: [], alreadyUtilizedMcpTools: [],
+    suggestedMcpTools: [{
+      toolName: 'env_check', toolGroup: 'env', sourceSkillSlug: 'check', sourceSkillSemver: '1.0.0',
+      whySuggested: 'Test', estimatedSuccessRateLiftPct: 5, relevanceScorePct: 80,
+      historicalSuccessRatePct: 90, avgTokensSaved: 10,
+    }],
+  }
+  await page.getByRole('button', { name: 'Analyse the task description', exact: true }).click()
+  const apply = page.getByRole('button', { name: /Apply the recommended pack/ })
+  await apply.waitFor()
+  assert.equal(await analysisError.count(), 0)
+  responses['/api/dojo/skill-suggestions/apply'] = { receipt: { augmentedPrompt: 'invalid draft' } }
+  responses['/api/agents'] = { agents: [] }
+  await page.getByRole('button', { name: 'New scenario in the Poligon' }).click()
+  const draft = page.getByLabel('Task input instruction', { exact: true })
+  await draft.fill('Keep this draft')
+  await apply.click()
+  await page.getByText('The suggestion from the Universal Registry could not be applied.').waitFor()
+  assert.equal(await draft.inputValue(), 'Keep this draft')
+  await apply.waitFor()
+  assert.deepEqual(errors, [])
+  console.log('PASS Dojo survives incomplete analysis and apply responses')
   // The dashboard and provider editor must recover together without reloading.
   // A partial telemetry response must not crash the recovered editor.
   responses['/api/inference/latency-monitor'] = {}

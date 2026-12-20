@@ -88,6 +88,22 @@ const ALL_STATUSES: Array<{ value: 'all' | AgentRunStatus; label: string }> = [
   { value: 'cancelled', label: __t('anulowane-mn4s6x') },
 ]
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
+function hasSuggestionData(report: DojoSkillSuggestionEngineReport) {
+  return Number.isFinite(report?.recommendedDojoPatch?.combinedSuccessRateLiftPct)
+    && isStringList(report.detectedTaskDomains)
+    && isStringList(report.alreadyUtilizedMcpTools)
+    && Array.isArray(report.suggestedMcpTools)
+    && report.suggestedMcpTools.every(tool => tool
+      && [tool.toolName, tool.toolGroup, tool.sourceSkillSlug, tool.sourceSkillSemver, tool.whySuggested]
+        .every(value => typeof value === 'string')
+      && [tool.estimatedSuccessRateLiftPct, tool.relevanceScorePct, tool.historicalSuccessRatePct, tool.avgTokensSaved]
+        .every(Number.isFinite))
+}
+
 export function DojoRunsView({
   initialRunId,
   initialDraft,
@@ -194,6 +210,7 @@ export function DojoRunsView({
 
   // Dojo Skill Suggestion Engine (Universal Registry Unutilized Tools) state
   const [skillSuggestionReport, setSkillSuggestionReport] = useState<DojoSkillSuggestionEngineReport | null>(null)
+  const [suggestionError, setSuggestionError] = useState<string | null>(null)
   const [skillSuggestionLoading, setSkillSuggestionLoading] = useState(false)
   const [skillSuggestionApplying, setSkillSuggestionApplying] = useState(false)
   const [showSkillSuggestionPanel, setShowSkillSuggestionPanel] = useState(true)
@@ -931,10 +948,12 @@ export function DojoRunsView({
             limit: 6,
           },
         })
+        if (!hasSuggestionData(report)) throw new Error(__t('nie-udalo-sie-przeanalizowac-opisu-ucrbjv'))
+        setSuggestionError(null)
         setSkillSuggestionReport(report)
         setShowSkillSuggestionPanel(true)
       } catch (err) {
-        setActionError(
+        setSuggestionError(
           err instanceof Error
             ? err.message
             : __t('nie-udalo-sie-przeanalizowac-opisu-ucrbjv'),
@@ -973,7 +992,15 @@ export function DojoRunsView({
           },
         },
       )
-      setLastSkillSuggestionReceipt(res.receipt)
+      // Validate before changing any part of the current draft.
+      const receipt = res?.receipt
+      if (!receipt || !isStringList(receipt.adoptedMcpTools) || !isStringList(receipt.mergedAllowedToolGroups)
+        || typeof receipt.receiptSha256 !== 'string' || typeof receipt.augmentedPrompt !== 'string'
+        || !Number.isFinite(receipt.estimatedSuccessRateLiftPct)
+        || (receipt.adoptedSkillSlug !== null && typeof receipt.adoptedSkillSlug !== 'string')) {
+        throw new Error(__t('nie-udalo-sie-zastosowac-sugestii-w7x0x8'))
+      }
+      setLastSkillSuggestionReceipt(receipt)
       if (res.receipt.adoptedSkillSlug) {
         setChosenSkill(res.receipt.adoptedSkillSlug)
         setChosenVersion('latest')
@@ -4399,6 +4426,7 @@ export function DojoRunsView({
                 </div>
                 <p className="text-xs text-ink">
                   {__t('analizuje-opis-biezacego-zadania-dojo-a59wud')}</p>
+                {suggestionError && <p role="alert" className="text-xs text-danger">{suggestionError}</p>}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
