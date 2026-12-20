@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
@@ -1787,7 +1788,6 @@ export class AgentHealthGuardianStore {
   }
 
   private async loadState(): Promise<HealthGuardianFile> {
-    await this.init()
     const read = await readJsonStateFile(this.filePath, { store: 'dojo-health-guardian', validate: isHealthGuardianFile })
     if (!read.ok) throw read.error
     if (read.missing) {
@@ -2185,6 +2185,7 @@ export class AgentHealthGuardianStore {
         return
       }
 
+      let changed = false
       for (const run of runs) {
         const detection = this.inspectRunForRepeatingErrors(run, currentConfig)
         if (!detection) continue
@@ -2202,14 +2203,21 @@ export class AgentHealthGuardianStore {
         )
 
         if (existing) {
-          existing.runStatus = run.status
-          existing.patternKind = detection.patternKind
-          existing.affectedTool = detection.affectedTool
-          existing.errorSignature = detection.errorSignature
-          existing.repeatingErrorCount = detection.repeatingErrorCount
-          existing.errorExcerpts = [...detection.errorExcerpts]
-          existing.updatedPromptParameters = updatedParams
+          const refreshed: StuckAgentIncident = {
+            ...existing,
+            runStatus: run.status,
+            patternKind: detection.patternKind,
+            affectedTool: detection.affectedTool,
+            errorSignature: detection.errorSignature,
+            repeatingErrorCount: detection.repeatingErrorCount,
+            errorExcerpts: [...detection.errorExcerpts],
+            updatedPromptParameters: updatedParams,
+          }
+          if (isDeepStrictEqual(existing, refreshed)) continue
+          Object.assign(existing, refreshed)
+          changed = true
         } else {
+          changed = true
           const nowIso = new Date().toISOString()
           const incident: StuckAgentIncident = {
             id: `guardian_inc_${run.id}_${Date.now().toString(36)}`,
@@ -2261,7 +2269,7 @@ export class AgentHealthGuardianStore {
         }
       }
 
-      await this.saveState(state)
+      if (changed) await this.saveState(state)
     })
 
     const autoRetriedResults: HealthGuardianResetRetryResult[] = []

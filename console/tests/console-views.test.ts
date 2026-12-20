@@ -229,7 +229,7 @@ async function main(): Promise<void> {
   let client: AnyRecord | null = null
   let mcp: AnyRecord | null = null
   try {
-    const { createUnifiedStores, buildMcpServerInstance } = await import('../agent-env-mcp-server/src/runtime.js')
+    const { createUnifiedStores, buildMcpServerInstance, runWithMcpRequestState } = await import('../agent-env-mcp-server/src/runtime.js')
     const { Client } = await import('@modelcontextprotocol/client')
     const { InMemoryTransport } = await import('@modelcontextprotocol/server')
 
@@ -569,6 +569,24 @@ async function main(): Promise<void> {
       for (const [label, fg, bg, minimum] of pairs) {
         const ratio = contrastRatio(fg, bg)
         assert.ok(ratio >= minimum, `${id}: ${label} is ${ratio.toFixed(2)}:1, needs ${minimum}:1`)
+      }
+    }
+
+    // Reuse a single registration across callers without retaining operator access.
+    for (const guardianOperator of [false, true, false]) {
+      for (const name of ['agent_health_guardian_logs', 'agent_health_guardian_scan', 'agent_health_guardian_reset_retry']) {
+        const result = await runWithMcpRequestState(
+          { sessionId: 'tool-check-session', agent: 'view-test', guardianOperator },
+          () => client!.callTool({ name, arguments: {} }),
+        )
+        if (!guardianOperator) {
+          assert.equal(result.isError, true, name)
+          assert.match(JSON.stringify(result.content), /AUTH_SCOPE_REQUIRED/, name)
+        } else if (name.endsWith('reset_retry')) {
+          assert.match(JSON.stringify(result.content), /requires a runId or incidentId/)
+        } else {
+          assert.ok(!result.isError, name)
+        }
       }
     }
 

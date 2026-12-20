@@ -2486,6 +2486,7 @@ export async function createMcpAioApp(
         maxInlineOutputChars,
         largeResultsMode,
         artifactOperator,
+        guardianOperator: caller.role === 'admin',
         idempotencyKey,
         callerId: resilienceCallerId,
         isAdmin: callerIsAdmin,
@@ -3738,6 +3739,7 @@ export async function createMcpAioApp(
       const { server } = buildMcpServerInstance(stores, {
         sessionId,
         agent: caller.label,
+        guardianOperator: caller.role === 'admin',
         mrtr: { profileId: 'console', tokenId: caller.tokenId ?? null },
         enforcePolicyGates: !parsed.data.bypassApprovalGate,
         onApprovalRequired: (approvalId, tool, reason) => {
@@ -12159,7 +12161,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/health-guardian/scan', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/health-guardian/scan', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const autoTrigger =
         typeof req.body?.autoTriggerResetAndRetry === 'boolean' ? req.body.autoTriggerResetAndRetry : undefined
@@ -12185,7 +12187,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/health-guardian/config', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/health-guardian/config', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const config = await stores.healthGuardian.updateConfig({
         enabled: typeof req.body?.enabled === 'boolean' ? req.body.enabled : undefined,
@@ -12219,7 +12221,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/health-guardian/reset-retry', requireScope('traces:write'), async (req, res) => {
+  app.post('/api/dojo/health-guardian/reset-retry', requireScope('traces:write'), requireOperatorRole, async (req, res) => {
     try {
       const runId = typeof req.body?.runId === 'string' && req.body.runId.trim() ? req.body.runId.trim() : undefined
       const incidentId =
@@ -12263,7 +12265,7 @@ export async function createMcpAioApp(
     }
   })
 
-  app.post('/api/dojo/health-guardian/simulate-stuck', requireScope('traces:write'), async (_req, res) => {
+  app.post('/api/dojo/health-guardian/simulate-stuck', requireScope('traces:write'), requireOperatorRole, async (_req, res) => {
     try {
       const sim = await stores.healthGuardian.simulateStuckAgentProcess(stores.runs)
       hub.publish('health_guardian_updated', {

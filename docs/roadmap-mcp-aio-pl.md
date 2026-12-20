@@ -1156,3 +1156,17 @@ zapewnia zgodność ze starszymi klientami i nie jest pomiarem.
 Testy w katalogu `console` obejmują historię starszych wersji, symulacje
 i usunięcie wyniku (`node --import tsx tests/swarm-analytics.test.ts`)
 oraz odpowiedzi API (`node --import tsx tests/self-improvement.test.ts`).
+
+### Etap 5 — uprawnienia i zapisy Guardiana
+
+Guardian analizuje uruchomienia wielu właścicieli. W konsoli odczyt wymaga
+roli operatora i zakresu `traces:read`. Skanowanie, zapis konfiguracji,
+ponowienie i symulacja wymagają tej samej roli i zakresu `traces:write`.
+Narzędzia MCP Guardiana przez HTTP sprawdzają rolę dla każdego żądania.
+Lokalna sesja stdio działa z uprawnieniami operatora w ramach profilu.
+
+Powtórny skan bez zmian nie zapisuje ponownie pliku incydentów.
+Zmiana sygnatury błędu lub stanu procesu nadal aktualizuje zapis.
+Testy w katalogu `console` obejmują zmianę wywołującego na jednym serwerze
+(`tests/console-views.test.ts`), odmowy HTTP (`tests/self-improvement.test.ts`)
+i czas modyfikacji pliku (`tests/swarm-analytics.test.ts`).

@@ -6,7 +6,7 @@ import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { TeamSkillMatrixStore } from '../agent-env-mcp-server/src/store/team-skill-matrix.js'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AgentCoordinationAndEnvHubStore } from '../agent-env-mcp-server/src/store/agent-coordination-hub.js'
@@ -63,6 +63,15 @@ try {
   const guardianRuns = new RunStore(join(home, 'guardian-runs.json'))
   await guardian.init()
   await guardianRuns.init()
+  const guardianFile = join(home, 'guardian', 'agent-health-guardian.json')
+  async function checkUnchangedScan() {
+    await utimes(guardianFile, 1000000000, 1000000000)
+    const before = await stat(guardianFile)
+    await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+    const after = await stat(guardianFile)
+    assert.equal(after.mtimeMs, before.mtimeMs, 'an unchanged Guardian scan must not rewrite persisted state')
+  }
+  await checkUnchangedScan()
   const simulatedLoop = await guardian.simulateStuckAgentProcess(guardianRuns)
   assert.equal(simulatedLoop.scanResult.activeStuckCount, 1)
   await guardianRuns.transition(simulatedLoop.stuckRun.id, 'failed')
@@ -92,6 +101,7 @@ try {
   assert.equal(incident.affectedTool, 'env_check')
   assert.equal(incident.patternKind, 'repeating_tool_error')
   assert.equal(incident.errorSignature, 'env_check :: ENV_UNAVAILABLE')
+  await checkUnchangedScan()
   assert.equal(incident.repeatingErrorCount, 2)
   assert.equal(incident.errorExcerpts.length, 2)
   assert.ok(incident.updatedPromptParameters.updatedPrompt.includes(incident.errorSignature))

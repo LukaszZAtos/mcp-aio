@@ -76,6 +76,7 @@ export function registerOptimizationJournalTools(
     agentSetup?: AgentSetupAssistantStore
     dojoTemplates?: DojoTemplateLibraryStore
     dojoComparison?: DojoComparisonService
+    guardianOperator: () => boolean
     healthGuardian?: AgentHealthGuardianStore
     efficiencyHub?: AgentEfficiencyHubStore
     dojoMultimodalDrift?: DojoMultimodalDriftStore
@@ -1934,6 +1935,7 @@ export function registerOptimizationJournalTools(
     },
     async (args) => {
       try {
+        if (!deps.guardianOperator()) return fail('AUTH_SCOPE_REQUIRED: Guardian requires the operator role.')
         if (!deps.healthGuardian) return fail('AgentHealthGuardianStore is not initialized.')
         const result = await deps.healthGuardian.scanRunsForStuckProcesses(deps.runs, deps.traces, {
           autoTriggerResetAndRetry: args.autoTriggerResetAndRetry,
@@ -1967,6 +1969,7 @@ export function registerOptimizationJournalTools(
     },
     async (args) => {
       try {
+        if (!deps.guardianOperator()) return fail('AUTH_SCOPE_REQUIRED: Guardian requires the operator role.')
         if (!deps.healthGuardian) return fail('AgentHealthGuardianStore is not initialized.')
         if (!args.runId && !args.incidentId) {
           return fail('The reset-and-retry procedure requires a runId or incidentId.')
@@ -2007,6 +2010,7 @@ export function registerOptimizationJournalTools(
     },
     async (args) => {
       try {
+        if (!deps.guardianOperator()) return fail('AUTH_SCOPE_REQUIRED: Guardian requires the operator role.')
         if (!deps.healthGuardian) return fail('AgentHealthGuardianStore is not initialized.')
         const analytics = await deps.healthGuardian.getRecoveryLogsAndEfficacy({
           eventType: args.eventType,

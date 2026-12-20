@@ -341,6 +341,7 @@ export interface McpRequestState {
   maxInlineOutputChars?: number | null
   largeResultsMode?: 'artifact' | 'complete' | null
   artifactOperator?: boolean
+  guardianOperator?: boolean
   idempotencyKey?: string | null
   callerId?: string | null
   /** R220: admin scope of this caller; admin-only MCP Apps data never reaches other callers. */
@@ -881,6 +882,7 @@ function registrationCacheKey(
         dispatchableGroups?: string[]
         enableHiddenDispatch?: boolean
         requestIsModern?: boolean
+        guardianOperator?: boolean
         mcpApps?: boolean
         readOnly?: boolean
         enforcePolicyGates?: boolean
@@ -925,6 +927,7 @@ function registrationCacheKey(
       accessMode: options?.accessMode ?? stores.config.accessMode,
       mrtr: options?.mrtr ?? null,
       irreversibleRegistry: (options?.irreversibleRegistry ?? []).map((action) => action.id ?? action),
+      guardianOperator: options?.guardianOperator === true,
       mcpApps: options?.mcpApps ?? null,
       requestIsModern: options?.requestIsModern ?? null,
       readOnly: flags.readOnly,
@@ -2766,6 +2769,7 @@ export function buildMcpServerInstance(
     dispatchableGroups?: string[]
     maxInlineOutputChars?: number | null
     largeResultsMode?: 'artifact' | 'complete' | null
+    guardianOperator?: boolean
     artifactOperator?: boolean
     onApprovalRequired?: (approvalId: string, tool: string, reason: string) => Promise<void> | void
     irreversibleGuard?: boolean
@@ -3319,6 +3323,11 @@ export function buildMcpServerInstance(
       dojoTemplates: stores.dojoTemplates,
       dojoComparison: stores.dojoComparison,
       healthGuardian: stores.healthGuardian,
+      guardianOperator: () => {
+        // Cached registrations must use the current HTTP caller, including hidden dispatch.
+        const caller = mcpRequestStateStorage.getStore()
+        return caller ? caller.guardianOperator === true : options?.guardianOperator === true
+      },
       efficiencyHub: stores.efficiencyHub,
       dojoMultimodalDrift: stores.dojoMultimodalDrift,
       sweeperPrioritizer: stores.sweeperPrioritizer,

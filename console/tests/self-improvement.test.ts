@@ -21182,6 +21182,17 @@ async function runTasksExtensionSuite(tempRoot: string): Promise<void> {
     }
     const readerToken = await mintApiToken('p5-traces-read', ['traces:read'])
     const writerToken = await mintApiToken('p5-traces-write', ['mcp:call', 'traces:write'])
+    // Guardian controls act on shared runs and configuration, including other owners.
+    for (const action of ['scan', 'config', 'reset-retry', 'simulate-stuck']) {
+      const response = await fetch(`${main.base}/api/dojo/health-guardian/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${writerToken.token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      assert.equal(response.status, 403, action)
+      const body = await response.json() as { denial?: { requiredScopes?: string[] } }
+      assert.deepEqual(body.denial?.requiredScopes, ['admin'], action)
+    }
     const foreignWriterToken = await mintApiToken('p5-traces-write-other', ['mcp:call', 'traces:write'])
     const cancelTask = await main.stores.taskJobs.create({
       tool: 'sandbox_exec',

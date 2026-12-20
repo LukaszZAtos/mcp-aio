@@ -231,6 +231,7 @@ export async function serveMcp(options?: ServeMcpOptions): Promise<void> {
   const safeAgent = sanitizeAgentLabel(options?.agent ?? process.env.AGENT_ENV_AGENT_LABEL ?? null) ?? undefined
 
   const { server } = (await import('./runtime.js')).buildMcpServerInstance(stores, {
+    guardianOperator: true,
     enforcePolicyGates: true,
     allowedGroups: resolved.groups,
     allowedExtraTools: resolved.allowedExtraTools,
