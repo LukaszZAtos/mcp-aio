@@ -96,7 +96,10 @@ Endpoint zwraca `enabled`, `intervalHours`, `branch`, `dir` i `state`
 - Jeśli nowa wersja nie wstanie po przełączeniu, `bin/entrypoint.mjs` wykrywa
   wyjście z błędem przy `pendingSha`, przełącza `current` z powrotem na
   `previousSha` i uruchamia poprzednią wersję. Zapis stanu jest wtedy również
-  atomowy.
+  atomowy. Dotyczy to również awarii procesu zakończonego sygnałem, z wyjątkiem
+  zatrzymania przez `SIGINT` lub `SIGTERM`. Pole `rollbackAssetsSha` zachowuje
+  podczas restartu identyfikator starszej wersji zasobów JS i CSS. Po wycofaniu
+  aktualizacji otwarte karty nadal mogą pobrać te pliki z poprzedniego wydania.
 - Po każdej nieudanej próbie `nextCheckAt` i `retryAfterAt` są przesuwane o
   interwał. Po 3 nieudanych próbach tego samego SHA kolejne sprawdzenia kończą
   się `attempt_limit_reached`, dopóki GitHub nie poda innego SHA. Nowy SHA

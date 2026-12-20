@@ -13,6 +13,8 @@ import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
 import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
@@ -1172,6 +1174,39 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(saved.currentSha, SHA_B)
       assert.equal(saved.previousSha, SHA_A, failure)
       assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_B}`)
+    }
+
+    // Exercise the real entrypoint after the updater has handed off a pending release.
+    for (const failure of ['exit', 'signal']) {
+      let sha = SHA_A
+      const snapshots: Record<string, unknown>[] = []
+      const h = harness('entrypoint-rollback-' + failure, () => sha, {
+        restart: async ({ versionDir }) => {
+          if (sha !== SHA_C) return
+          const entry = (dir: string) => join(dir, 'console', 'dist-server', 'server.mjs')
+          await writeFile(entry(versionDir), failure === 'exit' ? 'process.exit(1)' : "process.kill(process.pid, 'SIGKILL')")
+          await writeFile(entry(join(h.dir, 'versions', SHA_B)), 'process.exit(0)')
+          execFileSync(process.execPath, [fileURLToPath(new URL('../bin/entrypoint.mjs', import.meta.url))], {
+            env: { AGENT_ENV_AUTO_UPDATE_DIR: h.dir, AGENT_ENV_HOME: h.dir },
+            timeout: 15_000,
+            stdio: 'pipe',
+          })
+          snapshots.push(await readState(h.dir))
+          throw new Error('test handoff finished')
+        },
+      })
+      await h.manager.checkOnce()
+      sha = SHA_B
+      await h.manager.checkOnce()
+      sha = SHA_C
+      await h.manager.checkOnce()
+      assert.equal(snapshots.length, 1)
+      assert.equal(snapshots[0]!.lastResult, 'rollback')
+      assert.equal(snapshots[0]!.failedSha, SHA_C)
+      assert.equal(snapshots[0]!.currentSha, SHA_B)
+      assert.equal(snapshots[0]!.previousSha, SHA_A)
+      assert.equal(snapshots[0]!.pendingSha, null)
+      assert.ok(!('rollbackAssetsSha' in snapshots[0]!))
     }
 
     // 3. Build failure and health failure roll back, stay on the previous version and do not restart.

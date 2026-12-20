@@ -87,10 +87,12 @@ function rollbackPendingUpdate() {
     rmSync(currentLink, { force: true })
   }
   const count = state.failedSha === failedSha && typeof state.failedAttempts === 'number' ? state.failedAttempts + 1 : 1
+  // The pending version needs B as its fallback, but after C fails B needs A.
+  const { rollbackAssetsSha, ...rest } = state
   writeAutoUpdateState({
-    ...state,
+    ...rest,
     currentSha: previousSha ?? state.currentSha ?? null,
-    previousSha,
+    previousSha: typeof rollbackAssetsSha === 'string' && /^[0-9a-f]{40}$/.test(rollbackAssetsSha) ? rollbackAssetsSha : null,
     pendingSha: null,
     lastResult: 'rollback',
     reason: 'new version exited before boot',
@@ -188,6 +190,9 @@ if (isCli) {
   while (true) {
     const result = await runOnce(false)
     if (result.signal) {
+      // A crash before markBooted must not leave the next boot stuck on the
+      // same release. Preserve intentional shutdown via SIGTERM or SIGINT.
+      if (result.signal !== 'SIGTERM' && result.signal !== 'SIGINT' && rollbackPendingUpdate()) continue
       process.kill(process.pid, result.signal)
       break
     }

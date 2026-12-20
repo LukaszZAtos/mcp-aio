@@ -51,6 +51,7 @@ export interface AutoUpdateState {
   currentSha: string | null
   previousSha: string | null
   pendingSha: string | null
+  rollbackAssetsSha?: string | null
   lastSuccessSha: string | null
   failedSha: string | null
   failedAttempts: number
@@ -650,6 +651,7 @@ export class AutoUpdateManager {
       stage = 'switch'
       await this.pointCurrentTo(sha)
       switched = true
+      state.rollbackAssetsSha = previousAssetsSha
       state.pendingSha = sha
       state.previousSha = previousSha
       state.currentSha = previousSha
@@ -666,6 +668,7 @@ export class AutoUpdateManager {
       state.currentSha = sha
       state.lastSuccessSha = sha
       state.previousSha = previousSha
+      delete state.rollbackAssetsSha
       state.pendingSha = null
       state.lastResult = 'success'
       state.reason = 'updated'
@@ -684,6 +687,7 @@ export class AutoUpdateManager {
       const previousFailedAttempts = state.failedAttempts
       state.currentSha = switched ? previousSha : (previousSha ?? state.currentSha)
       state.previousSha = previousAssetsSha
+      delete state.rollbackAssetsSha
       state.pendingSha = null
       state.lastResult = 'rollback'
       state.reason = reason
@@ -710,7 +714,7 @@ export class AutoUpdateManager {
     if (active !== state.pendingSha) return
     state.currentSha = state.pendingSha
     state.lastSuccessSha = state.pendingSha
-    state.previousSha = state.previousSha
+    delete state.rollbackAssetsSha
     state.pendingSha = null
     state.lastResult = 'success'
     state.reason = 'updated'
