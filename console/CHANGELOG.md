@@ -5,6 +5,12 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Provider comparisons
+
+- Calculate latency and throughput percentiles using the same nearest-rank rule
+  as agent health. Keep inactive providers in history and exclude them from
+  the fastest endpoint card. Empty history returns a null success rate.
+
 ### Inference monitoring and translations
 
 - Show missing first-token measurements as unavailable. Historical estimates

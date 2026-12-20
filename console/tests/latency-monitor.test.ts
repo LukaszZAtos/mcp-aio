@@ -37,3 +37,29 @@ test('latency reports distinguish measured TTFT from missing and legacy estimate
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('latency and throughput use nearest ranks and keep removed providers historical', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'latency-ranks-'))
+  try {
+    const store = new InferenceLatencyMonitorStore({
+      config: { home }, inference: { list: async () => ({ providers: [] }) },
+    } as unknown as UnifiedStores)
+    assert.equal((await store.getMonitorReport()).totals.overallSuccessRatePct, null)
+    const samples = Array.from({ length: 20 }, (_, i) => ({
+      id: 'rank-' + i, ts: new Date(i * 1000).toISOString(), endpointKey: 'removed::m',
+      providerId: 'removed', model: 'm', status: 'ok', source: 'active_probe',
+      ttftMs: null, ttftMeasured: false, latencyMs: (i + 1) * 100, tokensPerSec: i + 1,
+    }))
+    await writeFile(join(home, 'inference-latency.json'), JSON.stringify({ version: 1, samples }))
+    const { endpoints, totals } = await store.getMonitorReport()
+    const ep = endpoints[0]!
+    assert.deepEqual([ep.p50LatencyMs, ep.p95LatencyMs], [1000, 1900])
+    assert.deepEqual([totals.overallP50LatencyMs, totals.overallP95LatencyMs], [1000, 1900])
+    assert.deepEqual([ep.p50TokensPerSec, ep.p95TokensPerSec], [10, 19])
+    assert.equal(ep.configured, false)
+    assert.equal(ep.enabled, false)
+    assert.equal((await store.getMonitorReport(5)).endpoints[0]!.p50LatencyMs, 1800)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})

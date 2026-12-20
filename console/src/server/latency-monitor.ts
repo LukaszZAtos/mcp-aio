@@ -36,6 +36,7 @@ export interface EndpointLatencySeriesSummary {
   apiFormat: InferenceApiFormat
   model: string
   configured: boolean
+  enabled: boolean
   color: string
   samplesCount: number
   successRatePct: number
@@ -60,7 +61,7 @@ export interface InferenceLatencyMonitorResponse {
     overallPeakTokensPerSec: number
     overallP50LatencyMs: number
     overallP95LatencyMs: number
-    overallSuccessRatePct: number
+    overallSuccessRatePct: number | null
   }
   endpoints: EndpointLatencySeriesSummary[]
   recentSamples: InferenceLatencySample[]
@@ -90,7 +91,7 @@ function throughput(tokens: number, durationMs: number): number {
 
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((p / 100) * sorted.length)))
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
   return Math.round((sorted[idx] ?? 0) * 10) / 10
 }
 
@@ -381,7 +382,8 @@ export class InferenceLatencyMonitorStore {
         providerName: prov?.name ?? last.providerName,
         apiFormat: last.apiFormat,
         model: last.model,
-        configured: prov?.configured ?? true,
+        configured: prov?.configured ?? false,
+        enabled: prov?.enabled ?? false,
         color: ENDPOINT_PALETTE[colorIdx % ENDPOINT_PALETTE.length]!,
         samplesCount: sortedByTime.length,
         successRatePct: successRate,
@@ -422,7 +424,7 @@ export class InferenceLatencyMonitorStore {
         overallSuccessRatePct:
           allSamples.length > 0
             ? Math.round((allSamples.filter(s => s.status === 'ok').length / allSamples.length) * 1000) / 10
-            : 100,
+            : null,
       },
       endpoints,
       recentSamples: [...allSamples].sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 40),

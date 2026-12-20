@@ -2112,6 +2112,7 @@ export interface EndpointLatencySeriesSummary {
   apiFormat: InferenceApiFormat
   model: string
   configured: boolean
+  enabled: boolean
   color: string
   samplesCount: number
   successRatePct: number
@@ -2136,7 +2137,7 @@ export interface InferenceLatencyMonitorResponse {
     overallPeakTokensPerSec: number
     overallP50LatencyMs: number
     overallP95LatencyMs: number
-    overallSuccessRatePct: number
+    overallSuccessRatePct: number | null
   }
   endpoints: EndpointLatencySeriesSummary[]
   recentSamples: InferenceLatencySample[]

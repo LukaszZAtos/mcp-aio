@@ -31,7 +31,7 @@ try {
     models: ['alpha'], defaultModel: 'alpha', isDefault: true, extraHeaders: {},
   }
   const report = {
-    totals: { overallAvgTokensPerSec: 0, overallPeakTokensPerSec: 0, totalSamples: 0, overallSuccessRatePct: 100 },
+    totals: { overallAvgTokensPerSec: 0, overallPeakTokensPerSec: 0, totalSamples: 0, overallSuccessRatePct: null },
     endpoints: [], recentSamples: [],
   }
   await page.route('http://localhost/**', async route => {
@@ -53,6 +53,21 @@ try {
   })
   await page.goto('http://localhost/')
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  await page.getByText('Najszybszy endpoint modelu').waitFor()
+  assert.equal(await page.getByText('0.0 tok/s', { exact: true }).count(), 0)
+  const endpoint = (providerName, enabled, configured, avgTokensPerSec) => ({
+    endpointKey: providerName, providerName, enabled, configured, avgTokensPerSec,
+    model: 'alpha', samples: [], samplesCount: 1, p95TokensPerSec: avgTokensPerSec,
+    successRatePct: avgTokensPerSec ? 100 : 0, avgTtftMs: null,
+  })
+  report.endpoints = [
+    endpoint('Disabled', false, true, 99), endpoint('Removed', false, false, 80),
+    endpoint('Unconfigured', true, false, 70), endpoint('Available', true, true, 10),
+  ]
+  Object.assign(report.totals, {
+    totalSamples: 4, endpointsCount: 4, overallSuccessRatePct: 75,
+    overallP50LatencyMs: 120, overallP95LatencyMs: 800, overallAvgTokensPerSec: 64.75, overallPeakTokensPerSec: 99,
+  })
   const auto = page.getByRole('button', { name: /Auto-monitor/i }).first()
   await auto.click()
   assert.equal(await page.getByText('100%', { exact: true }).count(), 0)
@@ -66,6 +81,12 @@ try {
   await page.getByRole('button', { name: 'Sonda Benchmarkowa' }).click()
   await page.getByText(/Brak aktywnych zewnętrznych dostawców/).waitFor()
   assert.equal(calls, 2)
+  await page.locator('[title="Available (alpha)"]').waitFor()
+  assert.ok(await page.getByText('Disabled', { exact: true }).count() > 0)
+  await page.getByText('120 ms', { exact: true }).waitFor()
+  await page.getByText('p95: 800 ms', { exact: true }).waitFor()
+  assert.equal(await page.getByText('null ms', { exact: true }).count(), 0)
+  console.log('PASS inactive providers remain in history but cannot win the speed comparison')
   await page.getByRole('button', { name: 'Testuj', exact: true }).click()
   await page.getByRole('button', { name: 'Testuj', exact: true }).waitFor()
   await page.getByText(/Fixture failure/).first().waitFor()

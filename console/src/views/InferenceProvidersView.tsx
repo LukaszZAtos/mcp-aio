@@ -193,7 +193,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   )
 
   const fastestEndpoint = useMemo(() => {
-    const eps = monitor?.endpoints ?? []
+    const eps = (monitor?.endpoints ?? []).filter(ep => ep.enabled && ep.configured && ep.avgTokensPerSec > 0)
     if (eps.length === 0) return null
     return [...eps].sort((a, b) => b.avgTokensPerSec - a.avgTokensPerSec)[0] ?? null
   }, [monitor?.endpoints])
@@ -732,10 +732,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               <span className="text-xs text-muted-ink block">
                 {__t('srednia-przepustowosc-wszystkie-endpointy-6ioa12')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-accent">
-                {monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s
+                {monitor.totals.totalSamples ? `${monitor.totals.overallAvgTokensPerSec.toFixed(1)} tok/s` : '—'}
               </span>
               <span className="text-xs font-mono text-muted-ink block">
-                {__t('szczyt-9wjr0a')}{' '}{monitor.totals.overallPeakTokensPerSec.toFixed(1)} tok/s
+                {__t('szczyt-9wjr0a')}{' '}{monitor.totals.totalSamples ? `${monitor.totals.overallPeakTokensPerSec.toFixed(1)} tok/s` : '—'}
               </span>
             </div>
 
@@ -754,10 +754,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               <span className="text-xs text-muted-ink block">
                 {__t('latencja-odpowiedzi-p50-p95-seynex')}</span>
               <span className="text-lg font-bold font-mono tabular-nums">
-                {monitor.totals.overallP50LatencyMs} ms
+                {monitor.totals.totalSamples ? `${monitor.totals.overallP50LatencyMs} ms` : '—'}
               </span>
               <span className="text-xs font-mono text-muted-ink block">
-                p95: {monitor.totals.overallP95LatencyMs} ms
+                p95: {monitor.totals.totalSamples ? `${monitor.totals.overallP95LatencyMs} ms` : '—'}
               </span>
             </div>
 
@@ -1003,7 +1003,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
                       </td>
                       <td className="py-2.5 px-3 text-right tabular-nums">
                         <span className={ep.successRatePct >= 95 ? 'text-ok' : 'text-warn'}>
-                          {ep.successRatePct}% ({ep.samplesCount} {__t('probek-5an2xt')}{' '}</span>
+                          {ep.successRatePct}% ({ep.samplesCount} {__t('probek-5an2xt')}</span>
                       </td>
                     </tr>
                   )
