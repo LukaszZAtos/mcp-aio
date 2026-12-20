@@ -3500,7 +3500,6 @@ export const uk: Record<keyof typeof pl, string> = {
   'konfiguruj-progi-oom-i-tokenow-3wrr49': 'Налаштуйте пороги OOM і токенів',
   'koniec-sesji-nm4puu': 'Кінець сесії',
   'konkretny-rezultat-biznesowy-lub-techniczny-ahy7kb': 'Конкретний бізнесовий або технічний результат для агентів MCP…',
-  'konsensus-1-rundy-0-8nd3f': 'Консенсус першого раунду: {0}%',
   'konsensus-aukcji-ncr2xt': 'Консенсус аукціону',
   'konsensus-oferty-7ad28l': 'Консенсус пропозицій',
   'konsolidacja-do-wspoldzielonego-komponentu-bibli-05yy4z': 'Консолідація в спільний компонент бібліотеки MCP',

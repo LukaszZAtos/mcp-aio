@@ -3497,7 +3497,6 @@ export const pl = {
   'konfiguruj-progi-oom-i-tokenow-3wrr49': 'Konfiguruj progi OOM i tokenów',
   'koniec-sesji-nm4puu': 'Koniec sesji',
   'konkretny-rezultat-biznesowy-lub-techniczny-ahy7kb': 'Konkretny rezultat biznesowy lub techniczny dla agentów MCP…',
-  'konsensus-1-rundy-0-8nd3f': 'Konsensus 1. rundy: {0}%',
   'konsensus-aukcji-ncr2xt': 'Konsensus Aukcji',
   'konsensus-oferty-7ad28l': 'Konsensus Oferty',
   'konsolidacja-do-wspoldzielonego-komponentu-bibli-05yy4z': 'Konsolidacja do współdzielonego komponentu biblioteki MCP',

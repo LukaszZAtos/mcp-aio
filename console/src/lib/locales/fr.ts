@@ -3500,7 +3500,6 @@ export const fr: Record<keyof typeof pl, string> = {
   'konfiguruj-progi-oom-i-tokenow-3wrr49': 'Configurer les seuils OOM et de jetons',
   'koniec-sesji-nm4puu': 'Fin de session',
   'konkretny-rezultat-biznesowy-lub-techniczny-ahy7kb': 'Un résultat commercial ou technique concret pour les agents MCP…',
-  'konsensus-1-rundy-0-8nd3f': 'Consensus au premier tour : {0} %',
   'konsensus-aukcji-ncr2xt': 'Consensus de l’enchère',
   'konsensus-oferty-7ad28l': 'Consensus de l’offre',
   'konsolidacja-do-wspoldzielonego-komponentu-bibli-05yy4z': 'Consolidation dans un composant de bibliothèque MCP partagé',

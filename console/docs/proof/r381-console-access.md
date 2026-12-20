@@ -99,6 +99,7 @@ Run on the R381 tree after the last code edit, from `console/` unless noted.
 - New: `console/src/lib/modal-focus.ts`, `console/src/lib/table-keyboard.ts`, `console/scripts/r381-a11y-check.mts`, `console/scripts/i18n-{de,es,fr,uk}/part-109-a11y.json`, `console/docs/proof/r381-shots/` (audit JSON and screenshots, force-added), this proof.
 - Changed source: `console/src/App.tsx`, `console/src/components/{AgentProfiler,AgentStateSyncBar,McpFleetAuditExportModal,McpJsonRpcTelemetryDrawer,SessionReportExportModal,SkillBuilderModal,TechnicalEvidenceModal}.tsx`, `console/src/views/{CloudflarePagesView,ConsentsView,DeliveriesView,DiscoveryView,FeedbackView,SkillsGateView}.tsx`, `console/src/lib/locales/*.ts` (generated from `i18n-base.json` + the new part file).
 - Changed tests/docs: `console/tests/console-views.test.ts`, `console/docs/operator-runbook.md` (Keyboard and axe status section), `console/docs/proof-security/dependency-scan.md` (refreshed by `security:scan`).
+- Push-CI fix (follow-up commit): removed the unused catalog key `konsensus-1-rundy-0-8nd3f` left by the remote R387 commit from `i18n-catalog.json`, `i18n-en.json` and the de/es/fr/uk part files, then regenerated all six locales; the `self-improvement.test.ts` i18n guard (`no catalog entry is unused`) and `npm run i18n:gate` pass.
 
 ## 9. CI after push
 
