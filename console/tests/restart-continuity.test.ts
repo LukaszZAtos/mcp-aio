@@ -17,7 +17,7 @@ import { join } from 'node:path'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
 import type { Config } from '../agent-env-mcp-server/src/config.js'
-import { AutoUpdateManager, type AutoUpdateDeps } from '../src/server/auto-update.js'
+import { AutoUpdateManager, updateCommandError, type AutoUpdateDeps } from '../src/server/auto-update.js'
 import { UpstreamStore } from '../agent-env-mcp-server/src/federation/store.js'
 import type { RawPinnedResponse, SsrfOptions } from '../agent-env-mcp-server/src/lib/ssrf.js'
 
@@ -141,6 +141,16 @@ async function openServer(home: string, sessionId: string, agent: string): Promi
 }
 
 async function main(): Promise<void> {
+  const diagnostic = updateCommandError([
+    'npm error code ETIMEDOUT', 'npm error syscall connect', 'npm error errno -110',
+    'npm error network request failed?token=private-value', 'npm notice New major version of npm available!',
+    'npm notice To update run: npm install -g npm@12', 'npm notice',
+    'npm error A complete log of this run can be found in: /staging/log',
+  ].join('\r\n'))
+  assert.match(diagnostic, /code ETIMEDOUT/)
+  assert.match(diagnostic, /errno -110/)
+  assert.doesNotMatch(diagnostic, /notice|private-value|staging/)
+  assert.equal(updateCommandError('one\ntwo\nthree\nfour\n'), 'two | three | four')
   const home = join('/tmp', `restart-continuity-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(home, { recursive: true })
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

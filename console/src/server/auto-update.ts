@@ -168,20 +168,32 @@ async function resolveFreePort(): Promise<number> {
   })
 }
 
+/** npm appends upgrade notices and a path to a staging log that is deleted on rollback. */
+export function updateCommandError(stderr: string): string {
+  const lines = stderr.split(/\r?\n/).filter(line => line.trim() &&
+    !/^npm (?:notice\b|(?:error|ERR!) A complete log of this run)/i.test(line))
+  const codes = lines.filter(line => /^npm (?:error|ERR!) (?:code|errno|syscall) /i.test(line))
+  const details = lines.filter(line => !codes.includes(line))
+  return redactAutoUpdateText([...codes.slice(0, 3), ...details.slice(-3)].join(' | '))
+}
+
 async function defaultRunCommand(command: string, args: string[], cwd: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env: process.env, stdio: ['ignore', 'ignore', 'pipe'] })
+    const env = command === 'npm' && args[0] === 'ci'
+      ? { ...process.env, npm_config_maxsockets: '8', npm_config_fetch_timeout: '30000', npm_config_update_notifier: 'false' }
+      : process.env
+    const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(-2000)
     })
     child.once('error', (error) => reject(new Error(`${command} failed to start: ${error.message}`)))
-    child.once('exit', (code, signal) => {
+    child.once('close', (code, signal) => {
       if (code === 0) {
         resolve()
         return
       }
-      const tail = redactAutoUpdateText(stderr.split('\n').filter(Boolean).slice(-3).join(' | '))
+      const tail = updateCommandError(stderr)
       reject(new Error(`${command} ${args.join(' ')} exited ${code ?? signal ?? 'unknown'}${tail ? `: ${tail}` : ''}`))
     })
   })
