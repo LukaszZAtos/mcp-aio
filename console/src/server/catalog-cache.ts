@@ -3,13 +3,19 @@ import type { Client } from '@modelcontextprotocol/client'
 type Definitions = Awaited<ReturnType<Client['listTools']>>['tools']
 
 /** One short-lived entry per console instance. Never cache the enriched HTTP response. */
-export function createCatalogCache(ttlMs = 10_000, now = () => performance.now()) {
-  let entry: { key: string; expires: number; tools: Definitions } | undefined
+export function createCatalogCache(idleMs = 10_000, now = () => performance.now(), maxAgeMs = 60_000) {
+  let entry: { key: string; expires: number; deadline: number; tools: Definitions } | undefined
   const cancelled = new Error('catalog_owner_cancelled')
   let pending: { key: string; invalidated: boolean; result: Promise<Definitions> } | undefined
   async function get(key: string | null, load: () => Promise<Definitions>, signal?: AbortSignal): Promise<Definitions> {
     signal?.throwIfAborted()
-    if (entry && entry.key === key && now() < entry.expires) return entry.tools
+    const time = now()
+    if (entry && entry.key === key && time < entry.expires) {
+      // Avoid rebuilding during active browsing, but force periodic refresh
+      // even when a caller polls faster than the idle timeout.
+      entry.expires = Math.min(time + idleMs, entry.deadline)
+      return entry.tools
+    }
     if (pending && key === pending.key) {
       const shared = pending
       try {
@@ -39,7 +45,10 @@ export function createCatalogCache(ttlMs = 10_000, now = () => performance.now()
     pending = current
     try {
       const tools = await current.result
-      if (pending === current) entry = { key, expires: now() + ttlMs, tools }
+      if (pending === current) {
+        const ready = now()
+        entry = { key, expires: ready + Math.min(idleMs, maxAgeMs), deadline: ready + maxAgeMs, tools }
+      }
       return tools
     } finally {
       signal?.removeEventListener('abort', abort)

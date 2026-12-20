@@ -23,7 +23,7 @@ import {
   TechnicalEvidenceModal,
   type TechnicalEvidenceSubject,
 } from '../components/TechnicalEvidenceModal'
-import { apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
+import { ApiRequestError, apiRequest, copyTextSafe, formatTimestamp } from '../lib/api'
 import type {
   DojoRunPrefillDraft,
   InferenceProvidersResponse,
@@ -227,6 +227,10 @@ export function ReflectionsTracesView({ initialReportId, refreshSignal, onNaviga
       )
     } catch (err) {
       await loadData()
+      if (err instanceof ApiRequestError && err.status === 409) {
+        if (err.code === 'REFLECTION_TARGET_CHANGED') return setError(__t('reflections.targetChanged'))
+        if (err.code === 'PROPOSAL_ALREADY_DECIDED') return setError(__t('reflections.decisionConflict'))
+      }
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-zapisac-decyzji-60daxz'))
     } finally {
       setDecidingProposalKey(null)

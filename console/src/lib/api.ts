@@ -3,10 +3,12 @@ import { formatDate, formatRelative, readLang, t } from './i18n'
 
 export class ApiRequestError extends Error {
   readonly status: number
+  readonly code: string | null
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -113,7 +115,9 @@ export async function apiRequest<T>(
       parsed && typeof parsed === 'object' && 'error' in parsed && typeof (parsed as { error?: unknown }).error === 'string'
         ? (parsed as { error: string }).error
         : t('http.error', { status: response.status })
-    throw new ApiRequestError(response.status, errMsg)
+    const code = parsed && typeof parsed === 'object' && 'code' in parsed && typeof parsed.code === 'string'
+      ? parsed.code : null
+    throw new ApiRequestError(response.status, errMsg, code)
   }
 
   if (parseFailed || parsed === null) {

@@ -55,7 +55,7 @@ Zestaw ma zbyt mało trudnych przykładów, żeby zmierzyć wzrost trafności pi
 
 ### Katalog i wdrożenia
 
-- Przez 10 sekund aplikacja przechowuje tylko definicje narzędzi wewnętrznego katalogu. Zmiana wzbogaconego opisu unieważnia wpis. Aktywne makra i natywne narzędzia mostków omijają pamięć podręczną. Polityki, historia i statystyki nadal są obliczane dla każdego żądania.
+- Aplikacja przechowuje tylko definicje narzędzi wewnętrznego katalogu do 10 sekund bezczynności i maksymalnie przez minutę. Zmiana wzbogaconego opisu unieważnia wpis. Aktywne makra i natywne narzędzia mostków omijają pamięć podręczną. Polityki, historia i statystyki nadal są obliczane dla każdego żądania.
 - W lokalnym teście 30 kolejnych odczytów mediana spadła z 375 ms do 222 i 195 ms w dwóch seriach. P95 wyniosło odpowiednio 532, 621 i 292 ms. Przy większym obciążeniu trzecia seria po zmianie dała medianę 390 ms, p95 1854 ms i pierwszy odczyt 6044 ms. Obciążenie hosta zmieniało się, więc te pomiary nie dowodzą trwałej poprawy p95.
 - Podczas wymiany procesu Caddy może przez krótki czas czekać na powrót backendu. Na hoście wdrożono poniższy fragment w bloku witryny MCP-AIO. Adres dopasuj do swojego serwera. Reguła dotyczy wyłącznie wymienionych odczytów. Przywrócenie poprzedniego zachowania wymaga pozostawienia tylko ostatniej dyrektywy reverse_proxy i przeładowania konfiguracji.
 
@@ -686,3 +686,22 @@ samych 40 pytaniach trafność wyniosła 70% w pierwszym wyniku i 87,5%
 w pierwszych pięciu. Ostatnie p95 wyniosło 78,235 ms. Nie zmieniano progów
 ani produkcyjnego limitu. Wymuszony błąd odczytu podczas indeksowania
 potwierdził usunięcie katalogu tymczasowego również po nieudanej budowie.
+
+### Etap 5. Czas życia definicji katalogu
+
+Aktualizator uruchomił `c1f47fde`. SHA procesu zgadzało się ze stanem
+aktualizatora. Podczas zmiany wersji 185 odczytów zdrowia zwróciło HTTP 200,
+a 370 pobrań dwóch modułów współpracy było zgodnych z plikami na hoście.
+Po zmianie zweryfikowano 60 plików JS i CSS, trzy importy w Chromium,
+źródła skilli i trzy próby wyszukiwania. Dwie serie po 30 odczytów katalogu
+zwróciły 382 narzędzia. P95 wyniosło 2965 i 2269 ms. W drugiej serii
+najwolniejsze odpowiedzi wystąpiły po wygaśnięciu definicji.
+
+Przy aktywnym przeglądaniu każde trafienie wydłuża ważność definicji
+do 10 sekund od odczytu, maksymalnie do 60 sekund od utworzenia.
+Test z kontrolowanym zegarem sprawdza obie granice. Zmiana klucza,
+makra i mostki nadal unieważniają wpis. Historia i polityki są pobierane
+osobno. Lokalny test 30 odczytów z odstępem 500 ms po każdej odpowiedzi
+dał p95 556,5 ms przed zmianą i 204,6 ms po zmianie. Pierwsze odczyty
+wyniosły odpowiednio 1359,1 i 1121,6 ms. Pomiar produkcyjny po wdrożeniu
+pozostaje do powtórzenia.

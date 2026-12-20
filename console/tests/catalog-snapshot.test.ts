@@ -100,6 +100,22 @@ await pending
 assert.equal(await cached('current', load), current)
 console.log('Catalog cache expiry, invalidation, failures and concurrent refresh passed')
 
+// Sustained reads reuse only definitions. Bound their age even under continuous traffic.
+let time = 0
+const active = createCatalogCache(10_000, () => time)
+const activeEntry = await active('stable', load)
+for (time = 9_000; time < 60_000; time += 9_000) {
+  assert.equal(await active('stable', load), activeEntry)
+}
+time = 60_000
+const freshEntry = await active('stable', load)
+assert.notEqual(freshEntry, activeEntry)
+time += 9_999
+assert.equal(await active('stable', load), freshEntry)
+time += 10_000
+assert.notEqual(await active('stable', load), freshEntry)
+console.log('Catalog idle and absolute expiry passed')
+
 const concurrent = createCatalogCache()
 let builds = 0
 const counted = async () => { builds++; return load() }
