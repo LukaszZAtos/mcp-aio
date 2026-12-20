@@ -39,6 +39,9 @@ let countPromise: Promise<CountFn> | null = null
 async function loadCounter(): Promise<CountFn> {
   if (!countPromise) {
     countPromise = import('gpt-tokenizer/encoding/r50k_base').then((mod) => {
+      // Long-running agents see many unique IDs and text fragments. Retain a
+      // small hot set rather than the tokenizer default of 100,000 merges.
+      mod.setMergeCacheSize(1024)
       const counter = (mod as { countTokens?: CountFn }).countTokens
       if (typeof counter !== 'function') {
         throw new Error('gpt-tokenizer r50k_base did not export countTokens')

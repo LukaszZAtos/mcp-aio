@@ -27,7 +27,7 @@ import { pl } from '../src/lib/locales/pl'
 import { uk } from '../src/lib/locales/uk'
 
 import { generateToolCatalogJson } from './generate-tool-catalog.mts'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = join(consoleRoot, 'dist-server')
@@ -108,6 +108,18 @@ function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {})
   return {
     name: 'lazy-tool-registration',
     setup(pluginBuild) {
+      // Load vocabulary as data. Compiling tens of thousands of string
+      // literals leaves a second large constant table resident in V8.
+      pluginBuild.onLoad({ filter: /gpt-tokenizer[\\/]esm[\\/]bpeRanks[\\/]r50k_base\.js$/ }, async args => {
+        const { default: ranks } = await import(pathToFileURL(args.path).href)
+        if (!Array.isArray(ranks) || ranks.length !== 50256) throw new Error('Unexpected r50k_base vocabulary')
+        const packed = gzipSync(JSON.stringify(ranks), { level: 9 }).toString('base64')
+        return {
+          contents: `import { gunzipSync } from 'node:zlib'
+            export default JSON.parse(gunzipSync(Buffer.from('${packed}', 'base64')).toString('utf8'))`,
+          loader: 'js',
+        }
+      })
       if (options.lazyToolModules !== false) {
         pluginBuild.onResolve({ filter: /^\.\/tool-modules\.js$/ }, () => ({
           path: join(consoleRoot, 'agent-env-mcp-server/src/tool-modules.ts'), namespace: 'lazy-wrappers',

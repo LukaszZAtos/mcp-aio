@@ -6,11 +6,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TOKEN = 'lazy-tools-test-token'
@@ -135,6 +135,21 @@ async function main(): Promise<void> {
     cwd: consoleRoot,
     stdio: 'pipe',
   })
+  // Compare the packed production vocabulary with the installed tokenizer
+  // across every ordinary rank, including non-UTF-8 byte fragments.
+  const dist = join(consoleRoot, 'dist-server')
+  const chunk = (await readdir(dist)).find(file => /^r50k_base-.*\.mjs$/.test(file))
+  assert.ok(chunk, 'r50k_base must remain a lazy chunk')
+  const reference = await import('gpt-tokenizer/encoding/r50k_base')
+  const packed: typeof reference = await import(pathToFileURL(join(dist, chunk)).href)
+  packed.setMergeCacheSize(1024)
+  for (let base = 0; base < 50256; base += 256) {
+    const ids = Array.from({ length: Math.min(256, 50256 - base) }, (_, index) => base + index)
+    const text = reference.decode(ids)
+    assert.equal(packed.decode(ids), text)
+    assert.deepEqual(packed.encode(text), reference.encode(text))
+    assert.equal(packed.countTokens(text), reference.countTokens(text))
+  }
   const snapshot = JSON.parse(
     await readFile(join(consoleRoot, 'docs/proof-agent-ux/tools-snapshot.json'), 'utf8'),
   ) as SnapshotFile
