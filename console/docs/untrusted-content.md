@@ -400,15 +400,16 @@ What is isolated (R292):
 
 What still runs and remaining limits:
 
-- The workspace `.gitattributes` scan is bounded to 10,000 directories. A
-  filter selected only by a file deeper than that bound, or one created in the
-  small window after the scan and before git starts, is not neutralised. A
-  single-user local workspace is not exposed to that race; a multi-user
-  workspace already relies on the same local trust boundary as R276.
+- R379: the `.gitattributes` scan no longer walks directories. It reads only tracked paths from `git ls-files -z` (plus the root `.gitattributes` and `.git/info/attributes`), so a rule deeper in the tree is found. A named cap `MAX_TRACKED_ATTRIBUTE_PATHS = 1,000,000` protects a huge repository; when hit, `scanWorkspaceAttributes` reports `capHit: true` and the cap value under `gitAttributesScan`. A filter created in the small window after the scan and before git starts is still not neutralised. A single-user local workspace is not exposed to that race; a multi-user workspace already relies on the same local trust boundary as R276.
 - A repository that uses an external filter to change content (for example
   Git LFS) now gets the raw bytes through `cat`: no external command runs, but
   the converted content is not applied. Commit and diff see the bytes stored
-  in the file.
+  in the file. R379 adds a separate secret-scan path: when a tracked file starts
+  with the Git LFS pointer header, the scanners resolve the object with
+  `git cat-file blob <oid>` from the local object store only (`GIT_NO_LAZY_FETCH=1`,
+  no network) and scan those bytes. A missing or oversized local object is
+  reported in `skippedFiles` with its reason and counts as a warning, not as
+  clean.
 - The rest of R287 stays unchanged: non-execution `.git/config` keys are still
   read; network access and the explicit `pr_create` credential helper handoff
   stay; `sandbox_exec` and test runners are separate tools with their own

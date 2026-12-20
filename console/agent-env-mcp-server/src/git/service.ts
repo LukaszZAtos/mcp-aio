@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { lstat, readFile, readdir } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -155,34 +155,140 @@ async function readAttributesFile(filePath: string, names: Set<string>): Promise
 }
 
 /**
- * R292 / T75b: read every workspace `.gitattributes` that can apply (root,
- * nested directories and `.git/info/attributes`) and collect each filter name.
- * Only regular directories inside the workspace are visited; symlinks are not
- * followed. The scan is bounded so a huge workspace cannot stall a local tool.
+ * R379: an upper bound on tracked paths read by the attribute scan. The scan
+ * uses `git ls-files`, so it visits one entry per path and never walks
+ * directories. The cap only protects a huge repository from unbounded memory
+ * and time; when it is hit, the scan result carries `capHit: true`.
  */
-export async function collectWorkspaceFilterNames(workspaceDir: string): Promise<string[]> {
+export const MAX_TRACKED_ATTRIBUTE_PATHS = 1_000_000
+
+const LFS_POINTER_HEADER = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\r?\n/
+const DEFAULT_LFS_OBJECT_MAX_BYTES = 2 * 1024 * 1024
+
+export interface WorkspaceAttributeScanResult {
+  source: 'git-ls-files'
+  filterNames: string[]
+  trackedPaths: number
+  scannedAttributeFiles: number
+  capHit: boolean
+  cap: number
+}
+
+export interface LfsPointer {
+  oid: string | null
+  size: number | null
+}
+
+/** Parse the first lines of a Git LFS pointer file. Returns null for normal files. */
+export function parseLfsPointer(text: string): LfsPointer | null {
+  if (!LFS_POINTER_HEADER.test(text)) return null
+  const oidMatch = /^oid sha256:([a-f0-9]{64})\r?$/m.exec(text)
+  const sizeMatch = /^size (\d+)\r?$/m.exec(text)
+  return {
+    oid: oidMatch?.[1] ?? null,
+    size: sizeMatch ? Number.parseInt(sizeMatch[1]!, 10) : null,
+  }
+}
+
+/**
+ * R379: resolve an LFS object from the local Git object store only. No network
+ * fetch is attempted (GIT_NO_LAZY_FETCH=1). A missing/invalid object returns a
+ * skipped reason so callers report it instead of treating the pointer as clean.
+ */
+export async function resolveLfsObjectText(
+  workspaceDir: string,
+  pointer: LfsPointer,
+  options?: { maxBytes?: number },
+): Promise<{ ok: true; text: string; bytes: number } | { ok: false; reason: string }> {
+  if (!pointer.oid) return { ok: false, reason: 'invalid_lfs_pointer: missing or malformed oid' }
+  const maxBytes = options?.maxBytes ?? DEFAULT_LFS_OBJECT_MAX_BYTES
+  if (pointer.size !== null && pointer.size > maxBytes) {
+    return { ok: false, reason: `lfs_object_too_large: ${pointer.size} bytes exceeds ${maxBytes}` }
+  }
+  try {
+    const { stdout } = await execFileAsync(
+      'git',
+      [...LOCAL_GIT_SAFETY_ARGS, 'cat-file', 'blob', pointer.oid],
+      {
+        cwd: resolve(workspaceDir),
+        env: { ...buildSafeGitEnv(), GIT_NO_LAZY_FETCH: '1' },
+        timeout: 5_000,
+        maxBuffer: maxBytes,
+        encoding: 'buffer',
+        shell: false,
+      },
+    )
+    const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout as unknown as string, 'utf8')
+    if (buffer.length > maxBytes) {
+      return { ok: false, reason: `lfs_object_too_large: ${buffer.length} bytes exceeds ${maxBytes}` }
+    }
+    return { ok: true, text: buffer.toString('utf8'), bytes: buffer.length }
+  } catch (error) {
+    const detail = error instanceof Error && /maxBuffer|ERR_CHILD_PROCESS_STDIO_MAXBUFFER/i.test(error.message)
+      ? `lfs_object_too_large: exceeds ${maxBytes}`
+      : 'lfs_object_missing_local: git cat-file failed without network'
+    return { ok: false, reason: detail }
+  }
+}
+
+/**
+ * R292 / T75b, R379: read every tracked `.gitattributes` (plus the root file
+ * and `.git/info/attributes`) and collect each filter name. R379 replaces the
+ * 10,000-directory walk with `git ls-files -z`, so a rule deeper in the tree is
+ * found and untracked directory trees are not walked. Symlinks are not read.
+ */
+export async function scanWorkspaceAttributes(
+  workspaceDir: string,
+  options?: { maxTrackedPaths?: number },
+): Promise<WorkspaceAttributeScanResult> {
   const names = new Set<string>()
   const root = resolve(workspaceDir)
-  const stack = [root]
-  let visited = 0
-  const MAX_DIRS = 10_000
-  while (stack.length > 0 && visited < MAX_DIRS) {
-    const dir = stack.pop()!
-    visited += 1
-    await readAttributesFile(join(dir, '.gitattributes'), names)
-    let entries
-    try {
-      entries = await readdir(dir, { withFileTypes: true })
-    } catch {
-      continue
-    }
-    for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === '.git') continue
-      stack.push(join(dir, entry.name))
-    }
+  const cap = options?.maxTrackedPaths ?? MAX_TRACKED_ATTRIBUTE_PATHS
+  const scanned = new Set<string>()
+  const readOnce = async (rel: string): Promise<void> => {
+    const key = toPosix(rel)
+    if (scanned.has(key)) return
+    scanned.add(key)
+    await readAttributesFile(join(root, rel), names)
   }
-  await readAttributesFile(join(root, '.git', 'info', 'attributes'), names)
-  return [...names].sort()
+  await readOnce('.gitattributes')
+  let trackedPaths = 0
+  let capHit = false
+  try {
+    const { stdout } = await execFileAsync('git', [...LOCAL_GIT_SAFETY_ARGS, 'ls-files', '-z'], {
+      cwd: root,
+      env: { ...buildSafeGitEnv(), GIT_NO_LAZY_FETCH: '1' },
+      timeout: 8_000,
+      maxBuffer: 16 * 1024 * 1024,
+      shell: false,
+      encoding: 'utf8',
+    })
+    const paths = String(stdout ?? '').split('\0').filter(Boolean)
+    for (const rel of paths) {
+      if (trackedPaths >= cap) {
+        capHit = true
+        break
+      }
+      trackedPaths += 1
+      if (rel === '.gitattributes' || rel.endsWith('/.gitattributes')) await readOnce(rel)
+    }
+  } catch {
+    // Not a Git repository: the root file and .git/info/attributes still apply.
+  }
+  await readOnce('.git/info/attributes')
+  return {
+    source: 'git-ls-files',
+    filterNames: [...names].sort(),
+    trackedPaths,
+    scannedAttributeFiles: [...scanned].filter((rel) => rel.endsWith('.gitattributes')).length,
+    capHit,
+    cap,
+  }
+}
+
+/** Filter names from the tracked-path attribute scan. */
+export async function collectWorkspaceFilterNames(workspaceDir: string): Promise<string[]> {
+  return (await scanWorkspaceAttributes(workspaceDir)).filterNames
 }
 
 /** Base safety flags plus a neutral `cat` filter for every repo filter name. */

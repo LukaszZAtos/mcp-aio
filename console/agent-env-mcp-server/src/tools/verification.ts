@@ -10,7 +10,14 @@ import { assertSafeBrowserUrl, browserInfo } from '../browser/engine.js'
 import type { Config } from '../config.js'
 import { hostEnv } from '../lib/cmdline.js'
 import { PathError, resolveInsideReal } from '../lib/fsx.js'
-import { buildLocalGitSafetyArgs, buildSafeGitEnv } from '../git/service.js'
+import {
+  buildLocalGitSafetyArgs,
+  buildSafeGitEnv,
+  parseLfsPointer,
+  resolveLfsObjectText,
+  scanWorkspaceAttributes,
+  type WorkspaceAttributeScanResult,
+} from '../git/service.js'
 import { validateGitArgv } from '../lib/git-remote.js'
 import {
   matchProfessionalWorkflows,
@@ -108,6 +115,7 @@ export interface SecurityStaticReport {
   ok: boolean
   durationMs: number
   scannedFiles: number
+  skippedFiles: Array<{ path: string; reason: string }>
   highCount: number
   mediumCount: number
   lowCount: number
@@ -718,6 +726,7 @@ export async function runSecurityStaticVerification(
     : workspaceDir
   const maxFiles = Math.max(10, Math.min(options?.maxFiles ?? 250, 500))
   const findings: SecurityFinding[] = []
+  const skippedFiles: Array<{ path: string; reason: string }> = []
   let scannedFiles = 0
 
   async function walk(dir: string): Promise<void> {
@@ -734,8 +743,6 @@ export async function runSecurityStaticVerification(
         if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue
         await walk(join(dir, entry.name))
       } else if (entry.isFile()) {
-        const ext = extname(entry.name).toLowerCase()
-        if (!SCANNABLE_EXTS.has(ext)) continue
         const full = join(dir, entry.name)
         const rel = relative(workspaceDir, full).split('\\').join('/')
         let st
@@ -744,14 +751,37 @@ export async function runSecurityStaticVerification(
         } catch {
           continue
         }
-        if (st.size > 600_000) continue
-        scannedFiles++
-        let content: string
-        try {
-          content = await readFile(full, 'utf8')
-        } catch {
-          continue
+        let content: string | null = null
+        let lfs = false
+        if (st.size <= 1024) {
+          try {
+            const head = await readFile(full, 'utf8')
+            const pointer = parseLfsPointer(head)
+            if (pointer) {
+              lfs = true
+              const resolved = await resolveLfsObjectText(workspaceDir, pointer, { maxBytes: 600_000 })
+              if (!resolved.ok) {
+                skippedFiles.push({ path: rel, reason: resolved.reason })
+                continue
+              }
+              content = resolved.text
+            }
+          } catch {
+            // Unreadable files are handled by the normal read below.
+          }
         }
+        if (!lfs) {
+          const ext = extname(entry.name).toLowerCase()
+          if (!SCANNABLE_EXTS.has(ext)) continue
+          if (st.size > 600_000) continue
+          try {
+            content = await readFile(full, 'utf8')
+          } catch {
+            continue
+          }
+        }
+        if (content === null) continue
+        scannedFiles++
         const lines = content.split('\n')
         for (const pat of SECURITY_PATTERNS) {
           if (pat.excludePaths && pat.excludePaths.test(rel)) continue
@@ -778,9 +808,10 @@ export async function runSecurityStaticVerification(
   const lowCount = findings.filter((f) => f.severity === 'low').length
 
   return {
-    ok: highCount === 0,
+    ok: highCount === 0 && skippedFiles.length === 0,
     durationMs: Math.max(1, Date.now() - started),
     scannedFiles,
+    skippedFiles,
     highCount,
     mediumCount,
     lowCount,
@@ -1171,7 +1202,7 @@ export interface RepoSecretFinding {
   kind: string
   location: string
   line: number | null
-  source: 'working_tree' | 'git_history'
+  source: 'working_tree' | 'lfs_object' | 'git_history'
   maskedSample: string
   likelyTestFixture: boolean
 }
@@ -1189,12 +1220,14 @@ export interface RepoHygieneAuditReport {
   durationMs: number
   isGitRepo: boolean
   scannedFiles: number
+  skippedFiles: Array<{ path: string; reason: string }>
   scannedGitCommits: number
   secretFindings: RepoSecretFinding[]
   sensitiveFileFindings: RepoSensitiveFileFinding[]
   gitignoreGaps: string[]
   authorEmails: Array<{ email: string; isPrivateOrCorporate: boolean }>
   recommendations: string[]
+  gitAttributesScan: WorkspaceAttributeScanResult
 }
 
 const REPO_SECRET_PATTERNS: Array<{ kind: string; regex: RegExp }> = [
@@ -1260,9 +1293,41 @@ export async function runRepoSecretsAndHygieneAudit(
   }
 
   // 2. Scan working tree files for secret patterns (skip node_modules, .git, .agent-env, dist, lockfiles)
+  const skippedFiles: Array<{ path: string; reason: string }> = []
   let scannedFiles = 0
   const seenSecretKeys = new Set<string>()
   const extraSkip = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.agent-env', '.aistudio'])
+  let isGitRepo = false
+  let scannedGitCommits = 0
+  let tracked: string[] = []
+  let gitSafetyArgs: string[] = []
+  let gitAttributesScan: WorkspaceAttributeScanResult = {
+    source: 'git-ls-files',
+    filterNames: [],
+    trackedPaths: 0,
+    scannedAttributeFiles: 0,
+    capHit: false,
+    cap: 0,
+  }
+  try {
+    gitAttributesScan = await scanWorkspaceAttributes(workspaceDir)
+    // R336: repository config must not run a command through this git path.
+    gitSafetyArgs = await buildLocalGitSafetyArgs(workspaceDir)
+    validateGitArgv(['ls-files'])
+    const trackedRes = await execFileAsync('git', [...gitSafetyArgs, 'ls-files', '-z'], {
+      cwd: workspaceDir,
+      env: { ...buildSafeGitEnv(), GIT_NO_LAZY_FETCH: '1' },
+      timeout: 8_000,
+      maxBuffer: 16 * 1024 * 1024,
+      shell: false,
+      encoding: 'utf8',
+    })
+    isGitRepo = true
+    tracked = String(trackedRes.stdout ?? '').split('\0').filter(Boolean)
+  } catch {
+    isGitRepo = false
+  }
+  const trackedSet = new Set(tracked)
 
   async function scanDir(dir: string): Promise<void> {
     if (scannedFiles >= maxFiles) return
@@ -1281,24 +1346,44 @@ export async function runRepoSecretsAndHygieneAudit(
         const full = join(dir, entry.name)
         const rel = relative(workspaceDir, full).split('\\').join('/')
         if (rel === 'bun.lock' || rel === 'package-lock.json' || rel === 'yarn.lock') continue
-        const ext = extname(entry.name).toLowerCase()
-        if (!['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.jsonc', '.yml', '.yaml', '.md', '.env', '.sh'].includes(ext) && !entry.name.startsWith('.env')) {
-          continue
-        }
         let st
         try {
           st = await stat(full)
         } catch {
           continue
         }
-        if (st.size > 800_000) continue
-        scannedFiles++
-        let content: string
-        try {
-          content = await readFile(full, 'utf8')
-        } catch {
-          continue
+        let content: string | null = null
+        let source: RepoSecretFinding['source'] = 'working_tree'
+        if (trackedSet.has(rel) && st.size <= 1024) {
+          try {
+            const head = await readFile(full, 'utf8')
+            const pointer = parseLfsPointer(head)
+            if (pointer) {
+              const resolved = await resolveLfsObjectText(workspaceDir, pointer, { maxBytes: 800_000 })
+              if (!resolved.ok) {
+                skippedFiles.push({ path: rel, reason: resolved.reason })
+                continue
+              }
+              content = resolved.text
+              source = 'lfs_object'
+            }
+          } catch {
+            // The normal read below handles an unreadable working-tree file.
+          }
         }
+        if (content === null) {
+          const ext = extname(entry.name).toLowerCase()
+          if (!['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.jsonc', '.yml', '.yaml', '.md', '.env', '.sh'].includes(ext) && !entry.name.startsWith('.env')) {
+            continue
+          }
+          if (st.size > 800_000) continue
+          try {
+            content = await readFile(full, 'utf8')
+          } catch {
+            continue
+          }
+        }
+        scannedFiles++
         const lines = content.split('\n')
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i]!
@@ -1314,7 +1399,7 @@ export async function runRepoSecretsAndHygieneAudit(
                 kind: pat.kind,
                 location: rel,
                 line: i + 1,
-                source: 'working_tree',
+                source,
                 maskedSample: maskSecretMatch(match[0]),
                 likelyTestFixture: fixture,
               })
@@ -1328,22 +1413,9 @@ export async function runRepoSecretsAndHygieneAudit(
   await scanDir(workspaceDir)
 
   // 3. Git repository checks: tracked sensitive files, commit history scan, author email audit
-  let isGitRepo = false
-  let scannedGitCommits = 0
   try {
-    // R336: repository config must not run a command through this git path.
-    const gitSafetyArgs = await buildLocalGitSafetyArgs(workspaceDir)
-    const gitEnv = buildSafeGitEnv()
-    validateGitArgv(['ls-files'])
-    const trackedRes = await execFileAsync('git', [...gitSafetyArgs, 'ls-files'], {
-      cwd: workspaceDir,
-      env: gitEnv,
-      timeout: 8_000,
-      maxBuffer: 4 * 1024 * 1024,
-      shell: false,
-    })
-    isGitRepo = true
-    const tracked = String(trackedRes.stdout ?? '').split('\n').filter(Boolean)
+    if (!isGitRepo) throw new Error('not a git repository')
+    const gitEnv = { ...buildSafeGitEnv(), GIT_NO_LAZY_FETCH: '1' }
     for (const rel of tracked) {
       if (/(?:^|\/)\.env(?:\.(?!example$).+)?$/i.test(rel)) {
         sensitiveFileFindings.push({ severity: 'critical', path: rel, reason: '.env file with potential secrets is tracked in Git.' })
@@ -1430,7 +1502,8 @@ export async function runRepoSecretsAndHygieneAudit(
   const warnings =
     secretFindings.filter((f) => f.severity === 'warning').length +
     sensitiveFileFindings.filter((f) => f.severity === 'warning').length +
-    gitignoreGaps.length
+    gitignoreGaps.length +
+    skippedFiles.length
 
   if (criticalSecrets > 0) {
     recommendations.push('Rotate detected API keys/tokens and remove them from code and Git history.')
@@ -1440,6 +1513,9 @@ export async function runRepoSecretsAndHygieneAudit(
   }
   if (gitignoreGaps.length > 0) {
     recommendations.push('Add missing .gitignore rules to prevent accidental commits of secrets or databases.')
+  }
+  if (skippedFiles.length > 0) {
+    recommendations.push('Fetch the missing local Git LFS objects and rerun the audit; skipped LFS paths are not clean.')
   }
   if (authorEmails.some((a) => a.isPrivateOrCorporate)) {
     recommendations.push('In public repositories, consider setting a GitHub noreply address for commit authors.')
@@ -1459,12 +1535,14 @@ export async function runRepoSecretsAndHygieneAudit(
     durationMs: Math.max(1, Date.now() - started),
     isGitRepo,
     scannedFiles,
+    skippedFiles,
     scannedGitCommits,
     secretFindings,
     sensitiveFileFindings,
     gitignoreGaps,
     authorEmails,
     recommendations,
+    gitAttributesScan,
   }
 }
 

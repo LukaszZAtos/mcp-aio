@@ -40,7 +40,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { config } from '../agent-env-mcp-server/src/config.js'
-import { GitService } from '../agent-env-mcp-server/src/git/service.js'
+import { GitService, parseLfsPointer, resolveLfsObjectText, scanWorkspaceAttributes } from '../agent-env-mcp-server/src/git/service.js'
 import { PullRequestService } from '../agent-env-mcp-server/src/git/pull-request.js'
 import { registerGitTools } from '../agent-env-mcp-server/src/tools/git.js'
 import {
@@ -3229,6 +3229,100 @@ async function testR374FederationEndToEnd(): Promise<void> {
   console.log('PASS R374 federation end to end: two offline upstreams, __2 collision, hidden probing/degraded/disabled, tool_search/describe/dispatch/Code Mode, untrusted markers, canary redaction, budget caps and static 382/52 + 7 hashes')
 }
 
+async function testR379TrackedAttributesAndLfsAfter(): Promise<void> {
+  const root = join('/tmp', `exec-sec-r379-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  const repo = join(root, 'repo')
+  const missingRepo = join(root, 'missing-lfs')
+  const home = join(root, 'home')
+  const gitEnv = {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: home,
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+  }
+  const runGit = promisify(execFile)
+  const git = async (cwd: string, args: string[]): Promise<string> => {
+    const result = await runGit('git', args, { cwd, env: gitEnv, maxBuffer: 8 * 1024 * 1024 })
+    return String(result.stdout ?? '').trim()
+  }
+  await mkdir(repo, { recursive: true })
+  await mkdir(missingRepo, { recursive: true })
+  await mkdir(home, { recursive: true })
+  try {
+    // R379 attributes: a tracked nested .gitattributes is read per tracked path;
+    // an untracked nested file is not walked. A small cap reports capHit.
+    await git(repo, ['init', '--object-format=sha256', '-b', 'main'])
+    await mkdir(join(repo, 'nested', 'deep'), { recursive: true })
+    await writeFile(join(repo, 'nested', 'deep', '.gitattributes'), '*.txt filter=r379deep\n', 'utf8')
+    await writeFile(join(repo, 'nested', 'deep', 'note.txt'), 'plain\n', 'utf8')
+    const untrackedDir = join(repo, 'untracked', 'deep')
+    await mkdir(untrackedDir, { recursive: true })
+    await writeFile(join(untrackedDir, '.gitattributes'), '*.txt filter=r379untracked\n', 'utf8')
+    await writeFile(join(untrackedDir, 'other.txt'), 'plain\n', 'utf8')
+
+    const secret = 'sk-R379LfsSecret0123456789abcdefghij'
+    const lfsContent = `${secret}\nsecond line\n`
+    const contentFile = join(root, 'lfs-content.bin')
+    await writeFile(contentFile, lfsContent, 'utf8')
+    const oid = await git(repo, ['hash-object', '-w', '--', contentFile])
+    assert.match(oid, /^[a-f0-9]{64}$/, 'sha256 repository stores an LFS-shaped object id')
+    const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${Buffer.byteLength(lfsContent)}\n`
+    assert.deepEqual(parseLfsPointer(pointer), { oid, size: Buffer.byteLength(lfsContent) })
+    assert.equal(parseLfsPointer('ordinary file\n'), null)
+    await mkdir(join(repo, 'data'), { recursive: true })
+    await writeFile(join(repo, 'data', 'config.json'), pointer, 'utf8')
+    await git(repo, ['add', '.gitattributes', 'nested/deep/.gitattributes', 'nested/deep/note.txt', 'data/config.json']).catch(async () => {
+      await git(repo, ['add', 'nested/deep/.gitattributes', 'nested/deep/note.txt', 'data/config.json'])
+    })
+    await git(repo, ['-c', 'user.name=R379 Test', '-c', 'user.email=r379@example.invalid', 'commit', '-m', 'R379 fixture'])
+
+    const scan = await scanWorkspaceAttributes(repo)
+    assert.equal(scan.source, 'git-ls-files')
+    assert.equal(scan.capHit, false)
+    assert.ok(scan.filterNames.includes('r379deep'), `tracked nested .gitattributes must be read: ${scan.filterNames.join(',')}`)
+    assert.equal(scan.filterNames.includes('r379untracked'), false, 'untracked nested .gitattributes must not be walked')
+    const capped = await scanWorkspaceAttributes(repo, { maxTrackedPaths: 1 })
+    assert.equal(capped.source, 'git-ls-files')
+    assert.equal(capped.capHit, true, 'a reached path cap is reported in the scan result')
+    assert.equal(capped.cap, 1)
+
+    const lfsResolved = await resolveLfsObjectText(repo, parseLfsPointer(pointer)!)
+    assert.equal(lfsResolved.ok, true, 'local git cat-file resolves the sha256 object')
+    const audit = await runRepoSecretsAndHygieneAudit(repo, { scanGitHistory: false })
+    const lfsFinding = audit.secretFindings.find((finding) => finding.location === 'data/config.json' && finding.source === 'lfs_object')
+    assert.ok(lfsFinding, 'the scanner must scan LFS object bytes, not only the pointer')
+    assert.equal(lfsFinding.severity, 'critical')
+    assert.equal(lfsFinding.kind, 'OpenAI / Provider Secret Key')
+    assert.equal(audit.skippedFiles.length, 0)
+    assert.equal(audit.gitAttributesScan.capHit, false)
+    assert.ok(audit.gitAttributesScan.filterNames.includes('r379deep'))
+
+    // Missing local LFS object: path is reported as skipped with reason, not clean.
+    await git(missingRepo, ['init', '--object-format=sha256', '-b', 'main'])
+    await mkdir(join(missingRepo, 'data'), { recursive: true })
+    await writeFile(join(missingRepo, '.gitignore'), '.env*\n.agent-env/\n*.pem\n*.key\n*.sqlite\n*.db\nnode_modules/\n', 'utf8')
+    const missingOid = 'f'.repeat(64)
+    const missingPointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${missingOid}\nsize 123\n`
+    await writeFile(join(missingRepo, 'data', 'missing.json'), missingPointer, 'utf8')
+    await git(missingRepo, ['add', '.gitignore', 'data/missing.json'])
+    await git(missingRepo, ['-c', 'user.name=R379 Test', '-c', 'user.email=r379@example.invalid', 'commit', '-m', 'R379 missing lfs'])
+    const missingAudit = await runRepoSecretsAndHygieneAudit(missingRepo, { scanGitHistory: false })
+    const skipped = missingAudit.skippedFiles.find((entry) => entry.path === 'data/missing.json')
+    assert.ok(skipped, `missing local LFS object must be reported as skipped: ${JSON.stringify(missingAudit.skippedFiles)}`)
+    assert.match(skipped.reason, /lfs_object_missing_local/)
+    assert.notEqual(missingAudit.verdict, 'CLEAN', 'a skipped LFS path is not clean')
+    assert.ok(missingAudit.recommendations.some((line) => /LFS/.test(line)))
+
+    console.log(
+      'PASS R379 tracked .gitattributes scan and LFS bytes: tracked nested rule found, untracked not walked, capHit reported, local LFS object scanned, missing object skipped with reason',
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -3290,6 +3384,7 @@ async function main(): Promise<void> {
   await testR336GitHostileConfigPaths()
   await testR367GitExtNegative()
   await testR374FederationEndToEnd()
+  await testR379TrackedAttributesAndLfsAfter()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')
 }
 

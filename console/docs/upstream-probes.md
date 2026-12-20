@@ -136,7 +136,7 @@ record `degraded` with `unverified: true`, `toolCount: 0` and no discovery
 or call access. The next good probe clears `unverified` and restores the
 record.
 
-## Live public HTTPS upstream test (R368)
+## Live public HTTPS upstream test (R368, R379)
 
 The optional test `console/tests/live-upstream.test.ts` is not part of the
 88-suite `npm test` command. It runs only with
@@ -146,4 +146,18 @@ Override the URL with `AGENT_ENV_LIVE_UPSTREAM_URL` and optional bearer auth
 with `AGENT_ENV_LIVE_UPSTREAM_TOKEN` bound to that exact URL. The test prints
 the handshake result, `tools/list` entries, federation context cost and
 probe time. The separate nightly workflow `.github/workflows/live-upstream.yml`
-runs it on a schedule and by manual dispatch; pull requests do not run it.
+runs it on a schedule and by manual dispatch.
+
+R379 adds a bounded pull-request mode in the `security-scan` job of `ci.yml`.
+With `AGENT_ENV_LIVE_UPSTREAM_PR=1` the test tries one public upstream once,
+with a 5 s probe timeout, a hard 20 s step timeout (`timeout 20s`, exit 124
+maps to SKIP/exit 0) and a cached successful probe at
+console/.cache/live-upstream/probe.json (12 h TTL, saved with
+`actions/cache@v6`). A fresh cached probe skips the network. A network miss or
+timeout logs `SKIP R379 PR live upstream ...` with the reason and exits 0, so
+it never fails the build. It exits 1 only on a contract break: a wrong tool
+shape from `tools/list` (missing name, malformed payload, non-object
+`inputSchema`, count mismatch, duplicate name) or a wrong error shape from an
+unknown `tools/call` (must be a JSON-RPC error with integer code and non-empty
+message, or an MCP `isError: true` result with a text message). The nightly
+workflow keeps the full DeepWiki probe.

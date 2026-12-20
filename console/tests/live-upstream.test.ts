@@ -1,10 +1,15 @@
 /**
- * R368: optional live public HTTPS upstream test.
+ * R368 / R379: optional live public HTTPS upstream test.
  *
  * This file is not part of the 88-suite `npm test` command. It runs only when
- * `AGENT_ENV_LIVE_UPSTREAM_TEST=1` (the nightly workflow sets it). Without the
- * variable it prints SKIP and exits 0. When the network is unavailable it also
- * prints SKIP instead of failing a scheduled run.
+ * `AGENT_ENV_LIVE_UPSTREAM_TEST=1` (the nightly workflow and the pull-request
+ * step set it). Without the variable it prints SKIP and exits 0.
+ *
+ * R379 adds pull-request mode (`AGENT_ENV_LIVE_UPSTREAM_PR=1`): it tries one
+ * public upstream once with a hard timeout and a cached successful probe,
+ * skips with a clear reason on a network miss or timeout, and fails only on
+ * a contract break (wrong tool shape or wrong error shape). The nightly
+ * workflow keeps its full DeepWiki probe.
  *
  * Public MCP server used: DeepWiki (`https://mcp.deepwiki.com/mcp`). Override
  * with `AGENT_ENV_LIVE_UPSTREAM_URL`; optional bearer auth uses
@@ -14,8 +19,18 @@
  *   AGENT_ENV_LIVE_UPSTREAM_TEST=1 npx tsx tests/live-upstream.test.ts
  */
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 
 import { measureFederationContextCost } from '../agent-env-mcp-server/src/federation/budget.js'
+import {
+  isNetworkMissReason,
+  LIVE_UPSTREAM_PR_TIMEOUT_MS,
+  probeUnknownToolError,
+  runLiveUpstreamPrCheck,
+  validateLiveToolsContract,
+  type LivePrAttemptResult,
+  type LiveToolShape,
+} from '../agent-env-mcp-server/src/federation/live-check.js'
 import { probeUpstream } from '../agent-env-mcp-server/src/federation/probe.js'
 import type { UpstreamRecord } from '../agent-env-mcp-server/src/federation/store.js'
 
@@ -42,18 +57,51 @@ async function main(): Promise<void> {
     id: 'up_live', name: 'live', url, transport: 'streamable-http', auth,
     enabled: true, status: 'probing', createdAt: '', updatedAt: '',
   }
+
+  const prMode = process.env.AGENT_ENV_LIVE_UPSTREAM_PR === '1'
+  if (prMode) {
+    const cacheFile = process.env.AGENT_ENV_LIVE_UPSTREAM_CACHE_FILE?.trim()
+      || join(process.cwd(), '.cache', 'live-upstream', 'probe.json')
+    const attempt = async (): Promise<LivePrAttemptResult> => {
+      const probe = await probeUpstream(record, [], { env, timeoutMs: LIVE_UPSTREAM_PR_TIMEOUT_MS })
+      if (probe.status !== 'ready') {
+        return isNetworkMissReason(probe.reason)
+          ? { kind: 'network_miss', reason: probe.reason }
+          : { kind: 'contract_break', reason: `wrong tool shape: probe degraded (${probe.reason})` }
+      }
+      const toolsBreak = validateLiveToolsContract(probe)
+      if (toolsBreak) return { kind: 'contract_break', reason: toolsBreak }
+      const errorCheck = await probeUnknownToolError(record, { env, timeoutMs: 3_000 }, 3_000)
+      if (errorCheck.kind !== 'ok') return errorCheck
+      return {
+        kind: 'ready',
+        tools: probe.tools as LiveToolShape[],
+        toolCount: probe.toolCount,
+      }
+    }
+    const outcome = await runLiveUpstreamPrCheck({
+      url,
+      cacheFile,
+      timeoutMs: LIVE_UPSTREAM_PR_TIMEOUT_MS,
+      attempt,
+    })
+    if (outcome.exitCode !== 0) process.exitCode = outcome.exitCode
+    return
+  }
+
   const started = Date.now()
   const result = await probeUpstream(record, [], { env, timeoutMs: 15_000 })
   const elapsedMs = Date.now() - started
   if (result.status !== 'ready') {
-    const networkDown = result.reason === 'timeout' || result.reason === 'probe_failed'
-      || result.reason === 'tls_failed' || result.reason === 'blocked_target:dns'
+    const networkDown = isNetworkMissReason(result.reason)
     if (networkDown) {
       console.log(`SKIP R368 live public HTTPS upstream ${url}: network unavailable (${result.reason})`)
       return
     }
     assert.fail(`live upstream probe failed: ${result.reason}`)
   }
+  const toolsBreak = validateLiveToolsContract(result)
+  if (toolsBreak) assert.fail(`live upstream contract break: ${toolsBreak}`)
   assert.ok(result.toolCount > 0, 'live upstream must expose tools')
   const cost = await measureFederationContextCost({
     records: [{ id: record.id, name: record.name, status: 'ready', toolCount: result.toolCount, catalogTokens: result.catalogTokens }],

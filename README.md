@@ -165,6 +165,8 @@ npm start
 
 The console also has specialist checks such as `npm run verify:docs`, `npm run verify:sandbox-container` and `npm run bench:server`. Every push to `main` runs the CI workflows in [.github/workflows](.github/workflows), including transport conformance, host smoke tests, site budgets and Lighthouse.
 
+Pull requests also run one bounded live upstream check against the public DeepWiki MCP server. It tries once with a 5 s probe timeout, a hard 20 s step timeout and a cached successful probe, skips with a clear reason on a network miss or timeout, and fails only on a contract break (wrong tool shape or wrong error shape). The nightly `live-upstream.yml` job keeps its full DeepWiki probe.
+
 ## Documentation
 
 | Document | What it covers |
@@ -190,6 +192,7 @@ The console also has specialist checks such as `npm run verify:docs`, `npm run v
 - Opt-in OAuth Client Credentials (RFC 6749 §4.4, off by default behind `AGENT_ENV_OAUTH_CLIENT_CREDENTIALS_ENABLED=1`) for machine clients in `oauth-clients.json`: secret (`client_secret_basic`/`client_secret_post`) or `private_key_jwt` auth (RFC 7523 ES256/RS256, single-use `jti`), narrow scopes (`mcp:call` by default, `admin` only when explicit), `resource` bound to `<base>/mcp`, ordinary revocable `TokenStore` tokens without refresh tokens, and audit as `oauth_client_credentials` with a 16-char client id hash and no secrets. With the grant on, metadata lists `token_endpoint_auth_signing_alg_values_supported: ["ES256", "RS256"]` and `server/discover` plus the Server Card advertise `io.modelcontextprotocol/oauth-client-credentials: {}` (R185); both are absent when the grant is off. Kiro CLI 3.10.1+ and GitHub Copilot CLI 1.0.124+ can use this flow; MCP Inspector 2.19.0/2.20.0 does not support the `client_credentials` grant (DPoP and EMA/`private_key_jwt` only, see `console/docs/hosts/inspector.md`). See [console/docs/operator-runbook.md](console/docs/operator-runbook.md) section 38.
 - Scoped bearer tokens with hashed storage, per-token and per-tool rate limits, and structured authorization denials with safe remediation.
 - Untrusted external content is sanitised, marked and hashed before it reaches a model.
+- The repository `.gitattributes` scan reads tracked paths from `git ls-files` instead of walking directories (named cap `MAX_TRACKED_ATTRIBUTE_PATHS = 1,000,000`, reported as `capHit`). Secret scans resolve tracked Git LFS pointer files through local `git cat-file` only (`GIT_NO_LAZY_FETCH=1`, no network) and report a missing local object as skipped with a reason, not clean.
 - No private keys or tokens in the repository, logs or error messages.
 
 To report a security issue, open a private GitHub security advisory with the details.

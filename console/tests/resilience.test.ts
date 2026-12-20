@@ -21,6 +21,13 @@
 import assert from 'node:assert/strict'
 import { UpstreamStore, type UpstreamStoreOptions } from '../agent-env-mcp-server/src/federation/store.js'
 import { probeUpstream } from '../agent-env-mcp-server/src/federation/probe.js'
+import {
+  readLiveProbeCache,
+  runLiveUpstreamPrCheck,
+  validateErrorShape,
+  validateLiveToolsContract,
+  validateToolErrorResult,
+} from '../agent-env-mcp-server/src/federation/live-check.js'
 import { fetchGuardedForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
 import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
 import { spawn } from 'node:child_process'
@@ -2004,6 +2011,98 @@ async function testR368ApproveSuspectFreshAndOffline(): Promise<void> {
   }
 }
 
+async function testR379PrLiveUpstreamCheck(): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'resilience-r379-'))
+  const cacheFile = join(dir, 'probe.json')
+  const url = 'https://mcp.example.invalid/mcp'
+  const tool = { resolvedName: 'live__wiki', description: 'Read wiki pages.', inputSchema: { type: 'object' } }
+  try {
+    assert.equal(validateLiveToolsContract({ status: 'ready', toolCount: 1, tools: [tool] }), null)
+    assert.match(
+      validateLiveToolsContract({ status: 'ready', toolCount: 1, tools: [{ ...tool, inputSchema: null }] }) ?? '',
+      /wrong tool shape/,
+    )
+    assert.match(
+      validateLiveToolsContract({ status: 'ready', toolCount: 2, tools: [tool] }) ?? '',
+      /does not match/,
+    )
+    assert.match(validateLiveToolsContract({ status: 'degraded', reason: 'invalid_catalog' }) ?? '', /did not become ready/)
+    assert.equal(validateErrorShape({ code: -32602, message: 'Unknown tool' }), null)
+    assert.match(validateErrorShape({ code: 'bad', message: 'x' }) ?? '', /wrong error/)
+    assert.match(validateErrorShape({ code: -32602, message: '' }) ?? '', /wrong error/)
+    assert.equal(validateToolErrorResult({ isError: true, content: [{ type: 'text', text: 'Unknown tool' }] }), null)
+    assert.match(validateToolErrorResult({ content: [{ type: 'text', text: 'ok' }] }) ?? '', /non-error result/)
+    assert.match(validateToolErrorResult({ isError: true, content: [] }) ?? '', /no content/)
+    assert.match(validateToolErrorResult({ isError: true, content: [{ type: 'text', text: '' }] }) ?? '', /no text message/)
+
+    const logs: string[] = []
+    const log = (line: string) => logs.push(line)
+    const miss = await runLiveUpstreamPrCheck({
+      url, cacheFile, log, attempt: async () => ({ kind: 'network_miss', reason: 'timeout' }),
+    })
+    assert.equal(miss.exitCode, 0, 'a network miss must never fail the build')
+    assert.equal(miss.skipped, true)
+    assert.equal(miss.outcome, 'network_miss')
+    assert.match(miss.message, /network unavailable \(timeout\)/)
+    assert.equal(await readLiveProbeCache(cacheFile), null, 'a skipped run must not write a clean cache')
+
+    const hardTimeout = await runLiveUpstreamPrCheck({
+      url, cacheFile, timeoutMs: 5, log,
+      attempt: () => new Promise(() => undefined),
+    })
+    assert.equal(hardTimeout.exitCode, 0)
+    assert.equal(hardTimeout.skipped, true)
+    assert.match(hardTimeout.message, /timeout/)
+
+    const broken = await runLiveUpstreamPrCheck({
+      url, cacheFile, log,
+      attempt: async () => ({ kind: 'contract_break', reason: 'wrong tool shape: missing inputSchema' }),
+    })
+    assert.equal(broken.exitCode, 1, 'a contract break must fail the build')
+    assert.equal(broken.skipped, false)
+    assert.equal(broken.outcome, 'contract_break')
+    assert.match(broken.message, /contract break/)
+
+    const passed = await runLiveUpstreamPrCheck({
+      url, cacheFile, log,
+      attempt: async () => ({ kind: 'ready', tools: [tool], toolCount: 1 }),
+    })
+    assert.equal(passed.exitCode, 0)
+    assert.equal(passed.outcome, 'pass')
+    assert.match(passed.message, /contract ok/)
+    const cached = await readLiveProbeCache(cacheFile)
+    assert.equal(cached?.toolCount, 1)
+    assert.deepEqual(cached?.toolNames, ['live__wiki'])
+
+    let calledWhenCached = false
+    const fresh = await runLiveUpstreamPrCheck({
+      url, cacheFile, log,
+      attempt: async () => {
+        calledWhenCached = true
+        return { kind: 'network_miss', reason: 'timeout' }
+      },
+    })
+    assert.equal(fresh.exitCode, 0)
+    assert.equal(fresh.skipped, true)
+    assert.equal(fresh.outcome, 'cached')
+    assert.equal(calledWhenCached, false, 'a fresh cached probe avoids the network')
+    assert.match(fresh.message, /cached probe is fresh/)
+
+    const stale = await runLiveUpstreamPrCheck({
+      url, cacheFile, timeoutMs: 5,
+      now: () => Date.now() + 13 * 60 * 60 * 1000,
+      log, attempt: async () => ({ kind: 'network_miss', reason: 'probe_failed' }),
+    })
+    assert.equal(stale.exitCode, 0)
+    assert.equal(stale.skipped, true)
+    assert.match(stale.message, /last cached probe has 1 tools/)
+
+    console.log('PASS R379 PR live upstream check: network miss and hard timeout skip, contract break fails, cache prevents repeat probe')
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 async function main(): Promise<void> {
   await testCancellationAndBoundedCache()
   await testFederationSnapshots()
@@ -2012,6 +2111,7 @@ async function main(): Promise<void> {
   await testR365FederationAuditAndQuarantine()
   await testR368AuditFallback()
   await testR368ApproveSuspectFreshAndOffline()
+  await testR379PrLiveUpstreamCheck()
   await testSharedRequestStorage()
   await testFederationUpstreamAdmin()
   testSsrfHelper()

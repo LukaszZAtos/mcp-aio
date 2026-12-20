@@ -785,12 +785,41 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: console/package-lock.json
+      # R379: pull requests try one public upstream once. A fresh cached probe
+      # skips the network; a network miss or timeout skips with a reason; only
+      # a contract break fails. The nightly live-upstream workflow is unchanged.
+      - name: Restore PR live upstream probe cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v6
+        with:
+          path: console/.cache/live-upstream
+          key: live-upstream-pr-${{ runner.os }}-${{ hashFiles('console/agent-env-mcp-server/src/federation/live-check.ts', 'console/agent-env-mcp-server/src/federation/probe.ts', 'console/tests/live-upstream.test.ts') }}
+          restore-keys: |
+            live-upstream-pr-${{ runner.os }}-
       - name: Install exactly what the lockfile records
         run: npm ci --ignore-scripts
       - name: Run the dependency and surface scan
         run: npm run security:scan
       - name: Check the committed report is up to date
         run: git diff --exit-code -- docs/proof-security/dependency-scan.md
+      - name: Probe one public upstream once (pull request)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          AGENT_ENV_LIVE_UPSTREAM_TEST: '1'
+          AGENT_ENV_LIVE_UPSTREAM_PR: '1'
+          AGENT_ENV_LIVE_UPSTREAM_CACHE_FILE: .cache/live-upstream/probe.json
+          AGENT_ENV_LIVE_UPSTREAM_URL: ${{ vars.AGENT_ENV_LIVE_UPSTREAM_URL }}
+          AGENT_ENV_LIVE_UPSTREAM_TOKEN: ${{ secrets.AGENT_ENV_LIVE_UPSTREAM_TOKEN }}
+        run: |
+          set +e
+          timeout 20s npx tsx tests/live-upstream.test.ts
+          code=$?
+          if [ "$code" -eq 124 ]; then
+            echo "SKIP R379 PR live upstream: hard timeout after 20s"
+            exit 0
+          fi
+          exit "$code"
       # R319 (T94): one local command for every committed generated artifact
       # (scan report, capability map, facts files, tools snapshot, context-cost
       # report, site build identity). Read-only check modes only; about 9 s.
