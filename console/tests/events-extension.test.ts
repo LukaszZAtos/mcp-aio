@@ -871,7 +871,7 @@ async function main(): Promise<void> {
         name: 'feedback.created',
         url: `${receiverBase}/main`,
         arguments: { type: 'bug' },
-        ttlMs: 30_000,
+        ttlMs: 300_000,
       })
       assert.equal(mainSub.result.resultType, 'complete')
       assert.equal(mainSub.result.subscription.protocol, 'legacy')
@@ -1218,12 +1218,14 @@ async function main(): Promise<void> {
       }
 
       // Limit per token, TTL expiry, token isolation and token revocation cleanup.
-      const expirySub = await subscribeWebhook(agentA, {
+      // Keep both slots occupied during the limit assertion, even if a
+      // request takes longer than the short TTL used for the expiry test.
+      const second = await subscribeWebhook(agentA, {
         name: 'feedback.created',
-        url: `${receiverBase}/expiry`,
-        ttlMs: 250,
+        url: `${receiverBase}/second`,
+        ttlMs: 30_000,
       })
-      const expiryId = expirySub.result.subscription.id as string
+      const secondId = second.result.subscription.id as string
       const overLimit = await subscribeWebhook(agentA, {
         name: 'feedback.created',
         url: `${receiverBase}/over-limit`,
@@ -1231,6 +1233,14 @@ async function main(): Promise<void> {
       })
       assert.ok(overLimit.error, 'a third subscription for the same token must be refused')
       assert.match(String(overLimit.error.message), /limit 2/i)
+      const released = await rpc(agentA, 'profile=full', 'events/unsubscribe', { id: secondId })
+      assert.ok(!released.error)
+      const expirySub = await subscribeWebhook(agentA, {
+        name: 'feedback.created',
+        url: `${receiverBase}/expiry`,
+        ttlMs: 250,
+      })
+      const expiryId = expirySub.result.subscription.id as string
       const bSub = await subscribeWebhook(agentB, {
         name: 'feedback.created',
         url: `${receiverBase}/b-iso`,
