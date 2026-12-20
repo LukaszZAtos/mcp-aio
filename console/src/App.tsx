@@ -449,7 +449,6 @@ export default function App() {
 
   useEffect(() => {
     applyLang(lang)
-    saveLang(lang)
     document.title = t('app.title')
     const description = document.querySelector('meta[name="description"]')
     if (description) description.setAttribute('content', t('app.description'))

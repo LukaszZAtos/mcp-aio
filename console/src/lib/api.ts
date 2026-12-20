@@ -1,5 +1,5 @@
 import { getLocalTabInstanceId, notifyCrossTabMutationFromApi } from './agent-state-sync'
-import { formatDate, formatRelative, readLang, t } from './i18n'
+import { formatDate, formatRelative, getLang, t } from './i18n'
 
 export class ApiRequestError extends Error {
   readonly status: number
@@ -50,7 +50,7 @@ export async function apiRequest<T>(path: string, options?: ApiOptions): Promise
     }
   }
 
-  const key = readLang() + ':' + path
+  const key = getLang() + ':' + path
   const pending = pendingReads.get(key)
   if (pending) return structuredClone(await pending) as T
   const request = sendRequest<T>(path, options, true)
@@ -69,7 +69,7 @@ async function sendRequest<T>(path: string, options: ApiOptions | undefined, das
     'X-MCP-Tab-Id': getLocalTabInstanceId(),
     // Server-side text (for example the product metric notes) answers in the
     // language the console is showing.
-    'Accept-Language': readLang(),
+    'Accept-Language': getLang(),
   }
   if (options?.body !== undefined) {
     headers['Content-Type'] = 'application/json'

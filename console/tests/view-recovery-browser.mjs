@@ -138,6 +138,24 @@ try {
   assert.equal(attempts.get('/api/inference/providers'), 4)
   assert.deepEqual(errors, [])
   console.log('PASS provider outage shows retry instead of an empty list')
+  // The chosen language can differ from the active one during a catalog outage.
+  await page.evaluate(() => localStorage.setItem('console.lang', 'en'))
+  let catalogs = 0
+  await page.route('**/assets/en-*.js', route => {
+    if (++catalogs === 1) return route.fulfill({ status: 502, body: 'Bad Gateway' })
+    return route.fallback()
+  })
+  for (const lang of ['pl', 'en']) {
+    const status = page.waitForRequest('https://console.test/api/auth/status')
+    await page.goto('https://console.test/?view=inference')
+    await page.locator('#auth-credential').waitFor()
+    assert.equal(await page.locator('html').getAttribute('lang'), lang)
+    assert.equal((await status).headers()['accept-language'], lang)
+    assert.equal(await page.evaluate(() => localStorage.getItem('console.lang')), 'en')
+  }
+  assert.equal(catalogs, 2)
+  assert.deepEqual(errors, [])
+  console.log('PASS API language follows fallback and recovery after catalog 502')
 } finally {
   await browser.close()
 }

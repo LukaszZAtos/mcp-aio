@@ -1,7 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import {applyLang, DEFAULT_LANG, loadLang, readLang, type Lang} from './lib/i18n';
+import {applyLang, DEFAULT_LANG, loadLang, readLang, saveLang, type Lang} from './lib/i18n';
 
 // R391: the shell ships the Polish catalog only. Load the saved or `?lang=`
 // catalog before the first render, so the first painted screen is already in
@@ -11,6 +11,7 @@ async function boot(): Promise<void> {
   let lang: Lang = requested;
   try {
     await loadLang(requested);
+    saveLang(requested);
   } catch {
     lang = DEFAULT_LANG;
   }
