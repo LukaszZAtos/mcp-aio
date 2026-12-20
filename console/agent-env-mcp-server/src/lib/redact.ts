@@ -1,16 +1,22 @@
 /** R367: URL credentials, query tokens, header values and env secrets are removed as well. */
 const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL)/i
 
-function sensitiveEnvValues(): string[] {
-  const values: string[] = []
+function messageSecrets(extraSecrets: string[] = []): string[] {
+  const values = new Set<string>()
+  const add = (value: string) => {
+    if (!value || value.length < 6) return
+    values.add(value)
+    values.add(JSON.stringify(value).slice(1, -1))
+  }
+  for (const secret of extraSecrets) add(secret)
   for (const name of Object.keys(process.env)) {
     if (!SENSITIVE_ENV_NAME.test(name)) continue
     const value = process.env[name]
-    if (!value || value.length < 6) continue
-    if (/^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
-    values.push(value)
+    if (!value || /^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
+    add(value)
   }
-  return values
+  // Match a longer credential before replacing a shared prefix.
+  return [...values].sort((a, b) => b.length - a.length)
 }
 
 const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
@@ -40,7 +46,7 @@ const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
 
 export function redactText(text: string, extraSecrets: string[] = []): string {
   if (!text) return text
-  return redactWithSecrets(text, [...extraSecrets, ...sensitiveEnvValues()])
+  return redactWithSecrets(text, messageSecrets(extraSecrets))
 }
 
 function redactWithSecrets(text: string, secrets: readonly string[]): string {
@@ -78,7 +84,7 @@ export function redactTextKeepingFreshToken(text: string): string {
 export function redactMessage<T>(value: T, extraSecrets: string[] = []): T {
   // Keep the secret snapshot local to this synchronous traversal. The next
   // response must reflect any credential rotation, even on a catalog cache hit.
-  const secrets = [...extraSecrets, ...sensitiveEnvValues()]
+  const secrets = messageSecrets(extraSecrets)
   const seen = new WeakSet<object>()
 
   function walkValue(input: unknown): unknown {

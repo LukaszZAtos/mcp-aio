@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, Server } from '@modelcontextprotocol/server'
 import { TraceStore } from '../agent-env-mcp-server/src/store/traces.js'
-import { redactMessage } from '../agent-env-mcp-server/src/lib/redact.js'
+import { redactMessage, redactText } from '../agent-env-mcp-server/src/lib/redact.js'
 
 // A catalog contains thousands of strings. Take one environment snapshot
 // per message and pick up rotations before the next response.
@@ -26,6 +26,19 @@ try {
   assert.equal(snapshots, 2)
 } finally {
   process.env = originalEnv
+}
+
+{
+  const original = process.env
+  try {
+    const secret = 'synthetic-key-"quoted"\nline'
+    process.env = { SAMPLE_TOKEN: 'synthetic-key', SAMPLE_PASSWORD: secret }
+    assert.equal(redactText(secret), '[REDACTED]')
+    assert.equal(redactText(JSON.stringify(secret)), '"[REDACTED]"')
+    assert.deepEqual(redactMessage([JSON.stringify({ text: secret })]), ['{"text":"[REDACTED]"}'])
+  } finally {
+    process.env = original
+  }
 }
 
 const server = new Server({ name: 'catalog-test', version: '1' }, { capabilities: { tools: {} } })

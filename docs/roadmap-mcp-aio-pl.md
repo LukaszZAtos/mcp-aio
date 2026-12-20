@@ -595,3 +595,12 @@ napisu. Test `tests/catalog-snapshot.test.ts` wymaga jednego odczytu listy
 zmiennych dla całej odpowiedzi i wykrycia zmiany klucza przy kolejnym żądaniu.
 Po poprawce lokalny `--catalog-only` dał 2187 ms dla pierwszego odczytu
 i p95 934 ms dla 30 rozgrzanych odczytów. Wymaga powtórzenia na produkcji.
+
+### Etap 5. Maskowanie odpowiedzi MCP
+
+Testy `agent-env-mcp-server/scripts/redaction.test.mjs` i
+`console/tests/catalog-snapshot.test.ts` obejmują zmianę klucza między
+odpowiedziami, wspólny prefiks sekretów i zapis w tekście JSON.
+W osobnym serwerze sześć lokalnych par pomiarów dla syntetycznej odpowiedzi
+z 382 narzędziami dało medianę 1299 ms przed zmianą i 56 ms po zmianie.
+Mierzono samo maskowanie. Testy używają wyłącznie przykładowych wartości.

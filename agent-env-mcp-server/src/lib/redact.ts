@@ -25,7 +25,8 @@ export interface RedactionEntry {
  */
 export const MIN_SECRET_LENGTH = 8
 
-let patterns: { needle: string; replacement: string }[] = []
+type SecretPattern = { needle: string; replacement: string }
+let patterns: SecretPattern[] = []
 let known: RedactionEntry[] = []
 
 /** Longest first, so a secret that contains another is replaced whole. */
@@ -34,9 +35,8 @@ function rebuild(entries: RedactionEntry[]): void {
   for (const entry of entries) {
     unique.set(entry.value, entry.name)
   }
-  const sorted = [...unique.entries()].sort((a, b) => b[0].length - a[0].length)
   patterns = []
-  for (const [value, name] of sorted) {
+  for (const [value, name] of unique) {
     const replacement = `«redacted:${name}»`
     patterns.push({ needle: value, replacement })
     let escaped = ''
@@ -47,6 +47,7 @@ function rebuild(entries: RedactionEntry[]): void {
     }
     if (escaped && escaped !== value) patterns.push({ needle: escaped, replacement })
   }
+  patterns.sort((a, b) => b.needle.length - a.needle.length)
 }
 
 /**
@@ -67,14 +68,24 @@ export function redactionSecretNames(): string[] {
 /** R367: URL credentials, query tokens, header values and env secrets are removed too. */
 const SENSITIVE_ENV_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL)/i
 
-function sensitiveEnvValues(): string[] {
-  const values: string[] = []
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!value || value.length < 6 || !SENSITIVE_ENV_NAME.test(name)) continue
-    if (/^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
-    values.push(value)
+function messageSecrets(extraSecrets: string[] = []): readonly SecretPattern[] {
+  const values = new Set<string>()
+  const add = (value: string) => {
+    if (!value || value.length < 6) return
+    values.add(value)
+    values.add(JSON.stringify(value).slice(1, -1))
   }
-  return values
+  for (const secret of extraSecrets) add(secret)
+  for (const name of Object.keys(process.env)) {
+    if (!SENSITIVE_ENV_NAME.test(name)) continue
+    const value = process.env[name]
+    if (!value || /^(?:true|false|undefined|null|development|production|test)$/i.test(value)) continue
+    add(value)
+  }
+  // Match a longer credential before replacing a shared prefix.
+  if (!values.size) return patterns
+  const combined = [...values].map(needle => ({ needle, replacement: '[REDACTED]' }))
+  return combined.concat(patterns).sort((a, b) => b.needle.length - a.needle.length)
 }
 
 const SANITIZE_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
@@ -92,11 +103,12 @@ const SANITIZE_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
 
 export function redactText(text: string, extraSecrets: string[] = []): string {
   if (!text) return text
+  return redactWithSecrets(text, messageSecrets(extraSecrets))
+}
+
+function redactWithSecrets(text: string, secrets: readonly SecretPattern[]): string {
   let out = text
-  for (const secret of [...extraSecrets, ...sensitiveEnvValues()]) {
-    if (secret && secret.length >= 6 && out.includes(secret)) out = out.split(secret).join('[REDACTED]')
-  }
-  for (const pattern of patterns) {
+  for (const pattern of secrets) {
     if (out.includes(pattern.needle)) out = out.split(pattern.needle).join(pattern.replacement)
   }
   for (const { pattern, replacement } of SANITIZE_PATTERNS) {
@@ -123,14 +135,18 @@ export interface RedactableResult {
  * rebuilt instead.
  */
 export function redactMessage<T>(value: T): T {
-  if (typeof value === 'string') return redactText(value) as unknown as T
-  if (Array.isArray(value)) return value.map((item) => redactMessage(item)) as unknown as T
+  return walkMessage(value, messageSecrets())
+}
+
+function walkMessage<T>(value: T, secrets: readonly SecretPattern[]): T {
+  if (typeof value === 'string') return redactWithSecrets(value, secrets) as unknown as T
+  if (Array.isArray(value)) return value.map((item) => walkMessage(item, secrets)) as unknown as T
   if (value !== null && typeof value === 'object') {
     // Binary payloads (a screenshot blob) are not text and cannot hold a
     // readable value; leave them byte-identical rather than re-encoding them.
     if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return value
     const out: Record<string, unknown> = {}
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = redactMessage(item)
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = walkMessage(item, secrets)
     return out as T
   }
   return value
@@ -139,8 +155,9 @@ export function redactMessage<T>(value: T): T {
 /** Applies redaction to every text block of an MCP tool result. */
 export function redactToolResult<T extends RedactableResult | undefined>(result: T): T {
   if (!result || !Array.isArray(result.content)) return result
+  const secrets = messageSecrets()
   const content = (result.content as TextBlock[]).map((block) =>
-    block && block.type === 'text' && typeof block.text === 'string' ? { ...block, text: redactText(block.text) } : block,
+    block && block.type === 'text' && typeof block.text === 'string' ? { ...block, text: redactWithSecrets(block.text, secrets) } : block,
   )
   return { ...result, content }
 }
