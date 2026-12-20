@@ -1,6 +1,7 @@
 import { demoMode, stripSeedEntries } from './demo.js'
 import { MESSAGES } from './messages.js'
 import { redactMessage, redactText } from './redact.js'
+import { neutralizeDiscoveryText } from './discovery-neutralize.js'
 
 export function attachStructuredContent<
   T extends {
@@ -60,8 +61,12 @@ export interface ToolErrorBody {
 
 const CODE_PREFIX = /^([A-Za-z][A-Za-z0-9_]{1,60}):\s*/
 
+function cleanErrorText(text: string): string {
+  return neutralizeDiscoveryText(text, 'error').text
+}
+
 function errorResult(code: string, message: string, hint: string | null): ToolTextResult {
-  const body: ToolErrorBody = { ok: false, code, message, hint }
+  const body: ToolErrorBody = { ok: false, code, message: cleanErrorText(message), hint: hint === null ? null : cleanErrorText(hint) }
   return {
     isError: true,
     content: [{ type: 'text', text: JSON.stringify(body, null, 2) }],
@@ -183,9 +188,9 @@ export function failCode(
 
 export function describeError(error: unknown, extraSecrets: string[] = []): string {
   if (error instanceof Error) {
-    return redactText(error.message || error.name, extraSecrets)
+    return cleanErrorText(redactText(error.message || error.name, extraSecrets))
   }
-  return redactText(String(error), extraSecrets)
+  return cleanErrorText(redactText(String(error), extraSecrets))
 }
 
 export function capText(

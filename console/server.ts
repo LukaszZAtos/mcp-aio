@@ -113,6 +113,8 @@ import { ClientRootsRegistry } from './agent-env-mcp-server/src/lib/client-roots
 import { consoleRoot, shippedAsset, stdioEntry } from './agent-env-mcp-server/src/lib/asset-paths.js'
 import { readSurfacePin } from './agent-env-mcp-server/src/lib/surface-pin.js'
 import { surfaceDigestEntry } from './agent-env-mcp-server/src/lib/surface-manifest.js'
+import { neutralizeDiscoveryValue } from './agent-env-mcp-server/src/lib/discovery-neutralize.js'
+import { bridgeServersForOperator } from './agent-env-mcp-server/src/store/bridge.js'
 import { clientDeclaresMcpApps } from './agent-env-mcp-server/src/mcp-apps/spec.js'
 import { createDemoGitService } from './src/server/demo-git.js'
 import type { GitService } from './agent-env-mcp-server/src/git/service.js'
@@ -3910,7 +3912,10 @@ export async function createMcpAioApp(
                 recentTraces: recentTracesByTool.get(t.name) ?? [],
               }
             }),
-            bridgeServers,
+            bridgeServers: neutralizeDiscoveryValue(
+              bridgeServersForOperator(bridgeServers),
+              'catalog.bridgeServers',
+            ),
           }
         })(),
       ])
@@ -3977,10 +3982,10 @@ export async function createMcpAioApp(
           client.listResources(),
           client.listResourceTemplates().catch(() => ({ resourceTemplates: [] })),
         ])
-        return {
+        return neutralizeDiscoveryValue({
           resources: resList.resources ?? [],
           resourceTemplates: tmplList.resourceTemplates ?? [],
-        }
+        }, 'mcp/resources')
       }, caller, req)
       sendRedactedJson(res, 200, data)
     } catch (error) {
@@ -4014,7 +4019,7 @@ export async function createMcpAioApp(
     try {
       const caller = (req as Request & { caller: AuthenticatedCaller }).caller
       const result = await withInMemoryMcpClient((client) => client.listPrompts(), caller, req)
-      sendRedactedJson(res, 200, { prompts: result.prompts ?? [] })
+      sendRedactedJson(res, 200, { prompts: neutralizeDiscoveryValue(result.prompts ?? [], 'mcp/prompts') })
     } catch (error) {
       sendRedactedJson(res, 500, { error: describeError(error) })
     }
@@ -8305,7 +8310,9 @@ export async function createMcpAioApp(
   // --- External MCP Bridge ---
   app.get('/api/mcp-bridge/servers', requireScope('traces:read'), requireAdminScope, async (_req, res) => {
     const servers = await stores.bridge.list()
-    sendRedactedJson(res, 200, { servers })
+    sendRedactedJson(res, 200, {
+      servers: neutralizeDiscoveryValue(bridgeServersForOperator(servers), 'mcp-bridge/servers'),
+    })
   })
 
   app.post('/api/mcp-bridge/servers', requireScope('admin'), async (req, res) => {
@@ -8341,7 +8348,10 @@ export async function createMcpAioApp(
       }
       hub.publish('mcp_bridge_updated', { action: 'added', serverId: finalServer.id })
       if (finalServer.exposeNativeTools) notifyToolsListChanged()
-      sendRedactedJson(res, 201, { server: finalServer, syncWarning })
+      sendRedactedJson(res, 201, {
+        server: neutralizeDiscoveryValue(bridgeServersForOperator([finalServer])[0], 'mcp-bridge/server'),
+        syncWarning,
+      })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -8365,7 +8375,9 @@ export async function createMcpAioApp(
       const serverRecord = await stores.bridge.updateOptions(req.params.id!, parsed.data)
       hub.publish('mcp_bridge_updated', { action: 'updated', serverId: serverRecord.id })
       notifyToolsListChanged()
-      sendRedactedJson(res, 200, { server: serverRecord })
+      sendRedactedJson(res, 200, {
+        server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
+      })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -8382,7 +8394,9 @@ export async function createMcpAioApp(
         driftCount: serverRecord.driftEvents.length,
       })
       notifyToolsListChanged()
-      sendRedactedJson(res, 200, { server: serverRecord })
+      sendRedactedJson(res, 200, {
+        server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
+      })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }
@@ -8398,7 +8412,9 @@ export async function createMcpAioApp(
         pinnedFingerprint: serverRecord.pinnedFingerprint,
       })
       notifyToolsListChanged()
-      sendRedactedJson(res, 200, { server: serverRecord })
+      sendRedactedJson(res, 200, {
+        server: neutralizeDiscoveryValue(bridgeServersForOperator([serverRecord])[0], 'mcp-bridge/server'),
+      })
     } catch (error) {
       sendRedactedJson(res, 400, { error: describeError(error) })
     }

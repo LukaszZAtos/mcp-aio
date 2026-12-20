@@ -53,6 +53,9 @@ export interface AuditPoisoningFinding {
   class: string
   severity: string
   reason: string
+  code?: string
+  count?: number
+  classes?: string[]
 }
 
 export interface AuditPoisoningSummary {

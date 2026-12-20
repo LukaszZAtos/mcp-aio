@@ -12,6 +12,7 @@ import {
   type PoisoningSeverity,
   type PoisoningSurface,
 } from './poisoning-scanner.js'
+import { DISCOVERY_HIDDEN_REASON, type DiscoveryHiddenClass } from './discovery-neutralize.js'
 import {
   buildSurfacePin,
   computeToolDescriptionsDigest,
@@ -52,6 +53,10 @@ export interface SurfaceFindingRow {
   class: PoisoningClass
   severity: PoisoningSeverity
   reason: string
+  /** R403: one reason code per affected item, with count and character classes. */
+  code?: typeof DISCOVERY_HIDDEN_REASON
+  count?: number
+  classes?: DiscoveryHiddenClass[]
 }
 
 export interface SurfaceScanReport {
@@ -101,6 +106,9 @@ function addFindings(
       class: finding.class,
       severity: finding.severity,
       reason: finding.reason,
+      ...(finding.code ? { code: finding.code } : {}),
+      ...(finding.count !== undefined ? { count: finding.count } : {}),
+      ...(finding.classes ? { classes: finding.classes } : {}),
     })
   }
 }

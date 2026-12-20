@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { neutralizeDiscoveryName, neutralizeDiscoveryText } from './discovery-neutralize.js'
 
 /**
  * R5 part 2 + R110 + R120: untrusted content is data, not instructions.
@@ -31,7 +32,7 @@ import { dirname, join } from 'node:path'
  */
 
 const HIDDEN_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0000}-\u{E007F}]/gu
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\uFFF9-\uFFFB\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu
 
 export const UNTRUSTED_MARKER_PREFIX = '[UNTRUSTED_CONTENT'
 
@@ -745,8 +746,13 @@ function markTextBlocks<T extends TextBlock>(
 /** Cleans resource name/title/description without touching URIs, MIME types or blobs. */
 export function sanitizeResourceMetadataFields<T extends Record<string, unknown>>(resource: T): T {
   const output: Record<string, unknown> = { ...resource }
-  for (const key of ['name', 'title', 'description'] as const) {
-    if (typeof output[key] === 'string') output[key] = sanitizeUntrustedText(output[key] as string)
+  if (typeof output.name === 'string') {
+    output.name = sanitizeUntrustedText(neutralizeDiscoveryName(output.name, 'resource.name').text)
+  }
+  for (const key of ['title', 'description'] as const) {
+    if (typeof output[key] === 'string') {
+      output[key] = sanitizeUntrustedText(neutralizeDiscoveryText(output[key] as string, `resource.${key}`).text)
+    }
   }
   return output as T
 }

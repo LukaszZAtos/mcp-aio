@@ -311,6 +311,7 @@ async function main(): Promise<void> {
   lines.push(`| Bridge-pinned tools | ${surface.report.counts.bridgeTools} | ${surface.report.findings.filter((row) => row.surface === 'bridge' && row.severity === 'high').length} | ${surface.report.findings.filter((row) => row.surface === 'bridge' && row.severity === 'medium').length} |`)
   lines.push('')
   lines.push(`Classes checked: ${POISONING_CLASSES.map((cls) => `\`${cls}\``).join(', ')}.`)
+  lines.push('Hidden-character findings use reason code `discovery_hidden_chars` with the removed count and character classes (`unicode_tag`, `variation_selector`, `bidi_control`, `zero_width`, `control`, `mixed_script_name`).')
   lines.push('')
   lines.push(`- Tool descriptions digest: \`${surface.report.digests.toolDescriptionsDigest}\``)
   lines.push(`- Skill texts digest: \`${surface.report.digests.skillsDigest}\``)

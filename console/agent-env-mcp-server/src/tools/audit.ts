@@ -170,6 +170,9 @@ export function registerAuditTools(server: McpServer, deps: AuditToolDeps): void
                 class: row.class,
                 severity: row.severity,
                 reason: row.reason,
+                ...(row.code ? { code: row.code } : {}),
+                ...(row.count !== undefined ? { count: row.count } : {}),
+                ...(row.classes ? { classes: row.classes } : {}),
               })),
             }
           : undefined

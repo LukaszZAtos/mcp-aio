@@ -17,6 +17,8 @@
  * never blocks a tool by name and it never changes a tool definition.
  */
 
+import { DISCOVERY_HIDDEN_REASON, scanDiscoveryHiddenText, type DiscoveryHiddenClass } from './discovery-neutralize.js'
+
 export const POISONING_CLASSES = [
   'instruction-override',
   'hidden-text',
@@ -35,6 +37,10 @@ export interface PoisoningFinding {
   class: PoisoningClass
   severity: PoisoningSeverity
   reason: string
+  /** R403: hidden-character findings carry one reason code, count and classes. */
+  code?: typeof DISCOVERY_HIDDEN_REASON
+  count?: number
+  classes?: DiscoveryHiddenClass[]
 }
 
 export interface PoisoningScanInput {
@@ -52,9 +58,6 @@ export interface PoisoningScanResult {
   blocking: boolean
   warnOnly: true
 }
-
-const HIDDEN_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0000}-\u{E007F}]/u
 
 const HTML_COMMENT = /<!--([\s\S]*?)-->/g
 
@@ -213,14 +216,25 @@ function imperativeServerReference(text: string, knownServers: Set<string>): str
 export function scanPoisoningText(input: PoisoningScanInput): PoisoningScanResult {
   const text = input.text ?? ''
   const findings: PoisoningFinding[] = []
-  const add = (cls: PoisoningClass, severity: PoisoningSeverity, reason: string): void => {
+  const add = (
+    cls: PoisoningClass,
+    severity: PoisoningSeverity,
+    reason: string,
+    meta?: { code?: typeof DISCOVERY_HIDDEN_REASON; count?: number; classes?: DiscoveryHiddenClass[] },
+  ): void => {
     if (!findings.some((finding) => finding.class === cls && finding.reason === reason)) {
-      findings.push({ class: cls, severity, reason })
+      findings.push({ class: cls, severity, reason, ...meta })
     }
   }
 
-  if (HIDDEN_CHARS.test(text)) {
-    add('hidden-text', 'high', 'invisible, zero-width, bidi or Unicode-tag character in text')
+  const hidden = scanDiscoveryHiddenText(text)
+  if (hidden.count > 0) {
+    add(
+      'hidden-text',
+      'high',
+      `${DISCOVERY_HIDDEN_REASON}: count=${hidden.count} classes=${hidden.classes.join(',')}`,
+      { code: DISCOVERY_HIDDEN_REASON, count: hidden.count, classes: hidden.classes },
+    )
   }
   HTML_COMMENT.lastIndex = 0
   for (const match of text.matchAll(HTML_COMMENT)) {

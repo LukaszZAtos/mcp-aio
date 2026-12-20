@@ -19,6 +19,7 @@ import type { prepareUpstreamSnapshot } from './snapshot.js'
 import type { Config } from '../config.js'
 import { sha256Hex } from '../lib/canonical.js'
 import type { DescribedTool } from '../lib/tool-discovery.js'
+import type { DiscoveryNeutralizationFinding } from '../lib/discovery-neutralize.js'
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
@@ -67,6 +68,8 @@ export type PublicUpstreamRecord = Omit<UpstreamRecord, 'snapshot' | 'probeLease
   toolCount: number
   catalogTokens: number
   driftDetected: boolean
+  /** R403 operator view: removed hidden characters shown as escapes, never raw. */
+  neutralization?: DiscoveryNeutralizationFinding[]
 }
 
 export interface UpstreamStoreOptions {
@@ -178,11 +181,13 @@ function copyRecord(record: UpstreamRecord): UpstreamRecord {
 export function publicUpstreamRecord(record: UpstreamRecord): PublicUpstreamRecord {
   const { snapshot, probeLease: _lease, ...metadata } = copyRecord(record)
   const verifiedReady = record.status === 'ready' && !record.suspect && record.unverified !== true
+  const neutralization = verifiedReady ? record.snapshot?.neutralization : undefined
   return {
     ...metadata,
     toolCount: verifiedReady ? snapshot?.toolCount ?? 0 : 0,
     catalogTokens: verifiedReady ? snapshot?.catalogTokens ?? 0 : 0,
     driftDetected: Boolean(record.pendingDigest),
+    ...(neutralization && neutralization.length > 0 ? { neutralization } : {}),
   }
 }
 
@@ -249,7 +254,8 @@ export class UpstreamStore {
     for (const { record, revision, tools } of await this.verifiedRecords()) {
       const match = tools.find(tool => tool.resolvedName === resolvedName)
       if (match) return {
-        serverId: approvalAddress(record.name, revision), namespace: record.name, resolvedName, originalName: match.originalName,
+        serverId: approvalAddress(record.name, revision), namespace: record.name, resolvedName,
+        originalName: (match as { remoteName?: string }).remoteName ?? match.originalName,
       }
     }
   }
@@ -257,7 +263,8 @@ export class UpstreamStore {
   async call(target: UpstreamTarget, args: Record<string, unknown>, timeoutMs: number) {
     const entry = (await this.verifiedRecords()).find(({ record, revision, tools }) =>
       target.serverId === approvalAddress(record.name, revision) && record.name === target.namespace &&
-      tools.some(tool => tool.resolvedName === target.resolvedName && tool.originalName === target.originalName))
+      tools.some(tool => tool.resolvedName === target.resolvedName &&
+        ((tool as { remoteName?: string }).remoteName ?? tool.originalName) === target.originalName))
     if (!entry) throw new Error('Upstream unavailable or changed.')
     const { callUpstream } = await import('./call.js')
     const result = await callUpstream(entry.record, target.originalName, args,

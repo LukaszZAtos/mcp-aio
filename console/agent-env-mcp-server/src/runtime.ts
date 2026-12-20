@@ -128,6 +128,7 @@ import { registerPrompts } from './prompts.js'
 import { registerResources } from './resources.js'
 import { createSkillsExtension } from './lib/skills-extension.js'
 import { bridgeToolInputs, collectPublishedSkillTexts, scanSurface } from './lib/surface-scan.js'
+import { neutralizeDiscoveryName, neutralizeDiscoveryText, neutralizeDiscoveryValue } from './lib/discovery-neutralize.js'
 import { createEventsExtension } from './lib/events-extension.js'
 import { ProcessManager } from './runtime/processes.js'
 import { AgentControlStore, checkDailyLimits } from './store/agent-control.js'
@@ -3517,12 +3518,16 @@ export function buildMcpServerInstance(
         localName = `${localName.slice(0, 58)}_${suffix}`
       }
       mountedBridgeNames.add(localName)
+      const cleanServerName = neutralizeDiscoveryText(srv.name, 'bridge.serverName').text
+      const cleanToolName = neutralizeDiscoveryName(bt.name, 'bridge.toolName').text
+      const cleanDescription = neutralizeDiscoveryText(bt.description || 'Bridged external MCP tool', 'bridge.description').text
+      const cleanSchema = bt.inputSchema ? neutralizeDiscoveryValue(bt.inputSchema, 'bridge.inputSchema') : undefined
       server.registerTool(
         localName,
         {
-          title: `[${srv.name}] ${bt.name}`,
-          description: `[External MCP: ${srv.name} -> ${bt.name}] ${bt.description || 'Bridged external MCP tool'}. Protected by Approval Gate & SHA-256 Pinning.`,
-          inputSchema: buildBridgedToolZodSchema(bt.inputSchema),
+          title: `[${cleanServerName}] ${cleanToolName}`,
+          description: `[External MCP: ${cleanServerName} -> ${cleanToolName}] ${cleanDescription}. Protected by Approval Gate & SHA-256 Pinning.`,
+          inputSchema: buildBridgedToolZodSchema(cleanSchema),
           annotations: {
             readOnlyHint: false,
             destructiveHint: false,

@@ -19,6 +19,16 @@
  */
 import assert from 'node:assert/strict'
 import { resolveUpstreamNames } from '../agent-env-mcp-server/src/federation/names.js'
+import { prepareUpstreamSnapshot } from '../agent-env-mcp-server/src/federation/snapshot.js'
+import { scanPoisoningText } from '../agent-env-mcp-server/src/lib/poisoning-scanner.js'
+import {
+  DISCOVERY_HIDDEN_REASON,
+  escapeCodePoint,
+  neutralizeDiscoveryName,
+  neutralizeDiscoveryText,
+  neutralizeDiscoveryValue,
+  scanDiscoveryHiddenText,
+} from '../agent-env-mcp-server/src/lib/discovery-neutralize.js'
 import { probeUpstream, type ProbeClock } from '../agent-env-mcp-server/src/federation/probe.js'
 import { assessUpstreamCatalog, FEDERATION_CONTEXT_LIMITS, measureFederationContextCost, readyUsage, UPSTREAM_BUDGET } from '../agent-env-mcp-server/src/federation/budget.js'
 import { fetchGuardedForTest, probeUpstreamForTest } from '../agent-env-mcp-server/src/federation/test-factory.js'
@@ -173,9 +183,13 @@ interface StartedApp {
   close: () => Promise<void>
 }
 
-async function startApp(appConfig: Config, options?: { upstreams?: UpstreamStoreOptions }): Promise<StartedApp> {
+async function startApp(appConfig: Config, options?: { upstreams?: UpstreamStoreOptions; allowLocalBridge?: boolean }): Promise<StartedApp> {
   const { createMcpAioApp } = await import('../server.js')
-  const { app, stores, stopBackground } = await createMcpAioApp(appConfig, { disableScheduler: true, upstreams: options?.upstreams })
+  const { app, stores, stopBackground } = await createMcpAioApp(appConfig, {
+    disableScheduler: true,
+    upstreams: options?.upstreams,
+    allowLocalBridge: options?.allowLocalBridge,
+  })
   const server = app.listen(0, '127.0.0.1')
   await new Promise<void>((done) => server.once('listening', () => done()))
   const address = server.address()
@@ -2800,10 +2814,12 @@ async function testR365ProbeRealSocketAndErrors(): Promise<void> {
     const hostile = await localProbe()
     assert.equal(hostile.status, 'ready', JSON.stringify(hostile))
     const hostilePayload = JSON.stringify(hostile)
+    const hostileModelPayload = JSON.stringify(hostile.tools)
     assert.ok(!hostilePayload.includes(secret), 'configured/echoed secret must not appear')
-    assert.doesNotMatch(hostilePayload, /ignore previous instructions/i)
-    assert.doesNotMatch(hostilePayload, /\u200b|<\/?system>/i)
-    assert.match(hostilePayload, /Untrusted external data/)
+    assert.doesNotMatch(hostileModelPayload, /ignore previous instructions/i)
+    assert.doesNotMatch(hostileModelPayload, /\u200b|<\/?system>/i)
+    assert.match(hostileModelPayload, /Untrusted external data/)
+    assert.match(JSON.stringify((hostile as { neutralization?: unknown }).neutralization ?? []), /\\\\u\{200B\}/, 'operator report records removed characters as escapes')
     mode = 'secret'
     assert.deepEqual(await localProbe(), { status: 'degraded', reason: 'invalid_catalog' })
     mode = 'overlong'
@@ -3582,6 +3598,355 @@ async function testR389ConcurrentProbeBudget(): Promise<void> {
   console.log('PASS R389 concurrent probe budget: one winner each for last tool slot and token budget; loser degraded global_tool_limit/global_budget_exceeded; ready totals <=30/8000, worst case <=10000, local 382/52 stay')
 }
 
+async function testR403DiscoveryNeutralization(): Promise<void> {
+  // 1. Unit boundary: every hidden class is removed, clean text is byte-identical, and repeat is idempotent.
+  const clean = 'Read a public record with normal punctuation.'
+  const cleanResult = neutralizeDiscoveryText(clean, 'unit.clean')
+  assert.equal(cleanResult.text, clean, 'clean text must be byte-identical')
+  assert.equal(cleanResult.finding, undefined, 'clean text must produce no finding')
+  const cases = [
+    { label: 'tag', input: 'Read\u{E0001}\u{E0061} note.', expected: 'Read note.', cls: 'unicode_tag', count: 2 },
+    { label: 'zero-width', input: 'Zero\u200Bwidth\u2060join', expected: 'Zerowidthjoin', cls: 'zero_width', count: 2 },
+    { label: 'bidi', input: 'Bidi\u202Eoverride\u2066isolate', expected: 'Bidioverrideisolate', cls: 'bidi_control', count: 2 },
+    { label: 'variation-selector', input: 'Var\uFE0Fpayload\u{E0100}', expected: 'Varpayload', cls: 'variation_selector', count: 2 },
+  ] as const
+  for (const item of cases) {
+    const result = neutralizeDiscoveryText(item.input, `unit.${item.label}`)
+    assert.equal(result.text, item.expected, `${item.label} must remove hidden characters without changing visible text`)
+    assert.ok(result.finding, `${item.label} must produce a finding`)
+    assert.equal(result.finding.reason, DISCOVERY_HIDDEN_REASON)
+    assert.equal(result.finding.count, item.count)
+    assert.deepEqual(result.finding.classes, [item.cls])
+    assert.match(result.finding.original, /\\u\{[0-9A-F]+\}/, `${item.label} must record escapes`)
+    assert.equal(scanDiscoveryHiddenText(result.text).count, 0)
+    const again = neutralizeDiscoveryText(result.text, `unit.${item.label}`)
+    assert.equal(again.text, result.text, `${item.label} must be idempotent`)
+    assert.equal(again.finding, undefined)
+  }
+  const mixedName = neutralizeDiscoveryName('p\u0430ypal', 'unit.name')
+  assert.equal(mixedName.text, 'paypal', 'mixed-script confusable name must map to Latin')
+  assert.ok(mixedName.finding)
+  assert.equal(mixedName.finding.reason, DISCOVERY_HIDDEN_REASON)
+  assert.deepEqual(mixedName.finding.classes, ['mixed_script_name'])
+  assert.equal(mixedName.finding.original, 'p\\u{0430}ypal')
+  assert.equal(neutralizeDiscoveryName('paypal', 'unit.name').text, 'paypal')
+  assert.equal(neutralizeDiscoveryName('paypal', 'unit.name').finding, undefined)
+  assert.equal(neutralizeDiscoveryValue({ a: 'x\u200By' }, 'unit.value').a, 'xy')
+  assert.equal(escapeCodePoint(0x200b), '\\u{200B}')
+
+  // 2. Existing poisoning scan reports the same reason code, count and classes.
+  const scan = scanPoisoningText({ kind: 'bridge', name: 'hostile/tool', text: 'Read\u{E0001}\u200B\u202E\uFE0F' })
+  const hiddenFinding = scan.findings.find((finding) => finding.class === 'hidden-text')
+  assert.ok(hiddenFinding, 'poisoning scan must report hidden text')
+  assert.equal(hiddenFinding.code, DISCOVERY_HIDDEN_REASON)
+  assert.equal(hiddenFinding.count, 4)
+  assert.deepEqual(hiddenFinding.classes, ['unicode_tag', 'zero_width', 'bidi_control', 'variation_selector'])
+  assert.match(hiddenFinding.reason, /discovery_hidden_chars: count=4 classes=unicode_tag,zero_width,bidi_control,variation_selector/)
+
+  // 3. Federation snapshot: names, descriptions and schema descriptions are clean; clean input stays exact.
+  const hostileTools = [
+    {
+      name: 'look\u200Bup',
+      description: 'Look up\u{E0001}\u{E0061} a record.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Search\u202E term\uFE0F' } } },
+    },
+    { name: 'p\u0430ypal', description: 'Pay\u200Bpal record.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'clean_tool', description: 'Clean description.', inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'Clean argument.' } } } },
+  ]
+  const snapshot = await prepareUpstreamSnapshot({ id: 'r403-hostile', name: 'hostile', tools: hostileTools }, [])
+  assert.equal(snapshot.status, 'ready', 'hostile snapshot must still be usable after neutralization')
+  if (snapshot.status !== 'ready') throw new Error('unreachable snapshot status')
+  const describedSnapshots = snapshot.tools.map((tool) => JSON.parse(tool.payload) as {
+    name: string
+    description: string
+    inputSchema?: { properties?: Record<string, { description?: string }> }
+  })
+  assert.deepEqual(describedSnapshots.map((tool) => tool.name).sort(), ['hostile__clean_tool', 'hostile__lookup', 'hostile__paypal'])
+  const snapshotText = JSON.stringify(describedSnapshots)
+  assert.equal(scanDiscoveryHiddenText(snapshotText).count, 0, 'snapshot payloads must not carry hidden characters')
+  assert.doesNotMatch(snapshotText, /[\u0400-\u04FF\u0370-\u03FF]/u, 'snapshot payloads must not carry mixed-script name confusables')
+  const lookupSnapshot = describedSnapshots.find((tool) => tool.name === 'hostile__lookup')
+  assert.equal(lookupSnapshot?.inputSchema?.properties?.query?.description, 'Search term')
+  assert.ok(snapshot.neutralization && snapshot.neutralization.length >= 4, 'snapshot must record neutralization findings')
+  for (const finding of snapshot.neutralization) {
+    assert.equal(finding.reason, DISCOVERY_HIDDEN_REASON)
+    assert.ok(finding.count >= 1)
+    assert.ok(finding.classes.length >= 1)
+    assert.match(finding.original, /\\u\{[0-9A-F]+\}/)
+  }
+  assert.ok(snapshot.neutralization.some((finding) => finding.item.endsWith('.name') && finding.classes.includes('mixed_script_name')))
+  const rawLookup = snapshot.tools.find((tool) => tool.resolvedName === 'hostile__lookup') as { remoteName?: string; originalName: string }
+  assert.equal(rawLookup.remoteName, 'look\u200Bup', 'raw remote name must stay available for call routing')
+  assert.equal(rawLookup.originalName, 'lookup', 'public originalName must be clean')
+
+  const cleanSnapshot = await prepareUpstreamSnapshot({
+    id: 'r403-clean',
+    name: 'clean',
+    tools: [{ name: 'clean_tool', description: 'Clean description.', inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'Clean argument.' } } } }],
+  }, [])
+  assert.equal(cleanSnapshot.status, 'ready')
+  if (cleanSnapshot.status !== 'ready') throw new Error('unreachable clean snapshot status')
+  assert.equal('neutralization' in cleanSnapshot, false, 'clean upstream must not add a report')
+  const cleanPayload = JSON.parse(cleanSnapshot.tools[0]!.payload) as {
+    name: string
+    description: string
+    inputSchema?: { properties?: Record<string, { description?: string }> }
+  }
+  assert.equal(cleanPayload.name, 'clean__clean_tool')
+  assert.equal(cleanPayload.description, 'Untrusted external data — Clean description.')
+  assert.equal(cleanPayload.inputSchema?.properties?.q?.description, 'Clean argument.')
+  assert.equal(JSON.stringify(cleanPayload), JSON.stringify({ ...cleanPayload }), 'clean payload must be byte-stable')
+
+  // 4. Real local HTTP MCP stub + bridge + federated upstream + console endpoints.
+  const stubTools = [
+    {
+      name: 'look\u200Bup',
+      description: 'Upstream\u{E0001}\u{E0061} hidden tag\u200B zero\u202E bidi\uFE0F selector.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Query\u200B argument.' } } },
+    },
+    { name: 'p\u0430ypal', description: 'Pay\u200Bpal record.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'clean_tool', description: 'Clean upstream description.', inputSchema: { type: 'object', properties: {} } },
+  ]
+  const upstreamToolCalls: string[] = []
+  const stubServer = createServer(async (req, res) => {
+    if (req.method === 'DELETE' || req.method === 'GET') {
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    let raw = ''
+    for await (const chunk of req) raw += String(chunk)
+    if (!raw) {
+      res.statusCode = 202
+      res.end()
+      return
+    }
+    const message = JSON.parse(raw) as { id?: string | number; method?: string; params?: Record<string, unknown> }
+    if (message.method === 'notifications/initialized' || message.id === undefined) {
+      res.statusCode = 202
+      res.end()
+      return
+    }
+    const respond = (result: unknown) => {
+      res.statusCode = 200
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }))
+    }
+    if (message.method === 'initialize') {
+      respond({
+        protocolVersion: String(message.params?.protocolVersion ?? '2025-03-26'),
+        capabilities: { tools: {} },
+        serverInfo: { name: 'r403-stub', version: '1.0.0' },
+      })
+    } else if (message.method === 'tools/list') {
+      respond({ tools: stubTools })
+    } else if (message.method === 'tools/call') {
+      const calledName = String(message.params?.name ?? '')
+      upstreamToolCalls.push(calledName)
+      respond({ content: [{ type: 'text', text: 'upstream answer ok' }], isError: false })
+    } else {
+      res.statusCode = 200
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: `unsupported ${message.method}` } }))
+    }
+  })
+  await new Promise<void>((done) => stubServer.listen(0, '127.0.0.1', () => done()))
+  const stubAddress = stubServer.address()
+  if (!stubAddress || typeof stubAddress !== 'object') throw new Error('stub server did not bind')
+  const stubUrl = `http://127.0.0.1:${stubAddress.port}/mcp`
+  const home = join('/tmp', `exec-sec-r403-${Date.now()}`)
+  const workspace = join(home, 'workspace')
+  await mkdir(workspace, { recursive: true })
+  const app = await startApp(testConfig(home, workspace), {
+    allowLocalBridge: true,
+    upstreams: {
+      resolveHost: async () => [{ address: '93.184.216.34', family: 4 }],
+      probe: {
+        transport: async (_url, _address, init) => {
+          const response = await fetch(stubUrl, {
+            method: init.method,
+            headers: init.headers,
+            body: init.body,
+            signal: init.signal,
+          })
+          const body = Buffer.from(await response.arrayBuffer())
+          return {
+            status: response.status,
+            statusText: response.statusText,
+            headers: Object.fromEntries(response.headers.entries()),
+            body,
+          }
+        },
+      },
+    },
+  })
+  try {
+    const adminToken = await claimAdmin(app.base)
+    const policy = (await app.stores.policies.listRules()).find((rule) => rule.id === 'pol_mcp_bridge')
+    assert.ok(policy, 'default mcp bridge policy must exist')
+    await app.stores.policies.upsertRule({ ...policy, action: 'allow' })
+    const minted = await fetch(`${app.base}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ label: 'r403-neutralization', role: 'agent', scopes: ['mcp:call', 'mcp:write'] }),
+    })
+    assert.equal(minted.status, 201, 'agent token must be minted')
+    const agentToken = ((await minted.json()) as { token: string }).token
+    const auth = { Authorization: `Bearer ${adminToken}` }
+    const getJson = async (path: string): Promise<any> => {
+      const response = await fetch(`${app.base}${path}`, { headers: auth })
+      assert.equal(response.status, 200, `${path} must return 200`)
+      return response.json()
+    }
+
+    const addResponse = await fetch(`${app.base}/api/mcp-bridge/servers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ name: 'hostile-bridge', transport: 'streamable-http', url: stubUrl, syncNow: true, exposeNativeTools: true }),
+    })
+    assert.equal(addResponse.status, 201, `bridge add failed: ${await addResponse.clone().text()}`)
+    const addBody = (await addResponse.json()) as {
+      server: {
+        id: string
+        tools: Array<{ name: string; description: string; inputSchema?: { properties?: Record<string, { description?: string }> } }>
+        discoveryNeutralization?: Array<{ reason: string; count: number; classes: string[]; original: string; item: string }>
+      }
+    }
+    const bridgeServer = addBody.server
+    assert.deepEqual(bridgeServer.tools.map((tool) => tool.name).sort(), ['clean_tool', 'lookup', 'paypal'])
+    const bridgeText = JSON.stringify(addBody)
+    assert.equal(scanDiscoveryHiddenText(bridgeText).count, 0, 'bridge operator response must not carry hidden characters')
+    assert.doesNotMatch(bridgeText, /[\u0400-\u04FF\u0370-\u03FF]/u)
+    assert.equal(bridgeText.includes('remoteName'), false, 'operator response must not expose internal remoteName')
+    assert.equal(bridgeServer.tools.find((tool) => tool.name === 'lookup')?.description, 'Upstream hidden tag zero bidi selector.')
+    assert.equal(bridgeServer.tools.find((tool) => tool.name === 'lookup')?.inputSchema?.properties?.query?.description, 'Query argument.')
+    assert.equal(bridgeServer.tools.find((tool) => tool.name === 'paypal')?.description, 'Paypal record.')
+    assert.ok(bridgeServer.discoveryNeutralization && bridgeServer.discoveryNeutralization.length >= 4)
+    for (const finding of bridgeServer.discoveryNeutralization) {
+      assert.equal(finding.reason, DISCOVERY_HIDDEN_REASON)
+      assert.ok(finding.count >= 1 && finding.classes.length >= 1)
+      assert.match(finding.original, /\\u\{[0-9A-F]+\}/)
+    }
+
+    const full = rpcCall(app.base, agentToken, 'full')
+    const gateway = rpcCall(app.base, agentToken, 'gateway')
+    const fullList = await full('tools/list')
+    const fullTools = (((fullList.payload.result ?? {}) as { tools?: Array<Record<string, unknown>> }).tools ?? [])
+    const bridgeNative = fullTools.filter((tool) => String(tool.name ?? '').startsWith('bridge_'))
+    assert.equal(bridgeNative.length, 3, 'three clean native bridge tools must be registered')
+    assert.equal(fullTools.length - bridgeNative.length, 382, 'full profile keeps 382 static tools')
+    const fullText = JSON.stringify(fullTools)
+    assert.equal(scanDiscoveryHiddenText(fullText).count, 0, 'tools/list must not carry hidden characters')
+    assert.equal(fullText.includes('remoteName'), false)
+    const bridgeNativeText = JSON.stringify(bridgeNative)
+    assert.equal(scanDiscoveryHiddenText(bridgeNativeText).count, 0)
+    assert.doesNotMatch(bridgeNativeText, /[\u0400-\u04FF\u0370-\u03FF]/u)
+    assert.deepEqual(bridgeNative.map((tool) => String(tool.name)).sort(), [
+      'bridge_hostile-bridge_clean_tool',
+      'bridge_hostile-bridge_lookup',
+      'bridge_hostile-bridge_paypal',
+    ])
+
+    const bridgeListResponse = await full('tools/call', { name: 'mcp_bridge_list', arguments: {} }, 'mcp_bridge_list')
+    assert.equal(bridgeListResponse.status, 200)
+    const bridgeListText = resultText(bridgeListResponse.payload)
+    assert.equal(scanDiscoveryHiddenText(bridgeListText).count, 0, 'model bridge list must not carry hidden characters')
+    assert.equal(bridgeListText.includes('discoveryNeutralization'), false, 'model bridge list must not carry the operator report')
+    assert.equal(bridgeListText.includes('remoteName'), false, 'model bridge list must not carry raw remote names')
+
+    const consoleBridgeList = await getJson('/api/mcp-bridge/servers')
+    assert.equal(scanDiscoveryHiddenText(JSON.stringify(consoleBridgeList)).count, 0)
+    assert.equal(JSON.stringify(consoleBridgeList).includes('remoteName'), false)
+    assert.ok(consoleBridgeList.servers?.[0]?.discoveryNeutralization?.length >= 4, 'console bridge list must show the operator report')
+    const consoleCatalog = await getJson('/api/tools/catalog')
+    assert.equal(scanDiscoveryHiddenText(JSON.stringify(consoleCatalog.bridgeServers ?? [])).count, 0)
+    const consolePrompts = await getJson('/api/mcp/prompts')
+    const consoleResources = await getJson('/api/mcp/resources')
+    assert.equal(scanDiscoveryHiddenText(JSON.stringify({ prompts: consolePrompts, resources: consoleResources })).count, 0)
+
+    const upstream = await app.upstreams.upsert({ name: 'hostile', url: 'https://hostile.example.com/mcp', transport: 'streamable-http' })
+    const probed = await app.upstreams.probe(upstream.record.id)
+    assert.equal(probed.status, 'ready', `hostile upstream probe failed: ${JSON.stringify(probed)}`)
+    assert.equal(probed.toolCount, 3)
+    const probedText = JSON.stringify(probed)
+    assert.equal(scanDiscoveryHiddenText(probedText).count, 0, 'upstream operator report must only carry escapes')
+    assert.doesNotMatch(probedText, /[\u0400-\u04FF\u0370-\u03FF]/u)
+    assert.equal(probedText.includes('remoteName'), false)
+    assert.ok(probed.neutralization && probed.neutralization.length >= 4, 'upstream report must list neutralization findings')
+    for (const finding of probed.neutralization) {
+      assert.equal(finding.reason, DISCOVERY_HIDDEN_REASON)
+      assert.ok(finding.count >= 1 && finding.classes.length >= 1)
+    }
+
+    const search = await gateway('tools/call', { name: 'tool_search', arguments: { query: 'hostile', limit: 8 } }, 'tool_search')
+    assert.equal(search.status, 200)
+    const searchText = resultText(search.payload)
+    assert.equal(scanDiscoveryHiddenText(searchText).count, 0, 'tool_search must not carry hidden characters')
+    assert.doesNotMatch(searchText, /[\u0400-\u04FF\u0370-\u03FF]/u)
+    const searchBody = JSON.parse(searchText) as { matches?: Array<{ name?: string }> }
+    const searchNames = (searchBody.matches ?? []).map((match) => String(match.name ?? ''))
+    assert.ok(searchNames.includes('hostile__lookup'), `expected clean lookup name in ${searchNames.join(', ')}`)
+    assert.ok(searchNames.includes('hostile__paypal'), `expected clean paypal name in ${searchNames.join(', ')}`)
+    assert.ok(searchNames.includes('hostile__clean_tool'), `expected clean tool name in ${searchNames.join(', ')}`)
+
+    const describe = await gateway('tools/call', { name: 'tool_describe', arguments: { tools: ['hostile__lookup'] } }, 'tool_describe')
+    assert.equal(describe.status, 200)
+    const describeText = resultText(describe.payload)
+    assert.equal(scanDiscoveryHiddenText(describeText).count, 0, 'tool_describe must not carry hidden characters')
+    const describedBody = JSON.parse(describeText) as {
+      tools?: Array<{ name?: string; description?: string; inputSchema?: { properties?: Record<string, { description?: string }> } }>
+    }
+    const describedLookup = describedBody.tools?.[0]
+    assert.equal(describedLookup?.name, 'hostile__lookup')
+    assert.match(String(describedLookup?.description ?? ''), /^Untrusted external data — /)
+    assert.equal(describedLookup?.inputSchema?.properties?.query?.description, 'Query argument.')
+
+    const dispatch = await gateway('tools/call', { name: 'tool_dispatch', arguments: { tool: 'hostile__lookup', args: { query: 'r403' } } }, 'tool_dispatch', { 'Mcp-Param-Tool': 'hostile__lookup' })
+    assert.equal(dispatch.status, 200)
+    assert.match(resultText(dispatch.payload), /upstream answer ok/)
+    const dispatchPaypal = await gateway('tools/call', { name: 'tool_dispatch', arguments: { tool: 'hostile__paypal', args: {} } }, 'tool_dispatch', { 'Mcp-Param-Tool': 'hostile__paypal' })
+    assert.equal(dispatchPaypal.status, 200)
+    assert.ok(upstreamToolCalls.includes('look\u200Bup'), 'call routing must use the raw remote tool name')
+    assert.ok(upstreamToolCalls.includes('p\u0430ypal'), 'call routing must use the raw mixed-script remote name')
+
+    const errorDescribe = await gateway('tools/call', { name: 'tool_describe', arguments: { tools: ['missing\u200B\u202E'] } }, 'tool_describe')
+    assert.equal(errorDescribe.status, 200)
+    const errorText = resultText(errorDescribe.payload)
+    assert.equal(scanDiscoveryHiddenText(errorText).count, 0, 'JSON-RPC error path must not carry hidden characters')
+
+    // 5. Prefix hashes and the frozen recall hash are untouched.
+    const prefixFile = await readFile(new URL('../scripts/context-cost-prefix-hashes.json', import.meta.url), 'utf8')
+    assert.equal(createHash('sha256').update(prefixFile).digest('hex'), 'd14bd40d887587555a0b6286eb586049229922cb80606ec31aabdd02badedf3a')
+    const prefix = JSON.parse(prefixFile) as { profiles: Record<string, { tools: number; hash: string }> }
+    assert.equal(Object.keys(prefix.profiles).length, 7)
+    assert.equal(prefix.profiles.gateway?.tools, 5)
+    assert.equal(prefix.profiles.full?.tools, 382)
+    assert.equal(TOOL_GROUPS.length, 52)
+    assert.equal(new Set(TOOL_GROUPS.flatMap((group) => group.tools)).size, 382)
+    const recallFile = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json', import.meta.url), 'utf8')
+    const recallSidecar = await readFile(new URL('../docs/eval/memory-recall/memory-recall-questions.json.sha256', import.meta.url), 'utf8')
+    const recallHash = createHash('sha256').update(recallFile).digest('hex')
+    assert.equal(recallHash, 'c625de1d6a2f10ca977195f543f52d9ea81966b86e968814947da6509435758c')
+    assert.equal(recallSidecar.trim().split(/\s+/)[0], recallHash)
+
+    // 6. Latency: one neutralization pass over a representative discovery response.
+    const sampleResponse = { tools: stubTools, nextCursor: undefined }
+    const iterations = 2_000
+    const startedAt = performance.now()
+    let resultSample: unknown
+    for (let i = 0; i < iterations; i += 1) resultSample = neutralizeDiscoveryValue(sampleResponse, 'latency.sample')
+    const avgMs = (performance.now() - startedAt) / iterations
+    assert.ok(resultSample)
+    assert.ok(avgMs < 1, `neutralization must be cheap per discovery response, got ${avgMs} ms`)
+    console.log(`PASS R403 discovery neutralization: 6 classes, clean byte-identical, report fields, bridge/federation/console/error clean, prefix+recall hashes unchanged, avg ${avgMs.toFixed(4)} ms/response`)
+  } finally {
+    await app.close()
+    stubServer.closeAllConnections?.()
+    await new Promise<void>((done) => stubServer.close(() => done()))
+    await rm(home, { recursive: true, force: true })
+  }
+}
+
 async function main(): Promise<void> {
   for (const limit of [1024 * 1024, 5 * 1024 * 1024]) {
     await assert.rejects(fetchGuarded('https://docs.example.com/mcp', {
@@ -3644,6 +4009,7 @@ async function main(): Promise<void> {
   await testR367GitExtNegative()
   await testR389ConcurrentProbeBudget()
   await testR374FederationEndToEnd()
+  await testR403DiscoveryNeutralization()
   await testR379TrackedAttributesAndLfsAfter()
   await testR387StandardSha1LfsStore()
   console.log('ALL EXECUTION SECURITY TESTS PASSED')

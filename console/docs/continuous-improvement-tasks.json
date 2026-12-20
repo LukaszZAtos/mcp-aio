@@ -349,7 +349,7 @@
     {
       "round": 36,
       "planned": 7,
-      "landed": 1,
+      "landed": 2,
       "tasks": [
         {
           "taskIds": ["T130"],
@@ -366,10 +366,10 @@
           "r": "R403",
           "class": "guard/test",
           "planned": true,
-          "status": "planned",
-          "summary": "Upstream discovery Unicode-tag and invisible-control neutralization regression with a real local stub; no hostile text reaches tool_search, tool_describe or names",
-          "tests": ["Unicode tag characters stripped or neutralized at discovery", "zero-width and bidi controls do not survive into search or describe output", "real stub sees initialize and tools/list", "static tools/list and 7 prefix hashes unchanged"],
-          "gates": ["cd console && npm test", "cd console && npm run lint", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan"]
+          "status": "landed",
+          "summary": "Upstream discovery Unicode-tag and invisible-control neutralization at one shared boundary; reason code discovery_hidden_chars with count and classes in scan and operator report; mixed-script names cleaned, raw name kept only for call routing; shipped in round 36 second delivery",
+          "tests": ["Unicode tag, zero-width, bidi and variation-selector characters removed without changing visible text", "mixed-script name pаypal maps to paypal and clean input stays byte-identical", "real local MCP stub checks bridge, federation, tool_search, tool_describe, tools/list, error path and console endpoints", "operator report shows removed characters as escapes only", "static 382 tools in 52 groups, 7 prefix hashes and frozen recall hash unchanged", "neutralization is idempotent and averages under 0.1 ms per discovery response"],
+          "gates": ["cd console && npm test", "cd console && npm run lint", "cd console && npm run build", "cd agent-env-mcp-server && npm run verify:docs", "npm run check:facts", "cd console && npm run verify:generated", "cd console && npm run security:scan", "cd console && npm run i18n:gate"]
         },
         {
           "taskIds": ["T132"],

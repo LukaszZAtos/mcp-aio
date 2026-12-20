@@ -14,6 +14,12 @@ import { CorruptStateFileError, readJsonStateFile } from '../lib/json-store.js'
 import { withLock } from '../lib/lock.js'
 import { redactMessage, redactText } from '../lib/redact.js'
 import { computeToolDescriptionsDigest } from '../lib/surface-pin.js'
+import {
+  neutralizeDiscoveryName,
+  neutralizeDiscoveryText,
+  neutralizeDiscoveryValue,
+  type DiscoveryNeutralizationFinding,
+} from '../lib/discovery-neutralize.js'
 import type { SecretStore } from './secrets.js'
 
 export type BridgeTransportKind = 'streamable-http' | 'sse' | 'stdio'
@@ -31,6 +37,8 @@ export interface BridgeToolDriftEvent {
 
 export interface BridgedToolMeta {
   name: string
+  /** R403 internal call routing name when neutralization changed the raw name. */
+  remoteName?: string
   description: string
   inputSchema?: Record<string, unknown>
   schemaHash?: string
@@ -59,6 +67,8 @@ export interface BridgedServerRecord {
   /** R219: SHA-256 of the descriptions at the last pin; a difference is a warning. */
   pinnedDescriptionDigest?: string | null
   driftEvents: BridgeToolDriftEvent[]
+  /** R403 operator view: neutralized fields with removed characters as escapes. */
+  discoveryNeutralization?: DiscoveryNeutralizationFinding[]
   lastSyncAt: string | null
   lastError: string | null
   createdAt: string
@@ -540,22 +550,39 @@ export class McpBridgeService {
 
     let tools: BridgedToolMeta[] = []
     let syncError: string | null = null
+    const findings: DiscoveryNeutralizationFinding[] = []
 
     try {
       tools = await this.withConnectedClient(existing, async (client) => {
         const listed = await client.listTools()
-        return (listed.tools ?? []).map((t) => {
+        return (listed.tools ?? []).map((t, index) => {
+          const rawName = t.name
+          const nameResult = neutralizeDiscoveryName(rawName, `tools[${index}].name`)
+          if (nameResult.finding) findings.push(nameResult.finding)
+          const descriptionResult = neutralizeDiscoveryText(
+            redactText(t.description ?? ''),
+            `tools[${index}].description`,
+          )
+          if (descriptionResult.finding) findings.push(descriptionResult.finding)
+          const rawSchema = (t.inputSchema as Record<string, unknown> | undefined) ?? undefined
+          const cleanSchema = rawSchema
+            ? neutralizeDiscoveryValue(rawSchema, `tools[${index}].inputSchema`, findings)
+            : undefined
           const meta: BridgedToolMeta = {
-            name: t.name,
-            description: redactText(t.description ?? ''),
-            inputSchema: (t.inputSchema as Record<string, unknown> | undefined) ?? undefined,
+            name: nameResult.text,
+            ...(nameResult.text !== rawName ? { remoteName: rawName } : {}),
+            description: descriptionResult.text,
+            inputSchema: cleanSchema,
           }
           meta.schemaHash = computeToolSchemaHash(meta)
           return meta
         })
       })
     } catch (error) {
-      syncError = redactText(error instanceof Error ? error.message : String(error))
+      const rawError = redactText(error instanceof Error ? error.message : String(error))
+      const cleanError = neutralizeDiscoveryText(rawError, 'syncError')
+      if (cleanError.finding) findings.push(cleanError.finding)
+      syncError = cleanError.text
     }
 
     const updated = await withLock(this.lockDir, 'mcp-bridge', async () => {
@@ -563,6 +590,9 @@ export class McpBridgeService {
       const target = servers.find((s) => s.id === id)
       if (!target) throw new Error(`No external MCP server "${id}" found.`)
       const now = new Date().toISOString()
+
+      if (findings.length > 0) target.discoveryNeutralization = findings
+      else delete target.discoveryNeutralization
 
       if (!syncError) {
         const prevToolsByName = new Map(target.tools.map((t) => [t.name, t]))
@@ -704,8 +734,10 @@ export class McpBridgeService {
       )
     }
 
+    const targetTool = existing.tools.find((tool) => tool.name === toolName)
+    const remoteName = targetTool?.remoteName ?? toolName
     const rawResult = await this.withConnectedClient(existing, async (client) => {
-      return client.callTool({ name: toolName, arguments: args })
+      return client.callTool({ name: remoteName, arguments: args })
     })
 
     const safeResult = redactMessage(rawResult) as {
@@ -723,10 +755,37 @@ export class McpBridgeService {
     return {
       serverId: existing.id,
       serverName: existing.name,
-      toolName,
+      toolName: targetTool?.name ?? toolName,
       isError: Boolean(safeResult.isError),
       content: safeResult.content ?? safeResult,
       text: redactText(textParts).slice(0, this.config.maxOutputChars),
     }
   }
+}
+
+/** Strip internal call-routing names before a bridge record reaches a model tool. */
+export function bridgeServersForModel(servers: BridgedServerRecord[]) {
+  return servers.map((server) => ({
+    ...server,
+    discoveryNeutralization: undefined,
+    tools: server.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
+      ...(tool.schemaHash ? { schemaHash: tool.schemaHash } : {}),
+    })),
+  }))
+}
+
+/** Operator view: keep the escaped neutralization report, never the raw remote name. */
+export function bridgeServersForOperator(servers: BridgedServerRecord[]) {
+  return servers.map((server) => ({
+    ...server,
+    tools: server.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
+      ...(tool.schemaHash ? { schemaHash: tool.schemaHash } : {}),
+    })),
+  }))
 }

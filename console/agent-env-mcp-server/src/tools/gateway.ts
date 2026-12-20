@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { attachAuthorizationDenial, makeAuthorizationDenial, NEXT_STEP_TOOL_SEARCH } from '../lib/authorization-denial.js'
 import { redactText } from '../lib/redact.js'
 import { describeError, fail, okJson, withResultLimit } from '../lib/result.js'
+import { neutralizeDiscoveryValue } from '../lib/discovery-neutralize.js'
 import { editDistance, nearestToolNames } from '../lib/tool-name-match.js'
 import type { SecretStore } from '../store/secrets.js'
 import type { UsageLearningStore } from '../store/usage-learning.js'
@@ -370,7 +371,10 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
             `Nearest matches: ${suggestions.join(', ')}. Call tool_search with a natural-language query, then pass exact names from its matches.`,
           )
         }
-        const tools = names.map(name => byName.has(name) ? buildDescribedTool(byName.get(name)!) : upstream.get(name)!)
+        const tools = neutralizeDiscoveryValue(
+          names.map(name => byName.has(name) ? buildDescribedTool(byName.get(name)!) : upstream.get(name)!),
+          'tool_describe',
+        )
         return okJson({ count: tools.length, tools })
       } catch (error) {
         return fail(describeError(error))
@@ -533,17 +537,18 @@ export function registerGatewayTools(server: McpServer, deps: GatewayToolsDeps):
         } else {
           deps.usage?.interruptSearch(ctx.sessionId)
         }
+        const matches = neutralizeDiscoveryValue(result.matches.map((match) => ({
+          tool: match.name,
+          title: match.description,
+          description: match.description,
+          ...(match.whenToUse ? { whenToUse: match.whenToUse } : {}),
+        })), 'mcp.search')
         return {
           total: result.count,
           approximate: false,
-          ...(result.missing ? { hint: result.missing } : {}),
+          ...(result.missing ? { hint: neutralizeDiscoveryValue(result.missing, 'mcp.search') } : {}),
           ...(result.dropped ? { dropped: result.dropped } : {}),
-          matches: result.matches.map((match) => ({
-            tool: match.name,
-            title: match.description,
-            description: match.description,
-            ...(match.whenToUse ? { whenToUse: match.whenToUse } : {}),
-          })),
+          matches,
         }
       }
 

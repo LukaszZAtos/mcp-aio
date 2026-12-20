@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 import { describeError, fail, okJson } from '../lib/result.js'
-import type { McpBridgeService } from '../store/bridge.js'
+import { bridgeServersForModel, type McpBridgeService } from '../store/bridge.js'
 
 export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
   upstream?: (serverId: string, tool: string, args: Record<string, unknown>) => Promise<{ data: unknown; isError: boolean }>,
@@ -21,7 +21,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
         return okJson({
           count: servers.length,
           totalBridgedTools: servers.reduce((sum, s) => sum + s.tools.length, 0),
-          servers,
+          servers: bridgeServersForModel(servers),
         })
       } catch (error) {
         return fail(describeError(error))
@@ -69,16 +69,17 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
         if (args.syncNow) {
           try {
             const synced = await bridge.sync(created.id)
-            return okJson({ server: synced, synced: true })
+            return okJson({ server: bridgeServersForModel([synced])[0], synced: true })
           } catch (syncErr) {
+            const fallback = (await bridge.get(created.id)) ?? created
             return okJson({
-              server: (await bridge.get(created.id)) ?? created,
+              server: bridgeServersForModel([fallback])[0],
               synced: false,
               syncWarning: describeError(syncErr),
             })
           }
         }
-        return okJson({ server: created, synced: false })
+        return okJson({ server: bridgeServersForModel([created])[0], synced: false })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -98,7 +99,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
     async (args) => {
       try {
         const serverRecord = await bridge.sync(args.serverId)
-        return okJson({ server: serverRecord, discoveredTools: serverRecord.tools.length })
+        return okJson({ server: bridgeServersForModel([serverRecord])[0], discoveredTools: serverRecord.tools.length })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -153,7 +154,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
           enabled: args.enabled,
           exposeNativeTools: args.exposeNativeTools,
         })
-        return okJson({ server: updated })
+        return okJson({ server: bridgeServersForModel([updated])[0] })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -174,7 +175,7 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
     async (args) => {
       try {
         const repinned = await bridge.repin(args.serverId)
-        return okJson({ server: repinned })
+        return okJson({ server: bridgeServersForModel([repinned])[0] })
       } catch (error) {
         return fail(describeError(error))
       }
@@ -193,7 +194,8 @@ export function registerBridgeTools(server: McpServer, bridge: McpBridgeService,
     },
     async (args) => {
       try {
-        return okJson(await bridge.remove(args.serverId))
+        const removed = await bridge.remove(args.serverId)
+        return okJson(removed)
       } catch (error) {
         return fail(describeError(error))
       }

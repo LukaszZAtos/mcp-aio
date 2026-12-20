@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
+import { neutralizeDiscoveryValue } from '../lib/discovery-neutralize.js'
 import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js'
 import { catalogSchedule, loadCatalog } from '../sources/catalog.js'
 import { entryFor, importSkillEntry } from '../sources/import.js'
@@ -350,12 +351,12 @@ export function registerSourceTools(
       }
       const usage = extra?.usage
       const ranking = usage?.rankingProvider({ pin: extra?.autoPin === true })
-      const result = searchToolCatalog(entries, {
+      const result = neutralizeDiscoveryValue(searchToolCatalog(entries, {
         query: args.query,
         group: groupFilter,
         limit: args.limit,
         usage: ranking,
-      })
+      }), 'tool_search')
       if (isCheckedSearch(args.query)) {
         usage?.recordSearch({
           sessionId: context.sessionId,
