@@ -430,7 +430,7 @@ function calcStdDev(values: number[]): number {
 }
 
 export class ComparisonRunNotFoundError extends Error {
-  constructor(slot: 'A' | 'B') {
+  constructor(readonly slot: 'A' | 'B') {
     super(`Dojo run not found for slot ${slot}.`)
   }
 }

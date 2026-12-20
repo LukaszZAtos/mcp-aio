@@ -12117,8 +12117,12 @@ export async function createMcpAioApp(
 
   app.get('/api/dojo/compare', requireScope('traces:read'), requireOperatorRole, async (req, res) => {
     try {
-      if ([req.query.runAId, req.query.runBId].some(id => id !== undefined && typeof id !== 'string')) {
-        sendRedactedJson(res, 400, { error: 'Expected one run ID per comparison slot.' })
+      const invalid = ['runAId', 'runBId'].find(key => req.query[key] !== undefined && typeof req.query[key] !== 'string')
+      if (invalid) {
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+        sendRedactedJson(res, 400, {
+          code: 'INVALID_COMPARISON_PARAMETER', parameter: invalid, error: st(lang, 'learning.failures.kind.invalid_arguments'),
+        })
         return
       }
       const runAId = typeof req.query.runAId === 'string' && req.query.runAId.trim() ? req.query.runAId.trim() : null
@@ -12129,7 +12133,14 @@ export async function createMcpAioApp(
       })
       sendRedactedJson(res, 200, report)
     } catch (error) {
-      sendRedactedJson(res, error instanceof ComparisonRunNotFoundError ? 404 : 500, { error: describeError(error) })
+      if (error instanceof ComparisonRunNotFoundError) {
+        const lang = resolveServerLang(req.query.lang, req.header('accept-language'))
+        sendRedactedJson(res, 404, {
+          code: 'COMPARISON_RUN_NOT_FOUND', parameter: `run${error.slot}Id`, error: st(lang, 'ai-run-not-found', { 0: error.slot }),
+        })
+        return
+      }
+      sendRedactedJson(res, 500, { error: describeError(error) })
     }
   })
 

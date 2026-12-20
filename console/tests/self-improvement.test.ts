@@ -10886,7 +10886,11 @@ async function runTests(): Promise<void> {
               ] as const) {
                 const rejected = await fetch(`${base}/api/dojo/compare?${query}`, { headers: adminHeaders })
                 assert.equal(rejected.status, expected)
-                assert.ok(!('runA' in (await rejected.json() as object)))
+                const failure = await rejected.json() as { code: string; parameter: string; error: string }
+                assert.equal(failure.code, expected === 404 ? 'COMPARISON_RUN_NOT_FOUND' : 'INVALID_COMPARISON_PARAMETER')
+                assert.equal(failure.parameter, query.split('=')[0])
+                assert.ok(failure.error.length > 0)
+                assert.ok(!('runA' in failure))
               }
 
               // 34b. Simulate a stuck agent process with repeating error sequences via POST /api/dojo/health-guardian/simulate-stuck
