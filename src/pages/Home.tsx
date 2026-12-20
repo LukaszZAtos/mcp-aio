@@ -1,17 +1,29 @@
 import type { ReactElement } from 'react'
 
 import { deferred } from '../components/Deferred'
-import { CatalogSearch } from '../sections/CatalogSearch'
-import { Catalogue } from '../sections/Catalogue'
-import { Cost } from '../sections/Cost'
 import { Hero } from '../sections/Hero'
-import { Inside } from '../sections/Inside'
 import { SECTION_ORDER } from '../sections/layouts'
 
 /*
   The order and the layout of every section come from src/sections/layouts.ts.
   This file only maps a component to each id, so the narrative is in one place.
 */
+/* The second section and everything after the hero sit below the first paint.
+   Their copy and data live in their own chunks, loaded when the reader
+   approaches them. */
+const LazyCost = deferred('savings', 'scroll-mt-24 band-panel rhythm-short', () =>
+  import('../sections/Cost').then((m) => ({ default: m.Cost })),
+)
+const LazyCatalogue = deferred('tools', 'scroll-mt-24 band-page rhythm-tall', () =>
+  import('../sections/Catalogue').then((m) => ({ default: m.Catalogue })),
+)
+const LazyCatalogSearch = deferred('catalog-search', 'scroll-mt-24 band-page rhythm-mid', () =>
+  import('../sections/CatalogSearch').then((m) => ({ default: m.CatalogSearch })),
+)
+const LazyInside = deferred('inside', 'scroll-mt-24 band-page rhythm-short', () =>
+  import('../sections/Inside').then((m) => ({ default: m.Inside })),
+)
+
 /* The MCP Apps previews embed three full HTML documents and sample payloads;
    they are needed only when the reader reaches that gallery. */
 const LazyMcpApps = deferred(
@@ -105,11 +117,11 @@ const LazyImprovement = deferred('improvement', 'scroll-mt-24 band-panel rhythm-
 
 const RENDER: Record<string, () => ReactElement> = {
   hero: Hero,
-  savings: Cost,
-  tools: Catalogue,
+  savings: LazyCost,
+  tools: LazyCatalogue,
   'tool-catalog': LazyTools,
   hosts: LazyHosts,
-  'catalog-search': CatalogSearch,
+  'catalog-search': LazyCatalogSearch,
   knowledge: LazyKnowledge,
   ai: LazyAi,
   hosting: LazyHosting,
@@ -120,7 +132,7 @@ const RENDER: Record<string, () => ReactElement> = {
   quality: LazyAccuracy,
   learning: LazyLearning,
   improvement: LazyImprovement,
-  inside: Inside,
+  inside: LazyInside,
   proof: LazyProof,
   'agent-ux': LazyAgentUx,
   'mcp-apps': LazyMcpApps,

@@ -1,15 +1,16 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import type { ReactNode } from 'react'
 
 import { useI18n } from './i18n'
 import { canonicalUrl } from './i18n/seo'
 import { match, scrollToHash, useLocation } from './lib/router'
 import { Home } from './pages/Home'
-import { NotFound } from './pages/NotFound'
 import { Footer } from './sections/Footer'
 import { Nav } from './sections/Nav'
 
-/* The site is one product page: `/` plus the 404. Section links use hashes. */
+/* The site is one product page: `/` plus the 404. Section links use hashes.
+   The 404 page is not part of the home page, so it loads only when needed. */
+const LazyNotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 const routes: { path: string; render: () => ReactNode }[] = [{ path: '/', render: () => <Home /> }]
 
 export function App() {
@@ -50,7 +51,11 @@ export function App() {
       </a>
       <Nav />
       <main id="main" tabIndex={-1} className="min-h-[60vh] focus:outline-none">
-        {hit ? hit.render() : <NotFound />}
+        {hit ? hit.render() : (
+          <Suspense fallback={null}>
+            <LazyNotFound />
+          </Suspense>
+        )}
       </main>
       <Footer />
     </>

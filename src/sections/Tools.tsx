@@ -65,7 +65,17 @@ export function Tools() {
   return (
     <section id="tool-catalog" className="scroll-mt-24 band-panel rhythm-tall" aria-labelledby="tool-catalog-title" data-tools-catalog lang={lang}>
       <Container>
-        <SectionHeading id="tool-catalog-title" eyebrow={copy.eyebrow} title={copy.title} sub={copy.sub} />
+        <SectionHeading
+          id="tool-catalog-title"
+          eyebrow={copy.eyebrow}
+          title={
+            <>
+              {copy.title}
+              <span className="sr-only"> — {copy.eyebrow}</span>
+            </>
+          }
+          sub={copy.sub}
+        />
 
         <div className="col-span-12 mt-10 max-w-[640px]">
           <div className="relative">
