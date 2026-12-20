@@ -46,7 +46,10 @@ try {
   const deadline = new Date(Date.now() + 600_000).toISOString()
   const { task } = await first.call('task_add', { title: 'Verify release', note: deadline })
   const { id } = task
-  const snapshots = await Promise.all(workers.map(w => w.call('task_list', {})))
+  const snapshots = await Promise.all(workers.map(w => w.call('task_list', { detail: 'full' })))
+  assert.equal((await second.call('handover_list', {})).handovers.length, 0)
+  await first.call('handover_save', { title: 'Review', summary: id, next: ['Claim task'] })
+  assert.equal((await second.call('handover_list', {})).handovers[0].summary, id)
   const claims = await Promise.all(workers.map((w, index) => {
     const revision = snapshots[index].tasks[0].updatedAt
     assert.equal(revision, task.updatedAt)

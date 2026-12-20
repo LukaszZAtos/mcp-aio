@@ -137,7 +137,7 @@ export function registerTaskTools(
         const rows =
           detail === 'full'
             ? page.items
-            : page.items.map((task) => ({ id: task.id, title: task.title, status: task.status, updatedAt: task.updatedAt }))
+            : page.items.map((task) => ({ id: task.id, title: task.title, status: task.status }))
         return okJson({
           counts,
           count: page.returned,

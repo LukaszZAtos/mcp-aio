@@ -119,6 +119,9 @@ export const DEFAULT_CONTEXT_GUARD_CONFIG: ContextGuardConfig = {
 const SPILL_EXEMPT_TOOLS = new Set(['artifact_list', 'artifact_read', 'artifact_grep', 'artifact_delete'])
 
 const CACHE_EXEMPT_TOOLS = new Set([
+  // A peer can change shared work without invalidating this session's cache.
+  'task_list',
+  'handover_list',
   'tool_search',
   'tool_dispatch',
   'code_mode_exec',

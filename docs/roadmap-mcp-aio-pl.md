@@ -139,8 +139,10 @@ Test `node --import tsx tests/previous-assets.test.ts` w katalogu `console/` spr
 
 ## Iteracja 8 — współbieżne przejęcie zadania
 
-W serwerze wbudowanym w konsolę odczytaj `updatedAt` z `task_list` i przekaż tę samą wartość jako `expectedUpdatedAt` w `task_update`. Sprawdzenie i zapis odbywają się pod jedną blokadą. Jeśli inna sesja już zmieniła zadanie, narzędzie zwraca `TASK_CONFLICT`, a PATCH w API konsoli zwraca HTTP 409. Przed kolejną decyzją przeczytaj aktualny stan, w tym notatkę i dowód wykonania. Konsola przekazuje wersję automatycznie. Starszy klient pomijający pole nadal może nadpisać zmiany. Kontrola wersji nie zastępuje uprawnień ani dzierżawy.
+W serwerze wbudowanym w konsolę odczytaj `updatedAt` z `task_list` z parametrem `detail: full` i przekaż tę samą wartość jako `expectedUpdatedAt` w `task_update`. Sprawdzenie i zapis odbywają się pod jedną blokadą. Jeśli inna sesja już zmieniła zadanie, narzędzie zwraca `TASK_CONFLICT`, a PATCH w API konsoli zwraca HTTP 409. Przed kolejną decyzją przeczytaj aktualny stan, w tym notatkę i dowód wykonania. Konsola przekazuje wersję automatycznie. Starszy klient pomijający pole nadal może nadpisać zmiany. Kontrola wersji nie zastępuje uprawnień ani dzierżawy.
 
 W `console/` uruchom `npm run eval:handoff`. Dwa osobne procesy MCP przez stdio równolegle zgłaszają się po jeden rekord. Test przerywa zwycięski proces po zapisie wyniku w katalogu tymczasowym i czeka na zamknięcie transportu. Drugi agent przejmuje zadanie. Osobny klient recenzenta weryfikuje plik, zatwierdza wynik i ponawia ten sam zapis. Test wymaga jednego zwycięzcy i jednej decyzji. Notatka w scenariuszu zawiera właściciela, poprzednika, termin, dowód oraz decyzję. Przejęcie inicjuje klient testowy po potwierdzonej awarii. Termin jest metadanymi scenariusza.
 
 `node --import tsx tests/task-conflict.test.ts` sprawdza konflikt przez lokalne API, walidację, brak nadpisania i zgodność z klientem bez kontroli wersji.
+
+Test powtarza odczyt `task_list` z identycznymi argumentami po konflikcie i odczyt `handover_list` po zapisie przez inną sesję. Obydwie listy omijają pamięć podręczną odpowiedzi sesji. Skrócona lista zadań nadal zawiera tylko identyfikator, tytuł i status.
