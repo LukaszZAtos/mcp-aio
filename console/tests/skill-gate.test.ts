@@ -573,8 +573,37 @@ async function main(): Promise<void> {
       }
     }
 
-    // 7. Cancellation and an over-budget result make a run unsuccessful.
+    // Legacy session failures require complete evidence before changing the displayed reason.
     {
+      const server = await openServer(join(root, 'legacy'), 'legacy', {}, baselineSeed('legacy'))
+      try {
+        await createSkill(server, 'legacy')
+        for (const sessionId of ['clean', 'broken', 'partial', 'explicit']) {
+          const base = { sessionId, agent: 'skill-gate-test' }
+          const traces = server.stores.traces
+          traces.record({ ...base, kind: 'session-start', status: 'ok' })
+          traces.record({ ...base, kind: 'tool', tool: 'read', status: sessionId === 'broken' ? 'error' : 'ok' })
+          traces.record({ ...base, kind: 'session-end', status: 'error', meta: {
+            skillSlug: 'legacy', skillRunId: sessionId, calls: sessionId === 'partial' ? 2 : 1,
+            ...(sessionId === 'explicit' ? { failedTool: true } : {}),
+          } })
+        }
+        await server.stores.traces.waitForPending()
+        for (let replay = 0; replay < 2; replay++) {
+          const item = itemFor(await gateReport(server, { skill: 'legacy' }), 'legacy')!
+          assert.equal(item.runs.unsuccessful, 4)
+          assert.equal(item.recent.length, 4)
+          for (const run of item.recent) {
+            assert.deepEqual(run.reasons, [run.runId === 'clean' ? 'run_error' : 'tool_error'])
+          }
+        }
+      } finally {
+        await server.close()
+      }
+    }
+
+    {
+      // 7. Cancellation and an over-budget result make a run unsuccessful.
       const home = join(root, 'definition')
       const sessionId = 'gate-definition'
       const server = await openServer(home, sessionId, {}, baselineSeed(sessionId))

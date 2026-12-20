@@ -331,6 +331,26 @@ export interface SkillGateReport {
   gateTraceTool: 'skill_gate'
 }
 
+// Only reclassify legacy failures when the replay contains the entire
+// session and every reported tool call succeeded. Never rewrite the ledger.
+function collectRunErrors(events: TraceEvent[], ids: Set<string>) {
+  const calls = new Map<string, number>()
+  for (const { sessionId, kind, status, id, meta } of events) {
+    if (!sessionId) continue
+    if (kind === 'session-start') {
+      calls.set(sessionId, calls.has(sessionId) ? NaN : 0)
+    } else if (kind === 'tool' && calls.has(sessionId)) {
+      calls.set(sessionId, status === 'ok' && meta?.failure !== true ? calls.get(sessionId)! + 1 : NaN)
+    } else if (kind === 'session-end') {
+      const count = calls.get(sessionId)
+      if (count !== undefined && count === meta?.calls && meta.failedTool === undefined && status === 'error') {
+        ids.add(id)
+      }
+      calls.delete(sessionId)
+    }
+  }
+}
+
 function toReportItem(entry: SkillGateEntry, nowMs: number): SkillGateReportItem {
   const checks = skillGateChecks(entry, nowMs)
   const maxCost = Number(((entry.baseline.averageCostTokens * entry.thresholds.maxCostRatioPct) / 100).toFixed(2))
@@ -704,13 +724,14 @@ export class SkillGateService {
     return this.withRegistry(batch => this.syncInBatch(batch))
   }
 
-  private async syncInBatch(batch: GateBatch): Promise<SkillGateReport['sync']> {
+  private async syncInBatch(batch: GateBatch, runErrors?: Set<string>): Promise<SkillGateReport['sync']> {
     // A skill write and gate registration are separate commits. Reconcile
     // once per tracked skill before replay, never once per historical event.
     for (const entry of batch.entries) {
       await this.registerInBatch(batch, entry.skill, entry.slug)
     }
     const events = (await this.traces.read({ limit: 5000 })).slice().reverse()
+    if (runErrors) collectRunErrors(events, runErrors)
     let ingestedRuns = 0
     let duplicateRuns = 0
     const transitions: SkillGateReport['sync']['transitions'] = []
@@ -748,7 +769,8 @@ export class SkillGateService {
   }
 
   async report(filter: { status?: SkillGateStatus; skill?: string } = {}): Promise<SkillGateReport> {
-    const sync = await this.syncFromTrace()
+    const runErrors = new Set<string>()
+    const sync = await this.withRegistry(batch => this.syncInBatch(batch, runErrors))
     const { entries, skippedLines, damaged, file } = await this.store.list()
     const damagedSkillSlugs = filter.status ? [] : [...damaged]
       .filter(slug => /^[a-z0-9._-]{1,120}$/.test(slug) && (!filter.skill || slug === slugify(filter.skill, 'skill')))
@@ -763,7 +785,12 @@ export class SkillGateService {
         }
         return true
       })
-      .map((entry) => toReportItem(entry, nowMs))
+      .map((entry) => toReportItem({
+        ...entry,
+        recent: entry.recent.map(run => run.eventId && runErrors.has(run.eventId)
+          ? { ...run, reasons: run.reasons.map(reason => reason === 'tool_error' ? 'run_error' : reason) }
+          : run),
+      }, nowMs))
     const counts: SkillGateReport['counts'] = {
       total: items.length,
       candidate: items.filter((item) => item.status === 'candidate').length,

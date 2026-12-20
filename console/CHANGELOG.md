@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Skill failure history
+
+- Show a run error for legacy failed sessions when the trace includes the session start and every reported tool call succeeded. Keep explicit tool failures, incomplete traces, stored records and promotion decisions unchanged.
+
 ### Skill registry refresh
 
 - Keep the requested status order and coalesce refreshes during a slow read.
