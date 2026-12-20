@@ -104,10 +104,27 @@ export default { lookup, charsets, types, extensions, charset, contentType, exte
 `
 }
 
-function lazyToolRegistrationPlugin(): Plugin {
+function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {}): Plugin {
   return {
     name: 'lazy-tool-registration',
     setup(pluginBuild) {
+      if (options.lazyToolModules !== false) {
+        // R349: keep tool modules out of the startup chunk. The source module
+        // re-exports them synchronously; the production bundle gets wrappers
+        // that require the separate tools.cjs chunk on first tool registration.
+        pluginBuild.onLoad({ filter: /agent-env-mcp-server[\\/]src[\\/]tool-modules\.ts$/ }, async (args) => {
+          const source = await readFile(args.path, 'utf8')
+          const names = [...source.matchAll(/export\s*\{([^}]*)\}\s*from/g)]
+            .flatMap((match) => match[1]!.split(',').map((part) => part.trim()).filter(Boolean))
+            .map((part) => part.replace(/^type\s+/, '').split(/\s+as\s+/).pop()!)
+            .filter((name) => name && name !== 'default')
+          const wrappers = names
+            .map((name) => `export function ${name}(...args) { return __loadToolModules().${name}(...args) }`)
+            .join('\n')
+          const contents = `let __toolModules\nfunction __loadToolModules() {\n  if (!__toolModules) {\n    const req = process.getBuiltinModule('node:module').createRequire(import.meta.url)\n    __toolModules = req('./tools.cjs')\n    if (process.env.AGENT_ENV_LAZY_DIAGNOSTICS === '1') process.stderr.write(\`[lazy-tools] modules loaded t=\${performance.now().toFixed(1)}ms\\n\`)\n  }\n  return __toolModules\n}\n${wrappers}\n`
+          return { contents, loader: 'js' }
+        })
+      }
       pluginBuild.onResolve({ filter: /^iconv-lite$/ }, () => ({ path: 'iconv-lite-shim', namespace: 'iconv-shim' }))
       pluginBuild.onLoad({ filter: /.*/, namespace: 'iconv-shim' }, () => ({ contents: iconvLiteShim(), loader: 'js' }))
       pluginBuild.onResolve({ filter: /^(mime|mime-types)$/ }, () => ({ path: 'mime-shim', namespace: 'mime-shim' }))
@@ -226,6 +243,47 @@ await build({
   outfile: join(outDir, 'stdio.mjs'),
 })
 
+await build({
+  absWorkingDir: consoleRoot,
+  bundle: true,
+  splitting: false,
+  platform: 'node' as const,
+  format: 'cjs' as const,
+  target: ['node22'],
+  sourcemap: 'linked' as const,
+  sourcesContent: false,
+  minify: true,
+  charset: 'ascii' as const,
+  keepNames: true,
+  legalComments: 'none' as const,
+  external: ['vite'],
+  banner: {
+    js: "const __toolsImportMetaUrl = require('node:url').pathToFileURL(__filename).href;",
+  },
+  define: {
+    __BUILD_PRODUCT_VERSION__: JSON.stringify(packageJson.version),
+    'import.meta.url': '__toolsImportMetaUrl',
+  },
+  logLevel: 'warning' as const,
+  plugins: [
+    lazyToolRegistrationPlugin({ lazyToolModules: false }),
+    {
+      name: 'zod-global-shim',
+      setup(pluginBuild) {
+        // R349: every tool uses `import { z } from 'zod'`; reuse the startup
+        // bundle's Zod instance instead of shipping and initialising a second copy.
+        pluginBuild.onResolve({ filter: /^zod$/ }, () => ({ path: 'zod-global', namespace: 'zod-global' }))
+        pluginBuild.onLoad({ filter: /.*/, namespace: 'zod-global' }, () => ({
+          contents: 'const z = globalThis.__mcpAioZod; export { z }; export default z;',
+          loader: 'js',
+        }))
+      },
+    },
+  ],
+  entryPoints: [join(consoleRoot, 'agent-env-mcp-server', 'src', 'tool-modules.ts')],
+  outfile: join(outDir, 'tools.cjs'),
+})
+
 await mkdir(join(outDir, 'locales'), { recursive: true })
 const localeTables = { pl, en, de, es, uk, fr } as const
 for (const [lang, table] of Object.entries(localeTables)) {
@@ -238,7 +296,7 @@ await cp(join(consoleRoot, 'agent-env-mcp-server', 'golden', 'tasks'), join(outD
 await mkdir(join(outDir, 'docs', 'proof-agent-ux'), { recursive: true })
 await copyFile(join(consoleRoot, 'docs', 'proof-agent-ux', 'eval.json'), join(outDir, 'docs', 'proof-agent-ux', 'eval.json'))
 
-const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map'] as const
+const files = ['server.mjs', 'server.mjs.map', 'stdio.mjs', 'stdio.mjs.map', 'tools.cjs', 'tools.cjs.map'] as const
 const sizes: string[] = []
 for (const file of files) {
   const info = await stat(join(outDir, file))

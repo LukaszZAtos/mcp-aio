@@ -35,6 +35,28 @@ dropped and unserializable log entries. Truncation preserves emoji at the
 cut boundary by dropping the entire character when it cannot fit.
 See [the official-client comparison](docs/proof/r345-gateway-self-use-3.md).
 
+### Cold-start headroom without moving the 675 ms limit (R349)
+
+Profiled startup imports and moved work that the first request does not need
+out of the startup path: all 56 tool registration functions now load from a
+separate synchronous `tools.cjs` chunk on the first tool call, MCP Apps HTML
+views load on the first resource read, the Cloudflare PDF/CSV exporter loads
+on its route, the prompt-injection regex table compiles on the first sanitize
+call, and `SnapshotStore` key/config setup runs on the first snapshot or
+signing operation (the startup corruption scan stays). `tools.cjs` reuses the
+startup bundle's Zod through `globalThis.__mcpAioZod`, so there is one copy.
+Paired cold-start runs kept the 675 ms limit and cut the startup gate median by
+42–153 ms depending on host load (498.26 → 345.06 ms on `228721ba`; 440.29 →
+398.06 ms on final base `0f788721`). RSS after start fell from about 125 MB to
+108 MB, and all 7 context prefix hashes stayed identical to the committed
+table. The startup gate p95 at 50 clients improved in every paired run; the
+separate benchmark's p95 was noisy (162.99 → 174.52 ms in the final-base run,
+152.84 → 135.22 ms earlier), still far below its 1000 ms limit. First lazy
+tool calls took 7.4–213.3 ms, well below the 15 s tool timeout. Checks were added to the existing `tests/lazy-tools.test.ts` (88 suites
+stay 88) and failed on the baseline before passing. No version bump, publish,
+tag, tool change, threshold change or workflow change. Proof:
+`console/docs/proof/r349-cold-start-headroom.md`.
+
 ### SDK 2.6.1 upgrade blocked (R347)
 
 R347 stays on `@modelcontextprotocol/client` and `/server` `^2.6.0`. The npm

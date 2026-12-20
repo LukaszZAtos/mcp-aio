@@ -183,6 +183,9 @@ async function main(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 20))
     }
     assert.ok(ready, `server did not start: ${err.slice(-500)}`)
+    // R349: the tool modules are lazy. Starting the server and answering health
+    // must not load the separate tools.cjs chunk.
+    assert.doesNotMatch(err, /\[lazy-tools\] modules loaded/, 'lazy tool modules must not load at startup')
 
     // 1. Full catalogue hash before/after: every profile must match the snapshot.
     for (const profile of PROFILES) {
@@ -193,6 +196,7 @@ async function main(): Promise<void> {
       const hash = hashTools(tools)
       assert.equal(hash, snapshot.profiles[profile]!.hash, `${profile} tools/list hash changed`)
     }
+    assert.doesNotMatch(err, /\[lazy-tools\] modules loaded/, 'tools/list must not load the lazy tool modules')
 
     // 2. Concurrent first calls build the tool once.
     const calls = await Promise.all(
@@ -210,6 +214,29 @@ async function main(): Promise<void> {
       1,
       'concurrent calls must build memory_list once',
     )
+    assert.match(err, /\[lazy-tools\] modules loaded/, 'the first tools/call must load the lazy tool modules')
+
+    // 2b. R349: the first call of each lazy area works (heavy tools, parsers and
+    // clients were moved out of the startup chunk). Valid calls must not error.
+    const lazyFirstCalls: Array<{ name: string; arguments: Record<string, unknown> }> = [
+      { name: 'env_overview', arguments: {} },
+      { name: 'capability_lookup', arguments: { query: 'memory' } },
+      { name: 'tool_search', arguments: { query: 'memory note' } },
+      { name: 'optimization_journal_list', arguments: {} },
+      { name: 'browser_sessions_list', arguments: {} },
+      { name: 'doc_to_markdown', arguments: { path: 'docs/registry-ledger.md' } },
+    ]
+    for (const lazyCall of lazyFirstCalls) {
+      const response = await rpc(base, 'full', 'tools/call', lazyCall)
+      assert.equal(response.status, 200, `${lazyCall.name} first call status`)
+      const result = response.payload.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined
+      assert.ok(result, `${lazyCall.name} first call must return a result`)
+      assert.notEqual(
+        result.isError,
+        true,
+        `${lazyCall.name} first call failed: ${result.content?.[0]?.text?.slice(0, 300) ?? 'no text'}`,
+      )
+    }
 
     // 3. First call validates against the real schema, not the lightweight stub.
     const invalid = await rpc(base, 'full', 'tools/call', { name: 'memory_get', arguments: {} })

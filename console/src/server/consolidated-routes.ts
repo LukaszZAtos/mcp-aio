@@ -2,7 +2,6 @@ import type { Express, RequestHandler, Response } from 'express'
 import { z } from 'zod'
 
 import type { UnifiedStores } from '../../agent-env-mcp-server/src/runtime.js'
-import { generateCloudflarePagesStatisticsReport } from '../../agent-env-mcp-server/src/cloudflare/report-export.js'
 import { PathError, resolveInsideReal } from '../../agent-env-mcp-server/src/lib/fsx.js'
 import {
   matchProfessionalWorkflows,
@@ -412,6 +411,10 @@ export function registerConsolidatedRoutes(app: Express, deps: ConsolidatedRoute
             // Fall back to local deployment records when the remote API is unreachable.
           }
         }
+        // R349: the PDF/CSV exporter is only needed on this route.
+        const { generateCloudflarePagesStatisticsReport } = await import(
+          '../../agent-env-mcp-server/src/cloudflare/report-export.js'
+        )
         const report = generateCloudflarePagesStatisticsReport({
           request: {
             format: parsed.data.format,

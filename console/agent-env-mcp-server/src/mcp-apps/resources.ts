@@ -1,28 +1,28 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 
 import {
-  approvalsTasksHtml,
-  budgetHtml,
-  diffHtml,
-  memoryExplorerHtml,
-  oobApprovalsHtml,
-  serverStatusHtml,
-  testInspectorHtml,
-  tokenBudgetHtml,
-} from './views.js'
-import {
   MCP_APPS_MIME_TYPE,
   MCP_APPS_RESOURCE_DISPLAY_MODE_META,
   MCP_APPS_RESOURCES,
   mcpAppsDisplayModeMeta,
 } from './spec.js'
 
+type ViewFunction =
+  | 'approvalsTasksHtml'
+  | 'budgetHtml'
+  | 'diffHtml'
+  | 'memoryExplorerHtml'
+  | 'oobApprovalsHtml'
+  | 'serverStatusHtml'
+  | 'testInspectorHtml'
+  | 'tokenBudgetHtml'
+
 interface UiResourceDefinition {
   name: string
   uri: string
   title: string
   description: string
-  html: () => string
+  html: ViewFunction
 }
 
 const UI_RESOURCES: UiResourceDefinition[] = [
@@ -32,7 +32,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO server status and OOB approvals view',
     description:
       'Interactive MCP Apps view of the server version, profiles, tool count, last eval, last trace and pending out-of-band approvals with admin Approve/Reject actions. Read by the host after mcp_apps_status.',
-    html: serverStatusHtml,
+    html: 'serverStatusHtml',
   },
   {
     name: 'mcp-apps-diff',
@@ -40,7 +40,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO diff view',
     description:
       'Interactive MCP Apps view of a unified workspace diff with additions, deletions and coloured hunks. Read by the host after mcp_apps_diff.',
-    html: diffHtml,
+    html: 'diffHtml',
   },
   {
     name: 'mcp-apps-budget',
@@ -48,7 +48,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO budget, token cost and forecast view',
     description:
       'Interactive MCP Apps view of budget envelopes, spend, remaining limits, state, recent journal events and admin-only R210 per-token period budgets with a linear forecast. Read by the host after mcp_apps_budget.',
-    html: budgetHtml,
+    html: 'budgetHtml',
   },
   {
     name: 'mcp-apps-token-budget',
@@ -56,7 +56,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO token cost and budget view',
     description:
       'Focused MCP Apps view of per-token day, week and month budgets: limitTokens, limitUsd, warningPct, state and forecast. Admin scope is required for token data; non-admin results show a restricted notice.',
-    html: tokenBudgetHtml,
+    html: 'tokenBudgetHtml',
   },
   {
     name: 'mcp-apps-oob-approvals',
@@ -64,7 +64,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO OOB approvals view',
     description:
       'Focused MCP Apps view of pending out-of-band approvals with safe fields and Approve/Reject actions. Admin scope is required; arguments, digests, secrets and raw tokens are never included.',
-    html: oobApprovalsHtml,
+    html: 'oobApprovalsHtml',
   },
   {
     name: 'mcp-apps-approvals-tasks',
@@ -72,7 +72,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO approvals and tasks board',
     description:
       'Focused MCP Apps board of shared tasks (id, title, status, counts) and pending out-of-band approvals from the existing read-only task_list and mcp_apps_status tools. Safe fields only; approval arguments, digests, secrets and task notes are never rendered.',
-    html: approvalsTasksHtml,
+    html: 'approvalsTasksHtml',
   },
   {
     name: 'mcp-apps-memory-explorer',
@@ -80,7 +80,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO memory and knowledge explorer',
     description:
       'Focused MCP Apps explorer of memory keys and tags, skills, reflections, knowledge vault entries, RAG collections and graph entities returned by existing read-only memory and knowledge tools. Memory values, excerpts and raw content are never rendered.',
-    html: memoryExplorerHtml,
+    html: 'memoryExplorerHtml',
   },
   {
     name: 'mcp-apps-test-inspector',
@@ -88,7 +88,7 @@ const UI_RESOURCES: UiResourceDefinition[] = [
     title: 'MCP-AIO test and sandbox inspector',
     description:
       'Focused read-only MCP Apps inspector of the last tool test run (run id, counts, failure names and locations) and sandbox cells and executions (status, exit code, duration) from test_failures and sandbox_list. Failure messages, output tails, stdout, stderr, arguments and return values are never rendered.',
-    html: testInspectorHtml,
+    html: 'testInspectorHtml',
   },
 ]
 
@@ -114,16 +114,20 @@ export function registerMcpAppsResources(server: McpServer): void {
         mimeType: MCP_APPS_MIME_TYPE,
         _meta: uiMeta,
       },
-      async (uri) => ({
-        contents: [
-          {
-            uri: uri.href,
-            mimeType: MCP_APPS_MIME_TYPE,
-            text: resource.html(),
-            _meta: uiMeta,
-          },
-        ],
-      }),
+      async (uri) => {
+        // R349: the HTML documents stay in a lazy chunk until a host reads one.
+        const views = await import('./views.js')
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: MCP_APPS_MIME_TYPE,
+              text: views[resource.html](),
+              _meta: uiMeta,
+            },
+          ],
+        }
+      },
     )
   }
 }

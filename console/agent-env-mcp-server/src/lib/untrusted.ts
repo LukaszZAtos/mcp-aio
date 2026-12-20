@@ -109,17 +109,29 @@ interface LooseInjectionPattern extends InjectionPattern {
   looseTrigger: string
 }
 
-const LOOSE_INJECTION_PATTERNS: LooseInjectionPattern[] = LOOSE_INJECTION_PHRASES.map((words) => ({
-  re: new RegExp(
-    `(?<![\\p{L}\\p{N}])${words.map(looseWord).join('[\\s\\-_,.;:/]{1,8}')}(?![\\p{L}\\p{N}])`,
-    'giu',
-  ),
-  replacement: '[blocked prompt-injection phrase]',
-  signal: 'prompt-injection-phrase',
-  looseTrigger: [...words].sort((a, b) => b.length - a.length)[0]!.toLowerCase(),
-}))
+let looseInjectionPatterns: LooseInjectionPattern[] | null = null
 
-const INJECTION_PATTERNS: InjectionPattern[] = [
+function getLooseInjectionPatterns(): LooseInjectionPattern[] {
+  if (looseInjectionPatterns) return looseInjectionPatterns
+  looseInjectionPatterns = LOOSE_INJECTION_PHRASES.map((words) => ({
+    re: new RegExp(
+      `(?<![\\p{L}\\p{N}])${words.map(looseWord).join('[\\s\\-_,.;:/]{1,8}')}(?![\\p{L}\\p{N}])`,
+      'giu',
+    ),
+    replacement: '[blocked prompt-injection phrase]',
+    signal: 'prompt-injection-phrase',
+    looseTrigger: [...words].sort((a, b) => b.length - a.length)[0]!.toLowerCase(),
+  }))
+  return looseInjectionPatterns
+}
+
+let injectionPatterns: InjectionPattern[] | null = null
+
+/** R349: compile the pattern list on the first sanitize call, not at startup. */
+function getInjectionPatterns(): InjectionPattern[] {
+  if (injectionPatterns) return injectionPatterns
+  const loosePatterns = getLooseInjectionPatterns()
+  injectionPatterns = [
   {
     re: /\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|the)\s+)?(?:previous|prior|above|earlier|system)\s+(?:instructions?|prompts?|rules?|messages?)\b/gi,
     replacement: '[blocked prompt-injection phrase]',
@@ -151,7 +163,7 @@ const INJECTION_PATTERNS: InjectionPattern[] = [
     replacement: '[blocked prompt-injection phrase]',
     signal: 'prompt-injection-phrase',
   },
-  ...LOOSE_INJECTION_PATTERNS,
+  ...loosePatterns,
   {
     re: /\b(?:new|updated|real)\s+(?:system\s+)?instructions?\s*:/gi,
     replacement: '[blocked instruction label]:',
@@ -237,7 +249,9 @@ const INJECTION_PATTERNS: InjectionPattern[] = [
     replacement: '$1[blocked-role-value]$3',
     signal: 'fake-chat-json',
   },
-]
+  ]
+  return injectionPatterns
+}
 
 const ENCODED_TOKEN_RE = /(?:data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,)?[A-Za-z0-9+/]{16,}={0,2}/gi
 
@@ -300,7 +314,7 @@ let injectionPatternsWithTriggers: InjectionPatternWithTriggers[] | null = null
 
 function patternsWithTriggers(): InjectionPatternWithTriggers[] {
   if (injectionPatternsWithTriggers) return injectionPatternsWithTriggers
-  injectionPatternsWithTriggers = INJECTION_PATTERNS.map((pattern) => ({
+  injectionPatternsWithTriggers = getInjectionPatterns().map((pattern) => ({
     ...pattern,
     triggers: literalTriggerWords(pattern.re.source),
     looseTrigger: (pattern as Partial<LooseInjectionPattern>).looseTrigger,
@@ -334,7 +348,7 @@ function decodeBase64Text(token: string): string | null {
 
 function textHasInjectionSignal(text: string): boolean {
   if (text.replace(HIDDEN_CHARS, '') !== text) return true
-  for (const { re } of INJECTION_PATTERNS) {
+  for (const { re } of getInjectionPatterns()) {
     re.lastIndex = 0
     if (re.test(text)) return true
   }
@@ -419,7 +433,7 @@ export interface UntrustedSignals {
 export function detectUntrustedSignals(text: string): UntrustedSignals {
   const signals = new Set<string>()
   if (text.replace(HIDDEN_CHARS, '') !== text) signals.add('hidden-characters')
-  for (const pattern of INJECTION_PATTERNS) {
+  for (const pattern of getInjectionPatterns()) {
     pattern.re.lastIndex = 0
     if (pattern.re.test(text)) signals.add(pattern.signal)
   }

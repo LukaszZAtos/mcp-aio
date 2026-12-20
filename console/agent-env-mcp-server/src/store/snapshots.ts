@@ -247,6 +247,7 @@ export class SnapshotStore {
   private readonly keyFile: string
   private readonly masterFile: string
   private readonly lockDir: string
+  private initPromise: Promise<void> | null = null
 
   constructor(
     private readonly dir: string,
@@ -264,9 +265,31 @@ export class SnapshotStore {
     return corruptionSummary('snapshots')
   }
 
-  /** Reads every checkpoint once so unreadable ones move to quarantine at startup. */
+  /**
+   * Reads every checkpoint once so unreadable ones move to quarantine at
+   * startup. R349: this does not derive the signing key; init() runs on the
+   * first snapshot operation instead.
+   */
   async scanCorruption(): Promise<CorruptSummary> {
-    await this.list(10_000)
+    const files = await readdir(this.itemsDir, { withFileTypes: true }).catch(() => [])
+    for (const entry of files) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      const filePath = join(this.itemsDir, entry.name)
+      const raw = await readTextFile(filePath)
+      if (!raw) continue
+      const key = entry.name.replace(/\.json$/i, '')
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        await this.quarantine(filePath, key, 'invalid JSON')
+        continue
+      }
+      const record = parsed as WorkspaceSnapshotRecord
+      if (!record || typeof record.id !== 'string' || !record.envelope) {
+        await this.quarantine(filePath, key, 'record does not match the schema')
+      }
+    }
     return this.corruption()
   }
 
@@ -281,6 +304,16 @@ export class SnapshotStore {
   }
 
   async init(): Promise<void> {
+    if (!this.initPromise) {
+      this.initPromise = this.runInit().catch((error) => {
+        this.initPromise = null
+        throw error
+      })
+    }
+    return this.initPromise
+  }
+
+  private async runInit(): Promise<void> {
     await ensureDir(this.dir)
     await ensureDir(this.itemsDir)
     await this.ensureSigningKeyPair()
@@ -380,6 +413,7 @@ export class SnapshotStore {
     publicKeyFingerprint: string
     publicKeyPem: string
   }> {
+    await this.init()
     const key = await this.ensureSigningKeyPair()
     return {
       keyId: key.keyId,
@@ -400,6 +434,7 @@ export class SnapshotStore {
     signature: string
     signedAt: string
   }> {
+    await this.init()
     const key = await this.ensureSigningKeyPair()
     const sigBuf = cryptoSign(null, Buffer.from(payload, 'utf8'), createPrivateKey(key.privateKeyPem))
     return {
@@ -552,6 +587,7 @@ export class SnapshotStore {
   }
 
   async get(id: string): Promise<WorkspaceSnapshotRecord | null> {
+    await this.init()
     const clean = id.trim()
     if (!/^snap_[a-z0-9_]+$/i.test(clean)) return null
     const filePath = join(this.itemsDir, `${clean}.json`)
@@ -908,6 +944,7 @@ export class SnapshotStore {
   }
 
   async delete(id: string): Promise<boolean> {
+    await this.init()
     const clean = id.trim()
     if (!/^snap_[a-z0-9_]+$/i.test(clean)) return false
     return withLock(this.lockDir, 'snapshot-write', async () => {

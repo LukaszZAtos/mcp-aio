@@ -4,6 +4,10 @@ import { gunzipSync } from 'node:zlib'
 import { McpServer, ProtocolError, type ServerContext, type ServerExtension } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+// R349: the lazy tools.cjs chunk uses the same Zod instance as the startup
+// bundle. This keeps one copy of Zod in memory after the first tool call.
+;(globalThis as { __mcpAioZod?: typeof z }).__mcpAioZod = z
+
 import { AppsManager } from './apps/manager.js'
 import { InteractiveBrowserManager } from './browser/cdp.js'
 import { CloudflarePagesService } from './cloudflare/pages.js'
@@ -27,7 +31,64 @@ import { attachStructuredContent, fail, failCode, resultLimitOf, type ToolTextRe
 import { checkProcessToolsRateLimit, toolRateLimitTokenRef } from './lib/tool-rate-limit.js'
 import { writeLog } from './lib/structured-log.js'
 import { nearestFieldName } from './lib/tool-name-match.js'
-import { usageQueryClass } from './tools/tool-search.js'
+import {
+  registerAgentControlTools,
+  registerAppTools,
+  registerAuditTools,
+  registerFeedbackTools,
+  registerArtifactTools,
+  registerAutomationTools,
+  registerBridgeTools,
+  registerBrowserTools,
+  registerCloudflareTools,
+  registerDojoSchedulerAndInteractionTools,
+  registerEnvTools,
+  registerEvolutionTools,
+  registerGatewayTools,
+  registerGitTools,
+  registerTestTools,
+  registerOutcomeTools,
+  registerGroundedReflectionTools,
+  registerPromotionTools,
+  registerTrajectoryTools,
+  registerEvaluationTools,
+  registerRoutingTools,
+  registerBudgetTools,
+  registerOptimizationTools,
+  registerContextOptimizerTool,
+  registerGoalTools,
+  registerOptimizationJournalTools,
+  registerContinuousImprovementTools,
+  registerHandoverTools,
+  registerHttpTools,
+  registerInferenceTools,
+  registerMemoryTools,
+  registerOrchestratorTools,
+  registerProductTools,
+  registerProcessTools,
+  registerPullRequestTools,
+  registerDeployTools,
+  registerPromptTools,
+  registerRagTools,
+  registerSandboxTools,
+  registerSecretTools,
+  registerSkillTools,
+  registerSourceTools,
+  registerSqliteTools,
+  registerTaskTools,
+  registerTraceTools,
+  registerTokenTools,
+  registerWebTools,
+  registerWorkflowTools,
+  registerVerificationAndWorkflowCatalogTools,
+  registerWorkspaceTools,
+  registerTimeTools,
+  registerDocumentTools,
+  registerDiscoveryTools,
+  registerSymbolTools,
+  registerPlanningNotebookTool,
+  usageQueryClass,
+} from './tool-modules.js'
 import { emitOtelBudgetState, otelConfigFrom } from './lib/otel.js'
 import { buildBudgetAlertData, shortTokenLabel } from './lib/operator-alerts.js'
 import { computeToolsDigest, TOOLS_DIGEST_EXTENSION_ID, type ToolDefinitionForDigest } from './lib/tools-digest.js'
@@ -154,68 +215,16 @@ import { TokenStore } from './store/tokens.js'
 import { TraceStore } from './store/traces.js'
 import { UsageLearningStore } from './store/usage-learning.js'
 import { WorkflowStore } from './store/workflows.js'
-import { registerAgentControlTools } from './tools/agents.js'
-import { registerAppTools } from './tools/apps.js'
-import { registerAuditTools } from './tools/audit.js'
-import { registerFeedbackTools } from './tools/feedback.js'
-import { registerArtifactTools } from './tools/artifacts.js'
-import { registerAutomationTools } from './tools/automations.js'
-import { registerBridgeTools } from './tools/bridge.js'
-import { registerBrowserTools } from './tools/browser.js'
-import { registerCloudflareTools } from './tools/cloudflare.js'
-import { registerDojoSchedulerAndInteractionTools } from './tools/dojo-scheduler.js'
-import { registerEnvTools, TOOL_GROUPS } from './tools/env.js'
-import { registerEvolutionTools } from './tools/evolution.js'
-import { registerGatewayTools } from './tools/gateway.js'
-import { registerGitTools } from './tools/git.js'
-import { registerTestTools } from './tools/test.js'
-import { registerOutcomeTools } from './tools/outcome.js'
-import { registerGroundedReflectionTools } from './tools/reflect.js'
+import { TOOL_GROUPS } from './tools/env.js'
 import { OutcomeStore } from './store/outcomes.js'
 import { GroundedReflectionStore } from './store/grounded-reflections.js'
 import { PromotionStore } from './store/promotions.js'
 import { SkillGateService, skillGateThresholdsFromConfig } from './store/skill-gate.js'
-import { registerPromotionTools } from './tools/promotion.js'
 import { CandidateStore } from './store/candidates.js'
-import { registerTrajectoryTools } from './tools/trajectory.js'
-import { registerEvaluationTools } from './tools/evaluation.js'
-import { registerRoutingTools } from './tools/routing.js'
-import { registerBudgetTools } from './tools/budget.js'
-import { registerOptimizationTools } from './tools/optimization.js'
-import { registerContextOptimizerTool } from './tools/context-optimizer.js'
 import { GoldenRunStore } from './store/golden.js'
-import { registerGoalTools } from './tools/goals.js'
-import { registerOptimizationJournalTools } from './tools/optimization-journal.js'
 import { ContinuousImprovementStore } from './store/continuous-improvement.js'
-import { registerContinuousImprovementTools } from './tools/continuous-improvement.js'
-import { registerHandoverTools } from './tools/handovers.js'
-import { registerHttpTools } from './tools/http.js'
-import { registerInferenceTools } from './tools/inference.js'
-import { registerMemoryTools } from './tools/memory.js'
-import { registerOrchestratorTools } from './tools/orchestrator.js'
-import { registerProductTools } from './tools/product.js'
-import { registerProcessTools } from './tools/processes.js'
-import { registerPullRequestTools } from './tools/pull-request.js'
-import { registerDeployTools } from './tools/deploy.js'
-import { registerPromptTools } from './tools/prompts.js'
-import { registerRagTools } from './tools/rag.js'
-import { registerSandboxTools } from './tools/sandbox.js'
-import { registerSecretTools } from './tools/secrets.js'
-import { registerSkillTools } from './tools/skills.js'
-import { registerSourceTools, type RegisteredToolCatalogEntry } from './tools/sources.js'
-import { registerSqliteTools } from './tools/sqlite.js'
-import { registerTaskTools } from './tools/tasks.js'
-import { newSessionId, registerTraceTools } from './tools/telemetry.js'
-import { registerTokenTools } from './tools/tokens.js'
-import { registerWebTools } from './tools/web.js'
-import { registerWorkflowTools } from './tools/workflows.js'
-import { registerVerificationAndWorkflowCatalogTools } from './tools/verification.js'
-import { registerWorkspaceTools } from './tools/workspace.js'
-import { registerTimeTools } from './tools/time.js'
-import { registerDocumentTools } from './tools/documents.js'
-import { registerDiscoveryTools } from './tools/discovery.js'
-import { registerSymbolTools } from './tools/symbols.js'
-import { registerPlanningNotebookTool } from './tools/notebook.js'
+import { newSessionId } from './tools/telemetry.js'
+import type { RegisteredToolCatalogEntry } from './tools/sources.js'
 import { PlanningNotebookStore } from './store/planning-notebook.js'
 import { FeedbackStore } from './store/feedback.js'
 import { PromptHistoryStore } from './store/prompt-history.js'
@@ -1129,7 +1138,7 @@ export async function createUnifiedStores(
     reflections.init(),
     evals.init(),
     runs.init(),
-    snapshots.init(),
+    // R349: snapshot signing-key setup is lazy; scanCorruption() stays at startup.
     sandboxes.init(),
     orchestrator.init(),
     collaborations.init(),
