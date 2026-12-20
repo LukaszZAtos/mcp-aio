@@ -50,4 +50,11 @@ No owner-decision task was encountered, so no owner-decision item was skipped or
 
 ## 4. Final CI after push
 
-Pending.
+**Commit:** `c0b46468` (`R384 T123 document and guard upstream probe failure codes`), pushed to `main` at 2026-12-20 11:00 UTC.
+
+- **CI push run `50616088616`:** **success** — all 21 jobs passed, including `Operator console` and `Console widths` (other chats fixed their catalogue keys before this run). URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50616088616
+- **Other push workflows:** Server startup and memory gate `50616088614` success; Distribution `50616088625` success; Lighthouse `50616088658` success.
+- **Known blocked check-runs:** `Page against the repository` and `Deploy production site` failed in the Site version workflow `50616088683`. They wait on the deploy credential and were not touched.
+- **Check-runs for `c0b46468`:** 28 total — 26 success, 2 failures (`Page against the repository`, `Deploy production site`).
+- No duplicate CI run was dispatched; the push run started on its own.
+- **This proof update** is committed with `[skip ci]`.
