@@ -399,6 +399,11 @@ function isInferenceFile(value: unknown): boolean {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v!.providers)
 }
 
+function nextRevision(previous: string): string {
+  const prior = Date.parse(previous)
+  return new Date(Math.max(Date.now(), Number.isFinite(prior) ? prior + 1 : 0)).toISOString()
+}
+
 export class InferenceProviderStore {
   private readonly filePath: string
   private readonly lockDir: string
@@ -653,7 +658,9 @@ export class InferenceProviderStore {
       envVarName?: string | null
       extraHeaders?: Record<string, string>
       enabled?: boolean
+      credentialsChanged?: boolean
     },
+    expectedUpdatedAt?: string,
   ): Promise<InferenceProviderPublicView> {
     return withLock(this.lockDir, 'inference-providers', async () => {
       const data = await this.load()
@@ -662,6 +669,10 @@ export class InferenceProviderStore {
         throw new Error(`No AI provider "${id}" found.`)
       }
 
+      if (expectedUpdatedAt !== undefined && target.updatedAt !== expectedUpdatedAt) {
+        throw new Error('Provider changed during model discovery. Refresh the provider and try again.')
+      }
+      const before = { ...target }
       if (patch.name !== undefined && !target.builtin) {
         const clean = patch.name.trim()
         if (!clean || clean.length > 80) throw new Error('The AI provider name must be 1-80 characters.')
@@ -695,7 +706,16 @@ export class InferenceProviderStore {
       if (patch.enabled !== undefined) {
         target.enabled = patch.enabled
       }
-      target.updatedAt = new Date().toISOString()
+      // Saving a new key can reuse the same vault name.
+      if (target.baseUrl !== before.baseUrl || target.defaultModel !== before.defaultModel ||
+          target.enabled !== before.enabled || target.envVarName !== before.envVarName ||
+          target.secretName !== before.secretName || patch.credentialsChanged ||
+          JSON.stringify(target.extraHeaders) !== JSON.stringify(before.extraHeaders)) {
+        target.lastTestedAt = null
+        target.lastTestOk = null
+        target.lastTestError = null
+      }
+      target.updatedAt = nextRevision(target.updatedAt)
       await this.save(data)
       return this.toPublicView(target, data.defaultProviderId)
     })
@@ -720,12 +740,13 @@ export class InferenceProviderStore {
   async recordTestOutcome(
     id: string,
     outcome: { ok: boolean; error: string | null; discoveredModels?: string[] },
+    expectedUpdatedAt: string,
   ): Promise<InferenceProviderPublicView | null> {
     return withLock(this.lockDir, 'inference-providers', async () => {
       const data = await this.load()
       const target = data.providers.find((p) => p.id === id)
-      if (!target) return null
-      const now = new Date().toISOString()
+      if (!target || target.updatedAt !== expectedUpdatedAt) return null
+      const now = nextRevision(target.updatedAt)
       target.lastTestedAt = now
       target.lastTestOk = outcome.ok
       target.lastTestError = outcome.error

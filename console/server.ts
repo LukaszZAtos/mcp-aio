@@ -9201,6 +9201,7 @@ export async function createMcpAioApp(
         defaultModel: parsed.data.defaultModel,
         models: parsed.data.models,
         ...(nextSecretName !== undefined ? { secretName: nextSecretName } : {}),
+        credentialsChanged: !existing.builtin && Boolean(parsed.data.apiKey?.trim()),
         envVarName: parsed.data.envVarName,
         extraHeaders: parsed.data.extraHeaders,
         enabled: parsed.data.enabled,

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { config } from '../agent-env-mcp-server/src/config.js'
+import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
+import { InferenceProviderStore } from '../agent-env-mcp-server/src/store/inference.js'
 import { createServer } from 'node:http'
-import { generateStructuredJsonWithProvider, runInferenceChatTurn } from '../agent-env-mcp-server/src/ai/router.js'
+import { fetchProviderModels, generateStructuredJsonWithProvider, runInferenceChatTurn, testInferenceProvider } from '../agent-env-mcp-server/src/ai/router.js'
 import { apiRequest, ApiRequestError } from '../src/lib/api.js'
 
 const originalFetch = globalThis.fetch
@@ -160,3 +166,68 @@ for (const structured of [false, true]) {
   }
 }
 console.log('PASS Gemini chat and structured JSON respect cancellation and timeout without replay')
+
+// Resolve the race deterministically by editing the provider after dispatch, before the reply.
+const home = await mkdtemp(join(tmpdir(), 'inference-revision-'))
+try {
+  const secrets = new SecretStore(join(home, 'secrets.json'))
+  await secrets.init()
+  await secrets.set({ name: 'probe-key', value: 'fixture' })
+  const store = new InferenceProviderStore(
+    { ...config, home, inferenceProvidersFile: join(home, 'providers.json') }, secrets, { allowLoopback: true },
+  )
+  await store.init()
+  const { id } = await store.add({
+    name: 'Test', baseUrl: 'http://127.0.0.1:8080/v1', apiFormat: 'openai-compatible',
+    defaultModel: 'first', secretName: 'probe-key',
+  })
+  const models = () => Response.json({ data: [{ id: 'discovered' }] })
+  const success = () => Response.json({ choices: [{ message: { content: 'OK' } }] })
+  globalThis.fetch = async (_, options) => options?.method === 'GET' ? models() : success()
+  assert.equal((await testInferenceProvider(store, id)).ok, true)
+  assert.equal((await store.get(id))?.lastTestOk, true)
+  await fetchProviderModels(store, id)
+  assert.equal((await store.get(id))?.lastTestOk, true, 'model discovery preserves the connection test')
+  const renamed = await store.update(id, { name: 'New label', secretName: 'probe-key' })
+  assert.equal(renamed.lastTestOk, true)
+  const rotated = await store.update(id, { secretName: 'probe-key', credentialsChanged: true })
+  assert.equal(rotated.lastTestOk, null)
+  assert.equal((await testInferenceProvider(store, id)).ok, true)
+  const edited = await store.update(id, { defaultModel: 'second' })
+  assert.equal(edited.lastTestOk, null, 'a successful test belongs to its tested model')
+  for (const status of [200, 503]) {
+    let calls = 0
+    globalThis.fetch = async (_, options) => {
+      if (options?.method === 'GET') return models()
+      calls++
+      await store.update(id, { defaultModel: 'new-' + status, models: ['latest'] })
+      return status === 200 ? success() : new Response('unavailable', { status })
+    }
+    const result = await testInferenceProvider(store, id)
+    assert.equal(result.ok, false)
+    assert.match(result.error ?? '', /changed/i)
+    assert.equal(calls, 1)
+    const current = await store.get(id)
+    assert.equal(current?.lastTestedAt, null)
+    assert.equal(current?.lastTestError, null)
+    assert.deepEqual(current?.models, ['new-' + status, 'latest'])
+  }
+  globalThis.fetch = async () => {
+    await store.update(id, { defaultModel: 'final', models: ['current'] })
+    return models()
+  }
+  await assert.rejects(fetchProviderModels(store, id), /changed/i)
+  let posts = 0
+  globalThis.fetch = async (_, options) => {
+    if (options?.method === 'POST') posts++
+    await store.update(id, { enabled: false })
+    return models()
+  }
+  assert.equal((await testInferenceProvider(store, id)).ok, false)
+  assert.equal(posts, 0, 'disabling a provider during discovery stops the ping')
+  assert.deepEqual((await store.get(id))?.models, ['final', 'current'])
+  console.log('PASS provider edits invalidate prior tests and reject late discovery, success and failure')
+} finally {
+  globalThis.fetch = originalFetch
+  await rm(home, { recursive: true, force: true })
+}

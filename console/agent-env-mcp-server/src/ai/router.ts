@@ -662,6 +662,31 @@ export async function generateStructuredJsonWithProvider<T>(input: {
   return safeParseJsonObject(turn.text) as T
 }
 
+async function discoverModels(
+  provider: InferenceProviderRecord,
+  apiKey: string,
+  allowLoopback: boolean,
+  timeoutMs: number,
+): Promise<string[]> {
+  const baseUrl = await validateInferenceBaseUrl(provider.baseUrl, allowLoopback)
+  const res = await fetch(`${baseUrl}/models`, {
+    method: 'GET',
+    headers: buildOpenAiHeaders(provider, apiKey),
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  if (!res.ok) {
+    const raw = await res.text().catch(() => '')
+    throw new Error(
+      `Could not fetch the model list from ${provider.name} (HTTP ${res.status}): ${redactText(raw).slice(0, 240)}`,
+    )
+  }
+  const parsed = (await res.json()) as { data?: Array<{ id?: string }> }
+  return (Array.isArray(parsed.data) ? parsed.data : [])
+    .map((m) => (typeof m?.id === 'string' ? m.id.trim() : ''))
+    .filter(Boolean)
+    .slice(0, 80)
+}
+
 export async function fetchProviderModels(
   store: InferenceProviderStore,
   providerId: string,
@@ -695,26 +720,9 @@ export async function fetchProviderModels(
     }
   }
 
-  const baseUrl = await validateInferenceBaseUrl(provider.baseUrl, store.allowLoopback)
-  const res = await fetch(`${baseUrl}/models`, {
-    method: 'GET',
-    headers: buildOpenAiHeaders(provider, creds.apiKey),
-    signal: AbortSignal.timeout(timeoutMs),
-  })
-  if (!res.ok) {
-    const raw = await res.text().catch(() => '')
-    throw new Error(
-      `Could not fetch the model list from ${provider.name} (HTTP ${res.status}): ${redactText(raw).slice(0, 240)}`,
-    )
-  }
-  const parsed = (await res.json()) as { data?: Array<{ id?: string }> }
-  const discovered = (Array.isArray(parsed.data) ? parsed.data : [])
-    .map((m) => (typeof m?.id === 'string' ? m.id.trim() : ''))
-    .filter(Boolean)
-    .slice(0, 80)
-
+  const discovered = await discoverModels(provider, creds.apiKey, store.allowLoopback, timeoutMs)
   if (discovered.length > 0) {
-    await store.update(provider.id, { models: discovered })
+    await store.update(provider.id, { models: discovered }, provider.updatedAt)
   }
 
   return {
@@ -737,18 +745,22 @@ export async function testInferenceProvider(
   }
 
   let usage: TokenBreakdown & { usageTokens: number } = { usageTokens: 0 }
+  let discoveredModels: string[] | undefined
+  let error: string | null = null
+  let replyExcerpt: string | null = null
   try {
-    const { apiKey } = await store.resolveActiveProvider(provider.id)
-    let discoveredModels: string[] | undefined
-
+    const { apiKey, provider: active } = await store.resolveActiveProvider(provider.id)
+    if (active.updatedAt !== provider.updatedAt) throw new Error('Provider changed before the test.')
     if (provider.apiFormat === 'openai-compatible') {
       try {
-        const fetched = await fetchProviderModels(store, provider.id, Math.min(timeoutMs, 10_000))
-        if (fetched.liveFetched && fetched.models.length > 0) {
-          discoveredModels = fetched.models
-        }
+        // Save the list and test outcome in one conditional write, after the ping.
+        const models = await discoverModels(provider, apiKey, store.allowLoopback, Math.min(timeoutMs, 10_000))
+        if (models.length) discoveredModels = models
       } catch {
-        // Some custom endpoints omit /models even when /chat/completions works
+        // Some custom endpoints omit /models even when /chat/completions works.
+      }
+      if ((await store.get(provider.id))?.updatedAt !== provider.updatedAt) {
+        throw new Error('Provider changed during discovery.')
       }
     }
 
@@ -765,39 +777,23 @@ export async function testInferenceProvider(
     usage = { usageTokens: turn.usageTokens, promptTokens: turn.promptTokens, completionTokens: turn.completionTokens }
     if (!turn.text) throw new Error('Provider test returned no text.')
 
-    await store.recordTestOutcome(provider.id, {
-      ok: true,
-      error: null,
-      discoveredModels,
-    })
-
-    return {
-      ok: true,
-      providerId: provider.id,
-      providerName: provider.name,
-      model: provider.defaultModel,
-      latencyMs: Date.now() - started,
-      ...usage,
-      replyExcerpt: redactText(turn.text).slice(0, 160),
-      discoveredModelsCount: discoveredModels?.length ?? null,
-      error: null,
-    }
+    replyExcerpt = redactText(turn.text).slice(0, 160)
   } catch (err) {
-    const message = redactText(err instanceof Error ? err.message : String(err)).slice(0, 400)
-    await store.recordTestOutcome(provider.id, {
-      ok: false,
-      error: message,
-    })
-    return {
-      ok: false,
-      providerId: provider.id,
-      providerName: provider.name,
-      model: provider.defaultModel,
-      latencyMs: Date.now() - started,
-      ...usage,
-      replyExcerpt: null,
-      discoveredModelsCount: null,
-      error: message,
-    }
+    error = redactText(err instanceof Error ? err.message : String(err)).slice(0, 400)
+  }
+  const saved = await store.recordTestOutcome(provider.id, {
+    ok: error === null, error, discoveredModels,
+  }, provider.updatedAt)
+  if (!saved) error = 'Provider changed during the test. Refresh the provider and try again.'
+  return {
+    ok: error === null,
+    providerId: provider.id,
+    providerName: provider.name,
+    model: provider.defaultModel,
+    latencyMs: Date.now() - started,
+    ...usage,
+    replyExcerpt: saved ? replyExcerpt : null,
+    discoveredModelsCount: saved ? discoveredModels?.length ?? null : null,
+    error,
   }
 }

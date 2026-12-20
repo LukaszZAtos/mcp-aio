@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Provider configuration changes
+
+Changing the model, endpoint, credentials, headers or enabled state clears the
+previous connection test. A late reply cannot replace a newer configuration's
+test status or model list. Renaming a provider preserves its test. The console
+keeps failed test messages visible when the provider list refreshes.
+
 ### Inference monitor
 
 Empty text fails a provider ping. The latency monitor skips disabled, unconfigured

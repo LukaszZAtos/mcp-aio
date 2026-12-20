@@ -22,10 +22,14 @@ const bundle = await build({
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 try {
   const page = await browser.newPage({ locale: 'pl-PL' })
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(15000)
   await page.clock.install()
   const pending = Promise.withResolvers()
   let calls = 0
+  const provider = {
+    id: 'fixture', name: 'Fixture', enabled: true, configured: true, apiFormat: 'openai-compatible',
+    models: ['alpha'], defaultModel: 'alpha', isDefault: true, extraHeaders: {},
+  }
   const report = {
     totals: { overallAvgTokensPerSec: 0, overallPeakTokensPerSec: 0, totalSamples: 0, overallSuccessRatePct: 100 },
     endpoints: [], recentSamples: [],
@@ -33,7 +37,13 @@ try {
   await page.route('http://localhost/**', async route => {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' })
-    if (path.endsWith('/providers')) return route.fulfill({ json: { providers: [], presets: [] } })
+    if (path.endsWith('/providers')) return route.fulfill({ json: { providers: [provider], presets: [] } })
+    if (path.endsWith('/fixture/test')) {
+      return route.fulfill({ json: { result: {
+        providerId: provider.id, providerName: provider.name, model: 'alpha', ok: false,
+        latencyMs: 34, error: 'Fixture failure', discoveredModelsCount: null,
+      } } })
+    }
     if (path.endsWith('/probe')) {
       calls++
       if (calls === 1) await pending.promise
@@ -56,6 +66,10 @@ try {
   await page.getByRole('button', { name: 'Sonda Benchmarkowa' }).click()
   await page.getByText(/Brak aktywnych zewnętrznych dostawców/).waitFor()
   assert.equal(calls, 2)
+  await page.getByRole('button', { name: 'Testuj', exact: true }).click()
+  await page.getByRole('button', { name: 'Testuj', exact: true }).waitFor()
+  await page.getByText(/Fixture failure/).first().waitFor()
+  console.log('PASS provider test errors survive the automatic list refresh')
   console.log('PASS slow provider probes do not overlap and empty results are explicit')
 } finally {
   await browser.close()

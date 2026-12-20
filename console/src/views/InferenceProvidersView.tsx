@@ -44,7 +44,9 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   const [data, setData] = useState<InferenceProvidersResponse | null>(null)
   const [monitor, setMonitor] = useState<InferenceLatencyMonitorResponse | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [operationError, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const error = operationError ?? loadError
   const [feedback, setFeedback] = useState<string | null>(null)
 
   // Real-time D3 Latency Monitor controls
@@ -93,23 +95,31 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     text: string
   } | null>(null)
 
+  const loadRevision = useRef(0)
   const loadData = useCallback(async () => {
+    const revision = ++loadRevision.current
     try {
       // R180: the provider list and the form must not depend on the latency
       // monitor. A monitor error leaves the previous chart and the provider
       // panel usable instead of rejecting the whole load.
       const res = await apiRequest<InferenceProvidersResponse>('/api/inference/providers')
+      if (revision !== loadRevision.current) return
       setData(res)
-      setError(null)
+      setLastTestResult(previous => previous && res.providers.some(p =>
+        p.id === previous.providerId && p.defaultModel === previous.model &&
+        p.lastTestedAt && p.lastTestOk === previous.ok
+      ) ? previous : null)
+      setLoadError(null)
       setPlayProviderId((prev) => res.providers.some(p => p.id === prev) ? prev : res.defaultProviderId || res.providers[0]?.id || '')
       const monRes = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor').catch(
         () => null,
       )
-      if (monRes) setMonitor(monRes)
+      if (monRes && revision === loadRevision.current) setMonitor(monRes)
     } catch (err) {
-      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
+      if (revision !== loadRevision.current) return
+      setLoadError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
     } finally {
-      setLoading(false)
+      if (revision === loadRevision.current) setLoading(false)
     }
   }, [])
 
@@ -633,7 +643,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         <ListState
           kind="error"
           message={safeErrorMessage(error, __t('r352.error.none'))}
-          onAction={() => void loadData()}
+          onAction={() => { setError(null); void loadData() }}
         />
       )}
 
