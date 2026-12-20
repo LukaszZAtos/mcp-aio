@@ -7,4 +7,4 @@
 - `console/docs/upstream-probes.md`: migration to JSON env-var-to-URL binding; old `auth_not_bound` removed; no fallback. Research: `console/docs/research/r386-auth-url-binding.md`.
 - Gates PASS: `npm test` (88), resilience, lint, build, i18n:gate, security:scan, verify:generated, context-cost, check:facts, verify:docs, memory, startup, recall gate (5327 chunks). Other-chat `rag-lexicon.ts` absent; untouched.
 - No proposal; T125–T128 remain.
-- CI run 50619414792: 20/21; Operator console hit RAG cap. This push condenses docs and uses main's 1500 proof chunk cap fix; expect green.
+- CI run 50622098088 at 81b4ece6: 21/21 jobs success. Earlier eab run hit the 6000-chunk RAG cap and stale scan report; fixed by main proof chunk size change and scan refresh.
