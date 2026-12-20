@@ -8218,5 +8218,10 @@
     "key": "inference.noProbeTargets",
     "pl": "Brak aktywnych zewnętrznych dostawców z kluczem API. Dla Gemini użyj testu połączenia.",
     "en": "No enabled external providers have an API key. For Gemini, use the connection test."
+  },
+  {
+    "key": "inference.probeCost",
+    "pl": "Automonitor odświeża tylko raport. Ręczna sonda odpytuje do dwóch modeli każdego aktywnego zewnętrznego dostawcy i może wiązać się z opłatami.",
+    "en": "Auto-monitor only refreshes the report. A manual probe calls up to two models per active external provider and may incur charges."
   }
 ]

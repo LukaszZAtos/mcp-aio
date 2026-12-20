@@ -27,5 +27,6 @@
   "catalog.lastSuccess": "Dernier succès {0}",
   "catalog.syncError": "Échec de la dernière actualisation",
   "ai-skill-approval-changed": "La validation de la compétence sélectionnée automatiquement a changé. Relancez la tâche.",
-  "inference.noProbeTargets": "Aucun fournisseur externe actif ne dispose d’une clé API. Pour Gemini, utilisez le test de connexion."
+  "inference.noProbeTargets": "Aucun fournisseur externe actif ne dispose d’une clé API. Pour Gemini, utilisez le test de connexion.",
+  "inference.probeCost": "Le suivi automatique actualise uniquement le rapport. Le test manuel interroge jusqu’à deux modèles par fournisseur externe actif et peut entraîner des frais."
 }

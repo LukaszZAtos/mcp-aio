@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Inference auto-monitor
+
+- Refresh the report every five seconds while the tab is visible. Automatic
+  monitoring no longer starts provider calls. The manual benchmark still
+  probes up to two models per active external provider and can incur charges.
+- Ignore older reports that arrive after a manual benchmark starts.
+
 ### Provider comparisons
 
 - Calculate latency and throughput percentiles using the same nearest-rank rule

@@ -100,6 +100,22 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   } | null>(null)
 
   const loadRevision = useRef(0)
+  const monitorRevision = useRef(0)
+  const monitorPending = useRef(false)
+  const refreshMonitor = useCallback(async () => {
+    if (probePending.current) return
+    const revision = ++monitorRevision.current
+    monitorPending.current = true
+    try {
+      const report = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor')
+      if (revision === monitorRevision.current) setMonitor(report)
+    } catch {
+      // A failed telemetry read must leave the provider form and last chart usable.
+    } finally {
+      if (revision === monitorRevision.current) monitorPending.current = false
+    }
+  }, [])
+
   const loadData = useCallback(async () => {
     const revision = ++loadRevision.current
     try {
@@ -115,30 +131,28 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       ) ? previous : null)
       setLoadError(null)
       setPlayProviderId((prev) => res.providers.some(p => p.id === prev) ? prev : res.defaultProviderId || res.providers[0]?.id || '')
-      const monRes = await apiRequest<InferenceLatencyMonitorResponse>('/api/inference/latency-monitor').catch(
-        () => null,
-      )
-      if (monRes && revision === loadRevision.current) setMonitor(monRes)
+      await refreshMonitor()
     } catch (err) {
       if (revision !== loadRevision.current) return
       setLoadError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-listy-ld4hum'))
     } finally {
       if (revision === loadRevision.current) setLoading(false)
     }
-  }, [])
+  }, [refreshMonitor])
 
   useEffect(() => {
     void loadData()
   }, [loadData, refreshSignal])
 
-  const handleRunLatencyProbe = useCallback(async (silent = false) => {
+  const handleRunLatencyProbe = useCallback(async () => {
     if (probePending.current) return
     probePending.current = true
+    // Invalidate any read started before the manual benchmark.
+    monitorRevision.current++
+    monitorPending.current = false
     setProbingLatency(true)
-    if (!silent) {
-      setFeedback(null)
-      setError(null)
-    }
+    setFeedback(null)
+    setError(null)
     try {
       const res = await apiRequest<{
         samples: InferenceLatencySample[]
@@ -148,21 +162,17 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
         body: {},
       })
       setMonitor(res.report)
-      if (!silent) {
-        const successful = res.samples.filter(sample => sample.status === 'ok')
-        if (!res.samples.length) {
-          setFeedback(__t('inference.noProbeTargets'))
-        } else if (successful.length === 0) {
-          setError(__t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
-        } else {
-          const avgTok = (successful.reduce((sum, s) => sum + s.tokensPerSec, 0) / successful.length).toFixed(1)
-          setFeedback(__t('sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz', { 0: successful.length, 1: avgTok }))
-        }
+      const successful = res.samples.filter(sample => sample.status === 'ok')
+      if (!res.samples.length) {
+        setFeedback(__t('inference.noProbeTargets'))
+      } else if (successful.length === 0) {
+        setError(__t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
+      } else {
+        const avgTok = (successful.reduce((sum, s) => sum + s.tokensPerSec, 0) / successful.length).toFixed(1)
+        setFeedback(__t('sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz', { 0: successful.length, 1: avgTok }))
       }
     } catch (err) {
-      if (!silent) {
-        setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
-      }
+      setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
     } finally {
       probePending.current = false
       setProbingLatency(false)
@@ -172,10 +182,10 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   useEffect(() => {
     if (!autoMonitorEnabled) return
     const timer = window.setInterval(() => {
-      void handleRunLatencyProbe(true)
+      if (!document.hidden && !monitorPending.current) void refreshMonitor()
     }, 5000)
     return () => window.clearInterval(timer)
-  }, [autoMonitorEnabled, handleRunLatencyProbe])
+  }, [autoMonitorEnabled, refreshMonitor])
 
   const externalPresets = useMemo(
     () => (data?.presets ?? []).filter((p) => p.apiFormat !== 'gemini'),
@@ -704,7 +714,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               <button
                 type="button"
                 disabled={probingLatency}
-                onClick={() => void handleRunLatencyProbe(false)}
+                onClick={() => void handleRunLatencyProbe()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent hover:bg-accent text-on-accent disabled:grayscale disabled:cursor-not-allowed cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
@@ -725,6 +735,8 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               </button>
             </div>
           </div>
+
+          <p className="text-xs text-muted-ink">{__t('inference.probeCost')}</p>
 
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

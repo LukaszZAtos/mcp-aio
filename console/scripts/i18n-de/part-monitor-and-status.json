@@ -27,5 +27,6 @@
   "catalog.lastSuccess": "Zuletzt erfolgreich {0}",
   "catalog.syncError": "Letzte Aktualisierung fehlgeschlagen",
   "ai-skill-approval-changed": "Die Freigabe für den automatisch ausgewählten Skill hat sich geändert. Starte die Aufgabe erneut.",
-  "inference.noProbeTargets": "Kein aktiver externer Anbieter hat einen API-Schlüssel. Für Gemini den Verbindungstest verwenden."
+  "inference.noProbeTargets": "Kein aktiver externer Anbieter hat einen API-Schlüssel. Für Gemini den Verbindungstest verwenden.",
+  "inference.probeCost": "Der automatische Monitor aktualisiert nur den Bericht. Ein manueller Test ruft bis zu zwei Modelle pro aktivem externen Anbieter auf und kann Kosten verursachen."
 }

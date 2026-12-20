@@ -1648,6 +1648,7 @@ export const es: Record<keyof typeof pl, string> = {
   'catalog.syncError': 'Error en la última actualización',
   'ai-skill-approval-changed': 'Ha cambiado la aprobación de la habilidad seleccionada automáticamente. Vuelve a ejecutar la tarea.',
   'inference.noProbeTargets': 'No hay proveedores externos activos con clave API. Para Gemini, usa la prueba de conexión.',
+  'inference.probeCost': 'El monitor automático solo actualiza el informe. La prueba manual consulta hasta dos modelos de cada proveedor externo activo y puede generar gastos.',
   '0-1-2-cel-3-803oui': '{0}. [{1}] {2} -> objetivo: {3}{4}',
   '0-1-2-linii-3-1g213a': '{0} · {1} ({2} líneas, {3} caracteres)',
   '0-1-2-wywolan-p95-tah476': '{0} ({1}) — {2} llamadas, p95 {3} ms, errores {4}%',

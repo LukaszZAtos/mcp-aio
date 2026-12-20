@@ -26,6 +26,8 @@ try {
   await page.clock.install()
   const pending = Promise.withResolvers()
   let calls = 0
+  let reads = 0
+  const stale = Promise.withResolvers()
   const provider = {
     id: 'fixture', name: 'Fixture', enabled: true, configured: true, apiFormat: 'openai-compatible',
     models: ['alpha'], defaultModel: 'alpha', isDefault: true, extraHeaders: {},
@@ -43,6 +45,14 @@ try {
         providerId: provider.id, providerName: provider.name, model: 'alpha', ok: false,
         latencyMs: 34, error: 'Fixture failure', discoveredModelsCount: null,
       } } })
+    }
+    if (path.endsWith('/latency-monitor')) {
+      assert.equal(route.request().method(), 'GET')
+      reads++
+      if (reads === 2) {
+        await stale.promise
+        return route.fulfill({ json: { ...report, totals: { ...report.totals, overallP95LatencyMs: 9999 } } })
+      }
     }
     if (path.endsWith('/probe')) {
       calls++
@@ -71,16 +81,35 @@ try {
   const auto = page.getByRole('button', { name: /Auto-monitor/i }).first()
   await auto.click()
   assert.equal(await page.getByText('100%', { exact: true }).count(), 0)
-  const first = page.waitForRequest('**/probe')
+  await page.getByText(/może wiązać się z opłatami/).waitFor()
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }))
+  await page.clock.runFor(10500)
+  assert.equal(reads, 1, 'hidden tab must not poll')
+  assert.equal(calls, 0)
+  await page.evaluate(() => Reflect.deleteProperty(document, 'hidden'))
+  const first = page.waitForRequest(/latency-monitor(\/probe)?$/)
   await page.clock.runFor(5100)
-  await first
+  assert.equal((await first).method(), 'GET')
+  await page.clock.runFor(10500)
+  assert.equal(reads, 2, 'slow monitor refreshes must not overlap')
+  assert.equal(calls, 0, 'automatic monitoring must not spend inference tokens')
+  const manual = page.waitForRequest('**/probe')
+  await page.getByRole('button', { name: 'Sonda Benchmarkowa' }).click()
+  assert.equal((await manual).method(), 'POST')
   await page.clock.runFor(10500)
   await auto.click()
+  assert.equal(reads, 2, 'the report must not refresh during a pending probe')
   assert.equal(calls, 1)
   pending.resolve()
-  await page.getByRole('button', { name: 'Sonda Benchmarkowa' }).click()
   await page.getByText(/Brak aktywnych zewnętrznych dostawców/).waitFor()
-  assert.equal(calls, 2)
+  assert.equal(calls, 1)
+  const late = page.waitForResponse('**/latency-monitor')
+  stale.resolve()
+  await (await late).finished()
+  await page.clock.runFor(6000)
+  assert.equal(reads, 2)
+  assert.equal(calls, 1)
+  console.log('PASS automatic monitoring only reads reports and cannot overwrite a manual probe')
   await page.locator('[title="Available (alpha)"]').waitFor()
   assert.ok(await page.getByText('Disabled', { exact: true }).count() > 0)
   await page.getByText('120 ms', { exact: true }).waitFor()
