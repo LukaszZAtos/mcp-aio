@@ -78,7 +78,8 @@ for (const match of viewSource.matchAll(/__t\(\s*'([^']+)'/g)) {
 for (const match of viewSource.matchAll(/'((?:deliveries|nav|navShort)\.[a-zA-Z0-9_.]+)'/g)) {
   assert.ok(baseKeys.has(match[1]!), `referenced key ${match[1]} exists in the base catalog`)
 }
-const { CATALOGS } = await import('../src/lib/i18n.ts')
+const { CATALOGS, loadLang } = await import('../src/lib/i18n.ts')
+for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) await loadLang(lang)
 for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
   for (const key of ['nav.deliveries', 'navShort.deliveries', ...deliveryKeys]) {
     const text = (CATALOGS[lang] as Record<string, string>)[key]
@@ -266,7 +267,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 const mounted: Array<{ unmount: () => void }> = []
 try {
   const { createRoot } = await import('react-dom/client')
-  const { applyLang, saveLang } = await import('../src/lib/i18n.ts')
+  const { applyLang, loadLang, saveLang } = await import('../src/lib/i18n.ts')
+  await loadLang('en')
   saveLang('en')
   applyLang('en')
   const { DeliveriesView } = await import('../src/views/DeliveriesView.tsx')

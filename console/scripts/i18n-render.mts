@@ -103,7 +103,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return realFetch(`${BASE}${url}`, { ...init, headers })
 }) as typeof fetch
 
-const { saveLang, applyLang } = await import('../src/lib/i18n')
+const { loadLang, saveLang, applyLang } = await import('../src/lib/i18n')
+await loadLang('en')
 saveLang('en')
 applyLang('en')
 

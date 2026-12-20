@@ -49,7 +49,7 @@ import { ViewBoundary } from './components/ViewBoundary'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 
 import { SettingsModal } from './components/SettingsModal'
-import { applyLang, langLabel, readLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
+import { applyLang, getLang, langLabel, loadLang, saveLang, setLang, t, type CatalogKey, type Lang } from './lib/i18n'
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
@@ -380,7 +380,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [phosphor, setPhosphor] = useState<Phosphor>(() => readPhosphor())
   const [theme, setTheme] = useState<ThemeId>(() => readTheme())
-  const [lang, setLangState] = useState<Lang>(() => readLang())
+  const [lang, setLangState] = useState<Lang>(() => getLang())
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteKeys, setPaletteKeys] = useState(false)
@@ -798,11 +798,22 @@ export default function App() {
     setMobileMenuOpen(false)
   }
 
+  const langRequestRef = useRef(0)
+
   // The language switches in place: every `t()` reads the current language on
   // render and `<main>` is keyed by it, while the session stays in memory. A
   // pinned `?lang=` in the URL follows the choice so the next load agrees.
-  function selectLang(next: Lang) {
+  // R391: load the chosen catalog chunk first; a slow network keeps the current
+  // language until the words are ready, and a newer click wins over an older one.
+  async function selectLang(next: Lang) {
     if (next === lang) return
+    const request = ++langRequestRef.current
+    try {
+      await loadLang(next)
+    } catch {
+      return
+    }
+    if (request !== langRequestRef.current) return
     saveLang(next)
     setLang(next)
     setLangState(next)

@@ -253,7 +253,8 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 
 try {
   const { createRoot } = await import('react-dom/client')
-  const { applyLang, saveLang } = await import('../src/lib/i18n')
+  const { applyLang, loadLang, saveLang } = await import('../src/lib/i18n')
+  await loadLang('en')
   saveLang('en')
   applyLang('en')
   const { McpCatalogBridgeView } = await import('../src/views/McpCatalogBridgeView')

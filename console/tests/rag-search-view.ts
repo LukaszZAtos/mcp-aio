@@ -26,6 +26,9 @@ install('fetch', async (input: string) => {
   })
 })
 const { createRoot } = await import('react-dom/client')
+const { applyLang, loadLang } = await import('../src/lib/i18n.js')
+await loadLang('en')
+applyLang('en')
 const { WorkflowsRagView } = await import('../src/views/WorkflowsRagView.js')
 const container = document.getElementById('root')!
 const root = createRoot(container)

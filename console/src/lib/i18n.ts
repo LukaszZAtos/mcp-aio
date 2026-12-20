@@ -16,16 +16,12 @@
 // whole tree on a switch (App keys <main> by theme and language), so no view
 // has to subscribe on its own.
 
-import { de } from './locales/de'
-import { en } from './locales/en'
-import { es } from './locales/es'
-import { fr } from './locales/fr'
 import { pl } from './locales/pl'
-import { uk } from './locales/uk'
 
 export type Lang = 'pl' | 'en' | 'de' | 'es' | 'uk' | 'fr'
 
 export type CatalogKey = keyof typeof pl
+export type Catalog = Record<CatalogKey, string>
 
 // The name of a language is a catalog string (`language.pl`), so the switch reads
 // the same source as the rest of the interface, in every language.
@@ -35,13 +31,67 @@ export const DEFAULT_LANG: Lang = 'pl'
 
 const STORAGE_KEY = 'console.lang'
 
-export const CATALOGS: Record<Lang, Record<CatalogKey, string>> = { pl, en, de, es, uk, fr }
+// R391: only Polish is in the main entry chunk. The other five catalogs are
+// loaded on demand when the boot language or the language switch asks for
+// them, so a route does not download five other languages it will not show.
+const loadedCatalogs = new Map<Lang, Catalog>([['pl', pl]])
+const loadingCatalogs = new Map<Lang, Promise<void>>()
+const catalogLoaders: Record<Lang, () => Promise<Catalog>> = {
+  pl: () => Promise.resolve(pl),
+  en: () => import('./locales/en').then((module) => module.en),
+  de: () => import('./locales/de').then((module) => module.de),
+  es: () => import('./locales/es').then((module) => module.es),
+  uk: () => import('./locales/uk').then((module) => module.uk),
+  fr: () => import('./locales/fr').then((module) => module.fr),
+}
 
-// Read once at load, not in a component: a module-level label table
-// (`const STATUSES = [{ label: __t('…') }]`) is built while the modules load,
-// so the language has to be known before the first import finishes. A render
-// then only has to re-read it.
-let currentLang: Lang = readLang()
+function loadedCatalog(lang: Lang): Catalog {
+  const catalog = loadedCatalogs.get(lang)
+  if (!catalog) throw new Error(`Language catalog ${lang} is not loaded; await loadLang('${lang}') first`)
+  return catalog
+}
+
+export async function loadLang(lang: Lang): Promise<void> {
+  if (loadedCatalogs.has(lang)) return
+  let pending = loadingCatalogs.get(lang)
+  if (!pending) {
+    pending = catalogLoaders[lang]()
+      .then((catalog) => {
+        loadedCatalogs.set(lang, catalog)
+      })
+      .finally(() => {
+        loadingCatalogs.delete(lang)
+      })
+    loadingCatalogs.set(lang, pending)
+  }
+  await pending
+}
+
+export const CATALOGS: Record<Lang, Catalog> = {
+  get pl() {
+    return loadedCatalog('pl')
+  },
+  get en() {
+    return loadedCatalog('en')
+  },
+  get de() {
+    return loadedCatalog('de')
+  },
+  get es() {
+    return loadedCatalog('es')
+  },
+  get uk() {
+    return loadedCatalog('uk')
+  },
+  get fr() {
+    return loadedCatalog('fr')
+  },
+}
+
+// The client boot in main.tsx loads `readLang()` before it renders App, then
+// calls applyLang. Tests and scripts call loadLang before switching. Starting
+// at Polish keeps module-level labels safe while App and theme modules load.
+let currentLang: Lang = DEFAULT_LANG
 
 function isLang(value: unknown): value is Lang {
   return value === 'pl' || value === 'en' || value === 'de' || value === 'es' || value === 'uk' || value === 'fr'
@@ -115,7 +165,7 @@ function interpolate(template: string, params?: TParams): string {
  * hide behind another language.
  */
 export function t(key: CatalogKey, params?: TParams): string {
-  const catalog = CATALOGS[currentLang] as Record<string, string>
+  const catalog = loadedCatalog(currentLang)
   const text = catalog[key]
   // No silent fallback: a gap in any catalog is a bug, and an English or Polish
   // word under another language would hide it.
@@ -144,7 +194,7 @@ export function plural(base: string, count: number, params?: TParams): string {
   const category = new Intl.PluralRules(localeId()).select(count)
   // Polish has one/few/many/other; the build copies `.few`/`.many` from `.other`
   // for the other languages, so this lookup is safe in every catalog.
-  const catalog = CATALOGS[currentLang] as Record<string, string>
+  const catalog = loadedCatalog(currentLang) as Record<string, string>
   const key = `${base}.${category}`
   const text = catalog[key] ?? catalog[`${base}.other`]
   if (text === undefined) throw new Error(`Missing plural translation for ${key} in ${currentLang}`)

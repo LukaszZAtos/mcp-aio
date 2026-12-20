@@ -28,7 +28,7 @@ import { RunStore } from '../agent-env-mcp-server/src/store/runs.js'
 import { SecretStore } from '../agent-env-mcp-server/src/store/secrets.js'
 import { SkillStore } from '../agent-env-mcp-server/src/store/skills.js'
 import { evaluateRunAgainstSuite } from '../src/server/ai-engine.js'
-import { formatNumber, plural, setLang, t } from '../src/lib/i18n.js'
+import { formatNumber, loadLang, plural, setLang, t } from '../src/lib/i18n.js'
 import { hasStructuredOutput, outputSchemaPreview, STRUCTURED_BADGE_LABEL } from '../src/lib/tool-output-view.js'
 import { de } from '../src/lib/locales/de.js'
 import { en } from '../src/lib/locales/en.js'
@@ -24655,6 +24655,7 @@ async function runI18nSuite(): Promise<void> {
   assert.equal(plural('toasts.paused', 1), '· 1 wstrzymane', 'Polish plural for 1')
   assert.equal(plural('toasts.paused', 5), '· 5 wstrzymanych', 'Polish plural for 5')
   assert.equal(plural('sync.tab', 2), '2 instancje', 'Polish plural for 2')
+  await loadLang('en')
   setLang('en')
   assert.equal(plural('toasts.paused', 5), '· 5 paused', 'English plural for 5')
   assert.equal(plural('sync.tab', 1), '1 instance', 'English plural for 1')
@@ -24892,6 +24893,7 @@ async function runI18nSuite(): Promise<void> {
   const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ')
 
   // The switch follows all five languages.
+  for (const lang of ['uk', 'es', 'fr', 'de', 'en'] as const) await loadLang(lang)
   setLang('uk')
   assert.equal(t('nav.overview'), 'Огляд', 'a switch to Ukrainian returns Ukrainian words')
   setLang('es')

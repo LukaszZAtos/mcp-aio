@@ -304,7 +304,8 @@ assert.ok(discoveryKeys.length >= 60, 'base catalog holds the discovery keys')
 for (const key of ['nav.discovery', 'navShort.discovery', ...discoveryKeys]) {
   assert.ok(baseKeys.has(key), `base catalog has ${key}`)
 }
-const { CATALOGS } = await import('../src/lib/i18n.ts')
+const { CATALOGS, loadLang } = await import('../src/lib/i18n.ts')
+for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) await loadLang(lang)
 for (const lang of ['pl', 'en', 'de', 'es', 'fr', 'uk'] as const) {
   for (const key of ['nav.discovery', 'navShort.discovery', ...discoveryKeys]) {
     const text = (CATALOGS[lang] as Record<string, string>)[key]
@@ -387,7 +388,8 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 const mounted: Array<{ unmount: () => void }> = []
 try {
   const { createRoot } = await import('react-dom/client')
-  const { applyLang, saveLang } = await import('../src/lib/i18n.ts')
+  const { applyLang, loadLang, saveLang } = await import('../src/lib/i18n.ts')
+  await loadLang('en')
   saveLang('en')
   applyLang('en')
   const { DiscoveryView } = await import('../src/views/DiscoveryView.tsx')

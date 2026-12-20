@@ -126,7 +126,8 @@ win.matchMedia = ((query: string) => ({
 })) as unknown as typeof win.matchMedia
 
 const { createRoot } = await import('react-dom/client')
-const { applyLang, saveLang } = await import('../src/lib/i18n')
+const { applyLang, loadLang, saveLang } = await import('../src/lib/i18n')
+await loadLang('en')
 saveLang('en')
 applyLang('en')
 const { CommandPalette } = await import('../src/components/CommandPalette')

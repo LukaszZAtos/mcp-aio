@@ -830,6 +830,30 @@ jobs:
       - name: Memory recall gate
         run: npx tsx scripts/memory-recall-eval.mts --gate --json
 
+  console-chunk-budget:
+    name: Console chunk budget
+    # R391: the default console route must not grow past the measured JS gzip
+    # size plus 5 percent. The job prints the full per-route table and fails on
+    # a larger download, so a new shared import cannot silently make the first
+    # paint heavier.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Install exactly what the lockfile records
+        run: npm ci
+      - name: Report per-route chunks and enforce the default-route budget
+        run: node scripts/chunk-report.mjs --check-budget
+
   security-scan:
     name: Dependency and surface scan
     # R5 part 2: `mcp-scan` style gate. Scans package-lock.json (registry
