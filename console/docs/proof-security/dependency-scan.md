@@ -15,10 +15,10 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 384 |
-| Source lines scanned | 194442 |
+| Source files scanned | 385 |
+| Source lines scanned | 194500 |
 | `server.registerTool(` registrations | 267 |
-| `fetch(` call sites | 124 |
+| `fetch(` call sites | 125 |
 | `shell: false` occurrences | 28 |
 | Files importing `node:child_process` | 52 |
 

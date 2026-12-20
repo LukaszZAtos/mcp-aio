@@ -1152,6 +1152,16 @@ usługi. Brak identyfikatora sam w sobie nie ustala przyczyny. Pośrednik może
 zastąpić odpowiedź, a proces może zakończyć się przed zapisem zdarzenia.
 Przy domyślnym poziomie logowania szybkie odpowiedzi 200 nie dodają wpisów.
 
+Aby powtórzyć pomiar z katalogu `console`, ustaw w środowisku
+`MCP_DASHBOARD_TOKEN` z uprawnieniami administratora i podaj zaufany adres
+konsoli w poleceniu `node scripts/dashboard-probe.mjs https://mcp.example.org`.
+Skrypt równolegle wysyła dwa żądania GET, nie śledzi przekierowań i czeka
+maksymalnie 30 sekund na każde z nich. HTTP jest dozwolone tylko lokalnie.
+Wynik zawiera po jednym wierszu JSON na żądanie. Pole `elapsedMs` obejmuje
+pobranie i odczyt odpowiedzi, a `null` w polach czasu serwera oznacza brak
+pomiaru. Kod wyjścia 1 sygnalizuje błąd odczytu, a 2 błąd konfiguracji.
+Przed udostępnieniem wyników usuń identyfikatory żądań.
+
 Testy w katalogu `console` uruchamiają polecenia
 `node --import tsx tests/inference-retry.test.ts` oraz
 `node --import tsx tests/large-results.test.ts`.

@@ -12,6 +12,56 @@ import { apiRequest, ApiRequestError, setMemoryBearerToken } from '../src/lib/ap
 import { observeDashboardRead } from '../src/server/dashboard-read.js'
 import type { LogLine } from '../agent-env-mcp-server/src/lib/structured-log.js'
 
+import { probeDashboard } from '../scripts/dashboard-probe.mjs'
+
+{
+  let mode = 'ok'
+  let requests = 0
+  const server = createServer((req, res) => {
+    requests++
+    if (mode === 'timeout') return
+    if (mode === 'error') {
+      res.setHeader('X-MCP-Request-Id', 'privatefixture')
+      res.setHeader('Location', '/privatefixture')
+      res.writeHead(req.url === '/api/overview' ? 502 : 307)
+      return res.end('privatefixture')
+    }
+    res.setHeader('X-MCP-Request-Id', 'a'.repeat(32))
+    res.setHeader('Server-Timing', 'prehandler;dur=2, handler;dur=31, privatefixture;dur=99')
+    if (mode === 'invalid') return res.end(req.url === '/api/overview' ? '{}' : '{')
+    res.end(JSON.stringify(req.url === '/api/overview' ? { caller: 'privatefixture' } : { providers: [] }))
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const addr = server.address()
+    assert.ok(addr && typeof addr !== 'string')
+    const origin = 'http://127.0.0.1:' + addr.port
+    await assert.rejects(probeDashboard('http://example.org', 'privatefixture'))
+    await assert.rejects(probeDashboard(origin + '/other', 'privatefixture'))
+    await assert.rejects(probeDashboard(origin, ''))
+    const rows = await probeDashboard(origin, 'privatefixture')
+    for (const row of rows) {
+      assert.equal(row.outcome, 'ok')
+      assert.equal(row.requestId, 'a'.repeat(32))
+      assert.equal(row.prehandlerMs, 2)
+      assert.equal(row.handlerMs, 31)
+    }
+    mode = 'error'
+    const failed = await probeDashboard(origin, 'privatefixture')
+    assert.deepEqual(failed.map(row => [row.status, row.outcome, row.requestId]), [[502, 'http', null], [307, 'http', null]])
+    assert.equal(requests, 4)
+    assert.doesNotMatch(JSON.stringify([...rows, ...failed]), /privatefixture/)
+    mode = 'invalid'
+    assert.ok((await probeDashboard(origin, 'privatefixture')).every(row => row.outcome === 'invalid-body'))
+    mode = 'timeout'
+    assert.ok((await probeDashboard(origin, 'privatefixture', 50)).every(row => row.outcome === 'timeout'))
+    console.log('PASS dashboard probe timing, invalid bodies, redaction, redirects, 502 and timeout')
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+}
+
 // Use real HTTP sockets so a dropped response cannot look like a completed 200.
 {
   const events: LogLine[] = []
