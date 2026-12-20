@@ -164,6 +164,8 @@ async function corpusFiles(): Promise<string[]> {
   const skip = (full: string): boolean => {
     const rel = relative(repoRoot, full).replace(/\\/g, '/')
     if (rel === 'console/docs/proof/r332-memory-recall.md') return true
+    // Screenshot audit JSON is machine capture metadata, not documentation.
+    if (rel.startsWith('console/docs/proof/r373-shots/')) return true
     return false
   }
   files.push(...(await walkFiles(join(docsDir, 'proof'), skip)))

@@ -123,6 +123,11 @@ with `pendingDigest` + `suspect`; context cost 49/600, 261/4,000, 1,860/8,000,
   cards, `degraded` text and the probe panel; **0** clipped elements, **0**
   own-clipped text, **0** controls under 32 px, **0** axe violations, and
   `pageScrollWidth` equals the viewport width at every width/language/theme.
+- The memory recall gate keeps the proof Markdown in its corpus but skips
+  `console/docs/proof/r373-shots/` in `console/scripts/memory-recall-eval.mts`:
+  the screenshot audit JSON is machine capture metadata, not documentation, and
+  indexing it pushed the workspace index past its 6,000-chunk hard limit. The
+  frozen question set hash (`c625de1d…5758c`) and every threshold are unchanged.
 - Default theme check: fresh context without a saved theme has
   `data-theme="phosphor"`, name `Phosphor`, description `Retro terminal: black
   glass, orange phosphor.` (`DEFAULT_THEME: ThemeId = 'phosphor'`); stored value
@@ -163,6 +168,7 @@ route weight. Gallery payloads remain within their budgets (max ES lazy set
 | Console `npm run i18n:gate` | pass (`113 UI files + server files, 101 allowlisted texts, 4 allowlisted paths`) |
 | Console `npm run build` | pass |
 | Console `npm test` | pass — `ALL 88 ALL-IN-ONE MCP PLATFORM TEST SUITES PASSED` (includes `site-context-optimizer-data.test.ts` with the new federation data/copy checks) |
+| Console memory recall gate | pass — 4/4 thresholds met (recall@1 0.675, recall@5 0.875, median 17.453 ms, p95 19.098 ms); corpus 436 files / 5,972 chunks < 6,000, frozen set hash and thresholds unchanged |
 | Console `npx tsx scripts/i18n-widths.mts` | pass — 6 languages × 50 routes × 4 widths; `Width proof passed: no overflow, no new Polish in English, no layout QA findings` |
 | Console `npm run security:scan` | pass (`high=0 medium=106`, report updated for the new capture script) |
 | Console `npm run verify:generated` | pass (`6/6 artifacts fresh`) |
