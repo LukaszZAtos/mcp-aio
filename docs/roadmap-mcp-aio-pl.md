@@ -892,3 +892,14 @@ projekt przed symulacją i po niej. Test `console/tests/swarm-analytics.test.ts`
 sprawdza pojedynczego agenta bez recenzenta, zadania bez ścieżek zapisu,
 pomijanie ukończonych zadań i rozpoznawanie starszych wyników. Test przeglądarkowy
 sprawdza widoczność identyfikatora zadania wymagającego weryfikacji.
+
+### Etap 5. Odzyskanie widoku po przerwanym pobieraniu modułu
+
+W katalogu `console/` uruchom `npm run build:client`, a następnie
+`node tests/view-recovery-browser.mjs` ze zmienną `CHROMIUM_PATH` wskazującą
+na Chromium. Test działa lokalnie z symulowanym API. Pierwsze pobranie
+modułu współpracy zwraca 502, a odczyt powiadomień zwraca niepełny raport.
+Użytkownik może przejść do dziennika interakcji bez przeładowania dokumentu.
+Po powrocie i ręcznym przeładowaniu widok współpracy otwiera się poprawnie.
+Test sprawdza liczbę pobrań i brak nieobsłużonych wyjątków w przeglądarce.
+Przyczyna historycznego błędu 502 na produkcji pozostaje niepotwierdzona.

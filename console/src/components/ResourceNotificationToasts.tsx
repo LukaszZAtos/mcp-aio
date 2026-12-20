@@ -30,7 +30,15 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   refreshTick,
   onNavigate,
 }) => {
-  const [report, setReport] = useState<ResourceNotificationPollReport | null>(null)
+  const [report, setLastReport] = useState<ResourceNotificationPollReport | null>(null)
+  // This widget lives outside the view boundary. Keep the last usable report
+  // if an incomplete response arrives during an update.
+  const setReport = useCallback((next: ResourceNotificationPollReport) => {
+    const interval = next?.config?.pollingIntervalMs
+    if (!Number.isFinite(interval) || interval <= 0 || interval > 2_147_483_647) return
+    if (!Array.isArray(next.notifications) || next.notifications.some(item => !item || typeof item.status !== 'string')) return
+    setLastReport(next)
+  }, [])
   const [pausingIds, setPausingIds] = useState<Record<string, boolean>>({})
   const [dismissingIds, setDismissingIds] = useState<Record<string, boolean>>({})
   const [recentPauseFeedback, setRecentPauseFeedback] = useState<{
@@ -50,7 +58,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
     } catch {
       // Non-intrusive background polling
     }
-  }, [])
+  }, [setReport])
 
   useEffect(() => {
     void pollNotifications()
