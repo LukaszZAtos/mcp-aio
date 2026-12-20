@@ -388,13 +388,24 @@ try {
   const sharedContent = 'database recovery checklist for backup restore and replay validation steps'
   await mergeStore.ingestText({ collection: 'merge', title: 'old.md', sourcePath: 'old.md', content: sharedContent })
   await mergeStore.ingestText({ collection: 'merge', title: 'new.md', sourcePath: 'new.md', content: `${sharedContent} with zanzibarcode marker` })
-  await mergeStore.ingestText({ collection: 'merge', title: 'other.md', sourcePath: 'other.md', content: 'cafeteria opening hours for visitors' })
+  // Force a same-millisecond write with IDs that sort the weaker source first.
+  const tied = JSON.parse(await readFile(mergePath, 'utf8')) as {
+    documents: { updatedAt: string }[]
+    chunks: RagChunk[]
+  }
+  tied.documents[0]!.updatedAt = tied.documents[1]!.updatedAt
+  tied.chunks[0]!.id = 'a-old'
+  tied.chunks[1]!.id = 'z-new'
+  await writeFile(mergePath, JSON.stringify(tied))
+  const reloadedMerge = new RagStore(mergePath, budgetConfig, { maxChunks: 2, maxBytes: 1_000_000 })
+  await reloadedMerge.init()
+  await reloadedMerge.ingestText({ collection: 'merge', title: 'other.md', sourcePath: 'other.md', content: 'cafeteria opening hours for visitors' })
   const mergeState = JSON.parse(await readFile(mergePath, 'utf8')) as { chunks: RagChunk[] }
   assert.equal(mergeState.chunks.length, 2, 'consolidation must bring one chunk over back to the cap')
   const mergedChunk = mergeState.chunks.find((chunk) => chunk.text.includes('zanzibarcode'))
   assert.ok(mergedChunk, 'the merged chunk must keep the strongest text')
   assert.deepEqual(mergedChunk.sources?.map((source) => source.sourcePath).sort(), ['new.md', 'old.md'])
-  const mergedHit = await mergeStore.search({ collection: 'merge', query: 'zanzibarcode', limit: 5 })
+  const mergedHit = await reloadedMerge.search({ collection: 'merge', query: 'zanzibarcode', limit: 5 })
   assert.equal(mergedHit.hits[0]?.sourcePath, 'new.md')
   assert.ok(mergedHit.hits[0]?.excerpt.includes('zanzibarcode'))
 

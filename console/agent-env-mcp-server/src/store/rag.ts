@@ -793,8 +793,13 @@ export class RagStore {
         : aAt > bAt || (aAt === bAt && a.id <= b.id)
     const strongest = aStronger ? a : b
     const other = aStronger ? b : a
-    const aNewer = aAt !== bAt ? aAt > bAt : (a.chunkIndex !== b.chunkIndex ? a.chunkIndex < b.chunkIndex : a.id <= b.id)
-    const primary = aNewer ? a : b
+    // Chunk positions are comparable only within one document. For equally
+    // recent documents cite the source that supplied the main text.
+    const primary = aAt !== bAt
+      ? (aAt > bAt ? a : b)
+      : a.docId === b.docId && a.chunkIndex !== b.chunkIndex
+        ? (a.chunkIndex < b.chunkIndex ? a : b)
+        : strongest
     const sources: RagChunkSource[] = []
     for (const source of [...ragChunkSources(a), ...ragChunkSources(b)]) {
       if (!sources.some((known) => sameRagSource(known, source))) sources.push(source)
