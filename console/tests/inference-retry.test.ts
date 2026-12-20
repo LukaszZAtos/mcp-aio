@@ -151,10 +151,10 @@ for (const structured of [false, true]) {
     const content = { role: 'model', parts: [{ text: '{"ok":true}' }] }
     globalThis.fetch = async () => Response.json({
       candidates: [{ content }],
-      usageMetadata: { totalTokenCount: 17 },
+      usageMetadata: { totalTokenCount: 17, promptTokenCount: 12, candidatesTokenCount: 5 },
     })
     const answer = await request()
-    assert.deepEqual(answer, structured ? { ok: true } : { text: '{"ok":true}', toolCalls: [], usageTokens: 17, geminiRawContent: content })
+    assert.deepEqual(answer, structured ? { ok: true } : { text: '{"ok":true}', toolCalls: [], usageTokens: 17, promptTokens: 12, completionTokens: 5, geminiRawContent: content })
   } finally {
     globalThis.fetch = originalFetch
   }

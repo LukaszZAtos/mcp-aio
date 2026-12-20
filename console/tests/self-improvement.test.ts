@@ -1493,6 +1493,7 @@ async function runTests(): Promise<void> {
       // 10b. Local mock HTTP server simulating OpenAI-compatible (/v1/models, /v1/chat/completions) and Anthropic (/v1/messages)
       let openaiAuthSeen = ''
       let anthropicKeySeen = ''
+      let emptyProbe = false
       let openaiChatCalls = 0
       let cancelProbeStarted = false
 
@@ -1518,6 +1519,10 @@ async function runTests(): Promise<void> {
           if (req.method === 'POST' && url === '/v1/chat/completions') {
             openaiAuthSeen = String(req.headers.authorization ?? '')
             openaiChatCalls += 1
+            if (emptyProbe) {
+              res.end(JSON.stringify({ choices: [] }))
+              return
+            }
             const payload = JSON.parse(rawBody) as {
               model: string
               messages: Array<{
@@ -1793,6 +1798,15 @@ async function runTests(): Promise<void> {
         assert.ok(modelsBody.models.includes('mistral-large-latest'))
         assert.equal(openaiAuthSeen, `Bearer ${secretKeyPlain}`)
 
+        // A home previously used in demo mode can contain seeded latency rows.
+        const latencyPath = join(infHome, 'inference-latency.json')
+        await writeFile(latencyPath, JSON.stringify({
+          version: 1, samples: [{
+            id: 'lat_seed_fixture', ts: new Date().toISOString(), source: 'baseline_telemetry',
+            endpointKey: 'fixture::demo', providerId: 'fixture', model: 'demo', status: 'ok',
+            tokensPerSec: 999, latencyMs: 1, ttftMs: 1,
+          }],
+        }))
         // Live provider ping test
         const testRes = await fetch(`${base}/api/inference/providers/${addNousBody.provider.id}/test`, {
           method: 'POST',
@@ -1804,6 +1818,41 @@ async function runTests(): Promise<void> {
         }
         assert.equal(testBody.result.ok, true)
         assert.ok(testBody.result.replyExcerpt?.includes('OK'))
+
+        emptyProbe = true
+        const failedProbe = await fetch(`${base}/api/inference/providers/${addNousBody.provider.id}/test`, {
+          method: 'POST', headers: authHeaders,
+        })
+        assert.equal((await failedProbe.json()).result.ok, false, 'empty HTTP 200 must fail a provider test')
+        assert.equal((await inferenceStores.inference.get(addNousBody.provider.id))?.lastTestOk, false)
+        const probe = async () => {
+          const response = await fetch(`${base}/api/inference/latency-monitor/probe`, {
+            method: 'POST', headers: authHeaders,
+            body: JSON.stringify({ providerId: addNousBody.provider.id, model: 'Hermes-4-70B' }),
+          })
+          assert.equal(response.status, 200)
+          return response.json()
+        }
+        const failed = await probe()
+        assert.equal(failed.samples[0].status, 'error')
+        assert.equal(failed.samples[0].totalTokens, 0)
+        emptyProbe = false
+        const measured = await probe()
+        assert.equal(measured.report.totals.totalSamples, 4)
+        assert.equal(measured.report.endpoints.length, 1)
+        assert.equal(measured.report.demo, undefined)
+        assert.ok((await readFile(latencyPath, 'utf8')).includes('lat_seed_fixture'))
+        assert.equal(measured.report.totals.overallSuccessRatePct, 50)
+        for (const sample of measured.report.recentSamples) {
+          const counts = [sample.promptTokens, sample.completionTokens, sample.totalTokens]
+          assert.deepEqual(counts, sample.status === 'ok' ? [12, 8, 20] : [0, 0, 0])
+        }
+
+        const callsBeforeDisable = openaiChatCalls
+        await inferenceStores.inference.update(addNousBody.provider.id, { enabled: false })
+        assert.deepEqual((await probe()).samples, [])
+        assert.equal(openaiChatCalls, callsBeforeDisable)
+        await inferenceStores.inference.update(addNousBody.provider.id, { enabled: true })
 
         // Direct completion endpoint
         const compRes = await fetch(`${base}/api/inference/complete`, {
@@ -4257,9 +4306,9 @@ async function runTests(): Promise<void> {
             samples: Array<{ tokensPerSec: number; source: string }>
             report: { totals: { totalSamples: number } }
           }
-          assert.ok(probeBody.samples.length >= 1)
-          assert.ok(probeBody.samples.every((s) => s.tokensPerSec > 0 && s.source === 'active_probe'))
-          assert.ok(probeBody.report.totals.totalSamples > latBody.totals.totalSamples)
+          // Built-in providers are not part of paid background probes.
+          assert.deepEqual(probeBody.samples, [])
+          assert.equal(probeBody.report.totals.totalSamples, 0)
 
           // E. Dogfood MCP-AIO tools on itself via /api/tools/invoke
           const invokeMcp = async (tool: string, args: Record<string, unknown>) => {

@@ -1353,6 +1353,9 @@ export interface InferenceProvidersResponse {
 }
 
 export interface InferenceTestResult {
+  usageTokens: number
+  promptTokens?: number
+  completionTokens?: number
   ok: boolean
   providerId: string
   providerName: string

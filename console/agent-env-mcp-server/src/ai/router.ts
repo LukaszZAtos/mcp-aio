@@ -34,14 +34,20 @@ export interface NormalizedChatMessage {
   geminiRawContent?: Content
 }
 
-export interface ChatTurnResult {
+interface TokenBreakdown {
+  promptTokens?: number
+  completionTokens?: number
+}
+
+export interface ChatTurnResult extends TokenBreakdown {
   text: string
   toolCalls: NormalizedToolCall[]
   usageTokens: number
   geminiRawContent?: Content
 }
 
-export interface InferenceTestResult {
+export interface InferenceTestResult extends TokenBreakdown {
+  usageTokens: number
   ok: boolean
   providerId: string
   providerName: string
@@ -302,6 +308,8 @@ async function runGeminiTurn(input: {
     text,
     toolCalls: calls,
     usageTokens,
+    promptTokens: response.usageMetadata?.promptTokenCount,
+    completionTokens: response.usageMetadata?.candidatesTokenCount,
     geminiRawContent: response.candidates?.[0]?.content,
   }
 }
@@ -422,7 +430,7 @@ async function runOpenAiCompatibleTurn(input: {
         }>
       }
     }>
-    usage?: { total_tokens?: number }
+    usage?: { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number }
   }
   try {
     parsed = JSON.parse(rawText) as typeof parsed
@@ -439,8 +447,13 @@ async function runOpenAiCompatibleTurn(input: {
     args: typeof tc.function?.arguments === 'string' ? safeParseJsonObject(tc.function.arguments) : {},
   }))
 
-  const usageTokens = parsed.usage?.total_tokens ?? Math.max(1, Math.ceil(text.length / 4))
-  return { text, toolCalls, usageTokens }
+  const breakdown = (parsed.usage?.prompt_tokens ?? 0) + (parsed.usage?.completion_tokens ?? 0)
+  const usageTokens = parsed.usage?.total_tokens ?? (breakdown || Math.ceil(text.length / 4))
+  return {
+    text, toolCalls, usageTokens,
+    promptTokens: parsed.usage?.prompt_tokens,
+    completionTokens: parsed.usage?.completion_tokens,
+  }
 }
 
 async function runAnthropicTurn(input: {
@@ -546,8 +559,12 @@ async function runAnthropicTurn(input: {
     }))
 
   const usageTokens =
-    (parsed.usage?.input_tokens ?? 0) + (parsed.usage?.output_tokens ?? 0) || Math.max(1, Math.ceil(text.length / 4))
-  return { text, toolCalls, usageTokens }
+    (parsed.usage?.input_tokens ?? 0) + (parsed.usage?.output_tokens ?? 0) || Math.ceil(text.length / 4)
+  return {
+    text, toolCalls, usageTokens,
+    promptTokens: parsed.usage?.input_tokens,
+    completionTokens: parsed.usage?.output_tokens,
+  }
 }
 
 export async function runInferenceChatTurn(input: {
@@ -719,6 +736,7 @@ export async function testInferenceProvider(
     throw new Error(`No AI provider "${providerId}" found.`)
   }
 
+  let usage: TokenBreakdown & { usageTokens: number } = { usageTokens: 0 }
   try {
     const { apiKey } = await store.resolveActiveProvider(provider.id)
     let discoveredModels: string[] | undefined
@@ -744,6 +762,9 @@ export async function testInferenceProvider(
       timeoutMs,
     })
 
+    usage = { usageTokens: turn.usageTokens, promptTokens: turn.promptTokens, completionTokens: turn.completionTokens }
+    if (!turn.text) throw new Error('Provider test returned no text.')
+
     await store.recordTestOutcome(provider.id, {
       ok: true,
       error: null,
@@ -756,6 +777,7 @@ export async function testInferenceProvider(
       providerName: provider.name,
       model: provider.defaultModel,
       latencyMs: Date.now() - started,
+      ...usage,
       replyExcerpt: redactText(turn.text).slice(0, 160),
       discoveredModelsCount: discoveredModels?.length ?? null,
       error: null,
@@ -772,6 +794,7 @@ export async function testInferenceProvider(
       providerName: provider.name,
       model: provider.defaultModel,
       latencyMs: Date.now() - started,
+      ...usage,
       replyExcerpt: null,
       discoveredModelsCount: null,
       error: message,

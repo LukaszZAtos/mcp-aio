@@ -5957,6 +5957,7 @@ export const pl = {
   'snippet-kodu-yxkuxb': 'Snippet kodu',
   'snippet-kodu-ze-schowka-clipboard-0esgl1': 'Snippet kodu ze schowka (Clipboard Grounder)',
   'snippet-pobrany-bezposrednio-ze-schowka-qjawak': 'Snippet pobrany bezpośrednio ze schowka',
+  'inference.noProbeTargets': 'Brak aktywnych zewnętrznych dostawców z kluczem API. Dla Gemini użyj testu połączenia.',
   'sonda-benchmarkowa-wxkca8': 'Sonda Benchmarkowa',
   'sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz': 'Sonda benchmarkowa zakończona: zmierzono {0} endpoint(ów) modeli (średnio {1} tok/s).',
   'sonda-negatywna-rnbe9q': 'Sonda negatywna (',

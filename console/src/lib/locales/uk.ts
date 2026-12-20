@@ -5960,6 +5960,7 @@ export const uk: Record<keyof typeof pl, string> = {
   'snippet-kodu-yxkuxb': 'Фрагмент коду',
   'snippet-kodu-ze-schowka-clipboard-0esgl1': 'Фрагмент коду з буфера обміну (ґрунтувальник буфера обміну)',
   'snippet-pobrany-bezposrednio-ze-schowka-qjawak': 'Фрагмент, взятий безпосередньо з буфера обміну',
+  'inference.noProbeTargets': 'Немає активних зовнішніх постачальників із ключем API. Для Gemini скористайтеся перевіркою з’єднання.',
   'sonda-benchmarkowa-wxkca8': 'Бенчмарк-проба',
   'sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz': 'Бенчмарк-пробу завершено: виміряно {0} кінцевих точок моделей (середнє {1} ток/с).',
   'sonda-negatywna-rnbe9q': 'Негативна проба (',

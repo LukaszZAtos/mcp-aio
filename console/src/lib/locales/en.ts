@@ -5959,6 +5959,7 @@ export const en: Record<keyof typeof pl, string> = {
   'snippet-kodu-yxkuxb': 'Code snippet',
   'snippet-kodu-ze-schowka-clipboard-0esgl1': 'Code snippet from the clipboard (clipboard grounder)',
   'snippet-pobrany-bezposrednio-ze-schowka-qjawak': 'Snippet taken straight from the clipboard',
+  'inference.noProbeTargets': 'No enabled external providers have an API key. For Gemini, use the connection test.',
   'sonda-benchmarkowa-wxkca8': 'Benchmark probe',
   'sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz': 'Benchmark probe finished: measured {0} model endpoint(s) (average {1} tok/s).',
   'sonda-negatywna-rnbe9q': 'Negative probe (',

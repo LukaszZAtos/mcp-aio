@@ -5,6 +5,15 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Inference monitor
+
+Empty text fails a provider ping. The latency monitor skips disabled, unconfigured
+and built-in providers instead of writing simulated successes. The individual
+Gemini connection test still works. A slow probe blocks additional timer ticks
+in the same view. New samples use reported token counts when available and no
+longer impose minimum token counts. Historical samples remain on disk. Outside demo mode,
+baseline rows no longer affect the chart or its statistics.
+
 ### Gemini request deadlines
 
 Gemini chat and structured JSON now honor the caller's timeout and cancellation

@@ -121,7 +121,10 @@ export class InferenceLatencyMonitorStore {
   async ensureSeeded(): Promise<InferenceLatencySample[]> {
     return withLock(this.lockDir, 'inference-latency', async () => {
       const existing = await this.loadRaw()
-      if (existing.length > 0) return existing
+      if (existing.length > 0) {
+        // Filter before grouping and computing totals. Keep the original file for demo mode.
+        return demoMode() ? existing : existing.filter(sample => sample.source !== 'baseline_telemetry' && !sample.id.includes('_seed_'))
+      }
       // The baseline series is sample data: without the demo flag a fresh home
       // shows no latency history until a real probe records a sample.
       if (!demoMode()) return []
@@ -217,14 +220,15 @@ export class InferenceLatencyMonitorStore {
     return withLock(this.lockDir, 'inference-latency', async () => {
       const all = await this.loadRaw()
       const durationMs = Math.max(15, Math.round(input.durationMs))
-      const totalTokens = Math.max(0, input.totalTokens ?? (input.promptTokens ?? 0) + (input.completionTokens ?? 0))
-      const completionTokens =
-        input.completionTokens ?? (totalTokens > 0 ? Math.max(16, Math.round(totalTokens * 0.55)) : 48)
-      const promptTokens = input.promptTokens ?? Math.max(16, totalTokens - completionTokens)
-      const ttftMs = input.ttftMs ?? Math.max(40, Math.min(durationMs - 10, Math.round(durationMs * 0.28)))
+      const count = (value?: number) => value != null && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+      const prompt = count(input.promptTokens)
+      const completion = count(input.completionTokens)
+      const totalTokens = count(input.totalTokens) ?? (prompt ?? 0) + (completion ?? 0)
+      const completionTokens = completion ?? (prompt == null ? Math.round(totalTokens * 0.55) : Math.max(0, totalTokens - prompt))
+      const promptTokens = prompt ?? Math.max(0, totalTokens - completionTokens)
+      const ttftMs = input.ttftMs ?? Math.round(durationMs * 0.28)
       const genWindowSec = Math.max(0.05, (durationMs - ttftMs * 0.5) / 1000)
-      const tokensPerSec =
-        input.status === 'ok' ? Math.max(1, Math.round((completionTokens / genWindowSec) * 10) / 10) : 0
+      const tokensPerSec = input.status === 'ok' ? Math.round((completionTokens / genWindowSec) * 10) / 10 : 0
 
       const sample: InferenceLatencySample = {
         id: `lat_${randomUUID().slice(0, 8)}`,
@@ -239,7 +243,7 @@ export class InferenceLatencyMonitorStore {
         ttftMs,
         promptTokens,
         completionTokens,
-        totalTokens: promptTokens + completionTokens,
+        totalTokens,
         status: input.status,
         source: input.source,
         errorExcerpt: input.errorExcerpt ?? null,
@@ -262,6 +266,8 @@ export class InferenceLatencyMonitorStore {
 
     const recorded: InferenceLatencySample[] = []
     for (const prov of targetProviders) {
+      // Only probe endpoints already eligible for live calls. Never fabricate a successful response.
+      if (!prov.enabled || !prov.configured || prov.builtin) continue
       const modelsToProbe = options?.model
         ? [options.model]
         : prov.models.length > 0
@@ -270,75 +276,46 @@ export class InferenceLatencyMonitorStore {
 
       for (const modelName of modelsToProbe) {
         const started = Date.now()
-        if (prov.configured && !prov.builtin) {
-          try {
-            const resolved = await this.stores.inference.resolveActiveProvider(prov.id)
-            const turn = await runInferenceChatTurn({
-              provider: resolved.provider,
-              apiKey: resolved.apiKey,
-              model: modelName,
-              systemInstruction: 'Answer with one word: OK.',
-              messages: [{ role: 'user', text: 'Ping benchmarkowy tok/s.' }],
-              allowLoopback: this.stores.inference.allowLoopback,
-              timeoutMs: Math.min(this.stores.config.inferenceTimeoutMs, 15_000),
-            })
-            const durationMs = Date.now() - started
-            const sample = await this.recordSample({
-              providerId: prov.id,
-              providerName: prov.name,
-              apiFormat: prov.apiFormat,
-              model: modelName,
-              durationMs,
-              totalTokens: Math.max(32, turn.usageTokens || 64),
-              status: 'ok',
-              source: 'active_probe',
-            })
-            recorded.push(sample)
-            continue
-          } catch (err) {
-            const sample = await this.recordSample({
-              providerId: prov.id,
-              providerName: prov.name,
-              apiFormat: prov.apiFormat,
-              model: modelName,
-              durationMs: Date.now() - started,
-              totalTokens: 0,
-              status: 'error',
-              source: 'active_probe',
-              errorExcerpt: describeError(err),
-            })
-            recorded.push(sample)
-            continue
-          }
+        try {
+          const resolved = await this.stores.inference.resolveActiveProvider(prov.id)
+          const turn = await runInferenceChatTurn({
+            provider: resolved.provider,
+            apiKey: resolved.apiKey,
+            model: modelName,
+            systemInstruction: 'Answer with one word: OK.',
+            messages: [{ role: 'user', text: 'Ping benchmarkowy tok/s.' }],
+            allowLoopback: this.stores.inference.allowLoopback,
+            timeoutMs: Math.min(this.stores.config.inferenceTimeoutMs, 15_000),
+          })
+          const durationMs = Date.now() - started
+          const sample = await this.recordSample({
+            providerId: prov.id,
+            providerName: prov.name,
+            apiFormat: prov.apiFormat,
+            model: modelName,
+            durationMs,
+            totalTokens: turn.usageTokens,
+            promptTokens: turn.promptTokens,
+            completionTokens: turn.completionTokens,
+            status: turn.text ? 'ok' : 'error',
+            errorExcerpt: turn.text ? null : 'Provider probe returned no text.',
+            source: 'active_probe',
+          })
+          recorded.push(sample)
+        } catch (err) {
+          const sample = await this.recordSample({
+            providerId: prov.id,
+            providerName: prov.name,
+            apiFormat: prov.apiFormat,
+            model: modelName,
+            durationMs: Date.now() - started,
+            totalTokens: 0,
+            status: 'error',
+            source: 'active_probe',
+            errorExcerpt: describeError(err),
+          })
+          recorded.push(sample)
         }
-
-        // Deterministic router pipeline probe for local / builtin endpoints without live remote call
-        const isFlash = /flash|lite|mini|instant|small/i.test(modelName)
-        const isHeavy = /carbon|opus|405b|reasoner|r1/i.test(modelName)
-        const jitter = ((Date.now() % 17) - 8) * 1.8
-        const baseTokPerSec = isFlash ? 122 : isHeavy ? 48 : 82
-        const tokPerSec = Math.max(15, Math.round((baseTokPerSec + jitter) * 10) / 10)
-        const completionTokens = isFlash ? 148 : isHeavy ? 96 : 124
-        const ttftMs = isFlash ? 128 : isHeavy ? 420 : 215
-        const simulatedDurationMs = Math.max(
-          150,
-          Math.round((completionTokens / tokPerSec) * 1000 + ttftMs * 0.5),
-        )
-
-        const sample = await this.recordSample({
-          providerId: prov.id,
-          providerName: prov.name,
-          apiFormat: prov.apiFormat,
-          model: modelName,
-          durationMs: simulatedDurationMs,
-          ttftMs,
-          promptTokens: 180,
-          completionTokens,
-          totalTokens: 180 + completionTokens,
-          status: 'ok',
-          source: 'active_probe',
-        })
-        recorded.push(sample)
       }
     }
 
@@ -382,7 +359,7 @@ export class InferenceLatencyMonitorStore {
           : 0
       const successRate =
         sortedByTime.length > 0
-          ? Math.round((okSamples.length / sortedByTime.length) * 1000) / 10
+          ? Math.round((sortedByTime.filter(s => s.status === 'ok').length / sortedByTime.length) * 1000) / 10
           : 100
 
       endpoints.push({
@@ -431,12 +408,12 @@ export class InferenceLatencyMonitorStore {
         overallP95LatencyMs: percentile(allLats, 95),
         overallSuccessRatePct:
           allSamples.length > 0
-            ? Math.round((allOkToks.length / allSamples.length) * 1000) / 10
+            ? Math.round((allSamples.filter(s => s.status === 'ok').length / allSamples.length) * 1000) / 10
             : 100,
       },
       endpoints,
       recentSamples: [...allSamples].sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 40),
-      ...(allSamples.some((sample) => sample.id.includes('_seed_')) ? { demo: true } : {}),
+      ...(allSamples.some(sample => sample.source === 'baseline_telemetry' || sample.id.includes('_seed_')) ? { demo: true } : {}),
     }
   }
 }

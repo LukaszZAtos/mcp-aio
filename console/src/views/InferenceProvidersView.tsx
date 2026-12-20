@@ -18,7 +18,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
 import type {
@@ -54,6 +54,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
     endpoint: EndpointLatencySeriesSummary
     sample: InferenceLatencySample
   } | null>(null)
+  const probePending = useRef(false)
   const [probingLatency, setProbingLatency] = useState(false)
   const [autoMonitorEnabled, setAutoMonitorEnabled] = useState(false)
 
@@ -117,8 +118,11 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
   }, [loadData, refreshSignal])
 
   const handleRunLatencyProbe = useCallback(async (silent = false) => {
+    if (probePending.current) return
+    probePending.current = true
     setProbingLatency(true)
     if (!silent) {
+      setFeedback(null)
       setError(null)
     }
     try {
@@ -131,19 +135,22 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
       })
       setMonitor(res.report)
       if (!silent) {
-        const avgTok =
-          res.samples.length > 0
-            ? (res.samples.reduce((sum, s) => sum + s.tokensPerSec, 0) / res.samples.length).toFixed(1)
-            : '0.0'
-        setFeedback(
-          __t('sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz', { 0: res.samples.length, 1: avgTok }),
-        )
+        const successful = res.samples.filter(sample => sample.status === 'ok')
+        if (!res.samples.length) {
+          setFeedback(__t('inference.noProbeTargets'))
+        } else if (successful.length === 0) {
+          setError(__t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
+        } else {
+          const avgTok = (successful.reduce((sum, s) => sum + s.tokensPerSec, 0) / successful.length).toFixed(1)
+          setFeedback(__t('sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz', { 0: successful.length, 1: avgTok }))
+        }
       }
     } catch (err) {
       if (!silent) {
         setError(err instanceof Error ? err.message : __t('nie-udalo-sie-uruchomic-sondy-sqml2x'))
       }
     } finally {
+      probePending.current = false
       setProbingLatency(false)
     }
   }, [])
@@ -754,7 +761,7 @@ export function InferenceProvidersView({ refreshSignal, onNavigate }: InferenceP
               <span className="text-xs text-muted-ink block">
                 {__t('skutecznosc-i-probki-telemetryczne-a92eu2')}</span>
               <span className="text-lg font-bold font-mono tabular-nums text-ok">
-                {monitor.totals.overallSuccessRatePct}%
+                {monitor.totals.totalSamples ? `${monitor.totals.overallSuccessRatePct}%` : '—'}
               </span>
               <span className="text-xs font-mono text-muted-ink block">
                 {monitor.totals.totalSamples} {__t('pomiarow-csow4i')}{' '}{monitor.totals.endpointsCount} {__t('modeli-8g3scp')}{' '}</span>

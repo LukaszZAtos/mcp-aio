@@ -5960,6 +5960,7 @@ export const fr: Record<keyof typeof pl, string> = {
   'snippet-kodu-yxkuxb': 'Extrait de code',
   'snippet-kodu-ze-schowka-clipboard-0esgl1': 'Extrait de code du presse-papiers (contextualiseur presse-papiers)',
   'snippet-pobrany-bezposrednio-ze-schowka-qjawak': 'Extrait pris directement dans le presse-papiers',
+  'inference.noProbeTargets': 'Aucun fournisseur externe actif ne dispose d’une clé API. Pour Gemini, utilisez le test de connexion.',
   'sonda-benchmarkowa-wxkca8': 'Sonde de benchmark',
   'sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz': 'Sonde de benchmark terminée : {0} point(s) d’accès de modèle mesuré(s) (moyenne {1} jet/s).',
   'sonda-negatywna-rnbe9q': 'Sonde négative (',

@@ -5960,6 +5960,7 @@ export const de: Record<keyof typeof pl, string> = {
   'snippet-kodu-yxkuxb': 'Codeausschnitt',
   'snippet-kodu-ze-schowka-clipboard-0esgl1': 'Codeausschnitt aus der Zwischenablage (Grounder Zwischenablage)',
   'snippet-pobrany-bezposrednio-ze-schowka-qjawak': 'Ausschnitt direkt aus der Zwischenablage übernommen',
+  'inference.noProbeTargets': 'Kein aktiver externer Anbieter hat einen API-Schlüssel. Für Gemini den Verbindungstest verwenden.',
   'sonda-benchmarkowa-wxkca8': 'Benchmark-Probe',
   'sonda-benchmarkowa-zakonczona-zmierzono-0-iy8dyz': 'Benchmark-Probe abgeschlossen: {0} Modellendpunkte gemessen (durchschnittlich {1} Tok./s).',
   'sonda-negatywna-rnbe9q': 'Negative Probe (',
