@@ -888,6 +888,36 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.equal(snap.enabled, false)
     }
 
+    // A dropped transfer can reuse this stage. No retry on integrity or build failures.
+    for (const failure of ['reset', 'persistent', 'integrity', 'build']) {
+      let installs = 0
+      let builds = 0
+      const h = harness('install-' + failure, () => SHA_A, {
+        runCommand: async (_command, args, cwd) => {
+          if (!cwd.endsWith('console')) return
+          if (args[0] === 'ci') {
+            installs++
+            if (failure === 'integrity') throw new Error('npm error code EINTEGRITY')
+            if (failure === 'persistent' || (failure === 'reset' && installs === 1)) {
+              throw new Error('npm ci exited 152: npm error code ECONNRESET | npm error syscall read')
+            }
+            if (installs === 2) {
+              assert.ok(args.includes('--prefer-offline'))
+              assert.ok(args.includes('--maxsockets=2'))
+            }
+          } else {
+            builds++
+            if (failure === 'build') throw new Error('npm error code ECONNRESET')
+          }
+        },
+      })
+      const state = await h.manager.checkOnce()
+      assert.equal(installs, failure === 'reset' || failure === 'persistent' ? 2 : 1)
+      assert.equal(builds, failure === 'reset' || failure === 'build' ? 1 : 0)
+      assert.equal(state.lastResult, failure === 'reset' ? 'success' : 'rollback')
+      assert.equal(h.counters.restart, failure === 'reset' ? 1 : 0)
+    }
+
     // 2. New SHA: download, build, health check, switch and restart; same SHA then does nothing.
     {
       let sha = SHA_A

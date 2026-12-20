@@ -378,6 +378,19 @@ export class AutoUpdateManager {
     return body.sha
   }
 
+  private async installDependencies(cwd: string, args: string[]): Promise<void> {
+    try {
+      await this.deps.runCommand('npm', args, cwd)
+    } catch (error) {
+      // Retry only transport failures, reusing verified tarballs from this staging directory.
+      if (!(error instanceof Error) ||
+          !/npm (?:error|ERR!) code (?:ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_SOCKET_TIMEOUT)\b/i.test(error.message)) throw error
+      await this.deps.runCommand('npm', [
+        ...args, '--prefer-offline', '--maxsockets=2', '--fetch-timeout=90000',
+      ], cwd)
+    }
+  }
+
   private async downloadAndPrepare(sha: string): Promise<string> {
     if (!SHA_RE.test(sha)) throw new Error('refusing invalid SHA')
     const versionsDir = join(this.config.dir, 'versions')
@@ -411,9 +424,9 @@ export class AutoUpdateManager {
       if (!existsSync(packageJson) || !existsSync(rootPackageJson)) {
         throw new Error('downloaded archive is not the mcp-aio repository')
       }
-      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], staging)
+      await this.installDependencies(staging, ['ci', '--no-audit', '--no-fund'])
       await this.deps.runCommand('npm', ['run', 'build'], staging)
-      await this.deps.runCommand('npm', ['ci', '--no-audit', '--no-fund'], join(staging, 'console'))
+      await this.installDependencies(join(staging, 'console'), ['ci', '--no-audit', '--no-fund'])
       await this.deps.runCommand('npm', ['run', 'build'], join(staging, 'console'))
       if (!existsSync(join(staging, 'console', 'dist-server', 'server.mjs'))) {
         throw new Error('build finished without console/dist-server/server.mjs')

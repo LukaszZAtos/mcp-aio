@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Auto-update
+
+- Retry npm installation once after a connection reset, DNS lookup retry or network timeout. Reuse the cache and reduce parallel downloads on retry. Integrity and build errors still stop the update.
+
 ### Personal tool pins
 
 - Apply the configured minimum successful call count separately to each personal pin. One frequently used tool no longer enables pins for other tools below the threshold.
