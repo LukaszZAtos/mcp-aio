@@ -7520,12 +7520,12 @@ export async function createMcpAioApp(
 
   app.get('/api/agents', requireScope('agents:read'), async (_req, res) => {
     try {
-      const [agents, commands, swarms] = await Promise.all([
+      const [agents, { counts, recent: commands }, swarms] = await Promise.all([
         stores.agentControl.listAgents(),
-        stores.agentControl.listCommands({ limit: 200 }),
+        stores.agentControl.commandOverview(200),
         stores.agentControl.listSwarms(),
       ])
-      const fleet = await collectFleetReport(agents, agentSources, commands)
+      const fleet = await collectFleetReport(agents, agentSources, counts)
       sendRedactedJson(res, 200, {
         agents: agents.map((agent, index) => ({ agent, stats: fleet.agents[index] })),
         totals: fleet.totals,
@@ -7590,8 +7590,8 @@ export async function createMcpAioApp(
   app.get('/api/agents/stats', requireScope('agents:read'), async (_req, res) => {
     try {
       const agents = await stores.agentControl.listAgents()
-      const commands = await stores.agentControl.listCommands({ limit: 500 })
-      const fleet = await collectFleetReport(agents, agentSources, commands)
+      const { counts } = await stores.agentControl.commandOverview(0)
+      const fleet = await collectFleetReport(agents, agentSources, counts)
       sendRedactedJson(res, 200, {
         totals: fleet.totals,
         stateCounts: fleet.stateCounts,
@@ -7611,11 +7611,11 @@ export async function createMcpAioApp(
         sendRedactedJson(res, 404, { error: 'Agent not found.' })
         return
       }
-      const [commands, swarms] = await Promise.all([
-        stores.agentControl.listCommands({ agentId: agent.id, limit: 100 }),
+      const [{ counts, recent: commands }, swarms] = await Promise.all([
+        stores.agentControl.commandOverview(100, agent.id),
         stores.agentControl.listSwarms(),
       ])
-      const stats = await collectAgentActivity(agent, agentSources)
+      const stats = await collectAgentActivity(agent, agentSources, { openCommands: counts.get(agent.id) })
       sendRedactedJson(res, 200, {
         agent,
         stats,

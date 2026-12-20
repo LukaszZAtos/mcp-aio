@@ -338,12 +338,12 @@ export function registerAgentControlTools(
         if (args.agentId) {
           const agent = await resolveAgent(deps.agents, args.agentId)
           if (!agent) return fail(`Agent "${args.agentId}" was not found.`)
-          const report = await collectAgentActivity(agent, deps.sources, { limit: args.limit })
-          const commands = await deps.agents.listCommands({ agentId: agent.id, limit: 20 })
+          const { counts, recent: commands } = await deps.agents.commandOverview(20, agent.id)
+          const report = await collectAgentActivity(agent, deps.sources, { limit: args.limit, openCommands: counts.get(agent.id) })
           return okJson({ activity: report, commands, empty: report.calls === 0 && commands.length === 0 })
         }
         const agents = await deps.agents.listAgents()
-        const fleet = await collectFleetReport(agents, deps.sources, await deps.agents.listCommands({ limit: 500 }))
+        const fleet = await collectFleetReport(agents, deps.sources, (await deps.agents.commandOverview(0)).counts)
         return okJson({ activity: fleet.agents, totals: fleet.totals, empty: agents.length === 0 })
       } catch (error) {
         return fail(describeError(error))
@@ -368,10 +368,11 @@ export function registerAgentControlTools(
         if (args.agentId) {
           const agent = await resolveAgent(deps.agents, args.agentId)
           if (!agent) return fail(`Agent "${args.agentId}" was not found.`)
-          const report = await collectAgentActivity(agent, deps.sources)
-          return okJson({ agent: summarizeHistory(agent), stats: report, empty: report.calls === 0 })
+          const { counts } = await deps.agents.commandOverview(0)
+          const report = await collectAgentActivity(agent, deps.sources, { openCommands: counts.get(agent.id) })
+          return okJson({ agent: summarizeHistory(agent), stats: report, empty: report.calls === 0 && report.openCommands === 0 })
         }
-        const fleet = await collectFleetReport(agents, deps.sources, await deps.agents.listCommands({ limit: 500 }))
+        const fleet = await collectFleetReport(agents, deps.sources, (await deps.agents.commandOverview(0)).counts)
         return okJson({
           totals: fleet.totals,
           stateCounts: fleet.stateCounts,

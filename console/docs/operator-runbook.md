@@ -1315,7 +1315,12 @@ do agenta. Rotacja unieważnia stary token i wydaje nowy w jednym kroku.
 źródła: `traces`, `runs`, `outcomes` i ledger kosztów. Zwracają wywołania,
 błędy, tokeny, koszt, odsetek sukcesu, medianę czasu odpowiedzi, top 5 narzędzi,
 oś czasu z 14 dni, ostatnie zadanie i stan: `idle`, `working`, `waiting`,
-`blocked`, `error`. Kafelki floty sumują te same raporty.
+`blocked`, `error`. Kafelki floty sumują te same raporty. Raport floty odczytuje każde
+źródło raz dla całego zespołu. Identyfikator agenta ma pierwszeństwo
+przed nazwą. Dopasowanie nazwy wymaga pełnej zgodności po pominięciu
+wielkości liter, więc koszty agenta Alpha QA nie trafiają do raportu Alpha.
+Licznik otwartych poleceń obejmuje całą zachowaną kolejkę, również pozycje
+spoza widocznej strony.
 
 ### Skrzynka poleceń
 
@@ -1378,7 +1383,8 @@ budżetu. Brak limitu (`null`) oznacza zachowanie bez zmian.
 - **Dzień UTC:** liczniki obejmują bieżący dzień od 00:00 UTC do następnego
   00:00 UTC (`resetsAt` w odpowiedzi). Nie ma drugiego licznika: koszt bierze się
   z ledgera kosztów (`recordedAt`), zadania z `runs` (`createdAt`/`updatedAt`) i
-  te same źródła co `agent_activity`/`agent_stats`.
+  te same źródła co `agent_activity`/`agent_stats`. Po usunięciu starszych
+  wpisów przez mechanizm retencji dzienne zużycie może być zaniżone.
 - **Próg:** `used >= limit` blokuje następne wywołanie (koszt równy limitowi albo
   liczba zadań równa limitowi). Oba limity ustawione → najpierw zgłaszany jest
   limit kosztu.

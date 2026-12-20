@@ -251,7 +251,7 @@ export interface AgentActivityReport {
 
 export interface AgentActivitySources {
   traces: { read(filter?: { limit?: number }): Promise<TraceEvent[]> }
-  runs: { list(limit?: number): Promise<AgentRunRecord[]> }
+  runs: { list(limit?: number): Promise<AgentRunRecord[]>; listForActivity?(): Promise<AgentRunRecord[]> }
   outcomes: { all(): Promise<{ records: OutcomeRecord[] }> }
   costLedger: () => Promise<Array<{ agentId: string; agentName: string; costUsd: number; totalTokens: number; recordedAt: string }>>
 }
@@ -459,34 +459,50 @@ function median(values: number[]): number | null {
     : sorted[middle]!
 }
 
-/**
- * Reads the existing sources and turns them into one report for one agent.
- * A trace counts for an agent when its `agent` field, session id or token label
- * names the agent, so no second telemetry path is created.
- */
-export async function collectAgentActivity(
-  agent: AgentRecord,
-  sources: AgentActivitySources,
-  options: { limit?: number; now?: number } = {},
-): Promise<AgentActivityReport> {
-  const limit = options.limit ?? 25
-  const now = options.now ?? Date.now()
+interface ActivityOptions {
+  limit?: number
+  now?: number
+  openCommands?: number
+}
+
+async function readActivity(sources: AgentActivitySources) {
   const [traces, runs, outcomes, ledger] = await Promise.all([
     sources.traces.read({ limit: 500 }).catch(() => [] as TraceEvent[]),
-    sources.runs.list(100).catch(() => [] as AgentRunRecord[]),
+    (sources.runs.listForActivity?.() ?? sources.runs.list(100)).catch(() => [] as AgentRunRecord[]),
     sources.outcomes.all().catch(() => ({ records: [] as OutcomeRecord[] })),
     sources.costLedger().catch(() => []),
   ])
+  return { traces, runs, outcomes, ledger }
+}
 
+export async function collectAgentActivity(
+  agent: AgentRecord,
+  sources: AgentActivitySources,
+  options: ActivityOptions = {},
+): Promise<AgentActivityReport> {
+  return summarizeActivity(agent, await readActivity(sources), options)
+}
+
+function summarizeActivity(
+  agent: AgentRecord,
+  { traces, runs, outcomes, ledger }: Awaited<ReturnType<typeof readActivity>>,
+  options: ActivityOptions,
+): AgentActivityReport {
+  const limit = options.limit ?? 25
+  const now = options.now ?? Date.now()
   const name = agent.name.toLowerCase()
   const aliases = new Set([agent.id.toLowerCase(), name, `agent:${name}`, `agent: ${name}`])
   const belongs = (value: string | undefined | null): boolean => {
     if (!value) return false
     const lower = value.trim().toLowerCase()
-    return aliases.has(lower) || lower.includes(name)
+    return aliases.has(lower)
   }
 
-  const agentTraces = traces.filter((event) => belongs(event.agent) || event.sessionId === agent.sessionId)
+  // Stable registry identifiers win over display labels, including stale names
+  // after a rename. Other session identifiers still allow exact legacy labels.
+  const ownsSession = (sessionId: string, label?: string | null) =>
+    sessionId === agent.sessionId || (!AGENT_ID_PATTERN.test(sessionId) && belongs(label))
+  const agentTraces = traces.filter(event => ownsSession(event.sessionId, event.agent))
   const calls = agentTraces.filter((event) => typeof event.tool === 'string')
   const errors = calls.filter((event) => event.status === 'error')
   const latencies = calls.map((event) => event.durationMs).filter((value): value is number => typeof value === 'number')
@@ -502,9 +518,12 @@ export async function collectAgentActivity(
     .sort((a, b) => b.calls - a.calls || a.tool.localeCompare(b.tool))
     .slice(0, 5)
 
-  const agentRuns = runs.filter((run) => run.sessionId === agent.sessionId || belongs(run.personaName))
+  const agentRuns = runs.filter(run => ownsSession(run.sessionId, run.personaName))
   const agentOutcomes = outcomes.records.filter((record) => belongs(record.agent))
-  const costRecords = ledger.filter((record) => belongs(record.agentId) || belongs(record.agentName))
+  const costRecords = ledger.filter(record => {
+    const id = record.agentId.trim().toLowerCase()
+    return AGENT_ID_PATTERN.test(id) ? id === agent.id.toLowerCase() : belongs(id) || belongs(record.agentName)
+  })
   const costUsd = Math.round(costRecords.reduce((sum, record) => sum + record.costUsd, 0) * 10000) / 10000
   const tokens = tokensFromTraces + costRecords.reduce((sum, record) => sum + record.totalTokens, 0)
 
@@ -544,7 +563,7 @@ export async function collectAgentActivity(
   const todayTasks = agentRuns.filter((run) => inToday(run.createdAt ?? run.updatedAt)).length
   const limitStatus = agentLimitState(agent, { todayCostUsd, todayTasks, now })
 
-  const openCommands = 0
+  const openCommands = options.openCommands ?? 0
   let state: AgentActivityState = 'idle'
   if (agent.status === 'disabled') state = 'idle'
   else if (lastOutcome && lastOutcome.outcome === 'failed' && lastTrace?.status === 'error') state = 'error'
@@ -552,6 +571,8 @@ export async function collectAgentActivity(
   else if (agentRuns.some((run) => run.status === 'running')) state = 'working'
   else if (secondsSinceActivity !== null && secondsSinceActivity < 120) state = 'working'
   else if (lastTrace && lastTrace.status === 'ok' && secondsSinceActivity !== null && secondsSinceActivity < 600) state = 'waiting'
+
+  if (openCommands && state === 'idle' && agent.status !== 'disabled') state = 'waiting'
 
   const recordedSuccesses = agentOutcomes.filter((record) => record.outcome === 'success').length
   const successRatePct =
@@ -920,6 +941,15 @@ export class AgentControlStore {
       .slice(0, filter.limit ?? 50)
   }
 
+  /** Count the whole queue before trimming the history returned to the caller. */
+  async commandOverview(limit: number, agentId?: string) {
+    const { commands } = await this.load()
+    const counts = countOpenCommands(commands)
+    const recent = limit > 0 ? commands.filter(c => !agentId || c.agentId === agentId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit) : []
+    return { counts, recent }
+  }
+
   async getCommand(id: string): Promise<AgentCommandRecord | null> {
     const document = await this.load()
     return document.commands.find((command) => command.id === id) ?? null
@@ -1206,6 +1236,16 @@ export class AgentControlStore {
   }
 }
 
+function countOpenCommands(commands: AgentCommandRecord[]) {
+  const counts = new Map<string, number>()
+  for (const command of commands) {
+    if (command.status === 'queued' || command.status === 'sent' || command.status === 'ack') {
+      counts.set(command.agentId, (counts.get(command.agentId) ?? 0) + 1)
+    }
+  }
+  return counts
+}
+
 /**
  * One fleet report for the console tiles, the charts and the MCP stats tool.
  * Every number comes from the per-agent report above, so a tile and a row agree.
@@ -1213,22 +1253,18 @@ export class AgentControlStore {
 export async function collectFleetReport(
   agents: AgentRecord[],
   sources: AgentActivitySources,
-  commands: AgentCommandRecord[] = [],
+  commands: AgentCommandRecord[] | ReadonlyMap<string, number> = [],
 ): Promise<{
   agents: AgentActivityReport[]
   totals: { agents: number; enabled: number; disabled: number; calls: number; errors: number; tokens: number; costUsd: number; openCommands: number }
   stateCounts: Record<AgentActivityState, number>
 }> {
-  const reports = await Promise.all(agents.map((agent) => collectAgentActivity(agent, sources)))
-  const enriched = reports.map((report) => {
-    const open = commands.filter(
-      (command) =>
-        command.agentId === report.agentId && (command.status === 'queued' || command.status === 'sent' || command.status === 'ack'),
-    )
-    const withCommands = { ...report, openCommands: open.length }
-    if (open.length > 0 && withCommands.state === 'idle') withCommands.state = 'waiting' as AgentActivityState
-    return withCommands
-  })
+  const counts = Array.isArray(commands) ? countOpenCommands(commands) : commands
+  const now = Date.now()
+  const activity = agents.length ? await readActivity(sources) : null
+  const enriched = activity ? agents.map(agent => summarizeActivity(agent, activity, {
+    now, openCommands: counts.get(agent.id) ?? 0,
+  })) : []
   const stateCounts: Record<AgentActivityState, number> = { idle: 0, working: 0, waiting: 0, blocked: 0, error: 0 }
   for (const report of enriched) stateCounts[report.state] += 1
   return {

@@ -120,6 +120,11 @@ export class RunStore {
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }
 
+  /** Internal activity accounting includes all retained runs, independent of UI pagination. */
+  async listForActivity(): Promise<AgentRunRecord[]> {
+    return this.loadAll()
+  }
+
   async list(limit = 50, access?: OwnerAccess): Promise<AgentRunRecord[]> {
     await this.init()
     const all = (await this.loadAll()).filter((r) => canAccessOwner(r.tokenId, access))

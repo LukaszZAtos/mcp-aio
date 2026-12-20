@@ -315,6 +315,47 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   ).length
   assert.equal(fleet.agents.find((entry) => entry.agentName === 'Alpha')!.openCommands, alphaOpen)
 
+  // Similar names must not move costs or task limits between agents.
+  const overlap = {
+    ...alpha, id: 'agt_1234567890', sessionId: 'agt_1234567890', name: 'Alpha QA',
+  }
+  const reads = { traces: 0, runs: 0, outcomes: 0, ledger: 0 }
+  const shared = {
+    traces: { read: async () => {
+      reads.traces++
+      return [
+        { id: 'other', ts: iso(2), sessionId: overlap.sessionId, agent: 'agent:Alpha QA', tool: 'fs_read', status: 'error' },
+        { id: 'mine', ts: iso(1), sessionId: 'test', agent: 'Agent: Alpha', tool: 'task_list', status: 'ok' },
+      ]
+    } },
+    runs: { list: async () => {
+      reads.runs++
+      return [{ id: 'other', sessionId: overlap.sessionId, personaName: 'Alpha QA', createdAt: iso(2), title: 'Other work' }]
+    } },
+    outcomes: { all: async () => {
+      reads.outcomes++
+      return { records: [{ agent: 'Alpha QA', outcome: 'failed', at: iso(1), kind: 'test' }] }
+    } },
+    costLedger: async () => {
+      reads.ledger++
+      return [
+        { agentId: overlap.id, agentName: 'Alpha', costUsd: 99, totalTokens: 100, recordedAt: iso(1) },
+        { agentId: 'external', agentName: 'agent:Alpha QA', costUsd: 1, totalTokens: 50, recordedAt: iso(2) },
+        { agentId: alpha.id, agentName: 'Old name', costUsd: 0.01, totalTokens: 5, recordedAt: iso(3) },
+      ]
+    },
+  }
+  const totals = await collectFleetReport([alpha, overlap], shared as never)
+  assert.equal(totals.agents[0]!.todayCostUsd, 0.01)
+  assert.equal(totals.agents[0]!.todayTasks, 0)
+  assert.equal(totals.agents[0]!.lastTask, null)
+  assert.equal(totals.agents[0]!.successRatePct, 100)
+  assert.deepEqual(totals.agents[0]!.recentCalls.map(call => call.tool), ['task_list'])
+  assert.equal(totals.agents[1]!.todayCostUsd, 100)
+  assert.equal(totals.totals.calls, 2)
+  assert.equal(totals.totals.costUsd, 100.01)
+  assert.deepEqual(reads, { traces: 1, runs: 1, outcomes: 1, ledger: 1 })
+
   // The board limit applies after selecting this swarm, even on a busy host.
   const busyFile = join(home, 'busy.json')
   const busy = migrateAgentStoreDocument(JSON.parse(await readFile(join(home, 'agents.json'), 'utf8')))
@@ -324,6 +365,21 @@ export async function runAgentRegistryStoreSuite(tempRoot: string): Promise<void
   await writeFile(busyFile, JSON.stringify(busy))
   const busyBoard = await new AgentControlStore(busyFile).getSwarmBoard(parallel.id)
   assert.equal(busyBoard!.commands.length, 2)
+  const busyCommands = await new AgentControlStore(busyFile).commandOverview(20, alpha.id)
+  assert.equal(busyCommands.recent.length, 20)
+  assert.equal(busyCommands.counts.get(alpha.id), alphaOpen + 501)
+  const retained = await collectAgentActivity(alpha, {
+    ...sources,
+    runs: {
+      list: async () => { throw new Error('must not paginate before attribution') },
+      listForActivity: async () => [
+        ...Array.from({ length: 205 }, () => ({ sessionId: overlap.sessionId, personaName: alpha.name, createdAt: iso(1) })),
+        { sessionId: alpha.sessionId, createdAt: iso(2) },
+      ],
+    },
+  } as never, { now })
+  assert.equal(retained.todayTasks, 1)
+
 
   // 77f. A token keeps the agent link and never the secret; disk holds a hash only.
   const tokens = new TokenStore(join(home, 'tokens.json'))
@@ -452,6 +508,11 @@ export async function runAgentControlToolsSuite(tempRoot: string, configFor: Con
     assert.ok(Array.isArray(stats.json.stats))
     const activity = await call('agent_activity', { agentId })
     assert.equal(activity.json.activity.agentId, agentId)
+    assert.equal(activity.json.activity.openCommands, 1)
+    assert.equal((await call('agent_stats', { agentId })).json.stats.openCommands, 1)
+    await stores.agentControl.finishCommand(allowed.json.command.id, { outcome: 'done' })
+    assert.equal((await call('agent_stats', { agentId })).json.stats.openCommands, 0)
+    assert.equal((await call('agent_activity', { agentId })).json.activity.openCommands, 0)
     assert.ok(Array.isArray(activity.json.commands))
 
     // 78e. Swarms split one task and show who did what.
@@ -623,6 +684,10 @@ export async function runAgentControlRestSuite(tempRoot: string, configFor: Conf
     assert.equal(commandRes.status, 201)
     const commandId = ((await commandRes.json()) as Record<string, any>).command.id as string
 
+    for (const endpoint of ['/api/agents/' + agentId, '/api/agents/stats', '/api/agents']) {
+      const current = await (await fetch(base + endpoint, { headers })).json() as Record<string, any>
+      assert.equal((current.totals ?? current.stats).openCommands, 1, endpoint)
+    }
     const privilegedBody = { text: 'Deploy to production', requiresApproval: true }
     const privilegedRes = await fetch(`${base}/api/agents/${agentId}/commands`, {
       method: 'POST',
