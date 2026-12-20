@@ -645,3 +645,8 @@ i ewentualnej rejestracji kandydata konsola pozwala ponowić operację.
 Odrzucenie zwraca HTTP 409. Test wymusza błąd grafu dla obu typów propozycji
 i sprawdza, czy ponowienie zachowuje późniejsze edycje operatora. Pozostaje
 okno awarii między zapisem celu a utrwaleniem `pendingEffects`.
+
+Przy limicie 500 raportów usuwany jest najstarszy raport bez oczekujących
+`pendingEffects`. Gdy wszystkie miejsca zajmują niedokończone zapisy,
+utworzenie raportu zwraca błąd i zachowuje dotychczasowe dane. Dokończenie
+jednej z operacji przywraca możliwość zapisania nowego raportu.

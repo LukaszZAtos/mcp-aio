@@ -99,9 +99,18 @@ export class ReflectionStore {
 
   private async saveAll(reports: ReflectionReport[]): Promise<void> {
     await this.init()
+    // Only older reports without an outstanding target write can be evicted.
+    // Never return success for a newly created report that was dropped at capacity.
+    let excess = reports.length - 500
+    const retained = excess <= 0 ? reports : reports.filter((report, index) => {
+      if (!excess || index === reports.length - 1 || report.proposals?.some(p => p?.pendingEffects)) return true
+      excess--
+      return false
+    })
+    if (excess > 0) throw new Error('Reflection storage full. Resume unfinished decisions before creating a report.')
     const payload: ReflectionsFile = {
       version: 1,
-      reports: reports.slice(-500),
+      reports: retained,
     }
     await writeFileAtomic(this.file, `${JSON.stringify(payload, null, 2)}\n`)
   }

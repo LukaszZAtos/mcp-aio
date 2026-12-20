@@ -263,6 +263,38 @@ async function checkConcurrentDecisions(path: string) {
   assert.equal((await first.decideProposal(report.id, two!, 'rejected', apply)).kind, 'replay')
   assert.equal((await first.decideProposal(report.id, two!, 'applied', apply)).kind, 'conflict')
   assert.equal(calls, 1)
+
+  // Retention must not drop an unfinished write or silently discard a new report.
+  const interrupted = await first.create(report)
+  const id = interrupted.proposals[0]!.id
+  await assert.rejects(first.decideProposal(interrupted.id, id, 'applied',
+    async () => ({ targetId: 'one', versionId: 'memory', author: 'test' }),
+    async () => { throw new Error('graph offline') }), /graph offline/)
+  const pending = await second.get(interrupted.id)
+  assert.ok(pending)
+  const fill = (pinned: number) => writeFile(path, JSON.stringify({
+    version: 1,
+    reports: Array.from({ length: 500 }, (_, i) =>
+      i === 0 ? pending : { ...(i < pinned ? pending : report), id: 'old-' + i }),
+  }))
+  await fill(1)
+  const newest = await first.create(report)
+  assert.equal((await second.list()).length, 500)
+  assert.ok(await second.get(newest.id))
+  assert.equal(await second.get('old-1'), null)
+  assert.equal((await second.decideProposal(interrupted.id, id, 'applied', apply, async () => {})).kind, 'committed')
+  assert.equal(calls, 1)
+  await first.create(report)
+  assert.equal(await second.get(interrupted.id), null)
+  await fill(500)
+  await assert.rejects(first.create(report), /unfinished/i)
+  assert.equal((await second.list()).length, 500)
+  assert.ok(await second.get(interrupted.id))
+  assert.equal((await second.decideProposal(interrupted.id, id, 'applied', apply, async () => {})).kind, 'committed')
+  const resumed = await first.create(report)
+  assert.ok(await second.get(resumed.id))
+  assert.equal(await second.get(interrupted.id), null)
+  assert.equal(calls, 1)
 }
 
 async function runTests(): Promise<void> {
