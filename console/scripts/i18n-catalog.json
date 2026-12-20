@@ -2848,10 +2848,6 @@
   "pl": "Brak aktywnych Macro-Tooli. Kliknij „Zarejestruj Macro-Tool” przy wybranej sekwencji powyżej, aby utworzyć pierwsze makro."
  },
  {
-  "key": "brak-aktywnych-polaczen-dla-wybranego-y638h5",
-  "pl": "Brak aktywnych połączeń dla wybranego serwera MCP."
- },
- {
   "key": "brak-aktywnych-projektow-orkiestracji-vht36a",
   "pl": "Brak aktywnych projektów orkiestracji"
  },
@@ -2866,10 +2862,6 @@
  {
   "key": "brak-batchy-pasujacych-do-biezacych-0whodt",
   "pl": "Brak batchy pasujących do bieżących filtrów."
- },
- {
-  "key": "brak-baz-sqlite-utworz-pierwsza-jllkfg",
-  "pl": "Brak baz SQLite. Utwórz pierwszą bazę (np."
  },
  {
   "key": "brak-binarium-chromium-bdo1s4",
@@ -3022,14 +3014,6 @@
  {
   "key": "brak-naruszen-w-wybranym-filtrze-q62un7",
   "pl": "Brak naruszeń w wybranym filtrze statycznego audytu zachowania"
- },
- {
-  "key": "brak-narzedzi-pasujacych-do-biezacych-ufmfkz",
-  "pl": "Brak narzędzi pasujących do bieżących filtrów."
- },
- {
-  "key": "brak-narzedzi-pasujacych-do-wybranego-b7h9ni",
-  "pl": "Brak narzędzi pasujących do wybranego filtra floty MCP."
  },
  {
   "key": "brak-nieudanych-zablokowanych-lub-anulowanych-ykkq83",
@@ -3204,20 +3188,12 @@
   "pl": "Brak uruchomionych audytów kontraktów. Kliknij „Zweryfikuj Kontrakty i Piny SHA-256”."
  },
  {
-  "key": "brak-uruchomionych-auto-szkolen-w-wh0in0",
-  "pl": "Brak uruchomionych auto-szkoleń w bieżącej sesji. Kliknij „Auto-Assign Training” przy dowolnej luce kompetencyjnej powyżej."
- },
- {
   "key": "brak-uruchomionych-potokow-kliknij-uruchom-f6zjdc",
   "pl": "Brak uruchomionych potoków. Kliknij „Uruchom Potok 1-Turowy”, aby przetestować wykonanie bez pośrednich tur LLM."
  },
  {
   "key": "brak-uruchomionych-procesow-w-poligonie-m7p5a9",
   "pl": "Brak uruchomionych procesów w Poligonie."
- },
- {
-  "key": "brak-uruchomionych-procesow-w-tle-bdvwfc",
-  "pl": "Brak uruchomionych procesów w tle."
  },
  {
   "key": "brak-uzyj-orchestrator-claim-paths-sfb4zw",
@@ -3236,10 +3212,6 @@
   "pl": "Brak węzłów do wyświetlenia w tym trybie. Dodaj notatki pamięci lub skille, aby zobaczyć połączenia."
  },
  {
-  "key": "brak-wezlow-pamieci-pasujacych-do-28897q",
-  "pl": "Brak węzłów pamięci pasujących do aktualnego filtra."
- },
- {
   "key": "brak-wezlow-pamieci-spelniajacych-wybrane-sax9lg",
   "pl": "Brak węzłów pamięci spełniających wybrane kryterium warstwy użyteczności."
  },
@@ -3250,10 +3222,6 @@
  {
   "key": "brak-wierszy-pasujacych-do-filtra-55tydo",
   "pl": "Brak wierszy pasujących do filtra skilli."
- },
- {
-  "key": "brak-wnioskow-o-zatwierdzenie-dla-mie5zt",
-  "pl": "Brak wniosków o zatwierdzenie dla wybranego filtra ("
  },
  {
   "key": "brak-workstreamow-z-aktywna-blokada-fwjlbj",
@@ -3348,10 +3316,6 @@
   "pl": "Brak zadań pasujących do wybranego filtra strategii lub wyszukiwania."
  },
  {
-  "key": "brak-zadan-spelniajacych-wybrane-kryterium-yadlvo",
-  "pl": "Brak zadań spełniających wybrane kryterium statusu."
- },
- {
   "key": "brak-zadan-z-przekroczonym-terminem-t21jj9",
   "pl": "Brak zadań z przekroczonym terminem nextRunAt w tym cyklu."
  },
@@ -3366,10 +3330,6 @@
  {
   "key": "brak-zapisanych-notatek-pamieci-isz31n",
   "pl": "Brak zapisanych notatek pamięci."
- },
- {
-  "key": "brak-zapisanych-przekazan-kontekstu-agenci-zxx62p",
-  "pl": "Brak zapisanych przekazań kontekstu. Agenci zapisują je przez narzędzie"
  },
  {
   "key": "brak-zapisanych-punktow-kontrolnych-ukoncz-0q3fdd",
@@ -3414,10 +3374,6 @@
  {
   "key": "brak-zarejestrowanych-promptow-mcp-dfn6lm",
   "pl": "Brak zarejestrowanych promptów MCP."
- },
- {
-  "key": "brak-zarejestrowanych-sesji-treningowych-ur1fnf",
-  "pl": "Brak zarejestrowanych sesji treningowych."
  },
  {
   "key": "brak-zarejestrowanych-sesji-wykonawczych-w-q5e6sw",
@@ -3506,10 +3462,6 @@
  {
   "key": "brak-zdarzen-w-logach-health-imyh3q",
   "pl": "Brak zdarzeń w logach Health Guardian dla wybranego filtru."
- },
- {
-  "key": "brak-zdefiniowanych-celow-utworz-ponizej-k905l4",
-  "pl": "Brak zdefiniowanych celów. Utwórz poniżej cel z mierzalnymi kryteriami akceptacji (pliki, pamięć, skille, zadania, evale), aby agenci MCP mogli automatycznie weryfikować postęp."
  },
  {
   "key": "brak-zduplikowanych-lancuchow-wywolan-narzedziow-aj5fhn",
@@ -5786,10 +5738,6 @@
  {
   "key": "gdy-agent-napotka-blokade-lub-32fkvh",
   "pl": "Gdy agent napotka blokadę lub wymaga weryfikacji bezpieczeństwa, zgłasza problem, a system automatycznie dobiera pomocnika z najwyższym pokryciem skilli."
- },
- {
-  "key": "gdy-agent-sprobuje-wywolac-operacje-lhrqwt",
-  "pl": "). Gdy agent spróbuje wywołać operację objętą regułą"
  },
  {
   "key": "gdy-dowolne-narzedzie-mcp-zwroci-0a4exu",
@@ -8358,10 +8306,6 @@
  {
   "key": "lub-mozesz-je-dodac-obok-g3ibdz",
   "pl": "lub możesz je dodać obok."
- },
- {
-  "key": "lub-p4oqaw",
-  "pl": "lub"
  },
  {
   "key": "lub-wyrazenie-cron-5-pol-2lobsp",
@@ -21116,10 +21060,6 @@
   "pl": "Własny interwał minutowy"
  },
  {
-  "key": "wniosek-pojawi-sie-w-tym-5o5l01",
-  "pl": ", wniosek pojawi się w tym miejscu."
- },
- {
   "key": "wolny-ram-1f53z9",
   "pl": "· Wolny RAM:"
  },
@@ -21830,10 +21770,6 @@
  {
   "key": "wyczysc-filtr-szujuc",
   "pl": "Wyczyść filtr"
- },
- {
-  "key": "wyczysc-filtry-katalogu-166exb",
-  "pl": "Wyczyść filtry katalogu"
  },
  {
   "key": "wyczysc-filtry-m0tqlz",

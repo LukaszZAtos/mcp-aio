@@ -1,6 +1,9 @@
 import { __t } from '../lib/i18n'
 import { ROUTE_TABS, type McpCatalogTabId } from '../lib/view-tabs'
-import { useUrlTab, useViewSearchField } from '../lib/view-state'
+import { replaceSearch, useUrlTab, useViewSearchField } from '../lib/view-state'
+import { toolDeepLinkUrl, withDeepLinkParams } from '../lib/deep-link'
+import { withParam } from '../lib/view-url'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   BookOpen,
   Check,
@@ -54,6 +57,9 @@ interface McpCatalogBridgeViewProps {
   onNavigate: (section: NavSection, entityId?: string) => void
   /** Tool chosen in the console search; opens its details on arrival. */
   initialToolName?: string | null
+  /** Catalog filters carried by a deep link. */
+  initialProfile?: string | null
+  initialGroup?: string | null
 }
 
 interface CatalogResponse {
@@ -140,6 +146,8 @@ export function McpCatalogBridgeView({
   refreshSignal,
   onNavigate,
   initialToolName,
+  initialProfile,
+  initialGroup,
 }: McpCatalogBridgeViewProps) {
   // The open tab lives in `?tab=`; a click replaces the URL, so Back stays on
   // the route rather than walking through tabs.
@@ -162,7 +170,8 @@ export function McpCatalogBridgeView({
 
   // Catalog filter, sorting & workbench state
   const [search, setSearch] = useViewSearchField()
-  const [groupFilter, setGroupFilter] = useState('all')
+  const [groupFilter, setGroupFilter] = useState(initialGroup ?? 'all')
+  const [profileFilter, setProfileFilter] = useState(initialProfile ?? 'all')
   const [policyFilter, setPolicyFilter] = useState<'all' | 'allow' | 'require_approval' | 'deny'>('all')
   const [sortBy, setSortBy] = useState<'name' | 'calls' | 'latency' | 'errors' | 'tokens'>('name')
   const [onlyUsedTools, setOnlyUsedTools] = useState(false)
@@ -323,15 +332,40 @@ export function McpCatalogBridgeView({
   }, [loadCatalog, refreshSignal])
 
   useEffect(() => {
+    if (initialProfile !== undefined) setProfileFilter(initialProfile ?? 'all')
+    if (initialGroup !== undefined) setGroupFilter(initialGroup ?? 'all')
+  }, [initialProfile, initialGroup])
+
+  useEffect(() => {
     if (!initialToolName) return
     setSelectedToolName(initialToolName)
     setTab('catalog')
     setSearch('')
-    setGroupFilter('all')
+    setGroupFilter(initialGroup ?? 'all')
+    setProfileFilter(initialProfile ?? 'all')
     setPolicyFilter('all')
     setSortBy('name')
     setOnlyUsedTools(false)
-  }, [initialToolName, setSearch, setTab])
+  }, [initialToolName, initialGroup, initialProfile, setSearch, setTab])
+
+  function updateGroupFilter(value: string) {
+    setGroupFilter(value)
+    replaceSearch(withDeepLinkParams(window.location.search, { group: value === 'all' ? null : value }))
+  }
+
+  function updateProfileFilter(value: string) {
+    setProfileFilter(value)
+    replaceSearch(withDeepLinkParams(window.location.search, { profile: value === 'all' ? null : value }))
+  }
+
+  function clearCatalogFilters() {
+    setSearch('')
+    setGroupFilter('all')
+    setProfileFilter('all')
+    setPolicyFilter('all')
+    setOnlyUsedTools(false)
+    replaceSearch(withDeepLinkParams(window.location.search, { group: null, profile: null }))
+  }
 
   useEffect(() => {
     if (tab === 'resources' && resources.length === 0 && prompts.length === 0) {
@@ -356,6 +390,7 @@ export function McpCatalogBridgeView({
           ? 'optimization_journal'
           : (toolGroupMap.get(t.name) ?? 'other')
       if (groupFilter !== 'all' && grp !== groupFilter) return false
+      if (profileFilter !== 'all' && !(t.profiles ?? []).includes(profileFilter)) return false
       if (policyFilter !== 'all' && (t.policy?.action ?? 'allow') !== policyFilter) return false
       if (onlyUsedTools && (!t.stats || t.stats.calls === 0)) return false
       if (!q) return true
@@ -381,7 +416,12 @@ export function McpCatalogBridgeView({
       }
       return a.name.localeCompare(b.name)
     })
-  }, [tools, toolGroupMap, groupFilter, policyFilter, onlyUsedTools, search, sortBy])
+  }, [tools, toolGroupMap, groupFilter, profileFilter, policyFilter, onlyUsedTools, search, sortBy])
+
+  const availableProfiles = useMemo(
+    () => [...new Set(tools.flatMap((tool) => tool.profiles ?? []))].sort((a, b) => a.localeCompare(b)),
+    [tools],
+  )
 
   const selectedTool = tools.find((t) => t.name === selectedToolName) ?? null
   const selectedBridge = bridgeServers.find((s) => s.id === selectedBridgeServerId) ?? null
@@ -872,9 +912,11 @@ export function McpCatalogBridgeView({
         </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadCatalog()}
+        />
       )}
       {feedback && (
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
@@ -897,12 +939,12 @@ export function McpCatalogBridgeView({
                   className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md bg-raised border border-line"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <select
                   aria-label={__t('filtr-grupy-narzedzi-rg19cm')}
                   value={groupFilter}
-                  onChange={(e) => setGroupFilter(e.target.value)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                  onChange={(e) => updateGroupFilter(e.target.value)}
+                  className="min-h-8 px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">{__t('wszystkie-grupy-oa268f')}{groups.length})</option>
                   {groups.map((g) => (
@@ -912,10 +954,23 @@ export function McpCatalogBridgeView({
                   ))}
                 </select>
                 <select
+                  aria-label={__t('r352.filterProfile')}
+                  value={profileFilter}
+                  onChange={(e) => updateProfileFilter(e.target.value)}
+                  className="min-h-8 px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                >
+                  <option value="all">{__t('r352.allProfiles')}</option>
+                  {availableProfiles.map((profile) => (
+                    <option key={profile} value={profile}>
+                      {profile}
+                    </option>
+                  ))}
+                </select>
+                <select
                   aria-label={__t('filtr-polityki-bezpieczenstwa-6dstmb')}
                   value={policyFilter}
                   onChange={(e) => setPolicyFilter(e.target.value as typeof policyFilter)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                  className="min-h-8 px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="all">{__t('wszystkie-polityki-s09j4d')}</option>
                   <option value="allow">{__t('r130.action.allow')}</option>
@@ -926,7 +981,7 @@ export function McpCatalogBridgeView({
                   aria-label={__t('sortowanie-narzedzi-v8d4jf')}
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  className="px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
+                  className="min-h-8 px-2 py-1.5 text-xs rounded-md bg-raised border border-line"
                 >
                   <option value="name">{__t('sortuj-nazwa-a-z-d0x54v')}</option>
                   <option value="calls">{__t('sortuj-wywolania-iw9syh')}</option>
@@ -957,20 +1012,21 @@ export function McpCatalogBridgeView({
                 ))}
               </div>
             ) : filteredTools.length === 0 ? (
-              <div className="p-6 space-y-2 text-xs text-muted-ink">
-                <p>{__t('brak-narzedzi-pasujacych-do-biezacych-ufmfkz')}</p>
-                {(search || groupFilter !== 'all' || policyFilter !== 'all' || onlyUsedTools) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('')
-                      setGroupFilter('all')
-                      setPolicyFilter('all')
-                      setOnlyUsedTools(false)
-                    }}
-                    className="text-accent hover:underline cursor-pointer"
-                  >
-                    {__t('wyczysc-filtry-katalogu-166exb')}</button>
+              <div className="p-4">
+                {search || groupFilter !== 'all' || profileFilter !== 'all' || policyFilter !== 'all' || onlyUsedTools ? (
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.filtered')}
+                    actionLabel={__t('r352.action.clearFilters')}
+                    onAction={clearCatalogFilters}
+                  />
+                ) : (
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadCatalog()}
+                  />
                 )}
               </div>
             ) : (
@@ -993,6 +1049,7 @@ export function McpCatalogBridgeView({
                         setArgsJson(buildTemplateFromSchema(tool.inputSchema, true))
                         setRunResult(null)
                         setInlineDiagnosis(null)
+                        replaceSearch(withParam(window.location.search, 'tool', tool.name))
                       }}
                       className={`w-full px-4 py-3 text-left transition-colors cursor-pointer ${
                         selectedToolName === tool.name
@@ -1058,7 +1115,7 @@ export function McpCatalogBridgeView({
                 {__t('wybierz-narzedzie-z-listy-aby-1nd24c')}</p>
             ) : (
               <>
-                <div className="pb-3 border-b border-line flex flex-wrap items-start justify-between gap-3">
+                <div data-tool-detail={selectedTool.name} className="pb-3 border-b border-line flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <ToolGroupIcon icons={selectedTool.icons} group={selectedTool.group ?? toolGroupMap.get(selectedTool.name)} size={30} />
@@ -1073,6 +1130,20 @@ export function McpCatalogBridgeView({
                       >
                         {copiedId === 'tool_name' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedId === 'tool_name' ? __t('skopiowano-qkqmur') : __t('kopiuj-nazwe-nc1a5e')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-copy-link="tool"
+                        onClick={() =>
+                          void handleCopyText(
+                            'tool_link',
+                            toolDeepLinkUrl(selectedTool.name, window.location.origin, window.location.pathname),
+                          )
+                        }
+                        className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 text-xs text-muted-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+                      >
+                        {copiedId === 'tool_link' ? <Check className="w-3 h-3" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
+                        <span>{copiedId === 'tool_link' ? __t('r352.copiedLink') : __t('r352.copyLink')}</span>
                       </button>
                     </div>
                     <p className="text-xs text-muted-ink mt-1 font-mono tabular-nums">

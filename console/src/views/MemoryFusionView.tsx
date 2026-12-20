@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import * as d3 from 'd3'
 import {
@@ -598,9 +599,11 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadFusionGraph()}
+        />
       )}
       {feedback && (
         <div role="status" className="p-3.5 rounded-lg bg-ok-soft border border-ok text-xs text-ink">
@@ -680,8 +683,14 @@ export function MemoryFusionView({ refreshSignal, onNavigate }: MemoryFusionView
               <div className="h-[520px] rounded bg-raised animate-pulse" />
             </div>
           ) : visibleNodes.length === 0 ? (
-            <div className="p-10 text-center text-xs text-muted-ink">
-              {__t('brak-wezlow-pamieci-pasujacych-do-28897q')}</div>
+            <div className="p-4">
+              <ListState
+                kind="empty"
+                message={__t('r352.empty.none')}
+                actionLabel={__t('r352.action.refresh')}
+                onAction={() => void loadFusionGraph()}
+              />
+            </div>
           ) : (
             <div className="relative overflow-x-auto bg-raised" tabIndex={0}>
               <svg

@@ -28,7 +28,5 @@
   "skills.runs": "{successful} von {total}",
   "skills.costValue": "{average} von {limit}",
   "skills.ageHours": "{hours} Std.",
-  "skills.missingNone": "Alle Bedingungen erfüllt",
-  "skills.empty": "Noch keine Fähigkeiten im Bramkenregister. Eine neue Fähigkeit erscheint nach dem Anlegen hier als Kandidat.",
-  "skills.emptyFilter": "Keine Fähigkeiten passen zu diesem Filter."
+  "skills.missingNone": "Alle Bedingungen erfüllt"
 }

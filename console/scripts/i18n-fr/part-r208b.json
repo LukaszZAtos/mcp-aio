@@ -4,7 +4,6 @@
   "costs.tokens.label": "ID du token",
   "costs.tokens.sessions": "Nombre de sessions",
   "costs.tokens.unattributed": "non attribué",
-  "costs.tokens.empty": "Aucun coût par token dans le trace.",
   "skillRouting.approved": "compétences approuvées uniquement",
   "r192.models.loading": "Chargement des modèles…",
   "r192.models.fromProvider": "Modèles de {0}",

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowRight,
@@ -286,14 +287,11 @@ export function AgentInteractionLogView({
       </section>
 
       {error && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3"
-        >
-          <span>{error}</span>
-          <button type="button" onClick={() => void loadLogs()} className="underline cursor-pointer">
-            {__t('ponow-2u6en8')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadLogs()}
+        />
       )}
 
       {/* Selected Collaboration Context & Task Partitioning Audit Strip */}

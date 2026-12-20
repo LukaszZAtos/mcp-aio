@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   AlertCircle,
   CheckCircle2,
@@ -322,11 +323,11 @@ export function AgentCollaborationView({ refreshSignal, onNavigate }: AgentColla
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            {__t('ukryj-c7lkb2')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadListAndMeta()}
+        />
       )}
 
       {feedback && (

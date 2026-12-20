@@ -5,6 +5,23 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## 0.1.72 - 2026-12-16
 
+### Find a tool, profile or route fast (R352)
+
+The console palette (`Cmd/Ctrl+K`) now searches tools by name and description
+with fuzzy matching, plus client profiles, tool groups, routes, settings and
+recent calls. Recently used results come first in their own group, every result
+shows where it leads, and keyboard selection still uses arrows, `Enter` and
+`Esc` with `aria-activedescendant` and a 32 px target size. Routes keep
+`?view=<route>`; tools have stable links `?view=mcp-catalog&tool=<name>` (the
+`?view=tools` alias also opens the catalog), with profile/group filters and
+Copy link buttons in the header and tool detail. A shared `ListState` gives 42
+views a one-sentence empty state with an action button and errors with a retry
+button and no stack trace. New text ships in six languages (`i18n-build` 7823
+keys, 0 gaps). New test `console/tests/console-find.test.ts`; proof and 18
+captures in `console/docs/proof/r352-console-find.md` and
+`console/docs/proof/r352-shots/`. No version bump, publish, tag or threshold
+change.
+
 ### Memory save dedupe and contradiction supersede (R344 / T111)
 
 `memory_set` now deduplicates near-identical facts offline and supersedes

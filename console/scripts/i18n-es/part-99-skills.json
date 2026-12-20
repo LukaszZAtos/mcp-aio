@@ -28,7 +28,5 @@
   "skills.runs": "{successful} de {total}",
   "skills.costValue": "{average} de {limit}",
   "skills.ageHours": "{hours} horas",
-  "skills.missingNone": "Todas las condiciones cumplidas",
-  "skills.empty": "Todavía no hay habilidades en el registro. Una habilidad nueva aparece aquí como candidata tras crearla.",
-  "skills.emptyFilter": "Ninguna habilidad coincide con este filtro."
+  "skills.missingNone": "Todas las condiciones cumplidas"
 }

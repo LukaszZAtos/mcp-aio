@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   AlertTriangle,
@@ -541,11 +542,11 @@ export function SecureSandboxesView({ refreshSignal }: Props) {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-lg bg-danger/10 border border-danger/30 text-xs text-ink flex items-center justify-between gap-3">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="underline cursor-pointer">
-            {__t('zamknij-0pdbt5')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadSandboxesList()}
+        />
       )}
 
       {notice && (

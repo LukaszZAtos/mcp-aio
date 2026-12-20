@@ -1,7 +1,6 @@
 {
   "costs.section.tokenBudgets": "Presupuestos por token",
   "costs.tokenBudgets.hint": "Presupuesto, consumo e importe restante de cada token. Solo un administrador puede verlo.",
-  "costs.tokenBudgets.empty": "No hay tokens en el almacén.",
   "costs.tokenBudgets.noBudget": "sin presupuesto",
   "costs.tokenBudgets.noBudgetHint": "Este token no tiene presupuesto periódico y no está limitado.",
   "costs.tokenBudgets.tokensLabel": "Tokens consumidos",

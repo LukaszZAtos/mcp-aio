@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   Activity,
@@ -579,12 +580,11 @@ export function McpFleetOverviewView({
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="p-4 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink"
-        >
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadFleetOverview()}
+        />
       )}
 
       {probeBanner && (
@@ -1427,8 +1427,14 @@ export function McpFleetOverviewView({
               </div>
 
               {filteredConnections.length === 0 ? (
-                <div className="p-6 text-xs text-muted-ink">
-                  {__t('brak-aktywnych-polaczen-dla-wybranego-y638h5')}</div>
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadFleetOverview()}
+                  />
+                </div>
               ) : (
                 <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -1555,8 +1561,14 @@ export function McpFleetOverviewView({
             </div>
 
             {filteredTools.length === 0 ? (
-              <div className="p-8 text-center text-xs text-muted-ink">
-                {__t('brak-narzedzi-pasujacych-do-wybranego-b7h9ni')}</div>
+              <div className="p-4">
+                <ListState
+                  kind="empty"
+                  message={__t('r352.empty.none')}
+                  actionLabel={__t('r352.action.refresh')}
+                  onAction={() => void loadFleetOverview()}
+                />
+              </div>
             ) : (
               <div tabIndex={0} className="overflow-x-auto max-h-[540px]">
                 <table className="w-full text-left border-collapse text-xs">

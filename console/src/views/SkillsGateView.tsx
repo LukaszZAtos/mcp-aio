@@ -1,4 +1,5 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { ExternalLink, ListChecks, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -306,9 +307,11 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
       {banner}
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {__t('skills.loadError')} {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
 
       <section aria-labelledby="skills-table-heading" className="space-y-3">
@@ -343,9 +346,19 @@ export function SkillsGateView({ refreshSignal }: SkillsGateViewProps) {
           {visibleRows === null ? (
             <p className="text-body text-ink">{__t('skills.noData')}</p>
           ) : allRows !== null && allRows.length === 0 ? (
-            <p className="text-body text-ink">{__t('skills.empty')}</p>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void load()}
+            />
           ) : visibleRows.length === 0 ? (
-            <p className="text-body text-ink">{__t('skills.emptyFilter')}</p>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.filtered')}
+              actionLabel={__t('r352.action.clearFilters')}
+              onAction={() => setFilter('all')}
+            />
           ) : (
             <div className="w-full" style={{ overflowX: 'auto' }} tabIndex={0} aria-label={__t('skills.section.registry')}>
               <table className="w-full min-w-[58rem] border-collapse text-left text-micro">

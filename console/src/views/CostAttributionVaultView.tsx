@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -458,14 +459,11 @@ export const AgentCostAttributionView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-danger/40 bg-danger/10 text-ink px-4 py-3 rounded text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={() => setError(null)} className="underline">
-            {__t('zamknij-0pdbt5')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadReport()}
+        />
       )}
 
       {feedbackMsg && (
@@ -1695,14 +1693,11 @@ export const KnowledgeVaultView: React.FC<{
       )}
 
       {error && (
-        <div className="border border-danger/40 bg-danger/10 text-ink px-4 py-3 rounded text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={() => setError(null)} className="underline">
-            {__t('zamknij-0pdbt5')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadVault()}
+        />
       )}
 
       {feedbackMsg && (

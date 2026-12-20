@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   Check,
   Copy,
@@ -252,9 +253,11 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadData()}
+        />
       )}
       {feedback && (
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
@@ -536,7 +539,14 @@ export function PromptsProcessesView({ refreshSignal }: PromptsProcessesViewProp
                 <h3 className="text-sm font-semibold">{__t('lista-procesow-tu8keu')}{processes.length})</h3>
               </div>
               {processes.length === 0 ? (
-                <div className="p-5 text-xs text-muted-ink">{__t('brak-uruchomionych-procesow-w-tle-bdvwfc')}</div>
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadData()}
+                  />
+                </div>
               ) : (
                 <div className="divide-y divide-line">
                   {processes.map((proc) => (

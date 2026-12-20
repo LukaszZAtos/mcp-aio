@@ -1,7 +1,6 @@
 {
   "costs.section.tokenBudgets": "Бюджети на токен",
   "costs.tokenBudgets.hint": "Бюджет, використання та залишок для кожного токена. Це бачить лише адміністратор.",
-  "costs.tokenBudgets.empty": "У сховищі немає токенів.",
   "costs.tokenBudgets.noBudget": "без бюджету",
   "costs.tokenBudgets.noBudgetHint": "Цей токен не має періодичного бюджету й не обмежується.",
   "costs.tokenBudgets.tokensLabel": "Токени",

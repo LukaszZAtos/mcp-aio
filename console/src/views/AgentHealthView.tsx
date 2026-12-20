@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { Activity, AlertTriangle, ArrowUpRight, RefreshCw, Sparkles, Timer, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -269,15 +270,12 @@ export function AgentHealthView({ refreshSignal, onNavigate }: AgentHealthViewPr
       </section>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => void fetchHealth()}
-            className="rounded border border-danger px-2.5 py-1 font-medium hover:bg-danger-soft cursor-pointer"
-          >
-            {__t('ponow-2u6en8')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          actionLabel={__t('ponow-2u6en8')}
+          onAction={() => void fetchHealth()}
+        />
       )}
 
       {/* Loading Skeleton */}

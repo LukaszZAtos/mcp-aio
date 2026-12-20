@@ -1,4 +1,5 @@
 import { __t, formatNumber, localeId, type CatalogKey } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -429,9 +430,11 @@ export function CallHealthView({ refreshSignal }: CallHealthViewProps) {
       {banner}
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
 
       <section aria-labelledby="call-health-totals-heading" className="space-y-3">

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Gauge, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -165,9 +166,11 @@ export function ProductMetricsView({ refreshSignal }: ProductMetricsViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
 
       {loading && !data ? (

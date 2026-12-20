@@ -1,4 +1,5 @@
 import { Search, ShieldCheck } from 'lucide-react'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useState, type FormEvent } from 'react'
 
 import { apiRequest } from '../lib/api'
@@ -224,9 +225,14 @@ export function SearchProbeView() {
       </form>
 
       {error && (
-        <p role="alert" className="border border-danger bg-surface p-3 text-sm text-danger">
-          {error === 'invalid' ? __t('search.error.invalid') : __t('search.error.failed')}
-        </p>
+        <ListState
+          kind="error"
+          message={error === 'invalid' ? __t('search.error.invalid') : __t('search.error.failed')}
+          onAction={() => {
+            const form = document.querySelector<HTMLFormElement>('form[aria-labelledby="search-form-heading"]')
+            form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+          }}
+        />
       )}
 
       {!result && !error && (

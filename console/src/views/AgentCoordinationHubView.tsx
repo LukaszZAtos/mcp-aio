@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useUrlTab, useViewSearchField } from '../lib/view-state'
 import {
   AlertTriangle,
@@ -1281,19 +1282,11 @@ export function AgentCoordinationHubView({ refreshSignal, onNavigate }: Props) {
 
   if (error && !data) {
     return (
-      <div className="bg-surface border border-danger rounded-lg p-6 space-y-3">
-        <div className="flex items-center gap-2 text-danger font-semibold text-sm">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{__t('blad-pobierania-danych-koordynacji-wieloagentowe-vxb0oe')}</span>
-        </div>
-        <p className="text-xs text-ink">{error}</p>
-        <button
-          type="button"
-          onClick={() => void loadHub()}
-          className="px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent text-on-accent text-xs font-medium cursor-pointer"
-        >
-          {__t('ponow-probe-igzocu')}</button>
-      </div>
+      <ListState
+        kind="error"
+        message={safeErrorMessage(error, __t('blad-pobierania-danych-koordynacji-wieloagentowe-vxb0oe'))}
+        onAction={() => void loadHub()}
+      />
     )
   }
 

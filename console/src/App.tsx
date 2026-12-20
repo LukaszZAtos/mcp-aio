@@ -4,9 +4,11 @@ import {
   BookMarked,
   Bot,
   CalendarClock,
+  Check,
   Clock,
   Coins,
   Compass,
+  Copy,
   Cpu,
   Database,
   FileCode2,
@@ -51,12 +53,14 @@ import { applyLang, langLabel, readLang, saveLang, setLang, t, type CatalogKey, 
 import { applyTheme, readTheme, saveTheme, type ThemeId, themeName } from './lib/theme'
 import { ViewSearchProvider } from './lib/view-state'
 import { composeViewUrl, parseViewUrl } from './lib/view-url'
-import { resolvePaletteTarget, type PaletteCall, type PaletteOption, type PaletteTool } from './lib/palette-search'
+import { readDeepLink, withDeepLinkParams } from './lib/deep-link'
+import { resolvePaletteTarget, type PaletteCall, type PaletteOption, type PaletteSetting, type PaletteTool } from './lib/palette-search'
 import { usePaletteShortcut } from './lib/use-palette-shortcut'
 
 import { AuthGate } from './components/AuthGate'
 import {
   apiRequest,
+  copyTextSafe,
   formatRelativeSeconds,
   openRealtimeEventStream,
   setMemoryBearerToken,
@@ -365,7 +369,12 @@ export default function App() {
   // URL so typing does not write a history entry per key.
   const [query, setQuery] = useState<string>(() => readViewState().q)
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null)
+  // The deep link names the open tool and the catalog filters, so a pasted
+  // `?view=mcp-catalog&tool=<name>` opens the same screen after login too.
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(() => readDeepLink(window.location.search).tool)
+  const [deepProfile, setDeepProfile] = useState<string | null>(() => readDeepLink(window.location.search).profile)
+  const [deepGroup, setDeepGroup] = useState<string | null>(() => readDeepLink(window.location.search).group)
+  const [linkCopied, setLinkCopied] = useState(false)
   const [dojoPrefillDraft, setDojoPrefillDraft] = useState<DojoRunPrefillDraft | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [phosphor, setPhosphor] = useState<Phosphor>(() => readPhosphor())
@@ -380,7 +389,27 @@ export default function App() {
   const [paletteCallsLoading, setPaletteCallsLoading] = useState(false)
   const [paletteToolsError, setPaletteToolsError] = useState(false)
   const [paletteCallsError, setPaletteCallsError] = useState(false)
+  const [paletteRecent, setPaletteRecent] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('console.palette.recent') || '[]') as unknown
+      return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string').slice(0, 12) : []
+    } catch {
+      return []
+    }
+  })
   const paletteSourcesLoadedRef = useRef(false)
+
+  function rememberPaletteOption(option: PaletteOption) {
+    setPaletteRecent((current) => {
+      const next = [option.key, ...current.filter((key) => key !== option.key)].slice(0, 12)
+      try {
+        localStorage.setItem('console.palette.recent', JSON.stringify(next))
+      } catch {
+        // A private window keeps the order in memory for this session.
+      }
+      return next
+    })
+  }
 
   usePaletteShortcut(() => {
     setPaletteKeys(false)
@@ -428,7 +457,17 @@ export default function App() {
    * because the open tab is written by the mounted view, not by this component.
    * A route change pushes, so Back returns to the previous route and search.
    */
-  function writeUrl(next: { view?: string; q?: string; tab?: string | null }, mode: 'push' | 'replace') {
+  function writeUrl(
+    next: {
+      view?: string
+      q?: string
+      tab?: string | null
+      tool?: string | null
+      profile?: string | null
+      group?: string | null
+    },
+    mode: 'push' | 'replace',
+  ) {
     const base = window.location.search
     const current = readViewState()
     // A search or a route change that does not name the tab keeps the open one,
@@ -439,7 +478,18 @@ export default function App() {
       q: next.q ?? current.q,
       tab: next.tab === undefined ? liveTab : next.tab,
     }
-    const search = composeViewUrl(base, merged, URL_OPTIONS)
+    let search = composeViewUrl(base, merged, URL_OPTIONS)
+    const namesDeep = 'tool' in next || 'profile' in next || 'group' in next
+    if (namesDeep) {
+      search = withDeepLinkParams(search, {
+        tool: next.tool ?? null,
+        profile: next.profile ?? null,
+        group: next.group ?? null,
+      })
+    } else if (next.view !== undefined) {
+      // A plain route change must not carry the old tool or filter to the new screen.
+      search = withDeepLinkParams(search, { tool: null, profile: null, group: null })
+    }
     try {
       const url = `${window.location.pathname}${search}${window.location.hash}`
       if (mode === 'push') window.history.pushState(null, '', url)
@@ -463,8 +513,12 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const next = readViewState()
+      const deep = readDeepLink(window.location.search)
       setSection(next.view as NavSection)
       setQuery(next.q)
+      setSelectedEntityId(deep.tool)
+      setDeepProfile(deep.profile)
+      setDeepGroup(deep.group)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -585,7 +639,7 @@ export default function App() {
         const mapped: PaletteTool[] = []
         for (const entry of list) {
           if (!entry || typeof entry !== 'object') continue
-          const item = entry as { name?: unknown; title?: unknown; group?: unknown; profiles?: unknown }
+          const item = entry as { name?: unknown; title?: unknown; group?: unknown; profiles?: unknown; description?: unknown }
           if (typeof item.name !== 'string' || !item.name) continue
           mapped.push({
             name: item.name,
@@ -594,6 +648,7 @@ export default function App() {
             profiles: Array.isArray(item.profiles)
               ? item.profiles.filter((value): value is string => typeof value === 'string')
               : [],
+            description: typeof item.description === 'string' ? item.description : undefined,
           })
         }
         setPaletteTools(mapped)
@@ -676,10 +731,15 @@ export default function App() {
   function handleAuthenticated(nextSession: SessionInfo) {
     setMemoryBearerToken(nextSession.sessionToken)
     setSession(nextSession)
-    // A login keeps the deep link: a link to `?view=dojo` still opens Dojo.
+    // A login keeps the deep link: a link to `?view=dojo` still opens Dojo,
+    // and `?view=mcp-catalog&tool=<name>` still opens that tool.
     const asked = readViewState()
+    const deep = readDeepLink(window.location.search)
     setSection(asked.view as NavSection)
     setQuery(asked.q)
+    setSelectedEntityId(deep.tool)
+    setDeepProfile(deep.profile)
+    setDeepGroup(deep.group)
   }
 
   async function handleLogout() {
@@ -696,13 +756,26 @@ export default function App() {
     await loadAuthStatus()
   }
 
-  function handleNavigate(nextSection: NavSection, entityId?: string, draft?: DojoRunPrefillDraft) {
+  function handleNavigate(
+    nextSection: NavSection,
+    entityId?: string,
+    draft?: DojoRunPrefillDraft,
+    deep?: { tool?: string | null; profile?: string | null; group?: string | null },
+  ) {
     // The route lives in the URL, so a link opens the same screen. A new route
-    // starts without the old search and without the old tab.
-    writeUrl({ view: nextSection, q: '', tab: null }, 'push')
+    // starts without the old search, tab, tool or filter.
+    const nextTool = deep && 'tool' in deep ? deep.tool ?? null : nextSection === 'mcp-catalog' ? entityId ?? null : null
+    const nextProfile = deep?.profile ?? null
+    const nextGroup = deep?.group ?? null
+    writeUrl(
+      { view: nextSection, q: '', tab: null, tool: nextTool, profile: nextProfile, group: nextGroup },
+      'push',
+    )
     setQuery('')
     setSection(nextSection)
-    setSelectedEntityId(entityId ?? null)
+    setSelectedEntityId(nextTool ?? entityId ?? null)
+    setDeepProfile(nextProfile)
+    setDeepGroup(nextGroup)
     if (draft) {
       setDojoPrefillDraft(draft)
     } else if (nextSection !== 'dojo') {
@@ -999,6 +1072,23 @@ export default function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                void copyTextSafe(window.location.href).then((ok) => {
+                  if (!ok) return
+                  setLinkCopied(true)
+                  window.setTimeout(() => setLinkCopied(false), 2000)
+                })
+              }}
+              aria-label={t('r352.copyLink')}
+              title={t('r352.copyLink')}
+              data-copy-link="route"
+              className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center gap-1.5 border-2 border-ph-faint px-2 text-micro uppercase text-ph-dim hover:border-ph hover:text-ph focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+            >
+              {linkCopied ? <Check className="h-3.5 w-3.5 text-ok" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              <span className="hidden 2xl:inline">{linkCopied ? t('r352.copiedLink') : t('r352.copyLink')}</span>
+            </button>
             <AgentStateSyncBar
               refreshSignal={refreshSignal}
               onCrossTabMutationReceived={() => {
@@ -1059,6 +1149,8 @@ export default function App() {
               refreshSignal={refreshSignal}
               onNavigate={handleNavigate}
               initialToolName={selectedEntityId}
+              initialProfile={deepProfile}
+              initialGroup={deepGroup}
             />
           )}
           {section === 'mcp-fleet' && (
@@ -1234,14 +1326,49 @@ export default function App() {
           }))}
           tools={paletteTools}
           calls={paletteCalls}
+          settings={[
+            { id: 'settings', label: t('app.settingsTitle'), detail: t('settings.title'), keywords: 'settings preferences open' },
+            { id: 'theme', label: t('settings.themeHeading'), detail: t('settings.themeHelp'), keywords: 'settings theme colour color dark light palette contrast' },
+            { id: 'language', label: t('settings.languageHeading'), detail: t('settings.languageHelp'), keywords: 'settings language locale polish english german spanish ukrainian french' },
+            { id: 'shortcuts', label: t('palette.keysTitle'), detail: t('palette.keyHelp'), keywords: 'settings keyboard keys shortcuts help' },
+            { id: 'phosphor', label: t('app.phosphorTitle'), detail: t('app.phosphorButton', { colour: phosphor }), keywords: 'settings phosphor colour color screen' },
+          ] satisfies PaletteSetting[]}
+          recent={paletteRecent}
           toolsLoading={paletteToolsLoading}
           callsLoading={paletteCallsLoading}
           toolsError={paletteToolsError}
           callsError={paletteCallsError}
           onSelect={(option: PaletteOption) => {
             setPaletteOpen(false)
+            rememberPaletteOption(option)
             const target = resolvePaletteTarget(option)
-            handleNavigate(target.view as NavSection, target.entityId)
+            if (target.setting) {
+              if (target.setting === 'phosphor') {
+                cyclePhosphor()
+              } else if (target.setting === 'shortcuts') {
+                setPaletteKeys(true)
+                setPaletteOpen(true)
+              } else {
+                setSettingsOpen(true)
+              }
+              return
+            }
+            if (target.profile || target.group) {
+              handleNavigate('mcp-catalog', undefined, undefined, {
+                profile: target.profile ?? null,
+                group: target.group ?? null,
+                tool: null,
+              })
+              return
+            }
+            handleNavigate(
+              target.view as NavSection,
+              target.entityId,
+              undefined,
+              target.view === 'mcp-catalog'
+                ? { tool: target.entityId ?? null, profile: null, group: null }
+                : undefined,
+            )
           }}
           onClose={() => setPaletteOpen(false)}
         />

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowUpRight,
@@ -846,9 +847,11 @@ export function BatchRunnerView({ refreshSignal, onNavigate }: BatchRunnerViewPr
       </div>
 
       {error && (
-        <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadAll()}
+        />
       )}
       {actionError && (
         <div className="rounded-lg border border-danger-soft bg-danger-soft/70 px-4 py-3 text-xs text-ink">

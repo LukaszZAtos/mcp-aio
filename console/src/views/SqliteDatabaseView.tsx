@@ -3,6 +3,7 @@ import { Database, Play, Plus, RefreshCw, Table2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { apiRequest, formatTimestamp } from '../lib/api'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import type { SqliteDatabaseSummary, SqliteQueryResult, SqliteSchemaView } from '../types'
 
 interface SqliteDatabaseViewProps {
@@ -166,9 +167,14 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => {
+            void loadDatabases()
+            if (selectedDb) void loadSchema(selectedDb)
+          }}
+        />
       )}
       {feedback && (
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">
@@ -190,9 +196,14 @@ export function SqliteDatabaseView({ refreshSignal }: SqliteDatabaseViewProps) {
                 ))}
               </div>
             ) : databases.length === 0 ? (
-              <p className="p-5 text-xs text-muted-ink">
-                {__t('brak-baz-sqlite-utworz-pierwsza-jllkfg')}{' '}<code className="font-mono">default</code> {__t('lub-p4oqaw')}{' '}<code className="font-mono">analytics</code>).
-              </p>
+              <div className="p-4">
+                <ListState
+                  kind="empty"
+                  message={__t('r352.empty.none')}
+                  actionLabel={__t('r352.action.refresh')}
+                  onAction={() => void loadDatabases()}
+                />
+              </div>
             ) : (
               <div className="divide-y divide-line">
                 {databases.map((db) => (

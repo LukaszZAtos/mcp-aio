@@ -2655,11 +2655,6 @@
     "en": "Share"
   },
   {
-    "key": "costs.toolsEmpty",
-    "pl": "Brak wywołań w trace — brak kosztów narzędzi.",
-    "en": "No calls in the trace — no tool costs."
-  },
-  {
     "key": "costs.section.profiles",
     "pl": "Koszt profili",
     "en": "Cost by profile"
@@ -2678,11 +2673,6 @@
     "key": "costs.table.averagePerTask",
     "pl": "Średnio / zadanie",
     "en": "Average / task"
-  },
-  {
-    "key": "costs.profilesEmpty",
-    "pl": "Brak profili w trace.",
-    "en": "No profiles in the trace."
   },
   {
     "key": "costs.section.savings",
@@ -2910,16 +2900,6 @@
     "en": "All conditions met"
   },
   {
-    "key": "skills.empty",
-    "pl": "Brak skilli w rejestrze bramki. Nowy skill pojawi się tu jako kandydat po utworzeniu.",
-    "en": "No skills in the gate registry yet. A new skill appears here as a candidate after it is created."
-  },
-  {
-    "key": "skills.emptyFilter",
-    "pl": "Brak skilli w tym filtrze.",
-    "en": "No skills match this filter."
-  },
-  {
     "key": "audit.title",
     "pl": "Dziennik",
     "en": "Audit log"
@@ -2943,11 +2923,6 @@
     "key": "audit.loading",
     "pl": "Wczytywanie wywołań…",
     "en": "Loading calls…"
-  },
-  {
-    "key": "audit.loadError",
-    "pl": "Nie udało się wczytać dziennika wywołań.",
-    "en": "Could not load the call log."
   },
   {
     "key": "audit.noData",
@@ -3100,21 +3075,6 @@
     "en": "Clear filters"
   },
   {
-    "key": "audit.empty",
-    "pl": "W tej instalacji nie ma jeszcze wywołań narzędzi.",
-    "en": "This installation has no tool calls yet."
-  },
-  {
-    "key": "audit.emptyHint",
-    "pl": "Wywołaj dowolne narzędzie MCP, na przykład task_list, a pojawi się tutaj.",
-    "en": "Call any MCP tool, for example task_list, and it will appear here."
-  },
-  {
-    "key": "audit.emptyFilter",
-    "pl": "Brak wywołań w wybranym zakresie i filtrach.",
-    "en": "No calls match the selected range and filters."
-  },
-  {
     "key": "audit.table.time",
     "pl": "Czas",
     "en": "Time"
@@ -3201,8 +3161,8 @@
   },
   {
     "key": "palette.searchPlaceholder",
-    "pl": "Szukaj trasy, narzędzia lub wywołania…",
-    "en": "Search routes, tools or calls…"
+    "pl": "Szukaj narzędzi, profili, grup, tras lub ustawień…",
+    "en": "Search tools, profiles, groups, routes or settings…"
   },
   {
     "key": "palette.group.routes",
@@ -6894,195 +6854,1064 @@
     "pl": "// Zero-I/O V8 Context (brak process, require, fs, sieci)",
     "en": "// Zero-I/O V8 Context (no process, require, fs or network)"
   },
-  { "key": "costs.section.tokens", "pl": "Koszt per token", "en": "Cost per token" },
-  { "key": "costs.tokens.hint", "pl": "Rozbicie kosztów według tokenu; wpisy bez właściciela są oznaczone jako nieprzypisane.", "en": "Cost breakdown by token; entries without an owner are marked as unattributed." },
-  { "key": "costs.tokens.label", "pl": "Token", "en": "Token" },
-  { "key": "costs.tokens.sessions", "pl": "Sesje", "en": "Sessions" },
-  { "key": "costs.tokens.unattributed", "pl": "nieprzypisane", "en": "unattributed" },
-  { "key": "costs.tokens.empty", "pl": "Brak kosztów per token w trace.", "en": "No per-token cost in the trace." },
-  { "key": "costs.section.tokenBudgets", "pl": "Budżety per token", "en": "Per-token budgets" },
-  { "key": "costs.tokenBudgets.hint", "pl": "Budżet, zużycie i pozostała kwota dla każdego tokenu. Widzi to tylko administrator.", "en": "Budget, usage and remaining amount for each token. Only an administrator can see this." },
-  { "key": "costs.tokenBudgets.empty", "pl": "Brak tokenów w magazynie.", "en": "No tokens in the store." },
-  { "key": "costs.tokenBudgets.noBudget", "pl": "bez budżetu", "en": "no budget" },
-  { "key": "costs.tokenBudgets.noBudgetHint", "pl": "Ten token nie ma budżetu okresowego i nie jest ograniczany.", "en": "This token has no period budget and is not limited." },
-  { "key": "costs.tokenBudgets.tokensLabel", "pl": "Tokeny", "en": "Tokens" },
-  { "key": "costs.tokenBudgets.usdLabel", "pl": "Kwota USD", "en": "USD amount" },
-  { "key": "costs.tokenBudgets.usedTokens", "pl": "{used} / {limit} tokenów ({pct}%)", "en": "{used} / {limit} tokens ({pct}%)" },
-  { "key": "costs.tokenBudgets.usedTokensNoLimit", "pl": "{used} tokenów (bez limitu)", "en": "{used} tokens (no limit)" },
-  { "key": "costs.tokenBudgets.remainingTokens", "pl": "Pozostało: {remaining} tokenów", "en": "Remaining: {remaining} tokens" },
-  { "key": "costs.tokenBudgets.usedUsd", "pl": "{used} / {limit} ({pct}%)", "en": "{used} / {limit} ({pct}%)" },
-  { "key": "costs.tokenBudgets.usedUsdNoLimit", "pl": "{used} (bez limitu kwoty)", "en": "{used} (no USD limit)" },
-  { "key": "costs.tokenBudgets.remainingUsd", "pl": "Pozostało: {remaining}", "en": "Remaining: {remaining}" },
-  { "key": "costs.tokenBudgets.unlimited", "pl": "bez limitu", "en": "unlimited" },
-  { "key": "costs.tokenBudgets.meta", "pl": "Okres: {period} · tryb: {mode} · próg: {warning}% · wywołania: {calls}", "en": "Period: {period} · mode: {mode} · threshold: {warning}% · calls: {calls}" },
-  { "key": "costs.tokenBudgets.resetsAt", "pl": "Reset okna: {when}", "en": "Window reset: {when}" },
-  { "key": "costs.tokenBudgets.period.day", "pl": "dzień", "en": "day" },
-  { "key": "costs.tokenBudgets.period.week", "pl": "tydzień", "en": "week" },
-  { "key": "costs.tokenBudgets.period.month", "pl": "miesiąc", "en": "month" },
-  { "key": "costs.tokenBudgets.mode.report", "pl": "tylko raport", "en": "report only" },
-  { "key": "costs.tokenBudgets.mode.enforce", "pl": "egzekwowany", "en": "enforced" },
-  { "key": "skillRouting.approved", "pl": "tylko zatwierdzone skille", "en": "approved skills only" },
-  { "key": "r192.models.loading", "pl": "Ładowanie modeli…", "en": "Loading models…" },
-  { "key": "r192.models.fromProvider", "pl": "Modele od dostawcy: {0}", "en": "Models from {0}" },
-  { "key": "r192.models.fallback", "pl": "Brak skonfigurowanego dostawcy AI — pokazano wbudowaną listę zastępczą.", "en": "No AI provider configured — showing the built-in fallback list." },
-  { "key": "r192.models.loadFailed", "pl": "Nie udało się pobrać listy modeli od dostawcy {0}.", "en": "Could not load the model list from {0}." },
-  { "key": "r192.models.liveFailed", "pl": "Nie udało się odświeżyć listy na żywo od {0} — pokazano zapisaną listę dostawcy.", "en": "Live model refresh failed for {0} — showing the saved provider list." },
-  { "key": "r192.models.empty", "pl": "Dostawca {0} nie zwrócił żadnych modeli.", "en": "The provider {0} returned no models." },
-  { "key": "r192.models.refresh", "pl": "Odśwież listę modeli", "en": "Refresh model list" },
-  { "key": "r192.models.notOnList", "pl": "(spoza listy dostawcy)", "en": "(not on the provider list)" },
-  { "key": "r192.models.notOnListNote", "pl": "Wybrany model {0} nie jest na liście dostawcy. Zostaje wybrany, dopóki nie wybierzesz innego modelu.", "en": "The selected model {0} is not on the provider list. It stays selected until you pick another model." },
-  { "key": "r192.models.providersFailed", "pl": "Nie udało się pobrać listy dostawców AI.", "en": "Could not load the AI provider list." },
-  { "key": "nav.agent-panel", "pl": "Panel agenta", "en": "Agent panel" },
-  { "key": "navShort.agent-panel", "pl": "Agent", "en": "Agent view" },
-  { "key": "agentPanel.title", "pl": "Panel agenta", "en": "Agent panel" },
-  { "key": "agentPanel.subtitle", "pl": "Jeden ekran dla tokenu lub hosta: tożsamość, koszt i budżet, zgody OOB, zadania, strumienie, błędy i konfiguracja.", "en": "One screen per token or host: identity, cost and budget, OOB approvals, tasks, streams, errors and configuration." },
-  { "key": "agentPanel.adminOnlyTitle", "pl": "Tylko administrator", "en": "Admin only" },
-  { "key": "agentPanel.adminOnlyBody", "pl": "Panel agenta pokazuje tokeny, budżety, zgody i błędy wszystkich hostów. Zaloguj się jako operator lub użyj tokenu z zakresem admin.", "en": "The agent panel shows tokens, budgets, approvals and errors across all hosts. Sign in as an operator or use a token with the admin scope." },
-  { "key": "agentPanel.refresh", "pl": "Odśwież", "en": "Refresh" },
-  { "key": "agentPanel.openCosts", "pl": "Koszty", "en": "Costs" },
-  { "key": "agentPanel.openAccess", "pl": "Dostęp", "en": "Access" },
-  { "key": "agentPanel.loadingError", "pl": "Nie udało się pobrać danych panelu agenta.", "en": "Could not load agent panel data." },
-  { "key": "agentPanel.copyFailed", "pl": "Kopiowanie nie powiodło się.", "en": "Copy failed." },
-  { "key": "agentPanel.noTokens", "pl": "Brak tokenów w magazynie.", "en": "No tokens in the store." },
-  { "key": "agentPanel.selectToken", "pl": "Token / host", "en": "Token / host" },
-  { "key": "agentPanel.selectTokenHint", "pl": "Wybierz token, aby zobaczyć jego tożsamość, zużycie i aktywność.", "en": "Select a token to see its identity, usage and activity." },
-  { "key": "agentPanel.tokenActive", "pl": "aktywny", "en": "active" },
-  { "key": "agentPanel.tokenRevoked", "pl": "odwołany", "en": "revoked" },
-  { "key": "agentPanel.tokenExpired", "pl": "wygasły", "en": "expired" },
-  { "key": "agentPanel.tokenInactive", "pl": "nieaktywny", "en": "inactive" },
-  { "key": "agentPanel.never", "pl": "brak aktywności", "en": "no activity" },
-  { "key": "agentPanel.profileDefault", "pl": "domyślny (gateway)", "en": "default (gateway)" },
-  { "key": "agentPanel.identityTitle", "pl": "Tożsamość", "en": "Identity" },
-  { "key": "agentPanel.identity.name", "pl": "Nazwa", "en": "Label name" },
-  { "key": "agentPanel.identity.role", "pl": "Rola", "en": "Role" },
-  { "key": "agentPanel.identity.scopes", "pl": "Zakresy", "en": "Scopes" },
-  { "key": "agentPanel.identity.profile", "pl": "Profil MCP", "en": "MCP profile" },
-  { "key": "agentPanel.identity.groups", "pl": "Dozwolone grupy", "en": "Allowed groups" },
-  { "key": "agentPanel.identity.session", "pl": "Domyślna sesja", "en": "Default session" },
-  { "key": "agentPanel.identity.created", "pl": "Utworzono", "en": "Created" },
-  { "key": "agentPanel.identity.expires", "pl": "Wygasa", "en": "Expires" },
-  { "key": "agentPanel.identity.lastActive", "pl": "Ostatnia aktywność", "en": "Last activity" },
-  { "key": "agentPanel.identity.uses", "pl": "Użycia", "en": "Uses" },
-  { "key": "agentPanel.usageTitle", "pl": "Zużycie i budżet", "en": "Usage and budget" },
-  { "key": "agentPanel.usageHint", "pl": "Koszt per token z raportu R199 i trwały budżet okresowy z R210.", "en": "Per-token cost from the R199 report and the persistent period budget from R210." },
-  { "key": "agentPanel.budget.configured", "pl": "Budżet okresowy", "en": "Period budget" },
-  { "key": "agentPanel.budget.none", "pl": "Brak budżetu okresowego", "en": "No period budget" },
-  { "key": "agentPanel.budget.noneHint", "pl": "Ten token nie ma budżetu per token; wywołania nie są ograniczane przez budżet okresowy.", "en": "This token has no per-token budget; calls are not limited by a period budget." },
-  { "key": "agentPanel.oobTitle", "pl": "Oczekujące zgody OOB", "en": "Pending OOB approvals" },
-  { "key": "agentPanel.oobHint", "pl": "Zgody poza pasmem dla wybranego tokenu z akcjami zatwierdzenia lub odrzucenia.", "en": "Out-of-band approvals for the selected token with approve or reject actions." },
-  { "key": "agentPanel.oob.disabled", "pl": "Zgody OOB są wyłączone w konfiguracji serwera.", "en": "OOB approvals are disabled in the server configuration." },
-  { "key": "agentPanel.oob.empty", "pl": "Brak oczekujących zgód OOB dla tego tokenu.", "en": "No pending OOB approvals for this token." },
-  { "key": "agentPanel.oob.action", "pl": "Akcja", "en": "Action" },
-  { "key": "agentPanel.oob.tool", "pl": "Narzędzie", "en": "Tool" },
-  { "key": "agentPanel.oob.expires", "pl": "Wygasa", "en": "Expires" },
-  { "key": "agentPanel.oob.actions", "pl": "Akcje", "en": "Actions" },
-  { "key": "agentPanel.oob.approve", "pl": "Zatwierdź", "en": "Approve" },
-  { "key": "agentPanel.oob.reject", "pl": "Odrzuć", "en": "Reject" },
-  { "key": "agentPanel.oob.approveAria", "pl": "Zatwierdź zgodę dla {action}", "en": "Approve consent for {action}" },
-  { "key": "agentPanel.oob.rejectAria", "pl": "Odrzuć zgodę dla {action}", "en": "Reject consent for {action}" },
-  { "key": "agentPanel.oob.decidedApproved", "pl": "Zgoda zatwierdzona.", "en": "Approval granted." },
-  { "key": "agentPanel.oob.decidedRejected", "pl": "Zgoda odrzucona.", "en": "Approval rejected." },
-  { "key": "agentPanel.oob.decisionFailed", "pl": "Nie udało się zapisać decyzji zgody.", "en": "Could not save the approval decision." },
-  { "key": "agentPanel.tasksTitle", "pl": "Aktywne zadania", "en": "Active tasks" },
-  { "key": "agentPanel.tasksHint", "pl": "Aktywne zadania z kolejki operatora (wszystkie tokeny widoczne dla administratora).", "en": "Active tasks from the operator queue (all tokens visible to an administrator)." },
-  { "key": "agentPanel.tasks.empty", "pl": "Brak aktywnych zadań.", "en": "No active tasks." },
-  { "key": "agentPanel.tasks.taskId", "pl": "Zadanie", "en": "Task" },
-  { "key": "agentPanel.tasks.status", "pl": "Status", "en": "State" },
-  { "key": "agentPanel.tasks.profile", "pl": "Profil", "en": "Profile" },
-  { "key": "agentPanel.tasks.progress", "pl": "Postęp", "en": "Progress" },
-  { "key": "agentPanel.tasks.updated", "pl": "Aktualizacja", "en": "Updated" },
-  { "key": "agentPanel.streamsTitle", "pl": "Aktywne strumienie MCP", "en": "Active MCP streams" },
-  { "key": "agentPanel.streamsHint", "pl": "Sesje Streamable HTTP dla wybranego tokenu (ostatnia aktywność 5 minut = aktywna).", "en": "Streamable HTTP sessions for the selected token (last seen within 5 minutes = active)." },
-  { "key": "agentPanel.streams.empty", "pl": "Brak zarejestrowanych strumieni MCP dla tego tokenu.", "en": "No registered MCP streams for this token." },
-  { "key": "agentPanel.streams.session", "pl": "Sesja", "en": "Session" },
-  { "key": "agentPanel.streams.profile", "pl": "Profil", "en": "Profile" },
-  { "key": "agentPanel.streams.requests", "pl": "Żądania / wywołania", "en": "Requests / calls" },
-  { "key": "agentPanel.streams.errors", "pl": "Błędy", "en": "Errors" },
-  { "key": "agentPanel.streams.lastSeen", "pl": "Ostatnio widziany", "en": "Last seen" },
-  { "key": "agentPanel.streams.active", "pl": "aktywna", "en": "active" },
-  { "key": "agentPanel.eventsTitle", "pl": "Strumienie Events", "en": "Events streams" },
-  { "key": "agentPanel.eventsHint", "pl": "Subskrypcje webhook i ostatnie dostawy widoczne dla operatora.", "en": "Webhook subscriptions and recent deliveries visible to the operator." },
-  { "key": "agentPanel.events.disabled", "pl": "Webhooki Events są wyłączone w konfiguracji serwera.", "en": "Events webhooks are disabled in the server configuration." },
-  { "key": "agentPanel.events.subscriptions", "pl": "Subskrypcje", "en": "Subscriptions" },
-  { "key": "agentPanel.events.subscription", "pl": "Subskrypcja", "en": "Subscription" },
-  { "key": "agentPanel.events.empty", "pl": "Brak aktywnych subskrypcji Events.", "en": "No active Events subscriptions." },
-  { "key": "agentPanel.events.deliveries", "pl": "Dostawy: {delivered} / {attempts} (błędy: {failed})", "en": "Deliveries: {delivered} / {attempts} (failed: {failed})" },
-  { "key": "agentPanel.events.recent", "pl": "Ostatnie dostawy", "en": "Recent deliveries" },
-  { "key": "agentPanel.events.deliveriesEmpty", "pl": "Brak ostatnich dostaw.", "en": "No recent deliveries." },
-  { "key": "agentPanel.events.event", "pl": "Zdarzenie", "en": "Event" },
-  { "key": "agentPanel.events.outcome", "pl": "Wynik", "en": "Outcome" },
-  { "key": "agentPanel.events.time", "pl": "Czas", "en": "Time" },
-  { "key": "agentPanel.errorsTitle", "pl": "Ostatnie błędy", "en": "Recent errors" },
-  { "key": "agentPanel.errorsHint", "pl": "Ostatnie błędy wywołań wybranego tokenu z kodem błędu.", "en": "Recent call errors for the selected token with an error code." },
-  { "key": "agentPanel.errors.empty", "pl": "Brak błędów dla tego tokenu.", "en": "No errors for this token." },
-  { "key": "agentPanel.errors.code", "pl": "Kod", "en": "Code" },
-  { "key": "agentPanel.errors.tool", "pl": "Narzędzie", "en": "Tool" },
-  { "key": "agentPanel.errors.time", "pl": "Czas", "en": "Time" },
-  { "key": "agentPanel.errors.message", "pl": "Komunikat", "en": "Message" },
-  { "key": "agentPanel.hostTitle", "pl": "Konfiguracja hosta", "en": "Host configuration" },
-  { "key": "agentPanel.hostHint", "pl": "Skopiuj konfigurację hosta z console/docs/hosts. OAuth jest domyślne; szablon nie zawiera wartości tokenu.", "en": "Copy the host configuration from console/docs/hosts. OAuth is the default; the template contains no token value." },
-  { "key": "agentPanel.hostSelect", "pl": "Host", "en": "Host app" },
-  { "key": "agentPanel.hostConfigFile", "pl": "Plik konfiguracji", "en": "Config file" },
-  { "key": "agentPanel.hostDoc", "pl": "Dokumentacja", "en": "Documentation" },
-  { "key": "agentPanel.hostCopy", "pl": "Kopiuj konfigurację", "en": "Copy configuration" },
-  { "key": "agentPanel.hostCopied", "pl": "Skopiowano konfigurację hosta.", "en": "Host configuration copied." },
-  { "key": "agentPanel.hostProfileNote", "pl": "Profil w URL: {profile}", "en": "Profile in URL: {profile}" },
-  { "key": "agentPanel.createTitle", "pl": "Utwórz token", "en": "Create token" },
-  { "key": "agentPanel.createHint", "pl": "Nowy token dla hosta; surowy token jest pokazany tylko raz po utworzeniu.", "en": "A new host token; the raw token is shown only once after creation." },
-  { "key": "agentPanel.create.label", "pl": "Etykieta", "en": "Label" },
-  { "key": "agentPanel.create.labelPlaceholder", "pl": "np. cursor-local", "en": "e.g. cursor-local" },
-  { "key": "agentPanel.create.role", "pl": "Rola", "en": "Role" },
-  { "key": "agentPanel.create.roleAgent", "pl": "Agent (wybrane zakresy)", "en": "Agent (selected scopes)" },
-  { "key": "agentPanel.create.roleAdmin", "pl": "Administrator (pełny dostęp)", "en": "Admin (full access)" },
-  { "key": "agentPanel.create.profile", "pl": "Profil MCP", "en": "MCP profile" },
-  { "key": "agentPanel.create.profileDefault", "pl": "Domyślny (gateway)", "en": "Default (gateway)" },
-  { "key": "agentPanel.create.scopes", "pl": "Zakresy", "en": "Scopes" },
-  { "key": "agentPanel.create.adminScopesHint", "pl": "Token administratora otrzymuje zakres admin.", "en": "An admin token receives the admin scope." },
-  { "key": "agentPanel.create.submit", "pl": "Utwórz token", "en": "Create token" },
-  { "key": "agentPanel.create.creating", "pl": "Tworzenie…", "en": "Creating…" },
-  { "key": "agentPanel.create.created", "pl": "Token dla {label} został utworzony. Skopiuj go teraz — wartość nie będzie pokazana ponownie.", "en": "Token for {label} was created. Copy it now — the value will not be shown again." },
-  { "key": "agentPanel.create.failed", "pl": "Nie udało się utworzyć tokenu.", "en": "Could not create the token." },
-  { "key": "agentPanel.create.copyToken", "pl": "Kopiuj token", "en": "Copy token" },
-  { "key": "agentPanel.create.tokenCopied", "pl": "Skopiowano token.", "en": "Token copied." },
-  { "key": "agentPanel.create.dismiss", "pl": "Zamknij", "en": "Dismiss" },
-  { "key": "agentPanel.revokeHint", "pl": "Odwołanie tokenu natychmiast blokuje dostęp hosta.", "en": "Revoking a token immediately blocks host access." },
-  { "key": "agentPanel.revoke.button", "pl": "Odwołaj token", "en": "Revoke token" },
-  { "key": "agentPanel.revoke.confirm", "pl": "Potwierdź odwołanie", "en": "Confirm revoke" },
-  { "key": "agentPanel.revoke.cancel", "pl": "Anuluj", "en": "Cancel" },
-  { "key": "agentPanel.revoke.done", "pl": "Token {label} został odwołany.", "en": "Token {label} was revoked." },
-  { "key": "agentPanel.revoke.failed", "pl": "Nie udało się odwołać tokenu.", "en": "Could not revoke the token." },
-  { "key": "agentPanel.revoke.noActive", "pl": "Wybrany token jest już nieaktywny.", "en": "The selected token is already inactive." },
-  { "key": "agentPanel.state.active", "pl": "aktywna", "en": "active" },
-  { "key": "agentPanel.state.expired", "pl": "wygasła", "en": "expired" },
-  { "key": "nav.mcp-apps", "pl": "Widoki MCP Apps", "en": "MCP Apps views" },
-  { "key": "navShort.mcp-apps", "pl": "MCP Apps", "en": "MCP Apps" },
-  { "key": "mcpApps.title", "pl": "Widoki MCP Apps", "en": "MCP Apps views" },
-  { "key": "mcpApps.subtitle", "pl": "Podgląd tablicy zgod i zadań, eksploratora pamięci i wiedzy, inspektora testów i piaskownicy oraz widoków kosztu per token, budżetu i zgod OOB renderowanych przez hosty MCP Apps na tych samych danych administracyjnych co panel agenta.", "en": "Preview of the approvals and tasks board, memory and knowledge explorer, test and sandbox inspector, and the per-token cost, budget and OOB approval views rendered by MCP Apps hosts from the same admin data as the agent panel." },
-  { "key": "mcpApps.openAgentPanel", "pl": "Panel agenta", "en": "Agent panel" },
-  { "key": "mcpApps.loadingError", "pl": "Nie udało się wczytać danych podglądu MCP Apps.", "en": "Could not load the MCP Apps preview data." },
-  { "key": "mcpApps.scopeTitle", "pl": "Dane tylko dla administratora", "en": "Admin-only data" },
-  { "key": "mcpApps.scopeBody", "pl": "Budżety tokenów, zgody OOB, zadania, pamięć, skille, skarbiec wiedzy, kolekcje RAG i piaskownice pochodzą z tras administracyjnych /api/token-budgets, /api/consents/oob, /api/tasks, /api/memory, /api/skills, /api/knowledge-vault, /api/rag i /api/sandboxes. Inni wywołujący dostają w widoku komunikat o ograniczeniu dostępu.", "en": "Token budgets, OOB approvals, tasks, memory, skills, knowledge vault, RAG collections and sandboxes load from the admin routes /api/token-budgets, /api/consents/oob, /api/tasks, /api/memory, /api/skills, /api/knowledge-vault, /api/rag and /api/sandboxes. Other callers receive a restricted notice in the view." },
-  { "key": "mcpApps.tokenTitle", "pl": "Widok kosztu i budżetu per token", "en": "Token cost and budget view" },
-  { "key": "mcpApps.tokenHint", "pl": "Zasób ui://mcp-aio/token-budget podpięty pod istniejące narzędzie mcp_apps_budget. Okresy day, week i month z limitTokens, limitUsd, warningPct i prognozą.", "en": "Resource ui://mcp-aio/token-budget attached to the existing mcp_apps_budget tool. Day, week and month periods with limitTokens, limitUsd, warningPct and forecast." },
-  { "key": "mcpApps.tokenFrameTitle", "pl": "Podgląd widoku MCP Apps: koszt i budżet per token", "en": "Token cost and budget MCP App preview" },
-  { "key": "mcpApps.noBudgets", "pl": "Nie skonfigurowano jeszcze budżetów per token. Ustaw je w widoku Koszty lub przez PUT /api/token-budgets/:id.", "en": "No per-token period budgets configured yet. Set one in the Costs view or with PUT /api/token-budgets/:id." },
-  { "key": "mcpApps.oobTitle", "pl": "Widok zgod OOB", "en": "OOB approvals view" },
-  { "key": "mcpApps.oobHint", "pl": "Zasób ui://mcp-aio/oob-approvals podpięty pod istniejące narzędzie mcp_apps_status. Tylko bezpieczne pola: bez argumentów, skrótów, sekretów i surowych tokenów.", "en": "Resource ui://mcp-aio/oob-approvals attached to the existing mcp_apps_status tool. Safe fields only: no arguments, digests, secrets or raw tokens." },
-  { "key": "mcpApps.oobFrameTitle", "pl": "Podgląd widoku MCP Apps: zgody OOB", "en": "OOB approvals MCP App preview" },
-  { "key": "mcpApps.oob.empty", "pl": "Brak oczekujących zgod OOB.", "en": "No pending OOB approvals." },
-  { "key": "mcpApps.approvalsTasksTitle", "pl": "Tablica zgod i zadań", "en": "Approvals and tasks board" },
-  { "key": "mcpApps.approvalsTasksHint", "pl": "Zasób ui://mcp-aio/approvals-tasks podpięty pod istniejące narzędzie tylko do odczytu task_list, z oczekującymi zgodami OOB czytanymi z istniejącego narzędzia mcp_apps_status. Tylko bezpieczne pola: bez argumentów, skrótów, sekretów i notatek zadań.", "en": "Resource ui://mcp-aio/approvals-tasks attached to the existing read-only task_list tool, with pending OOB approvals read from the existing mcp_apps_status tool. Safe fields only: no arguments, digests, secrets or task notes." },
-  { "key": "mcpApps.approvalsTasksFrameTitle", "pl": "Podgląd widoku MCP Apps: tablica zgod i zadań", "en": "Approvals and tasks board MCP App preview" },
-  { "key": "mcpApps.memoryExplorerTitle", "pl": "Eksplorator pamięci i wiedzy", "en": "Memory and knowledge explorer" },
-  { "key": "mcpApps.memoryExplorerHint", "pl": "Zasób ui://mcp-aio/memory-explorer podpięty pod istniejące narzędzia tylko do odczytu knowledge_context, memory_list, skill_list, knowledge_vault_list i rag_collections. Tylko klucze, tagi, nazwy i liczby; wartości, fragmenty i surowa treść nigdy nie są pokazywane.", "en": "Resource ui://mcp-aio/memory-explorer attached to the existing read-only knowledge_context, memory_list, skill_list, knowledge_vault_list and rag_collections tools. Keys, tags, names and counts only; values, excerpts and raw content are never shown." },
-  { "key": "mcpApps.memoryExplorerFrameTitle", "pl": "Podgląd widoku MCP Apps: eksplorator pamięci i wiedzy", "en": "Memory and knowledge explorer MCP App preview" },
-  { "key": "mcpApps.testInspectorTitle", "pl": "Inspektor testów i piaskownicy", "en": "Test and sandbox inspector" },
-  { "key": "mcpApps.testInspectorHint", "pl": "Zasób ui://mcp-aio/test-inspector podpięty pod istniejące narzędzia tylko do odczytu test_failures i sandbox_list. Tylko nazwy i miejsca błędów, status, kod wyjścia i czas; komunikaty, końcówki wyjścia, argumenty, stdout i stderr nigdy nie są pokazywane. Podgląd łączy przykładowy przebieg testów z danymi piaskownicy na żywo.", "en": "Resource ui://mcp-aio/test-inspector attached to the existing read-only test_failures and sandbox_list tools. Failure names and locations, status, exit code and duration only; messages, output tails, arguments, stdout and stderr are never shown. The preview combines a sample test run with live sandbox data." },
-  { "key": "mcpApps.testInspectorFrameTitle", "pl": "Podgląd widoku MCP Apps: inspektor testów i piaskownicy", "en": "Test and sandbox inspector MCP App preview" },
-  { "key": "mcpApps.previewNote", "pl": "Osadzony podgląd jest tylko do odczytu; użyj przycisków poniżej lub panelu agenta, aby podjąć decyzję o zgodzie.", "en": "The embedded preview is read-only; use the buttons below or the agent panel to decide approvals." },
-  { "key": "mcpApps.resourcesTitle", "pl": "Zarejestrowane zasoby MCP Apps", "en": "Registered MCP Apps resources" },
-  { "key": "mcpApps.resourcesHint", "pl": "Osiem zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.", "en": "Eight ui:// resources with MIME type text/html;profile=mcp-app; no CDN, a CSP meta tag, prefers-reduced-motion and the AGENT_ENV_MCP_APPS=off kill switch." },
-  { "key": "mcpApps.toolCol", "pl": "Narzędzie", "en": "Tool" },
-  { "key": "mcpApps.uriCol", "pl": "Zasób URI", "en": "Resource URI" },
-  { "key": "mcpApps.tokenCol", "pl": "Token", "en": "Token" }
+  {
+    "key": "costs.section.tokens",
+    "pl": "Koszt per token",
+    "en": "Cost per token"
+  },
+  {
+    "key": "costs.tokens.hint",
+    "pl": "Rozbicie kosztów według tokenu; wpisy bez właściciela są oznaczone jako nieprzypisane.",
+    "en": "Cost breakdown by token; entries without an owner are marked as unattributed."
+  },
+  {
+    "key": "costs.tokens.label",
+    "pl": "Token",
+    "en": "Token"
+  },
+  {
+    "key": "costs.tokens.sessions",
+    "pl": "Sesje",
+    "en": "Sessions"
+  },
+  {
+    "key": "costs.tokens.unattributed",
+    "pl": "nieprzypisane",
+    "en": "unattributed"
+  },
+  {
+    "key": "costs.section.tokenBudgets",
+    "pl": "Budżety per token",
+    "en": "Per-token budgets"
+  },
+  {
+    "key": "costs.tokenBudgets.hint",
+    "pl": "Budżet, zużycie i pozostała kwota dla każdego tokenu. Widzi to tylko administrator.",
+    "en": "Budget, usage and remaining amount for each token. Only an administrator can see this."
+  },
+  {
+    "key": "costs.tokenBudgets.noBudget",
+    "pl": "bez budżetu",
+    "en": "no budget"
+  },
+  {
+    "key": "costs.tokenBudgets.noBudgetHint",
+    "pl": "Ten token nie ma budżetu okresowego i nie jest ograniczany.",
+    "en": "This token has no period budget and is not limited."
+  },
+  {
+    "key": "costs.tokenBudgets.tokensLabel",
+    "pl": "Tokeny",
+    "en": "Tokens"
+  },
+  {
+    "key": "costs.tokenBudgets.usdLabel",
+    "pl": "Kwota USD",
+    "en": "USD amount"
+  },
+  {
+    "key": "costs.tokenBudgets.usedTokens",
+    "pl": "{used} / {limit} tokenów ({pct}%)",
+    "en": "{used} / {limit} tokens ({pct}%)"
+  },
+  {
+    "key": "costs.tokenBudgets.usedTokensNoLimit",
+    "pl": "{used} tokenów (bez limitu)",
+    "en": "{used} tokens (no limit)"
+  },
+  {
+    "key": "costs.tokenBudgets.remainingTokens",
+    "pl": "Pozostało: {remaining} tokenów",
+    "en": "Remaining: {remaining} tokens"
+  },
+  {
+    "key": "costs.tokenBudgets.usedUsd",
+    "pl": "{used} / {limit} ({pct}%)",
+    "en": "{used} / {limit} ({pct}%)"
+  },
+  {
+    "key": "costs.tokenBudgets.usedUsdNoLimit",
+    "pl": "{used} (bez limitu kwoty)",
+    "en": "{used} (no USD limit)"
+  },
+  {
+    "key": "costs.tokenBudgets.remainingUsd",
+    "pl": "Pozostało: {remaining}",
+    "en": "Remaining: {remaining}"
+  },
+  {
+    "key": "costs.tokenBudgets.unlimited",
+    "pl": "bez limitu",
+    "en": "unlimited"
+  },
+  {
+    "key": "costs.tokenBudgets.meta",
+    "pl": "Okres: {period} · tryb: {mode} · próg: {warning}% · wywołania: {calls}",
+    "en": "Period: {period} · mode: {mode} · threshold: {warning}% · calls: {calls}"
+  },
+  {
+    "key": "costs.tokenBudgets.resetsAt",
+    "pl": "Reset okna: {when}",
+    "en": "Window reset: {when}"
+  },
+  {
+    "key": "costs.tokenBudgets.period.day",
+    "pl": "dzień",
+    "en": "day"
+  },
+  {
+    "key": "costs.tokenBudgets.period.week",
+    "pl": "tydzień",
+    "en": "week"
+  },
+  {
+    "key": "costs.tokenBudgets.period.month",
+    "pl": "miesiąc",
+    "en": "month"
+  },
+  {
+    "key": "costs.tokenBudgets.mode.report",
+    "pl": "tylko raport",
+    "en": "report only"
+  },
+  {
+    "key": "costs.tokenBudgets.mode.enforce",
+    "pl": "egzekwowany",
+    "en": "enforced"
+  },
+  {
+    "key": "skillRouting.approved",
+    "pl": "tylko zatwierdzone skille",
+    "en": "approved skills only"
+  },
+  {
+    "key": "r192.models.loading",
+    "pl": "Ładowanie modeli…",
+    "en": "Loading models…"
+  },
+  {
+    "key": "r192.models.fromProvider",
+    "pl": "Modele od dostawcy: {0}",
+    "en": "Models from {0}"
+  },
+  {
+    "key": "r192.models.fallback",
+    "pl": "Brak skonfigurowanego dostawcy AI — pokazano wbudowaną listę zastępczą.",
+    "en": "No AI provider configured — showing the built-in fallback list."
+  },
+  {
+    "key": "r192.models.loadFailed",
+    "pl": "Nie udało się pobrać listy modeli od dostawcy {0}.",
+    "en": "Could not load the model list from {0}."
+  },
+  {
+    "key": "r192.models.liveFailed",
+    "pl": "Nie udało się odświeżyć listy na żywo od {0} — pokazano zapisaną listę dostawcy.",
+    "en": "Live model refresh failed for {0} — showing the saved provider list."
+  },
+  {
+    "key": "r192.models.empty",
+    "pl": "Dostawca {0} nie zwrócił żadnych modeli.",
+    "en": "The provider {0} returned no models."
+  },
+  {
+    "key": "r192.models.refresh",
+    "pl": "Odśwież listę modeli",
+    "en": "Refresh model list"
+  },
+  {
+    "key": "r192.models.notOnList",
+    "pl": "(spoza listy dostawcy)",
+    "en": "(not on the provider list)"
+  },
+  {
+    "key": "r192.models.notOnListNote",
+    "pl": "Wybrany model {0} nie jest na liście dostawcy. Zostaje wybrany, dopóki nie wybierzesz innego modelu.",
+    "en": "The selected model {0} is not on the provider list. It stays selected until you pick another model."
+  },
+  {
+    "key": "r192.models.providersFailed",
+    "pl": "Nie udało się pobrać listy dostawców AI.",
+    "en": "Could not load the AI provider list."
+  },
+  {
+    "key": "nav.agent-panel",
+    "pl": "Panel agenta",
+    "en": "Agent panel"
+  },
+  {
+    "key": "navShort.agent-panel",
+    "pl": "Agent",
+    "en": "Agent view"
+  },
+  {
+    "key": "agentPanel.title",
+    "pl": "Panel agenta",
+    "en": "Agent panel"
+  },
+  {
+    "key": "agentPanel.subtitle",
+    "pl": "Jeden ekran dla tokenu lub hosta: tożsamość, koszt i budżet, zgody OOB, zadania, strumienie, błędy i konfiguracja.",
+    "en": "One screen per token or host: identity, cost and budget, OOB approvals, tasks, streams, errors and configuration."
+  },
+  {
+    "key": "agentPanel.adminOnlyTitle",
+    "pl": "Tylko administrator",
+    "en": "Admin only"
+  },
+  {
+    "key": "agentPanel.adminOnlyBody",
+    "pl": "Panel agenta pokazuje tokeny, budżety, zgody i błędy wszystkich hostów. Zaloguj się jako operator lub użyj tokenu z zakresem admin.",
+    "en": "The agent panel shows tokens, budgets, approvals and errors across all hosts. Sign in as an operator or use a token with the admin scope."
+  },
+  {
+    "key": "agentPanel.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "agentPanel.openCosts",
+    "pl": "Koszty",
+    "en": "Costs"
+  },
+  {
+    "key": "agentPanel.openAccess",
+    "pl": "Dostęp",
+    "en": "Access"
+  },
+  {
+    "key": "agentPanel.loadingError",
+    "pl": "Nie udało się pobrać danych panelu agenta.",
+    "en": "Could not load agent panel data."
+  },
+  {
+    "key": "agentPanel.copyFailed",
+    "pl": "Kopiowanie nie powiodło się.",
+    "en": "Copy failed."
+  },
+  {
+    "key": "agentPanel.noTokens",
+    "pl": "Brak tokenów w magazynie.",
+    "en": "No tokens in the store."
+  },
+  {
+    "key": "agentPanel.selectToken",
+    "pl": "Token / host",
+    "en": "Token / host"
+  },
+  {
+    "key": "agentPanel.selectTokenHint",
+    "pl": "Wybierz token, aby zobaczyć jego tożsamość, zużycie i aktywność.",
+    "en": "Select a token to see its identity, usage and activity."
+  },
+  {
+    "key": "agentPanel.tokenActive",
+    "pl": "aktywny",
+    "en": "active"
+  },
+  {
+    "key": "agentPanel.tokenRevoked",
+    "pl": "odwołany",
+    "en": "revoked"
+  },
+  {
+    "key": "agentPanel.tokenExpired",
+    "pl": "wygasły",
+    "en": "expired"
+  },
+  {
+    "key": "agentPanel.tokenInactive",
+    "pl": "nieaktywny",
+    "en": "inactive"
+  },
+  {
+    "key": "agentPanel.never",
+    "pl": "brak aktywności",
+    "en": "no activity"
+  },
+  {
+    "key": "agentPanel.profileDefault",
+    "pl": "domyślny (gateway)",
+    "en": "default (gateway)"
+  },
+  {
+    "key": "agentPanel.identityTitle",
+    "pl": "Tożsamość",
+    "en": "Identity"
+  },
+  {
+    "key": "agentPanel.identity.name",
+    "pl": "Nazwa",
+    "en": "Label name"
+  },
+  {
+    "key": "agentPanel.identity.role",
+    "pl": "Rola",
+    "en": "Role"
+  },
+  {
+    "key": "agentPanel.identity.scopes",
+    "pl": "Zakresy",
+    "en": "Scopes"
+  },
+  {
+    "key": "agentPanel.identity.profile",
+    "pl": "Profil MCP",
+    "en": "MCP profile"
+  },
+  {
+    "key": "agentPanel.identity.groups",
+    "pl": "Dozwolone grupy",
+    "en": "Allowed groups"
+  },
+  {
+    "key": "agentPanel.identity.session",
+    "pl": "Domyślna sesja",
+    "en": "Default session"
+  },
+  {
+    "key": "agentPanel.identity.created",
+    "pl": "Utworzono",
+    "en": "Created"
+  },
+  {
+    "key": "agentPanel.identity.expires",
+    "pl": "Wygasa",
+    "en": "Expires"
+  },
+  {
+    "key": "agentPanel.identity.lastActive",
+    "pl": "Ostatnia aktywność",
+    "en": "Last activity"
+  },
+  {
+    "key": "agentPanel.identity.uses",
+    "pl": "Użycia",
+    "en": "Uses"
+  },
+  {
+    "key": "agentPanel.usageTitle",
+    "pl": "Zużycie i budżet",
+    "en": "Usage and budget"
+  },
+  {
+    "key": "agentPanel.usageHint",
+    "pl": "Koszt per token z raportu R199 i trwały budżet okresowy z R210.",
+    "en": "Per-token cost from the R199 report and the persistent period budget from R210."
+  },
+  {
+    "key": "agentPanel.budget.configured",
+    "pl": "Budżet okresowy",
+    "en": "Period budget"
+  },
+  {
+    "key": "agentPanel.budget.none",
+    "pl": "Brak budżetu okresowego",
+    "en": "No period budget"
+  },
+  {
+    "key": "agentPanel.budget.noneHint",
+    "pl": "Ten token nie ma budżetu per token; wywołania nie są ograniczane przez budżet okresowy.",
+    "en": "This token has no per-token budget; calls are not limited by a period budget."
+  },
+  {
+    "key": "agentPanel.oobTitle",
+    "pl": "Oczekujące zgody OOB",
+    "en": "Pending OOB approvals"
+  },
+  {
+    "key": "agentPanel.oobHint",
+    "pl": "Zgody poza pasmem dla wybranego tokenu z akcjami zatwierdzenia lub odrzucenia.",
+    "en": "Out-of-band approvals for the selected token with approve or reject actions."
+  },
+  {
+    "key": "agentPanel.oob.disabled",
+    "pl": "Zgody OOB są wyłączone w konfiguracji serwera.",
+    "en": "OOB approvals are disabled in the server configuration."
+  },
+  {
+    "key": "agentPanel.oob.empty",
+    "pl": "Brak oczekujących zgód OOB dla tego tokenu.",
+    "en": "No pending OOB approvals for this token."
+  },
+  {
+    "key": "agentPanel.oob.action",
+    "pl": "Akcja",
+    "en": "Action"
+  },
+  {
+    "key": "agentPanel.oob.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "agentPanel.oob.expires",
+    "pl": "Wygasa",
+    "en": "Expires"
+  },
+  {
+    "key": "agentPanel.oob.actions",
+    "pl": "Akcje",
+    "en": "Actions"
+  },
+  {
+    "key": "agentPanel.oob.approve",
+    "pl": "Zatwierdź",
+    "en": "Approve"
+  },
+  {
+    "key": "agentPanel.oob.reject",
+    "pl": "Odrzuć",
+    "en": "Reject"
+  },
+  {
+    "key": "agentPanel.oob.approveAria",
+    "pl": "Zatwierdź zgodę dla {action}",
+    "en": "Approve consent for {action}"
+  },
+  {
+    "key": "agentPanel.oob.rejectAria",
+    "pl": "Odrzuć zgodę dla {action}",
+    "en": "Reject consent for {action}"
+  },
+  {
+    "key": "agentPanel.oob.decidedApproved",
+    "pl": "Zgoda zatwierdzona.",
+    "en": "Approval granted."
+  },
+  {
+    "key": "agentPanel.oob.decidedRejected",
+    "pl": "Zgoda odrzucona.",
+    "en": "Approval rejected."
+  },
+  {
+    "key": "agentPanel.oob.decisionFailed",
+    "pl": "Nie udało się zapisać decyzji zgody.",
+    "en": "Could not save the approval decision."
+  },
+  {
+    "key": "agentPanel.tasksTitle",
+    "pl": "Aktywne zadania",
+    "en": "Active tasks"
+  },
+  {
+    "key": "agentPanel.tasksHint",
+    "pl": "Aktywne zadania z kolejki operatora (wszystkie tokeny widoczne dla administratora).",
+    "en": "Active tasks from the operator queue (all tokens visible to an administrator)."
+  },
+  {
+    "key": "agentPanel.tasks.empty",
+    "pl": "Brak aktywnych zadań.",
+    "en": "No active tasks."
+  },
+  {
+    "key": "agentPanel.tasks.taskId",
+    "pl": "Zadanie",
+    "en": "Task"
+  },
+  {
+    "key": "agentPanel.tasks.status",
+    "pl": "Status",
+    "en": "State"
+  },
+  {
+    "key": "agentPanel.tasks.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "agentPanel.tasks.progress",
+    "pl": "Postęp",
+    "en": "Progress"
+  },
+  {
+    "key": "agentPanel.tasks.updated",
+    "pl": "Aktualizacja",
+    "en": "Updated"
+  },
+  {
+    "key": "agentPanel.streamsTitle",
+    "pl": "Aktywne strumienie MCP",
+    "en": "Active MCP streams"
+  },
+  {
+    "key": "agentPanel.streamsHint",
+    "pl": "Sesje Streamable HTTP dla wybranego tokenu (ostatnia aktywność 5 minut = aktywna).",
+    "en": "Streamable HTTP sessions for the selected token (last seen within 5 minutes = active)."
+  },
+  {
+    "key": "agentPanel.streams.empty",
+    "pl": "Brak zarejestrowanych strumieni MCP dla tego tokenu.",
+    "en": "No registered MCP streams for this token."
+  },
+  {
+    "key": "agentPanel.streams.session",
+    "pl": "Sesja",
+    "en": "Session"
+  },
+  {
+    "key": "agentPanel.streams.profile",
+    "pl": "Profil",
+    "en": "Profile"
+  },
+  {
+    "key": "agentPanel.streams.requests",
+    "pl": "Żądania / wywołania",
+    "en": "Requests / calls"
+  },
+  {
+    "key": "agentPanel.streams.errors",
+    "pl": "Błędy",
+    "en": "Errors"
+  },
+  {
+    "key": "agentPanel.streams.lastSeen",
+    "pl": "Ostatnio widziany",
+    "en": "Last seen"
+  },
+  {
+    "key": "agentPanel.streams.active",
+    "pl": "aktywna",
+    "en": "active"
+  },
+  {
+    "key": "agentPanel.eventsTitle",
+    "pl": "Strumienie Events",
+    "en": "Events streams"
+  },
+  {
+    "key": "agentPanel.eventsHint",
+    "pl": "Subskrypcje webhook i ostatnie dostawy widoczne dla operatora.",
+    "en": "Webhook subscriptions and recent deliveries visible to the operator."
+  },
+  {
+    "key": "agentPanel.events.disabled",
+    "pl": "Webhooki Events są wyłączone w konfiguracji serwera.",
+    "en": "Events webhooks are disabled in the server configuration."
+  },
+  {
+    "key": "agentPanel.events.subscriptions",
+    "pl": "Subskrypcje",
+    "en": "Subscriptions"
+  },
+  {
+    "key": "agentPanel.events.subscription",
+    "pl": "Subskrypcja",
+    "en": "Subscription"
+  },
+  {
+    "key": "agentPanel.events.empty",
+    "pl": "Brak aktywnych subskrypcji Events.",
+    "en": "No active Events subscriptions."
+  },
+  {
+    "key": "agentPanel.events.deliveries",
+    "pl": "Dostawy: {delivered} / {attempts} (błędy: {failed})",
+    "en": "Deliveries: {delivered} / {attempts} (failed: {failed})"
+  },
+  {
+    "key": "agentPanel.events.recent",
+    "pl": "Ostatnie dostawy",
+    "en": "Recent deliveries"
+  },
+  {
+    "key": "agentPanel.events.deliveriesEmpty",
+    "pl": "Brak ostatnich dostaw.",
+    "en": "No recent deliveries."
+  },
+  {
+    "key": "agentPanel.events.event",
+    "pl": "Zdarzenie",
+    "en": "Event"
+  },
+  {
+    "key": "agentPanel.events.outcome",
+    "pl": "Wynik",
+    "en": "Outcome"
+  },
+  {
+    "key": "agentPanel.events.time",
+    "pl": "Czas",
+    "en": "Time"
+  },
+  {
+    "key": "agentPanel.errorsTitle",
+    "pl": "Ostatnie błędy",
+    "en": "Recent errors"
+  },
+  {
+    "key": "agentPanel.errorsHint",
+    "pl": "Ostatnie błędy wywołań wybranego tokenu z kodem błędu.",
+    "en": "Recent call errors for the selected token with an error code."
+  },
+  {
+    "key": "agentPanel.errors.empty",
+    "pl": "Brak błędów dla tego tokenu.",
+    "en": "No errors for this token."
+  },
+  {
+    "key": "agentPanel.errors.code",
+    "pl": "Kod",
+    "en": "Code"
+  },
+  {
+    "key": "agentPanel.errors.tool",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "agentPanel.errors.time",
+    "pl": "Czas",
+    "en": "Time"
+  },
+  {
+    "key": "agentPanel.errors.message",
+    "pl": "Komunikat",
+    "en": "Message"
+  },
+  {
+    "key": "agentPanel.hostTitle",
+    "pl": "Konfiguracja hosta",
+    "en": "Host configuration"
+  },
+  {
+    "key": "agentPanel.hostHint",
+    "pl": "Skopiuj konfigurację hosta z console/docs/hosts. OAuth jest domyślne; szablon nie zawiera wartości tokenu.",
+    "en": "Copy the host configuration from console/docs/hosts. OAuth is the default; the template contains no token value."
+  },
+  {
+    "key": "agentPanel.hostSelect",
+    "pl": "Host",
+    "en": "Host app"
+  },
+  {
+    "key": "agentPanel.hostConfigFile",
+    "pl": "Plik konfiguracji",
+    "en": "Config file"
+  },
+  {
+    "key": "agentPanel.hostDoc",
+    "pl": "Dokumentacja",
+    "en": "Documentation"
+  },
+  {
+    "key": "agentPanel.hostCopy",
+    "pl": "Kopiuj konfigurację",
+    "en": "Copy configuration"
+  },
+  {
+    "key": "agentPanel.hostCopied",
+    "pl": "Skopiowano konfigurację hosta.",
+    "en": "Host configuration copied."
+  },
+  {
+    "key": "agentPanel.hostProfileNote",
+    "pl": "Profil w URL: {profile}",
+    "en": "Profile in URL: {profile}"
+  },
+  {
+    "key": "agentPanel.createTitle",
+    "pl": "Utwórz token",
+    "en": "Create token"
+  },
+  {
+    "key": "agentPanel.createHint",
+    "pl": "Nowy token dla hosta; surowy token jest pokazany tylko raz po utworzeniu.",
+    "en": "A new host token; the raw token is shown only once after creation."
+  },
+  {
+    "key": "agentPanel.create.label",
+    "pl": "Etykieta",
+    "en": "Label"
+  },
+  {
+    "key": "agentPanel.create.labelPlaceholder",
+    "pl": "np. cursor-local",
+    "en": "e.g. cursor-local"
+  },
+  {
+    "key": "agentPanel.create.role",
+    "pl": "Rola",
+    "en": "Role"
+  },
+  {
+    "key": "agentPanel.create.roleAgent",
+    "pl": "Agent (wybrane zakresy)",
+    "en": "Agent (selected scopes)"
+  },
+  {
+    "key": "agentPanel.create.roleAdmin",
+    "pl": "Administrator (pełny dostęp)",
+    "en": "Admin (full access)"
+  },
+  {
+    "key": "agentPanel.create.profile",
+    "pl": "Profil MCP",
+    "en": "MCP profile"
+  },
+  {
+    "key": "agentPanel.create.profileDefault",
+    "pl": "Domyślny (gateway)",
+    "en": "Default (gateway)"
+  },
+  {
+    "key": "agentPanel.create.scopes",
+    "pl": "Zakresy",
+    "en": "Scopes"
+  },
+  {
+    "key": "agentPanel.create.adminScopesHint",
+    "pl": "Token administratora otrzymuje zakres admin.",
+    "en": "An admin token receives the admin scope."
+  },
+  {
+    "key": "agentPanel.create.submit",
+    "pl": "Utwórz token",
+    "en": "Create token"
+  },
+  {
+    "key": "agentPanel.create.creating",
+    "pl": "Tworzenie…",
+    "en": "Creating…"
+  },
+  {
+    "key": "agentPanel.create.created",
+    "pl": "Token dla {label} został utworzony. Skopiuj go teraz — wartość nie będzie pokazana ponownie.",
+    "en": "Token for {label} was created. Copy it now — the value will not be shown again."
+  },
+  {
+    "key": "agentPanel.create.failed",
+    "pl": "Nie udało się utworzyć tokenu.",
+    "en": "Could not create the token."
+  },
+  {
+    "key": "agentPanel.create.copyToken",
+    "pl": "Kopiuj token",
+    "en": "Copy token"
+  },
+  {
+    "key": "agentPanel.create.tokenCopied",
+    "pl": "Skopiowano token.",
+    "en": "Token copied."
+  },
+  {
+    "key": "agentPanel.create.dismiss",
+    "pl": "Zamknij",
+    "en": "Dismiss"
+  },
+  {
+    "key": "agentPanel.revokeHint",
+    "pl": "Odwołanie tokenu natychmiast blokuje dostęp hosta.",
+    "en": "Revoking a token immediately blocks host access."
+  },
+  {
+    "key": "agentPanel.revoke.button",
+    "pl": "Odwołaj token",
+    "en": "Revoke token"
+  },
+  {
+    "key": "agentPanel.revoke.confirm",
+    "pl": "Potwierdź odwołanie",
+    "en": "Confirm revoke"
+  },
+  {
+    "key": "agentPanel.revoke.cancel",
+    "pl": "Anuluj",
+    "en": "Cancel"
+  },
+  {
+    "key": "agentPanel.revoke.done",
+    "pl": "Token {label} został odwołany.",
+    "en": "Token {label} was revoked."
+  },
+  {
+    "key": "agentPanel.revoke.failed",
+    "pl": "Nie udało się odwołać tokenu.",
+    "en": "Could not revoke the token."
+  },
+  {
+    "key": "agentPanel.revoke.noActive",
+    "pl": "Wybrany token jest już nieaktywny.",
+    "en": "The selected token is already inactive."
+  },
+  {
+    "key": "agentPanel.state.active",
+    "pl": "aktywna",
+    "en": "active"
+  },
+  {
+    "key": "agentPanel.state.expired",
+    "pl": "wygasła",
+    "en": "expired"
+  },
+  {
+    "key": "nav.mcp-apps",
+    "pl": "Widoki MCP Apps",
+    "en": "MCP Apps views"
+  },
+  {
+    "key": "navShort.mcp-apps",
+    "pl": "MCP Apps",
+    "en": "MCP Apps"
+  },
+  {
+    "key": "mcpApps.title",
+    "pl": "Widoki MCP Apps",
+    "en": "MCP Apps views"
+  },
+  {
+    "key": "mcpApps.subtitle",
+    "pl": "Podgląd tablicy zgod i zadań, eksploratora pamięci i wiedzy, inspektora testów i piaskownicy oraz widoków kosztu per token, budżetu i zgod OOB renderowanych przez hosty MCP Apps na tych samych danych administracyjnych co panel agenta.",
+    "en": "Preview of the approvals and tasks board, memory and knowledge explorer, test and sandbox inspector, and the per-token cost, budget and OOB approval views rendered by MCP Apps hosts from the same admin data as the agent panel."
+  },
+  {
+    "key": "mcpApps.openAgentPanel",
+    "pl": "Panel agenta",
+    "en": "Agent panel"
+  },
+  {
+    "key": "mcpApps.loadingError",
+    "pl": "Nie udało się wczytać danych podglądu MCP Apps.",
+    "en": "Could not load the MCP Apps preview data."
+  },
+  {
+    "key": "mcpApps.scopeTitle",
+    "pl": "Dane tylko dla administratora",
+    "en": "Admin-only data"
+  },
+  {
+    "key": "mcpApps.scopeBody",
+    "pl": "Budżety tokenów, zgody OOB, zadania, pamięć, skille, skarbiec wiedzy, kolekcje RAG i piaskownice pochodzą z tras administracyjnych /api/token-budgets, /api/consents/oob, /api/tasks, /api/memory, /api/skills, /api/knowledge-vault, /api/rag i /api/sandboxes. Inni wywołujący dostają w widoku komunikat o ograniczeniu dostępu.",
+    "en": "Token budgets, OOB approvals, tasks, memory, skills, knowledge vault, RAG collections and sandboxes load from the admin routes /api/token-budgets, /api/consents/oob, /api/tasks, /api/memory, /api/skills, /api/knowledge-vault, /api/rag and /api/sandboxes. Other callers receive a restricted notice in the view."
+  },
+  {
+    "key": "mcpApps.tokenTitle",
+    "pl": "Widok kosztu i budżetu per token",
+    "en": "Token cost and budget view"
+  },
+  {
+    "key": "mcpApps.tokenHint",
+    "pl": "Zasób ui://mcp-aio/token-budget podpięty pod istniejące narzędzie mcp_apps_budget. Okresy day, week i month z limitTokens, limitUsd, warningPct i prognozą.",
+    "en": "Resource ui://mcp-aio/token-budget attached to the existing mcp_apps_budget tool. Day, week and month periods with limitTokens, limitUsd, warningPct and forecast."
+  },
+  {
+    "key": "mcpApps.tokenFrameTitle",
+    "pl": "Podgląd widoku MCP Apps: koszt i budżet per token",
+    "en": "Token cost and budget MCP App preview"
+  },
+  {
+    "key": "mcpApps.noBudgets",
+    "pl": "Nie skonfigurowano jeszcze budżetów per token. Ustaw je w widoku Koszty lub przez PUT /api/token-budgets/:id.",
+    "en": "No per-token period budgets configured yet. Set one in the Costs view or with PUT /api/token-budgets/:id."
+  },
+  {
+    "key": "mcpApps.oobTitle",
+    "pl": "Widok zgod OOB",
+    "en": "OOB approvals view"
+  },
+  {
+    "key": "mcpApps.oobHint",
+    "pl": "Zasób ui://mcp-aio/oob-approvals podpięty pod istniejące narzędzie mcp_apps_status. Tylko bezpieczne pola: bez argumentów, skrótów, sekretów i surowych tokenów.",
+    "en": "Resource ui://mcp-aio/oob-approvals attached to the existing mcp_apps_status tool. Safe fields only: no arguments, digests, secrets or raw tokens."
+  },
+  {
+    "key": "mcpApps.oobFrameTitle",
+    "pl": "Podgląd widoku MCP Apps: zgody OOB",
+    "en": "OOB approvals MCP App preview"
+  },
+  {
+    "key": "mcpApps.oob.empty",
+    "pl": "Brak oczekujących zgod OOB.",
+    "en": "No pending OOB approvals."
+  },
+  {
+    "key": "mcpApps.approvalsTasksTitle",
+    "pl": "Tablica zgod i zadań",
+    "en": "Approvals and tasks board"
+  },
+  {
+    "key": "mcpApps.approvalsTasksHint",
+    "pl": "Zasób ui://mcp-aio/approvals-tasks podpięty pod istniejące narzędzie tylko do odczytu task_list, z oczekującymi zgodami OOB czytanymi z istniejącego narzędzia mcp_apps_status. Tylko bezpieczne pola: bez argumentów, skrótów, sekretów i notatek zadań.",
+    "en": "Resource ui://mcp-aio/approvals-tasks attached to the existing read-only task_list tool, with pending OOB approvals read from the existing mcp_apps_status tool. Safe fields only: no arguments, digests, secrets or task notes."
+  },
+  {
+    "key": "mcpApps.approvalsTasksFrameTitle",
+    "pl": "Podgląd widoku MCP Apps: tablica zgod i zadań",
+    "en": "Approvals and tasks board MCP App preview"
+  },
+  {
+    "key": "mcpApps.memoryExplorerTitle",
+    "pl": "Eksplorator pamięci i wiedzy",
+    "en": "Memory and knowledge explorer"
+  },
+  {
+    "key": "mcpApps.memoryExplorerHint",
+    "pl": "Zasób ui://mcp-aio/memory-explorer podpięty pod istniejące narzędzia tylko do odczytu knowledge_context, memory_list, skill_list, knowledge_vault_list i rag_collections. Tylko klucze, tagi, nazwy i liczby; wartości, fragmenty i surowa treść nigdy nie są pokazywane.",
+    "en": "Resource ui://mcp-aio/memory-explorer attached to the existing read-only knowledge_context, memory_list, skill_list, knowledge_vault_list and rag_collections tools. Keys, tags, names and counts only; values, excerpts and raw content are never shown."
+  },
+  {
+    "key": "mcpApps.memoryExplorerFrameTitle",
+    "pl": "Podgląd widoku MCP Apps: eksplorator pamięci i wiedzy",
+    "en": "Memory and knowledge explorer MCP App preview"
+  },
+  {
+    "key": "mcpApps.testInspectorTitle",
+    "pl": "Inspektor testów i piaskownicy",
+    "en": "Test and sandbox inspector"
+  },
+  {
+    "key": "mcpApps.testInspectorHint",
+    "pl": "Zasób ui://mcp-aio/test-inspector podpięty pod istniejące narzędzia tylko do odczytu test_failures i sandbox_list. Tylko nazwy i miejsca błędów, status, kod wyjścia i czas; komunikaty, końcówki wyjścia, argumenty, stdout i stderr nigdy nie są pokazywane. Podgląd łączy przykładowy przebieg testów z danymi piaskownicy na żywo.",
+    "en": "Resource ui://mcp-aio/test-inspector attached to the existing read-only test_failures and sandbox_list tools. Failure names and locations, status, exit code and duration only; messages, output tails, arguments, stdout and stderr are never shown. The preview combines a sample test run with live sandbox data."
+  },
+  {
+    "key": "mcpApps.testInspectorFrameTitle",
+    "pl": "Podgląd widoku MCP Apps: inspektor testów i piaskownicy",
+    "en": "Test and sandbox inspector MCP App preview"
+  },
+  {
+    "key": "mcpApps.previewNote",
+    "pl": "Osadzony podgląd jest tylko do odczytu; użyj przycisków poniżej lub panelu agenta, aby podjąć decyzję o zgodzie.",
+    "en": "The embedded preview is read-only; use the buttons below or the agent panel to decide approvals."
+  },
+  {
+    "key": "mcpApps.resourcesTitle",
+    "pl": "Zarejestrowane zasoby MCP Apps",
+    "en": "Registered MCP Apps resources"
+  },
+  {
+    "key": "mcpApps.resourcesHint",
+    "pl": "Osiem zasobów ui:// z typem MIME text/html;profile=mcp-app; bez CDN, ze znacznikiem meta CSP, prefers-reduced-motion i przełącznikiem AGENT_ENV_MCP_APPS=off.",
+    "en": "Eight ui:// resources with MIME type text/html;profile=mcp-app; no CDN, a CSP meta tag, prefers-reduced-motion and the AGENT_ENV_MCP_APPS=off kill switch."
+  },
+  {
+    "key": "mcpApps.toolCol",
+    "pl": "Narzędzie",
+    "en": "Tool"
+  },
+  {
+    "key": "mcpApps.uriCol",
+    "pl": "Zasób URI",
+    "en": "Resource URI"
+  },
+  {
+    "key": "mcpApps.tokenCol",
+    "pl": "Token",
+    "en": "Token"
+  },
+  {
+    "key": "palette.group.recent",
+    "pl": "Ostatnio używane",
+    "en": "Recently used"
+  },
+  {
+    "key": "palette.group.profiles",
+    "pl": "Profile klientów",
+    "en": "Client profiles"
+  },
+  {
+    "key": "palette.group.groups",
+    "pl": "Grupy narzędzi",
+    "en": "Tool groups"
+  },
+  {
+    "key": "palette.group.settings",
+    "pl": "Ustawienia",
+    "en": "Settings"
+  },
+  {
+    "key": "palette.leads.route",
+    "pl": "Otwiera trasę: {name}",
+    "en": "Opens route: {name}"
+  },
+  {
+    "key": "palette.leads.tool",
+    "pl": "Otwiera katalog MCP: {name}",
+    "en": "Opens MCP catalog: {name}"
+  },
+  {
+    "key": "palette.leads.profile",
+    "pl": "Otwiera katalog MCP: profil {name}",
+    "en": "Opens MCP catalog: profile {name}"
+  },
+  {
+    "key": "palette.leads.group",
+    "pl": "Otwiera katalog MCP: grupa {name}",
+    "en": "Opens MCP catalog: group {name}"
+  },
+  {
+    "key": "palette.leads.setting",
+    "pl": "Otwiera ustawienia: {name}",
+    "en": "Opens settings: {name}"
+  },
+  {
+    "key": "palette.leads.call",
+    "pl": "Otwiera dziennik: {name}",
+    "en": "Opens audit log: {name}"
+  },
+  {
+    "key": "palette.toolCount",
+    "pl": "{count} narzędzi",
+    "en": "{count} tools"
+  },
+  {
+    "key": "r352.empty.none",
+    "pl": "Brak wierszy. Odśwież, aby wczytać dane.",
+    "en": "No rows yet. Refresh to load the data."
+  },
+  {
+    "key": "r352.empty.filtered",
+    "pl": "Brak wierszy dla bieżącego filtra. Wyczyść filtr, aby zobaczyć wszystkie.",
+    "en": "No rows match the current filter. Clear the filter to see all rows."
+  },
+  {
+    "key": "r352.error.none",
+    "pl": "Nie udało się wczytać danych. Wybierz Ponów, aby spróbować ponownie.",
+    "en": "The data could not be loaded. Select Retry to try again."
+  },
+  {
+    "key": "r352.action.refresh",
+    "pl": "Odśwież",
+    "en": "Refresh"
+  },
+  {
+    "key": "r352.action.clearFilters",
+    "pl": "Wyczyść filtry",
+    "en": "Clear filters"
+  },
+  {
+    "key": "r352.copyLink",
+    "pl": "Kopiuj link",
+    "en": "Copy link"
+  },
+  {
+    "key": "r352.copiedLink",
+    "pl": "Skopiowano link",
+    "en": "Link copied"
+  },
+  {
+    "key": "r352.filterProfile",
+    "pl": "Filtr profilu",
+    "en": "Profile filter"
+  },
+  {
+    "key": "r352.allProfiles",
+    "pl": "Wszystkie profile",
+    "en": "All profiles"
+  },
+  {
+    "key": "app.viewFailed",
+    "pl": "Nie udało się wyświetlić tej sekcji. Wybierz inną sekcję lub odśwież stronę.",
+    "en": "This view could not be displayed. Choose another section or reload the page."
+  },
+  {
+    "key": "app.reloadPage",
+    "pl": "Odśwież stronę",
+    "en": "Reload page"
+  },
+  {
+    "key": "catalog-refresh-failed-cache",
+    "pl": "Odświeżenie nie powiodło się. Pokazano kopię z {0}.",
+    "en": "Refresh failed. Showing cached results from {0}."
+  }
 ]

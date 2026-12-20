@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { Activity, ArrowRight, Check, Container, Copy, Key, Lock, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 
@@ -190,9 +191,11 @@ export function AccessSecretsView({ refreshSignal, onNavigate }: AccessSecretsVi
   return (
     <div className="space-y-6">
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadData()}
+        />
       )}
       {feedback && (
         <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ink">

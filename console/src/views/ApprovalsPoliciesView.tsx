@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -545,19 +546,11 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-3">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setError(null)
-              setLoading(true)
-              void loadData()
-            }}
-            className="px-2.5 py-1 rounded border border-danger hover:bg-danger-soft whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {__t('ponow-2u6en8')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadData()}
+        />
       )}
 
       {feedback && (
@@ -1324,8 +1317,14 @@ export function ApprovalsPoliciesView({ refreshSignal }: ApprovalsPoliciesViewPr
                   ))}
                 </div>
               ) : filteredApprovals.length === 0 ? (
-                <div className="p-6 text-xs text-muted-ink">
-                  {__t('brak-wnioskow-o-zatwierdzenie-dla-mie5zt')}{statusFilter}{__t('gdy-agent-sprobuje-wywolac-operacje-lhrqwt')}{' '}<code className="font-mono">require_approval</code>{__t('wniosek-pojawi-sie-w-tym-5o5l01')}{' '}</div>
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadData()}
+                  />
+                </div>
               ) : (
                 <div className="divide-y divide-line max-h-[420px] overflow-y-auto">
                   {filteredApprovals.map((item) => (

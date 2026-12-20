@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   Activity,
   AlertTriangle,
@@ -1169,11 +1170,12 @@ export function ProjectOrchestratorView({ refreshSignal, onNavigate }: ProjectOr
         )}
 
         {error && (
-          <div className="p-3 rounded-md border border-danger bg-danger-soft text-xs text-ink flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadData()}
+        />
+      )}
         {notice && (
           <div className="p-3 rounded-md border border-ok bg-ok-soft text-xs text-ink flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />

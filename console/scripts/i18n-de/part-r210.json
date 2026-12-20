@@ -1,7 +1,6 @@
 {
   "costs.section.tokenBudgets": "Budgets je Token",
   "costs.tokenBudgets.hint": "Budget, Verbrauch und Restbetrag für jeden Token. Nur ein Administrator kann dies sehen.",
-  "costs.tokenBudgets.empty": "Keine Token im Speicher.",
   "costs.tokenBudgets.noBudget": "kein Budget",
   "costs.tokenBudgets.noBudgetHint": "Dieser Token hat kein Zeitraumbudget und wird nicht begrenzt.",
   "costs.tokenBudgets.tokensLabel": "Tokenanzahl",

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import * as d3 from 'd3'
 import {
   AlertTriangle,
@@ -398,11 +399,11 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink flex items-center justify-between gap-4">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="underline shrink-0 cursor-pointer">
-            {__t('ukryj-c7lkb2')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadSessions()}
+        />
       )}
 
       {feedback && (
@@ -706,8 +707,14 @@ export function TrainingSessionsView({ refreshSignal, onNavigate }: TrainingSess
               ))}
             </div>
           ) : (data?.sessions.length ?? 0) === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-ink">
-              {__t('brak-zarejestrowanych-sesji-treningowych-ur1fnf')}</div>
+            <div className="p-4">
+              <ListState
+                kind="empty"
+                message={__t('r352.empty.none')}
+                actionLabel={__t('r352.action.refresh')}
+                onAction={() => void loadSessions()}
+              />
+            </div>
           ) : (
             <div className="divide-y divide-line">
               {(data?.sessions ?? []).map((sess) => {

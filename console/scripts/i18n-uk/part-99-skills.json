@@ -28,7 +28,5 @@
   "skills.runs": "{successful} з {total}",
   "skills.costValue": "{average} з {limit}",
   "skills.ageHours": "{hours} год",
-  "skills.missingNone": "Усі умови виконано",
-  "skills.empty": "У реєстрі брами ще немає навичок. Нова навичка з’явиться тут як кандидат після створення.",
-  "skills.emptyFilter": "Жодна навичка не відповідає цьому фільтру."
+  "skills.missingNone": "Усі умови виконано"
 }

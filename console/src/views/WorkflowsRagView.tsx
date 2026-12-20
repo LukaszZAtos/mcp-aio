@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   BookOpen,
   FolderSearch,
@@ -519,9 +520,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger-soft text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadAll()}
+        />
       )}
       {feedback && (
         <div className="p-3.5 rounded-lg bg-ok-soft border border-ok-soft text-xs text-ink">

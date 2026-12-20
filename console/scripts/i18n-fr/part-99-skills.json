@@ -28,7 +28,5 @@
   "skills.runs": "{successful} sur {total}",
   "skills.costValue": "{average} sur {limit}",
   "skills.ageHours": "{hours} heures",
-  "skills.missingNone": "Toutes les conditions sont remplies",
-  "skills.empty": "Aucune compétence dans le registre pour le moment. Une nouvelle compétence apparaît ici comme candidate après sa création.",
-  "skills.emptyFilter": "Aucune compétence ne correspond à ce filtre."
+  "skills.missingNone": "Toutes les conditions sont remplies"
 }

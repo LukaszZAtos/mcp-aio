@@ -1,4 +1,5 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -378,9 +379,11 @@ export function AgentEvalView({ refreshSignal }: AgentEvalViewProps) {
       {banner}
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
 
       <section aria-labelledby="eval-quality-heading" className="space-y-3">

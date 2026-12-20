@@ -4,7 +4,6 @@
   "costs.tokens.label": "Токен",
   "costs.tokens.sessions": "Сесії",
   "costs.tokens.unattributed": "неприв’язані",
-  "costs.tokens.empty": "Немає витрат на токен у trace.",
   "skillRouting.approved": "лише схвалені навички",
   "r192.models.loading": "Завантаження моделей…",
   "r192.models.fromProvider": "Моделі від {0}",

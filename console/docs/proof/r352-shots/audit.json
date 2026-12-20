@@ -1,0 +1,221 @@
+{
+  "failures": [],
+  "report": {
+    "palette-en": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 13,
+        "activeDesc": "palette-option-tool:ephemeral_memory_sweeper_sweep",
+        "lang": "en"
+      }
+    },
+    "deep-link-en": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=en&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "en"
+      }
+    },
+    "empty-en": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "No rows match the current filter. Clear the filter to see all rows.Clear filters",
+        "buttonHeight": 32,
+        "lang": "en"
+      }
+    },
+    "palette-pl": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 12,
+        "activeDesc": "palette-option-tool:snapshot_verify",
+        "lang": "pl"
+      }
+    },
+    "deep-link-pl": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=pl&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "pl"
+      }
+    },
+    "empty-pl": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "Brak wierszy dla bieżącego filtra. Wyczyść filtr, aby zobaczyć wszystkie.Wyczyść filtry",
+        "buttonHeight": 32,
+        "lang": "pl"
+      }
+    },
+    "palette-de": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 12,
+        "activeDesc": "palette-option-tool:snapshot_verify",
+        "lang": "de"
+      }
+    },
+    "deep-link-de": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=de&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "de"
+      }
+    },
+    "empty-de": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "Keine Zeilen für den aktuellen Filter. Setzen Sie den Filter zurück, um alle zu sehen.Filter zurücksetzen",
+        "buttonHeight": 32,
+        "lang": "de"
+      }
+    },
+    "palette-es": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 12,
+        "activeDesc": "palette-option-tool:snapshot_verify",
+        "lang": "es"
+      }
+    },
+    "deep-link-es": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=es&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "es"
+      }
+    },
+    "empty-es": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "No hay filas para el filtro actual. Borre el filtro para ver todas.Borrar filtros",
+        "buttonHeight": 32,
+        "lang": "es"
+      }
+    },
+    "palette-fr": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 12,
+        "activeDesc": "palette-option-tool:snapshot_verify",
+        "lang": "fr"
+      }
+    },
+    "deep-link-fr": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=fr&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "fr"
+      }
+    },
+    "empty-fr": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "Aucune ligne pour le filtre actuel. Effacez le filtre pour tout voir.Effacer les filtres",
+        "buttonHeight": 32,
+        "lang": "fr"
+      }
+    },
+    "palette-uk": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "optionCount": 12,
+        "activeDesc": "palette-option-tool:snapshot_verify",
+        "lang": "uk"
+      }
+    },
+    "deep-link-uk": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "toolName": "agent_activity",
+        "url": "http://127.0.0.1:30402/?lang=uk&tool=agent_activity&view=mcp-catalog",
+        "detail": 1,
+        "copyButton": 1,
+        "lang": "uk"
+      }
+    },
+    "empty-uk": {
+      "width": 1440,
+      "pageScrollWidth": 1440,
+      "smallControls": [],
+      "axe": [],
+      "details": {
+        "text": "Немає рядків для поточного фільтра. Очистіть фільтр, щоб побачити всі.Очистити фільтри",
+        "buttonHeight": 32,
+        "lang": "uk"
+      }
+    }
+  }
+}

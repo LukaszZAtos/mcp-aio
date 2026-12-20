@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
@@ -409,10 +410,11 @@ export const AgentSetupAssistantView: React.FC<AgentSetupAssistantViewProps> = (
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-danger/40 bg-danger/30 p-3 text-xs text-ink">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
-          <span>{error}</span>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void fetchOverview(false)}
+        />
       )}
 
       {/* High-Value Presets Bar */}

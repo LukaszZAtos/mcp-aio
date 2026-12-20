@@ -1,4 +1,5 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { Coins, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -639,9 +640,11 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
       {banner}
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {__t('costs.loadError')} {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
 
       <section aria-labelledby="costs-budgets-heading" className="space-y-3">
@@ -786,9 +789,12 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
           </h3>
           <p className="text-body text-ink">{__t('costs.tokenBudgets.hint')}</p>
           {data.tokenBudgets.items.length === 0 ? (
-            <div className="rounded-lg border border-line bg-surface p-4">
-              <p className="text-body text-ink">{__t('costs.tokenBudgets.empty')}</p>
-            </div>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void load()}
+            />
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {data.tokenBudgets.items.map((row) => {
@@ -912,7 +918,12 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
           {sortedTools === null ? (
             <p className="text-body text-ink">{__t('costs.noData')}</p>
           ) : sortedTools.length === 0 ? (
-            <p className="text-body text-ink">{__t('costs.toolsEmpty')}</p>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void load()}
+            />
           ) : (
             <div className="overflow-x-auto" tabIndex={0} aria-label={__t('costs.section.tools')}>
               <table className="w-full min-w-[46rem] border-collapse text-left text-micro">
@@ -960,7 +971,12 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
           {report?.topProfiles === null || report?.topProfiles === undefined ? (
             <p className="text-body text-ink">{__t('costs.noData')}</p>
           ) : report.topProfiles.length === 0 ? (
-            <p className="text-body text-ink">{__t('costs.profilesEmpty')}</p>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void load()}
+            />
           ) : (
             <div className="overflow-x-auto" tabIndex={0} aria-label={__t('costs.section.profiles')}>
               <table className="w-full min-w-[42rem] border-collapse text-left text-micro">
@@ -1014,7 +1030,12 @@ export function CostsView({ refreshSignal }: CostsViewProps) {
             {report.byToken === null ? (
               <p className="text-body text-ink">{__t('costs.noData')}</p>
             ) : report.byToken.length === 0 ? (
-              <p className="text-body text-ink">{__t('costs.tokens.empty')}</p>
+              <ListState
+                kind="empty"
+                message={__t('r352.empty.none')}
+                actionLabel={__t('r352.action.refresh')}
+                onAction={() => void load()}
+              />
             ) : (
               <div className="overflow-x-auto" tabIndex={0} aria-label={__t('costs.section.tokens')}>
                 <table className="w-full min-w-[46rem] border-collapse text-left text-micro">

@@ -268,7 +268,6 @@
   "brak-aktywnej-domyslnej-persony-djyban": "Sin persona predeterminada activa",
   "brak-aktywnych-blokad-semantycznych-wszystkie-sz0j2c": "No hay bloqueos semánticos activos: todos los recursos están libres.",
   "brak-aktywnych-macro-tooli-kliknij-kb5rb4": "No hay macro-herramientas activas. Haga clic en \"Registrar macro-herramienta\" junto a una secuencia de arriba para crear la primera macro.",
-  "brak-aktywnych-polaczen-dla-wybranego-y638h5": "No hay conexión activa para el servidor MCP elegido.",
   "brak-aktywnych-projektow-orkiestracji-vht36a": "No hay proyectos de orquestación activos",
   "brak-aktywnych-waskich-gardel-w-vj06da": "No hay cuellos de botella activos en el flujo de tareas.",
   "automatyzacje-cron-webhooki-i-interaktywna-3zkcfb": "Automatizaciones (Cron y webhooks) y navegador interactivo",
@@ -301,7 +300,6 @@
   "benchmarki-s3gywv": "Evaluaciones comparativas (",
   "brak-argumentow-dla-tego-kroku-v5i8ep": "(Sin argumentos para este paso)",
   "brak-batchy-pasujacych-do-biezacych-0whodt": "Ningún lote coincide con los filtros actuales.",
-  "brak-baz-sqlite-utworz-pierwsza-jllkfg": "Aún no hay bases de datos SQLite. Cree la primera (p. ej.",
   "brak-binarium-chromium-bdo1s4": "sin binario de Chromium",
   "brak-bledow-dla-wybranego-agenta-i09tyl": "No hay errores para el agente seleccionado en los últimos",
   "brak-bledow-narzedziowych-w-trakcie-2u5agy": "Sin errores de herramientas durante la ejecución",
@@ -337,6 +335,5 @@
   "brak-kroku-cw7b7f": "— sin paso —",
   "brak-kryteriow-dodaj-kryteria-przez-dcreol": "Sin criterios. Añada criterios con la herramienta",
   "brak-mh2k52": "(ninguno)",
-  "brak-naruszen-w-wybranym-filtrze-q62un7": "No hay infracciones en el filtro seleccionado de auditoría estática de comportamiento",
-  "brak-narzedzi-pasujacych-do-biezacych-ufmfkz": "Ninguna herramienta coincide con los filtros actuales."
+  "brak-naruszen-w-wybranym-filtrze-q62un7": "No hay infracciones en el filtro seleccionado de auditoría estática de comportamiento"
 }

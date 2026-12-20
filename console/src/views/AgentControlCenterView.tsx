@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   Activity,
   AlertTriangle,
@@ -527,9 +528,11 @@ export function AgentControlCenterView({ refreshSignal, onNavigate, initialAgent
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void load()}
+        />
       )}
       {notice && (
         <div role="status" className="border-2 border-ok/50 bg-ok/20 p-3 text-body text-ink">

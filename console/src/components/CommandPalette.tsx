@@ -8,6 +8,7 @@ import {
   type PaletteGroup,
   type PaletteOption,
   type PaletteRoute,
+  type PaletteSetting,
   type PaletteSource,
   type PaletteTool,
 } from '../lib/palette-search'
@@ -19,6 +20,8 @@ interface CommandPaletteProps {
   routes: PaletteRoute[]
   tools: PaletteTool[]
   calls: PaletteCall[]
+  settings?: PaletteSetting[]
+  recent?: string[]
   toolsLoading?: boolean
   callsLoading?: boolean
   toolsError?: boolean
@@ -28,9 +31,22 @@ interface CommandPaletteProps {
 }
 
 const GROUP_LABEL_KEYS: Record<PaletteSource, string> = {
+  recent: 'palette.group.recent',
   routes: 'palette.group.routes',
   tools: 'palette.group.tools',
+  profiles: 'palette.group.profiles',
+  groups: 'palette.group.groups',
+  settings: 'palette.group.settings',
   calls: 'palette.group.calls',
+}
+
+function destinationLabel(option: PaletteOption): string {
+  if (option.kind === 'tool') return tr('palette.leads.tool', { name: option.id })
+  if (option.kind === 'profile') return tr('palette.leads.profile', { name: option.id })
+  if (option.kind === 'group') return tr('palette.leads.group', { name: option.id })
+  if (option.kind === 'setting') return tr('palette.leads.setting', { name: option.label })
+  if (option.kind === 'call') return tr('palette.leads.call', { name: option.label })
+  return tr('palette.leads.route', { name: option.label })
 }
 
 function groupLabel(source: PaletteSource): string {
@@ -50,6 +66,8 @@ export function CommandPalette({
   routes,
   tools,
   calls,
+  settings,
+  recent,
   toolsLoading = false,
   callsLoading = false,
   toolsError = false,
@@ -63,8 +81,8 @@ export function CommandPalette({
   const dialogRef = useRef<HTMLDivElement | null>(null)
 
   const result = useMemo(
-    () => buildPaletteResults({ routes, tools, calls }, query),
-    [routes, tools, calls, query],
+    () => buildPaletteResults({ routes, tools, calls, settings, recent }, query),
+    [routes, tools, calls, settings, recent, query],
   )
   const loading = toolsLoading || callsLoading
   const trimmedQuery = query.trim()
@@ -158,6 +176,11 @@ export function CommandPalette({
         : ''
     const detail =
       option.kind === 'call' && option.ts ? formatTimestamp(option.ts) : option.detail
+    const countText =
+      typeof option.count === 'number' && (option.kind === 'profile' || option.kind === 'group')
+        ? tr('palette.toolCount', { count: option.count })
+        : ''
+    const destination = destinationLabel(option)
     const secondaryClass = isActive ? 'text-ph-ink' : 'text-muted-ink'
     return (
       <button
@@ -169,7 +192,7 @@ export function CommandPalette({
         tabIndex={-1}
         onMouseEnter={() => setActive(index)}
         onClick={() => choose(option)}
-        className={`flex min-h-[34px] w-full items-center justify-between gap-3 px-3 py-1 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ph ${
+        className={`flex min-h-8 w-full items-center justify-between gap-3 px-3 py-1 text-left text-body focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ph ${
           isActive ? 'bg-ph text-ph-ink [text-shadow:none]' : 'text-ink hover:bg-ph/15'
         }`}
       >
@@ -182,10 +205,21 @@ export function CommandPalette({
               {option.group} · {profilesText}
             </span>
           )}
+          {(option.kind === 'profile' || option.kind === 'group') && countText && (
+            <span className={`block truncate text-micro ${secondaryClass}`}>{countText}</span>
+          )}
+          {option.kind === 'setting' && option.detail && (
+            <span className={`block truncate text-micro ${secondaryClass}`}>{option.detail}</span>
+          )}
         </span>
-        {option.kind !== 'tool' && (
-          <span className={`shrink-0 text-micro ${secondaryClass}`}>{detail}</span>
-        )}
+        <span className={`flex min-w-0 max-w-[48%] shrink-0 flex-col items-end text-right text-micro ${secondaryClass}`}>
+          {option.kind !== 'tool' && option.kind !== 'profile' && option.kind !== 'group' && detail && (
+            <span className="block max-w-full truncate">{detail}</span>
+          )}
+          <span className="block max-w-full truncate" title={destination}>
+            {destination}
+          </span>
+        </span>
       </button>
     )
   }
@@ -255,7 +289,7 @@ export function CommandPalette({
             <button
               type="button"
               onClick={onClose}
-              className="mt-4 h-7 rounded-sm border border-line px-3 text-label font-medium text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
+              className="mt-4 min-h-8 rounded-sm border border-line px-3 text-label font-medium text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph"
             >
               {t('palette.close')}
             </button>
@@ -278,7 +312,7 @@ export function CommandPalette({
                 aria-autocomplete="list"
                 aria-activedescendant={activeId}
                 aria-label={tr('palette.dialogTitle')}
-                className="h-7 w-full bg-transparent text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph placeholder:text-muted-ink"
+                className="h-8 w-full bg-transparent text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ph placeholder:text-muted-ink"
               />
               <kbd className="shrink-0 rounded border border-line px-1 text-micro">{__t('esc-k7z1pa')}</kbd>
             </div>

@@ -1,4 +1,5 @@
 import { recommendSkill } from '../lib/skill-recommend'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { __t } from '../lib/i18n'
 import { useViewSearchField } from '../lib/view-state'
 import {
@@ -4542,7 +4543,11 @@ export function DojoRunsView({
                   ))}
                 </div>
               ) : error ? (
-                <div className="p-5 text-xs text-danger">{error}</div>
+                <ListState
+                  kind="error"
+                  message={safeErrorMessage(error, __t('r352.error.none'))}
+                  onAction={() => void loadRunsAndCatalog()}
+                />
               ) : runs.length === 0 ? (
                 <div className="p-6 text-xs text-muted-ink space-y-3">
                   <p>{__t('brak-uruchomionych-procesow-w-poligonie-m7p5a9')}</p>

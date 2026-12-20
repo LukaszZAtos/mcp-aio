@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import {
   ArrowRight,
   CheckCircle2,
@@ -297,16 +298,11 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
       )}
 
       {error && (
-        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-ink flex items-center justify-between">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="text-danger hover:text-danger font-bold cursor-pointer"
-          >
-            ×
-          </button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadMatrix()}
+        />
       )}
 
       {/* KPI Summary Strip */}
@@ -802,8 +798,14 @@ export function TeamSkillMatrixView({ refreshSignal, onNavigate }: TeamSkillMatr
         </div>
 
         {recentTrainings.length === 0 ? (
-          <div className="py-6 text-center text-xs text-muted-ink">
-            {__t('brak-uruchomionych-auto-szkolen-w-wh0in0')}</div>
+          <div className="p-4">
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void loadMatrix()}
+            />
+          </div>
         ) : (
           <div tabIndex={0} className="overflow-x-auto">
             <table className="w-full text-left text-xs">

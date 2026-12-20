@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import * as d3 from 'd3'
 import {
@@ -414,18 +415,12 @@ export function PerformanceHeatmapView({ refreshSignal, onNavigate }: Performanc
           ))}
         </div>
       ) : error ? (
-        <div className="bg-surface border border-danger rounded-lg p-6 space-y-3 text-xs">
-          <p className="font-semibold text-danger flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            {__t('blad-ladowania-mapy-ciepla-6z1mcn')}{' '}</p>
-          <p className="text-ink">{error}</p>
-          <button
-            type="button"
-            onClick={() => void loadReport()}
-            className="px-3 py-1.5 rounded-md bg-accent text-on-accent font-medium cursor-pointer"
-          >
-            {__t('sprobuj-ponownie-algobr')}</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('blad-ladowania-mapy-ciepla-6z1mcn'))}
+          actionLabel={__t('sprobuj-ponownie-algobr')}
+          onAction={() => void loadReport()}
+        />
       ) : report && report.totals.totalCalls === 0 ? (
         <div className="bg-surface border border-line rounded-lg p-8 text-center space-y-3">
           <p className="text-sm font-semibold">{__t('brak-zarejestrowanych-wywolan-narzedzi-w-pyt8x2')}{days} {__t('dni-ja5t5l')}</p>

@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   ArrowDownRight,
@@ -373,10 +374,11 @@ export function OptimizationJournalView({ refreshSignal, onNavigate }: Optimizat
       )}
 
       {error && (
-        <div className="p-3 bg-danger-soft border border-danger-soft rounded-md text-xs text-ink flex items-center justify-between">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-danger hover:text-danger font-bold cursor-pointer">×</button>
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadData()}
+        />
       )}
 
       {/* Sub-tab Navigation */}

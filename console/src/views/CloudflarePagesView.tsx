@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { useViewSearchField } from '../lib/view-state'
 import {
   Check,
@@ -576,9 +577,11 @@ export function CloudflarePagesView({ refreshSignal, onNavigate }: CloudflarePag
       </section>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-lg bg-danger-soft border border-danger text-xs text-ink whitespace-pre-wrap">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadProjects()}
+        />
       )}
 
       {remoteError && (

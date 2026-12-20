@@ -1,4 +1,5 @@
 import { __t } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { ROUTE_TABS, type WorkspaceTabId } from '../lib/view-tabs'
 import { useUrlTab, useViewSearchField } from '../lib/view-state'
 import {
@@ -718,9 +719,11 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       </div>
 
       {error && (
-        <div role="alert" className="p-3 rounded-md bg-danger-soft border border-danger text-xs text-ink">
-          {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadAll()}
+        />
       )}
       {feedback && (
         <div className="p-3 rounded-md bg-ok-soft border border-ok text-xs text-ink">
@@ -748,8 +751,14 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                 </div>
               </div>
               {goals.length === 0 ? (
-                <div className="p-4 text-xs text-muted-ink">
-                  {__t('brak-zdefiniowanych-celow-utworz-ponizej-k905l4')}</div>
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadAll()}
+                  />
+                </div>
               ) : (
                 <div className="divide-y divide-line">
                   {goals.map((g) => {
@@ -1242,8 +1251,14 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               </div>
 
               {filteredTasks.length === 0 ? (
-                <div className="p-6 text-xs text-muted-ink">
-                  {__t('brak-zadan-spelniajacych-wybrane-kryterium-yadlvo')}</div>
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadAll()}
+                  />
+                </div>
               ) : (
                 <div className="divide-y divide-line">
                   {filteredTasks.map((t) => (
@@ -1300,8 +1315,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
               </div>
 
               {handovers.length === 0 ? (
-                <div className="p-6 text-xs text-muted-ink">
-                  {__t('brak-zapisanych-przekazan-kontekstu-agenci-zxx62p')}{' '}<code className="font-mono">handover_save</code>.
+                <div className="p-4">
+                  <ListState
+                    kind="empty"
+                    message={__t('r352.empty.none')}
+                    actionLabel={__t('r352.action.refresh')}
+                    onAction={() => void loadAll()}
+                  />
                 </div>
               ) : (
                 <div className="divide-y divide-line max-h-[640px] overflow-y-auto">

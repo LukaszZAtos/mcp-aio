@@ -1,7 +1,6 @@
 {
   "costs.section.tokenBudgets": "Budgets par token",
   "costs.tokenBudgets.hint": "Budget, consommation et montant restant pour chaque token. Seul un administrateur peut le voir.",
-  "costs.tokenBudgets.empty": "Aucun token dans le magasin.",
   "costs.tokenBudgets.noBudget": "sans budget",
   "costs.tokenBudgets.noBudgetHint": "Ce token n’a pas de budget périodique et n’est pas limité.",
   "costs.tokenBudgets.tokensLabel": "Jetons",

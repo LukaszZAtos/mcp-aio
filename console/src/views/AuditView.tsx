@@ -1,4 +1,5 @@
 import { __t, formatNumber, type CatalogKey } from '../lib/i18n'
+import { ListState, safeErrorMessage } from '../components/ListState'
 import { Download, History, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -404,9 +405,11 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
-          {__t('audit.loadError')} {error}
-        </div>
+        <ListState
+          kind="error"
+          message={safeErrorMessage(error, __t('r352.error.none'))}
+          onAction={() => void loadFirst()}
+        />
       )}
       {exportError && (
         <div role="alert" className="border-2 border-danger/70 bg-danger/30 p-3.5 text-body text-ink">
@@ -566,12 +569,25 @@ export function AuditView({ refreshSignal, initialEntryId }: AuditViewProps) {
               {__t('audit.loading')}
             </p>
           ) : showFreshEmpty ? (
-            <div className="space-y-1.5">
-              <p className="text-body text-ink">{__t('audit.empty')}</p>
-              <p className="text-body text-ink">{__t('audit.emptyHint')}</p>
-            </div>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.none')}
+              actionLabel={__t('r352.action.refresh')}
+              onAction={() => void loadFirst()}
+            />
           ) : showFilterEmpty ? (
-            <p className="text-body text-ink">{__t('audit.emptyFilter')}</p>
+            <ListState
+              kind="empty"
+              message={__t('r352.empty.filtered')}
+              actionLabel={__t('r352.action.clearFilters')}
+              onAction={() => {
+                setTool('')
+                setGroup('')
+                setProfile('')
+                setSession('')
+                setResult('')
+              }}
+            />
           ) : (
             <div
               className="w-full"

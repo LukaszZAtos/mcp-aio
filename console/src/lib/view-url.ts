@@ -18,6 +18,9 @@ export const VIEW_PARAM = 'view'
 export const QUERY_PARAM = 'q'
 export const TAB_PARAM = 'tab'
 
+/** Short aliases that open an existing route, so a pasted link still works. */
+export const VIEW_ALIASES: Record<string, string> = { tools: 'mcp-catalog' }
+
 /** The longest search the console keeps in the URL. */
 export const MAX_QUERY_LENGTH = 120
 
@@ -60,7 +63,8 @@ export function matchesSearch(text: string | null | undefined, search: string): 
 export function parseViewUrl(search: string, options: ViewUrlOptions): ViewUrlState {
   const defaultView = options.defaultView ?? DEFAULT_VIEW
   const params = toParams(search)
-  const askedView = params.get(VIEW_PARAM)
+  const rawView = params.get(VIEW_PARAM)
+  const askedView = rawView ? (VIEW_ALIASES[rawView] ?? rawView) : rawView
   const view = askedView && options.views.includes(askedView) ? askedView : defaultView
   const q = cleanSearch(params.get(QUERY_PARAM))
   const tabs = options.tabs ?? []
