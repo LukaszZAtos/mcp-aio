@@ -5,8 +5,10 @@ Date: 2026-12-20. Repo `LukaszZAtos/mcp-aio`, `main`. Version on main stayed
 changed. No console UI, site, deploy workflow, federation or auto-update code
 was touched.
 
-Code commit: `2e858d0d` (rebased on `19354c2b`). Recall numbers below are the
-first gate run on that committed tree, with no tuning afterwards.
+Code commit on main: `4ca363d7` (rebased on `90385c10`; same content as
+`2e858d0d`, the tree the recall gate first ran on, before the final rebase).
+Recall numbers below are the first gate run on that committed tree, with no
+tuning afterwards.
 
 ## 1. Why the old rule failed
 
@@ -177,15 +179,24 @@ Run on the committed tree `2e858d0d` unless noted:
 | `i18n:gate` | PASS (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths) |
 | `verify:docs` | PASS |
 | `check:facts` | PASS (0.1.75, 382 tools / 52 groups, 20 hosts, 88 suites) |
-| `verify:generated` | PASS 10/10 after refreshing `console/docs/proof-security/dependency-scan.md` (other chats' main changes made it stale: source lines 191116 -> 191511) |
-| `security:scan` | PASS high=0 medium=112 files=377 packages=391 |
+| `verify:generated` | PASS 10/10 after refreshing `console/docs/proof-security/dependency-scan.md` (other chats' main changes made it stale: source lines 191116 -> 191564) |
+| `security:scan` | PASS high=0 medium=112 files=378 packages=391 |
 | memory load | PASS 3/3 (rssAfter100Mb=203.43/450, growthFinalVs100Pct=3.02/15, rssAfterGcVsStartPct=7.12/20) |
 | recall gate | PASS 4/4 (numbers above) |
 | ASCII in agent-facing source | `rag.ts` and `memory-recall-eval.mts` contain no non-ASCII byte; `rag-lexicon.ts` stays ASCII |
 
 ## 9. CI
 
-CI URL: pending dispatch of `ci.yml` on the pushed commit.
+Code and proof commit `d5a0d785` on `main`: 53 check-runs, 51 success, 2
+failure (`Page against the repository`, `Deploy production site` - expected on
+the missing deploy credential). The `CI` workflow ran 23/23 jobs green,
+including `Operator console`, `Server startup and memory gate`, `memory-load`,
+and the recall gate.
+
+CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50652375157
+
+Manually dispatched `ci.yml` run (workflow_dispatch, curl returned 204):
+https://github.com/LukaszZAtos/mcp-aio/actions/runs/50652404859
 
 The two site checks (`Deploy production site`, `Page against the repository`)
 are expected to stay red on the missing deploy credential.
