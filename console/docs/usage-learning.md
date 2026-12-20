@@ -33,11 +33,12 @@ is `sha256(tokenId)` (or `sha256(callerId)` when a token has no record id); the
 raw token is never written to either file. The global file is still updated, so
 a cold caller can fall back to the aggregate ranking.
 
-A caller space starts ranking on its own only after one tool reaches 5 calls in
-its state (`AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS`). Below that threshold
-the caller gets the global ranking boosts and pins; above it, the tool, its
-query-class picks/rejects and pinned list come from the caller space. Each space
-pins at most 5 entries. `AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` caps the number of
+Personal ranking requires 5 successful calls per tool by default
+(`AGENT_ENV_USAGE_LEARNING_WARMUP_OBSERVATIONS`). Tools below that threshold
+use the global boost. Until one eligible tool reaches the threshold, the caller
+also sees the global pins. After that, only tools that independently reached
+the threshold can occupy the caller's five personal pin slots. Failed calls
+do not count toward the threshold. `AGENT_ENV_USAGE_LEARNING_MAX_CALLERS` caps the number of
 spaces (default 32); adding a new space evicts the least recently used one. Each
 space keeps the same 30-day TTL and 256 KB byte cap as the global file. The
 gateway `tools/list` (five tools: four meta-tools plus `submit_feedback`, 2,533

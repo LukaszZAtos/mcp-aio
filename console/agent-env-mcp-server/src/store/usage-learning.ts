@@ -1322,10 +1322,9 @@ export class UsageLearningStore {
       const callerHasWarmTool = Object.values(space.state.tools).some(
         (stats) => successfulCalls(stats) >= warmup && !USAGE_META_TOOLS.has(stats.tool),
       )
-      const globalPinned = options?.pin ? this.pinnedTools(now) : []
-      const pinned = options?.pin && callerHasWarmTool
-        ? this.pinnedOn(space.state, now, Math.min(MAX_CALLER_PINS, Math.max(0, this.settings.pinLimit)))
-        : globalPinned
+      const pinned = !options?.pin ? [] : callerHasWarmTool
+        ? this.pinnedOn(space.state, now, Math.min(MAX_CALLER_PINS, Math.max(0, this.settings.pinLimit)), warmup)
+        : this.pinnedTools(now)
       return {
         pinned,
         hasPersonalHistory: callerWarm,
@@ -1374,9 +1373,9 @@ export class UsageLearningStore {
     return this.pinnedOn(this.state, now, Math.max(0, this.settings.pinLimit))
   }
 
-  private pinnedOn(state: UsageLearningState, now: number, limit: number): string[] {
+  private pinnedOn(state: UsageLearningState, now: number, limit: number, minimumCalls = 1): string[] {
     const scored = Object.values(state.tools)
-      .filter((stats) => successfulCalls(stats) > 0 && !USAGE_META_TOOLS.has(stats.tool))
+      .filter((stats) => successfulCalls(stats) >= minimumCalls && !USAGE_META_TOOLS.has(stats.tool))
       .map((stats) => ({
         tool: stats.tool,
         weight: this.decay(stats.usageWeight, stats.weightUpdatedAt, now),

@@ -1448,6 +1448,17 @@ async function testCallerScope(): Promise<void> {
   await reloaded.init()
   assert.equal(reloaded.rankingProvider({ pin: true })!.pinned[0], 'alpha_read', 'caller space must survive a restart')
 
+  // A warm tool must not unlock personal pins for less-observed tools.
+  feed(reloaded, 'gamma_read', 4, false)
+  reloaded.recordToolCall({ tool: 'gamma_read', isError: true, now })
+  const partial = reloaded.rankingProvider({ pin: true })!
+  assert.equal(partial.hasPersonalHistory?.('gamma_read'), false)
+  assert.deepEqual(partial.pinned, ['alpha_read'])
+  feed(reloaded, 'gamma_read', 1, false)
+  const ready = reloaded.rankingProvider({ pin: true })!
+  assert.equal(ready.hasPersonalHistory?.('gamma_read'), true)
+  assert.ok(ready.pinned.includes('gamma_read'))
+
   const capDir = join(dir, 'cap')
   await mkdir(capDir, { recursive: true })
   const capFile = join(capDir, 'usage-learning.json')

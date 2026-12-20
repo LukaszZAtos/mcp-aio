@@ -812,3 +812,15 @@ nimi plik może zawierać nowsze instrukcje. Ponowienie tego samego zgłoszenia
 uzupełnia rejestr bez tworzenia kolejnej wersji lokalnej. Test
 `node --import tsx tests/skill-routing.test.ts` sprawdza przerwanie,
 równoczesne publikacje, powtórzenie po recenzji i konflikt nazw.
+
+### Etap 2. Próg przypinania narzędzi dla klienta
+
+W trybie `caller` przypięcie osobiste wymaga osiągnięcia progu przez każde
+narzędzie z osobna. W `tests/usage-learning.test.ts` po ponownym otwarciu
+magazynu pierwsze narzędzie ma pięć sukcesów, drugie cztery sukcesy i błąd.
+Dopiero następny sukces drugiego narzędzia pozwala je przypiąć.
+
+Raporty globalne `eval:usage-ranking` i `eval:usage-ambiguous` po zmianie
+są identyczne bajtowo z wynikami na bfba0881. Przyrost top 3 na trudniejszym
+zestawie to nadal 2,5 punktu procentowego (54/80 wobec 52/80). Pomiar
+globalny nie ocenia jakości personalizacji pojedynczego klienta.

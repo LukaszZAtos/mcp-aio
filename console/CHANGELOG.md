@@ -5,6 +5,10 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Personal tool pins
+
+- Apply the configured minimum successful call count separately to each personal pin. One frequently used tool no longer enables pins for other tools below the threshold.
+
 ### Publishing registry skills
 
 - Repeated publication of the current definition preserves reviews, version numbers and local approval timestamps. A conflicting local skill stops synchronization before the registry advances. A retry can finish an interrupted registry write without rewriting the same local revision.
