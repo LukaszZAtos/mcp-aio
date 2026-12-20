@@ -172,4 +172,8 @@ Run from `console/` unless noted, on the final rebased tree.
 
 ## 8. CI
 
-TBD
+R407 was committed as `3cb56abb` (`R407: add per-route console chunk budgets and split the Polish catalog`) with the follow-up `94b3d52b` (`R407: refresh localized console captures and generated site files`) on base `2463fc57`, then pushed to `main`.
+
+- Push CI run on `94b3d52b` (https://github.com/LukaszZAtos/mcp-aio/actions/runs/50679298740) failed in Node 20/22/24, Documentation claims, Root site, Operator console and Dependency and surface scan. The causes were not in R407 code: another commit on `main` (R413 proof) cited a file that was no longer present, and the screenshot manifest recorded the pre-amend commit hash, which a fresh CI clone cannot resolve. Both were fixed on `main` by `fcc7756c` and `dd19956a` (the latter recaptured the six console screenshots from reachable history). The R407 jobs `Console chunk budget` and `Console widths` passed in that run.
+- Manual `workflow_dispatch` of `ci.yml` on current `main` at `fbb4af03` (which contains all R407 commits): https://github.com/LukaszZAtos/mcp-aio/actions/runs/50682232244 — **success**, all **23 of 23 jobs** passed, including `Console chunk budget`, `Console widths`, `Node 20`, `Node 22`, `Node 24`, `Documentation claims`, `Root site`, `Operator console`, `Dependency and surface scan`, `Real Chromium`, `Real Docker` and `Context cost claims`.
+- Check-runs on `fbb4af03`: 23 total, 23 success. The site checks that stay red on deploy credentials are in separate workflows, not in `ci.yml`: Lighthouse `Page against the repository` and `Scores against the budget`, and `Deploy production site` in the site version workflow. They fail on the missing deployment and Lighthouse credentials and are unrelated to R407.
