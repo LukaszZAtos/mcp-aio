@@ -42,6 +42,7 @@ import {
   type ProfileMeasurement,
 } from './context-cost-check.mts'
 import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
+import { checkUpstreamBudget } from './upstream-budget-check.mts'
 
 const consoleRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(consoleRoot, '..')
@@ -265,6 +266,7 @@ async function checkClaims(
     readFile(join(consoleRoot, 'docs', 'context-cost-model.md'), 'utf8'),
   ])
   const hashes = JSON.parse(hashesText) as PrefixHashFile
+  await checkUpstreamBudget(hashes.profiles.gateway.tokens)
   const profileTable = parseProfileTable(readme)
   const discoveryCost = parseToolDiscoveryCostTable(discoveryDoc)
   const byProfile = new Map(rows.map((row) => [row.profile, row]))

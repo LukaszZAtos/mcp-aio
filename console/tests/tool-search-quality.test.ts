@@ -9,6 +9,9 @@
  *   npx tsx tests/tool-search-quality.test.ts
  */
 import assert from 'node:assert/strict'
+import { assessUpstreamCatalog } from '../agent-env-mcp-server/src/federation/budget.js'
+import { buildDescribedTool } from '../agent-env-mcp-server/src/lib/tool-discovery.js'
+import { countTokens } from 'gpt-tokenizer/encoding/r50k_base'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -295,3 +298,12 @@ console.log('tool-search quality data matches control.json, eval.md and agent-ux
 console.log(`PASS R231 T27 real-model eval fixture: ${fixtureReport.passed}/${fixtureReport.taskCount} fake tasks, hash ${sidecar.slice(0, 12)}, scoring and validation checked`)
 console.log(`PASS R259 T56 cost fields: inputTokens=${fixtureReport.inputTokens} outputTokens=${fixtureReport.outputTokens} estimatedCostUsd=${fixtureReport.estimatedCostUsd} correctTasks=${fixtureReport.correctTasks} costPerCorrectAnswer=${fixtureReport.costPerCorrectAnswer} fixture=${fixtureReport.fixture}`)
 console.log('PASS R231 T28 per-stage frozen-set rule documented')
+
+const upstreamDescription = buildDescribedTool({
+  name: 'docs__lookup', description: 'Find a document.',
+  inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+})
+const priced = await assessUpstreamCatalog('docs', [upstreamDescription], [])
+assert.equal(priced.status, 'ready')
+assert.deepEqual(JSON.parse(priced.tools[0].payload), upstreamDescription)
+assert.equal(priced.tools[0].promptTokens, countTokens(priced.tools[0].payload))

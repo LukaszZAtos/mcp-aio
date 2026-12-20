@@ -10,6 +10,7 @@
  *   npx tsx tests/context-ci-hook.test.ts
  */
 import assert from 'node:assert/strict'
+import { checkUpstreamBudget } from '../scripts/upstream-budget-check.mts'
 import { createHash } from 'node:crypto'
 import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -54,6 +55,9 @@ function near(actual: unknown, expected: number, tolerance = 0.01, message = '')
 }
 
 async function main(): Promise<void> {
+  assert.equal(await checkUpstreamBudget(2525), 5956)
+  assert.equal(await checkUpstreamBudget(6569), 10000)
+  await assert.rejects(checkUpstreamBudget(6570), /reference window/)
   const dir = await mkdtemp(join(tmpdir(), 'r243-context-ci-'))
   try {
     const optimizer = new ContextOptimizerStore(join(dir, 'context-optimizer.json'))

@@ -14,6 +14,9 @@
  *   npx tsx tests/token-budget.test.ts
  */
 import assert from 'node:assert/strict'
+import { assessUpstreamCatalog, readyUsage, type CatalogUsage } from '../agent-env-mcp-server/src/federation/budget.js'
+import { canonicalJson } from '../agent-env-mcp-server/src/lib/canonical.js'
+import { measureTokens } from '../agent-env-mcp-server/src/lib/token-count.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -198,7 +201,43 @@ function seedTool(sessionId: string, tool: string, tokens: number, profile: stri
   }
 }
 
+async function testFederationBudget(): Promise<void> {
+  const name = 'docs__find'
+  const tool = { name, description: 'Find a document.', inputSchema: { type: 'object', title: 'Query' },
+    exampleCall: { tool: name, args: {} } }
+  const base = await measureTokens(canonicalJson(tool))
+  assert.ok(base.measured)
+  const sized = (tokens: number) => ({
+    ...tool, inputSchema: { ...tool.inputSchema, title: 'Query' + ' x'.repeat(tokens - base.tokens) },
+  })
+  const exact = [...Array(6).fill(sized(600)), sized(400)]
+  const records: CatalogUsage[] = [
+    { id: 'existing', status: 'ready', toolCount: 15, catalogTokens: 4000 },
+    { id: 'docs', status: 'ready', toolCount: 15, catalogTokens: 4000 },
+    ...(['degraded', 'disabled', 'probing'] as const).map(status => ({ id: status, status, toolCount: 1, catalogTokens: 600 })),
+  ]
+  assert.deepEqual(readyUsage(records), { toolCount: 30, catalogTokens: 8000 })
+  const refreshed = await assessUpstreamCatalog('docs', exact, records)
+  assert.equal(refreshed.status, 'ready')
+  assert.equal(refreshed.catalogTokens, 4000)
+  assert.equal(refreshed.tools[0].promptTokens, 600)
+  assert.equal(refreshed.tools[0].payload, canonicalJson(exact[0]))
+  assert.equal((await assessUpstreamCatalog('docs', Array(15).fill(tool), records)).status, 'ready')
+  for (const [descriptions, existing, reason] of [
+    [[sized(601)], [], 'tool_too_large'],
+    [Array(16).fill(tool), [], 'too_many_tools'],
+    [[...exact.slice(0, 6), sized(401)], [], 'server_budget_exceeded'],
+    [[tool], records, 'global_tool_limit'],
+    [[tool], records.map(r => ({ ...r, toolCount: 10 })), 'global_budget_exceeded'],
+  ] as const) {
+    const decision = await assessUpstreamCatalog('new', descriptions, existing)
+    assert.deepEqual(decision, { status: 'degraded', tools: [], toolCount: 0, catalogTokens: 0, reason })
+  }
+  assert.deepEqual(readyUsage(records), { toolCount: 30, catalogTokens: 8000 })
+}
+
 async function main(): Promise<void> {
+  await testFederationBudget()
   const root = join('/tmp', `token-budget-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   await mkdir(root, { recursive: true })
   try {
