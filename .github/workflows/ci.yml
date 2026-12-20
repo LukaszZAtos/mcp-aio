@@ -1333,6 +1333,25 @@ jobs:
           fi
           echo "The root site builds, serves its Worker API and answers on every route."
 
+  site-release-sync:
+    name: Site release sync
+    # R377: the root site release history comes from console/CHANGELOG.md and
+    # its footer, tool count and context cost must match the product and
+    # check:facts. Local files only: no install, network or browser.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enforce first-attempt gate truth
+        uses: ./.github/actions/gate-integrity
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Check release history, footer, tool count and context cost
+        run: node scripts/check-release-sync.mjs
+
   client-interop:
     name: Official client interoperability
     # Independent of every other job: a network failure here must not hold up
