@@ -537,6 +537,25 @@ async function runAutoUpdateTests(): Promise<void> {
       assert.ok(again.lastCheckAt)
     }
 
+    // A failed third release must leave both healthy asset directories addressable.
+    for (const failure of ['health', 'restart']) {
+      let sha = SHA_A
+      const failThird = async () => {
+        if (sha === SHA_C) throw new Error('third release failed')
+      }
+      const h = harness('retain-assets-' + failure, () => sha,
+        failure === 'health' ? { healthCheck: failThird } : { restart: failThird })
+      assert.equal((await h.manager.checkOnce()).lastResult, 'success')
+      sha = SHA_B
+      assert.equal((await h.manager.checkOnce()).previousSha, SHA_A)
+      sha = SHA_C
+      assert.equal((await h.manager.checkOnce()).lastResult, 'rollback')
+      const saved = await readState(h.dir)
+      assert.equal(saved.currentSha, SHA_B)
+      assert.equal(saved.previousSha, SHA_A, failure)
+      assert.equal(await readlink(join(h.dir, 'current')), `versions/${SHA_B}`)
+    }
+
     // 3. Build failure and health failure roll back, stay on the previous version and do not restart.
     for (const [name, sha, overrides] of [
       ['build-fail', SHA_C, { failBuild: true }],

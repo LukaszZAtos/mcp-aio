@@ -473,6 +473,7 @@ export class AutoUpdateManager {
     }
 
     const previousSha = (await this.readCurrentSha()) ?? state.currentSha
+    const previousAssetsSha = state.previousSha
     let switched = false
     let stage = 'download'
     try {
@@ -514,7 +515,7 @@ export class AutoUpdateManager {
       const previousFailedSha = state.failedSha
       const previousFailedAttempts = state.failedAttempts
       state.currentSha = switched ? previousSha : (previousSha ?? state.currentSha)
-      state.previousSha = previousSha
+      state.previousSha = previousAssetsSha
       state.pendingSha = null
       state.lastResult = 'rollback'
       state.reason = reason
