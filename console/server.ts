@@ -153,7 +153,7 @@ import {
 import { PromotionStore } from './agent-env-mcp-server/src/store/promotions.js'
 import { ReceiptStore } from './agent-env-mcp-server/src/store/routing.js'
 import { approvedVersion, recommendSkill } from './agent-env-mcp-server/src/lib/skill-vectors.js'
-import { loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, loadCatalog, startCatalogSync } from './agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor, importSkillEntry } from './agent-env-mcp-server/src/sources/import.js'
 import {
   buildAgentExecutiveSummary,
@@ -7114,6 +7114,7 @@ export async function createMcpAioApp(
         ...s,
         cachedCount: catalogInfo.get(s.id)?.count ?? null,
         cachedAt: catalogInfo.get(s.id)?.fetchedAt ?? null,
+        schedule: catalogSchedule(s),
       })),
     })
   })
@@ -7142,6 +7143,8 @@ export async function createMcpAioApp(
         source: (await stores.sources.get(source.id)) ?? source,
         fromCache: result.fromCache,
         refreshFailed: result.refreshFailed,
+        ...(!query || (source.kind !== 'mcp' && source.kind !== 'skills-sh')
+          ? { cachedCount: entries.length } : {}),
         fetchedAt: result.catalog.fetchedAt,
         skills: skills.slice(0, 80),
       })

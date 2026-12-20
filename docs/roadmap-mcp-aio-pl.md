@@ -335,3 +335,18 @@ z 2 do 6 na 6 obsługiwanych próśb, a liczba błędnych wyborów spadła z 8
 do 0. To test syntetyczny. Reguły rozpoznają wybrane konstrukcje PL i EN.
 Uruchom `npm run eval:transfer` i `node --import tsx tests/skill-routing.test.ts`
 w katalogu console. Przy kolejnym strojeniu przygotuj nową próbę.
+
+### Katalogi źródeł po awarii i ponownej rejestracji
+
+W widoku źródeł czas ostatniego sukcesu pochodzi z zapisanej kopii katalogu.
+`lastSyncAt` opisuje próbę, także nieudaną. Wbudowane katalogi skilli
+odświeżają się po starcie i sześć godzin po zakończeniu poprzedniego cyklu,
+jeżeli host włączył `AGENT_ENV_SKILL_SYNC=1`. Rejestr MCP i własne źródła
+wymagają ręcznego odświeżenia. Pobranie katalogu nie instaluje wszystkich
+pozycji w lokalnym magazynie skilli.
+
+W katalogu console uruchom `node --import tsx tests/external-catalog.test.ts`.
+Test używa zastępczych odpowiedzi HTTP i sprawdza poprawne odświeżenie,
+awarię, zachowanie ostatniej kopii, filtrowanie lokalne i ponowną rejestrację.
+Opóźniona odpowiedź ze starego źródła nie może zmienić katalogu ani daty
+synchronizacji nowego źródła o tym samym identyfikatorze.

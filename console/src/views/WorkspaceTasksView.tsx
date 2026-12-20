@@ -165,6 +165,8 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   const [loadingFile, setLoadingFile] = useState(false)
 
   // Sources catalog state
+  // Overview refreshes can finish after a newer catalog browse.
+  const sourceRevision = useRef(0)
   const [sources, setSources] = useState<SourceRecordView[]>([])
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null)
   const [catalogQuery, setCatalogQuery] = useState('')
@@ -184,6 +186,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
   }, [initialSnapshotId])
 
   const loadAll = useCallback(async () => {
+    const revision = ++sourceRevision.current
     try {
       const [gRes, tRes, fRes, sRes, snapRes] = await Promise.all([
         apiRequest<{ items: GoalRecord[] }>('/api/goals'),
@@ -202,13 +205,15 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
       setHandovers(tRes.handovers)
       setWorkspaceRoot(fRes.root)
       setFiles(fRes.entries)
-      setSources(sRes.sources)
+      if (revision === sourceRevision.current) {
+        setSources(sRes.sources)
+        setSelectedSourceId(prev => sRes.sources.some(item => item.id === prev) ? prev : sRes.sources[0]?.id ?? null)
+        setError(null)
+      }
       setSnapshots(snapRes.snapshots)
       setSnapshotConfig(snapRes.config)
       setSigningKeyInfo(snapRes.keyInfo)
-      setSelectedSourceId((prev) => prev ?? sRes.sources[0]?.id ?? null)
       setSelectedSnapshotId((prev) => prev ?? snapRes.snapshots[0]?.id ?? null)
-      setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-85znzb'))
     } finally {
@@ -324,7 +329,7 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
     setError(null)
     setFeedback(null)
     try {
-      const res = await apiRequest<{ skills: CatalogBrowseItem[]; refreshFailed?: boolean; fetchedAt: string }>(
+      const res = await apiRequest<{ skills: CatalogBrowseItem[]; refreshFailed?: boolean; fetchedAt: string; cachedCount?: number; source?: SourceRecordView }>(
         `/api/sources/${encodeURIComponent(selectedSourceId)}/browse`,
         {
           method: 'POST',
@@ -332,6 +337,13 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
         },
       )
       if (request !== browseRequest.current) return
+      const cachedCount = res.cachedCount
+      if (cachedCount !== undefined) {
+        sourceRevision.current++
+        setSources(prev => prev.map(item => item.id === selectedSourceId
+          ? { ...item, ...res.source, cachedCount, cachedAt: res.fetchedAt }
+          : item))
+      }
       setSubmittedQuery(query)
       setCatalogSkills(res.skills)
       if (res.refreshFailed) setError(__t('catalog-refresh-failed-cache', { 0: res.fetchedAt }))
@@ -1470,6 +1482,18 @@ export function WorkspaceTasksView({ initialSnapshotId, refreshSignal, onNavigat
                   <p className="text-xs text-muted-ink mt-1 font-mono tabular-nums">
                     {__t('w-pamieci-podrecznej-ysjs3w')}{' '}{src.cachedCount} {__t('pozycji-isil4z')}{' '}</p>
                 )}
+                {src.schedule && (
+                  <p className="text-xs text-muted-ink mt-1">
+                    {src.schedule === 'scheduled' ? __t('catalog.schedule.auto')
+                      : src.schedule === 'registry' ? __t('catalog.schedule.registry')
+                      : src.schedule === 'custom' ? __t('catalog.schedule.custom')
+                      : __t('catalog.schedule.disabled')}
+                  </p>
+                )}
+                {src.cachedAt && (
+                  <p className="text-xs text-muted-ink mt-1">{__t('catalog.lastSuccess', { 0: formatTimestamp(src.cachedAt) })}</p>
+                )}
+                {src.lastError && <p className="text-xs text-danger mt-1">{__t('catalog.syncError')}</p>}
               </button>
             ))}
           </div>

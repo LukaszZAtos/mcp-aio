@@ -870,6 +870,8 @@ export interface SourceRecordView {
   lastSyncAt: string | null
   lastError: string | null
   cachedCount: number | null
+  cachedAt?: string | null
+  schedule?: 'scheduled' | 'registry' | 'custom' | 'disabled'
 }
 
 export interface TokenPublicRecord {

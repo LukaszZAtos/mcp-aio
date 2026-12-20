@@ -1,4 +1,5 @@
-import { readdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type { Config } from '../config.js'
@@ -16,6 +17,7 @@ export interface SourceRecord {
   path: string
   ref: string
   builtin: boolean
+  revision?: string
   lastSyncAt: string | null
   lastError: string | null
 }
@@ -141,9 +143,12 @@ export class SourceStore {
         path: (input.path ?? '').trim(),
         ref: (input.ref ?? 'main').trim() || 'main',
         builtin: false,
+        revision: randomUUID(),
         lastSyncAt: null,
         lastError: null,
       }
+      // Older versions left the catalog behind when deleting a source.
+      await rm(join(this.cacheDir, id + '.json'), { force: true })
       sources.push(record)
       await this.persist(sources)
       return record
@@ -158,18 +163,36 @@ export class SourceStore {
       if (target.builtin) {
         throw new Error(`Built-in source "${id}" cannot be removed.`)
       }
+      await rm(join(this.cacheDir, slugify(id) + '.json'), { force: true })
       await this.persist(sources.filter((s) => s.id !== id))
       return true
     })
   }
 
-  async markSync(id: string, error: string | null): Promise<void> {
+  private assertCurrent(source: SourceRecord, current: SourceRecord | null | undefined): asserts current is SourceRecord {
+    if (!current || current.revision !== source.revision || current.kind !== source.kind ||
+        current.target !== source.target || current.path !== source.path || current.ref !== source.ref) {
+      throw new Error('Catalog source changed. Select the current source and retry.')
+    }
+  }
+
+  async currentSource(source: SourceRecord): Promise<SourceRecord> {
+    const current = await this.get(source.id)
+    this.assertCurrent(source, current)
+    return current
+  }
+
+  async completeSync(source: SourceRecord, result: CachedCatalog | string): Promise<void> {
+    // Network I/O stays outside the lock. Commit only to the same registration.
     await withLock(this.lockDir, 'sources', async () => {
       const sources = await this.load()
-      const target = sources.find((s) => s.id === id)
-      if (!target) return
-      target.lastSyncAt = new Date().toISOString()
-      target.lastError = error
+      const current = sources.find(item => item.id === source.id)
+      this.assertCurrent(source, current)
+      if (typeof result !== 'string') {
+        await writeFileAtomic(join(this.cacheDir, slugify(source.id) + '.json'), JSON.stringify(result, null, 2))
+      }
+      current.lastSyncAt = new Date().toISOString()
+      current.lastError = typeof result === 'string' ? result : null
       await this.persist(sources)
     })
   }
@@ -178,14 +201,15 @@ export class SourceStore {
     const raw = await readTextFile(join(this.cacheDir, `${slugify(sourceId)}.json`))
     if (!raw) return null
     try {
-      return JSON.parse(raw) as CachedCatalog
+      const catalog = JSON.parse(raw) as CachedCatalog
+      if (catalog.sourceId !== sourceId || !Array.isArray(catalog.entries) ||
+          !Number.isFinite(Date.parse(catalog.fetchedAt)) ||
+          catalog.entries.some(entry => entry?.sourceId !== sourceId ||
+            typeof entry.name !== 'string' || typeof entry.description !== 'string')) return null
+      return catalog
     } catch {
       return null
     }
-  }
-
-  async writeCatalog(sourceId: string, catalog: CachedCatalog): Promise<void> {
-    await writeFileAtomic(join(this.cacheDir, `${slugify(sourceId)}.json`), JSON.stringify(catalog, null, 2))
   }
 
   async catalogInfo(): Promise<Map<string, { count: number; fetchedAt: string }>> {

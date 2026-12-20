@@ -3,12 +3,12 @@ import type { CatalogEntry, CachedCatalog, SourceRecord, SourceStore } from '../
 
 const CACHE_TTL_MS = 10 * 60_000
 
-async function fetchJson(url: string, config: Config): Promise<unknown> {
+async function fetchJson(url: string, config: Config, githubDirectory = false): Promise<unknown> {
   const headers: Record<string, string> = {
     'user-agent': `${config.name}/${config.version}`,
     accept: 'application/json',
   }
-  if (config.githubToken && url.startsWith(config.githubApi)) {
+  if (githubDirectory && config.githubToken && new URL(url).origin === new URL(config.githubApi).origin) {
     headers.authorization = `Bearer ${config.githubToken}`
   }
   const response = await fetch(url, {
@@ -16,7 +16,7 @@ async function fetchJson(url: string, config: Config): Promise<unknown> {
     signal: AbortSignal.timeout(config.fetchTimeoutMs),
   })
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} while fetching ${url}`)
+    throw new Error(`HTTP ${response.status} while fetching the catalog`)
   }
   return response.json()
 }
@@ -49,7 +49,9 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
     const q = query ? `?q=${encodeURIComponent(query)}` : ''
     const url = `${source.target.replace(/\/+$/, '')}/skills${q}`
     const data = (await fetchJson(url, config)) as { skills?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>
-    const list = Array.isArray(data) ? data : (data.skills ?? [])
+    const list = Array.isArray(data) ? data : data?.skills
+    if (!Array.isArray(list) || list.some(item => typeof (item?.name ?? item?.slug) !== 'string' ||
+      !String(item.name ?? item.slug).trim())) throw new Error('Invalid skills directory response')
     return list.slice(0, config.sourceMaxSkills).map((item) => ({
       name: String(item.name ?? item.slug ?? 'skill'),
       description: String(item.description ?? ''),
@@ -63,7 +65,11 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
     const q = query ? `?search=${encodeURIComponent(query)}` : ''
     const url = `${source.target.replace(/\/+$/, '')}/v0/servers${q}`
     const data = (await fetchJson(url, config)) as { servers?: Array<Record<string, unknown>> }
-    return (data.servers ?? []).slice(0, config.sourceMaxSkills).map((item) => {
+    if (!Array.isArray(data?.servers) || data.servers.some(item => {
+      const server = (item?.server ?? item) as Record<string, unknown>
+      return typeof server?.name !== 'string' || !server.name.trim()
+    })) throw new Error('Invalid MCP registry response')
+    return data.servers.slice(0, config.sourceMaxSkills).map((item) => {
       const serverObj = (item.server as Record<string, unknown> | undefined) ?? item
       return {
         name: String(serverObj.name ?? 'mcp-server'),
@@ -81,7 +87,7 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
     const subPath = source.path.replace(/^\/+|\/+$/g, '')
     const ref = source.ref || 'main'
     const apiUrl = `${config.githubApi.replace(/\/+$/, '')}/repos/${repo}/contents/${subPath}?ref=${encodeURIComponent(ref)}`
-    const data = await fetchJson(apiUrl, config)
+    const data = await fetchJson(apiUrl, config, true)
     if (!Array.isArray(data) || data.some(entry =>
       typeof entry?.type !== 'string' || typeof entry.name !== 'string' || !entry.name.trim()
     )) throw new Error('Invalid GitHub directory response')
@@ -113,7 +119,10 @@ async function fetchCatalogEntries(source: SourceRecord, config: Config, query?:
       ? ((raw as Record<string, unknown>).entries as Array<Record<string, unknown>>)
       : Array.isArray((raw as Record<string, unknown>)?.skills)
         ? ((raw as Record<string, unknown>).skills as Array<Record<string, unknown>>)
-        : []
+        : null
+  if (!list || list.some(item => typeof item?.name !== 'string' || !item.name.trim())) {
+    throw new Error('Invalid skill manifest response')
+  }
 
   return list.slice(0, config.sourceMaxSkills).map((item) => ({
     name: String(item.name ?? 'skill'),
@@ -131,40 +140,42 @@ export async function loadCatalog(options: {
   query?: string
   refresh?: boolean
 }): Promise<{ catalog: CachedCatalog; fromCache: boolean; refreshFailed: boolean }> {
-  const cached = await options.store.readCatalog(options.source.id)
-  const fresh = cached && Date.now() - Date.parse(cached.fetchedAt) < CACHE_TTL_MS
-  if (fresh && !options.refresh && !options.query) {
-    return { catalog: cached, fromCache: true, refreshFailed: false }
+  const { source, store, config } = options
+  // Only these two APIs send the query upstream. GitHub and manifests
+  // download a complete directory and their callers filter it locally.
+  const query = source.kind === 'skills-sh' || source.kind === 'mcp' ? options.query?.trim() : undefined
+  const cached = query ? null : await store.readCatalog(source.id)
+  const current = await store.currentSource(source)
+  if (cached && !options.refresh && Date.now() - Date.parse(cached.fetchedAt) < CACHE_TTL_MS) {
+    return { catalog: cached, fromCache: true, refreshFailed: current.lastError !== null }
   }
 
+  let entries: CatalogEntry[]
   try {
-    const entries = await fetchCatalogEntries(options.source, options.config, options.query)
-    const catalog: CachedCatalog = {
-      sourceId: options.source.id,
-      fetchedAt: new Date().toISOString(),
-      entries,
-    }
-    // A search result is not the full directory.
-    if (options.query) return { catalog, fromCache: false, refreshFailed: false }
-    await options.store.writeCatalog(options.source.id, catalog)
-    await options.store.markSync(options.source.id, null)
-    return { catalog, fromCache: false, refreshFailed: false }
+    entries = await fetchCatalogEntries(source, config, query)
   } catch (error) {
-    if (options.query) throw error
-    const message = error instanceof Error ? error.message : String(error)
-    await options.store.markSync(options.source.id, message)
-    if (cached) {
-      return { catalog: cached, fromCache: true, refreshFailed: true }
-    }
+    if (query) throw error
+    await store.completeSync(source, error instanceof Error ? error.message : String(error))
+    if (cached) return { catalog: cached, fromCache: true, refreshFailed: true }
     throw error
   }
+  const catalog = { sourceId: source.id, fetchedAt: new Date().toISOString(), entries }
+  if (query) await store.currentSource(source)
+  else await store.completeSync(source, catalog)
+  return { catalog, fromCache: false, refreshFailed: false }
+}
+
+export function catalogSchedule(source: SourceRecord, enabled = process.env.AGENT_ENV_SKILL_SYNC === '1') {
+  if (source.kind === 'mcp') return 'registry'
+  if (!source.builtin) return 'custom'
+  return enabled ? 'scheduled' : 'disabled'
 }
 
 export function startCatalogSync(store: SourceStore, config: Config): void {
   async function refresh() {
     try {
       for (const source of await store.list()) {
-        if (!source.builtin || source.kind === 'mcp') continue
+        if (catalogSchedule(source, true) !== 'scheduled') continue
         try {
           const result = await loadCatalog({ source, store, config, refresh: true })
           if (result.refreshFailed) console.warn('[catalog] sync failed, retaining cache', source.id)

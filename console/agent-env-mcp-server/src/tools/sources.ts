@@ -5,7 +5,7 @@ import type { Config } from '../config.js'
 import type { AgentContext } from '../lib/context.js'
 import { describeError, fail, okJson } from '../lib/result.js'
 import { cursorField, offsetField, readPageWindow } from '../lib/tool-results.js'
-import { loadCatalog } from '../sources/catalog.js'
+import { catalogSchedule, loadCatalog } from '../sources/catalog.js'
 import { entryFor, importSkillEntry } from '../sources/import.js'
 import { bridgedNativeToolName, type McpBridgeService } from '../store/bridge.js'
 import type { SkillGateService } from '../store/skill-gate.js'
@@ -60,6 +60,8 @@ export function registerSourceTools(
           sources: items.map((s) => ({
             ...s,
             cachedCount: info.get(s.id)?.count ?? null,
+            cachedAt: info.get(s.id)?.fetchedAt ?? null,
+            schedule: catalogSchedule(s),
           })),
         })
       } catch (error) {
@@ -145,6 +147,7 @@ export function registerSourceTools(
         return okJson({
           sourceId: source.id,
           fromCache: res.fromCache,
+          refreshFailed: res.refreshFailed,
           fetchedAt: res.catalog.fetchedAt,
           count: entries.length,
           entries: entries.slice(0, 60),
@@ -205,6 +208,7 @@ export function registerSourceTools(
     async (args) => {
       try {
         const list = args.sourceId ? [await sources.get(args.sourceId)].filter(Boolean) : await sources.list()
+        if (args.sourceId && !list[0]) return fail('Source not found.')
         const results: Array<{ id: string; ok: boolean; count?: number; error?: string }> = []
         for (const source of list) {
           if (!source) continue

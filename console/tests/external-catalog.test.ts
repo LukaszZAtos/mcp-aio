@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../agent-env-mcp-server/src/config.js'
 import { defaultSources, SourceStore } from '../agent-env-mcp-server/src/store/sources.js'
-import { loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
+import { catalogSchedule, loadCatalog } from '../agent-env-mcp-server/src/sources/catalog.js'
 import { entryFor } from '../agent-env-mcp-server/src/sources/import.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'catalog-test-'))
@@ -61,6 +61,71 @@ try {
   assert.equal(recovered.refreshFailed, false)
   assert.deepEqual(recovered.catalog.entries, [])
   assert.equal((await store.get(github.source.id))!.lastError, null)
+  let fetches = 0
+  globalThis.fetch = async () => { fetches++; throw new Error('offline') }
+  assert.equal((await loadCatalog({ ...github, query: 'lint' })).fromCache, true)
+  assert.equal(fetches, 0, 'local filtering reuses the full directory')
+  const custom = { kind: 'url', label: 'Imported', target: 'https://example.org/catalog' } as const
+  assert.equal(catalogSchedule(github.source, true), 'scheduled')
+  assert.equal(catalogSchedule(github.source, false), 'disabled')
+  assert.equal(catalogSchedule({ ...github.source, kind: 'mcp' }, true), 'registry')
+  const manual = await store.add(custom)
+  assert.equal(catalogSchedule(manual), 'custom')
+  const manifest = { store, source: manual, config: cfg }
+  globalThis.fetch = async () => Response.json({ entries: [{ name: 'first' }] })
+  const before = await loadCatalog(manifest)
+  for (const bad of [{ error: 'offline' }, [null], [{ name: '  ' }]]) {
+    globalThis.fetch = async () => Response.json(bad)
+    const fallback = await loadCatalog({ ...manifest, refresh: true })
+    assert.equal(fallback.refreshFailed, true)
+    assert.deepEqual(fallback.catalog, JSON.parse(JSON.stringify(before.catalog)))
+    assert.equal((await loadCatalog(manifest)).refreshFailed, true, 'cache hits retain the refresh warning')
+  }
+
+  // A slow response must not be published under a reused source id,
+  // even when the new owner registered the same URL.
+  let started!: () => void
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { started = resolve })
+  const held = new Promise<void>(resolve => { release = resolve })
+  globalThis.fetch = async () => {
+    started()
+    await held
+    return Response.json([{ name: 'late' }])
+  }
+  const pending = loadCatalog({ ...manifest, refresh: true })
+  await waiting
+  await store.remove(manual.id)
+  const replacement = await store.add(custom)
+  assert.equal(await store.readCatalog(replacement.id), null)
+  assert.equal((await store.catalogInfo()).has(replacement.id), false)
+  release()
+  await assert.rejects(pending, /source changed/)
+  assert.equal(await store.readCatalog(replacement.id), null)
+  assert.equal((await store.get(replacement.id))?.lastSyncAt, null)
+  globalThis.fetch = async () => Response.json([{ name: 'new' }])
+  const latest = await loadCatalog({ ...manifest, source: replacement })
+  assert.equal(latest.catalog.entries[0].name, 'new')
+  for (const kind of ['mcp', 'skills-sh'] as const) {
+    const source = await store.add({ ...custom, label: 'manual-' + kind, kind })
+    const test = { ...manifest, source }
+    globalThis.fetch = async () => Response.json(kind === 'mcp'
+      ? { servers: [{ server: { name: 'test' } }] } : { skills: [{ slug: 'test' }] })
+    const valid = await loadCatalog(test)
+    globalThis.fetch = async () => Response.json({ error: 'unavailable' })
+    assert.deepEqual((await loadCatalog({ ...test, refresh: true })).catalog, JSON.parse(JSON.stringify(valid.catalog)))
+    assert.ok((await store.get(source.id))?.lastError)
+  }
+  const authConfig = { ...cfg, githubApi: 'https://api.example.org', githubToken: 'offline-only' }
+  const direct = await store.add({ ...custom, label: 'direct', target: authConfig.githubApi + '/directory' })
+  const authHeaders: Array<string | null> = []
+  globalThis.fetch = async (_, init) => {
+    authHeaders.push(new Headers(init?.headers).get('authorization'))
+    return Response.json([])
+  }
+  await loadCatalog({ store, source: direct, config: authConfig })
+  await loadCatalog({ ...github, config: authConfig, refresh: true })
+  assert.deepEqual(authHeaders, [null, 'Bearer offline-only'])
   console.log('PASS external catalog, identity, cache isolation and offline fallback')
 } finally {
   globalThis.fetch = originalFetch
