@@ -181,14 +181,31 @@ export class UpstreamStore {
   // process verified, and recheck for revocation on every discovery request.
   private readonly verified = new Map<string, string>()
 
+  private verifiedRevision(record: UpstreamRecord): string | undefined {
+    if (!record.enabled || record.status !== 'ready' || !record.snapshot) return
+    const revision = this.verified.get(record.id)
+    return revision && revision === sha256Hex(JSON.stringify(record)) ? revision : undefined
+  }
+
+  /** Match local discovery without mutating the shared pin or its budget reservation. */
+  async publicCatalog(): Promise<PublicUpstreamRecord[]> {
+    return (await this.latest()).map(record => {
+      const item = publicUpstreamRecord(record)
+      if (item.status === 'ready' && !this.verifiedRevision(record)) {
+        item.status = 'probing'
+        item.toolCount = 0
+        item.catalogTokens = 0
+      }
+      return item
+    })
+  }
+
   private async verifiedRecords() {
     if (!this.verified.size) return []
     try {
       return (await this.latest()).flatMap(record => {
-        if (!record.enabled || record.status !== 'ready' || !record.snapshot) return []
-        const revision = this.verified.get(record.id)
-        if (!revision || revision !== sha256Hex(JSON.stringify(record))) return []
-        return [{ record, revision, tools: record.snapshot.tools }]
+        const revision = this.verifiedRevision(record)
+        return revision && record.snapshot ? [{ record, revision, tools: record.snapshot.tools }] : []
       })
     } catch {
       return [] // Invalid state must not break discovery of built-in tools.

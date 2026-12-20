@@ -24,7 +24,10 @@ remote operation before retrying a timed-out write.
 
 A restart requires a fresh probe. During probing, after a failed check,
 or when another process changes the record, discovery hides the old
-snapshot. Built-in tools remain available.
+snapshot. Built-in tools remain available. On this host, `GET /upstream`
+reports an unverified saved catalog as `probing` with zero available tools
+and tokens. The saved pin stays intact. If a separate process replaced
+the catalog, run a new probe on the host that serves the agent.
 
 1. Register a server with `POST /upstream`. Use a unique lowercase namespace
    and a public HTTPS endpoint on port 443. The endpoint must support MCP

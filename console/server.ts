@@ -8454,7 +8454,7 @@ export async function createMcpAioApp(
 
   app.get('/upstream', requireScope('admin'), async (_req, res) => {
     try {
-      const upstreams = (await stores.upstreams.list()).map(publicUpstreamRecord)
+      const upstreams = await stores.upstreams.publicCatalog()
       sendRedactedJson(res, 200, {
         upstreams,
         totals: readyUsage(upstreams),

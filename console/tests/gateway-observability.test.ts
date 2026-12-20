@@ -29,6 +29,11 @@ try {
       requestInit: { headers: { Authorization: 'Bearer ' + token } },
     }))
     assert.equal((await client.listTools()).tools.length, 5)
+    const manual = await client.readResource({ uri: 'agentenv://manual' })
+    const instructions = manual.contents[0]
+    assert.ok('text' in instructions && typeof instructions.text === 'string')
+    assert.match(instructions.text, /group: "upstream"/)
+    assert.match(instructions.text, /AGENT_ENV_UPSTREAM_AUTH_URLS/)
     async function run(code: string, maxCalls = 12) {
       const result = await client.callTool({ name: 'code_mode_exec', arguments: { code, maxCalls } })
       const block = result.content.find(item => item.type === 'text')
@@ -78,6 +83,26 @@ try {
     const registered = await stores.upstreams.upsert({ name: 'docs', url, transport: 'streamable-http',
       auth: { header: 'Authorization', envVar: 'DOCS_KEY' } })
     assert.equal((await stores.upstreams.probe(registered.record.id)).status, 'ready')
+    const catalog = async () => {
+      const res = await fetch(new URL('/upstream', endpoint), { headers: { Authorization: 'Bearer ' + token } })
+      assert.equal(res.status, 200)
+      return await res.json() as { upstreams: Array<{ status: string; pin: string; toolCount: number }>; totals: { toolCount: number } }
+    }
+    const ready = await catalog()
+    assert.equal(ready.upstreams[0].status, 'ready')
+    assert.equal(ready.totals.toolCount, 1)
+    const verifiedStore = stores.upstreams
+    stores.upstreams = new UpstreamStore({ home })
+    try {
+      const cold = await catalog()
+      assert.equal(cold.upstreams[0].status, 'probing')
+      assert.equal(cold.upstreams[0].pin, ready.upstreams[0].pin)
+      assert.equal(cold.upstreams[0].toolCount, 0)
+      assert.deepEqual(cold.totals, { toolCount: 0, catalogTokens: 0 })
+      assert.equal((await stores.upstreams.get(registered.record.id))?.status, 'ready')
+    } finally {
+      stores.upstreams = verifiedStore
+    }
     const dispatch = () => client.callTool({ name: 'tool_dispatch',
       arguments: { tool: 'docs__lookup', args: { query: 'demo' } } })
     const pending = await dispatch()
