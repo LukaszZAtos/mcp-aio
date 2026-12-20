@@ -152,6 +152,22 @@ function lazyToolRegistrationPlugin(options: { lazyToolModules?: boolean } = {})
                 `if (!(server as any).__onlyTool || (server as any).__onlyTool === ${JSON.stringify(insert.name)}) ` +
                 source.slice(insert.pos)
             }
+            // Keep V8 from compiling every large registration function on
+            // the first single-tool request. Fall back to the per-call guards
+            // when a module has multiple factories or computed tool names.
+            const factories = [...source.matchAll(/export function (register\w+)\s*\(\s*server\s*:/g)]
+            if (factories.length === 1 && source.split('server.registerTool(').length - 1 === inserts.length) {
+              const name = factories[0]![1]!
+              const names = JSON.stringify(inserts.map(insert => insert.name))
+              source = source.replace(`export function ${name}`, `function __build_${name}`)
+              source += `
+export function ${name}(...args) {
+  const only = args[0]?.__onlyTool
+  if (only && !${names}.includes(only)) return
+  return __build_${name}(...args)
+}
+`
+            }
           }
           return { contents: escapeNonAscii(source), loader: 'ts' }
         },
