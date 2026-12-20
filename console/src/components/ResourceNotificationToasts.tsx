@@ -1,3 +1,4 @@
+import { isVisibleResourceAlert } from '../../agent-env-mcp-server/src/lib/notification-visibility'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -196,9 +197,7 @@ export const ResourceNotificationToasts: React.FC<ResourceNotificationToastsProp
   if (!report) return null
 
   const thresholdPct = report.config.thresholdPct || 80
-  const activeToasts = report.notifications.filter(
-    (n) => n.status === 'active' && n.utilizationPct >= thresholdPct,
-  )
+  const activeToasts = report.notifications.filter(n => isVisibleResourceAlert(n, report.config))
   const pausedNotifications = report.notifications.filter((n) => n.status === 'paused')
 
   if (activeToasts.length === 0 && !recentPauseFeedback && !showConfigPopover) {

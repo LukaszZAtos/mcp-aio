@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { ensureDir, writeFileAtomic } from '../lib/fsx.js'
 import { readJsonStateFile } from '../lib/json-store.js'
+import { isVisibleResourceAlert } from '../lib/notification-visibility.js'
 import { withLock } from '../lib/lock.js'
 import { CURSOR_TOOL_LIMIT, ESTIMATED_TOKENS_PER_TOOL_SCHEMA, MCP_CLIENT_PROFILES, TOOL_GROUPS } from '../tools/env.js'
 import type { CollaborationStore } from './collaborations.js'
@@ -321,10 +322,10 @@ export class ResourceNotificationStore {
       ])
 
       const totalMemBytes = memories.reduce((acc, m) => acc + Buffer.byteLength(m.value ?? '', 'utf8'), 0)
-      const byFingerprint = new Map<string, ResourceGovernorNotification>()
-      for (const existing of state.notifications) {
-        byFingerprint.set(existing.fingerprint, existing)
-      }
+      // A live alert must be justified by this poll. Only explicit simulations
+      // have no measured source and remain available until dismissed.
+      const previous = new Map(state.notifications.map(n => [n.fingerprint, n]))
+      const byFingerprint = new Map(state.notifications.filter(n => n.fingerprint.startsWith('custom:')).map(n => [n.fingerprint, n]))
 
       // 1. Evaluate live Dojo runs against thresholdPct (default 80%)
       for (const run of runs) {
@@ -333,7 +334,7 @@ export class ResourceNotificationStore {
         if (tokenPct < thresholdPct) continue
 
         const fp = `run:${run.id}:token_budget`
-        const existing = byFingerprint.get(fp)
+        const existing = previous.get(fp)
         const isTerminal =
           run.status === 'cancelled' ||
           run.status === 'succeeded' ||
@@ -386,24 +387,24 @@ export class ResourceNotificationStore {
 
       // 2. Evaluate Orchestrator project workstreams against 80% token or memory budget
       for (const project of projects) {
+        if (project.status === 'completed') continue
         const wsCount = Math.max(1, project.workstreams.length)
         const perAgentTokenBudget = Math.max(8_000, Math.round(project.resourceBudget.maxTokenBudget / wsCount))
         const perAgentMemoryBudget = Math.max(64_000, Math.round(project.resourceBudget.maxMemoryBytes / wsCount))
 
         for (const ws of project.workstreams) {
+          if (ws.status === 'done') continue
           const agentRuns = runs.filter(
             (r) =>
               r.id === ws.lastRunId ||
-              (ws.boundSessionId && r.sessionId === ws.boundSessionId) ||
-              (ws.skillSlug && r.skillSlug === ws.skillSlug),
+              (ws.boundSessionId && r.sessionId === ws.boundSessionId),
           )
           const tokensUsed = agentRuns.reduce((acc, r) => acc + (r.tokensUsed || 0), 0)
           const agentMemories = memories.filter(
             (m) =>
               m.author === ws.agentId ||
-              m.author === ws.agentName ||
               m.tags.includes(ws.agentId) ||
-              m.key.includes(ws.agentId),
+              m.key.split(':').includes(ws.agentId),
           )
           const memoryBytesUsed = agentMemories.reduce((acc, m) => acc + Buffer.byteLength(m.value ?? '', 'utf8'), 0)
 
@@ -420,7 +421,7 @@ export class ResourceNotificationStore {
                 : 'memory_budget'
           const fp = `ws:${project.id}:${ws.id}:${resourceType}`
           // A button in an older tab must not become a control for a different assignment.
-          const prior = byFingerprint.get(fp)
+          const prior = previous.get(fp)
           const existing = prior && prior.agentId === ws.agentId && prior.runId === ws.lastRunId ? prior : undefined
 
           const isWorkstreamPaused =
@@ -485,14 +486,7 @@ export class ResourceNotificationStore {
       state.notifications = notifications.slice(0, 50)
       await this.persist(state)
 
-      const activeToasts = state.notifications.filter(
-        (n) =>
-          n.status === 'active' &&
-          n.utilizationPct >= thresholdPct &&
-          ((n.resourceType === 'token_budget' && state.config.includeTokenAlerts) ||
-            (n.resourceType === 'memory_budget' && state.config.includeMemoryAlerts) ||
-            n.resourceType === 'combined'),
-      )
+      const activeToasts = state.notifications.filter(n => isVisibleResourceAlert(n, state.config))
 
       const normalizedPressure = governorReport.pressureLevel === 'nominal' ? 'normal' : governorReport.pressureLevel
 
