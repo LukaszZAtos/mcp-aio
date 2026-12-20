@@ -9,11 +9,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply R368 patch and push to main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Apply R368 patch, refresh scan report and push to main
         run: |
           set -euo pipefail
-          curl -fsSL "https://paste.rs/TXIVy" -o /tmp/r368.patch
-          echo "cbd4279fd65548ceb755a0ff3ad700e39fc624563cc4c751f0169ae044af8f7f  /tmp/r368.patch" | sha256sum -c -
+          curl -fsSL "https://paste.rs/6XTUv" -o /tmp/r368.patch
+          echo "68c13990430eaf7a1d55f5c64a15f8853316506dc497219605b10de39733ae54  /tmp/r368.patch" | sha256sum -c -
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           for attempt in 1 2 3 4 5 6; do
@@ -25,6 +30,8 @@ jobs:
               git status --short
               exit 1
             fi
+            (cd console && npm ci --no-audit --no-fund && npm run security:scan)
+            git add console/docs/proof-security/dependency-scan.md
             git commit -m "Close federation loose ends: local hook, audit fallback, approve probe, live test (R368)" -m "Remove allowLocal from the production federation and SSRF public APIs and move local-socket tests behind a test-only factory; a production probe of loopback now returns blocked_target:loopback before any socket request. Write failed federation audit events to \$AGENT_ENV_HOME/audit-fallback.jsonl and expose auditDegraded in admin responses and GET /upstream. Approve suspect records with a fresh digest probe when online, or keep the snapshot degraded with unverified: true when offline until the next good probe. Add an optional live public HTTPS test (DeepWiki) with a separate nightly workflow and SSE JSON-RPC validation." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
             if git push origin HEAD:main; then
               echo "pushed on attempt $attempt"
