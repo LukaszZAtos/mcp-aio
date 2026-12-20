@@ -10,17 +10,17 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Metric | Value |
 | --- | --- |
 | High findings | 0 |
-| Medium findings | 104 |
+| Medium findings | 106 |
 | Direct dependencies | 18 |
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 365 |
-| Source lines scanned | 186439 |
+| Source files scanned | 366 |
+| Source lines scanned | 186792 |
 | `server.registerTool(` registrations | 267 |
-| `fetch(` call sites | 114 |
+| `fetch(` call sites | 115 |
 | `shell: false` occurrences | 25 |
-| Files importing `node:child_process` | 46 |
+| Files importing `node:child_process` | 47 |
 
 ## High findings
 
@@ -69,6 +69,7 @@ private key / provider token literal, or non-registry dependency was found.
 | child-process-use | `scripts/r327b-check.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r327b-look-pass.mts:7` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/r352-check.mts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
+| child-process-use | `scripts/r373-federation-shots.mts:8` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/real-model-eval.mts:32` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/sweep-identity-preflight.mts:26` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
 | child-process-use | `scripts/task-cost-eval.mts:22` | Process execution (reviewed: argv arrays, shell off in sandbox runners). |
@@ -125,6 +126,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/r327b-check.mts:123` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r327b-look-pass.mts:126` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/r352-check.mts:147` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/r373-federation-shots.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/real-model-eval.mts:137,186` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/store-quarantine-audit.mts:18` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/sweep-identity-preflight.mts:242` | Plain HTTP URL literal in source; check localhost-only use. |

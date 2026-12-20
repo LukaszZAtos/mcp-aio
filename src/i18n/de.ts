@@ -427,6 +427,7 @@ export const de: Copy = {
           { label: `Die ${FACTS.tools} Werkzeuge`, href: '/#tools' },
           { label: 'Sicherheit', href: '/#security' },
           { label: 'Konsole', href: '/#console' },
+          { label: 'Federation', href: '/#federation' },
           { label: 'Installation', href: '/#install' },
           { label: 'Fragen', href: '/#faq' },
         ],

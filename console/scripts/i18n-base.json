@@ -7913,5 +7913,165 @@
     "key": "catalog-refresh-failed-cache",
     "pl": "Odświeżenie nie powiodło się. Pokazano kopię z {0}.",
     "en": "Refresh failed. Showing cached results from {0}."
+  },
+  {
+    "key": "federation.title",
+    "pl": "Federacja źródeł",
+    "en": "Federation upstreams"
+  },
+  {
+    "key": "federation.subtitle",
+    "pl": "Zdalne serwery MCP za jedną bramą. Do odkrywania wchodzą tylko zweryfikowane katalogi HTTPS 443 streamable-http w stanie ready.",
+    "en": "Remote MCP servers behind one gateway. Only verified HTTPS 443 streamable-http catalogs with ready state join discovery."
+  },
+  {
+    "key": "federation.refresh",
+    "pl": "Odśwież listę",
+    "en": "Refresh list"
+  },
+  {
+    "key": "federation.loading",
+    "pl": "Ładowanie stanu federacji…",
+    "en": "Loading federation state…"
+  },
+  {
+    "key": "federation.limits",
+    "pl": "10 rekordów · 15 narzędzi na serwer · 30 narzędzi łącznie · 600/4000/8000/10 000 tokenów",
+    "en": "10 records · 15 tools per server · 30 tools total · 600/4,000/8,000/10,000 tokens"
+  },
+  {
+    "key": "federation.costTitle",
+    "pl": "Koszt kontekstu zmierzony dla gotowych źródeł",
+    "en": "Context cost measured from ready upstreams"
+  },
+  {
+    "key": "federation.cost.gateway",
+    "pl": "Podsumowanie rekordów bramy",
+    "en": "Gateway record summary"
+  },
+  {
+    "key": "federation.cost.tool_search",
+    "pl": "Podglądy tool_search",
+    "en": "tool_search previews"
+  },
+  {
+    "key": "federation.cost.full",
+    "pl": "Pełny katalog narzędzi",
+    "en": "Full tool catalog"
+  },
+  {
+    "key": "federation.cost.worstCase",
+    "pl": "Suma najgorszego przypadku",
+    "en": "Worst-case sum"
+  },
+  {
+    "key": "federation.cost.records",
+    "pl": "{0} gotowych rekordów",
+    "en": "{0} ready records"
+  },
+  {
+    "key": "federation.cost.tokens",
+    "pl": "{0} / {1} tokenów",
+    "en": "{0} / {1} tokens"
+  },
+  {
+    "key": "federation.upstreamsTitle",
+    "pl": "Rekordy źródeł: {0} z {1}",
+    "en": "Upstream records: {0} of {1}"
+  },
+  {
+    "key": "federation.upstreamsHeading",
+    "pl": "Lista źródeł i panel sondy",
+    "en": "Upstream list and probe panel"
+  },
+  {
+    "key": "federation.empty",
+    "pl": "Brak rekordów źródeł. Dodaj serwer przez POST /upstream; pozostaje degraded, dopóki sonda nie zweryfikuje katalogu.",
+    "en": "No upstream records yet. Add a server with POST /upstream; it stays degraded until a probe verifies the catalog."
+  },
+  {
+    "key": "federation.auditDegraded",
+    "pl": "Zapis śladu audytu nie powiódł się; zdarzenie trafiło do pliku zapasowego.",
+    "en": "Audit trace write failed; the event went to the fallback file."
+  },
+  {
+    "key": "federation.status",
+    "pl": "Stan: {0}",
+    "en": "Status: {0}"
+  },
+  {
+    "key": "federation.failure",
+    "pl": "Powód sondy: {0}",
+    "en": "Probe reason: {0}"
+  },
+  {
+    "key": "federation.tools",
+    "pl": "{0} narzędzi · {1} tokenów",
+    "en": "{0} tools · {1} tokens"
+  },
+  {
+    "key": "federation.pin",
+    "pl": "Przypięcie {0}",
+    "en": "Pin {0}"
+  },
+  {
+    "key": "federation.pendingDigest",
+    "pl": "Oczekujący skrót {0}",
+    "en": "Pending digest {0}"
+  },
+  {
+    "key": "federation.suspect",
+    "pl": "W kwarantannie, czeka na zatwierdzenie skrótu",
+    "en": "Quarantined, waiting for digest approval"
+  },
+  {
+    "key": "federation.unverified",
+    "pl": "Zatwierdzony offline, nie do wywołania przed udaną sondą",
+    "en": "Approved offline, not callable until a good probe"
+  },
+  {
+    "key": "federation.probe",
+    "pl": "Sondować",
+    "en": "Probe"
+  },
+  {
+    "key": "federation.probeAria",
+    "pl": "Sondować {0}",
+    "en": "Probe {0}"
+  },
+  {
+    "key": "federation.approve",
+    "pl": "Zatwierdź skrót",
+    "en": "Approve digest"
+  },
+  {
+    "key": "federation.approveAria",
+    "pl": "Zatwierdź skrót dla {0}",
+    "en": "Approve digest for {0}"
+  },
+  {
+    "key": "federation.probeTitle",
+    "pl": "Bezpieczeństwo sondy i zatwierdzanie",
+    "en": "Probe security and approval"
+  },
+  {
+    "key": "federation.probeRules",
+    "pl": "Sonda działa tylko po HTTPS na porcie 443 ze streamable-http; cele loopback, prywatne, link-local i metadata chmury są blokowane. Błędy są oczyszczane: blocked_target:scheme, blocked_target:port, blocked_target:private_ip, blocked_target:loopback, blocked_target:host, blocked_target:dns, tls_failed, timeout, redirect_rejected:3xx, payload_too_large, invalid_jsonrpc, auth_unavailable, env_var_missing:<VAR>, probe_failed, invalid_catalog, context_budget. Po zmianie skrótu stary pin zostaje, a rekord pozostaje degraded, dopóki approveDigest nie wskaże nowego katalogu.",
+    "en": "A probe only runs over HTTPS on port 443 with streamable-http; loopback, private, link-local and cloud metadata targets are blocked. Errors are sanitized: blocked_target:scheme, blocked_target:port, blocked_target:private_ip, blocked_target:loopback, blocked_target:host, blocked_target:dns, tls_failed, timeout, redirect_rejected:3xx, payload_too_large, invalid_jsonrpc, auth_unavailable, env_var_missing:<VAR>, probe_failed, invalid_catalog, context_budget. After a digest change the old pin stays and the record stays degraded until approveDigest matches the new catalog."
+  },
+  {
+    "key": "federation.probeDone",
+    "pl": "Sonda zakończona. Lista została odświeżona.",
+    "en": "Probe completed. The list was refreshed."
+  },
+  {
+    "key": "federation.approveDone",
+    "pl": "Zatwierdzanie skrótu zakończone. Lista została odświeżona.",
+    "en": "Digest approval completed. The list was refreshed."
+  },
+  {
+    "key": "federation.actionFailed",
+    "pl": "Akcja federacji nie powiodła się.",
+    "en": "The federation action failed."
   }
 ]

@@ -10,7 +10,7 @@ import { cx } from '../lib/cx'
 import { Link, useLocation } from '../lib/router'
 
 /* The section list of this page, in narrative order (src/sections/layouts.ts). */
-const SECTION_IDS = ['savings', 'tools', 'security', 'protections', 'console', 'quality', 'learning', 'improvement', 'inside', 'proof', 'whats-new', 'start', 'install', 'faq']
+const SECTION_IDS = ['savings', 'tools', 'security', 'protections', 'console', 'federation', 'quality', 'learning', 'improvement', 'inside', 'proof', 'whats-new', 'start', 'install', 'faq']
 
 /** Site header: anchors to the page sections, plus the language switch, repository and docs. */
 export function Nav() {

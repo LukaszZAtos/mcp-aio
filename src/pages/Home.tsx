@@ -77,6 +77,9 @@ const LazyKnowledge = deferred('knowledge', 'scroll-mt-24 band-panel rhythm-mid'
 const LazyConsole = deferred('console', 'scroll-mt-24 band-panel rhythm-mid', () =>
   import('../sections/Console').then((m) => ({ default: m.Console })),
 )
+const LazyFederation = deferred('federation', 'scroll-mt-24 band-panel rhythm-mid', () =>
+  import('../sections/Federation').then((m) => ({ default: m.Federation })),
+)
 const LazyAccuracy = deferred(
   'quality',
   'scroll-mt-24 band-page rhythm-mid',
@@ -101,6 +104,7 @@ const RENDER: Record<string, () => ReactElement> = {
   security: LazyControl,
   protections: LazyProtections,
   console: LazyConsole,
+  federation: LazyFederation,
   quality: LazyAccuracy,
   learning: LazyLearning,
   improvement: LazyImprovement,

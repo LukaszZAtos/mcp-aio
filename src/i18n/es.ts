@@ -433,6 +433,7 @@ export const es: Copy = {
           { label: `Las ${FACTS.tools} herramientas`, href: '/#tools' },
           { label: 'Seguridad', href: '/#security' },
           { label: 'Consola', href: '/#console' },
+          { label: 'Federación', href: '/#federation' },
           { label: 'Instalar', href: '/#install' },
           { label: 'Preguntas', href: '/#faq' },
         ],

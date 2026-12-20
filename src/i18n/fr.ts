@@ -431,6 +431,7 @@ export const fr: Copy = {
           { label: `Les ${FACTS.tools} outils`, href: '/#tools' },
           { label: 'Sécurité', href: '/#security' },
           { label: 'Console', href: '/#console' },
+          { label: 'Fédération', href: '/#federation' },
           { label: 'Installer', href: '/#install' },
           { label: 'Questions', href: '/#faq' },
         ],

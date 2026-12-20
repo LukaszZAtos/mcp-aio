@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { FederationPanel } from '../components/FederationPanel'
 import { McpFleetAuditExportModal } from '../components/McpFleetAuditExportModal'
 import { McpJsonRpcTelemetryDrawer } from '../components/McpJsonRpcTelemetryDrawer'
 import { apiRequest, formatTimestamp } from '../lib/api'
@@ -386,6 +387,8 @@ export function McpFleetOverviewView({
 
   return (
     <div className="space-y-6">
+      <FederationPanel />
+
       {/* Header */}
       <div className="p-5 rounded-lg bg-surface border border-line flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5 max-w-3xl">

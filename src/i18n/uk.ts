@@ -437,6 +437,7 @@ export const uk: Copy = {
           { label: `Усі ${FACTS.tools} інструментів`, href: '/#tools' },
           { label: 'Безпека', href: '/#security' },
           { label: 'Консоль', href: '/#console' },
+          { label: 'Федерація', href: '/#federation' },
           { label: 'Встановлення', href: '/#install' },
           { label: 'Питання', href: '/#faq' },
         ],

@@ -5,13 +5,18 @@
  *   npx tsx tests/site-context-optimizer-data.test.ts
  */
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { CONTEXT_OPTIMIZER_FACTS, CONTEXT_PACK_MEASUREMENT } from '../../src/context-optimizer-data.ts'
+import {
+  FEDERATION_APPROVAL, FEDERATION_DOCS, FEDERATION_LIMITS, FEDERATION_LIVE,
+  FEDERATION_MEASUREMENT, FEDERATION_PROBE, FEDERATION_PROFILES, FEDERATION_STATES,
+} from '../../src/federation-data.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const inspectSourceDir = async (path: string) => (await readdir(join(root, path))).length > 0
 const read = (path: string) => readFile(join(root, path), 'utf8')
 
 const POLISH_ONLY = /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/
@@ -294,6 +299,111 @@ async function main(): Promise<void> {
       for (const guard of POLISH_GUARDS) assert.equal(serialized.includes(guard), false, `${code} context optimizer copy has no Polish fallback: ${guard}`)
     }
   }
+
+
+  // R373 federation data, proofs, section wiring and six-language copy.
+  const [federationSection, homeSource, layoutsSource, navSource, budgetSource, proof365, proof368, probesDoc] =
+    await Promise.all([
+      read('src/sections/Federation.tsx'),
+      read('src/pages/Home.tsx'),
+      read('src/sections/layouts.ts'),
+      read('src/sections/Nav.tsx'),
+      read('console/agent-env-mcp-server/src/federation/budget.ts'),
+      read('console/docs/proof/r365-federation-hardening.md'),
+      read('console/docs/proof/r368-federation-loose-ends.md'),
+      read('console/docs/upstream-probes.md'),
+    ])
+  for (const path of Object.values(FEDERATION_DOCS)) {
+    if (path === FEDERATION_DOCS.sourceDir) assert.ok((await inspectSourceDir(path)), `federation source dir exists: ${path}`)
+    else assert.ok((await read(path)).length > 0, `federation doc exists: ${path}`)
+  }
+  assert.deepEqual(FEDERATION_LIMITS, {
+    records: 10, toolsPerServer: 15, toolsTotal: 30, tokensPerTool: 600,
+    tokensPerServer: 4_000, tokensTotal: 8_000, tokensDiscovery: 10_000,
+  })
+  assert.deepEqual([...FEDERATION_STATES], ['ready', 'degraded'])
+  assert.deepEqual(
+    FEDERATION_PROFILES.map((row) => [row.id, row.measured, row.limit]),
+    [['gateway', 49, 600], ['tool_search', 261, 4_000], ['full', 1_860, 8_000], ['worstCase', 2_170, 10_000]],
+  )
+  assert.deepEqual(FEDERATION_MEASUREMENT, {
+    records: 10, entriesPerRecord: 15, ready: 2, readyEntries: 30, degraded: 8,
+    degradedReason: 'context_budget', readyTokens: 1_860,
+    source: 'console/docs/proof/r365-federation-hardening.md',
+    test: 'console/tests/token-budget.test.ts',
+  })
+  assert.equal(FEDERATION_LIVE.server, 'DeepWiki')
+  assert.equal(FEDERATION_LIVE.url, 'https://mcp.deepwiki.com/mcp')
+  assert.equal(FEDERATION_LIVE.tools, 3)
+  assert.equal(FEDERATION_LIVE.toolNames.length, 3)
+  assert.equal(FEDERATION_LIVE.probeMs, 571)
+  assert.equal(FEDERATION_LIVE.recordedProofMs, 268)
+  assert.equal(FEDERATION_PROBE.transport, 'streamable-http')
+  assert.equal(FEDERATION_PROBE.scheme, 'https')
+  assert.equal(FEDERATION_PROBE.port, 443)
+  assert.equal(FEDERATION_PROBE.defaultTimeoutMs, 10_000)
+  assert.equal(FEDERATION_PROBE.maxTimeoutMs, 30_000)
+  for (const code of [
+    'redirect_rejected:3xx', 'tls_failed', 'timeout', 'payload_too_large', 'invalid_jsonrpc',
+    'blocked_target:scheme', 'blocked_target:port', 'blocked_target:private_ip',
+    'blocked_target:loopback', 'blocked_target:host', 'blocked_target:dns',
+    'auth_unavailable', 'env_var_missing:<VAR>', 'probe_failed', 'invalid_catalog', 'context_budget',
+  ]) assert.ok((FEDERATION_PROBE.errorCodes as readonly string[]).includes(code), `probe code ${code}`)
+  assert.equal(FEDERATION_PROBE.errorCodes.length, 16)
+  assert.ok(FEDERATION_APPROVAL.actions.includes('approveDigest') && FEDERATION_APPROVAL.actions.includes('quarantine'))
+  assert.ok(budgetSource.includes('gateway: 600, tool_search: 4_000, full: 8_000, worstCase: 10_000'), 'source limits match site data')
+  assert.ok(budgetSource.includes('toolTokens: 600, serverTools: 15, serverTokens: 4_000'), 'source per-server limits')
+  assert.ok(budgetSource.includes('globalTools: 30, globalTokens: 8_000, discoveryTokens: 10_000'), 'source global limits')
+  for (const marker of ['| `gateway` | 600 | 49 | yes |', '| `tool_search` | 4,000 | 261 | yes |', '| `full` | 8,000 | 1,860 | yes |', '| `worstCase` | 10,000 | 2,170 | yes |']) {
+    assert.ok(proof365.includes(marker), `R365 proof records ${marker}`)
+  }
+  assert.ok(proof365.includes('30 entries, 1,860 catalog tokens') && proof365.includes('degraded'), 'R365 proof records ready and degraded states')
+  assert.ok(proof368.includes('tools/list: 3 entries') && proof368.includes('probe time: 268 ms'), 'R368 proof records DeepWiki 3 tools and recorded probe time')
+  assert.ok(probesDoc.includes('blocked_target') || probesDoc.includes('private'), 'probe docs cover SSRF blocking')
+  assert.ok(probesDoc.toLowerCase().includes('approve'), 'probe docs cover digest approval')
+  for (const marker of [
+    'data-federation-limits', 'data-federation-live', 'FEDERATION_PROFILES',
+    'FEDERATION_MEASUREMENT', 'FEDERATION_LIVE', 'FEDERATION_PROBE', 'Bars',
+    'federation-context-cost', 'f.probeRules', 'f.approvalSteps', 'f.errorCodes',
+  ]) assert.ok(federationSection.includes(marker), `federation section includes ${marker}`)
+  assert.ok(layoutsSource.includes("'federation'"), 'section order includes federation')
+  assert.ok(homeSource.includes('LazyFederation') && homeSource.includes('federation: LazyFederation'), 'Home renders lazy Federation')
+  assert.ok(navSource.includes("'federation'"), 'nav includes federation')
+  const federationCopy = async (code: string) => {
+    const mod = await import(`../../src/i18n/copy/lazy-${code}.ts`)
+    return (mod as Record<string, any>)[`lazy${code[0]!.toUpperCase()}${code.slice(1)}`]
+  }
+  const fedCopies: Record<string, any> = {}
+  for (const code of ['en', 'pl', 'de', 'es', 'fr', 'uk']) {
+    const lazy = await federationCopy(code)
+    fedCopies[code] = lazy.federation
+    const release = lazy.releases.items.find((item: any) => item.version === '0.1.73')
+    assert.ok(release, `${code} release history has 0.1.73`)
+    for (const term of ['tool_search', 'git', 'ext::', 'R366']) {
+      assert.ok(`${release.title} ${release.body}`.includes(term), `${code} 0.1.73 release mentions ${term}`)
+    }
+    const footer = await read(`src/i18n/${code}.ts`)
+    assert.ok(footer.includes("href: '/#federation'"), `${code} footer links federation`)
+  }
+  const fedShape = shape(fedCopies.en)
+  const fedTerms = [
+    'R365', 'R368', 'context_budget', 'ready', 'degraded', 'streamable-http',
+    'blocked_target:scheme', 'blocked_target:private_ip', 'approveDigest',
+    'auditDegraded', 'audit-fallback.jsonl', 'tool_search', '30', 'deepwiki',
+  ]
+  for (const code of ['pl', 'de', 'es', 'fr', 'uk']) {
+    assert.deepEqual(shape(fedCopies[code]), fedShape, `${code} federation copy has the same shape as EN`)
+    const serialized = JSON.stringify(fedCopies[code])
+    for (const term of fedTerms) {
+      const found = term === 'deepwiki' ? serialized.toLowerCase().includes(term) : serialized.includes(term)
+      assert.ok(found, `${code} federation copy keeps ${term}`)
+    }
+    if (code !== 'pl') {
+      assert.equal(POLISH_ONLY.test(serialized), false, `${code} federation copy has no Polish-only diacritics`)
+      assert.equal(serialized.includes(fedCopies.pl.heading.title), false, `${code} federation copy has no Polish fallback`)
+    }
+  }
+  assert.ok(fedCopies.pl.heading.title.length > 0 && fedCopies.pl.probeRules.length === 5)
 
   console.log(
     'site context optimizer data tests passed: R225 10 sources, hard budget 900 (200-4000), prompt history 200-char snippet and 4 MiB cap without full text, feedback weights and ledger, citations/redaction and frozen measurement 2084 -> 415 with 4/4 hits match source and docs; 6 language copies complete',

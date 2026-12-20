@@ -426,6 +426,7 @@ export const en = {
           { label: `The ${FACTS.tools} tools`, href: '/#tools' },
           { label: 'Security', href: '/#security' },
           { label: 'Console', href: '/#console' },
+          { label: 'Federation', href: '/#federation' },
           { label: 'Install', href: '/#install' },
           { label: 'Questions', href: '/#faq' },
         ],

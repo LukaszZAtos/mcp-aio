@@ -175,7 +175,7 @@ import { nodeRef, type GraphEntityKind, type GraphRelation } from './agent-env-m
 import { renderPromptTemplate } from './agent-env-mcp-server/src/store/prompts.js'
 import { TASK_STATUSES, TaskConflictError, type TaskStatus } from './agent-env-mcp-server/src/store/tasks.js'
 import { hasScope, SCOPES, type Scope } from './agent-env-mcp-server/src/store/tokens.js'
-import { readyUsage } from './agent-env-mcp-server/src/federation/budget.js'
+import { measureFederationContextCost, readyUsage } from './agent-env-mcp-server/src/federation/budget.js'
 import { publicUpstreamRecord, type UpstreamStoreOptions } from './agent-env-mcp-server/src/federation/store.js'
 import { UPSTREAM_LIMIT, UpstreamError } from './agent-env-mcp-server/src/federation/validation.js'
 import { getResilienceService } from './agent-env-mcp-server/src/lib/resilience.js'
@@ -8556,12 +8556,19 @@ export async function createMcpAioApp(
   app.get('/upstream', requireScope('admin'), async (_req, res) => {
     try {
       const upstreams = await stores.upstreams.publicCatalog()
+      let contextCost = null
+      try {
+        contextCost = await measureFederationContextCost({ records: upstreams })
+      } catch {
+        contextCost = null
+      }
       sendRedactedJson(res, 200, {
         upstreams,
         totals: readyUsage(upstreams),
         count: upstreams.length,
         limit: UPSTREAM_LIMIT,
         auditDegraded,
+        contextCost,
       })
     } catch (error) {
       sendUpstreamError(res, error)
