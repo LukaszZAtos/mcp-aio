@@ -1791,7 +1791,19 @@ function isErrorStepEntry(step: AgentRunStep): boolean {
 function normalizeErrorSignature(step: AgentRunStep): string {
   const toolPart = step.tool?.trim() || 'agent_step'
   const rawText = (step.outputExcerpt || step.title || 'error').trim()
-  const firstLine = rawText.split('\n')[0]?.slice(0, 110).trim() || 'Repeating execution error'
+  let summary = rawText
+  if (rawText.startsWith('{') || rawText.startsWith('[')) {
+    // JSON can span many lines or be truncated. Prefer a short machine code
+    // and avoid copying an entire payload into the banner and retry prompt.
+    summary = step.title || 'Tool error'
+    try {
+      const parsed = JSON.parse(rawText)
+      const code = parsed?.error?.code ?? parsed?.code
+      if ((typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) ||
+          (typeof code === 'number' && Number.isSafeInteger(code))) summary = String(code)
+    } catch { /* The run store bounds excerpts, so incomplete JSON is expected. */ }
+  }
+  const firstLine = summary.split('\n')[0]?.slice(0, 110).trim() || 'Repeating execution error'
   return `${toolPart} :: ${firstLine}`
 }
 
@@ -2271,7 +2283,7 @@ export class AgentHealthGuardianStore {
     // on an unrelated tool must not hide a loop that is still in progress.
     const recovered = new Set<string>()
     const errorSteps: AgentRunStep[] = []
-    for (const step of windowSteps.reverse()) {
+    for (const step of [...windowSteps].reverse()) {
       const tool = step.tool?.trim()
       if (step.kind === 'tool_result' && tool) recovered.add(tool)
       if (isErrorStepEntry(step) && (!tool || !recovered.has(tool))) errorSteps.unshift(step)
@@ -2282,21 +2294,15 @@ export class AgentHealthGuardianStore {
     }
 
     const byTool = new Map<string, AgentRunStep[]>()
-    const bySig = new Map<string, AgentRunStep[]>()
     const byToolArgs = new Map<string, AgentRunStep[]>()
 
     for (const step of errorSteps) {
       const toolKey = step.tool?.trim() || 'general_error'
-      const sigKey = normalizeErrorSignature(step)
       const argsKey = `${toolKey}::${(step.argsSummary ?? '').trim()}`
 
       const tArr = byTool.get(toolKey) ?? []
       tArr.push(step)
       byTool.set(toolKey, tArr)
-
-      const sArr = bySig.get(sigKey) ?? []
-      sArr.push(step)
-      bySig.set(sigKey, sArr)
 
       if (step.tool && step.argsSummary) {
         const aArr = byToolArgs.get(argsKey) ?? []
@@ -2337,14 +2343,19 @@ export class AgentHealthGuardianStore {
       }
     }
 
-    const lastError = errorSteps[errorSteps.length - 1]!
+    // Different tools only form a cascade when no successful tool result
+    // separates their errors. Tool-specific repetitions above are independent.
+    const lastSuccess = windowSteps.map(step => step.kind).lastIndexOf('tool_result')
+    const consecutive = windowSteps.slice(lastSuccess + 1).filter(isErrorStepEntry)
+    if (consecutive.length < config.repeatErrorThreshold) return null
+    const lastError = consecutive[consecutive.length - 1]!
     return {
       isStuck: true,
       patternKind: 'consecutive_error_loop',
       errorSignature: normalizeErrorSignature(lastError),
-      repeatingErrorCount: errorSteps.length,
+      repeatingErrorCount: consecutive.length,
       affectedTool: lastError.tool ?? null,
-      errorExcerpts: errorSteps.map(
+      errorExcerpts: consecutive.map(
         (s) => `[Step #${s.index}] ${s.tool ?? s.kind}: ${(s.outputExcerpt || s.title).slice(0, 180)}`,
       ),
     }
@@ -2375,9 +2386,10 @@ export class AgentHealthGuardianStore {
       for (const run of runs) {
         const detection = this.inspectRunForRepeatingErrors(run, currentConfig)
         if (!detection) continue
-        if (run.status === 'running') repeatingNow.add(run.id)
-
         const existing = state.incidents.find((inc) => inc.runId === run.id)
+        // Preserve the evidence and exact prompt used by an earlier retry.
+        if (existing && existing.status !== 'detected') continue
+        if (run.status === 'running') repeatingNow.add(run.id)
         const updatedParams = this.buildUpdatedPromptParameters(
           run,
           currentConfig,
@@ -2389,7 +2401,10 @@ export class AgentHealthGuardianStore {
 
         if (existing) {
           existing.runStatus = run.status
-          existing.repeatingErrorCount = Math.max(existing.repeatingErrorCount, detection.repeatingErrorCount)
+          existing.patternKind = detection.patternKind
+          existing.affectedTool = detection.affectedTool
+          existing.errorSignature = detection.errorSignature
+          existing.repeatingErrorCount = detection.repeatingErrorCount
           existing.errorExcerpts = [...detection.errorExcerpts]
           existing.updatedPromptParameters = updatedParams
         } else {
@@ -2459,7 +2474,8 @@ export class AgentHealthGuardianStore {
         // Earlier retries may take time. A completed or recovered run is no
         // longer an automatic retry candidate, even if its incident is retained.
         const current = await runsStore.get(inc.runId)
-        if (!current || current.status !== 'running' || !this.inspectRunForRepeatingErrors(current, currentConfig)) {
+        const latest = current?.status === 'running' ? this.inspectRunForRepeatingErrors(current, currentConfig) : null
+        if (!latest || latest.errorSignature !== inc.errorSignature || latest.patternKind !== inc.patternKind) {
           repeatingNow.delete(inc.runId)
           continue
         }

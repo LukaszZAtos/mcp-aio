@@ -75,6 +75,26 @@ try {
   assert.equal(nextLoop.scanResult.activeStuckCount, 1)
   assert.deepEqual(nextLoop.scanResult.activeIncidentIds,
     nextLoop.scanResult.incidents.filter(i => i.runId === nextLoop.stuckRun.id).map(i => i.id))
+  // Same run, new failure after recovery. Keep the incident identity, but
+  // report the current tool, count and error code instead of the previous loop.
+  await guardianRuns.appendStep(nextLoop.stuckRun.id, {
+    kind: 'tool_result', title: 'Read complete', tool: 'workspace_read_file',
+  })
+  for (let i = 0; i < 2; i++) {
+    await guardianRuns.appendStep(nextLoop.stuckRun.id, {
+      kind: 'error', tool: 'env_check', title: 'Check failed',
+      outputExcerpt: JSON.stringify({ error: { code: 'ENV_UNAVAILABLE', message: 'detail' } }, null, 2),
+    })
+  }
+  const updatedScan = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+  assert.deepEqual(updatedScan.activeIncidentIds, nextLoop.scanResult.activeIncidentIds)
+  const incident = updatedScan.incidents.find(i => i.id === updatedScan.activeIncidentIds[0])!
+  assert.equal(incident.affectedTool, 'env_check')
+  assert.equal(incident.patternKind, 'repeating_tool_error')
+  assert.equal(incident.errorSignature, 'env_check :: ENV_UNAVAILABLE')
+  assert.equal(incident.repeatingErrorCount, 2)
+  assert.equal(incident.errorExcerpts.length, 2)
+  assert.ok(incident.updatedPromptParameters.updatedPrompt.includes(incident.errorSignature))
   const healthy = {
     ...nextLoop.stuckRun, id: 'healthy-check', steps: [1, 2].map(index => ({
       index, kind: 'tool_result', title: 'Result', tool: 'env_check',
@@ -88,10 +108,15 @@ try {
     { kind: 'tool_result', tool: 'env_check', outputExcerpt: '{\n  "error":null\n}' },
     { kind: 'system', title: 'Step limit reached' },
   ] }
+  const separated = { ...healthy, id: 'separated', steps: [
+    { kind: 'error', title: 'Read failed', tool: 'workspace_read_file' },
+    { kind: 'tool_result', title: 'Check passed', tool: 'env_check' },
+    { kind: 'error', title: 'List failed', tool: 'sandbox_list' },
+  ] }
   const recovered = { ...nextLoop.stuckRun, id: 'recovered-check', steps: [
     ...nextLoop.stuckRun.steps, { kind: 'tool_result', tool: 'workspace_read_file', title: 'Read complete' },
   ] }
-  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [healthy, recovered, diagnostics] }))
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [healthy, recovered, diagnostics, separated] }))
   const healthyScan = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
   assert.equal(healthyScan.activeStuckCount, 0, 'successful JSON and resolved error sequences cannot trigger an alert')
   assert.equal(healthyScan.newlyDetectedIncidents.length, 0)
@@ -104,6 +129,36 @@ try {
   assert.deepEqual(olderLoop.activeIncidentIds, nextLoop.scanResult.activeIncidentIds, 'older running processes stay visible')
   const retry = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: true })
   assert.deepEqual(retry.autoRetriedResults.map(r => r.incident.runId), [nextLoop.stuckRun.id])
+  const retried = retry.autoRetriedResults[0]!.incident
+  const cascade = { ...healthy, id: 'cascade', steps: [
+    { kind: 'error', tool: 'env_check', title: 'Cannot check environment' },
+    { kind: 'tool_call', tool: 'sandbox_list', title: 'List' },
+    { kind: 'error', tool: 'sandbox_list', title: 'List failed', outputExcerpt: '{\n  "code":' },
+  ] }
+  await writeFile(join(home, 'guardian-runs.json'), JSON.stringify({ version: 1, runs: [
+    cascade, { ...cascade, id: retried.runId, status: 'cancelled' },
+  ] }))
+  const rescan = await guardian.scanRunsForStuckProcesses(guardianRuns, undefined, { autoTriggerResetAndRetry: false })
+  const live = rescan.incidents.find(i => i.runId === cascade.id)!
+  assert.equal(live.patternKind, 'consecutive_error_loop')
+  assert.equal(live.errorSignature, 'sandbox_list :: List failed')
+  assert.deepEqual(rescan.incidents.find(i => i.id === retried.id), retried, 'retry evidence stays frozen')
+  class ChangingRuns extends RunStore {
+    override async listForGuardian() {
+      const snapshot = await super.listForGuardian()
+      await this.appendStep(cascade.id, { kind: 'tool_result', title: 'Result', tool: 'sandbox_list' })
+      for (let i = 0; i < 2; i++) {
+        await this.appendStep(cascade.id, { kind: 'error', tool: 'memory_get', title: 'Read failed' })
+      }
+      return snapshot
+    }
+  }
+  const changing = new ChangingRuns(join(home, 'guardian-runs.json'))
+  const stale = await guardian.scanRunsForStuckProcesses(changing, undefined, { autoTriggerResetAndRetry: true })
+  assert.equal(stale.autoRetriedResults.length, 0, 'a stale prompt cannot restart a changed run')
+  assert.equal((await changing.get(cascade.id))?.status, 'running')
+  const refreshed = await guardian.scanRunsForStuckProcesses(changing, undefined, { autoTriggerResetAndRetry: false })
+  assert.equal(refreshed.incidents.find(i => i.id === live.id)?.affectedTool, 'memory_get')
   console.log('PASS Guardian retains failed incidents and alerts only for a currently repeating run')
 
   const runsFile = join(home, 'runs.json')

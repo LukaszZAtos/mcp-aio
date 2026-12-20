@@ -1108,3 +1108,17 @@ Historyczne incydenty pozostają dostępne do ręcznej obsługi.
 Testy w katalogu `console` uruchamiają polecenia
 `node --import tsx tests/large-results.test.ts` oraz
 `node --import tsx tests/swarm-analytics.test.ts`.
+
+### Etap 5 — aktualność alertów Guardiana
+
+Gdy w tym samym uruchomieniu zmienia się błąd, otwarty incydent zachowuje
+identyfikator. Narzędzie, typ błędu, liczba powtórzeń, przykłady i wskazówki
+do ponowienia pochodzą z tego samego skanu. Dla odpowiedzi JSON opis używa
+krótkiego kodu błędu lub tytułu kroku, także po obcięciu odpowiedzi.
+Poprawny wynik przerywa serię kolejnych błędów różnych narzędzi.
+
+Przed automatycznym ponowieniem skaner sprawdza jeszcze raz typ i sygnaturę
+błędu. Po zmianie przyczyny pomija ponowienie ze starymi wskazówkami.
+Następny skan aktualizuje opis. Historia już przeprowadzonej naprawy zachowuje
+pierwotne dane. Test `node --import tsx tests/swarm-analytics.test.ts`
+odtwarza zmianę błędu między odczytem listy a ponowną kontrolą procesu.
