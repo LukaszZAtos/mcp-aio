@@ -26,8 +26,37 @@ import {
   parseDiscovery,
 } from '../src/lib/discovery.ts'
 import { buildPaletteResults, resolvePaletteTarget } from '../src/lib/palette-search.ts'
+import { detectPolish } from '../scripts/i18n-widths-detect.mts'
 
 const consoleRoot = process.cwd()
+
+// --- R350: Polish detector precision ---------------------------------------
+const catalogPolishWords = (
+  JSON.parse(readFileSync(join(consoleRoot, 'scripts', 'i18n-pl-words.json'), 'utf8')) as { words: string[] }
+).words
+const detect = (text: string, routeNames: string[] = []) =>
+  detectPolish(text, { catalogWords: catalogPolishWords, routeNames })
+
+// Real Polish is caught, with and without diacritics, and the sample names it.
+const realPolish = detect('Brak danych. Wybierz sekcję i odśwież stronę. W toku.')
+assert.ok(realPolish.polishLetters > 0, 'real Polish diacritics are counted')
+assert.ok(realPolish.polishWords >= 3, 'real Polish words are counted')
+assert.match(realPolish.polishSample, /brak|danych|sekcj|odśwież|toku/i, 'sample names counted Polish words')
+const asciiPolish = detect('W toku: brak danych i lista zadan')
+assert.ok(asciiPolish.polishWords >= 3, 'Polish without diacritics is caught')
+assert.match(asciiPolish.polishSample, /toku|brak|danych|lista/i, 'ASCII sample names counted words')
+
+// Route names, catalog keys, identifiers and language names are not UI Polish.
+const etag = '"3-Sa-cD198U2_Sl-6ki2ujrRuNCvrF5gQTOcNm0hDc8"'
+assert.equal(detect(`ETag ${etag} and raw "etag": "\\"3-Sa-cD198U2_Sl-6ki2ujrRuNCvrF5gQTOcNm0hDc8\\""`).polishWords, 0, 'ETag tokens are not Polish words')
+assert.equal(detect('discovery server-card /discovery lista', ['discovery', 'server-card', 'lista']).polishWords, 0, 'route names and paths are not Polish words')
+assert.equal(detect('nav.lista app.viewFailed discovery.feedback.endpoint').polishWords, 0, 'catalog keys are not Polish words')
+assert.equal(detect('urn:air:github.com:LukaszZAtos/agent-env:mcp io.modelcontextprotocol/events events/list application/mcp-server-card+json 2026-07-28 api-sa-v1').polishWords, 0, 'identifiers are not Polish words')
+assert.equal(detect('Polski English Deutsch Español Українська Français').polishWords, 0, 'language names are not Polish words')
+const mixed = detect(`Brak danych — ETag ${etag}`)
+assert.ok(mixed.polishWords >= 2, 'real Polish next to an identifier is still caught')
+assert.match(mixed.polishSample, /brak|danych/i, 'sample keeps the real Polish words')
+assert.doesNotMatch(mixed.polishSample, /\bSa\b/i, 'identifier segment is not in the sample')
 
 function fullResponse(overrides: Record<string, unknown> = {}): Record<string, any> {
   return {

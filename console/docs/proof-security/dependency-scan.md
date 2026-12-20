@@ -15,8 +15,8 @@ The CI job `security-scan` runs this script and fails on any **high** finding.
 | Dev dependencies | 13 |
 | Lockfile packages | 391 |
 | Packages with integrity hash | 385 |
-| Source files scanned | 347 |
-| Source lines scanned | 182480 |
+| Source files scanned | 348 |
+| Source lines scanned | 182536 |
 | `server.registerTool(` registrations | 266 |
 | `fetch(` call sites | 113 |
 | `shell: false` occurrences | 13 |
@@ -112,7 +112,7 @@ private key / provider token literal, or non-registry dependency was found.
 | plain-http-url | `scripts/i18n-fr-audit.mts:220` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-render.mts:25,82` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/i18n-uk-audit.mts:217` | Plain HTTP URL literal in source; check localhost-only use. |
-| plain-http-url | `scripts/i18n-widths.mts:628` | Plain HTTP URL literal in source; check localhost-only use. |
+| plain-http-url | `scripts/i18n-widths.mts:551` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/lang-audit.mts:70` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/mcp-conformance-audit.mts:284,288,308` | Plain HTTP URL literal in source; check localhost-only use. |
 | plain-http-url | `scripts/memory-load.mts:110,246` | Plain HTTP URL literal in source; check localhost-only use. |

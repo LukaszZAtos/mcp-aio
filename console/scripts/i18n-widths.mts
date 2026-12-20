@@ -32,6 +32,7 @@ import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium, type Browser } from 'playwright-core'
+import { detectPolish } from './i18n-widths-detect.mts'
 
 interface Route {
   /** The `NavSection` id the sidebar button carries. */
@@ -99,84 +100,18 @@ const ROUTES: Route[] = [
 const ALL_WIDTHS = [375, 768, 1024, 1440] as const
 const ALL_LANGS = ['en', 'pl', 'de', 'es', 'uk', 'fr'] as const
 
-const LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g
-
-/**
- * Polish words a screenshot can show without a single diacritic. The letter
- * count cannot see these, so the run looks for whole words instead.
- */
-const POLISH_WORDS = new RegExp(
-  '\\b(' +
-    [
-      'abym', 'aby', 'agenta', 'agentow', 'agentami', 'aktualnie', 'aktywny', 'aktywne',
-      'analiza', 'analizy', 'analizuj', 'anulowano', 'anulowane', 'archiwum', 'automatycznie',
-      'bedzie', 'bede', 'bezpieczenstwo', 'blad', 'bledy', 'brak', 'brana', 'bylo',
-      'cala', 'caly', 'celu', 'celow', 'chce', 'chyba', 'ciezar', 'cos', 'czas', 'czasie',
-      'czasow', 'czyli', 'dane', 'danych', 'dawaj', 'decyzja', 'decyzje', 'dla', 'dlaczego',
-      'dluzej', 'dnia', 'dobre', 'dobrze', 'dodaj', 'dodano', 'dokument', 'dokumenty',
-      'dostep', 'dostepne', 'druga', 'drugi', 'drzewo', 'dzialanie', 'dzialania', 'dzis',
-      'elegancko', 'etapow', 'flota', 'floty', 'gotowe', 'gotowy', 'historia', 'historie',
-      'idealnie', 'informacja', 'informacje', 'innych', 'jesli', 'jest', 'juz', 'kazdy',
-      'kierunek', 'kilka', 'kolejce', 'kolejka', 'konsensus', 'kontekst', 'kontekstu',
-      'krawedz', 'krawedzi', 'krok', 'kroki', 'ktore', 'ktorego', 'ktory', 'ktorych', 'ktos',
-      'limitu', 'linii', 'lista', 'listy', 'mam', 'mapa', 'mapy', 'masz', 'metryka',
-      'metryki', 'mial', 'miejsce', 'miesiac', 'misji', 'misja', 'modelu', 'mozna', 'mozliwe',
-      'musi', 'musza', 'najlepszy', 'napisane', 'narzedzi', 'narzedzia', 'nastepnie',
-      'nazwa', 'nazwy', 'nic', 'nie', 'niej', 'nowa', 'nowe', 'nowy', 'obu', 'ocena',
-      'odczyt', 'odczytu', 'odepnij', 'odrzuc', 'odswiez', 'oferty', 'okno', 'opcja', 'opcje',
-      'opis', 'opisu', 'ostania', 'ostatni', 'ostatnie', 'panelu', 'pamiec', 'pamieci',
-      'paragonem', 'pewne', 'planu', 'planow', 'pliku', 'plikow', 'pobierz', 'podejscie',
-      'podglad', 'podsumowanie', 'pokaz', 'pokazuje', 'pole', 'pola', 'polaczenie',
-      'pomiar', 'pomocy', 'ponownie', 'popraw', 'potem', 'potrzebne', 'powod', 'powrot',
-      'poziom', 'poziomie', 'poziomy', 'praca', 'prace', 'pracuje', 'prawda', 'prawidlowo',
-      'proba', 'proby', 'proces', 'procesu', 'procesy', 'przebieg', 'przebiegi',
-      'przeciagaj', 'przed', 'przekonany', 'przeliczanie', 'przepustowosc', 'przeszlo',
-      'przez', 'przy', 'przypnij', 'przywrocono', 'punkt', 'punkty', 'razem', 'recznie',
-      'rekomendacja', 'robota', 'rok', 'roku', 'rozne', 'roznica', 'rozwiazanie',
-      'ruch', 'ruszt', 'rytm', 'sa', 'sama', 'serwer', 'serwera', 'serwery', 'sesji',
-      'skad', 'skalowanie', 'sklad', 'skutecznosc', 'sledzenie', 'spadek', 'sposob',
-      'sprawdz', 'sprezyst', 'srednia', 'stan', 'stanu', 'stary', 'strona', 'strojenie',
-      'sukces', 'sukcesem', 'suma', 'swoje', 'szybciej', 'szablony', 'szczegoly', 'szukaj',
-      'sciaga', 'sciezka', 'sciezki', 'tablica', 'tabela', 'tabele', 'tak', 'takze',
-      'tam', 'tego', 'tej', 'teraz', 'toku', 'trasa', 'trasy', 'trwale',
-      'trzeba', 'trzy', 'tryb', 'twoje', 'tylko', 'tytul', 'uczyc', 'udalo', 'ukryj',
-      'ulepszenie', 'uruchom', 'ustaw', 'ustawienia', 'uwolnij', 'uwaga', 'warto',
-      'wartosc', 'wartosci', 'wezel', 'wezla', 'wezly', 'widac', 'widok', 'wiec',
-      'wiecej', 'wlasnie', 'wlacz', 'wolny', 'wpis', 'wpisy', 'wraca', 'wskaznik',
-      'wszystkie', 'wszystkich', 'wybierz', 'wybrana', 'wybrane', 'wykonaj', 'wykonane',
-      'wylacz', 'wymaga', 'wymagane', 'wynik', 'wyniki', 'wyniku', 'wyslij', 'wyswietl',
-      'wyliczono', 'zadan', 'zadania', 'zadanie', 'zadaniami', 'zagrozenie', 'zaktualizowano',
-      'zamknij', 'zapisz', 'zapisano', 'zawartosc', 'zawieszonych', 'zbadaj', 'zdarzenie',
-      'zdarzenia', 'zeby', 'zeby', 'zgodnie', 'zielony', 'zestaw', 'zestawy', 'zostal',
-      'zostanie', 'zostaly', 'zrobione', 'zwiazane', 'zwiekszenie', 'zwrot',
-    ].join('|') +
-    ')\\b',
-  'gi',
-)
-
 const WIDTHS = pickNumbers('--widths=', ALL_WIDTHS)
 const LANGS = pickStrings('--langs=', ALL_LANGS)
 const ONLY_ROUTES = pickStrings('--routes=', [])
 
 const consoleRoot = resolve(import.meta.dirname, '..')
 
-/**
- * Every Polish word the catalog holds, minus the ones English also uses. The
- * list is generated from the Polish values, so a new Polish string brings its
- * words with it and the gate cannot fall behind the interface.
- */
-const CATALOG_POLISH_WORDS = new RegExp(
-  '\\b(' +
-    (
-      JSON.parse(readFileSync(join(consoleRoot, 'scripts/i18n-pl-words.json'), 'utf8')) as {
-        words: string[]
-      }
-    ).words
-      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('|') +
-    ')\\b',
-  'gi',
-)
+const CATALOG_POLISH_WORD_LIST = (
+  JSON.parse(readFileSync(join(consoleRoot, 'scripts/i18n-pl-words.json'), 'utf8')) as {
+    words: string[]
+  }
+).words
+const ROUTE_NAMES = ROUTES.map((route) => route.id)
 const proofDir = join(consoleRoot, 'docs/proof-i18n')
 const shotsDir = join(proofDir, 'shots')
 const tablePath = join(proofDir, 'widths.md')
@@ -531,18 +466,6 @@ async function signIn(page: import('playwright-core').Page, base: string, lang: 
   }
 }
 
-/** The first Polish words on a page, so a failure names what to translate. */
-function polishSample(text: string): string {
-  const seen: string[] = []
-  for (const match of text.matchAll(new RegExp(CATALOG_POLISH_WORDS.source, 'gi'))) {
-    const word = match[0]
-    if (seen.includes(word)) continue
-    seen.push(word)
-    if (seen.length === 6) break
-  }
-  return seen.join(', ')
-}
-
 function renderTable(rows: Measurement[], notes: string[]): string {
   const lines: string[] = []
   lines.push('# Console widths, measured in Chromium', '')
@@ -743,23 +666,24 @@ async function main(): Promise<void> {
           const shot = join(shotsDir, `${route.id}-${lang}-${width}.png`)
           await page.screenshot({ path: shot, animations: 'disabled' })
 
+          const polish = detectPolish(readable, { catalogWords: CATALOG_POLISH_WORD_LIST, routeNames: ROUTE_NAMES })
           rows.push({
             route: route.id,
             width,
             lang,
             overflow: measured.overflow,
             culprit: measured.culprit,
-            polishLetters: (readable.match(LETTERS) ?? []).length,
-            polishWords:
-              (readable.match(POLISH_WORDS) ?? []).length + (readable.match(CATALOG_POLISH_WORDS) ?? []).length,
-            polishSample: polishSample(readable),
+            polishLetters: polish.polishLetters,
+            polishWords: polish.polishWords,
+            polishSample: polish.polishSample,
             shot: `shots/${route.id}-${lang}-${width}.png`,
             layoutIssues,
           })
           const row = rows[rows.length - 1]!
           process.stdout.write(
             `${lang} ${String(width).padStart(4)} ${route.id.padEnd(20)} overflow ${String(row.overflow).padStart(4)}px` +
-              `  pl-letters ${String(row.polishLetters).padStart(4)}  pl-words ${String(row.polishWords).padStart(3)}\n`,
+              `  pl-letters ${String(row.polishLetters).padStart(4)}  pl-words ${String(row.polishWords).padStart(3)}` +
+              `  pl-sample ${row.polishSample ? JSON.stringify(row.polishSample) : '-'}\n`,
           )
         }
       }
