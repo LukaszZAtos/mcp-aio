@@ -49,4 +49,11 @@ No owner-decision task was encountered, so no owner-decision item was skipped or
 
 ## 4. Final CI after push
 
-Pending.
+**Commit:** `519349da` (`R380 T122 guard cross-replica upstream store visibility`), pushed to `main` at 2026-12-20 10:29 UTC.
+
+- **CI push run `50613509962`:** **failure** — 21 jobs total, 20 success, 1 failure. The failure is `Operator console` in the end-to-end suite: `console/tests/self-improvement.test.ts` reports an unused i18n catalog entry `inference.probeConfigurationChanged`. That entry is from recent inference commits on `main`, not from R380. The same job log shows R380 passing: `PASS federation replica visibility: ...` and `RESTART CONTINUITY SUITE PASSED`. URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50613509962
+- **Other push workflows:** Server startup and memory gate `50613510002` success; Distribution `50613510011` success; Lighthouse `50613509983` success.
+- **Known blocked check-runs:** `Page against the repository` and `Deploy production site` failed in the Site version workflow `50613510028`. They wait on the deploy credential and were not touched.
+- **Check-runs for `519349da`:** 28 total — 25 success, 3 failures (`Operator console`, `Page against the repository`, `Deploy production site`).
+- No duplicate CI run was dispatched; the push run started on its own.
+- **This proof update** is committed with `[skip ci]`.
