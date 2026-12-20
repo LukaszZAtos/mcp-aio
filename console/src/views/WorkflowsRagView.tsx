@@ -10,7 +10,7 @@ import {
   Trash2,
   Workflow,
 } from 'lucide-react'
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { WorkflowRoutingFlowchartPanel } from '../components/WorkflowRoutingFlowchartPanel'
 import { apiRequest, formatTimestamp } from '../lib/api'
@@ -153,7 +153,23 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
   const [searchingRag, setSearchingRag] = useState(false)
   const [ragHits, setRagHits] = useState<RagSearchHit[] | null>(null)
 
+  const activeSearch = useRef<AbortController | null>(null)
+  const indexRevision = useRef<string | null>(null)
+  const refreshId = useRef(0)
+  const invalidateSearch = useCallback(() => {
+    activeSearch.current?.abort()
+    activeSearch.current = null
+    setRagHits(null)
+    setSearchingRag(false)
+  }, [])
+
+  useEffect(() => () => {
+    refreshId.current++
+    activeSearch.current?.abort()
+  }, [])
+
   const loadAll = useCallback(async () => {
+    const id = ++refreshId.current
     try {
       const [wfRes, ragRes, infRes, skillsRes, catRes] = await Promise.all([
         apiRequest<{ workflows: WorkflowDefinition[]; runs: WorkflowRunRecord[] }>('/api/workflows'),
@@ -164,6 +180,11 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           () => null,
         ),
       ])
+      if (id !== refreshId.current) return
+      const revision = JSON.stringify(ragRes.documents.map(doc => [doc.id, doc.collection, doc.updatedAt, doc.contentHash]))
+      if (indexRevision.current !== null && indexRevision.current !== revision) invalidateSearch()
+      indexRevision.current = revision
+      setRagSearchCol(prev => ragRes.collections.some(c => c.name === prev) ? prev : '')
       setWorkflows(wfRes.workflows)
       setRuns(wfRes.runs)
       setSelectedWorkflowId((prev) => prev ?? wfRes.workflows[0]?.id ?? null)
@@ -179,9 +200,10 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
       }
       setError(null)
     } catch (err) {
+      if (id !== refreshId.current) return
       setError(err instanceof Error ? err.message : __t('nie-udalo-sie-pobrac-danych-svfr88'))
     }
-  }, [])
+  }, [invalidateSearch])
 
   useEffect(() => {
     void loadAll()
@@ -390,6 +412,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           content: ingestContent,
         },
       })
+      invalidateSearch()
       setIngestTitle('')
       setIngestContent('')
       setFeedback(__t('dodano-dokument-0-1-fragmentow-v0ftu8', { 0: res.document.title, 1: res.document.chunkCount, 2: res.document.collection }))
@@ -404,10 +427,14 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
   async function handleRagSearch(e: FormEvent) {
     e.preventDefault()
     if (!ragQuery.trim()) return
+    invalidateSearch()
+    const request = new AbortController()
+    activeSearch.current = request
     setSearchingRag(true)
     setError(null)
     try {
       const res = await apiRequest<{ hits: RagSearchHit[] }>('/api/rag/search', {
+        signal: request.signal,
         method: 'POST',
         body: {
           query: ragQuery.trim(),
@@ -415,11 +442,15 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
           limit: 10,
         },
       })
-      setRagHits(res.hits)
+      if (!request.signal.aborted) setRagHits(res.hits)
     } catch (err) {
+      if (request.signal.aborted) return
       setError(err instanceof Error ? err.message : __t('blad-wyszukiwania-w-bazie-rag-i1hy3m'))
     } finally {
-      setSearchingRag(false)
+      if (activeSearch.current === request) {
+        activeSearch.current = null
+        setSearchingRag(false)
+      }
     }
   }
 
@@ -427,6 +458,7 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
     setError(null)
     try {
       await apiRequest(`/api/rag/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' })
+      invalidateSearch()
       setFeedback(__t('usunieto-dokument-z-indeksu-rag-wyxcuf'))
       await loadAll()
     } catch (err) {
@@ -1110,13 +1142,13 @@ export function WorkflowsRagView({ refreshSignal, onNavigate }: WorkflowsRagView
                 <input
                   type="search"
                   value={ragQuery}
-                  onChange={(e) => setRagQuery(e.target.value)}
+                  onChange={(e) => { invalidateSearch(); setRagQuery(e.target.value) }}
                   placeholder={__t('zadaj-pytanie-lub-podaj-slowa-01n7ea')}
                   className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-md bg-raised border border-line"
                 />
                 <select
                   value={ragSearchCol}
-                  onChange={(e) => setRagSearchCol(e.target.value)}
+                  onChange={(e) => { invalidateSearch(); setRagSearchCol(e.target.value) }}
                   className="px-2.5 py-2 text-xs font-mono rounded-md bg-raised border border-line"
                 >
                   <option value="">{__t('wszystkie-kolekcje-rxtcxa')}</option>

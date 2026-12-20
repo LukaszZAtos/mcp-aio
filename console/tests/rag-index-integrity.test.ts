@@ -149,3 +149,5 @@ try {
 } finally {
   await rm(dir, { recursive: true, force: true })
 }
+
+await import('./rag-search-view.js')
