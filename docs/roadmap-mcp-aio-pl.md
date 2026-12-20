@@ -1008,3 +1008,25 @@ par z 3 sekundami przerwy. Wszystkie 62 żądania zwróciły HTTP 200.
 Mediana i P95 po rozgrzaniu wyniosły 1268,5 i 2203 ms dla `/api/overview`
 oraz 300 i 766 ms dla `/api/inference/providers`. P95 to 29. wynik
 z 30 po uporządkowaniu rosnąco. Serwer równolegle obsługiwał zadania CI.
+
+### Etap 4 — pomiar personalizacji (20 grudnia 2026)
+
+W katalogu `console` uruchom `npm run eval:usage-ranking -- --caller` oraz
+`npm run eval:usage-ambiguous -- --caller`. Zastąp flagę przez
+`--caller-warm` dla pięciu powtórzeń tych samych 132 przykładów treningowych
+(71 PL i 61 EN w dwóch syntetycznych profilach). Dodaj `--class-ties`, aby
+przetestować rozstrzyganie remisów według historii danej klasy zapytania.
+W obu wariantach ranking globalny i osobisty korzystają z tych samych obserwacji.
+Nowy użytkownik musi dostać identyczne wyniki jak w rankingu globalnym.
+
+| Wariant | Pierwsze miejsce na 182 | Pierwsza trójka na 182 | Pierwsza trójka na 80 trudnych |
+| --- | ---: | ---: | ---: |
+| Jeden przebieg, globalny i osobisty | 181 | 182 | 54 |
+| Pięć przebiegów, globalny | 181 | 182 | 53 |
+| Pięć przebiegów, osobisty | 180 | 182 | 52 |
+| Pięć przebiegów, osobisty z klasami | 181 | 182 | 51 |
+
+Test `npm run eval:usage-ranking -- --caller-warm` kończy się kodem 1
+dla regresji c12-19. Wariant z klasami przywraca trafienie, ale traci jeszcze
+jedno na trudnych zadaniach. Pozostaje eksperymentem offline. Żaden wariant
+nie osiągnął celu +5 p.p. względem statycznego wyniku 52/80.

@@ -1347,6 +1347,13 @@ async function testCallerScope(): Promise<void> {
   assert.equal(providerA.pinned[0], 'alpha_read', 'warm token A pins its own tool')
   assert.ok(providerA.boost('alpha_read', cls) > providerA.boost('beta_read', cls), 'token A ranks alpha above beta')
 
+  assert.equal(providerA.hasPersonalHistory?.('alpha_read', cls), true)
+  const anotherQuery = 'read file'
+  assert.notEqual(usageQueryClass(anotherQuery), cls)
+  assert.equal(providerA.hasPersonalHistory?.('alpha_read', usageQueryClass(anotherQuery)), false)
+  assert.equal(providerA.hasPersonalHistory?.('alpha_read'), true, 'the experiment does not change standard warmup')
+  assert.equal(searchToolCatalog(entries, { query: 'read report', usage: providerA }).matches[0]?.name, 'alpha_read')
+
   // Token B with one call is below the warmup threshold: it uses the global ranking.
   activeToken = tokenB
   feed(callerStore, 'beta_read', 1, false)

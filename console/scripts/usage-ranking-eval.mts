@@ -3,6 +3,9 @@
  * Synthetic PL/EN retrieval only. No model, tool execution, production data or tuning.
  * Counts use separate denominators for supported tasks and no-tool requests.
  * Regression mode fails on individual top-1/top-3 losses or new false suggestions.
+ * --caller compares two synthetic language-specific clients against the same global history.
+ * --caller-warm replays the same training choices to reach the per-tool warmup threshold.
+ * --class-ties tests a stricter tie-break offline. It does not change production ranking.
  * --ambiguous is a measurement only. Never tune on its queries or block on scores.
  */
 import assert from 'node:assert/strict'
@@ -67,12 +70,14 @@ if (challenge) {
   assert.equal(heldOut.filter(q => !q.expected.length).length, 20)
 }
 
-function evaluate(usage: UsageRankingProvider | null, protectLeader?: boolean) {
+type ProviderByLanguage = (lang: string, query: string) => UsageRankingProvider
+function evaluate(provider: UsageRankingProvider | ProviderByLanguage | null, protectLeader?: boolean) {
   const hits = new Set<string>()
   let top3BeforeCutoff = 0, lostToCutoff = 0, gainedFromCutoff = 0
   let top3 = 0, tasks = 0, falseSuggestions = 0, responseBytes = 0
   const outcomes = new Map<string, { rank: number | null; predicted: string[] }>()
-  for (const { query, expected, alternatives = [] } of heldOut) {
+  for (const { query, expected, alternatives = [], lang } of heldOut) {
+    const usage = typeof provider === 'function' ? provider(lang, query) : provider
     const correct = (name: string) => expected.includes(name) || alternatives.includes(name)
     let before = false
     const result = searchToolCatalog(catalog, {
@@ -109,65 +114,142 @@ function compare(result: ReturnType<typeof evaluate>, baselineHits: Set<string>)
   return { ...result.counts, gainedTop1, lostTop1 }
 }
 
+const warm = process.argv.includes('--caller-warm')
+const classTies = process.argv.includes('--class-ties')
+const callerMode = warm || process.argv.includes('--caller')
+assert(!classTies || callerMode, '--class-ties requires --caller or --caller-warm')
+let callerId: string | null = null
 const home = await mkdtemp(join(tmpdir(), 'usage-ranking-eval-'))
 let clock = Date.UTC(2026, 0, 1)
 const store = new UsageLearningStore(join(home, 'usage.json'), {
+  scope: callerMode ? 'caller' : 'global',
   enabled: true, ranking: true, rankingWeight: 4, decayHalfLifeMs: 7 * 86400000,
   ttlMs: 30 * 86400000, maxBytes: 262144, pinLimit: 5,
-}, { now: () => clock })
+}, { now: () => clock, callerId: () => callerId })
 try {
   await store.init()
+  const rounds = warm ? store.callerWarmupObservations : 1
+  const replay: Array<{ lang: string; query: string; names: string[]; selected: string }> = []
+  function record({ lang, query, names, selected }: typeof replay[number]) {
+    if (callerMode) callerId = 'synthetic-' + lang
+    store.recordSearch({ query, matches: names, classKey: usageQueryClass(query) })
+    store.recordToolCall({ tool: selected, resultTokens: 0 })
+  }
   // Reproduce the legacy training history. All variants use the same frozen weights.
-  for (const { query, expected } of training) {
+  for (const { query, expected, lang } of training) {
+    // Always select with the global provider so both variants see identical choices.
+    callerId = null
     clock += 1000
     const usage = store.rankingProvider({ pin: true })
     const { matches } = searchToolCatalog(catalog, { query, usage, limit: 8, protectLeader: false })
     const names = matches.map(m => m.name)
     const selected = names.find(name => expected.includes(name)) ??
       expected.find(name => catalog.some(t => t.name === name))!
-    store.recordSearch({ query, matches: names, classKey: usageQueryClass(query) })
-    store.recordToolCall({ tool: selected, resultTokens: 0 })
+    const event = { lang, query, names, selected }
+    if (warm) replay.push(event)
+    record(event)
   }
+  // Freeze candidate lists and selections on the first pass, before any measurement.
+  for (let round = 1; round < rounds; round++) {
+    for (const event of replay) {
+      clock += 1000
+      record(event)
+    }
+  }
+  callerId = null
   const provider = store.rankingProvider({ pin: true })
   assert(provider)
   const { counts: baseline, hits, outcomes } = evaluate(null)
   const learnedWithoutPins = compare(evaluate({ ...provider, pinned: [] }, false), hits)
   const legacyLearned = compare(evaluate(provider, false), hits)
   const ranked = evaluate(provider)
-  const learned = compare(ranked, hits)
-  const cases = heldOut.map(({ id, lang, query, expected }) => ({
-    id, lang, expected, baseline: outcomes.get(query)!, learned: ranked.outcomes.get(query)!,
-  }))
-  const lostTop3 = cases.filter(c => c.baseline.rank && c.baseline.rank <= 3 && (c.learned.rank ?? Infinity) > 3)
-  const newFalseSuggestions = cases.filter(c => !c.expected.length && !c.baseline.predicted.length && c.learned.predicted.length)
-  const byLanguage = Object.fromEntries(['pl', 'en'].map(lang => {
-    const rows = cases.filter(c => c.lang === lang)
-    const tasks = rows.filter(c => c.expected.length)
-    const noTool = rows.filter(c => !c.expected.length)
-    const summary = (key: 'baseline' | 'learned') => ({
-      top1: tasks.filter(c => c[key].rank === 1).length,
-      top3: tasks.filter(c => (c[key].rank ?? Infinity) <= 3).length,
-      falseSuggestions: noTool.filter(c => c[key].predicted.length).length,
+  function summarize(result: ReturnType<typeof evaluate>) {
+    const learned = compare(result, hits)
+    const cases = heldOut.map(({ id, lang, query, expected }) => ({
+      id, lang, expected, baseline: outcomes.get(query)!, learned: result.outcomes.get(query)!,
+    }))
+    const lostTop3 = cases.filter(c => c.baseline.rank && c.baseline.rank <= 3 && (c.learned.rank ?? Infinity) > 3)
+    const newFalseSuggestions = cases.filter(c => !c.expected.length && !c.baseline.predicted.length && c.learned.predicted.length)
+    const byLanguage = Object.fromEntries(['pl', 'en'].map(lang => {
+      const rows = cases.filter(c => c.lang === lang)
+      const tasks = rows.filter(c => c.expected.length)
+      const noTool = rows.filter(c => !c.expected.length)
+      const summary = (key: 'baseline' | 'learned') => ({
+        top1: tasks.filter(c => c[key].rank === 1).length,
+        top3: tasks.filter(c => (c[key].rank ?? Infinity) <= 3).length,
+        falseSuggestions: noTool.filter(c => c[key].predicted.length).length,
+      })
+      return [lang, { tasks: tasks.length, noTool: noTool.length, baseline: summary('baseline'), learned: summary('learned') }]
+    }))
+    const preservesTop1 = learned.lostTop1 === 0
+    assert(baseline.tasks > 0)
+    assert(baseline.noTool > 0 && training.length > 0)
+    const gain = learned.top3 - baseline.top3
+    const headroom = baseline.tasks - baseline.top3
+    return {
+      learned, preservesTop1,
+      lostTop3: lostTop3.map(c => c.id), newFalseSuggestions: newFalseSuggestions.map(c => c.id),
+      byLanguage,
+      ...(challenge ? { challengeHash, cases } : {}),
+      top3GainPp: Number((100 * gain / baseline.tasks).toFixed(2)),
+      top3TargetReachable: 100 * headroom >= 5 * baseline.tasks,
+      meetsRetrievalTarget: 100 * gain >= 5 * baseline.tasks &&
+        preservesTop1 && !newFalseSuggestions.length && !lostTop3.length,
+    }
+  }
+
+  const global = summarize(ranked)
+  function measureCallers() {
+    callerId = 'cold-client'
+    const cold = store.rankingProvider({ pin: true })
+    assert(cold)
+    assert.deepEqual(evaluate(cold), ranked, 'a new client must start with the global ranking')
+    const providers = new Map<string, UsageRankingProvider>()
+    const clients = ['pl', 'en'].map(lang => {
+      callerId = 'synthetic-' + lang
+      const personal = store.rankingProvider({ pin: true })
+      assert(personal)
+      providers.set(lang, personal)
+      const warmTools = catalog.filter(t => personal.hasPersonalHistory?.(t.name)).length
+      if (warm) assert(warmTools > 0, 'expected warm tools for ' + lang)
+      return { lang, training: training.filter(t => t.lang === lang).length, warmTools }
     })
-    return [lang, { tasks: tasks.length, noTool: noTool.length, baseline: summary('baseline'), learned: summary('learned') }]
-  }))
-  const preservesTop1 = learned.lostTop1 === 0
-  assert(baseline.tasks > 0)
-  assert(baseline.noTool > 0 && training.length > 0)
-  const gain = learned.top3 - baseline.top3
-  const headroom = baseline.tasks - baseline.top3
+    callerId = null
+    const personal = evaluate((lang, query) => {
+      const match = providers.get(lang)
+      assert(match)
+      if (!classTies) return match
+      const key = usageQueryClass(query)
+      return { ...match, hasPersonalHistory: name => match.hasPersonalHistory?.(name, key) ?? false }
+    })
+    const changed = heldOut.filter(({ query }) =>
+      ranked.outcomes.get(query)!.predicted.join() !== personal.outcomes.get(query)!.predicted.join())
+    return {
+      clients, rounds, tiePolicy: classTies ? 'positive-class-feedback' : 'production', observations: rounds * training.length,
+      coldMatchesGlobal: true, changedTop3: changed.length,
+      lostTop1VsGlobal: heldOut.filter(({ query }) => ranked.hits.has(query) && !personal.hits.has(query)).map(t => t.id),
+      lostTop3VsGlobal: changed.filter(({ query }) =>
+        (ranked.outcomes.get(query)!.rank ?? Infinity) <= 3 &&
+        (personal.outcomes.get(query)!.rank ?? Infinity) > 3).map(t => t.id),
+      newFalseSuggestionsVsGlobal: changed.filter(({ query, expected }) => !expected.length &&
+        !ranked.outcomes.get(query)!.predicted.length && personal.outcomes.get(query)!.predicted.length).map(t => t.id),
+      top3GainVsGlobalPp: Number((100 * (personal.counts.top3 - ranked.counts.top3) / baseline.tasks).toFixed(2)),
+      ...summarize(personal),
+    }
+  }
+  const caller = callerMode ? measureCallers() : undefined
   console.log(JSON.stringify({
     catalogSize: catalog.length, training: training.length, heldOut: heldOut.length, duplicates,
-    baseline, learnedWithoutPins, legacyLearned, learned, preservesTop1,
-    lostTop3: lostTop3.map(c => c.id), newFalseSuggestions: newFalseSuggestions.map(c => c.id),
-    byLanguage,
-    ...(challenge ? { challengeHash, cases } : {}),
-    top3GainPp: Number((100 * gain / baseline.tasks).toFixed(2)),
-    top3TargetReachable: 100 * headroom >= 5 * baseline.tasks,
-    meetsRetrievalTarget: 100 * gain >= 5 * baseline.tasks &&
-      preservesTop1 && !newFalseSuggestions.length && !lostTop3.length,
+    baseline, learnedWithoutPins, legacyLearned,
+    ...global, ...(caller ? { caller } : {}),
   }, null, 2))
-  if (!challenge && (!preservesTop1 || newFalseSuggestions.length || lostTop3.length)) process.exitCode = 1
+  if (!challenge) {
+    if (!global.preservesTop1 || global.newFalseSuggestions.length || global.lostTop3.length) process.exitCode = 1
+    if (caller && (!caller.preservesTop1 || caller.newFalseSuggestions.length || caller.lostTop3.length ||
+        caller.lostTop1VsGlobal.length || caller.lostTop3VsGlobal.length || caller.newFalseSuggestionsVsGlobal.length)) {
+      process.exitCode = 1
+    }
+  }
 } finally {
   try { await store.close() } finally { await rm(home, { recursive: true, force: true }) }
 }

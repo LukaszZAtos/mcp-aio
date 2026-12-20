@@ -264,8 +264,8 @@ export interface CallerSpaceEntry {
 }
 
 export interface UsageRankingProvider {
-  /** Only a warmed caller-specific history may resolve a static first-place tie. */
-  hasPersonalHistory?: (toolName: string) => boolean
+  /** With a query class, require positive caller feedback for that class as well as warmup. */
+  hasPersonalHistory?: (toolName: string, queryClass?: string) => boolean
   /** Small decaying bonus for a matching tool, negative for rejected ones. */
   boost: (toolName: string, queryClass: string) => number
   /** Up to pinLimit most used tools, in order; only filled for the gateway profile. */
@@ -1327,7 +1327,12 @@ export class UsageLearningStore {
         : this.pinnedTools(now)
       return {
         pinned,
-        hasPersonalHistory: callerWarm,
+        hasPersonalHistory: (toolName, queryClass) => {
+          if (!callerWarm(toolName)) return false
+          if (queryClass === undefined) return true
+          const feedback = space.state.queries[queryClass]?.toolWeights[toolName]
+          return !!feedback && feedback.picks > feedback.rejects
+        },
         boost: (toolName: string, queryClass: string): number =>
           this.boostOn(callerWarm(toolName) ? space.state : this.state, toolName, queryClass, now, weight),
       }
