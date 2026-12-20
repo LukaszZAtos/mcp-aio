@@ -23,7 +23,7 @@ jobs:
           for attempt in 1 2 3; do
             git fetch origin main
             git checkout -B r370-apply origin/main
-            git cherry-pick r370-transfer
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' cherry-pick r370-transfer
             if git push origin HEAD:main; then
               echo "R370 proof committed: $(git rev-parse --short HEAD)"
               exit 0
