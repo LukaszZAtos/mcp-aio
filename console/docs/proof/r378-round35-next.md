@@ -26,7 +26,7 @@
 
 ## 2. Gates and test evidence
 
-All commands were run locally on the tree based on `107ad515` (after a required `git pull --rebase origin main`). Before push, `main` advanced to `c147f504`; our commit rebased cleanly except for the generated security scan report, which was regenerated on the rebased tree. On the final rebased tree (`c147f504` + this commit), `lint`, `build`, `tests/restart-continuity.test.ts`, `verify:generated`, `verify:docs`, `check:facts`, `context-cost-ci --recorded`, `security:scan`, memory load and startup gate were rerun and passed; the full `npm test` below passed on `107ad515`, and CI runs it on the final tree.
+All commands were run locally on the tree based on `107ad515` (after a required `git pull --rebase origin main`). Before push, `main` advanced to `c147f504`; our commit rebased cleanly except for the generated security scan report, which was regenerated on the rebased tree. A final rebase onto `7ccf89a9` added only CI commits. On the rebased code tree, `lint`, `build`, `tests/restart-continuity.test.ts`, `verify:generated`, `verify:docs`, `check:facts`, `context-cost-ci --recorded`, `security:scan`, memory load and startup gate were rerun and passed; the full `npm test` below passed on `107ad515`, and CI ran it on the final tree.
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
@@ -51,4 +51,11 @@ No owner-decision task was encountered, so no owner-decision item was skipped or
 
 ## 4. Final CI after push
 
-Pending.
+**Commit:** `1f2e2417` (`R378 T121 cover real-listen upstream reprobe`), pushed to `main` at 2026-12-20 09:51 UTC.
+
+- **CI push run `50609863200`:** **success** — all 20 jobs passed (Node 20, Node 22, Node 24, Operator console, Console widths, Real Chromium, Real Docker, Packed tarball and the other jobs). URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50609863200
+- **Other push workflows:** Server startup and memory gate `50609863195` success; Distribution `50609863285` success; Lighthouse `50609863228` success.
+- **Known blocked check-runs:** `Page against the repository` and `Deploy production site` failed in the Site version workflow `50609863215`. They wait on the deploy credential and were not touched.
+- **Check-runs for `1f2e2417`:** 27 total — 25 success, 2 failures (`Page against the repository`, `Deploy production site`).
+- A duplicate hand-dispatched CI run `50609900643` was cancelled after the push run appeared.
+- **This proof update** is committed with `[skip ci]`.
