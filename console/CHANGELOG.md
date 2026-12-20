@@ -5,6 +5,13 @@ Notable changes to the operator console in `console/`. The format follows
 
 ## Unreleased
 
+### Search overhead
+
+- Separate search costs and next-step warnings by caller and stable session.
+  Stateless requests with the same token share one schema savings estimate.
+  Use distinct X-MCP-Session-Id values for clients sharing a token. Existing
+  windows remain in aggregate reports until expiry.
+
 ### Next tool suggestions
 
 Tool transitions and pending hints now follow each caller and session across

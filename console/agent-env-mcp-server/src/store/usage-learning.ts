@@ -430,12 +430,6 @@ function schemaSavedTokensForFixedProfile(): number {
   return Math.max(0, Math.round(fixedTokens - gatewayTokens))
 }
 
-function searchWindowKey(sessionId?: string | null): string {
-  const raw = String(sessionId ?? '').trim()
-  if (!raw) return 'anonymous'
-  return createHash('sha256').update(raw).digest('hex').slice(0, 16)
-}
-
 function truncate(text: string, max: number): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   return clean.length > max ? `${clean.slice(0, max - 1)}\u2026` : clean
@@ -906,7 +900,7 @@ export class UsageLearningStore {
     now: number,
   ): void {
     if (tool !== 'tool_search' && tool !== 'tool_describe' && tool !== 'tool_dispatch') return
-    const key = searchWindowKey(input.sessionId)
+    const key = this.searchWindowKey(input.sessionId)
     const existing = this.state.searchWindows[key]
     const entry: SearchWindowEntry = existing ?? {
       searchCalls: 0,
@@ -940,7 +934,7 @@ export class UsageLearningStore {
     if (!this.enabled || !this.searchHintEnabled) return null
     const now = input.now ?? this.now()
     this.pruneExpired(now)
-    const entry = this.state.searchWindows[searchWindowKey(input.sessionId)]
+    const entry = this.state.searchWindows[this.searchWindowKey(input.sessionId)]
     if (!entry) return null
     const reasons: string[] = []
     if (entry.searchCalls >= this.searchHintMinCalls && entry.dispatchSuccesses === 0) {
@@ -956,6 +950,11 @@ export class UsageLearningStore {
     this.enforceLimits()
     this.touch()
     return `Stop searching (${reasons.join('; ')}). Use a fixed profile (?profile=coding or ?profile=minimal) or call tool_describe with the chosen tool names instead of another tool_search.`
+  }
+
+  // Keep the persisted window format, but ignore transient HTTP request IDs.
+  private searchWindowKey(sessionId?: string | null): string {
+    return this.searchScope(sessionId)?.slice(0, 16) ?? 'anonymous'
   }
 
   // Ranking can be global, but a choice must belong to the same caller and session.

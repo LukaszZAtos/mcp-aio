@@ -272,6 +272,41 @@ async function testStore(): Promise<void> {
   console.log('PASS store counters, outcomes, decay, TTL, byte cap and off switch')
 }
 
+async function testSearchWindowScopes(): Promise<void> {
+  const dir = await tempDir('window-scopes')
+  let caller = 'private-A'
+  let stable: string | null | undefined
+  const path = join(dir, 'windows.json')
+  const open = () => new UsageLearningStore(path, baseSettings({ scope: 'global', searchHintMinCalls: 3 }), {
+    callerId: () => caller, searchSession: () => stable,
+  })
+  let store = open()
+  try {
+    await store.init()
+    const sessionId = 'shared-label'
+    for (let i = 0; i < 3; i++) store.recordToolCall({ tool: 'tool_search', sessionId })
+    caller = 'private-B'
+    assert.equal(store.searchOverheadHint({ sessionId }), null, 'a shared label must not leak search hints')
+    store.recordToolCall({ tool: 'tool_dispatch', sessionId })
+    assert.equal(store.report().searchOverhead.windows, 2)
+    await store.close()
+    assert.doesNotMatch(await readFile(path, 'utf8'), /private-[AB]|shared-label/)
+    store = open()
+    await store.init()
+    caller = 'private-A'
+    assert.match(store.searchOverheadHint({ sessionId }) ?? '', /3 tool_search/)
+    stable = null
+    for (let i = 0; i < 3; i++) store.recordToolCall({ tool: 'tool_search', sessionId: 'http_' + i })
+    assert.match(store.searchOverheadHint({ sessionId: 'http_3' }) ?? '', /3 tool_search/)
+    assert.equal(store.report().searchOverhead.windows, 3)
+    caller = 'private-B'
+    assert.equal(store.searchOverheadHint({ sessionId: 'http_3' }), null)
+  } finally {
+    await store.close()
+    await removeDir(dir)
+  }
+}
+
 async function testInterleavedHints(): Promise<void> {
   const dir = await tempDir('interleaved-hints')
   try {
@@ -1027,6 +1062,8 @@ async function testServerWiring(): Promise<void> {
     assert.ok(report.json.topTokenTools.length > 0, 'report must rank tools by result tokens')
     assert.ok(report.json.transitions && Array.isArray(report.json.transitions.pairs), 'report must expose transitions')
     assert.equal(typeof report.json.transitions.hint.estimatedStepsSaved, 'number', 'report must expose estimated saved steps')
+    assert.equal(report.json.searchOverhead.windows, 1, 'stateless requests from one token share a window')
+    assert.equal(report.json.searchOverhead.dispatchSuccesses, 1)
     assert.equal(report.json.searchOverhead?.measurementOnly, true, 'report must expose searchOverhead as a measurement')
     assert.equal(typeof report.json.searchOverhead?.searchCalls, 'number', 'searchOverhead must report search calls')
     assert.equal(typeof report.json.searchOverhead?.overheadRatio, 'number', 'searchOverhead must report the ratio')
@@ -1475,6 +1512,7 @@ async function testCallerScope(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  await testSearchWindowScopes()
   await testInterleavedHints()
   await testInterleavedSearches()
   await testLiveSearchMetrics()
