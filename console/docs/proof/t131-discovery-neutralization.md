@@ -50,6 +50,17 @@ One shared boundary module `console/agent-env-mcp-server/src/lib/discovery-neutr
 
 ## Gates
 
-Gates PASS on the final tree: `npm test` (88 suites), `npm run lint`, `npm run build`, `npm run i18n:gate`, `verify:docs`, `check:facts`, `verify:generated`, `security:scan`, memory load and startup gate. Exact fresh numbers and CI result are recorded below.
+Gates PASS on the final tree:
 
-- CI URL: pending
+- `npm test`: exit 0, 88 suites (execution-security R403 test passed; latency run 0.0291 ms/response).
+- `npm run lint`: exit 0.
+- `npm run build`: exit 0 (client and server built).
+- `npm run i18n:gate`: OK (115 UI files + server files, 101 allowlisted texts, 4 allowlisted paths).
+- `verify:docs`: 29 files, 171 relative and repository links, 59 anchors, every number matches the registry.
+- `check:facts`: 0.1.75, 382 tools in 52 groups, 20 hosts, 88 suites, 7 client profiles.
+- `verify:generated`: 11/11 artifacts fresh.
+- `security:scan`: `high=0 medium=113 files=380 packages=391`, surface pin and manifest match; report regenerated.
+- Memory load: `rssAfter100Mb=133.35`, `growth=4.63%`, `gc=16.15%`; checks pass.
+- Startup gate: `coldStartMs=522.87`, `rssAfterStartMb=103.22`, `rssAfter100CallsMb=131.19`; thresholds unchanged.
+
+- CI URL: https://github.com/LukaszZAtos/mcp-aio/actions/runs/50660885673 (manual `workflow_dispatch` on main at `b3660418`, 23/23 jobs success). The push CI run on `b3660418` had one unrelated flaky existing RAG test failure in `Operator console` (`rag-index-integrity.test.ts`, `old.md` vs `new.md`); the manual run and local `npm test` passed. Site workflow run `50660851624` has the 2 expected failures on the deploy credential: `Deploy production site` and `Page against the repository`; Lighthouse passed after retry.
